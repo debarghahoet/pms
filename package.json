@@ -22,11 +22,15 @@
     "check": "npm run typecheck && npm run lint && npm run depcruise && npm run deps:count && npm test && npm run build",
     "dev:api": "wrangler dev --config apps/pms-web/wrangler.toml",
     "dev:web": "vite --config apps/pms-web/vite.config.ts",
-    "dev:jobs": "wrangler dev --config apps/pms-jobs/wrangler.toml --test-scheduled"
+    "dev:jobs": "wrangler dev --config apps/pms-jobs/wrangler.toml --test-scheduled",
+    "e2e": "tsc -p e2e/tsconfig.json && playwright test",
+    "e2e:install": "playwright install chromium"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@cloudflare/workers-types": "5.20261203.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@types/papaparse": "5.5.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
