@@ -1,10 +1,12 @@
 // Navigation by basis (09 §3.1; 12 CMP-65 RoleNav; UX-16). The navigation is the same for every team, and an item
 // appears only if the person holds a basis that gives it content. Team, Ratings and Oversight depend on
 // relationships and open windows, not only on roles, so the SPA can't work them out: the server sends the person's
-// capabilities in the session (API-005), worked out by the policy engine (WI-LL-09). The SPA shows a nav item when
-// the person holds one of its capabilities, and a screen only with its capability; any other route is the same
-// "Page not found" as a bad link (UX-16). Who holds each capability is the policy engine's, from 06 §12 and each
-// screen's "Who" in 09 §5; this registry only names them.
+// capabilities in the session (API-005), worked out by the policy engine (WI-LL-09). The registry names navigation
+// destinations only: the SPA shows a nav item, or a link in a section's local list, when the person holds its
+// capability. Screens reached from tasks and links (records, person history, approvals, rating forms and others,
+// such as SCR-04, 05, 07, 18 and 32) have no key; there the API's answer decides, and a 404 shows the same "Page
+// not found" as a bad link (UX-16). Who holds each capability is the policy engine's, from 06 §12 and each screen's
+// "Who" in 09 §5; this registry only names them.
 import { z } from 'zod';
 
 /** RoleNav's items, in their fixed order (09 §3.1, WCAG 3.2.3). Help sits apart, top right, for everyone. */
