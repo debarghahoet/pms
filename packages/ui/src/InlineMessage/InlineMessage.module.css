@@ -1,0 +1,53 @@
+/* CMP-32 InlineMessage: an inline alert, radius 8 (DESIGN.md rounded.8). Inset 1 + 12 = 13 ≥ 8: its buttons keep their own radius (own). Ladder 8 < 12. */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;                                          /* the actions go under the words when they don't fit */
+    align-items: baseline;                                    /* as Banner: the actions sit on the words' first line */
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--size-border) solid var(--color-info-border);
+    border-radius: var(--radius-8);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-info-bg);
+    color: var(--color-info-text);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .root[data-tone="warning"] {
+    border-color: var(--color-warning-border);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+  }
+  .root[data-tone="danger"] {
+    border-color: var(--color-danger-border);
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-text);
+  }
+
+  /* the words grow to fill the row; a long text wraps, never truncates (1.4.12) */
+  .message {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);                                    /* the shape to its words (11 §13.4) */
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .icon {
+    flex: none;                                               /* 20 px beside 14/20 text: no offset */
+  }
+  .words {
+    min-inline-size: 0;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+}

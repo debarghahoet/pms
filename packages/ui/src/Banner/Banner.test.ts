@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Fragment, type ReactElement, createElement as h, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog } from '../Dialog/Dialog.tsx';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { Banner, type BannerProps, BannerStack, Notice, NoticeBar } from './Banner.tsx';
 
 afterEach(() => {
@@ -147,7 +148,7 @@ describe('NoticeBar (CMP-37, the bottom bar)', () => {
     expect(alert.textContent).toMatch(/^The PMS is paused/);
   });
 
-  it('writes its measured height to --dock-size on the root, and clears it when it leaves', () => {
+  it('writes its measured height to --dock-size on the root, and removes it when it leaves', () => {
     let measured: (() => void) | undefined;
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: () => void) {
@@ -158,15 +159,21 @@ describe('NoticeBar (CMP-37, the bottom bar)', () => {
     });
     const root = document.documentElement;
     const { rerender, unmount } = render(h(NoticeBar, null));
-    expect(root.style.getPropertyValue('--dock-size')).toBe('');
+    expect(root.style.getPropertyValue('--dock-size')).toBe('0px'); // empty: AppShell's resting value
 
     rerender(h(NoticeBar, null, paused()));
     const dock = document.querySelector<HTMLElement>('[data-component="notice-bar"]');
-    if (dock) Object.defineProperty(dock, 'offsetHeight', { configurable: true, value: 68 });
+    if (dock) dock.getBoundingClientRect = () => DOMRect.fromRect({ width: 1280, height: 68 });
     act(() => measured?.());
     expect(root.style.getPropertyValue('--dock-size')).toBe('68px');
 
     unmount();
     expect(root.style.getPropertyValue('--dock-size')).toBe('');
+  });
+
+  it('rises above a form\'s action bar by --dock-offset at every width (11 §11.7 rule 7, §11.17)', async () => {
+    const rules = declarations(await moduleCss(new URL('./Banner.module.css', import.meta.url)), '.dock');
+    expect(rules).toHaveLength(1); // no width overrides it
+    expect(rules[0]).toMatch(/position:\s*fixed;[\s\S]*inset-block-end:\s*var\(--dock-offset, 0px\);/);
   });
 });

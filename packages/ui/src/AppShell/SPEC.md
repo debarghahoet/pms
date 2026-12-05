@@ -32,8 +32,8 @@
 | main | padding-inline | --layout-gutter |
 | main | padding-block-end | var(--dock-size, 0px): the notice bar's measured size, which NoticeBar writes (*local*) |
 | content | max-inline-size, padding-block | --layout-content-max, --space-8 |
-| html | --header-size, --dock-size | declared at 0px (*local*); the measured sizes are written inline on the root, which wins: the header's by the shell, the bar's by NoticeBar |
-| html | scroll-padding-block | var(--header-size, 0px) var(--dock-size, 0px) |
+| html | --header-size, --dock-size, --dock-offset | declared at 0px (*local*); the measured sizes are written inline on the root, which wins: the header's by the shell, the notice bar's by NoticeBar, a form's sticky action bar's by ActionBar |
+| html | scroll-padding-block | var(--header-size, 0px) calc(var(--dock-size, 0px) + var(--dock-offset, 0px)) |
 | focus-visible | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
 
 ## 4. Variants and sizes
@@ -58,7 +58,7 @@
 ## 6. Accessibility
 - Landmarks: `banner` (the header), `navigation` (RoleNav, "Main"), `main` (exactly one), and `search` once GlobalSearch lands.
 - Skip link: the first stop on every page. Activated, it focuses `<main>` (`tabindex="-1"`) itself, so no `#main` enters the URL or the history.
-- Focus not obscured (2.4.11): `scroll-padding-block` on the root keeps a focused element clear of the sticky header and of the bar, using their measured sizes.
+- Focus not obscured (2.4.11): `scroll-padding-block` on the root keeps a focused element clear of the sticky header, the notice bar and a form's action bar, using their measured sizes (11 §15.5).
 - Route changes (11 §15.2): the router moves focus to the page's `<h1>` and announces its title; the shell itself stays mounted, so the skip link stays the first stop.
 - `lang="en-IN"` is on `<html>` (index.html, 09 §10.2).
 
@@ -89,7 +89,7 @@
 ## 12. Inventory record
 - Status: built (`signed-in`, `minimal`, pending), gate G1a, owner role Build lead (AG-10, wave 2).
 - Slots waiting for AG-09: GlobalSearch (CMP-66), Help and the person menu (CMP-14 Menu), the narrow navigation below 600 px (D95, CMP-14). SessionDialog (CMP-56, D97) is the session flow's, in the app. The print variant waits for CMP-70.
-- `--dock-offset`, which lifts the bar above FormShell's sticky action bar (11 §11.7 rule 7), comes with FormShell.
+- `--dock-offset` (11 §11.7 rule 7) came with ActionBar: the root's end scroll padding adds it. `blockSize.ts` holds the same measuring hook for NoticeBar and ActionBar; the shell can import it in place of its own copy.
 - `--header-size` is new *(local)*: 11 §11.7 measures only the bar, but the sticky header hides a focused element just the same (2.4.11).
 - Not built: the header's `--shadow-1` "when scrolled" (12's proposal); the header has its hairline instead, which needs no scroll listener.
 - To settle: 09 §3.9 makes search "the second stop in the tab order, after the skip link", but 11 §8.2 draws it after "PMS" and the navigation. The slot follows the drawing, so DOM order matches what is seen (2.4.3).

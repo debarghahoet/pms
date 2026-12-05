@@ -1,4 +1,5 @@
-import { Children, Fragment, type ReactElement, type ReactNode, isValidElement, useId, useLayoutEffect, useRef } from 'react';
+import { Children, Fragment, type ReactElement, type ReactNode, isValidElement, useId, useRef } from 'react';
+import { useBlockSizeProperty } from '../blockSize.ts';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
@@ -157,7 +158,7 @@ export function Notice(props: NoticeProps): ReactElement {
  * notice arrives, so it is announced: paused as an alert (09 §10.4), the others as status. A
  * ResizeObserver writes the bar's height to `--dock-size` on the root element; AppShell pads
  * `<main>` and the root's scroll padding by it, so nothing is hidden behind the bar and nothing
- * above moves.
+ * above moves. Below 600 px it rises above a form's fixed ActionBar by `--dock-offset` (rule 7).
  */
 export function NoticeBar({ children }: { children?: ReactNode }): ReactElement {
   const notices = pick(children, Notice, 'NoticeBar');
@@ -166,23 +167,7 @@ export function NoticeBar({ children }: { children?: ReactNode }): ReactElement 
   const status = top && !alert ? top : undefined;
 
   const dock = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = dock.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const root = document.documentElement;
-    const write = (): void => {
-      const size = el.offsetHeight;
-      if (size > 0) root.style.setProperty('--dock-size', `${String(size)}px`);
-      else root.style.removeProperty('--dock-size');
-    };
-    write();
-    const observer = new ResizeObserver(write);
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty('--dock-size');
-    };
-  }, []);
+  useBlockSizeProperty('--dock-size', () => dock.current, dock);
 
   return (
     // a top layer, as React Aria calls toasts: a modal Dialog leaves it audible instead of inert
