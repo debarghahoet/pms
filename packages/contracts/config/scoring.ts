@@ -49,12 +49,32 @@ export const Metric = z.discriminatedUnion('kind', [
 ]);
 export type Metric = z.infer<typeof Metric>;
 
+/**
+ * The KPI key of the work-ethics rating (M7). 08 §5.6: if D8 weights work ethics, a profile lists
+ * `{ metric: work_ethics, weight }` and its point is the pod manager's rating itself. So no metric may use the key
+ * (CFG_RESERVED_KEY).
+ */
+export const WORK_ETHICS_KPI = 'work_ethics';
+
+/** One KPI of a profile (CFG-173): a metric, its weight and its band mapping. */
+export const ProfileKpi = z.strictObject({ metric: Key, weight: z.int().min(1).max(100), bands: Key });
+export type ProfileKpi = z.infer<typeof ProfileKpi>;
+
+/**
+ * True for a profile's work-ethics entry (08 §5.6). Code that scores KPIs asks this rather than comparing the key:
+ * TypeScript can't narrow on `metric === WORK_ETHICS_KPI`, because `'work_ethics' | string` is `string`. The guard
+ * narrows the other branch to a metric KPI, now and once the work-ethics entry drops its band mapping.
+ */
+export function isWorkEthicsKpi(kpi: ProfileKpi): kpi is ProfileKpi & { metric: typeof WORK_ETHICS_KPI } {
+  return kpi.metric === WORK_ETHICS_KPI;
+}
+
 export const Profile = z.strictObject({
   // PM-15, D36
   key: Key,
   label: Text(60),
   designationDefaults: z.array(Text(80)).default([]),
-  kpis: z.array(z.strictObject({ metric: Key, weight: z.int().min(1).max(100), bands: Key })).min(1).nullable(), // null = TBD (D8)
+  kpis: z.array(ProfileKpi).min(1).nullable(), // null = TBD (D8)
   illustrative: z.boolean().default(false), // true until D8: publishing to production is refused (WI-LL-12)
 });
 export type Profile = z.infer<typeof Profile>;

@@ -24,6 +24,7 @@ export const CONFIG_RULES = {
   CFG_REF_PARAMETER: { layer: 2, rule: "A metric's cycle parameters are declared", source: 'M6, CFG-177' },
   CFG_REF_COMPONENT: { layer: 2, rule: 'A referenced component exists', source: '08 §4.10, CFG-005' },
   CFG_REF_BEFORE: { layer: 2, rule: "A rating moment's `before` items are feedback components", source: '08 §4.10' },
+  CFG_RESERVED_KEY: { layer: 2, rule: 'work_ethics names the work-ethics rating in a profile, so no metric uses it', source: '08 §5.6, M7' },
   // Layer 3: business rules
   CFG_POPULATION_RULE: { layer: 3, rule: 'Each population rule names departments or pod members', source: 'D24, D10, CFG-040' },
   CFG_FREQUENCY: { layer: 3, rule: 'A conversation frequency has a component that counts as a conversation', source: 'D4, CFG-044, CFG-045' },
@@ -38,6 +39,7 @@ export const CONFIG_RULES = {
   CFG_BAND_EMPTY: { layer: 3, rule: "No band starts above the input's maximum", source: 'BR-41' },
   CFG_BAND_INPUT: { layer: 3, rule: 'A band mapping is used for the input it maps', source: 'BR-41, D40, D41' },
   CFG_WEIGHTS_SUM: { layer: 3, rule: 'Profile weights sum to 100', source: 'BR-44, CFG-173' },
+  CFG_WEEKLY_POINTS: { layer: 3, rule: "KPI band points and the work-ethics scale's points are within 1–5, the weekly score's range", source: '04 §4.3, BR-44, M7' },
   CFG_K_TOO_LOW: { layer: 3, rule: 'Feedback k is at least 3; anonymous mode needs at least k raters', source: 'D54, CFG-126, AZ-97' },
   CFG_GRID_K_TOO_LOW: { layer: 3, rule: 'Talent grid k is at least 10', source: 'D44, CFG-132' },
   CFG_DISTRIBUTION_K_TOO_LOW: { layer: 3, rule: 'Distribution k is at least 5', source: 'D44, CFG-131' },
