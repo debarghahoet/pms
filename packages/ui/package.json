@@ -4,6 +4,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./tokens.css": "./src/tokens.css"
+    "./tokens.css": "./src/tokens.css",
+    "./fonts.css": "./src/fonts/fonts.css"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0"
   }
 }
