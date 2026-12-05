@@ -8,6 +8,8 @@
 # - Then the @smoke journey runs against staging (08 §13.5: "E2E on staging").
 # Environment `staging`: secret CLOUDFLARE_API_TOKEN (staging account: Workers Scripts Edit, D1 Edit);
 # variables CLOUDFLARE_ACCOUNT_ID and APP_ORIGIN. Set-up: docs/runbooks/first-deploy.md.
+# Off until the repository variable STAGING_DEPLOY is `on`. Set it once the token is stored; any other
+# value pauses deploys.
 # Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: deploy-staging
 # Names the run after the commit it deploys. A workflow_run run is listed under the default branch's
@@ -29,8 +31,10 @@ concurrency:
 
 jobs:
   deploy:
-    # Only a successful ci run for a push to this repository's main. A pull request's ci run never deploys.
+    # Only a successful ci run for a push to this repository's main, and only while STAGING_DEPLOY is on.
+    # A pull request's ci run never deploys.
     if: >-
+      vars.STAGING_DEPLOY == 'on' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
@@ -68,8 +72,11 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # The real origin comes from the variable, so the account's workers.dev name stays out of the repository.
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
         run: >-
           npx wrangler deploy --env staging --config apps/pms-web/wrangler.toml
+          --var "APP_ORIGIN:$APP_ORIGIN"
           --outdir "$RUNNER_TEMP/bundle-web" --message "$DEPLOY_SHA"
       - name: Deploy pms-jobs-staging
         env:

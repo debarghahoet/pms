@@ -32,6 +32,9 @@ concurrency:
 
 jobs:
   export:
+    # Off until production exists: the repository variable PRODUCTION_LIVE is set to `on` at go-live
+    # (docs/runbooks/first-deploy.md section 7). Before then a scheduled run could only fail.
+    if: vars.PRODUCTION_LIVE == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: backup

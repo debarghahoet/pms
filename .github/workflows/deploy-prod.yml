@@ -111,8 +111,11 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # The real origin comes from the variable, so the account's workers.dev name stays out of the repository.
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
         run: >-
           npx wrangler deploy --config apps/pms-web/wrangler.toml
+          --var "APP_ORIGIN:$APP_ORIGIN"
           --outdir "$RUNNER_TEMP/bundle-web" --tag "$GITHUB_REF_NAME" --message "$GITHUB_SHA"
       - name: Deploy pms-jobs
         id: jobs

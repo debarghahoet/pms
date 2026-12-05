@@ -7,14 +7,14 @@
 # GitHub's failure email to the build team is the alert. It needs no secrets.
 # Inert until the repository variable HEALTHCHECK_URL is set: set it at go-live, once /healthz
 # carries API-006's fields (docs/runbooks/first-deploy.md).
-# CADENCE CONFLICT: 08 §9.7 says every 15 minutes, as below. That is about 2,900 billed Actions
+# CADENCE CONFLICT: 08 §9.7 says every 15 minutes. That is about 2,900 billed Actions
 # minutes a month on its own (each run bills at least a minute), against 07 §12.2's budget of about
 # 2,000 for everything. 07 §12.1 says hourly from 07:00 to 23:00 IST (about 480). The build lead decides.
 name: healthcheck
 
 on:
-  schedule:
-    - cron: '*/15 * * * *'
+  # No schedule until go-live: the cadence above is still the build lead's decision, and a schedule
+  # now would only add skipped runs. Go-live adds it (docs/runbooks/first-deploy.md section 7).
   workflow_dispatch:
 
 permissions: {}

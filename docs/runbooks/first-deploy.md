@@ -79,7 +79,7 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 ## 5. GitHub
 
 1. **Create the repository**, private, in the company's organisation. Push `main` from the local repository.
-2. **Branch protection on `main`:**
+2. **Branch protection on `main`** (a private repository needs GitHub Team for this; T-051):
    - two-person review;
    - required checks: ci's `check` and `secrets` jobs, and the e2e job once AG-00 adds it;
    - CODEOWNERS for `access`, `crypto`, `audit`, the `wrangler` files and migrations (07 §11.5).
@@ -93,7 +93,9 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 
    - **`APP_ORIGIN`:** the Worker's `workers.dev` address in that account (D60), the same value as `APP_ORIGIN` in `wrangler.toml`.
    - **Repository variable `HEALTHCHECK_URL`:** leave it unset until go-live (section 7).
-4. **Pin actions.** The deploy, backup and health-check workflows already pin actions to commit SHAs. `ci.yml` still uses tags; AG-00 pins it.
+   - **Repository variable `STAGING_DEPLOY`:** set it to `on` once the staging token is stored. Any other value pauses staging deploys.
+   - **Plans (GitHub's documentation, checked 5 Dec 2026).** On GitHub Free, a private repository has no environments, environment secrets or deployment-branch rules. Required reviewers on a private repository need GitHub Enterprise, even on Team. Until the organisation moves to Team (T-051), the staging secret and variables are repository-level, and nothing for production or backup is stored. T-051 also decides what replaces required reviewers for production.
+4. **Pin actions.** Every workflow pins its actions to commit SHAs, and `ci.yml` checks the gitleaks download against its published SHA-256.
 
 ## 6. First staging deploy
 
@@ -107,7 +109,7 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 ## 7. First production release (only once every T-049 condition is met)
 
 1. Tag a commit on `main` that is already live on staging: `git tag v<x.y.z>`, then push the tag.
-2. `deploy-prod` checks three things before it asks for approval: the commit is on `main`, it passed `ci`, and it was deployed to staging. The Tech lead or deputy then approves in the `production` environment.
+2. `deploy-prod` checks three things before it asks for approval: the commit is on `main`, it passed `ci`, and it was deployed to staging. The Tech lead or deputy then approves in the `production` environment, or through the replacement T-051 decides (section 5's note on plans).
 3. Read the summary:
    - the versions that were live before;
    - the Time Travel bookmark;
@@ -116,4 +118,5 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 5. Bootstrap the first System admin and HR admin with `bootstrap.yml` (08 §13.4, AZ-04). This workflow is not written yet.
 6. Set the repository variable `HEALTHCHECK_URL` to production's `/healthz` once it reports API-006's fields.
    - Decide the cadence first. 08 §9.7 says every 15 minutes, but that alone is over 07 §12.2's Actions budget. See the note in `healthcheck.yml`.
-7. Check that the next morning's `d1-backup` run succeeded. Then run the first restore drill (`restore-drill.md`).
+   - Then add that cadence as the `schedule` in `healthcheck.yml`, through a reviewed pull request.
+7. Set the repository variable `PRODUCTION_LIVE` to `on`, so that `d1-backup` runs. Check that the next morning's run succeeded. Then run the first restore drill (`restore-drill.md`).
