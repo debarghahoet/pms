@@ -7,6 +7,13 @@ import { mountAnnouncer, unmountAnnouncer } from '../LiveAnnouncer/LiveAnnouncer
 import { TextField } from '../TextField/TextField.tsx';
 import { Dialog, type DialogProps, DialogTrigger } from './Dialog.tsx';
 
+// happy-dom's document isn't an instance of its window's Document, so React Aria's isFocusWithin is
+// always false there, and useDialog takes focus back from an autoFocus button. A browser's document
+// passes that check; this makes happy-dom's pass it too.
+Object.defineProperty(window.Document, Symbol.hasInstance, {
+  value: (v: unknown) => typeof v === 'object' && v !== null && (v as { nodeType?: unknown }).nodeType === 9,
+});
+
 beforeEach(mountAnnouncer);
 afterEach(() => {
   cleanup();
@@ -34,14 +41,12 @@ const escape = (): void => {
   act(() => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }));
 };
 
-// Opened by a virtual click, not by Enter. In happy-dom `document instanceof window.Document` is
-// false, so React Aria's isFocusWithin is always false there, and after keyboard input useDialog
-// takes focus back from the autoFocus button. A browser's document passes, so this is happy-dom's.
 function openFromTrigger(dialog: ReactElement = release()): HTMLElement {
   render(h('div', null, h('main', null, 'Page'), h(DialogTrigger, null, h(Button, { children: 'Release all approved (9)' }), dialog)));
   const opener = screen.getByRole('button', { name: 'Release all approved (9)' });
   act(() => opener.focus());
-  act(() => fireEvent.click(opener));
+  act(() => fireEvent.keyDown(opener, { key: 'Enter' }));
+  act(() => fireEvent.keyUp(opener, { key: 'Enter' }));
   return opener;
 }
 
