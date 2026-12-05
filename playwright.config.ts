@@ -8,7 +8,7 @@ import { defineConfig, devices } from '@playwright/test';
 import type { NetProfile } from './e2e/fixtures';
 
 const port = Number(process.env.E2E_PORT ?? 8799); // not 8787, so `npm run dev:api` can keep running
-const remote = process.env.E2E_BASE_URL;
+const remote = process.env.E2E_BASE_URL || undefined;
 const baseURL = remote ?? `http://127.0.0.1:${port}`;
 
 export default defineConfig<{ netProfile: NetProfile }>({
