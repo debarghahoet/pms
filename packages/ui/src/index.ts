@@ -18,6 +18,8 @@ export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
 export { ErrorSummary } from './ErrorSummary/ErrorSummary.tsx';
 export type { ErrorSummaryProps, FormError } from './ErrorSummary/ErrorSummary.tsx';
 export type { FieldProps } from './Field/Field.tsx';
+export { FormShell, SAVE_EVERY_MS, SAVE_STATUS, formText } from './FormShell/FormShell.tsx';
+export type { FormShellHandle, FormShellProps } from './FormShell/FormShell.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
 export { Link, NEW_TAB_SUFFIX } from './Link/Link.tsx';
