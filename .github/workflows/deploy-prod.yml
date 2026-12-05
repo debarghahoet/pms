@@ -3,6 +3,8 @@
 # - Waits for approval in the `production` GitHub environment (required reviewers: Tech lead or deputy).
 # - Records what is live and the D1 Time Travel bookmark, applies migrations (CI only, D70),
 #   deploys both Workers, then runs the @smoke journey.
+# - Stops before changing anything if production's pms-web has PERSONA_ACCESS_CODE, which belongs to
+#   staging only, or if the SPA build has the persona picker or the staging banner (08 §A4.1a).
 # - If anything fails after a Worker was deployed, that Worker rolls back to the version that was
 #   live before. Data is not touched: migrations are forward-only (expand-contract, 08 §13.1), and
 #   a Time Travel restore to the recorded bookmark is a human decision (docs/runbooks, 08 §13.5).
@@ -76,6 +78,31 @@ jobs:
         run: echo "WRANGLER_OUTPUT_FILE_PATH=$RUNNER_TEMP/wrangler-output.ndjson" >> "$GITHUB_ENV"
       - name: Build the SPA
         run: npm run build
+      - name: The build has no persona picker and no staging banner (08 §A4.1a test 4c)
+        run: npm run check:spa -- production
+
+      - name: Production has no persona access code (08 §A4.1a)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # The list holds secret names and types only, never values.
+          names="$RUNNER_TEMP/pms-web-secret-names.json"
+          err="$RUNNER_TEMP/pms-web-secret-list.err"
+          if npx wrangler secret list --config apps/pms-web/wrangler.toml --format json > "$names" 2> "$err"; then
+            jq -e 'type == "array"' "$names" > /dev/null
+            found=$(jq '[.[] | select(.name == "PERSONA_ACCESS_CODE")] | length' "$names")
+            if [ "$found" != 0 ]; then
+              echo "::error::Production's pms-web has PERSONA_ACCESS_CODE, which belongs to staging only (08 §A4.1a). Delete it, then release again."
+              exit 1
+            fi
+          elif grep -q 'Worker "pms-web" not found' "$err"; then
+            echo "pms-web doesn't exist yet (the first release), so it has no secrets."
+          else
+            cat "$err" >&2
+            exit 1
+          fi
 
       - name: Record what is live and the Time Travel bookmark (07 §9.8, §12.2)
         id: before

@@ -74,6 +74,7 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 | `pms-jobs` | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `CF_ANALYTICS_TOKEN` |
 
 - **Staging:** log in to the staging account. Run `wrangler secret put <NAME> --env staging --config apps/pms-web/wrangler.toml` for `pms-web`. For `pms-jobs`, use `apps/pms-jobs/wrangler.toml`. Then run `wrangler logout`.
+- **Staging only: `PERSONA_ACCESS_CODE`** for `pms-web`, the access code for persona sign-in (WI-LL-55, 08 §A4.1a). Generate it like the others, at least 32 random bytes, and give it to the build team only. Never set it on production: `deploy-prod` stops if production's `pms-web` has it.
 - **Production:** set them in the Cloudflare dashboard, under each Worker's settings, Variables and Secrets. Do this after its first CI deploy has created the Worker.
 
 ## 5. GitHub
@@ -100,11 +101,12 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 ## 6. First staging deploy
 
 1. Merge to `main`. `ci` runs, then `deploy-staging` deploys the same commit:
+   - it builds the SPA in staging mode and checks that the build has the persona picker and the staging banner;
    - it applies migrations to `pms-staging`;
    - it deploys `pms-web-staging` and `pms-jobs-staging`;
    - it runs the @smoke journey.
 2. Read the run's summary. It lists both Worker version IDs and the bundle hashes.
-3. Open `APP_ORIGIN` for staging and sign in with a build-team account. Only synthetic data is loaded (08 §13.3).
+3. Open `APP_ORIGIN` for staging. Every page shows the staging banner. Sign in as a persona with the access code (08 §A4.1a), or with a build-team Google account once staging's OAuth client exists. Only synthetic data is loaded (08 §13.3).
 
 ## 7. First production release (only once every T-049 condition is met)
 
