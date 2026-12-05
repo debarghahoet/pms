@@ -6,7 +6,7 @@ import type { RouterContext } from '../../routing/shell.tsx';
 
 let signIn: LazyPage | undefined;
 
-/** Staging's SCR-01 actions: the Google button, held until staging's OAuth client is set up, and the persona picker. */
+/** Staging's SCR-01 actions: the provider's button, held until staging's OAuth client is set up, and the persona picker. */
 export function stagingSignIn(): LazyPage | null {
   if (import.meta.env.MODE === 'staging') {
     signIn ??= lazyPage(() => import('./personas.tsx'), 'StagingSignIn');

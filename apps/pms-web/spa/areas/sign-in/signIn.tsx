@@ -54,7 +54,7 @@ export function useSignIn(returnTo: string | undefined) {
 export interface SignInButtonProps {
   /** The page to come back to after sign-in. */
   returnTo?: string | undefined;
-  /** The button's name: "Sign in with Google", "Try a different account", "Sign in again". */
+  /** The button's name: the provider's sign-in, "Try a different account" or "Sign in again". */
   children: string;
   disabledReasonId?: string | undefined;
 }

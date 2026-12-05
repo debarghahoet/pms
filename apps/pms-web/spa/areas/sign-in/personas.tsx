@@ -14,7 +14,7 @@ import {
 import { Button, OutcomePage, announce } from '@pms/ui';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { rootRouteId, useNavigate, useRouteContext, useSearch } from '@tanstack/react-router';
-import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ApiError, newIdempotencyKey, type ApiClient } from '../../apiClient.ts';
 import { NotFoundPage } from '../../routing/outcomes.tsx';
 import { HOME, type RouterContext } from '../../routing/shell.tsx';
@@ -95,8 +95,9 @@ interface PersonaFormProps {
 }
 
 /**
- * The persona and the access code, then API-164. The code field takes paste and password managers (WCAG 3.3.8). A
- * problem with a field focuses it and is its description; any other is announced. The message sits last, so it moves
+ * The persona and the access code, then API-164. The code field takes paste and password managers (WCAG 3.3.8). Every
+ * message is announced, since Enter in the code field leaves focus where it is; one about a field also becomes that
+ * field's description, and focus goes there, after the commit that marks it. The message sits last, so it moves
  * nothing when it appears. On a 204 the page loads afresh where sign-in was going, as after the provider's callback.
  */
 function PersonaForm({ mode, persona, returnTo, submitLabel }: PersonaFormProps): ReactNode {
@@ -111,12 +112,14 @@ function PersonaForm({ mode, persona, returnTo, submitLabel }: PersonaFormProps)
   const personaField = useRef<HTMLSelectElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
 
-  const fail = (field: Problem['field'], text: string) => {
-    setProblem({ field, text });
-    if (field === 'persona') personaField.current?.focus();
-    else if (field === 'code') codeField.current?.focus();
-    else announce(text);
-  };
+  useEffect(() => {
+    if (!problem) return;
+    const field = problem.field === 'persona' ? personaField.current : problem.field === 'code' ? codeField.current : null;
+    if (field && document.activeElement !== field) field.focus();
+    announce(problem.text);
+  }, [problem]);
+
+  const fail = (field: Problem['field'], text: string) => setProblem({ field, text }); // a new problem each time
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

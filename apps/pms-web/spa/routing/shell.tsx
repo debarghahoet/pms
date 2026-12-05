@@ -101,7 +101,7 @@ function SignedInLayout(): ReactNode {
   // A 401 mid-session: sign in again, then come back here (09 §4.1). Once the signed-in page has gone, nothing it read
   // stays in memory: the query cache and the router's cached matches, the session's included (UX-30, AZ-51).
   // TODO(AG-09 CMP-56, CMP-16): SessionDialog keeps the page and signs in again in a second tab (D84), and the step-up
-  // dialog opens Google's step-up or, for a persona session (`session.via`), the persona form (08 §A4.9).
+  // dialog opens the provider's step-up or, for a persona session (`session.via`), the persona form (08 §A4.9).
   useEffect(() => {
     if (state.session !== 'sign-in' && state.session !== 'sign-in-again') return;
     system.clearSession();

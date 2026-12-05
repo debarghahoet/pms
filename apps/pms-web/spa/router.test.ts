@@ -35,12 +35,18 @@ afterEach(() => {
 const announced = () => [...document.querySelectorAll('[data-politeness="polite"] > div')].map((n) => n.textContent);
 const heading = (name?: string) => screen.findByRole('heading', { level: 1, ...(name ? { name } : {}) });
 
-/** The app's router on a memory history and a fake Worker, rendered, with its first page up. */
-async function open(path: string, worker: ReturnType<typeof fakeWorker> = signedIn()) {
+/** The app's router on a memory history and a fake Worker, rendered. */
+function mount(path: string, worker: ReturnType<typeof fakeWorker>) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const queryClient = createQueryClient();
   const router = createAppRouter({ queryClient, api: worker.api, system: worker.system, history });
   render(h(QueryClientProvider, { client: queryClient, children: h(RouterProvider, { router }) }));
+  return { router, history, queryClient };
+}
+
+/** As `mount`, with the first page up. */
+async function open(path: string, worker: ReturnType<typeof fakeWorker> = signedIn()) {
+  const { router, history, queryClient } = mount(path, worker);
   await heading();
   const go = async (href: string) => {
     await act(() => router.navigate({ href }));
@@ -94,6 +100,20 @@ describe('router (08 §2.6, 09 §3.2)', () => {
       scrollRestoration: false,
       defaultNotFoundComponent: NotFoundPage,
     });
+  });
+
+  it('checks paths against the route tree, so a tree whose types collapsed to any fails to compile (routing/area.ts)', () => {
+    const { api, system } = signedIn();
+    const router = createAppRouter({ queryClient: createQueryClient(), api, system });
+    expect(router.buildLocation({ to: '/tasks' }).pathname).toBe('/tasks');
+    // @ts-expect-error '/not-a-route' is no route's path; if this line compiles, every route's type has become any
+    expect(router.buildLocation({ to: '/not-a-route' }).pathname).toBe('/not-a-route');
+  });
+
+  it('has no persona step-up route outside a staging build (08 §A4.1a, guard 5)', async () => {
+    const { router } = await open('/tasks');
+    expect(Object.keys(router.routesByPath)).toContain('/sign-in');
+    expect(Object.keys(router.routesByPath)).not.toContain('/sign-in/step-up');
   });
 
   it("shows a loader's notFound() as \"Page not found\" in the route's place, inside its layout (UX-16)", async () => {
@@ -155,6 +175,28 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
     up = true;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await heading('My tasks')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it("shows \"We can't reach the PMS right now\", never \"Page not found\", when the Worker has no session route", async () => {
+    await open('/tasks', fakeWorker()); // every path answers the API's 404
+    expect((await heading()).textContent).toBe("We can't reach the PMS right now");
+    expect(document.title).toBe("We can't reach the PMS right now · PMS");
+  });
+
+  it('shows the minimal frame while a slow session loads, then the shell, with one <main> throughout (CMP-64)', async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    mount('/tasks', fakeWorker({ 'GET /api/v1/session': () => ready.then(() => json(SESSION)) }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'PMS' })).toBeTruthy()); // after 300 ms (UX-29)
+    expect(document.querySelectorAll('main')).toHaveLength(1);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    await act(async () => answer());
+    expect(await heading('My tasks')).toBeTruthy();
+    expect(document.querySelectorAll('main')).toHaveLength(1);
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
   });
 
@@ -222,6 +264,18 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await heading('My performance')).toBeTruthy();
     expect(document.title).toBe('My performance · PMS');
+  });
+
+  it('names maintenance, not the route beneath it, when the person navigates while it is up', async () => {
+    const { worker, go } = await open('/tasks');
+    act(() => worker.system.report({ answered: true, ok: false, write: true, failure: 'maintenance' }));
+    await heading('The PMS is temporarily unavailable');
+    const h1 = await go('/me');
+    expect(h1.textContent).toBe('The PMS is temporarily unavailable');
+    expect(document.activeElement).toBe(h1);
+    expect(document.title).toBe('The PMS is temporarily unavailable · PMS');
+    await waitFor(() => expect(announced()).toContain('The PMS is temporarily unavailable'));
+    expect(announced()).not.toContain('My performance');
   });
 
   it('shows a call with no answer in the notice bar, whose Try again asks the health check (09 §3.10)', async () => {

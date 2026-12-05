@@ -40,7 +40,8 @@ export function signInRedirect(location: Pick<ParsedLocation, 'href'>) {
 /**
  * The signed-in layout's `beforeLoad`. No session, or one that ended, sends the visit to sign-in, replacing the
  * entry so Back doesn't return to a page that can't load. Any other failure is the layout's error page: paused,
- * maintenance, or "We can't reach the PMS right now" (09 §3.10).
+ * maintenance, or "We can't reach the PMS right now" (09 §3.10). A refusal of the bootstrap itself, such as a
+ * Worker without API-005 answering 404, is that last one too: no page of the person's is missing, the service is.
  */
 export async function bootstrapSession(
   context: SessionDeps & { queryClient: QueryClient },
@@ -52,6 +53,9 @@ export async function bootstrapSession(
     if (error instanceof ApiError && (error.kind === 'unauthenticated' || error.kind === 'session-ended')) {
       context.system.clearSession(); // the redirect is the flow's next step
       throw signInRedirect(location);
+    }
+    if (error instanceof ApiError && error.kind === 'rejected') {
+      throw new Error('The session bootstrap was refused', { cause: error });
     }
     throw error;
   }
