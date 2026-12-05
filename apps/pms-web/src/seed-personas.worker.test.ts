@@ -1,9 +1,9 @@
 // WI-LL-55 against AG-02's seed (08 §A2 "Personas", §A4.1a): the deployed build's directory is the seed's list, and
-// each persona signs in as the seeded person with its employee number, or sees the outcome its edge case is for. The
-// seed and its people are synthetic; the access code is made at run time.
+// each persona signs in as the seeded person with its employee number, or sees the outcome its edge case is for; its
+// session carries WI-LL-09's capabilities. The seed and its people are synthetic; the access code is made at run time.
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ApiErrorBody, PersonaList, PersonaRefusal, Session } from '@pms/contracts/api';
+import { ApiErrorBody, type Capability, type NavItem, navItemsFor, PersonaList, PersonaRefusal, Session } from '@pms/contracts/api';
 import { PERSONAS } from '../../../db/seed/personas.ts';
 import { seedTestDatabase } from '../../../db/seed/testkit.ts';
 import { createApp } from './app';
@@ -20,6 +20,56 @@ beforeAll(async () => {
 
 /** The edge cases that exist to show an outcome page. Every other persona signs in, on_notice too (AZ-11: until the exit date). */
 const REFUSED: Readonly<Record<string, 'pre_joining' | 'no_access'>> = { pre_joiner: 'pre_joining', exited: 'no_access' };
+
+const MANAGES = ['team.my_team', 'team.changes', 'team.delegations'] as const;
+const HR_ADMIN = ['admin.programmes', 'admin.cycles', 'admin.roster', 'admin.data_quality', 'admin.people', 'admin.programme_settings', 'admin.system', 'admin.company_settings'] as const;
+/**
+ * Each persona's G1a capabilities in the registry's order, from 09 §5's "Who" over the seed's lines, units, roles and
+ * cycles: a manager's team pages; a head's or skip-level's oversight; the programme owner's cycles; HR's admin pages.
+ */
+const CAPABILITIES_OF: Readonly<Record<string, readonly Capability[]>> = {
+  tech_engineer: ['me.goals'],
+  tech_manager: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations'],
+  tech_head: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion', 'programme.cycles'],
+  product_member: ['me.goals'],
+  product_reviewer: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations'],
+  product_head: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion', 'programme.cycles'],
+  pod_member: [],
+  pod_manager: [...MANAGES],
+  marketing_head: [...MANAGES, 'oversight.completion', 'programme.cycles'],
+  marketing_checkin_member: [],
+  marketing_checkin_manager: [...MANAGES],
+  hr_admin_a: ['oversight.completion', 'programme.cycles', ...HR_ADMIN],
+  hr_admin_b: ['oversight.completion', ...HR_ADMIN],
+  hrbp: ['oversight.completion', 'admin.programmes', 'admin.cycles', 'admin.roster', 'admin.people'],
+  hr_sponsor: [...MANAGES, 'oversight.completion'],
+  system_admin: ['me.goals', 'admin.data_quality', 'admin.people', 'admin.system'],
+  leadership_viewer: ['team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion'],
+  receiving_manager: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations'],
+  on_notice: ['me.goals'],
+};
+/** What RoleNav shows each of them (contracts' navItemsFor). */
+const NAV_OF: Readonly<Record<string, readonly NavItem[]>> = {
+  tech_engineer: ['tasks', 'me'],
+  tech_manager: ['tasks', 'me', 'team'],
+  tech_head: ['tasks', 'me', 'team', 'oversight', 'programme'],
+  product_member: ['tasks', 'me'],
+  product_reviewer: ['tasks', 'me', 'team'],
+  product_head: ['tasks', 'me', 'team', 'oversight', 'programme'],
+  pod_member: ['tasks', 'me'],
+  pod_manager: ['tasks', 'me', 'team'],
+  marketing_head: ['tasks', 'me', 'team', 'oversight', 'programme'],
+  marketing_checkin_member: ['tasks', 'me'],
+  marketing_checkin_manager: ['tasks', 'me', 'team'],
+  hr_admin_a: ['tasks', 'me', 'oversight', 'programme', 'admin'],
+  hr_admin_b: ['tasks', 'me', 'oversight', 'admin'],
+  hrbp: ['tasks', 'me', 'oversight', 'admin'],
+  hr_sponsor: ['tasks', 'me', 'team', 'oversight'],
+  system_admin: ['tasks', 'me', 'admin'],
+  leadership_viewer: ['tasks', 'me', 'team', 'oversight'],
+  receiving_manager: ['tasks', 'me', 'team'],
+  on_notice: ['tasks', 'me'],
+};
 
 function signIn(key: string) {
   const init = {
@@ -54,5 +104,8 @@ describe("the seed's personas", () => {
     expect(session.roles.map((r) => r.role).sort()).toEqual([...persona.roles].sort());
     const privileged = persona.roles.some((r) => r === 'hr_admin' || r === 'system_admin');
     expect(session.idleLimitSeconds).toBe(privileged ? 900 : 1800);
+    // WI-LL-09: the policy's capabilities, so RoleNav shows each persona its own items (09 §3.1)
+    expect(session.capabilities).toEqual(CAPABILITIES_OF[key]);
+    expect(navItemsFor(session.capabilities)).toEqual(NAV_OF[key]);
   });
 });
