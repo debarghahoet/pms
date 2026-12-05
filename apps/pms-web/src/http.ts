@@ -250,9 +250,28 @@ export const requireSession: Step = async (c, next) => {
   const sid = sessionCookie(c);
   if (sid === undefined) throw new AppError('UNAUTHENTICATED', { reason: 'no_session' });
   const hash = await sessionIdHash(sid, secret(c, 'SESSION_PEPPER'));
-  c.set('principal', await loadPrincipal(c.env.DB, hash, c.var.now, c.var.budget));
+  const p = await loadPrincipal(c.env.DB, hash, c.var.now, c.var.budget);
+  c.set('principal', p);
   await next();
+  // Set once the route has answered, errors included: a later step's failure is caught at its own step, so this
+  // still runs, and the count is taken as the answer leaves.
+  if (c.req.path.startsWith(API_PREFIX)) c.header(IDLE_REMAINING_HEADER, String(idleSecondsLeft(p.idleEndsAt, Date.now())));
 };
+
+/**
+ * On every `/api/v1` answer made with a live session: the whole seconds left before the session's idle end, as the
+ * answer is made (§8.3; 09 §4.1's idle warning, UX-12). Any request that reaches a live session is activity, but the
+ * server records it at most every 5 minutes (AZ-14), so this is the server's own deadline, not the full idle limit.
+ * The shell sets its timer from it, so it never needs to poll. Absent when there is no live session (401, and a 429
+ * before the session step), and on paths no route claims.
+ */
+export const IDLE_REMAINING_HEADER = 'X-PMS-Idle-Remaining';
+const API_PREFIX = '/api/v1/';
+
+/** Whole seconds from `nowMs` to `idleEndsAt`, never below zero. */
+export function idleSecondsLeft(idleEndsAt: IsoInstant, nowMs: number): number {
+  return Math.max(0, Math.floor((Date.parse(idleEndsAt) - nowMs) / 1000));
+}
 
 /** The principal the session step set. A route that reads it without that step is a bug. */
 export function principal(c: AppContext): SessionPrincipal {
