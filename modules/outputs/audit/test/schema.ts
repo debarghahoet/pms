@@ -62,10 +62,28 @@ export const AUDIT_TEST_SCHEMA = [
   `CREATE TRIGGER trg_audit_event_retention BEFORE DELETE ON audit_event
    WHEN OLD.occurred_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-366 days')
    BEGIN SELECT RAISE(ABORT, 'retention'); END`,
+  // A stand-in for §3's job_run, enough for the §9.1 dispatcher's batch: a chunk's writes and its cursor.
+  `CREATE TABLE job_run (
+     id          TEXT PRIMARY KEY,
+     state       TEXT NOT NULL CHECK (state IN ('pending','done')),
+     cursor_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(cursor_json)))`,
 ] as const;
 
 export async function createAuditTestSchema(db: D1Database): Promise<void> {
   for (const ddl of AUDIT_TEST_SCHEMA) await db.prepare(ddl).run();
+}
+
+/** Every test table, a referencing table before the one it references. */
+const TABLES = ['job_run', 'person_ref', 'person', 'audit_digest', 'audit_event', 'widget', 'batch_guard'] as const;
+
+/**
+ * Drops and recreates every test table, for tests that need audit_event to themselves: the digest
+ * chain spans the whole table. DROP TABLE removes a table's triggers before its rows, so the
+ * retention trigger does not stop it.
+ */
+export async function resetAuditTestSchema(db: D1Database): Promise<void> {
+  for (const table of TABLES) await db.prepare(`DROP TABLE IF EXISTS ${table}`).run();
+  await createAuditTestSchema(db);
 }
 
 export interface StoredAuditRow {
