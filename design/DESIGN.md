@@ -810,7 +810,7 @@ Density comes from tight, consistent steps, not from removing space. Tables use 
 | Level | Treatment | Use |
 |---|---|---|
 | `{elevation.shadow-0}` | Flat, with a 1 px `{colors.border}` hairline | Cards, table containers, side panels |
-| `{elevation.shadow-1}` | `0 1px 3px rgba(0,0,0,0.06)` | Sticky header and sticky action bar, when content scrolls under them |
+| `{elevation.shadow-1}` | `0 1px 3px rgba(0,0,0,0.06)` | Sticky header and the fixed action bar, when content scrolls under them (the action bar is fixed to the window's bottom at every width: AG-00, 5 Dec 2026; 11 §11.7 had it sticky) |
 | `{elevation.shadow-2}` | `0 8px 24px rgba(0,0,0,0.08)` | Popovers, menus, listboxes |
 | `{elevation.shadow-3}` | `0 16px 48px rgba(0,0,0,0.12)` | Modal dialogs |
 
@@ -912,7 +912,7 @@ Only the core controls are specified here. The full inventory, with variants and
 |---|---|---|
 | Desktop | 1024 px and up | Two columns where a side panel helps (check-in editor, rating form, pod week); gutter 32 |
 | Tablet | 600–1023 px | One column; side panels become disclosures above the form; gutter 24 |
-| Mobile | 360–599 px | One column; navigation in a "Menu" button; lists become cards; sticky action bar; every control 44 px; control text 16 px; page title 20/28; gutter 16 |
+| Mobile | 360–599 px | One column; navigation in a "Menu" button; lists become cards; the action bar fixed to the window's bottom, as at every width; every control 44 px; control text 16 px; page title 20/28; gutter 16 |
 
 Media queries use the literal values `599.98px` and `1023.98px`; custom properties can't be used inside a media query. The `--breakpoint-*` tokens exist for scripts.
 

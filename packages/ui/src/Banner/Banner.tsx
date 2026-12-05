@@ -157,8 +157,9 @@ export function Notice(props: NoticeProps): ReactElement {
  * its kind, so a change replaces it whole. The two live regions are always there, empty until a
  * notice arrives, so it is announced: paused as an alert (09 §10.4), the others as status. A
  * ResizeObserver writes the bar's height to `--dock-size` on the root element; AppShell pads
- * `<main>` and the root's scroll padding by it, so nothing is hidden behind the bar and nothing
- * above moves. Below 600 px it rises above a form's fixed ActionBar by `--dock-offset` (rule 7).
+ * `<main>` and the root's scroll padding by it plus `--dock-offset`, so nothing is hidden behind the
+ * bar and nothing above moves. On a form it sits on the ActionBar, fixed at every width (AG-00's
+ * decision): its bottom edge is at `--dock-offset` (rule 7).
  */
 export function NoticeBar({ children }: { children?: ReactNode }): ReactElement {
   const notices = pick(children, Notice, 'NoticeBar');

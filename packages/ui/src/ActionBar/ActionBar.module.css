@@ -1,13 +1,21 @@
-/* CMP-22 ActionBar: radius 0, the full width of its form; its buttons keep their own radius (12). */
+/* CMP-22 ActionBar: radius 0, full width (the window's when fixed, its form's when static); buttons keep their own radius (12). */
 @layer components {
   .root {
     box-sizing: border-box;
   }
-  /* the outer box sticks, so its containing block is the form; a notice rises above it and it never moves (11 §11.7 rule 7) */
-  .root[data-position="sticky"] {
-    position: sticky;
+  /*
+   * fixed-bottom: fixed to the window's bottom at every width (AG-00's decision; 11 §11.7 has it sticky). It is out of
+   * flow, so the form's end has no gap for it; <main>'s end padding holds its place (AppShell). The box spans the
+   * window as <main> does: the navigation is the top bar (11 §8.2), so nothing sits beside it.
+   */
+  .root[data-position="fixed-bottom"] {
+    position: fixed;
+    inset-inline: 0;
     inset-block-end: 0;
     z-index: var(--z-sticky);
+    padding-inline: var(--layout-gutter);                     /* <main>'s gutter (AppShell) */
+    border-block-start: var(--size-border) solid var(--color-border);   /* a hairline where content scrolls under it */
+    background-color: var(--color-bg-canvas);
   }
   .bar {
     box-sizing: border-box;
@@ -17,9 +25,14 @@
     padding-block: var(--space-3);
     background-color: var(--color-bg-canvas);
   }
-  /* a hairline where content scrolls under it: flat, hairlines not shadows (DESIGN.md), as AppShell's header */
-  .root[data-position="sticky"] .bar {
-    border-block-start: var(--size-border) solid var(--color-border);
+  /* the rows line up with the form above it: AppShell's content column, centred, then FormShell's measure from its start */
+  .root[data-position="fixed-bottom"] .bar {
+    max-inline-size: var(--layout-content-max);
+    margin-inline: auto;
+  }
+  .root[data-position="fixed-bottom"] .status,
+  .root[data-position="fixed-bottom"] .row {
+    max-inline-size: var(--layout-measure);
   }
 
   /* its own row, so the words never move a button (LS-3, 11 §11.9); "" keeps the line */
@@ -65,27 +78,16 @@
     }
   }
 
-  /* below 600 px (M-02): fixed to the window; the outer box keeps the bar's place, so the form's end stays clear */
+  /* below 600 px (M-02): the primary full width (11 §11.9), the other buttons sharing the rows under it */
   @media (width < 600px) {
-    .root[data-position="sticky"] {
-      position: static;
-      padding-block-start: var(--dock-offset, 0px);
-    }
-    .root[data-position="sticky"] .bar {
-      position: fixed;
-      inset-inline: 0;
-      inset-block-end: 0;
-      z-index: var(--z-sticky);
-      padding-inline: var(--layout-gutter);
-    }
     .actions {
       flex: 1 1 100%;
     }
     .actions > * {
-      flex: 1 1 auto;                                         /* the buttons share their rows */
+      flex: 1 1 auto;
     }
     .actions > :first-child {
-      flex-basis: 100%;                                       /* the primary, full width (11 §11.9) */
+      flex-basis: 100%;
     }
   }
 }
