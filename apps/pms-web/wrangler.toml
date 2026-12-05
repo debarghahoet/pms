@@ -1,0 +1,68 @@
+# pms-web: Hono API + SPA assets (08 §2.5), adjusted for D60 (workers.dev for now) and D10 (no Keka).
+# Values in <angle brackets> and the zero database_id are set at G0 (WI-LL-01) once the accounts exist.
+name = "pms-web"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true                         # D60: the workers.dev address for now
+preview_urls = false                       # 07 §11.2
+
+[assets]
+directory = "../../dist/spa"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/auth/*", "/healthz"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pms-prod"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../db/migrations"
+
+[[ratelimits]]
+name = "RL_API"                            # 07 §11.3: 120 API requests a minute per person
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RL_SENSITIVE"                      # exports, import commits, step-up, sign-in attempts (T-046)
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[vars]
+APP_ORIGIN = "https://pms-web.<account-subdomain>.workers.dev"
+ALLOWED_HD = "<company-domain>"            # AZ-08 allow-list, comma-separated
+ENVIRONMENT = "production"
+OIDC_CLIENT_ID = "<public client id>"
+# Secrets (wrangler secret put; never in files): CONTENT_KEK_V1, OIDC_CLIENT_SECRET, COOKIE_KEY, SESSION_PEPPER
+
+# Staging lives in a separate Cloudflare account with its own OAuth client (06 TM-28).
+[env.staging]
+name = "pms-web-staging"
+workers_dev = true
+preview_urls = false
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "pms-staging"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../../db/migrations"
+
+[[env.staging.ratelimits]]
+name = "RL_API"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "RL_SENSITIVE"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
+[env.staging.vars]
+APP_ORIGIN = "https://pms-web-staging.<staging-account-subdomain>.workers.dev"
+ALLOWED_HD = "<company-domain>"
+ENVIRONMENT = "staging"
+OIDC_CLIENT_ID = "<staging public client id>"

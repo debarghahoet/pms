@@ -1,0 +1,6 @@
+{
+  "name": "@pms/record",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" }
+}

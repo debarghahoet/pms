@@ -1,0 +1,6 @@
+{
+  "name": "@pms/notify",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" }
+}

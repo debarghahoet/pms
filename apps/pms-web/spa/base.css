@@ -1,0 +1,24 @@
+/* Base styles: tokens only (D96). Components arrive in packages/ui. */
+html {
+  background: var(--color-bg-canvas);
+  color: var(--color-text);
+  font-family: var(--text-body-family);
+  font-size: var(--text-body);
+  line-height: var(--text-body-lh);
+}
+body {
+  margin: 0;
+}
+.placeholder {
+  padding: var(--space-8);
+}
+.placeholder h1 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-page-title);
+  font-weight: var(--text-page-title-weight);
+  line-height: var(--text-page-title-lh);
+}
+.placeholder p {
+  margin: 0;
+  color: var(--color-text-muted);
+}

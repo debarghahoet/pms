@@ -1,0 +1,40 @@
+# pms-jobs: one every-minute Cron, no routes (08 §2.5, AZ-24). No Keka secrets (D10).
+name = "pms-jobs"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["* * * * *"]                      # one dispatcher; JOB-01
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pms-prod"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[vars]
+ENVIRONMENT = "production"
+MAIL_MODE = "send"                         # staging: "capture" (07 §9.9)
+# Secrets (wrangler secret put; never in files): GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, CF_ANALYTICS_TOKEN
+
+[env.staging]
+name = "pms-jobs-staging"
+workers_dev = false
+preview_urls = false
+
+[env.staging.triggers]
+crons = ["* * * * *"]
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "pms-staging"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+MAIL_MODE = "capture"

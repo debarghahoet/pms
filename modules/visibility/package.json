@@ -1,0 +1,6 @@
+{
+  "name": "@pms/visibility",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" }
+}

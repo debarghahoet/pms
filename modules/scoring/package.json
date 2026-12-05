@@ -1,0 +1,6 @@
+{
+  "name": "@pms/scoring",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" }
+}

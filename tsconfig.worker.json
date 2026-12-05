@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": [
+    "apps/pms-web/src",
+    "apps/pms-jobs/src",
+    "packages/platform",
+    "packages/contracts",
+    "packages/policy",
+    "modules",
+    "db"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

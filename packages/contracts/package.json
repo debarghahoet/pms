@@ -1,0 +1,6 @@
+{
+  "name": "@pms/contracts",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" }
+}

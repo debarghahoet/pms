@@ -1,0 +1,8 @@
+{
+  "name": "@pms/platform",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./log": "./log/index.ts"
+  }
+}
