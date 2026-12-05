@@ -9,7 +9,7 @@ import { uuid } from '@pms/platform/ids';
 import { addMs, nowUtc } from '@pms/platform/time';
 import { createApp } from './app';
 import type { AppDeps } from './http';
-import { addPerson, addRole, addSession, cookieOf, prepareDb, randomSecret, spa, testEnv, type TestEnv } from './test-fixtures';
+import { addLink, addPerson, addRole, addSession, cookieOf, prepareDb, randomSecret, spa, testEnv, type TestEnv } from './test-fixtures';
 
 const db = env.DB;
 beforeAll(() => prepareDb(db));
@@ -75,6 +75,16 @@ describe('API-164 login', () => {
     expect(JSON.parse(String(event?.details_json))).toEqual({ persona: 'tech_engineer', mode: 'login' });
     const session = Session.parse(await (await createApp(w.e, w.deps).request('https://pms.test/api/v1/session', { headers: spa(sid) }, w.e)).json());
     expect(session).toMatchObject({ via: 'persona', person: { id: w.people.tech_engineer?.id } });
+  });
+
+  it("leaves the person's identity link as it was, so they can still bind at Google (§A4.1a step 4)", async () => {
+    const w = await world({ tech_engineer: {} });
+    const id = w.people.tech_engineer?.id ?? '';
+    await addLink(db, id);
+    const link = () => db.prepare('SELECT * FROM identity_link WHERE person_id = ?1').bind(id).first();
+    const before = await link();
+    expect((await signIn(w, 'tech_engineer')).status).toBe(204);
+    expect(await link()).toEqual(before);
   });
 
   it('gives an HR admin persona a privileged session: 15 minutes idle (AZ-14)', async () => {
