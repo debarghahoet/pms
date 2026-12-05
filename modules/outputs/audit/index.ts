@@ -5,3 +5,4 @@ export { AUDIT_ACTIONS, type AuditAction, isAuditAction } from './engine/actions
 export { type AuditDetails, DETAIL_KEYS, type DetailKey, type DetailValue } from './engine/details.ts';
 export type { AuditActor, AuditContext, AuditDecision, AuditEvent, AuditResource, Dedupe, ReadDedupe } from './engine/event.ts';
 export { auditInsert, auditWrite } from './dal/events.ts';
+export { personRefInserts } from './dal/personRef.ts';
