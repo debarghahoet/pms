@@ -40,6 +40,18 @@ const draftSave = {
   params: z.strictObject({ id: z.uuid() }),
   body: z.strictObject({ text: z.string() }),
   response: z.strictObject({ saved: z.boolean() }),
+  ifMatch: 'required',
+} as const satisfies CallableEndpoint;
+
+/** An audited PUT that creates its resource, then sends its version (API-165's shape). */
+const createThenUpdate = {
+  id: 'API-901',
+  method: 'PUT',
+  path: '/api/v1/things/:id',
+  params: z.strictObject({ id: z.uuid() }),
+  body: z.strictObject({ name: z.string() }),
+  response: 'no_content',
+  ifMatch: 'after_creation',
 } as const satisfies CallableEndpoint;
 
 /** A read with a query, for the query string. */
@@ -106,10 +118,26 @@ describe('apiClient: requests (08 §7.1)', () => {
 
   it('sends If-Match with the quoted version, and reads the next version and a replay from the answer', async () => {
     const { client, sent } = setup(json({ saved: true }, 200, { ETag: '"8"', 'Idempotency-Replayed': 'true' }));
-    const response = await client.request(draftSave, { params: { id: PERSON }, body: { text: 'Draft' }, ifMatch: '7' });
+    const response = await client.request(draftSave, { params: { id: PERSON }, body: { text: 'Draft' }, ifMatch: 7 });
     expect(sent().headers.get('If-Match')).toBe('"7"');
     expect(sent().headers.get('Idempotency-Key')).toBeNull(); // a draft save writes no audit row
-    expect(response).toMatchObject({ data: { saved: true }, version: '8', replayed: true });
+    expect(response).toMatchObject({ data: { saved: true }, version: 8, replayed: true });
+  });
+
+  it('sends no If-Match on the PUT that creates its resource, and the version on the next (after_creation)', async () => {
+    const { client, sent } = setup(new Response(null, { status: 204, headers: { ETag: '"1"' } }), new Response(null, { status: 204 }));
+    const first = await client.request(createThenUpdate, { params: { id: PERSON }, body: { name: 'A' }, idempotencyKey: KEY });
+    expect(sent().headers.get('If-Match')).toBeNull();
+    expect(first.version).toBe(1);
+    await client.request(createThenUpdate, { params: { id: PERSON }, body: { name: 'B' }, idempotencyKey: KEY, ifMatch: 1 });
+    expect(sent(1).headers.get('If-Match')).toBe('"1"');
+  });
+
+  it('reads no version from an ETag that is not the contract\'s quoted number', async () => {
+    for (const etag of ['W/"3"', '"0"', '"x"', '3']) {
+      const { client } = setup(json({ saved: true }, 200, { ETag: etag }));
+      expect((await client.request(draftSave, { params: { id: PERSON }, body: { text: 'x' }, ifMatch: 2 })).version).toBeNull();
+    }
   });
 
   it('builds the query string from the endpoint query schema', async () => {
@@ -120,8 +148,8 @@ describe('apiClient: requests (08 §7.1)', () => {
 
   it('refuses params or a body its schema refuses, before anything is sent', async () => {
     const { client, fetch } = setup();
-    await expect(client.request(draftSave, { params: { id: 'not-a-uuid' }, body: { text: 'x' } })).rejects.toThrow();
-    await expect(client.request(draftSave, { params: { id: PERSON }, body: { text: 1 } as never })).rejects.toThrow();
+    await expect(client.request(draftSave, { params: { id: 'not-a-uuid' }, body: { text: 'x' }, ifMatch: 7 })).rejects.toThrow();
+    await expect(client.request(draftSave, { params: { id: PERSON }, body: { text: 1 } as never, ifMatch: 7 })).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -151,6 +179,12 @@ describe('apiClient: requests (08 §7.1)', () => {
       client.request(API_ENDPOINTS['API-076'], { params: { person: PERSON }, body: { reasonCode: 'x_y' }, idempotencyKey: KEY }),
       // @ts-expect-error sign-in is a browser navigation, not a call
       client.request(API_ENDPOINTS['API-001']),
+      // @ts-expect-error a write marked `required` sends the version it was based on
+      client.request(draftSave, { params: { id: PERSON }, body: { text: 'x' } }),
+      // @ts-expect-error the version is a number, as RecordView.version is
+      client.request(draftSave, { params: { id: PERSON }, body: { text: 'x' }, ifMatch: '7' }),
+      // @ts-expect-error only a write marked in the contract sends If-Match
+      client.request(API_ENDPOINTS['API-003'], { idempotencyKey: KEY, ifMatch: 1 }),
     ];
     expect(calls).toBeTypeOf('function');
   });
@@ -166,7 +200,7 @@ describe('apiClient: answers and failures (08 §2.6, §7.2)', () => {
 
   it("hands an error envelope's code, message, details and request id to the caller", async () => {
     const { client, outcomes } = setup(envelope('CONFLICT_STALE', 409, { details: { version: 9 } }));
-    const error = await failure(client.request(draftSave, { params: { id: PERSON }, body: { text: 'x' }, ifMatch: '7' }));
+    const error = await failure(client.request(draftSave, { params: { id: PERSON }, body: { text: 'x' }, ifMatch: 7 }));
     expect(error).toMatchObject({
       kind: 'rejected', code: 'CONFLICT_STALE', status: 409, details: { version: 9 }, apiMessage: 'A message.', requestId: 'req-1',
     });

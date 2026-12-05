@@ -7,8 +7,11 @@ import {
   ApiErrorCode,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
+  ETAG_HEADER,
+  EntityTag,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_REPLAYED_HEADER,
+  IF_MATCH_HEADER,
   REQUEST_ID_HEADER,
   type Endpoint,
 } from '@pms/contracts/api';
@@ -26,14 +29,21 @@ export const UNAUDITED_WRITES = ['API-011', 'API-015', 'API-090'] as const;
 type Schema<E, K extends 'params' | 'query' | 'body'> = E extends { readonly [P in K]: infer S extends z.ZodType } ? S : never;
 type Field<N extends string, S extends z.ZodType> = Record<never, never> extends z.input<S> ? { [P in N]?: z.input<S> } : { [P in N]: z.input<S> };
 type Option<E, K extends 'params' | 'query' | 'body'> = [Schema<E, K>] extends [never] ? { [P in K]?: never } : Field<K, Schema<E, K>>;
+/**
+ * `If-Match`, from the endpoint's marker (08 §7.1): the version the change was based on, from the last answer
+ * (`RecordView.version`, then each `DraftSaved.version`). A stale one is `409 CONFLICT_STALE`, the caller's to show.
+ */
+type IfMatchOption<E extends CallableEndpoint> = E extends { readonly ifMatch: 'required' }
+  ? { ifMatch: number }
+  : E extends { readonly ifMatch: 'after_creation' }
+    ? { /** None on the PUT that creates the resource; its version on every later one. */ ifMatch?: number }
+    : { ifMatch?: never };
 type WriteOptions<E extends CallableEndpoint> = E['method'] extends 'GET'
   ? { idempotencyKey?: never; ifMatch?: never }
   : (E['id'] extends (typeof UNAUDITED_WRITES)[number]
       ? { idempotencyKey?: never }
-      : { /** The person's action's key, the same on every retry of it (08 §7.1). */ idempotencyKey: string }) & {
-      /** The version the change was based on, as `ApiResponse.version` gave it; sent as `If-Match` (08 §7.1). */
-      ifMatch?: string;
-    };
+      : { /** The person's action's key, the same on every retry of it (08 §7.1). */ idempotencyKey: string }) &
+      IfMatchOption<E>;
 
 /** What a call takes: the endpoint's params, query and body, typed from its schemas, and the write headers. */
 export type CallOptions<E extends CallableEndpoint> = Option<E, 'params'> &
@@ -45,8 +55,8 @@ export type ResponseData<E extends CallableEndpoint> = E['response'] extends z.Z
 
 export interface ApiResponse<T> {
   data: T;
-  /** The `ETag` version without its quotes, for the next `If-Match`; null when the resource has none. */
-  version: string | null;
+  /** The `ETag` header's version (`EntityTag`); null when the answer has none. */
+  version: number | null;
   /** True when the server answered a repeat of a write it had already done (`Idempotency-Replayed`): a success. */
   replayed: boolean;
   /** `X-Request-Id`, for support. */
@@ -150,7 +160,7 @@ interface LooseOptions {
   query?: unknown;
   body?: unknown;
   idempotencyKey?: string;
-  ifMatch?: string;
+  ifMatch?: number;
   signal?: AbortSignal;
 }
 
@@ -181,7 +191,7 @@ export function createApiClient({
       outcome(true, true, null);
       const result = (data: unknown): ApiResponse<unknown> => ({
         data,
-        version: unquote(response.headers.get('ETag')),
+        version: versionOf(response.headers.get(ETAG_HEADER)),
         replayed: response.headers.get(IDEMPOTENCY_REPLAYED_HEADER) === 'true',
         requestId,
       });
@@ -230,7 +240,7 @@ function init(endpoint: CallableEndpoint, options: LooseOptions): RequestInit {
     body = JSON.stringify(endpoint.body.parse(options.body));
   }
   if (options.idempotencyKey !== undefined) headers.set(IDEMPOTENCY_KEY_HEADER, options.idempotencyKey);
-  if (options.ifMatch !== undefined) headers.set('If-Match', `"${options.ifMatch}"`);
+  if (options.ifMatch !== undefined) headers.set(IF_MATCH_HEADER, EntityTag.encode(options.ifMatch));
   return {
     method: endpoint.method,
     headers,
@@ -250,10 +260,10 @@ async function readJson(response: Response): Promise<{ value: unknown } | null> 
   }
 }
 
-function unquote(etag: string | null): string | null {
-  if (etag === null) return null;
-  const quoted = /^(?:W\/)?"(.*)"$/.exec(etag);
-  return quoted ? (quoted[1] ?? '') : etag;
+/** The version in an `ETag` header, read with the contract's codec; anything else is no version. */
+function versionOf(etag: string | null): number | null {
+  const parsed = etag === null ? null : EntityTag.safeParse(etag);
+  return parsed?.success ? parsed.data : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
