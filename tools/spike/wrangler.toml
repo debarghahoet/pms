@@ -1,0 +1,11 @@
+# WI-LL-01 spike: runs locally, talks to the remote staging database. Never deployed.
+name = "pms-spike"
+main = "worker.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pms-staging"
+database_id = "b61e165c-1433-4db6-8e1e-af79604b961d"
+remote = true

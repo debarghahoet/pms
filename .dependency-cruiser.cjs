@@ -33,7 +33,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(dist|\\.wrangler)/' },
+    exclude: { path: '(^|/)(dist|\\.wrangler|\\.claude)/' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.worker.json' },
     enhancedResolveOptions: { exportsFields: ['exports'], conditionNames: ['import', 'default'], extensions: ['.ts', '.tsx', '.js'] },

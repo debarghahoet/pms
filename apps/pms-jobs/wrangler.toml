@@ -33,7 +33,7 @@ crons = ["* * * * *"]
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "pms-staging"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "b61e165c-1433-4db6-8e1e-af79604b961d"
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
