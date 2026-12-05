@@ -94,9 +94,9 @@ components:
     missingActuals: block_finalisation          # BR-45
     onCloseWithoutReview: leave_open            # CFG-181 (D8 (proposed)); the field replaces feature_flag.weekly_auto_finalise
     cycleParameters: [winner_roas_cutoff, winner_min_spend, eligibility_min_spend]   # M6, M3
-    # OPEN (13 open question 2): 08 started the pods on day 0 with interns included. Until the pod lead confirms,
-    # D6's company defaults apply: day 15, interns in conversations only.
-    eligibility: { employmentTypes: [employee, intern, contract] }
+    # OPEN (13 open question 2): 08's values, kept as this programme's override of D6's defaults (day 15, interns in
+    # conversations only) until the Performance Marketing lead and the HR sponsor confirm them.
+    eligibility: { conversationFromDay: 0, employmentTypes: [employee, intern, contract], interns: include }
   - key: feedback_360                           # D26: a 360 for every team, twice a year
     type: feedback
     label: 360 feedback

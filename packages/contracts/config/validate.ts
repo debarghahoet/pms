@@ -233,8 +233,7 @@ export function checkProgrammeRules(p: Programme, ctx: ValidationContext): Confi
         if (min > max || (recommended !== undefined && (recommended < min || recommended > max)))
           out.push(issue('CFG_RANGE_ORDER', at('raters'), `raters need min ≤ recommended ≤ max; got ${min}, ${recommended ?? '-'}, ${max}`));
         const moments = c.rounds.map((r) => r.moment);
-        duplicates(moments, (i) => at('rounds', i, 'moment'), 'round for moment', out);
-        if (new Set(moments).size !== FEEDBACK_ROUNDS_PER_YEAR || !RATING_MOMENTS.every((m) => moments.includes(m)))
+        if (moments.length !== FEEDBACK_ROUNDS_PER_YEAR || !RATING_MOMENTS.every((m) => moments.includes(m)))
           out.push(issue('CFG_FEEDBACK_ROUNDS', at('rounds'), `a 360 runs ${FEEDBACK_ROUNDS_PER_YEAR} rounds a year, one before each of ${RATING_MOMENTS.join(' and ')} (D26)`));
         break;
       }
