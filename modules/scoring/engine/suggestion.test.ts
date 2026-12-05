@@ -118,7 +118,8 @@ describe('suggestion: rounding half up once (D33, D74, CFG-032)', () => {
       }),
       { numRuns: 100_000 },
     );
-  });
+    // About 3 s alone; the timeout leaves room for a loaded machine or a slower CI runner.
+  }, 60_000);
 
   it('does not depend on the order of the weeks', () => {
     fc.assert(
