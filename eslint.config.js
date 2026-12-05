@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 const nodeGlobals = { process: 'readonly', console: 'readonly', module: 'writable', require: 'readonly', URL: 'readonly' };
 
 export default defineConfig(
-  { ignores: ['**/node_modules/**', 'dist/**', '.wrangler/**', '.claude/**', 'test-results/**', 'playwright-report/**', 'blob-report/**', 'design/**', '**/*.d.ts'] },
+  { ignores: ['**/node_modules/**', 'dist/**', '**/.wrangler/**', '.claude/**', 'test-results/**', 'playwright-report/**', 'blob-report/**', 'design/**', '**/*.d.ts'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
