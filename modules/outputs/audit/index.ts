@@ -6,3 +6,5 @@ export { type AuditDetails, DETAIL_KEYS, type DetailKey, type DetailValue } from
 export type { AuditActor, AuditContext, AuditDecision, AuditEvent, AuditResource, Dedupe, ReadDedupe } from './engine/event.ts';
 export { auditInsert, auditWrite } from './dal/events.ts';
 export { personRefInserts } from './dal/personRef.ts';
+// JOB-19 for pms-jobs (§9.6): the dispatcher commits a chunk's guard and writes with the run's cursor.
+export { AUDIT_DIGEST_JOB, type AuditDigestChunk, auditDigestChunk } from './jobs.ts';
