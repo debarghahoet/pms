@@ -14,6 +14,8 @@ export const EDITOR = {
   /** 09 SCR-04 "Delegated": the attribution preview. */
   onBehalfOf: (author: string, manager: string) => `Will be recorded as by ${author} on behalf of ${manager}`,
   dateLabel: (label: string) => `${label} (IST)`,
+  /** For a form without a date question: `recordOn` is still the date held (08 §7.4). */
+  defaultDateLabel: 'Date held',
   /** DateInput's range needs its words (12 CMP-09). Only "today" is known: the window's opening isn't in the contract yet *(proposal)*. */
   dateDescription: 'Today or earlier.',
   /** "Pointer 1 of 3" (09 SCR-04); the ones past the minimum are optional (09 M-02). */
@@ -29,6 +31,8 @@ export const EDITOR = {
   itemDue: (owner: string, due: string | null) => (due ? `${owner} · due ${due}` : `${owner} · no date`),
   newHeading: 'New action items',
   addItem: 'Add action item',
+  /** Why "Add action item" is held: the form's `maxItems` (13). *(proposal)* */
+  itemsFull: (max: number) => `Up to ${max} new action items.`,
   /** *(proposal)* */
   newItemLegend: (n: number) => `New action item ${n}`,
   itemText: 'Action item',
@@ -47,6 +51,9 @@ export const EDITOR = {
   discard: 'Discard draft',
   readOnly: "The PMS is read-only for maintenance, so you can't submit now. Your draft is safe.", // *(proposal)*, from 09 §3.8
 } as const;
+
+/** 12 CMP-22: the action bar's group. */
+export const FORM_ACTIONS = 'Form actions';
 
 /** UX-11's three, and nothing else in the status slot (11 §11.9). */
 export const AUTOSAVE = {
@@ -85,6 +92,15 @@ export const DIALOGS = {
   windowClosed: {
     title: "This check-in's window has closed", // *(proposal)*
     body: 'Ask HR to reopen it if it still needs recording.',
+    close: 'Back to the check-in', // *(proposal)*
+  },
+  /**
+   * The date held is before the window opened: only the API knows the opening (AG-06's `out_of_window`), so it's
+   * refused, not checked (09 §9.5 names the date, which the record doesn't carry yet). *(proposal)*
+   */
+  dateOutside: {
+    title: "The date held is before this check-in's window", // *(proposal)*
+    body: 'Choose a later date, no later than today.', // *(proposal)*
     close: 'Back to the check-in', // *(proposal)*
   },
   /** A refusal the client didn't predict: the client and server rules have drifted (11 §11.10). */

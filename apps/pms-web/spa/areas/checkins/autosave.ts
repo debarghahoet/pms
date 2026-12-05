@@ -39,7 +39,8 @@ export interface AutosaveOptions<B> {
   /** True for 409 CONFLICT_STALE. */
   isConflict: (error: unknown) => boolean;
   onStatus: (status: SaveStatus) => void;
-  onConflict: () => void;
+  /** The stale write's error: its `details` may carry the current record (08 §7.2). */
+  onConflict: (error: unknown) => void;
   intervalMs?: number;
   retryMs?: number;
   timers?: Timers;
@@ -52,7 +53,10 @@ export interface Autosave<B> {
   hold(): Promise<number>;
   /** Start saving again after `hold`, from `version` if the write in between moved it. */
   release(version?: number): void;
-  /** After a conflict: carry on from the server's `version`; with `body`, save it now ("Keep this one"). */
+  /**
+   * After a conflict, the autosave's or a held submit's: carry on from the server's `version`; with `body`, save it
+   * now ("Keep this one").
+   */
   resume(version: number, body?: B): void;
   /** Never save again (submitted or discarded). */
   stop(): void;
@@ -104,7 +108,7 @@ export function createAutosave<B>(options: AutosaveOptions<B>): Autosave<B> {
         if (isConflict(error)) {
           conflicted = true;
           status({ kind: 'conflict' });
-          if (!stopped) onConflict();
+          if (!stopped) onConflict(error);
           return;
         }
         status({ kind: 'failed' });
@@ -140,6 +144,7 @@ export function createAutosave<B>(options: AutosaveOptions<B>): Autosave<B> {
     },
     resume(next, body) {
       conflicted = false;
+      held = false;
       version = next;
       lastJson = null;
       pending = body === undefined ? null : { body, json: JSON.stringify(body) };

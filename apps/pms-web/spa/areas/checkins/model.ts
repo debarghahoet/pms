@@ -2,9 +2,9 @@
 // editor keeps, the body each write sends, and the checks a submit runs before anything is sent (11 §11.10).
 // Plain functions, no React: the pages render what these return.
 import {
+  AcknowledgeBody,
   type ActionItem,
-  ActionItemText,
-  type AmendBody,
+  AmendBody,
   type Answer,
   type DraftBody,
   type RecordFull,
@@ -243,8 +243,20 @@ export interface FieldError {
   readonly message: string;
 }
 
-/** The longest action item the API takes (08 §7.4). */
-export const ITEM_TEXT_MAX = ActionItemText.maxLength ?? 300;
+/**
+ * The longest new action item: 09 SCR-04's 200, which the screens hold to though the contract's ActionItemText takes
+ * 300 (AG-00 queued the mismatch for the pack).
+ */
+export const ITEM_TEXT_MAX = 200;
+
+/** An amend's reason note, as API-018 takes it (08 §7.4). */
+export const REASON_NOTE_MAX = AmendBody.shape.reasonNote.unwrap().maxLength ?? 300;
+
+/**
+ * The acknowledgement note: the contract's ceiling, CFG-100's 1000. A programme may allow fewer (its component's
+ * `acknowledge.commentMaxChars`), which RecordFull doesn't carry yet (AG-03); the API refuses a longer note.
+ */
+export const ACK_NOTE_MAX = AcknowledgeBody.shape.note.unwrap().maxLength ?? 1000;
 
 /** Every problem, in the fields' order on the page. An empty list means the submit may go. */
 export function validate(model: EditorModel, values: CheckinValues, today: string): FieldError[] {
@@ -287,10 +299,16 @@ export function validate(model: EditorModel, values: CheckinValues, today: strin
   return errors;
 }
 
-/** The amend's reason comes after the content, so its error does too. */
+/**
+ * The amend's reason comes after the content, so its errors do too. "Another reason" needs its note (API-018's 422
+ * REASON_REQUIRED, B-08).
+ */
 export function validateAmend(model: EditorModel, values: CheckinValues, reason: AmendReasonValue, today: string): FieldError[] {
   const errors = validate(model, values, today);
+  const note = reason.note.trim();
   if (!reason.code) errors.push({ field: FIELD_IDS.reason, message: MESSAGES.reasonMissing });
+  else if (reason.code === 'other' && note === '') errors.push({ field: FIELD_IDS.reasonNote, message: MESSAGES.reasonMissing });
+  if ([...note].length > REASON_NOTE_MAX) errors.push({ field: FIELD_IDS.reasonNote, message: MESSAGES.noteLong(REASON_NOTE_MAX) });
   return errors;
 }
 

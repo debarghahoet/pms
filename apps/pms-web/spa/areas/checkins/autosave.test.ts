@@ -116,6 +116,7 @@ describe('autosave (UX-11)', () => {
     await api.fail(new Stale());
     expect(last()).toEqual({ kind: 'conflict' });
     expect(onConflict).toHaveBeenCalledTimes(1);
+    expect(onConflict.mock.calls[0]?.[0]).toBeInstanceOf(Stale);
     autosave.change('ab');
     await vi.advanceTimersByTimeAsync(AUTOSAVE_RETRY_MS * 2);
     expect(api.sent).toHaveLength(1);
@@ -160,6 +161,14 @@ describe('autosave (UX-11)', () => {
     autosave.release();
     await vi.advanceTimersByTimeAsync(AUTOSAVE_INTERVAL_MS);
     expect(api.sent.at(-1)).toEqual({ body: 'ab', version: 4 });
+  });
+
+  it('carries on after a submit it held met a stale version, once the person chooses', async () => {
+    const { api, autosave } = setup();
+    autosave.change('a');
+    await autosave.hold(); // the submit answered 409 CONFLICT_STALE
+    autosave.resume(9, 'a');
+    expect(api.sent).toEqual([{ body: 'a', version: 9 }]);
   });
 
   it('sends what is unsaved at once when the page goes, after the save in flight, and nothing more', async () => {

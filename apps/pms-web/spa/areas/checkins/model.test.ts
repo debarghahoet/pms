@@ -173,6 +173,14 @@ describe("the checks before a submit, with 09 §9.5's words", () => {
     const errors = validateAmend(model, values, { code: null, note: '' }, TODAY);
     expect(errors.map((e) => e.field)).toEqual([FIELD_IDS.date, pointer(0), FIELD_IDS.concernNote('concern_flag'), FIELD_IDS.reason]);
   });
+
+  it('asks for the note with "Another reason" (API-018 REASON_REQUIRED), and holds new items to SCR-04\'s 200', () => {
+    const ok = withPointers(fresh(), ['One', 'Two', '']);
+    expect(validateAmend(model, ok, { code: 'other', note: ' ' }, TODAY)).toEqual([{ field: FIELD_IDS.reasonNote, message: MESSAGES.reasonMissing }]);
+    expect(validateAmend(model, ok, { code: 'correction', note: '' }, TODAY)).toEqual([]);
+    const added = { ...ok, added: [{ key: 'k', text: 'x'.repeat(201), owner: 'self' as const, dueOn: '' }] };
+    expect(validate(model, added, TODAY)).toEqual([{ field: FIELD_IDS.added('k'), message: MESSAGES.itemLong(200) }]);
+  });
 });
 
 describe('the "Visible to" line (09 §3.6)', () => {
