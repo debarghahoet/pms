@@ -222,9 +222,9 @@ function PersonaForm({ mode, persona, returnTo, submitLabel }: PersonaFormProps)
 }
 
 /**
- * Staging's SCR-01 actions (08 §A4.1a): the provider's button, held with its reason while API-163 reports staging's
- * OAuth client missing, then the persona picker. The route's loader has fetched the list, so this paints once. A list
- * that didn't load says nothing about the provider, so its button stays free: it may be the only way in.
+ * Staging's SCR-01 actions (08 §A4.1a): the provider's button, held with its reason until API-163 reports staging's
+ * OAuth client, then the persona picker. The route's loader has fetched the list, so this paints once. A list that
+ * didn't load holds the button too: without the provider, /auth/login answers an error page, not a sign-in.
  */
 export function StagingSignIn(): ReactNode {
   const { return: returnTo } = useSearch({ from: '/public/sign-in' });
@@ -232,7 +232,7 @@ export function StagingSignIn(): ReactNode {
   const list = useQuery(personaListQuery(api));
   const reasonId = useId();
   const headingId = useId();
-  const held = list.data?.googleSignIn === false;
+  const held = list.data?.googleSignIn !== true;
   return (
     <div className={styles.root} data-staging-only="">
       <div className={styles.provider}>

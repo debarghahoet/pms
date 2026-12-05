@@ -138,8 +138,8 @@ describe("SCR-01's persona picker (08 §A4.1a)", () => {
     act(() => fireEvent.click(trigger()));
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(trigger().textContent).toBe(PERSONA_COPY.choose);
-    // the list says nothing about the provider, which may be the only way in
-    expect(screen.getByRole('button', { name: SIGN_IN_PAGE.action }).getAttribute('aria-disabled')).toBeNull();
+    // held as well: without staging's OAuth client, /auth/login answers an error page, not a sign-in
+    expect(screen.getByRole('button', { name: SIGN_IN_PAGE.action }).getAttribute('aria-disabled')).toBe('true');
   });
 
   it('asks for a persona, then the code, as inline errors at the field, with focus there (D97)', async () => {
