@@ -1,0 +1,56 @@
+// The SPA's router (08 §2.6; 14 §1: AG-00 owns this file). Routes are declared in code, one area at a time, and
+// each area's pages are one lazy chunk (D80). The timing options are 11 §11.4's, set once for every route.
+import type { QueryClient } from '@tanstack/react-query';
+import { createRoute, createRouter, redirect, type RouterHistory } from '@tanstack/react-router';
+import { meArea } from './areas/me/area.ts';
+import { tasksArea } from './areas/tasks/area.ts';
+import { RouteErrorPage } from './routing/outcomes.tsx';
+import { rootRoute } from './routing/root.tsx';
+import { followRouteChanges } from './routing/routeChange.ts';
+
+/** Every area. A lane adds its own here, and its routes to the tree below. */
+export const AREAS = [tasksArea, meArea] as const;
+
+/** `/` is My tasks, the home for every role (09 §3.2). It replaces, so Back never lands on the redirect. */
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: '/tasks', replace: true });
+  },
+});
+
+const routeTree = rootRoute.addChildren([homeRoute, ...tasksArea.routes, ...meArea.routes]);
+
+/** 11 §11.4's timing and loading rules, set once for every route. */
+export const ROUTER_OPTIONS = {
+  defaultPendingMs: 300, // UX-29: the old page stays up to 300 ms, then the route's skeleton (library default 1000)
+  defaultPendingMinMs: 200, // once shown, the skeleton stays long enough not to flash (library default 500)
+  defaultPreload: false, // no loader on hover, focus or viewport: a read spends quota and may be audited
+  scrollRestoration: false, // it keeps positions in sessionStorage (AZ-51); each swap still scrolls to the top
+  defaultErrorComponent: RouteErrorPage,
+} as const;
+
+export interface AppRouterOptions {
+  queryClient: QueryClient;
+  /** Tests pass a memory history; the app uses the browser's. */
+  history?: RouterHistory;
+}
+
+export function createAppRouter({ queryClient, history }: AppRouterOptions) {
+  const router = createRouter({ routeTree, context: { queryClient }, ...(history ? { history } : {}), ...ROUTER_OPTIONS });
+  followRouteChanges(router);
+  return router;
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: AppRouter;
+  }
+  interface StaticDataRouteOption {
+    /** The page's name, for its title "[Page] · PMS" and the route-change announcement (11 §15.2). */
+    title?: string;
+  }
+}
