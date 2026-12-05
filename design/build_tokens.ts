@@ -831,7 +831,8 @@ export function main(argv: readonly string[]): number {
     const w = T.resolve(field(e, 'fontWeight'));
     if (w !== '400' && w !== '500') fail('g', `typography.${k}: weight must be 400 or 500 (600 needs a written reason)`);
   }
-  for (const [k, v] of [['base', '0'], ['sticky', '10'], ['banner', '20'], ['popover', '30'], ['dialog', '40'], ['skiplink', '50']]) {
+  // popover above dialog: AG-00's decision of 5 Dec 2026 (11 §7.3 still lists popover 30, dialog 40)
+  for (const [k, v] of [['base', '0'], ['sticky', '10'], ['banner', '20'], ['dialog', '30'], ['popover', '40'], ['skiplink', '50']]) {
     if (T.get(`z.${k}`) !== v) fail('g', `z.${k} must be ${v}`);
   }
   for (const [k, v] of [['fast', '120ms'], ['base', '160ms'], ['slow', '200ms'], ['ease', 'cubic-bezier(0.2, 0, 0, 1)'], ['ease-exit', 'cubic-bezier(0.4, 0, 1, 1)']]) {

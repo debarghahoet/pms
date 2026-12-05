@@ -68,5 +68,6 @@
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
-- Open: `--z-popover` (30) is below `--z-dialog` (40), and React Aria portals both to `<body>`. A Select inside a form dialog (CMP-16) would render under it unless Dialog portals its popovers into itself (`UNSAFE_PortalProvider`). Decide with Dialog.
+- Decided (AG-00, 5 Dec 2026): an overlay opened from another stacks above it, so `--z-popover` is now 40, above `--z-dialog` (30); only `--z-skiplink` (50) is higher. A Menu, Select or ComboBox popover inside a form dialog (CMP-16) renders above the dialog, though React Aria portals both to `<body>`. Changed in `design/DESIGN.md` and the generator's check (g) baseline; 11 §7.3 still lists popover 30 and dialog 40.
+- Watch: a dialog that opens on its own while a popover is open (the session warning, CMP-56) sits under that popover. SessionDialog should close open popovers when it opens.
 - The 8 px gap to the trigger is React Aria's default `offset`, equal to `--space-2`; a JS prop can't read the token.

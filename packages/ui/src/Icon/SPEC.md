@@ -25,6 +25,7 @@
 | eye | "Visible to" line | n/a | |
 | chevron | Menus, disclosures (down/up), back links (left), row links (right) | n/a | one drawing, turned by `direction` |
 | info | InlineMessage | n/a | |
+| spinner | A busy Button (11 §9.1 #15) | n/a | an open arc; Button turns it through motion.css |
 | sm / md | sm beside `--text-chip` and `--text-caption`; md beside `--text-ui` and larger | n/a | 11 §13.4 |
 
 ## 5. State matrix
@@ -64,4 +65,4 @@
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
-- Differs from 11 §9.1: CMP-18's set is used (check and info). 11 §9.1 lists "! in a circle" (error) and a spinner instead; both wait for their first consumer (ErrorSummary, Button's pending state).
+- Differs from 11 §9.1: CMP-18's set is used (check and info). 11 §9.1 lists "! in a circle" (error) and a spinner instead. The spinner is added for Button's pending state, so the set is 15 drawings; the error shape waits for its first consumer (ErrorSummary).

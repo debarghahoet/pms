@@ -1,0 +1,35 @@
+/* CMP-02 Link: --color-text-link (6.03:1 on canvas); the ring follows a 2 px radius (DESIGN.md ring-link: 2, offset 2 -> 4). */
+@layer components {
+  .root {
+    border-radius: var(--radius-2);
+    color: var(--color-text-link);                            /* visited is not styled (CMP-02) */
+    text-decoration-line: underline;
+    overflow-wrap: anywhere;                                  /* long text wraps (1.4.12) */
+  }
+  .root[data-hovered],
+  .root[data-pressed] {
+    color: var(--color-text-link-hover);
+  }
+  .root[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* on their own, not in a sentence: UI text, a 24 px target (2.5.8), underlined on hover */
+  .root[data-variant="standalone"],
+  .root[data-variant="back"] {
+    display: inline-flex;                                     /* no gap: the turned chevron's 7.5 to 8 px side bearing spaces it */
+    align-items: center;
+    min-block-size: var(--size-target-min);                   /* the 20 px line alone is under 24 */
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    text-decoration-line: none;
+  }
+  .root[data-variant="standalone"][data-hovered],
+  .root[data-variant="back"][data-hovered] {
+    text-decoration-line: underline;
+  }
+}
