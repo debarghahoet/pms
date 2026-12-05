@@ -1,5 +1,7 @@
 // UI components on React Aria Components (D80), styled only by tokens.css (D96). Filled from WI-LL-21.
 // Each component has a SPEC.md beside it (11 §14.2).
+export { ActionBar, DOCK_OFFSET_PROPERTY } from './ActionBar/ActionBar.tsx';
+export type { ActionBarProps } from './ActionBar/ActionBar.tsx';
 export { BANNER_LIMIT, BANNER_ORDER, Banner, BannerStack, NOTICE_ORDER, Notice, NoticeBar } from './Banner/Banner.tsx';
 export type { BannerKind, BannerProps, DataAttributes, NoticeKind, NoticeProps } from './Banner/Banner.tsx';
 export { Button } from './Button/Button.tsx';

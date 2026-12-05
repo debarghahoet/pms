@@ -1,0 +1,91 @@
+/* CMP-22 ActionBar: radius 0, the full width of its form; its buttons keep their own radius (12). */
+@layer components {
+  .root {
+    box-sizing: border-box;
+  }
+  /* the outer box sticks, so its containing block is the form; it rests directly above the notice bar */
+  .root[data-position="sticky"] {
+    position: sticky;
+    inset-block-end: var(--dock-size, 0px);
+    z-index: var(--z-sticky);
+  }
+  .bar {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    background-color: var(--color-bg-canvas);
+  }
+  /* a hairline where content scrolls under it: flat, hairlines not shadows (DESIGN.md), as AppShell's header */
+  .root[data-position="sticky"] .bar {
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  /* its own row, so the words never move a button (LS-3, 11 §11.9); "" keeps the line */
+  .status {
+    min-block-size: 1lh;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    font-variant-numeric: tabular-nums;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);                       /* the buttons, the hint and the far end: groups apart */
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .hint {
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .end {
+    margin-inline-start: auto;                                /* the far end (12) */
+  }
+
+  /* a shortcut hint is noise where the main pointer is touch */
+  @media (pointer: coarse) {
+    .hint {
+      display: none;
+    }
+  }
+
+  /* below 600 px (M-02): fixed to the window; the outer box keeps the bar's place, so the form's end stays clear */
+  @media (width < 600px) {
+    .root[data-position="sticky"] {
+      position: static;
+      padding-block-start: var(--dock-offset, 0px);
+    }
+    .root[data-position="sticky"] .bar {
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: 0;
+      z-index: var(--z-sticky);
+      padding-inline: var(--layout-gutter);
+    }
+    .actions {
+      flex: 1 1 100%;
+    }
+    .actions > * {
+      flex: 1 1 auto;                                         /* the buttons share their rows */
+    }
+    .actions > :first-child {
+      flex-basis: 100%;                                       /* the primary, full width (11 §11.9) */
+    }
+  }
+}

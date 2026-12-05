@@ -52,7 +52,7 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 | dismissed | Dismiss | focus moves to the page's `h1`, then the caller removes it; a waiting third takes its place | the person's input, in the click's frame (LS-6) | — |
 | notice arrives | the caller passes a Notice | it rises in at the bottom; `--dock-size` grows | an overlay; the page gains end padding (LS-4) | once: paused as an alert, the others as status |
 | notice changes kind | a more urgent one, or another | a new element, keyed by kind (rule 4) | the overlay's own | once |
-| notice leaves | the condition ends | removed; `--dock-size` cleared | nothing above moves | — |
+| notice leaves | the condition ends | removed; `--dock-size` back to 0 | nothing above moves | — |
 | long text | — | wraps; the actions go under the words | grows in block size | — |
 
 ## 6. Accessibility
@@ -61,7 +61,7 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 - Under a modal Dialog the bar stays audible: it is marked `data-react-aria-top-layer`, React Aria's mark for toasts, so the modal doesn't make it inert. A paused notice that answers an action taken in a confirm dialog is still heard (tested, both when it was there first and when it arrives). The scrim still covers it, and focus stays in the dialog.
 - Dismiss is a text Button named "Dismiss" and described by the banner's words, so several are told apart. After it, focus goes to the page's `h1` (11 §15.2), given `tabindex="-1"` if it has none. Tested.
 - Colour isn't the only signal: the words carry the meaning; paused and network add the error shape.
-- 2.4.11: AppShell pads `<main>` and the root's scroll padding by `--dock-size`, so a focused field is never hidden behind the bar.
+- 2.4.11: AppShell pads `<main>` and the root's scroll padding by `--dock-size`, so a focused field is never hidden behind the bar. Below 600 px the bar rises above a form's fixed action bar by `--dock-offset` (11 §11.7 rule 7, §11.17); from 600 px the sticky action bar rests on it instead (ActionBar's SPEC says why).
 
 ## 7. Layout-shift plan
 | Change | Async? | Technique (§11.3 row) | Why nothing moves |
@@ -81,7 +81,7 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 - Every word comes from the caller (09 §3.8, §9.5), with dates and times per 09 §9.4. The kit's only word is "Dismiss". The staging banner's words come from the staging-only build (08 §A4.1a); they never appear in the kit, so production's build carries neither them nor the attribute that marks them (08 §A4.1a test 4c).
 
 ## 11. Tests
-- `Banner.test.ts`: a Fragment's banners are read, and a wrapper or bare text throws; a boolean `data-*` value reaches the root; the bar stays audible under a modal Dialog; words, action and Dismiss in order, info tone, no icon, no live role, and `data-*` on the root; the stack puts environment first, uncounted, then two in 09's order, and a dismiss lets the third in; nothing renders with no banners; Dismiss is described by the words and moves focus to the `h1`; type errors for dismissing environment and for a dismissible kind without `onDismiss`; the bar's two live regions exist before a notice; paused wins over network and is the alert, warning-toned with the error shape; a change of kind replaces the element, read-only and network in the status region; `--dock-size` follows the measured height and clears on unmount.
+- `Banner.test.ts`: a Fragment's banners are read, and a wrapper or bare text throws; a boolean `data-*` value reaches the root; the bar stays audible under a modal Dialog; words, action and Dismiss in order, info tone, no icon, no live role, and `data-*` on the root; the stack puts environment first, uncounted, then two in 09's order, and a dismiss lets the third in; nothing renders with no banners; Dismiss is described by the words and moves focus to the `h1`; type errors for dismissing environment and for a dismissible kind without `onDismiss`; the bar's two live regions exist before a notice; paused wins over network and is the alert, warning-toned with the error shape; a change of kind replaces the element, read-only and network in the status region; `--dock-size` is 0 while empty, follows the measured height, and is removed on unmount.
 - Journeys, probe, axe and screenshots: open, with AppShell and SCR-01.
 
 ## 12. Inventory record
@@ -89,5 +89,5 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 - Differs from 12: its anatomy says "Icon (info or △)"; 11 §9.1 says information banners lead with their words and have no icon, and the paused banner takes the error shape. Built to 11.
 - Proposals: `environment`'s info tone; read-only's info tone; network's warning tone and error shape; a third banner waits until one is dismissed (12's own proposal).
 - AppShell's part (AG-10): render `BannerStack` under the header and `NoticeBar` once; set `main { padding-block-end: var(--dock-size, 0px) }` and the root's `scroll-padding-block-end: var(--dock-size, 0px)` (11 §11.7 rule 6); give the environment Banner the staging words and the attribute that marks staging-only output (both AG-10's, from the staging-only branch).
-- Deferred: `--dock-offset`, which lifts the bar above FormShell's sticky action bar (rule 7), comes with FormShell. Watch: whether the watermark header counts toward the two (09 §3.8 ranks it); Watermark isn't built yet.
+- `--dock-offset` (rule 7) came with ActionBar; the measuring hook is the shared `blockSize.ts`. Watch: whether the watermark header counts toward the two (09 §3.8 ranks it); Watermark isn't built yet.
 - A notice's words never change while it shows (rule 4): a different message is a different kind, or a new Notice the caller keys.

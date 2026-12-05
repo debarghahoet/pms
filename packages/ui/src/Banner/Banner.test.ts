@@ -147,7 +147,7 @@ describe('NoticeBar (CMP-37, the bottom bar)', () => {
     expect(alert.textContent).toMatch(/^The PMS is paused/);
   });
 
-  it('writes its measured height to --dock-size on the root, and clears it when it leaves', () => {
+  it('writes its measured height to --dock-size on the root, and removes it when it leaves', () => {
     let measured: (() => void) | undefined;
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: () => void) {
@@ -158,11 +158,11 @@ describe('NoticeBar (CMP-37, the bottom bar)', () => {
     });
     const root = document.documentElement;
     const { rerender, unmount } = render(h(NoticeBar, null));
-    expect(root.style.getPropertyValue('--dock-size')).toBe('');
+    expect(root.style.getPropertyValue('--dock-size')).toBe('0px'); // empty: AppShell's resting value
 
     rerender(h(NoticeBar, null, paused()));
     const dock = document.querySelector<HTMLElement>('[data-component="notice-bar"]');
-    if (dock) Object.defineProperty(dock, 'offsetHeight', { configurable: true, value: 68 });
+    if (dock) dock.getBoundingClientRect = () => DOMRect.fromRect({ width: 1280, height: 68 });
     act(() => measured?.());
     expect(root.style.getPropertyValue('--dock-size')).toBe('68px');
 
