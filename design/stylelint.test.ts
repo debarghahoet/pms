@@ -154,3 +154,26 @@ describe('no unlayered component CSS (11 §13.1)', () => {
     expect(bad).toEqual([]);
   });
 });
+
+// Nothing compiles the kit's CSS against tokens.css, and Stylelint's patterns accept a misspelt
+// token, so a typo would silently fall back to the initial value. Every var(--x) must name a token,
+// a property the same file declares, or one of 11's documented local properties.
+const LOCAL = new Set(['--nest-r', '--nest-inset']); // 11 §6.3: set by a container, read by its listed children
+
+describe('every custom property a module reads exists', () => {
+  const tokens = new Set(readFileSync(join(repo, 'packages/ui/src/tokens.css'), 'utf8').match(/--[\w-]+(?=\s*:)/g));
+
+  it('finds the token set', () => {
+    expect(tokens.has('--color-text')).toBe(true);
+    expect(tokens.size).toBeGreaterThan(200);
+  });
+
+  it.each(moduleFiles(join(repo, 'packages')).map((f) => [relative(repo, f), f]))('%s', (_rel, file) => {
+    const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const declared = new Set(css.match(/--[\w-]+(?=\s*:)/g));
+    const unknown = [...css.matchAll(/var\(\s*(--[\w-]+)/g)]
+      .map((m) => m[1] ?? '')
+      .filter((name) => !tokens.has(name) && !declared.has(name) && !LOCAL.has(name));
+    expect(unknown).toEqual([]);
+  });
+});

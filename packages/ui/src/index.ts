@@ -1,2 +1,4 @@
 // UI components on React Aria Components (D80), styled only by tokens.css (D96). Filled from WI-LL-21.
-export {};
+// Each component has a SPEC.md beside it (11 §14.2).
+export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
+export type { IconName, IconProps } from './Icon/Icon.tsx';
