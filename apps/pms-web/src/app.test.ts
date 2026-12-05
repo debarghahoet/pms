@@ -49,10 +49,11 @@ describe('pms-web shell', () => {
   });
 });
 
-describe('the check-in routes (WI-LL-15)', () => {
-  // API-010, API-012 and API-014 to API-020, each by its method.
+describe('the check-in routes and My tasks (WI-LL-15)', () => {
+  // API-007, API-010, API-012 and API-014 to API-020, each by its method.
   const id = crypto.randomUUID();
   const CALLS = [
+    ['GET', '/api/v1/me/tasks'],
     ['PATCH', `/api/v1/me/action-items/${id}`],
     ['POST', `/api/v1/assignments/${id}/start`],
     ['GET', `/api/v1/records/${id}`],

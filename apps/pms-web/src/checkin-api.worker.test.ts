@@ -1,8 +1,9 @@
 // WI-LL-15 served by pms-web (08 §7.1, §7.3, §12.1): the proof-of-concept loop through the app as deployed, on the
-// seed. Personas sign in; the Tech manager starts, saves and submits a report's December check-in; the report reads
-// it, acknowledges it and closes an action item they own; a persona outside those relationships gets 404. Without
-// CONTENT_KEK_V1 only the content routes refuse. The seed and its people are synthetic, the access code is made at
-// run time, and the KEK is the tests' own (db/seed/testkit.ts). The clock is fixed where AG-06's tests fix it.
+// seed. Personas sign in; the Tech manager finds the check-in in My tasks, starts, saves and submits it; the report
+// reads it, acknowledges it and closes an action item they own, and the tasks clear; a persona outside those
+// relationships gets 404. Without CONTENT_KEK_V1 only the content routes refuse. The seed and its people are
+// synthetic, the access code is made at run time, and the KEK is the tests' own (db/seed/testkit.ts). The clock is
+// fixed where AG-06's tests fix it.
 import { env } from 'cloudflare:test';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sessionIdHash } from '@pms/access';
@@ -14,6 +15,7 @@ import {
   EntityTag,
   IDEMPOTENCY_KEY_HEADER,
   IF_MATCH_HEADER,
+  MyTasks,
   RecordFull,
   REQUEST_ID_HEADER,
   Session,
@@ -91,6 +93,14 @@ function call(method: string, path: string, o: Call): Promise<Response> {
   return Promise.resolve(built[build].request(`https://pms.test${path}`, init, build === 'kek' ? e : bare));
 }
 
+/** API-007: the person's tasks. Metadata only, so never audited. */
+async function tasksOf(sid: string, build: keyof typeof built = 'kek'): Promise<MyTasks['tasks']> {
+  const res = await call('GET', '/api/v1/me/tasks', { sid, build });
+  expect(res.status).toBe(200);
+  expect(await all('SELECT seq FROM audit_event WHERE request_id = ?1', res.headers.get(REQUEST_ID_HEADER))).toEqual([]);
+  return MyTasks.parse(await res.json()).tasks;
+}
+
 async function errorOf(res: Response): Promise<{ status: number; code: string }> {
   return { status: res.status, code: ApiErrorBody.parse(await res.json()).error.code };
 }
@@ -118,20 +128,28 @@ async function snapshot(recordId: string, sid: string) {
 describe("the proof of concept on pms-web: Tech Manager A's December check-in with Tech Engineer 07", () => {
   let manager = '';
   let engineer = '';
+  let assignmentId = '';
   let recordId = '';
   let itemId = '';
   /** Each audited request: its request id, the session that made it and the action it writes. */
   const audited: { rid: string; sid: string; action: string }[] = [];
   const audit = (res: Response, sid: string, action: string) => audited.push({ rid: res.headers.get(REQUEST_ID_HEADER) ?? '', sid, action });
+  /** The manager's task to hold this check-in, if listed (API-007). */
+  const holdTask = async () => (await tasksOf(manager)).filter((t) => t.kind === 'hold_checkin' && t.assignmentId === assignmentId);
 
-  it('the manager signs in by persona and starts the check-in (API-012), through the API steps', async () => {
+  it('the manager signs in by persona, sees the check-in to hold (API-007) and starts it (API-012), through the API steps', async () => {
     manager = await signIn('tech_manager');
-    const assignment = await one<{ id: string }>(
-      `SELECT a.id FROM assignment a JOIN cycle c ON c.id = a.cycle_id
-        WHERE a.subject_person_id = ?1 AND a.kind = 'checkin' AND c.period_key = '2026-12'`,
-      await personId('SYN-T107'),
-    );
-    const res = await call('POST', `/api/v1/assignments/${assignment.id}/start`, { sid: manager, body: {}, key: true });
+    assignmentId = (
+      await one<{ id: string }>(
+        `SELECT a.id FROM assignment a JOIN cycle c ON c.id = a.cycle_id
+          WHERE a.subject_person_id = ?1 AND a.kind = 'checkin' AND c.period_key = '2026-12'`,
+        await personId('SYN-T107'),
+      )
+    ).id;
+    expect(await holdTask()).toMatchObject([
+      { kind: 'hold_checkin', state: 'pending', recordId: null, subject: { id: await personId('SYN-T107') }, cycle: { periodKey: '2026-12' }, onBehalfOf: null },
+    ]);
+    const res = await call('POST', `/api/v1/assignments/${assignmentId}/start`, { sid: manager, body: {}, key: true });
     expect(res.status).toBe(200);
     expect(res.headers.get(ETAG_HEADER)).toBe('"1"');
     // the session step ran: the idle deadline of a session made at this instant (§8.3)
@@ -160,8 +178,10 @@ describe("the proof of concept on pms-web: Tech Manager A's December check-in wi
     audit(res, manager, 'checkin.submit');
   });
 
-  it('the engineer signs in by persona, reads it (API-014) and acknowledges it (API-019)', async () => {
+  it('the engineer signs in by persona, reads it (API-014) and acknowledges it (API-019), which clears both tasks (API-007)', async () => {
     engineer = await signIn('tech_engineer');
+    const ackTask = async () => (await tasksOf(engineer)).filter((t) => t.kind === 'acknowledge_checkin' && t.recordId === recordId);
+    expect(await ackTask()).toMatchObject([{ kind: 'acknowledge_checkin', recordOn: ON }]);
     const read = await call('GET', `/api/v1/records/${recordId}`, { sid: engineer });
     expect([read.status, read.headers.get(ETAG_HEADER)]).toEqual([200, '"3"']);
     const view = RecordFull.parse(await read.json());
@@ -171,6 +191,8 @@ describe("the proof of concept on pms-web: Tech Manager A's December check-in wi
     expect([ack.status, ack.headers.get(ETAG_HEADER)]).toEqual([200, '"4"']);
     expect(RecordFull.parse(await ack.json())).toMatchObject({ ack: { state: 'acknowledged' }, ackNote: 'Agreed.' });
     audit(ack, engineer, 'checkin.acknowledge');
+    expect(await ackTask()).toEqual([]);
+    expect(await holdTask()).toEqual([]);
   });
 
   it('the engineer closes the action item they own (API-010)', async () => {
@@ -194,11 +216,12 @@ describe("the proof of concept on pms-web: Tech Manager A's December check-in wi
     }
   });
 
-  it('without CONTENT_KEK_V1: API-014 answers 500 INTERNAL and writes nothing, while sign-in and API-005 still answer', async () => {
+  it('without CONTENT_KEK_V1: API-014 answers 500 INTERNAL and writes nothing, while sign-in, API-005 and API-007 still answer', async () => {
     const head = await signIn('tech_head', 'bare');
     const session = await call('GET', '/api/v1/session', { sid: head, build: 'bare' });
     expect(session.status).toBe(200);
     expect(Session.parse(await session.json()).person.id).toBe(await personId('SYN-T001'));
+    await tasksOf(head, 'bare');
     const before = await snapshot(recordId, head);
     expect(before.counts.audit_event).toBeGreaterThan(0);
     expect(await errorOf(await call('GET', `/api/v1/records/${recordId}`, { sid: head, build: 'bare' }))).toEqual({ status: 500, code: 'INTERNAL' });

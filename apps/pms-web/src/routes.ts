@@ -8,6 +8,7 @@ import { stepUpRoute } from './routes/auth';
 import { googleRoutes } from './routes/google';
 import { personaRoutes } from './routes/persona';
 import { logout, session } from './routes/session';
+import { tasks } from './routes/tasks';
 
 export type { RouteDef } from './http';
 
@@ -42,6 +43,7 @@ export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
     logout,
     stepUpRoute(deps.personas, personaOn, deps.identity),
     session,
+    tasks,
     ...(personaOn ? personaRoutes(deps.personas, googleServed) : []),
   ];
 }
