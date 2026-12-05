@@ -95,6 +95,24 @@ async function theCycle(db: D1Database): Promise<string> {
   return cycle;
 }
 
+/** A reporting line from `personId` to `managerId`: primary, open-ended and in force since 2025-01-01 by default. */
+export async function addLine(
+  db: D1Database,
+  personId: string,
+  managerId: string,
+  spec: { kind?: 'primary' | 'dotted'; validFrom?: string; validTo?: string | null } = {},
+): Promise<string> {
+  const id = uuid();
+  await db
+    .prepare(
+      `INSERT INTO reporting_line (id, person_id, manager_person_id, kind, valid_from, valid_to, source, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'succession', ?7)`,
+    )
+    .bind(id, personId, managerId, spec.kind ?? 'primary', spec.validFrom ?? '2025-01-01', spec.validTo ?? null, T)
+    .run();
+  return id;
+}
+
 /** A cycle_participant row: a roster place, the simplest access basis (AZ-11 e). */
 export async function addRosterPlace(db: D1Database, personId: string): Promise<void> {
   await db

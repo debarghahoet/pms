@@ -6,10 +6,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { type Persona, personaDirectory, sessionIdHash } from '@pms/access';
 import { ApiErrorBody, PersonaRefusal, Session } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
-import { addMs, nowUtc } from '@pms/platform/time';
+import { addMs, istDate, nowUtc } from '@pms/platform/time';
 import { createApp } from './app';
 import type { AppDeps } from './http';
-import { addLink, addPerson, addRole, addSession, cookieOf, prepareDb, randomSecret, spa, testEnv, type TestEnv } from './test-fixtures';
+import { addLine, addLink, addPerson, addRole, addSession, cookieOf, prepareDb, randomSecret, spa, testEnv, type TestEnv } from './test-fixtures';
 
 const db = env.DB;
 beforeAll(() => prepareDb(db));
@@ -113,6 +113,26 @@ describe('API-164 login', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ action: 'auth.persona_sign_in', decision: 'deny', reason_code: outcome, session_id_hash: null });
     expect(await db.prepare('SELECT COUNT(*) AS n FROM session WHERE person_id = ?1').bind(w.people.edge?.id).first('n')).toBe(0);
+  });
+
+  // AZ-11 (e)'s line basis: a primary line in force today over someone on a roster. Lines are [valid_from, valid_to)
+  // (08 §6.3), so one ending today no longer counts; a dotted line never does (AZ-77).
+  it.each([
+    ['a primary line ending tomorrow', { validTo: 1 }, 204],
+    ['a primary line ending today', { validTo: 0 }, 403],
+    ['a primary line starting tomorrow', { validFrom: 1 }, 403],
+    ['a dotted line', { kind: 'dotted' as const }, 403],
+  ])('lets a manager in on a line basis only while it is in force: %s', async (_label, line, status) => {
+    const w = await world({ manager: { basis: false }, report: {} });
+    const day = (n: number) => istDate(addMs(nowUtc(), n * 86_400_000));
+    await addLine(db, w.people.report?.id ?? '', w.people.manager?.id ?? '', {
+      ...('kind' in line ? { kind: line.kind } : {}),
+      ...('validTo' in line ? { validTo: day(line.validTo) } : {}),
+      ...('validFrom' in line ? { validFrom: day(line.validFrom) } : {}),
+    });
+    const res = await signIn(w, 'manager');
+    expect(res.status).toBe(status);
+    if (status === 403) expect(ApiErrorBody.parse(await res.json()).error.details).toEqual({ outcome: 'no_access' });
   });
 
   it("refuses a key whose person isn't seeded as no_access, not a failure", async () => {
