@@ -1,10 +1,13 @@
-# JOB-23 backup-export (WI-LL-22; 08 §9.7; 07 §9.8, §12.2; D69).
+# JOB-23 backup-export (WI-LL-22; 08 §9.7; 07 §9.8, §10.2, §12.2; D69).
 # - Daily at 22:00 UTC (03:30 IST), inside the dispatcher's 03:25-03:45 IST quiet period.
-# - Exports pms-prod and encrypts it with age to the backup public key. The plaintext exists only
-#   on this ephemeral runner and the export is never stored as a workflow artifact (07 §12.2).
-# - Uploads it to the company Shared Drive folder, checks the upload, then deletes copies older
-#   than 14 days. Nothing is deleted unless today's copy is confirmed.
+# - Exports pms-prod and encrypts it with age to the backup public key before anything is uploaded.
+#   The plaintext exists only on this ephemeral runner: it is never a workflow artifact (07 §12.2),
+#   and it is shredded right after encryption and again in an always-run step.
+# - Uploads the encrypted file to the company Shared Drive folder, checks the upload, then deletes
+#   copies older than 14 days. Nothing is deleted unless today's copy is confirmed.
 # - GitHub's failure email is the alert (07 §12.1: maintainer and Tech lead).
+# - The Cloudflare token is in the environment of the export step only. No other step, and no
+#   third-party action, sees a Cloudflare credential.
 # OPEN: which credential uploads to the Shared Drive is 08 Handback (e) question 14. This file
 # follows 07 §9.8's proposal, keyless Workload Identity Federation, which is unverified for Drive.
 # The fallback is a service-account key held as a secret in the `backup` environment.
@@ -12,7 +15,7 @@
 #   secret CLOUDFLARE_API_TOKEN (production account: D1 Read, or D1 Edit if export needs it, WI-AR-34);
 #   variables CLOUDFLARE_ACCOUNT_ID, BACKUP_AGE_RECIPIENT (the age public key), BACKUP_DRIVE_FOLDER_ID,
 #   GCP_WORKLOAD_IDENTITY_PROVIDER, BACKUP_SERVICE_ACCOUNT.
-# TODO(07 §11.5): pin every action to a commit SHA once the GitHub repository exists.
+# Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: d1-backup
 
 on:
@@ -36,16 +39,13 @@ jobs:
       contents: read
       id-token: write # GitHub's OIDC token, exchanged for a short-lived Google token
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: 'false'
       DRIVE_FOLDER_ID: ${{ vars.BACKUP_DRIVE_FOLDER_ID }}
       KEEP_DAYS: '14'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -55,6 +55,9 @@ jobs:
 
       - name: Export pms-prod and encrypt it
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
           AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
         run: |
           set -euo pipefail
@@ -71,12 +74,16 @@ jobs:
 
       - name: Get a Google token for the Shared Drive (Workload Identity Federation)
         id: google
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.BACKUP_SERVICE_ACCOUNT }}
           token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/drive
+          # drive.file: only the files this identity created, which is all the job needs (07 §10.2).
+          # (unverified) that drive.file allows creating a file in a Shared Drive folder the identity
+          # did not create, and listing and permanently deleting its own files there. If the first
+          # run is refused, widen nothing silently: raise it with the build lead (08 Handback (e) 14).
+          access_token_scopes: https://www.googleapis.com/auth/drive.file
           create_credentials_file: false
 
       - name: Upload to the Shared Drive and check it
@@ -118,6 +125,8 @@ jobs:
           done
           echo "Deleted $(wc -w <<<"$ids") copies created before $cutoff" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Remove the local copy
+      - name: Remove the local copies, plaintext first
         if: always()
-        run: rm -f "$RUNNER_TEMP"/pms-prod*
+        run: |
+          if [ -f "$RUNNER_TEMP/pms-prod.sql" ]; then shred -u "$RUNNER_TEMP/pms-prod.sql"; fi
+          rm -f "$RUNNER_TEMP"/pms-prod-*.sql.age

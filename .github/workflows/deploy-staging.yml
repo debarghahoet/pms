@@ -2,11 +2,13 @@
 # - Runs after `ci` passes on a push to main, and deploys the commit that ci checked.
 # - Staging is a separate Cloudflare account with its own token (06 TM-28, AZ-114). The
 #   credentials come only from the `staging` GitHub environment, never from production's.
+# - The Cloudflare token is in the environment of the wrangler steps only. `npm ci`, the build,
+#   the actions and the smoke journey never see it.
 # - Only CI applies migrations to a remote database (D70). They run before the new code is deployed.
 # - Then the @smoke journey runs against staging (08 §13.5: "E2E on staging").
 # Environment `staging`: secret CLOUDFLARE_API_TOKEN (staging account: Workers Scripts Edit, D1 Edit);
 # variables CLOUDFLARE_ACCOUNT_ID and APP_ORIGIN. Set-up: docs/runbooks/first-deploy.md.
-# TODO(07 §11.5): pin every action to a commit SHA once the GitHub repository exists.
+# Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: deploy-staging
 
 on:
@@ -36,16 +38,14 @@ jobs:
       name: staging
       url: ${{ vars.APP_ORIGIN }}
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: 'false'
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -56,13 +56,22 @@ jobs:
         run: npm run build
 
       - name: Apply migrations to pms-staging (D70)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler d1 migrations apply DB --remote --env staging --config apps/pms-web/wrangler.toml
 
       - name: Deploy pms-web-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: >-
           npx wrangler deploy --env staging --config apps/pms-web/wrangler.toml
           --outdir "$RUNNER_TEMP/bundle-web" --message "$DEPLOY_SHA"
       - name: Deploy pms-jobs-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: >-
           npx wrangler deploy --env staging --config apps/pms-jobs/wrangler.toml
           --outdir "$RUNNER_TEMP/bundle-jobs" --message "$DEPLOY_SHA"
