@@ -190,7 +190,7 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
 
   it("shows the session's global mode from the first paint: read-only in the notice bar, locked as the full page (AZ-21)", async () => {
     await open('/tasks', signedIn({ mode: 'read_only' }));
-    expect(document.querySelector('[data-notice="read-only"]')?.textContent).toContain('The PMS is read-only for maintenance.');
+    expect(document.querySelector('[data-component="notice"][data-kind="read-only"]')?.textContent).toContain('The PMS is read-only for maintenance.');
     cleanup();
     await open('/tasks', signedIn({ mode: 'locked' }));
     const h1 = await heading();
@@ -263,10 +263,10 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
   it('shows a call with no answer in the notice bar, whose Try again asks the health check (09 §3.10)', async () => {
     const { worker } = await open('/tasks');
     act(() => worker.system.report({ answered: false, ok: false, write: false, failure: 'unreachable' }));
-    const bar = document.querySelector('[data-notice="network"]');
+    const bar = document.querySelector('[data-component="notice"][data-kind="network"]');
     expect(bar?.textContent).toContain("We can't reach the PMS right now.");
     fireEvent.click(within(bar as HTMLElement).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(document.querySelector('[data-notice]')).toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-component="notice"]')).toBeNull());
     expect(worker.calls).toContain('GET /healthz');
   });
 

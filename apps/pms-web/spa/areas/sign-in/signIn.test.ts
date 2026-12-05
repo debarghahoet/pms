@@ -112,7 +112,7 @@ describe('the sign-in page (SCR-01)', () => {
       signedOut({ 'GET /healthz': () => Promise.reject(new TypeError('Failed to fetch')) }),
     );
     press(SIGN_IN_PAGE.action);
-    await waitFor(() => expect(document.querySelector('[data-notice="network"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-component="notice"][data-kind="network"]')).not.toBeNull());
     expect(screen.getByRole('button', { name: SIGN_IN_PAGE.action }).getAttribute('aria-disabled')).toBeNull();
     expect(router.state.location.pathname).toBe('/sign-in');
     expect(assign).not.toHaveBeenCalled();

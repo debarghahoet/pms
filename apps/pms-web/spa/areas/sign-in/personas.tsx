@@ -1,20 +1,20 @@
 // Staging's persona sign-in on SCR-01 (08 §A4.1a, WI-LL-55): the picker under the provider's button, and the persona
 // step-up form. Only staging's build has this chunk: ./staging.ts imports it inside the mode's branch, and each root
 // element here carries `data-staging-only`, which production's build must not contain (test 4c).
-// TODO(AG-09 CMP-03, CMP-07, CMP-20): TextField, Select and Field replace the native controls once they merge.
 import {
   NO_ACCESS_PATH,
   PERSONA_ENDPOINTS,
   PERSONA_TEAMS,
+  type Persona,
   PersonaRefusal,
   type PersonaSignInMode,
   type PersonaTeam,
   type SignInOutcome,
 } from '@pms/contracts/api';
-import { Button, OutcomePage, announce } from '@pms/ui';
+import { Button, Icon, OutcomePage, Select, SelectItem, SelectSection, TextField, announce } from '@pms/ui';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { rootRouteId, useNavigate, useRouteContext, useSearch } from '@tanstack/react-router';
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApiError, newIdempotencyKey, type ApiClient } from '../../apiClient.ts';
 import { NotFoundPage } from '../../routing/outcomes.tsx';
 import { HOME, type RouterContext } from '../../routing/shell.tsx';
@@ -47,7 +47,7 @@ export const PERSONA_COPY = {
 export const PERSONA_MESSAGES = {
   choosePersona: 'Choose a persona.',
   enterCode: 'Enter the access code.',
-  wrongCode: "That access code isn't right.",
+  wrongCode: "That access code isn't right. Check it and try again.",
   tooMany: OUTCOME_PAGES.too_many_attempts.body,
   failed: "Sign-in didn't finish. Try again.",
   listFailed: "The personas couldn't load. Reload the page to try again.",
@@ -84,7 +84,27 @@ function listMessage(error: unknown): string {
   return PERSONA_MESSAGES.listFailed;
 }
 
+/** A field's error, found before the call (inline, D97), or the server's answer (`field: null`, the reserved line). */
 type Problem = { field: 'persona' | 'code' | null; text: string };
+
+/** The picker's titled groups: the seed's areas in order, each with its personas, and none left empty. */
+interface PersonaGroup {
+  id: PersonaTeam;
+  title: string;
+  personas: Persona[];
+}
+
+// The kit's components take a class as a string; to TypeScript a CSS Module's class may be undefined.
+const FIELD_CLASS = styles.field ?? '';
+const ICON_CLASS = styles.icon ?? '';
+
+function groupsOf(personas: readonly Persona[]): PersonaGroup[] {
+  return PERSONA_TEAMS.map((team) => ({
+    id: team,
+    title: TEAM_LABELS[team],
+    personas: personas.filter((persona) => persona.team === team),
+  })).filter((group) => group.personas.length > 0);
+}
 
 interface PersonaFormProps {
   mode: PersonaSignInMode;
@@ -95,28 +115,34 @@ interface PersonaFormProps {
 }
 
 /**
- * The persona and the access code, then API-164. The code field takes paste and password managers (WCAG 3.3.8). Every
- * message is announced, since Enter in the code field leaves focus where it is; one about a field also becomes that
- * field's description, and focus goes there, after the commit that marks it. The message sits last, so it moves
- * nothing when it appears. On a 204 the page loads afresh where sign-in was going, as after the provider's callback.
+ * The persona and the access code, then API-164. The code field takes paste and password managers (WCAG 3.3.8).
+ * A missing persona or code is that field's error, shown inline in the submit's frame, and focus goes to the field,
+ * which reads it (D97). What only the server knows, a wrong code included, goes on the reserved line after the button:
+ * the form's last line, so nothing moves when it fills (D97, LS-9). A message focus doesn't reach is announced. On a
+ * 204 the page loads afresh where sign-in was going, as after the provider's callback.
  */
 function PersonaForm({ mode, persona, returnTo, submitLabel }: PersonaFormProps): ReactNode {
   const { api, system } = useRouteContext({ from: rootRouteId });
   const navigate = useNavigate();
   const list = useQuery(personaListQuery(api));
+  const groups = useMemo(() => groupsOf(list.data?.items ?? []), [list.data]);
   const [key, setKey] = useState(persona ?? '');
   const [code, setCode] = useState('');
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const ids = { persona: useId(), code: useId(), message: useId() };
-  const personaField = useRef<HTMLSelectElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!problem) return;
-    const field = problem.field === 'persona' ? personaField.current : problem.field === 'code' ? codeField.current : null;
-    if (field && document.activeElement !== field) field.focus();
-    announce(problem.text);
+    const field =
+      problem.field === 'persona'
+        ? form.current?.querySelector<HTMLElement>('[data-component="select"] button')
+        : problem.field === 'code'
+          ? codeField.current
+          : null;
+    if (field && document.activeElement !== field) field.focus(); // the field's name and its error are read
+    else announce(problem.text); // Enter in the field, or the server's answer: focus stays where it is
   }, [problem]);
 
   const fail = (field: Problem['field'], text: string) => setProblem({ field, text }); // a new problem each time
@@ -141,69 +167,55 @@ function PersonaForm({ mode, persona, returnTo, submitLabel }: PersonaFormProps)
       if (!(error instanceof ApiError)) return fail(null, PERSONA_MESSAGES.failed);
       // A 401 here is a wrong code (§A4.1a step 2): this form's to say, not the session flow's.
       if (error.kind === 'unauthenticated' || error.kind === 'session-ended') system.clearSession();
-      if (error.kind === 'unauthenticated') return fail('code', PERSONA_MESSAGES.wrongCode);
+      if (error.kind === 'unauthenticated') return fail(null, PERSONA_MESSAGES.wrongCode);
       if (error.kind === 'unreachable') return; // the notice bar says so, with its Try again
       fail(null, error.code === 'RATE_LIMITED' ? PERSONA_MESSAGES.tooMany : PERSONA_MESSAGES.failed);
     }
   };
 
-  const message = problem?.text ?? (list.isError ? listMessage(list.error) : null);
-  const describe = (field: Problem['field']) =>
-    problem?.field === field ? { 'aria-invalid': true, 'aria-describedby': ids.message } : {};
-  const items = list.data?.items ?? [];
+  const errorOf = (field: 'persona' | 'code') => (problem?.field === field ? { errorMessage: problem.text } : {});
+  // the reserved line: the server's answer, or why the list didn't load, which the first paint already has
+  const message = problem ? (problem.field === null ? problem.text : null) : list.isError ? listMessage(list.error) : null;
   return (
-    <form className={styles.form} noValidate onSubmit={(event) => void submit(event)}>
+    <form ref={form} className={styles.form} noValidate onSubmit={(event) => void submit(event)}>
       {persona === undefined ? (
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor={ids.persona}>
-            {PERSONA_COPY.persona}
-          </label>
-          <select
-            ref={personaField}
-            id={ids.persona}
-            className={styles.control}
-            value={key}
-            onChange={(event) => setKey(event.target.value)}
-            {...describe('persona')}
-          >
-            <option value="">{PERSONA_COPY.choose}</option>
-            {PERSONA_TEAMS.map((team) => {
-              const members = items.filter((item) => item.team === team);
-              return members.length > 0 ? (
-                <optgroup key={team} label={TEAM_LABELS[team]}>
-                  {members.map((item) => (
-                    <option key={item.key} value={item.key}>
-                      {item.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null;
-            })}
-          </select>
-        </div>
+        <Select<PersonaGroup>
+          className={FIELD_CLASS}
+          label={PERSONA_COPY.persona}
+          placeholder={PERSONA_COPY.choose}
+          items={groups}
+          value={key || null}
+          onChange={(value) => setKey(value === null ? '' : String(value))}
+          {...errorOf('persona')}
+        >
+          {(group) => (
+            <SelectSection<Persona> id={group.id} title={group.title} items={group.personas}>
+              {(item) => <SelectItem id={item.key}>{item.label}</SelectItem>}
+            </SelectSection>
+          )}
+        </Select>
       ) : null}
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor={ids.code}>
-          {PERSONA_COPY.accessCode}
-        </label>
-        <input
-          ref={codeField}
-          id={ids.code}
-          className={styles.control}
-          type="password"
-          name="accessCode"
-          autoComplete="current-password"
-          spellCheck={false}
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          {...describe('code')}
-        />
-      </div>
+      <TextField
+        ref={codeField}
+        className={FIELD_CLASS}
+        label={PERSONA_COPY.accessCode}
+        type="password"
+        name="accessCode"
+        autoComplete="current-password"
+        value={code}
+        onChange={setCode}
+        {...errorOf('code')}
+      />
       <Button type="submit" isPending={pending} pendingLabel={SIGNING_IN}>
         {submitLabel}
       </Button>
-      <p id={ids.message} className={styles.message}>
-        {message}
+      <p className={styles.message} data-part="form-message">
+        {message ? (
+          <>
+            <Icon name="error" size="sm" className={ICON_CLASS} />
+            <span>{message}</span>
+          </>
+        ) : null}
       </p>
     </form>
   );

@@ -1,13 +1,11 @@
-// The bottom notice bar's three notices (11 §11.7 rule 2, D97), from the system store. One notice is one element:
-// AppShell's caller keys it by kind, so a change replaces it rather than editing its text (rule 4).
-// TODO(AG-09 CMP-37): Banner's bottom variant replaces this stand-in's look; the texts and the keying stay here.
-import { Button, announce } from '@pms/ui';
-import { useEffect, useState } from 'react';
+// The bottom notice bar's three notices (11 §11.7 rule 2, D97), from the system store. AppShell renders the NoticeBar
+// once, which shows the most urgent notice and announces it (CMP-37); this file gives it the notice with 09's words.
+import { Button, Notice } from '@pms/ui';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import type { ApiClient, SystemState } from '../apiClient.ts';
-import styles from './notices.module.css';
 import { checkService } from './service.ts';
 
-export type Notice = NonNullable<SystemState['notice']>;
+export type NoticeKind = NonNullable<SystemState['notice']>;
 
 /**
  * 09 §3.8 and §9.5, less the sentences only an editor can say (the last-saved time, "Your text is still here",
@@ -19,28 +17,34 @@ export const NOTICE_TEXT = {
   'read-only':
     'The PMS is read-only for maintenance. You can read everything you normally can; changes are paused. Your drafts are safe.',
   network: "We can't reach the PMS right now.",
-} as const satisfies Record<Notice, string>;
+} as const satisfies Record<NoticeKind, string>;
 
-export function NoticeBar({ kind, api }: { kind: Notice; api: ApiClient }) {
+/** The network notice's action: once, at the person's request. An answer ends the notice (09 §3.10). */
+function TryAgain({ api }: { api: ApiClient }): ReactNode {
   const [pending, setPending] = useState(false);
-  // The bar arrives without a person's action, so it is said once, politely (CMP-19); its element has no live role.
-  useEffect(() => announce(NOTICE_TEXT[kind]), [kind]);
   return (
-    <div className={styles.bar} data-notice={kind}>
-      <p>{NOTICE_TEXT[kind]}</p>
-      {kind === 'network' ? (
-        // once, at the person's request: an answer ends the notice (09 §3.10)
-        <Button
-          isPending={pending}
-          pendingLabel="Trying again…"
-          onPress={() => {
-            setPending(true);
-            void checkService(api).finally(() => setPending(false));
-          }}
-        >
-          Try again
-        </Button>
-      ) : null}
-    </div>
+    <Button
+      isPending={pending}
+      pendingLabel="Trying again…"
+      onPress={() => {
+        setPending(true);
+        void checkService(api).finally(() => setPending(false));
+      }}
+    >
+      Try again
+    </Button>
+  );
+}
+
+/**
+ * The notice for the store's condition, or none. An element, not a component of this file's own, because NoticeBar
+ * reads its children's kinds before they render.
+ */
+export function systemNotice(kind: NoticeKind | null, api: ApiClient): ReactElement | null {
+  if (kind === null) return null;
+  return (
+    <Notice kind={kind} action={kind === 'network' ? <TryAgain api={api} /> : undefined}>
+      {NOTICE_TEXT[kind]}
+    </Notice>
   );
 }

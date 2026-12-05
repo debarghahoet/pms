@@ -80,10 +80,6 @@
     margin-inline-start: auto;                                /* Help and the person menu at the inline end */
   }
 
-  .banners {
-    display: grid;                                            /* each banner full width, in priority order */
-  }
-
   .main {
     flex-grow: 1;
     padding-inline: var(--layout-gutter);
@@ -95,23 +91,13 @@
     padding-block: var(--space-8);
   }
 
-  /* the notice bar: fixed, so it can come and go without moving the page (11 §11.7 rule 2) */
-  .dock {
-    position: fixed;
-    inset-inline: 0;
-    inset-block-end: var(--dock-offset, 0px);                 /* local: above FormShell's action bar (rule 7) */
-    z-index: var(--z-banner);
-  }
-
   /*
-   * The shell's local properties (11 §11.7), declared here with their resting values. The shell writes the
-   * measured sizes inline on the root element, which wins over this rule: the header's and the bar's block sizes.
-   * --dock-offset is FormShell's action bar, when a form has one (rule 7).
+   * The local properties the shell reads (11 §11.7), declared here with their resting values. The measured sizes are
+   * written inline on the root element, which wins over this rule: the header's by the shell, the bar's by NoticeBar.
    */
   :global(html) {
     --header-size: 0px;
     --dock-size: 0px;
-    --dock-offset: 0px;
     scroll-padding-block: var(--header-size, 0px) var(--dock-size, 0px);   /* 2.4.11: never under the header or the bar */
   }
 }

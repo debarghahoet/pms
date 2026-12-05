@@ -6,8 +6,8 @@
 - Not covered by: nothing else frames a page. The router's root layout routes render it (08 §2.6).
 
 ## 2. Anatomy
-- Parts: root (`data-component="app-shell"`, `data-variant`) · skip link "Skip to main content" · `<header>` (sticky) holding a bar: "PMS" (to My tasks) · navigation slot (RoleNav) · search slot · end group (Help, person menu) · banners region · `<main id="main" tabindex="-1">` with a centred content box · the notice bar's dock (`data-part="notice-bar"`), fixed at the bottom. No footer.
-- Built on: native `<a>`, `<header>`, `<main>`; React Aria `Link` for "PMS"; RoleNav. Slots wait for GlobalSearch (CMP-66), Menu (CMP-14: Help, person menu, the narrow navigation) and Banner (CMP-37).
+- Parts: root (`data-component="app-shell"`, `data-variant`) · skip link "Skip to main content" · `<header>` (sticky) holding a bar: "PMS" (to My tasks) · navigation slot (RoleNav) · search slot · end group (Help, person menu) · BannerStack (CMP-37), when there are banners · `<main id="main" tabindex="-1">` with a centred content box · NoticeBar (CMP-37), always, fixed at the bottom. No footer.
+- Built on: native `<a>`, `<header>`, `<main>`; React Aria `Link` for "PMS"; RoleNav; BannerStack and NoticeBar, which take the caller's `Banner` and `Notice` elements. Slots wait for GlobalSearch (CMP-66) and Menu (CMP-14: Help, person menu, the narrow navigation).
 - DOM order = reading order: skip link, header, banners, main, notice bar.
 
 ## 3. Tokens
@@ -30,10 +30,9 @@
 | "PMS" | min-block-size, radius | --size-control-md, --radius-2 (the ring's curve) |
 | end group | gap | --space-2 |
 | main | padding-inline | --layout-gutter |
-| main | padding-block-end | var(--dock-size, 0px): the notice bar's measured size (*local*) |
+| main | padding-block-end | var(--dock-size, 0px): the notice bar's measured size, which NoticeBar writes (*local*) |
 | content | max-inline-size, padding-block | --layout-content-max, --space-8 |
-| dock | position, inset-block-end, z-index | fixed, var(--dock-offset, 0px) (*local*: FormShell's action bar), --z-banner |
-| html | --header-size, --dock-size, --dock-offset | declared at 0px (*local*); the shell writes the measured sizes inline on the root, which wins |
+| html | --header-size, --dock-size | declared at 0px (*local*); the measured sizes are written inline on the root, which wins: the header's by the shell, the bar's by NoticeBar |
 | html | scroll-padding-block | var(--header-size, 0px) var(--dock-size, 0px) |
 | focus-visible | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
 
@@ -51,8 +50,8 @@
 | default | render, after the session bootstrap | — | the header is 56 unless its items wrap | — |
 | loading the bootstrap | the layout route's pending state | the header frame with "PMS" and an empty `<main>` | the same 56 | — |
 | skip link focused | Tab from the top | the link slides into view | none: fixed, out of flow | "Skip to main content, link" |
-| notice arrives or leaves | the system store (paused, read-only, network) | the bar's element is replaced; `--dock-size` and `<main>`'s end padding follow | the document grows or shrinks at its end only | the notice, by the caller through CMP-19 |
-| notice text wraps | a narrower window | `--dock-size` follows the ResizeObserver | end padding only | — |
+| notice arrives or leaves | the caller's `Notice` (paused, read-only, network) | NoticeBar, rendered once, replaces its notice; `--dock-size` and `<main>`'s end padding follow | the document grows or shrinks at its end only | once, by NoticeBar's live regions: paused as an alert, the others as status |
+| notice text wraps | a narrower window | `--dock-size` follows NoticeBar's ResizeObserver | end padding only | — |
 | header items wrap | a role with every area at a narrow width | the header grows; `--header-size` follows | a floor of 56 | — |
 | hover, focus on "PMS" | pointer, keyboard | underline; an outward ring | unchanged | link, "PMS" |
 
@@ -83,14 +82,14 @@
 - "PMS" and "Skip to main content" only. No brand name in the chrome (12 CMP-64).
 
 ## 11. Tests
-- `AppShell.test.ts`: the skip link is the first focusable element and focuses `<main>` without changing the URL; banner, navigation and exactly one main landmark holding the page; "PMS" links to My tasks; no navigation in `minimal`; DOM order skip link, header, banners, main, notice bar; `--header-size` and `--dock-size` written on mount, followed through a resize, a new notice element and its removal, and removed on unmount; the measure without a ResizeObserver; type errors for navigation in `minimal` and for `signed-in` without it. From the module: the components layer; `<main>`'s end padding verbatim; the root's scroll padding; the fixed dock at `--z-banner`; the sticky header with its 56 px equation; the skip link revealed by `transform` alone; the 1280 content box between gutters.
+- `AppShell.test.ts`: the skip link is the first focusable element and focuses `<main>` without changing the URL; banner, navigation and exactly one main landmark holding the page; "PMS" links to My tasks; no navigation in `minimal`; DOM order skip link, header, banner stack, main, notice bar; no banner stack without banners, and the notice bar's empty live regions before any notice; one notice bar element while notices come and go; `--header-size` written on mount, followed through a resize, and removed on unmount; the measure without a ResizeObserver; type errors for navigation in `minimal` and for `signed-in` without it. From the module: the components layer; `<main>`'s end padding verbatim; the root's scroll padding; the sticky header with its 56 px equation; the skip link revealed by `transform` alone; the 1280 content box between gutters. NoticeBar's own measure and placement are Banner's tests.
 - In the app (`spa/router.test.ts`): one `main` on every route, signed in or not; the bootstrap before the first paint; the notice bar from the system store.
 - Journeys, probe, axe and screenshots: open, with the shell journeys (AG-12).
 
 ## 12. Inventory record
 - Status: built (`signed-in`, `minimal`, pending), gate G1a, owner role Build lead (AG-10, wave 2).
-- Slots waiting for AG-09: GlobalSearch (CMP-66), Help and the person menu (CMP-14 Menu), the narrow navigation below 600 px (D95, CMP-14), the banners and the notice (CMP-37 Banner, including the `environment` and bottom variants), SessionDialog (CMP-56, D97). The print variant waits for CMP-70.
-- The dock measures its first child, so a notice can sit in the dock's flow or position itself (11 §11.7's `.bottom` is fixed); either way the measured box is the one covering the page.
+- Slots waiting for AG-09: GlobalSearch (CMP-66), Help and the person menu (CMP-14 Menu), the narrow navigation below 600 px (D95, CMP-14). SessionDialog (CMP-56, D97) is the session flow's, in the app. The print variant waits for CMP-70.
+- `--dock-offset`, which lifts the bar above FormShell's sticky action bar (11 §11.7 rule 7), comes with FormShell.
 - `--header-size` is new *(local)*: 11 §11.7 measures only the bar, but the sticky header hides a focused element just the same (2.4.11).
 - Not built: the header's `--shadow-1` "when scrolled" (12's proposal); the header has its hairline instead, which needs no scroll listener.
 - To settle: 09 §3.9 makes search "the second stop in the tab order, after the skip link", but 11 §8.2 draws it after "PMS" and the navigation. The slot follows the drawing, so DOM order matches what is seen (2.4.3).

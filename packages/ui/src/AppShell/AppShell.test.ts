@@ -2,8 +2,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Banner, Notice } from '../Banner/Banner.tsx';
 import { RoleNav } from '../RoleNav/RoleNav.tsx';
-import { AppShell, type AppShellProps, DOCK_SIZE_PROPERTY, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
+import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
 
 /** The module's source, read from disk: Vitest turns a CSS import into an empty module. */
 async function css(): Promise<string> {
@@ -34,9 +35,9 @@ class FakeResizeObserver {
 beforeEach(() => {
   FakeResizeObserver.all = [];
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
-  // happy-dom lays nothing out: a box's height is its data-height, and the header's is 56
+  // happy-dom lays nothing out: the header is 56 high, every other box 0
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const height = this.tagName === 'HEADER' ? 56 : Number(this.getAttribute('data-height') ?? 0);
+    const height = this.tagName === 'HEADER' ? 56 : 0;
     return { height, width: 0, x: 0, y: 0, top: 0, left: 0, right: 0, bottom: height, toJSON: () => ({}) } as DOMRect;
   });
 });
@@ -91,45 +92,63 @@ describe('AppShell (CMP-64)', () => {
     expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-variant')).toBe('minimal');
   });
 
-  it('orders the frame: skip link, header, banners, main, then the notice bar, which is out of flow', () => {
-    render(signedIn({ banners: h('p', null, 'A banner'), notice: h('p', { key: 'network' }, 'A notice') }));
+  it('orders the frame: skip link, header, the banner stack, main, then the notice bar, which is out of flow', () => {
+    render(
+      signedIn({
+        banners: h(Banner, { kind: 'environment', children: 'A banner' }),
+        notice: h(Notice, { kind: 'network', children: 'A notice' }),
+      }),
+    );
     const root = document.querySelector('[data-component="app-shell"]');
-    const parts = [...(root?.children ?? [])].map((n) => (n.tagName === 'DIV' ? (n.getAttribute('data-part') ?? 'banners') : n.tagName));
-    expect(parts).toEqual(['A', 'HEADER', 'banners', 'MAIN', 'notice-bar']);
+    const parts = [...(root?.children ?? [])].map((n) => n.getAttribute('data-component') ?? n.tagName);
+    expect(parts).toEqual(['A', 'HEADER', 'banner-stack', 'MAIN', 'notice-bar']);
     expect(screen.getByText('A banner').closest('header')).toBeNull();
+    expect(screen.getByText('A notice').closest('[role="status"]')).not.toBeNull();
   });
 
-  it('writes the header height and the notice bar height for the page, and keeps them current (11 §11.7 rule 6)', () => {
+  it('has no banner stack without banners, and still the notice bar, whose live regions wait for a notice (CMP-37)', () => {
+    render(signedIn());
+    expect(document.querySelector('[data-component="banner-stack"]')).toBeNull();
+    const bar = document.querySelector('[data-component="notice-bar"]');
+    expect([...(bar?.children ?? [])].map((region) => [region.getAttribute('role'), region.textContent])).toEqual([
+      ['alert', ''],
+      ['status', ''],
+    ]);
+  });
+
+  it('keeps one notice bar while notices come and go, so each is announced (11 §11.7 rule 5)', () => {
     const { rerender } = render(signedIn());
-    expect(property(HEADER_SIZE_PROPERTY)).toBe('56px');
-    expect(property(DOCK_SIZE_PROPERTY)).toBe('0px'); // no notice: nothing to clear
-
-    rerender(signedIn({ notice: h('p', { key: 'paused', 'data-height': '72' }, 'Paused') }));
-    expect(property(DOCK_SIZE_PROPERTY)).toBe('72px');
-
-    // the text wraps to more lines at a narrower width: the observer reports it
-    screen.getByText('Paused').setAttribute('data-height', '120');
-    act(() => FakeResizeObserver.resize());
-    expect(property(DOCK_SIZE_PROPERTY)).toBe('120px');
-
-    // a new kind of notice is a new element, measured afresh (rule 4)
-    rerender(signedIn({ notice: h('p', { key: 'network', 'data-height': '48' }, 'Network') }));
-    expect(property(DOCK_SIZE_PROPERTY)).toBe('48px');
-
+    const bar = document.querySelector('[data-component="notice-bar"]');
+    rerender(signedIn({ notice: h(Notice, { kind: 'read-only', children: 'Read-only' }) }));
+    rerender(signedIn({ notice: h(Notice, { kind: 'paused', children: 'Paused' }) }));
+    expect(screen.getByText('Paused').closest('[role="alert"]')).not.toBeNull();
     rerender(signedIn());
-    expect(property(DOCK_SIZE_PROPERTY)).toBe('0px');
+    expect(document.querySelectorAll('[data-component="notice-bar"]')).toHaveLength(1);
+    expect(document.querySelector('[data-component="notice-bar"]')).toBe(bar);
   });
 
-  it('removes both sizes when it unmounts, so the next shell measures its own', () => {
-    const { unmount } = render(signedIn({ notice: h('p', { key: 'paused', 'data-height': '72' }, 'Paused') }));
+  it('writes the header height for the page, and keeps it current (11 §11.7 rule 6)', () => {
+    render(signedIn());
+    expect(property(HEADER_SIZE_PROPERTY)).toBe('56px');
+    // the navigation wraps to a second row at a narrower width: the observer reports it
+    vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+      const height = this.tagName === 'HEADER' ? 100 : 0;
+      return { height, width: 0, x: 0, y: 0, top: 0, left: 0, right: 0, bottom: height, toJSON: () => ({}) } as DOMRect;
+    });
+    act(() => FakeResizeObserver.resize());
+    expect(property(HEADER_SIZE_PROPERTY)).toBe('100px');
+  });
+
+  it('removes the header size when it unmounts, so the next shell measures its own', () => {
+    const { unmount } = render(signedIn());
     unmount();
-    expect([property(HEADER_SIZE_PROPERTY), property(DOCK_SIZE_PROPERTY)]).toEqual(['', '']);
+    expect(property(HEADER_SIZE_PROPERTY)).toBe('');
   });
 
   it('works where the browser has no ResizeObserver, measuring once per render', () => {
     vi.stubGlobal('ResizeObserver', undefined);
-    render(signedIn({ notice: h('p', { key: 'paused', 'data-height': '72' }, 'Paused') }));
-    expect(property(DOCK_SIZE_PROPERTY)).toBe('72px');
+    render(signedIn());
+    expect(property(HEADER_SIZE_PROPERTY)).toBe('56px');
   });
 
   // Type-level: the minimal variant takes no navigation, search or person menu.
@@ -157,12 +176,6 @@ describe('AppShell (CMP-64)', () => {
 
     it('keeps a focused element clear of the sticky header and the bar (2.4.11)', async () => {
       expect(rule(await css(), ':global(html)')).toMatch(/scroll-padding-block:\s*var\(--header-size, 0px\) var\(--dock-size, 0px\);/);
-    });
-
-    it('fixes the notice bar to the bottom, above the page and out of its flow (rule 2)', async () => {
-      const dock = rule(await css(), '.dock');
-      expect(dock).toMatch(/position:\s*fixed;/);
-      expect(dock).toMatch(/z-index:\s*var\(--z-banner\);/);
     });
 
     it('makes the header sticky with a 56 px floor: 10 + 36 + 9 + the 1 px hairline', async () => {

@@ -1,6 +1,6 @@
 // The route tree's frame (08 §2.6, 12 CMP-64): the root, the public layout for SCR-01 and its outcome pages, and the
 // signed-in layout, whose session bootstrap resolves before its shell paints (11 §11.4 rule 1).
-import { AppShell, RoleNav } from '@pms/ui';
+import { AppShell, Banner, RoleNav } from '@pms/ui';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   Outlet,
@@ -13,7 +13,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { currentNavItem, navFor } from './nav.ts';
-import { NoticeBar } from './notices.tsx';
+import { systemNotice } from './notices.tsx';
 import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { bootstrapSession } from './session.ts';
@@ -30,11 +30,15 @@ export const HOME = '/tasks';
 
 /**
  * Staging's environment banner, on every staging screen (08 §A4.1a). The flag is Vite's mode, read here at render,
- * so production's build folds the branch to null and its text and marker never ship (guard 5, test 4c).
+ * so production's build folds the branch to null and its words and marker never ship (guard 5, test 4c). An element,
+ * not a component, because BannerStack reads its children's kinds.
  */
 function environmentBanner() {
-  // TODO(AG-09 CMP-37): <Banner variant="environment" data-staging-only>, once the variant lands.
-  return import.meta.env.MODE === 'staging' ? <p data-staging-only="">Staging — synthetic data</p> : null;
+  return import.meta.env.MODE === 'staging' ? (
+    <Banner kind="environment" data-staging-only="">
+      Staging — synthetic data
+    </Banner>
+  ) : null;
 }
 
 export const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -63,7 +67,7 @@ function PublicLayout(): ReactNode {
       homeHref={HOME}
       banners={environmentBanner()}
       // before sign-in the only notice is the network's; a pause or a lock is an outcome page there (09 §4.1)
-      notice={notice === 'network' ? <NoticeBar key="network" kind="network" api={api} /> : null}
+      notice={systemNotice(notice === 'network' ? notice : null, api)}
     >
       <Outlet />
     </AppShell>
@@ -123,7 +127,7 @@ function SignedInLayout(): ReactNode {
       homeHref={HOME}
       nav={<RoleNav items={items} current={currentNavItem(items, location.pathname)} />}
       banners={environmentBanner()}
-      notice={state.notice ? <NoticeBar key={state.notice} kind={state.notice} api={api} /> : null}
+      notice={systemNotice(state.notice, api)}
     >
       {state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : <Outlet />}
     </AppShell>
