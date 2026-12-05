@@ -26,7 +26,7 @@ module.exports = {
     { name: 'definitions-not-runtime', severity: 'error', from: { path: DEFINITIONS }, to: { path: `${RUNTIME}|${EDGES}` } },
     { name: 'runtime-not-edges', severity: 'error', from: { path: RUNTIME }, to: { path: EDGES } },
     { name: 'modules-not-apps', severity: 'error', from: { path: '^modules/' }, to: { path: '^apps/' } },
-    { name: 'jobs-never-decrypt', comment: 'LL-19, 07 §9.6', severity: 'error', from: { path: '^apps/pms-jobs/' }, to: { path: '^packages/platform/crypto/content' } },
+    { name: 'jobs-never-decrypt', comment: 'LL-19, 07 §9.6', severity: 'error', from: { path: '^apps/pms-jobs/' }, to: { path: '^packages/platform/crypto/content', reachable: true } },
     { name: 'handlers-no-db', comment: 'AZ-43, LL-10', severity: 'error', from: { path: '(routes\\.ts$|^apps/pms-web/src/routes)' }, to: { path: '^(db/schema|packages/platform/db)' } },
     { name: 'spa-no-server-code', severity: 'error', from: { path: '^(apps/pms-web/spa|packages/ui)/' }, to: { path: '^(modules|db|packages/(platform|policy)|apps/pms-web/src|apps/pms-jobs)/' } },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
