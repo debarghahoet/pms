@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./db": "./db/index.ts",
     "./errors": "./errors/index.ts",
     "./ids": "./ids/index.ts",
     "./log": "./log/index.ts",
