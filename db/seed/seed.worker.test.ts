@@ -86,67 +86,73 @@ describe('the plain tier', () => {
 });
 
 describe('the personas (§A4.1a)', () => {
-  const asOf = () => seed.asOf;
+  // `Persona` in @pms/contracts/api: Key, a label of up to 120 characters, PERSONA_TEAMS in the picker's order
+  const TEAMS = ['tech', 'product', 'marketing', 'hr_and_admin', 'edge_cases'];
+  const DEPARTMENT: Record<string, string> = { tech: 'Tech', product: 'Product', marketing: 'Marketing' };
+  const numberOf = (key: string) => PERSONAS.find((p) => p.key === key)?.employeeNumber;
+  const personOf = (key: string) => one<{ id: string; status: string }>('SELECT id, status FROM person WHERE employee_number = ?', numberOf(key));
 
-  it('are unique and each names a seeded person by employee number', async () => {
+  it('match the contract: unique keys, one persona per person, grouped in the picker\'s order', () => {
     expect(new Set(PERSONAS.map((p) => p.key)).size).toBe(PERSONAS.length);
+    expect(new Set(PERSONAS.map((p) => p.employeeNumber)).size).toBe(PERSONAS.length);
+    const order = PERSONAS.map((p) => TEAMS.indexOf(p.team));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
     for (const p of PERSONAS) {
-      const row = await one<{ n: number } | null>('SELECT count(*) AS n FROM person WHERE employee_number = ?', p.employeeNumber);
-      expect(row?.n, p.key).toBe(1);
+      expect(p.key, p.key).toMatch(/^[a-z][a-z0-9_]{1,59}$/);
+      expect(p.label.length, p.key).toBeLessThanOrEqual(120);
+      expect(new Set(p.roles).size, p.key).toBe(p.roles.length);
+    }
+    expect(new Set(PERSONAS.map((p) => p.team))).toEqual(new Set(TEAMS));
+  });
+
+  it('each sign in as a seeded person whose name begins the label, in the team named, with exactly the roles listed', async () => {
+    for (const p of PERSONAS) {
+      const person = await one<{ id: string; name: string; dept: string }>(
+        `SELECT p.id, p.display_name AS name, o.name AS dept FROM person p JOIN org_unit o ON o.id = p.department_id WHERE p.employee_number = ?`,
+        p.employeeNumber,
+      );
+      expect(p.label.startsWith(person.name), p.key).toBe(true);
+      if (DEPARTMENT[p.team]) expect(person.dept, p.key).toBe(DEPARTMENT[p.team]);
+      const grants = await all<{ role: string }>(`SELECT role FROM role_grant WHERE person_id = ? AND state = 'active' ORDER BY role`, person.id);
+      expect(grants.map((g) => g.role), p.key).toEqual([...p.roles].sort());
     }
   });
 
-  it('sit in their team and hold every role they list', async () => {
-    const team: Record<string, string> = { tech: 'Tech', product: 'Product', marketing: 'Marketing', people: 'People Operations', leadership: 'Leadership' };
-    for (const p of PERSONAS) {
-      const person = await one<{ id: string; dept: string }>(
-        'SELECT p.id, o.name AS dept FROM person p JOIN org_unit o ON o.id = p.department_id WHERE p.employee_number = ?',
-        p.employeeNumber,
-      );
-      expect(person.dept, p.key).toBe(team[p.team]);
-      for (const role of p.roles) {
-        if (role === 'employee') continue;
-        if (role === 'manager' || role === 'pod_manager') {
-          const reports = await one<{ n: number }>(
-            `SELECT count(*) AS n FROM reporting_line WHERE manager_person_id = ? AND kind = 'primary' AND voided_at IS NULL
-                AND valid_from <= ?2 AND (valid_to IS NULL OR valid_to > ?2)`,
-            person.id,
-            asOf(),
-          );
-          expect(reports.n, `${p.key} ${role}`).toBeGreaterThan(0);
-          if (role === 'pod_manager') {
-            const pod = await one<{ n: number }>(
-              `SELECT count(*) AS n FROM person_org_unit m JOIN org_unit o ON o.id = m.org_unit_id WHERE m.person_id = ? AND m.kind = 'pod' AND m.valid_to IS NULL`,
-              person.id,
-            );
-            expect(pod.n, p.key).toBe(1);
-          }
-        } else if (role === 'department_head') {
-          const head = await one<{ n: number }>('SELECT count(*) AS n FROM org_unit_head WHERE head_person_id = ? AND valid_to IS NULL', person.id);
-          expect(head.n, p.key).toBe(1);
-        } else {
-          const grant = await one<{ n: number }>(`SELECT count(*) AS n FROM role_grant WHERE person_id = ? AND role = ? AND state = 'active'`, person.id, role);
-          expect(grant.n, `${p.key} ${role}`).toBe(1);
-        }
-      }
+  it('have the relationships their labels name', async () => {
+    const managerOf = async (key: string) =>
+      (
+        await one<{ manager: string } | null>(
+          `SELECT m.employee_number AS manager FROM reporting_line r JOIN person m ON m.id = r.manager_person_id
+            WHERE r.person_id = ?1 AND r.kind = 'primary' AND r.voided_at IS NULL AND r.valid_from <= ?2 AND (r.valid_to IS NULL OR r.valid_to > ?2)`,
+          (await personOf(key)).id,
+          seed.asOf,
+        )
+      )?.manager;
+    for (const [member, manager] of [['tech_engineer', 'tech_manager'], ['product_member', 'product_reviewer'], ['pod_member', 'pod_manager'], ['marketing_checkin_member', 'marketing_checkin_manager']]) {
+      expect(await managerOf(member ?? ''), member).toBe(numberOf(manager ?? ''));
     }
+    for (const head of ['tech_head', 'product_head', 'marketing_head', 'hr_sponsor']) {
+      const n = await one<{ n: number }>('SELECT count(*) AS n FROM org_unit_head WHERE head_person_id = ? AND valid_to IS NULL', (await personOf(head)).id);
+      expect(n.n, head).toBe(1);
+    }
+    const pods = await one<{ n: number }>(
+      `SELECT count(*) AS n FROM person_org_unit WHERE person_id IN (?, ?) AND kind = 'pod' AND valid_to IS NULL`,
+      (await personOf('pod_member')).id,
+      (await personOf('pod_manager')).id,
+    );
+    expect(pods.n).toBe(2);
   });
 
   it('cover the edge cases: a move to accept, notice, a joiner before joining, an exit', async () => {
-    const status = async (key: string) =>
-      (await one<{ status: string }>('SELECT status FROM person WHERE employee_number = ?', PERSONAS.find((p) => p.key === key)?.employeeNumber)).status;
-    expect(await status('on-notice')).toBe('on_notice');
-    expect(await status('pre-joiner')).toBe('pre_joining');
-    expect(await status('exited')).toBe('exited');
+    expect((await personOf('on_notice')).status).toBe('on_notice');
+    expect((await personOf('pre_joiner')).status).toBe('pre_joining');
+    expect((await personOf('exited')).status).toBe('exited');
     const waiting = await one<{ n: number }>(
-      `SELECT count(*) AS n FROM team_change t JOIN person p ON p.id = t.to_manager_person_id
-        WHERE p.employee_number = ? AND t.kind = 'move' AND t.state = 'requested'`,
-      PERSONAS.find((p) => p.key === 'receiving-manager')?.employeeNumber,
+      `SELECT count(*) AS n FROM team_change WHERE to_manager_person_id = ? AND kind = 'move' AND state = 'requested'`,
+      (await personOf('receiving_manager')).id,
     );
     expect(waiting.n).toBe(1);
-    for (const key of ['tech-engineer', 'tech-manager', 'hr-admin-a', 'hr-admin-b', 'system-admin', 'leadership-viewer']) {
-      expect(await status(key), key).toBe('active');
-    }
+    for (const p of PERSONAS.filter((x) => x.team !== 'edge_cases')) expect((await personOf(p.key)).status, p.key).toBe('active');
   });
 });
 
