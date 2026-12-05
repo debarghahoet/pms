@@ -73,22 +73,24 @@ function metadataRelation(rel: Relations): Basis | null {
  * `record.read` for a check-in (06 §12.1, AZ-55 a, AZ-34, AZ-65). A draft is its author's alone; others with a
  * relationship see that it exists. A submitted check-in's content goes to the audiences the programme lists
  * (`checkinContent`, within 06 §7.1's ceiling, D56): self, then the manager, the delegate from `covers_from`, the
- * department head and the skip-level, within the subject's current employment. The rest of 06 §12.1 and §12.2 reads
- * metadata. A discarded draft is gone.
+ * department head and the skip-level. The rest of 06 §12.1 and §12.2 reads metadata. A record from an earlier
+ * employment period is HR's alone, as metadata (AZ-34, D23). A discarded draft is gone.
  */
 export function readAccess(me: string, r: RecordFacts, rel: Relations, audiences: readonly Audience[] = CONTENT_CEILING.checkinContent): ReadAccess | null {
   if (r.state === 'discarded') return null;
   if (r.state === 'draft' && r.authorPersonId === me) return { view: 'full', basis: 'author' };
+  if (rel.subjectJoinedOn !== null && r.recordOn < rel.subjectJoinedOn) {
+    return rel.roles.some((x) => x.role === 'hr_admin') ? { view: 'metadata', basis: 'hr_admin' } : null;
+  }
   if (r.state === 'submitted') {
     const listed = new Set(audiences);
-    const current = rel.subjectJoinedOn === null || r.recordOn >= rel.subjectJoinedOn;
     if (rel.self && listed.has('self')) return { view: 'full', basis: 'self' };
-    if (current && rel.primaryManager && listed.has('primary_manager')) return { view: 'full', basis: 'primary_manager' };
-    if (current && rel.delegation && listed.has('delegate') && r.recordOn >= rel.delegation.coversFrom) {
+    if (rel.primaryManager && listed.has('primary_manager')) return { view: 'full', basis: 'primary_manager' };
+    if (rel.delegation && listed.has('delegate') && r.recordOn >= rel.delegation.coversFrom) {
       return { view: 'full', basis: 'delegate', delegationId: rel.delegation.id };
     }
-    if (current && rel.departmentHead && listed.has('department_head')) return { view: 'full', basis: 'department_head' };
-    if (current && rel.skipLevel && listed.has('skip_level')) return { view: 'full', basis: 'skip_level' };
+    if (rel.departmentHead && listed.has('department_head')) return { view: 'full', basis: 'department_head' };
+    if (rel.skipLevel && listed.has('skip_level')) return { view: 'full', basis: 'skip_level' };
   }
   const basis = metadataRelation(rel) ?? metadataRole(rel, r.programmeId);
   if (basis === null) return null;

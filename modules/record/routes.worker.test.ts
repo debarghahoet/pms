@@ -13,6 +13,7 @@ import {
   RecordVersion,
 } from '@pms/contracts/api';
 import { AppError, toAppError, toErrorBody } from '@pms/platform/errors';
+import { Hono } from 'hono';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:test';
 import { seedTestDatabase } from '../../db/seed/testkit.ts';
@@ -221,5 +222,27 @@ describe('own action items over HTTP (API-010)', () => {
     const res = await call('PATCH', path, { as: item.subject, body: { state: 'done' }, key: key() });
     expect(res.status).toBe(200);
     expect(ActionItem.parse(await res.json())).toMatchObject({ id: item.id, state: 'done' });
+  });
+});
+
+describe('mounted without onError', () => {
+  it("leaves errors to the app's mapper, from a handler and from a step", async () => {
+    const parent = new Hono();
+    parent.route(
+      '/',
+      checkinRoutes({
+        context: async () => context(await person(MANAGER)),
+        steps: (route) => (route.id === 'API-014' ? [() => Promise.reject(new AppError('UNAUTHENTICATED', { reason: 'test_step' }))] : []),
+      }),
+    );
+    parent.onError((err, c) => {
+      const e = toAppError(err);
+      return c.json({ mapped: e.code }, e.status as 400);
+    });
+    const id = crypto.randomUUID();
+    const submit = await parent.request(`/api/v1/records/${id}/submit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    expect([submit.status, await submit.json()]).toEqual([400, { mapped: 'VALIDATION_FAILED' }]);
+    const read = await parent.request(`/api/v1/records/${id}`);
+    expect([read.status, await read.json()]).toEqual([401, { mapped: 'UNAUTHENTICATED' }]);
   });
 });
