@@ -13,10 +13,9 @@ import {
 } from './engine/companySettings.ts';
 
 /**
- * Where the rows come from. The D1 implementation (after WI-LL-05) runs one statement:
- * `SELECT id, seq, schema_version, values_json, state, effective_from_on FROM company_settings_version
- *  WHERE state = 'approved'`. It picks nothing itself: the rule for the version in force is `versionInForce`, so it
- * lives in one place. A handful of rows exist each year, so reading them all is cheap.
+ * Where the rows come from: every approved version. The D1 implementation (`d1CompanySettingsRepository`, dal/) runs
+ * one statement and picks nothing itself: the rule for the version in force is `versionInForce`, so it lives in one
+ * place. A handful of rows exist each year, so reading them all is cheap.
  */
 export interface CompanySettingsRepository {
   versions(): Promise<readonly CompanySettingsRow[]>;
