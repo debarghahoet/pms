@@ -22,6 +22,8 @@ export { FormShell, SAVE_EVERY_MS, SAVE_STATUS, formText } from './FormShell/For
 export type { FormShellHandle, FormShellProps } from './FormShell/FormShell.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
+export { InlineMessage } from './InlineMessage/InlineMessage.tsx';
+export type { InlineMessageProps, InlineMessageVariant } from './InlineMessage/InlineMessage.tsx';
 export { Link, NEW_TAB_SUFFIX } from './Link/Link.tsx';
 export type { LinkProps } from './Link/Link.tsx';
 export { LiveAnnouncer, announce, mountAnnouncer } from './LiveAnnouncer/LiveAnnouncer.tsx';
