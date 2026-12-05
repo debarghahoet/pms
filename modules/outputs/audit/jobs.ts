@@ -46,8 +46,9 @@ function chunkOf(db: D1Database, outcome: TickOutcome, now: IsoInstant): AuditDi
 }
 
 /**
- * One JOB-19 chunk at `now`, continuing from the run's cursor_json. `chunk` is the page size: 500
- * (§9.2), smaller only in tests.
+ * One JOB-19 chunk at `now`, continuing from the run's cursor_json. `chunk` is the page size, at most
+ * 500 (§9.2). It is the dispatcher's lever on CPU (LL-23): in Node, 500 events (about 330 KB to hash)
+ * took about 4 ms warm and 24 ms on a cold first run, against a 6 ms chunk budget.
  */
 export async function auditDigestChunk(db: D1Database, cursorJson: string, now: IsoInstant, budget: Budget, chunk: number = DIGEST_CHUNK): Promise<AuditDigestChunk> {
   if (!Number.isSafeInteger(chunk) || chunk < 1 || chunk > DIGEST_CHUNK) throw new AppError('INTERNAL', { reason: 'audit_digest_chunk' });

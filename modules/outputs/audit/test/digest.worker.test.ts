@@ -165,14 +165,19 @@ describe('JOB-19 digest', () => {
     expect(stored[2]?.chain_sha256).toBe(await expectedChain(stored[1]?.chain_sha256 ?? '', []));
   });
 
-  it('commits a day once: a second run holding the same day fails its batch and then moves on', async () => {
-    await write([9, 10, 11, 12].map((h) => ist(TUE, h)));
+  it.each([
+    ['the chain’s first day', TUE, []],
+    ['a later day', WED, [ist(TUE, 9)]],
+  ] as const)('commits %s once: a second run holding the same day fails its batch, then moves on', async (_, day, before) => {
+    await write([...before, ...[9, 10, 11, 12].map((h) => ist(day, h))]);
+    if (before.length > 0) await runJob(jobAt(day));
     const [a, b] = [await newRun(), await newRun()];
-    const now = jobAt(WED);
+    const now = ist(day, 24, 15);
     await commit(a, await chunkFor(a, now));
     await commit(b, await chunkFor(b, now));
-    // Both finish Tuesday from the same state; A commits first.
+    // Both finish the day from the same state; A commits first.
     const [outA, outB] = [await chunkFor(a, now), await chunkFor(b, now)];
+    expect(outA.digested?.dayIst).toBe(day);
     expect(outB.digested).toEqual(outA.digested);
     await commit(a, outA);
     await expect(commit(b, outB)).rejects.toMatchObject({ code: 'CONFLICT_STATE', details: { guard: 'audit_chain_moved' } });
@@ -180,7 +185,13 @@ describe('JOB-19 digest', () => {
     const retry = await chunkFor(b, now);
     expect(retry).toEqual({ cursor: '{}', done: true, writes: [] });
     await commit(b, retry);
-    expect(await digests()).toHaveLength(1);
+    expect((await digests()).map((d) => d.day_ist)).toEqual(before.length > 0 ? [TUE, WED] : [TUE]);
+  });
+
+  it('refuses a page size outside 1 to 500', async () => {
+    for (const chunk of [0, 501, 1.5]) {
+      await expect(auditDigestChunk(db, '{}', jobAt(WED), new Budget(JOB_CHUNK_LIMITS), chunk)).rejects.toMatchObject({ code: 'INTERNAL', reason: 'audit_digest_chunk' });
+    }
   });
 });
 
