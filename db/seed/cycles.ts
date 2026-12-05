@@ -137,8 +137,11 @@ function families(def: Programme, live: readonly string[]): Family[] {
   return out;
 }
 
-/** How many of each family's periods to seed: the latest that have opened by now, and the next one scheduled. */
+/** How many of each family's periods to seed: the latest that have opened by now, and the next one scheduled.
+ * Product's reviews hold their content in records the seed doesn't write yet, so only a review cycle still open
+ * is seeded, with its assignments pending or missed (assignments.ts). */
 const OPENED: Readonly<Record<FamilyKey, number>> = { monthly: 3, quarterly: 1, weekly: 4, goals: 2 };
+const KEEP_CLOSED: Readonly<Record<FamilyKey, boolean>> = { monthly: true, quarterly: false, weekly: true, goals: true };
 
 function resolve(rule: string, period: Period, weekly: boolean): DayNumber {
   const r = resolveDateRule(rule, period, weekly);
@@ -169,7 +172,9 @@ export function writeCycles(w: SeedWriter, org: Org, defs: Definitions): SeedCyc
         });
         return { period, windows, openDay: Math.min(...windows.map((x) => x.open)) };
       });
-      const opened = planned.filter((p) => istStart(p.openDay) <= now);
+      const opened = planned.filter(
+        (p) => istStart(p.openDay) <= now && (KEEP_CLOSED[family.key] || istEnd(Math.max(...p.windows.map((x) => x.close))) > now),
+      );
       const chosen = [...opened.slice(-OPENED[family.key]), ...planned.filter((p) => istStart(p.openDay) > now).slice(0, 1)];
       for (const { period, windows: ws, openDay } of chosen) {
         const periodKey = family.periodKey(period, fy);

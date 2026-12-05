@@ -1,6 +1,7 @@
 // The seed (08 §13.3, §A2; WI-LL-07): one synthetic company with all three teams and their loops, deterministic for
 // a given as-of date. Pure: no I/O, no clock. db/tools/seed.mjs writes it as SQL and files; the Worker tests apply
 // the same statements to a local D1.
+import { writeReviewAssignments } from './assignments.ts';
 import { writeCheckins } from './checkins.ts';
 import { writeCycles, type SeedCycle } from './cycles.ts';
 import { writeGoals, writeObjectives } from './goals.ts';
@@ -44,6 +45,7 @@ export async function buildSeed(options: SeedOptions): Promise<Seed> {
   const cycles = writeCycles(w, org, defs);
   writeObjectives(w, org, cycles);
   writeCheckins(w, org, cycles);
+  writeReviewAssignments(w, org, cycles);
   const pods = defs.programmes.get('perf-marketing-weekly');
   if (pods) await writeScorecards(w, org, cycles, pods);
   writeGoals(w, org, cycles);

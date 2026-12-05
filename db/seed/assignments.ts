@@ -88,6 +88,31 @@ export function planAssignment(org: Org, cycle: SeedCycle, component: FamilyComp
   return { plan: { ...base, state, accountable, startedAt, submittedAt: ist(last, 16, 30), ...withReassign }, startDay, submitDay: last };
 }
 
+/** Product's quarterly reviews (§5.3) while a review cycle is open: plain only, since the seed writes no review
+ * records yet, so each assignment is pending, missed once its window closed, or waived (§5.1). */
+export function writeReviewAssignments(w: SeedWriter, org: Org, cycles: readonly SeedCycle[]): void {
+  for (const cycle of cycles) {
+    if (cycle.family !== 'quarterly' || cycle.state === 'scheduled') continue;
+    for (const p of cycle.participants) {
+      if (p.eligibility !== 'eligible' && p.eligibility !== 'conversation_only') continue;
+      for (const component of cycle.components) {
+        const { plan } = planAssignment(org, cycle, component, p);
+        const closed = cycle.windows.get(component.window)?.state === 'closed';
+        const state = plan.state === 'waived' ? 'waived' : closed ? 'missed' : 'pending';
+        writeAssignment(w, org, {
+          cycle,
+          component,
+          participant: p,
+          state,
+          accountable: plan.accountable,
+          ...(plan.reassigned ? { reassigned: plan.reassigned } : {}),
+          ...(plan.waived ? { waived: plan.waived } : {}),
+        });
+      }
+    }
+  }
+}
+
 /** Writes the assignment, its events and any system waiver; returns the assignment id. */
 export function writeAssignment(w: SeedWriter, org: Org, plan: AssignmentPlan): string {
   const { cycle, component, participant, state } = plan;
