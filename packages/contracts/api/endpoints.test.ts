@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { API_ENDPOINTS } from './endpoints.ts';
 import { Health } from './health.ts';
-import type { Endpoint } from './http.ts';
+import { type Endpoint, EntityTag } from './http.ts';
 import { PERSONA_ENDPOINTS } from './persona.ts';
 
 const all: [string, Endpoint][] = Object.entries({ ...API_ENDPOINTS, ...PERSONA_ENDPOINTS });
@@ -42,6 +42,23 @@ describe('API catalogue (08 §7.3)', () => {
       if (e.method === 'GET') expect(e.body, key).toBeUndefined();
       if (e.response === 'redirect') expect(e.method, key).toBe('GET');
     }
+  });
+});
+
+describe('If-Match (08 §7.1)', () => {
+  it('marks the writes whose 08 §7.3 row asks for it, and only writes', () => {
+    const marked = Object.fromEntries(all.flatMap(([key, e]) => (e.ifMatch === undefined ? [] : [[key, e.ifMatch]])));
+    expect(marked).toEqual({ 'API-015': 'required', 'API-017': 'required', 'API-165': 'after_creation', 'API-166': 'after_creation' });
+    for (const [key, e] of all) {
+      if (e.method === 'GET') expect(e.ifMatch, key).toBeUndefined();
+      if (e.ifMatch === 'after_creation') expect(e.method, key).toBe('PUT');
+    }
+  });
+
+  it('writes the version as a quoted entity tag, both ways', () => {
+    expect(EntityTag.parse('"3"')).toBe(3);
+    expect(EntityTag.encode(12)).toBe('"12"');
+    for (const tag of ['3', '"0"', '"03"', '""', 'W/"3"', '*']) expect(EntityTag.safeParse(tag).success, tag).toBe(false);
   });
 });
 
