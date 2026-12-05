@@ -8,6 +8,7 @@ import {
   createRouter,
   notFound,
 } from '@tanstack/react-router';
+import { PageHeader } from '@pms/ui';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ import { createQueryClient } from './queryClient.ts';
 import { AREAS, ROUTER_OPTIONS, createAppRouter } from './router.tsx';
 import type { Area } from './routing/area.ts';
 import { NotFoundPage } from './routing/outcomes.tsx';
+import { followRouteChanges } from './routing/routeChange.ts';
 import { cachedSession } from './routing/session.ts';
 import {
   announced,
@@ -176,6 +178,7 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
     expect(document.querySelectorAll('main')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(document.title).toBe('My tasks · PMS'); // the route's title while it loads (11 §11.4 rule 3)
     await act(async () => answer());
     expect(await heading('My tasks')).toBeTruthy();
     expect(document.querySelectorAll('main')).toHaveLength(1);
@@ -308,6 +311,35 @@ describe('route changes (11 §15.2)', () => {
     expect(h1.textContent).toBe('Page not found');
     expect(document.activeElement).toBe(h1);
     expect(announced()).toEqual(['Page not found']);
+  });
+
+  it("leaves the title to a page's PageHeader once it renders, a change of search included (CMP-28)", async () => {
+    const root = createRootRoute({ component: () => h('main', null, h(Outlet)) });
+    const outcome = createRoute({
+      getParentRoute: () => root,
+      path: '/outcome',
+      staticData: { title: 'An outcome' },
+      component: () => h('h1', null, 'An outcome'),
+    });
+    const record = createRoute({
+      getParentRoute: () => root,
+      path: '/records/$id',
+      staticData: { title: 'Check-in' }, // what the page's skeleton would show
+      component: () => h(PageHeader, { title: 'Check-in with a sample person · March' }),
+    });
+    const history = createMemoryHistory({ initialEntries: ['/outcome'] });
+    const router = createRouter({ routeTree: root.addChildren([outcome, record]), history, ...ROUTER_OPTIONS });
+    followRouteChanges(router);
+    render(h(RouterProvider, { router }));
+    await heading('An outcome');
+    expect(document.title).toBe('An outcome · PMS');
+    await act(() => router.navigate({ href: '/records/1' }));
+    await heading('Check-in with a sample person · March');
+    expect(document.title).toBe('Check-in with a sample person · March · PMS');
+    await act(() => router.navigate({ href: '/records/1?tab=history' }));
+    expect(document.title).toBe('Check-in with a sample person · March · PMS');
+    await act(() => router.navigate({ href: '/outcome' }));
+    expect(document.title).toBe('An outcome · PMS');
   });
 
   it('moves nothing when only the query string or the hash changes, where filters live (09 §3.2)', async () => {
