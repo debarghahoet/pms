@@ -7,10 +7,10 @@ import { ICON_NAMES, Icon } from './Icon.tsx';
 afterEach(cleanup);
 
 describe('Icon (CMP-18)', () => {
-  it('has the 14 drawings that cover CMP-18\'s 15 uses (✓ serves Acknowledged and the tick)', () => {
+  it('has CMP-18\'s set in 14 drawings (✓ serves Acknowledged and the tick), plus 11 §9.1\'s spinner for Button', () => {
     expect(ICON_NAMES).toEqual([
       'circle', 'half-circle', 'filled-circle', 'return-arrow', 'check-circle', 'filled-triangle', 'check',
-      'dash', 'cross', 'circle-slash', 'triangle', 'eye', 'chevron', 'info',
+      'dash', 'cross', 'circle-slash', 'triangle', 'eye', 'chevron', 'info', 'spinner',
     ]);
   });
 

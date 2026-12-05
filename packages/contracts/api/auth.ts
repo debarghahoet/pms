@@ -31,9 +31,9 @@ export const CallbackQuery = z
   .refine((q) => (q.code === undefined) !== (q.error === undefined), { message: 'exactly one of code and error' });
 
 /**
- * Why a sign-in ended without a session: the outcome pages of 09 §4.1 (SCR-01). The callback sends the browser to
- * `NO_ACCESS_PATH?reason=<outcome>` *(proposal)*; 09 §3.2 lists `/no-access` as a public route. Several refusals
- * share one outcome so the page never reveals more than it should.
+ * Why a sign-in ended without a session: the outcome pages of 09 §4.1 (SCR-01), and 08 §A4.9's for the sign-in limit.
+ * The callback sends the browser to `NO_ACCESS_PATH?reason=<outcome>` *(proposal)*; 09 §3.2 lists `/no-access` as a
+ * public route. Several refusals share one outcome so the page never reveals more than it should.
  */
 export const SIGN_IN_OUTCOMES = {
   work_account: 'AZ-08: a personal account or a domain not allowed; 08 §8.2 hd and email_verified',
@@ -44,6 +44,7 @@ export const SIGN_IN_OUTCOMES = {
   locked: 'AZ-21: the global mode is locked',
   paused: 'UX-33, 07 §12.5: the daily quota is reached',
   failed: 'AZ-13: the sign-in did not finish (state, an expired attempt, or the token exchange)',
+  too_many_attempts: "T-046, D60, 08 §A4.9: over RL_SIGNIN's limit, API-001 and API-002 redirect here, not a bare 429",
 } as const;
 export type SignInOutcome = keyof typeof SIGN_IN_OUTCOMES;
 export const SignInOutcome = z.enum(Object.keys(SIGN_IN_OUTCOMES) as [SignInOutcome, ...SignInOutcome[]]);

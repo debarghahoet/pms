@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { Acknowledge, DateRule, Eligibility, Key, Reminders, Text, Window } from './common.ts';
 import { BandMapping, Metric, Profile } from './scoring.ts';
+import { CYCLE_PARAMETER_KEY, FEEDBACK_MODE } from '../enums.ts';
 import { RATING_MOMENTS } from './fixed.ts';
 
 const Base = {
@@ -54,7 +55,7 @@ export const FeedbackRound = z.strictObject({
 export const FeedbackComponent = z.strictObject({
   ...Base,
   type: z.literal('feedback'),
-  mode: z.enum(['anonymous', 'reviewer_visible']), // CFG-125, D54: fixed before open
+  mode: z.enum(FEEDBACK_MODE), // CFG-125, D54: fixed before open
   k: z.int().min(1).default(3), // CFG-126: the floor of 3 is checked in layer 3 (CFG_K_TOO_LOW)
   raters: z.strictObject({ min: z.int().min(2), max: z.int().max(6), recommended: z.int().optional() }), // CFG-127
   nominatedBy: z.literal('self'), // CFG-130
@@ -81,7 +82,7 @@ export const KpiScorecardComponent = z.strictObject({
   weeklyScore: z.strictObject({ stored: z.literal('exact_fraction'), displayDecimals: z.literal(2) }), // CFG-179, PM-16
   missingActuals: z.literal('block_finalisation'), // CFG-180, BR-45
   onCloseWithoutReview: z.enum(['leave_open', 'auto_finalise_flagged']).default('leave_open'), // CFG-181: the field, not a feature flag
-  cycleParameters: z.array(z.enum(['winner_roas_cutoff', 'winner_min_spend', 'eligibility_min_spend'])).default([]), // CFG-177
+  cycleParameters: z.array(z.enum(CYCLE_PARAMETER_KEY)).default([]), // CFG-177
   eligibility: Eligibility,
 });
 

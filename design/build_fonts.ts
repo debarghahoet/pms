@@ -71,6 +71,25 @@ export function fallbackMetrics(web: ReturnType<typeof readFontTables>, sizeAdju
 /** Percentages as CSS writes them: 4 decimals, trailing zeros dropped. */
 export const pct = (x: number): string => `${Number((x * 100).toFixed(4))}%`;
 
+/**
+ * Characters outside Latin that product copy needs, from a review of 09, 11 and 12 (5 Dec 2026).
+ * ← and → (U+2190, U+2192) appear there only in the documents' own prose, so they are not needed.
+ */
+export const NEEDED: readonly (readonly [string, string])[] = [
+  ['₹', '09 §9.4 money, CMP-10 units'],
+  ['≈', '09 §9.3 rating labels'],
+];
+
+const hex = (c: string): string => `U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
+
+/** The fonts.css note on the needed characters this font lacks; the test regenerates it from the font. */
+export function glyphNote(font: ReturnType<typeof readFontTables>): string {
+  const missing = NEEDED.filter(([c]) => !font.hasCodePoint(c.codePointAt(0) ?? 0));
+  if (missing.length === 0) return ' * Every needed character outside Latin is in the file. ← and → are not needed (prose only).';
+  const list = missing.map(([c, why]) => `${c} (${hex(c)}: ${why})`).join(', ');
+  return ` * Needed but not in the file, so drawn by the next face: ${list}.\n * ← and → are not needed (prose only).`;
+}
+
 function main(argv: string[]): number {
   const fallbackPath = argv[0] ?? DEFAULT_FALLBACK;
   copyFileSync(join(PACKAGE, 'files', FONT_FILE), join(FONT_DIR, FONT_FILE));
@@ -100,7 +119,7 @@ function main(argv: string[]): number {
  * Inter (variable, weight axis, Latin subset) from @fontsource-variable/inter ${version}, SIL OFL 1.1 (OFL.txt).
  * D90, 11 §3.1 and §11.5: font-display optional, preloaded from the SPA's index.html, and a
  * metric-matched local fallback, so a late font never moves text (LS-11).
- * The Latin file has no ₹ (U+20B9), ≈ (U+2248), ← or → (U+2190, U+2192): those draw in the next face.
+${glyphNote(web)}
  * Fallback measured against ${fallbackPath.split('/').pop()}: unitsPerEm ${fallback.unitsPerEm}, hhea ascender ${fallback.ascender},
  * descender ${fallback.descender}, line gap ${fallback.lineGap}. Inter: unitsPerEm ${web.unitsPerEm}, ascender ${web.ascender},
  * descender ${web.descender}, line gap ${web.lineGap}. size-adjust is the ratio of the sample strings' advance widths.

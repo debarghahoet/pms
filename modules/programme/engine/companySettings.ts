@@ -1,9 +1,10 @@
 // Company settings versions, pure rules (08 §A1.3; 13 §2.1, §2.2). No I/O and no clock: the date is an argument.
 import { type CompanySettings, validateCompanySettings } from '@pms/contracts/config';
+import type { COMPANY_SETTINGS_STATE } from '@pms/contracts/enums';
 import { type IsoDate, isIsoDate } from '@pms/platform/time';
 
-/** The `company_settings_version` states (08 §A1.3). Only `approved` rows are ever in force or pinned. */
-export type CompanySettingsState = 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'withdrawn';
+/** The `company_settings_version` states (08 §A1.3; LL-07). Only `approved` rows are ever in force or pinned. */
+export type CompanySettingsState = (typeof COMPANY_SETTINGS_STATE)[number];
 
 /** One `company_settings_version` row as stored, before any check. */
 export interface CompanySettingsRow {

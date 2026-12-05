@@ -361,6 +361,21 @@ components:
     rounded: "{rounded.control}"
     minHeight: "{sizes.control-md}"
     padding: "{controls.control-md.paddingBlock} {spacing.3}"
+  # CMP-01's danger variant (kill switch, end delegation, revoke): outlined, not filled (a filled
+  # danger button is 11 §17's "Later"). Only backgrounds contrast_pairs checks for danger text.
+  # Proposed by AG-09 for the design reviewer (5 Dec 2026).
+  button-danger:
+    backgroundColor: "{colors.bg-canvas}"
+    backgroundColorHover: "{colors.danger-bg}"
+    backgroundColorPressed: "{colors.danger-bg}"
+    textColor: "{colors.danger-text}"
+    borderColor: "{colors.danger-border}"
+    borderColorPressed: "{colors.danger-text}"
+    typography: "{typography.control}"
+    fontWeight: "{font.weight-medium}"
+    rounded: "{rounded.control}"
+    minHeight: "{sizes.control-md}"
+    padding: "{controls.control-md.paddingBlock} {spacing.4}"
   text-input:
     backgroundColor: "{colors.bg-canvas}"
     textColor: "{colors.text}"
@@ -440,8 +455,8 @@ z:
   base: "0"
   sticky: "10"
   banner: "20"
-  popover: "30"
-  dialog: "40"
+  dialog: "30"
+  popover: "40"  # above dialog: a popover opened from a dialog stacks above it (AG-00, 5 Dec 2026)
   skiplink: "50"
 
 motion:
@@ -799,7 +814,7 @@ Density comes from tight, consistent steps, not from removing space. Tables use 
 | `{elevation.shadow-2}` | `0 8px 24px rgba(0,0,0,0.08)` | Popovers, menus, listboxes |
 | `{elevation.shadow-3}` | `0 16px 48px rgba(0,0,0,0.12)` | Modal dialogs |
 
-Z-index: `{z.base}` 0 · `{z.sticky}` 10 · `{z.banner}` 20 · `{z.popover}` 30 · `{z.dialog}` 40 · `{z.skiplink}` 50.
+Z-index: `{z.base}` 0 · `{z.sticky}` 10 · `{z.banner}` 20 · `{z.dialog}` 30 · `{z.popover}` 40 · `{z.skiplink}` 50. An overlay opened from another stacks above it, so a Menu, Select or ComboBox popover inside a dialog renders above the dialog (AG-00, 5 Dec 2026; 11 §7.3 had popover 30 and dialog 40).
 
 There is no decorative depth: no gradients, glows or atmospheric backgrounds.
 
@@ -850,6 +865,8 @@ Only the core controls are specified here. The full inventory, with variants and
 **`button-secondary`**: `{colors.bg-canvas}`, `{colors.text}`, a `{colors.border-strong}` hairline, the same shape. The default for every other action.
 
 **`button-quiet`**: no fill and no visible border (a transparent 1 px border keeps the height equation). `{colors.bg-hover}` on hover. For low-emphasis actions in rows and panels ("Copy", "Dismiss").
+
+**`button-danger`** *(proposed for the design reviewer, 5 Dec 2026)*: `{colors.bg-canvas}`, `{colors.danger-text}` text (6.57:1), a `{colors.danger-border}` hairline, the same shape. Hover and pressed `{colors.danger-bg}` (5.74:1); the pressed border turns `{colors.danger-text}`. Outlined, because a filled danger button is 11 §17's "Later". For destructive actions only: kill switch, end delegation, revoke (CMP-01).
 
 ### Inputs and forms
 **`text-input`**: `{colors.bg-canvas}`, `{colors.text}`, a `{colors.border-control}` hairline (3.30:1 or better), `{rounded.control}`, min-height `{sizes.control-md}`, padding 7 × 12. On focus the border turns `{colors.accent}` and the focus ring appears. Placeholders use `{colors.text-muted}`; they never replace a label.

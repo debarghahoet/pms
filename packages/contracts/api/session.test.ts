@@ -7,6 +7,7 @@ const PROGRAMME = '6b1d0f4e-2a3c-4b5d-8e9f-0a1b2c3d4e5f';
 /** What WI-LL-08 can fill from 08 §8.3's one query and the policy engine; the banners left to their defaults. */
 const minimal = {
   person: { id: PERSON, displayName: 'Pod Manager B', status: 'active' },
+  via: 'google',
   roles: [{ role: 'programme_owner', validTo: null }],
   prefs: { firstRunSeen: false, guideSeen: {} },
   mode: 'normal',
@@ -27,6 +28,7 @@ describe('Session (API-005)', () => {
   it('parses a session with every banner and flag set', () => {
     const full = with_({
       person: { id: PERSON, displayName: 'Engineer C', status: 'on_notice' },
+      via: 'persona', // staging only (08 §A4.1a)
       roles: [{ role: 'hrbp', validTo: '2027-03-31' }],
       prefs: { firstRunSeen: true, guideSeen: { [PROGRAMME]: 3 } },
       mode: 'read_only',
@@ -49,6 +51,7 @@ describe('Session (API-005)', () => {
       with_({ person: { id: PERSON, displayName: 'Engineer C', status: 'exited' } }), // AZ-11 ends the session
       with_({ person: { id: 'not-a-uuid', displayName: 'Engineer C', status: 'active' } }),
       with_({ person: { id: PERSON, displayName: '', status: 'active' } }),
+      with_({ via: 'password' }), // Google or, on staging, a persona (08 §A1.9)
       with_({ roles: [{ role: 'data_steward', validTo: null }] }), // D10
       with_({ roles: [{ role: 'hr_admin', validTo: '31/03/2027' }] }),
       with_({ prefs: { firstRunSeen: false, guideSeen: { tech: 1 } } }),
@@ -63,8 +66,10 @@ describe('Session (API-005)', () => {
       with_({ banners: { rolesPaused: 'yes' } }),
     ];
     for (const [i, s] of refused.entries()) expect(ok(s), `case ${i}`).toBe(false);
-    const noCapabilities: Record<string, unknown> = { ...minimal };
-    delete noCapabilities['capabilities'];
-    expect(ok(noCapabilities)).toBe(false);
+    for (const required of ['capabilities', 'via']) {
+      const without: Record<string, unknown> = { ...minimal };
+      delete without[required];
+      expect(ok(without), required).toBe(false);
+    }
   });
 });

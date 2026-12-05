@@ -4,6 +4,7 @@
 // - transition cycles (CFG-038) and guardrail dates (CFG-113) are no longer fixed to FY2026 and the 2026–27 dates,
 //   which D79 made stale.
 import { z } from 'zod';
+import { GUARDRAIL_MODE } from '../enums.ts';
 import { Text } from './common.ts';
 import { COMPANY_SCALE_POINTS } from './fixed.ts';
 
@@ -38,7 +39,7 @@ export const CompanyRatingDefinition = z.strictObject({
     rounding: z.literal('half_up_once'), // CFG-032, fixed (D33, D74)
   }),
   // CFG-113 (D14 (proposed)): warn or block, each from a date; the latest entry on or before a cycle's open applies.
-  guardrailMode: z.array(z.strictObject({ from: z.iso.date(), mode: z.enum(['warn', 'block']) })).min(1),
+  guardrailMode: z.array(z.strictObject({ from: z.iso.date(), mode: z.enum(GUARDRAIL_MODE) })).min(1),
   ratingReferenceDate: z.enum(['rating_window_open', 'period_end']), // CFG-034: still open (04 Handback e)
   transition: z.strictObject({ cycles: z.array(RatingPeriodKey).max(1) }), // CFG-038 (PM-14, D35, D79)
   releaseDates: z.literal('per_cycle'), // CFG-036: HR sets cycle.release_on (PM-13)

@@ -9,6 +9,7 @@ export {
   createCompanySettingsLoader,
   memoryCompanySettingsRepository,
 } from './companySettings.ts';
+export { approvedCompanySettingsRead, d1CompanySettingsRepository } from './dal/companySettings.ts';
 export {
   COMPANY_SETTINGS_SCHEMA_VERSIONS,
   type CompanySettingsFault,

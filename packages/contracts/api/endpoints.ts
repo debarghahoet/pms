@@ -1,4 +1,5 @@
-// The catalogue so far, by 08 §7.3 id. Each group of endpoints adds its record here.
+// The catalogue so far, by 08 §7.3 id. Each group of endpoints adds its record here, except staging's persona sign-in
+// (PERSONA_ENDPOINTS, persona.ts), which the route registry adds only on staging with its secret (08 §A4.1a).
 import { AUTH_ENDPOINTS } from './auth.ts';
 import { HEALTH_ENDPOINTS } from './health.ts';
 import { SESSION_ENDPOINTS } from './session.ts';

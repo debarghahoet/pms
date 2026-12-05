@@ -1,6 +1,7 @@
 // Component and global CSS rules (09 §11; 11 §2.5, §7.1, §12.3). Built-in rules only, no plugins.
-// The rules are 11 §12.3's config as written, plus its "primitive colours" row and a ban on the
-// primitive palette in any property (11 §13.2: "Hex, rgb(), primitives (--blue-600)").
+// The rules are 11 §12.3's config as written, plus its "primitive colours" row, a ban on the
+// primitive palette in any property (11 §13.2: "Hex, rgb(), primitives (--blue-600)") and §11.12's
+// swap rule (a label hidden with aria-hidden keeps its box).
 // Token, font and motion files are exempt. design/stylelint.test.ts proves every rule fires.
 const geometry = [
   '/^border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-width)?$/',
@@ -50,6 +51,8 @@ export default {
     // state never changes geometry (§11.13)
     'rule-selector-property-disallowed-list': {
       '/:(hover|focus-visible|focus-within|active)|\\[data-(hovered|pressed|focused|focus-visible|selected|pending|current)\\]|\\[aria-(selected|current|pressed|checked)/': geometry,
+      // a swapped-out label keeps its box: hidden by visibility, never removed (§11.12, LS-8)
+      '/\\[aria-hidden/': ['display', ...geometry],
     },
     'media-feature-name-value-allowed-list': { '/width$/': ['600px', '1024px'] },   // 09's two breakpoints only
   },

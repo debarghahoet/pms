@@ -3,10 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { API_ENDPOINTS } from './endpoints.ts';
 import { Health } from './health.ts';
 import type { Endpoint } from './http.ts';
+import { PERSONA_ENDPOINTS } from './persona.ts';
 
-const all: [string, Endpoint][] = Object.entries(API_ENDPOINTS);
+const all: [string, Endpoint][] = Object.entries({ ...API_ENDPOINTS, ...PERSONA_ENDPOINTS });
 
 describe('API catalogue (08 §7.3)', () => {
+  it('keeps staging-only routes out of the catalogue every environment registers (08 §A4.1a)', () => {
+    for (const [key, e] of Object.entries(API_ENDPOINTS) as [string, Endpoint][]) {
+      expect(e.stagingOnly, key).toBeUndefined();
+      expect(e.path.startsWith('/auth/persona'), key).toBe(false);
+    }
+    for (const key of Object.keys(PERSONA_ENDPOINTS)) expect(key in API_ENDPOINTS, key).toBe(false);
+  });
+
   it("keys each entry by its own 08 id", () => {
     for (const [key, e] of all) {
       expect(e.id).toBe(key);
