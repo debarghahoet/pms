@@ -40,23 +40,30 @@ describe('classifyD1Error on the texts the WI-LL-01 spike saw on remote D1', () 
   });
 });
 
-describe('U9 (unverified until the spike exhausts a daily limit): the quota pattern', () => {
-  it('matches plausible daily-limit wording', () => {
+// The texts below are D1's documented error messages (developers.cloudflare.com/d1/observability/debug-d1/,
+// read 5 Dec 2026), plus SQLite's own limit errors seen on local D1. None has been seen on an exhausted account.
+describe('U9 (documented text, not yet seen on an exhausted account): the quota pattern', () => {
+  it('matches the documented daily row read and write limits', () => {
     for (const text of [
-      'D1_ERROR: Exceeded daily rows read limit',
-      'D1_ERROR: You have reached the daily limit for rows written',
-      'D1_ERROR: account quota exceeded',
-      'D1 daily limit hit',
+      "D1_ERROR: Your account has exceeded D1's free tier daily row read limit.",
+      "D1_ERROR: Your account has exceeded D1's free tier daily row write limit.",
     ]) {
       expect(QUOTA_TEXT.test(text), text).toBe(true);
-      expect(classifyD1Error(new Error(text)).kind, text).toBe('quota');
+      expect(classifyD1Error(new Error(text)), text).toEqual({ kind: 'quota', reason: 'd1:quota' });
     }
   });
 
-  it('does not match SQL that merely mentions LIMIT, or per-statement limits', () => {
+  it('leaves limits that do not reset at midnight, and SQL that mentions LIMIT, as other', () => {
     for (const text of [
+      "D1_ERROR: Your account has exceeded D1's maximum account storage limit, please contact Cloudflare to raise your limit",
+      'D1_ERROR: Exceeded maximum DB size.',
+      'D1_ERROR: D1 query result exceeded the maximum response size limit of 50 MB',
+      "D1_ERROR: D1 DB's isolate exceeded its memory limit and was reset.",
+      'D1_ERROR: D1 DB exceeded its CPU time limit and was reset.',
+      'D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window',
       'D1_ERROR: near "LIMIT": syntax error at offset 40: SQLITE_ERROR',
       'D1_ERROR: too many SQL variables: SQLITE_ERROR',
+      'D1_ERROR: too many terms in compound SELECT: SQLITE_ERROR',
       'D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR',
       'D1_ERROR: Too many API requests by single worker invocation',
     ]) {

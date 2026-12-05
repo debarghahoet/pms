@@ -1,6 +1,6 @@
 // Each D1 behaviour the batch platform relies on, stated as one test against local D1 (Miniflare).
-// U-numbers are 08 §1.2's; A-numbers are this package's own. The WI-LL-01 spike confirmed U1, U2,
-// U3 and U5 on remote D1; the rest are for the spike to re-run remotely (08 §14.2).
+// U-numbers are 08 §1.2's; A-numbers are this package's own. The WI-LL-01 spike confirmed U1 to U5
+// on remote D1 (docs/spike/WI-LL-01.md); A1 to A9 are for the spike to re-run remotely (08 §14.2).
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { classifyD1Error } from './classify.ts';
@@ -114,7 +114,9 @@ describe('D1 behaviour the batch platform relies on', () => {
     expect(r.meta.changes).toBe(1);
   });
 
-  it('A6: a 100-row VALUES list is not held to the 5-term compound SELECT limit', async () => {
+  it('A6: a 100-row VALUES list is not held to the 5-term compound SELECT limit, which does apply to UNION', async () => {
+    const sixTerms = Array.from({ length: 6 }, (_, i) => `SELECT ${i}`).join(' UNION ALL ');
+    await expect(db.prepare(sixTerms).all()).rejects.toThrow(/too many terms in compound SELECT/);
     const tuples = Array.from({ length: 100 }, (_, i) => `('n-a6-${i}', 'a6-${i}')`).join(', ');
     const r = await db.prepare(`INSERT INTO notification (id, natural_key) VALUES ${tuples}`).run();
     expect(r.meta.changes).toBe(100);
@@ -129,8 +131,10 @@ describe('D1 behaviour the batch platform relies on', () => {
     expect(() => db.prepare('SELECT ?1').bind(undefined)).toThrow(/D1_TYPE_ERROR/);
   });
 
-  it('A9: rows_written counts index entries, as reported (spike finding; the budget adds what D1 reports)', async () => {
-    const r = await db.prepare("INSERT INTO audit_event (action, dedupe_key) VALUES ('a9', 'a9-key')").run();
-    expect(r.meta.rows_written).toBeGreaterThanOrEqual(1);
+  it('A9: rows_written counts index entries: 3 for a text key plus a partial unique index (as the spike saw remotely)', async () => {
+    await db.prepare('CREATE TABLE a9 (id TEXT PRIMARY KEY, k TEXT)').run();
+    await db.prepare('CREATE UNIQUE INDEX ux_a9 ON a9(k) WHERE k IS NOT NULL').run();
+    const r = await db.prepare("INSERT INTO a9 VALUES ('a', 'b')").run();
+    expect(r.meta.rows_written).toBe(3);
   });
 });
