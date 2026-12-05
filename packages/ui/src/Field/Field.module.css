@@ -1,0 +1,40 @@
+/* CMP-20 Field: label, guidance, control, error. 6 apart, DESIGN.md's label↔control step, under the 16 between fields. */
+@layer components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    min-inline-size: 0;
+  }
+  .label {
+    font-family: var(--text-label-family);
+    font-size: var(--text-label);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-label-lh);
+    letter-spacing: var(--text-label-tracking);
+    color: var(--color-text);
+    overflow-wrap: anywhere;                                  /* long labels wrap (1.4.12) */
+  }
+  .description,
+  .error {
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+  .description {
+    color: var(--color-text-muted);
+  }
+  .error {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);                                    /* 6 beside a 16 px icon (11 §9.2) */
+    color: var(--color-danger-text);
+  }
+  .icon {
+    flex: none;
+    margin-block-start: var(--space-0-5);                     /* (20 − 16) / 2: on the first 20 px line */
+  }
+}

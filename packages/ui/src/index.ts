@@ -6,6 +6,7 @@ export { DataStamp } from './DataStamp/DataStamp.tsx';
 export type { DataStampProps, StampPart } from './DataStamp/DataStamp.tsx';
 export { DiffList } from './DiffList/DiffList.tsx';
 export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
+export type { FieldProps } from './Field/Field.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
 export { Link, NEW_TAB_SUFFIX } from './Link/Link.tsx';
@@ -18,3 +19,5 @@ export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, useSkeleton } from './Sk
 export type { SkeletonBarProps, SkeletonRegionProps } from './Skeleton/Skeleton.tsx';
 export { SummaryList } from './SummaryList/SummaryList.tsx';
 export type { SummaryItem, SummaryListProps } from './SummaryList/SummaryList.tsx';
+export { TextField } from './TextField/TextField.tsx';
+export type { TextFieldProps } from './TextField/TextField.tsx';
