@@ -1,0 +1,943 @@
+{
+  "id": "a9bf5df4-a67e-4d4a-8810-9a0242b84258",
+  "prevId": "b3a19c3b-2fae-4a42-8a16-9861ddd83ba1",
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "org_ancestor": {
+      "name": "org_ancestor",
+      "columns": {
+        "ancestor_id": {
+          "name": "ancestor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descendant_id": {
+          "name": "descendant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "depth": {
+          "name": "depth",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_org_ancestor_desc": {
+          "name": "ix_org_ancestor_desc",
+          "columns": [
+            "descendant_id",
+            "depth"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "org_ancestor_ancestor_id_person_id_fk": {
+          "name": "org_ancestor_ancestor_id_person_id_fk",
+          "tableFrom": "org_ancestor",
+          "columnsFrom": [
+            "ancestor_id"
+          ],
+          "tableTo": "person",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "org_ancestor_descendant_id_person_id_fk": {
+          "name": "org_ancestor_descendant_id_person_id_fk",
+          "tableFrom": "org_ancestor",
+          "columnsFrom": [
+            "descendant_id"
+          ],
+          "tableTo": "person",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "org_ancestor_ancestor_id_descendant_id_pk": {
+          "columns": [
+            "ancestor_id",
+            "descendant_id"
+          ],
+          "name": "org_ancestor_ancestor_id_descendant_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "org_ancestor_depth": {
+          "name": "org_ancestor_depth",
+          "value": "\"org_ancestor\".\"depth\" >= 0"
+        },
+        "org_ancestor_self": {
+          "name": "org_ancestor_self",
+          "value": "(\"org_ancestor\".\"depth\" = 0) = (\"org_ancestor\".\"ancestor_id\" = \"org_ancestor\".\"descendant_id\")"
+        }
+      }
+    },
+    "org_unit": {
+      "name": "org_unit",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hr_system_id": {
+          "name": "hr_system_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "archived": {
+          "name": "archived",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "uq_org_unit_hr_system_id": {
+          "name": "uq_org_unit_hr_system_id",
+          "columns": [
+            "hr_system_id"
+          ],
+          "isUnique": true
+        },
+        "ix_org_unit_parent": {
+          "name": "ix_org_unit_parent",
+          "columns": [
+            "parent_id",
+            "kind"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "org_unit_parent_id_org_unit_id_fk": {
+          "name": "org_unit_parent_id_org_unit_id_fk",
+          "tableFrom": "org_unit",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "tableTo": "org_unit",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "org_unit_kind": {
+          "name": "org_unit_kind",
+          "value": "\"org_unit\".\"kind\" IN ('company','department','pod')"
+        },
+        "org_unit_source": {
+          "name": "org_unit_source",
+          "value": "\"org_unit\".\"source\" IN ('load','app')"
+        },
+        "org_unit_archived": {
+          "name": "org_unit_archived",
+          "value": "\"org_unit\".\"archived\" IN (0,1)"
+        },
+        "org_unit_created_at": {
+          "name": "org_unit_created_at",
+          "value": "\"org_unit\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "org_unit_updated_at": {
+          "name": "org_unit_updated_at",
+          "value": "\"org_unit\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "org_unit_version": {
+          "name": "org_unit_version",
+          "value": "\"org_unit\".\"version\" >= 1"
+        },
+        "org_unit_name": {
+          "name": "org_unit_name",
+          "value": "length(\"org_unit\".\"name\") BETWEEN 1 AND 120"
+        },
+        "org_unit_pod_is_app": {
+          "name": "org_unit_pod_is_app",
+          "value": "\"org_unit\".\"kind\" <> 'pod' OR \"org_unit\".\"source\" = 'app'"
+        },
+        "org_unit_parent": {
+          "name": "org_unit_parent",
+          "value": "\"org_unit\".\"kind\" = 'company' OR \"org_unit\".\"parent_id\" IS NOT NULL"
+        }
+      }
+    },
+    "person": {
+      "name": "person",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hr_system_id": {
+          "name": "hr_system_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "employee_number": {
+          "name": "employee_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "work_email": {
+          "name": "work_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "designation": {
+          "name": "designation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "designation_key": {
+          "name": "designation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "department_id": {
+          "name": "department_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "employment_type": {
+          "name": "employment_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "joined_on": {
+          "name": "joined_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "exited_on": {
+          "name": "exited_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "on_notice_since": {
+          "name": "on_notice_since",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "suspended": {
+          "name": "suspended",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "source_hash": {
+          "name": "source_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_via": {
+          "name": "created_via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "uq_person_hr_system_id": {
+          "name": "uq_person_hr_system_id",
+          "columns": [
+            "hr_system_id"
+          ],
+          "isUnique": true
+        },
+        "uq_person_employee_number": {
+          "name": "uq_person_employee_number",
+          "columns": [
+            "employee_number"
+          ],
+          "isUnique": true
+        },
+        "ux_person_email": {
+          "name": "ux_person_email",
+          "columns": [
+            "work_email"
+          ],
+          "isUnique": true
+        },
+        "ix_person_department": {
+          "name": "ix_person_department",
+          "columns": [
+            "department_id",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "ix_person_name": {
+          "name": "ix_person_name",
+          "columns": [
+            "display_name"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "person_department_id_org_unit_id_fk": {
+          "name": "person_department_id_org_unit_id_fk",
+          "tableFrom": "person",
+          "columnsFrom": [
+            "department_id"
+          ],
+          "tableTo": "org_unit",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "person_employment_type": {
+          "name": "person_employment_type",
+          "value": "\"person\".\"employment_type\" IN ('employee','intern','contract','unknown')"
+        },
+        "person_status": {
+          "name": "person_status",
+          "value": "\"person\".\"status\" IN ('pre_joining','active','on_notice','exited')"
+        },
+        "person_suspended": {
+          "name": "person_suspended",
+          "value": "\"person\".\"suspended\" IN (0,1)"
+        },
+        "person_created_via": {
+          "name": "person_created_via",
+          "value": "\"person\".\"created_via\" IN ('load','manager','hr','bootstrap')"
+        },
+        "person_created_at": {
+          "name": "person_created_at",
+          "value": "\"person\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "person_updated_at": {
+          "name": "person_updated_at",
+          "value": "\"person\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "person_version": {
+          "name": "person_version",
+          "value": "\"person\".\"version\" >= 1"
+        },
+        "person_work_email": {
+          "name": "person_work_email",
+          "value": "\"person\".\"work_email\" = lower(\"person\".\"work_email\") AND instr(\"person\".\"work_email\", '@') > 1"
+        },
+        "person_display_name": {
+          "name": "person_display_name",
+          "value": "length(\"person\".\"display_name\") BETWEEN 1 AND 120"
+        },
+        "person_joined_on": {
+          "name": "person_joined_on",
+          "value": "\"person\".\"joined_on\" IS NULL OR date(\"person\".\"joined_on\") IS \"person\".\"joined_on\""
+        },
+        "person_exited_on": {
+          "name": "person_exited_on",
+          "value": "\"person\".\"exited_on\" IS NULL OR date(\"person\".\"exited_on\") IS \"person\".\"exited_on\""
+        },
+        "person_on_notice_since": {
+          "name": "person_on_notice_since",
+          "value": "\"person\".\"on_notice_since\" IS NULL OR date(\"person\".\"on_notice_since\") IS \"person\".\"on_notice_since\""
+        },
+        "person_exited": {
+          "name": "person_exited",
+          "value": "\"person\".\"status\" <> 'exited' OR \"person\".\"exited_on\" IS NOT NULL"
+        },
+        "person_on_notice": {
+          "name": "person_on_notice",
+          "value": "\"person\".\"status\" <> 'on_notice' OR \"person\".\"on_notice_since\" IS NOT NULL"
+        }
+      }
+    },
+    "batch_guard": {
+      "name": "batch_guard",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "guard_failed": {
+          "name": "guard_failed",
+          "value": "\"batch_guard\".\"code\" IS NULL"
+        }
+      }
+    },
+    "data_key": {
+      "name": "data_key",
+      "columns": {
+        "key_id": {
+          "name": "key_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fy_start": {
+          "name": "fy_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "wrapped_dek": {
+          "name": "wrapped_dek",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kek_id": {
+          "name": "kek_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "ux_data_key_active": {
+          "name": "ux_data_key_active",
+          "columns": [
+            "state"
+          ],
+          "where": "\"data_key\".\"state\" = 'active'",
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "data_key_state": {
+          "name": "data_key_state",
+          "value": "\"data_key\".\"state\" IN ('active','decrypt_only','destroyed')"
+        },
+        "data_key_created_at": {
+          "name": "data_key_created_at",
+          "value": "\"data_key\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "data_key_updated_at": {
+          "name": "data_key_updated_at",
+          "value": "\"data_key\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "data_key_version": {
+          "name": "data_key_version",
+          "value": "\"data_key\".\"version\" >= 1"
+        },
+        "data_key_key_id": {
+          "name": "data_key_key_id",
+          "value": "\"data_key\".\"key_id\" GLOB 'dk[0-9][0-9][0-9][0-9]*'"
+        },
+        "data_key_fy_start": {
+          "name": "data_key_fy_start",
+          "value": "date(\"data_key\".\"fy_start\") IS \"data_key\".\"fy_start\""
+        }
+      }
+    },
+    "maintenance_mode": {
+      "name": "maintenance_mode",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "writes_frozen": {
+          "name": "writes_frozen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "notice_from": {
+          "name": "notice_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notice_to": {
+          "name": "notice_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notice_code": {
+          "name": "notice_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "set_by_person_id": {
+          "name": "set_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "maintenance_mode_set_by_person_id_person_id_fk": {
+          "name": "maintenance_mode_set_by_person_id_person_id_fk",
+          "tableFrom": "maintenance_mode",
+          "columnsFrom": [
+            "set_by_person_id"
+          ],
+          "tableTo": "person",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "maintenance_mode_writes_frozen": {
+          "name": "maintenance_mode_writes_frozen",
+          "value": "\"maintenance_mode\".\"writes_frozen\" IN (0,1)"
+        },
+        "maintenance_mode_created_at": {
+          "name": "maintenance_mode_created_at",
+          "value": "\"maintenance_mode\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "maintenance_mode_updated_at": {
+          "name": "maintenance_mode_updated_at",
+          "value": "\"maintenance_mode\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "maintenance_mode_version": {
+          "name": "maintenance_mode_version",
+          "value": "\"maintenance_mode\".\"version\" >= 1"
+        },
+        "maintenance_mode_one_row": {
+          "name": "maintenance_mode_one_row",
+          "value": "\"maintenance_mode\".\"id\" = 1"
+        }
+      }
+    },
+    "pause_window": {
+      "name": "pause_window",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_at": {
+          "name": "from_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "to_at": {
+          "name": "to_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "resolved_by_person_id": {
+          "name": "resolved_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "ix_pause_window_open": {
+          "name": "ix_pause_window_open",
+          "columns": [
+            "resolved_at",
+            "from_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "pause_window_resolved_by_person_id_person_id_fk": {
+          "name": "pause_window_resolved_by_person_id_person_id_fk",
+          "tableFrom": "pause_window",
+          "columnsFrom": [
+            "resolved_by_person_id"
+          ],
+          "tableTo": "person",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "pause_window_kind": {
+          "name": "pause_window_kind",
+          "value": "\"pause_window\".\"kind\" IN ('quota','maintenance','incident')"
+        },
+        "pause_window_created_at": {
+          "name": "pause_window_created_at",
+          "value": "\"pause_window\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "pause_window_updated_at": {
+          "name": "pause_window_updated_at",
+          "value": "\"pause_window\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'"
+        },
+        "pause_window_version": {
+          "name": "pause_window_version",
+          "value": "\"pause_window\".\"version\" >= 1"
+        },
+        "pause_window_order": {
+          "name": "pause_window_order",
+          "value": "\"pause_window\".\"to_at\" IS NULL OR \"pause_window\".\"to_at\" > \"pause_window\".\"from_at\""
+        }
+      }
+    },
+    "quota_status": {
+      "name": "quota_status",
+      "columns": {
+        "day_utc": {
+          "name": "day_utc",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "requests": {
+          "name": "requests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "rows_read": {
+          "name": "rows_read",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "rows_written": {
+          "name": "rows_written",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "db_bytes": {
+          "name": "db_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "bulk_paused": {
+          "name": "bulk_paused",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "exhausted_at": {
+          "name": "exhausted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "measured_at": {
+          "name": "measured_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "quota_status_bulk_paused": {
+          "name": "quota_status_bulk_paused",
+          "value": "\"quota_status\".\"bulk_paused\" IN (0,1)"
+        },
+        "quota_status_day_utc": {
+          "name": "quota_status_day_utc",
+          "value": "date(\"quota_status\".\"day_utc\") IS \"quota_status\".\"day_utc\""
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

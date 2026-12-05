@@ -1,0 +1,146 @@
+{
+  "counts": {
+    "tables": 8,
+    "withoutRowid": 2,
+    "indexes": 10,
+    "namedIndexes": 7,
+    "uniqueConstraintIndexes": 3,
+    "triggers": 6,
+    "versionTriggers": 6,
+    "ruleTriggers": 0
+  },
+  "tables": [
+    {
+      "name": "batch_guard",
+      "table": "batch_guard",
+      "sql": "CREATE TABLE `batch_guard` (\n\t`code` text,\n\tCONSTRAINT \"guard_failed\" CHECK(\"batch_guard\".\"code\" IS NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "data_key",
+      "table": "data_key",
+      "sql": "CREATE TABLE `data_key` (\n\t`key_id` text PRIMARY KEY NOT NULL,\n\t`fy_start` text NOT NULL,\n\t`wrapped_dek` text NOT NULL,\n\t`kek_id` text NOT NULL,\n\t`state` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tCONSTRAINT \"data_key_state\" CHECK(\"data_key\".\"state\" IN ('active','decrypt_only','destroyed')),\n\tCONSTRAINT \"data_key_created_at\" CHECK(\"data_key\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"data_key_updated_at\" CHECK(\"data_key\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"data_key_version\" CHECK(\"data_key\".\"version\" >= 1),\n\tCONSTRAINT \"data_key_key_id\" CHECK(\"data_key\".\"key_id\" GLOB 'dk[0-9][0-9][0-9][0-9]*'),\n\tCONSTRAINT \"data_key_fy_start\" CHECK(date(\"data_key\".\"fy_start\") IS \"data_key\".\"fy_start\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "maintenance_mode",
+      "table": "maintenance_mode",
+      "sql": "CREATE TABLE `maintenance_mode` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`writes_frozen` integer DEFAULT false NOT NULL,\n\t`notice_from` text,\n\t`notice_to` text,\n\t`notice_code` text,\n\t`set_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"maintenance_mode_writes_frozen\" CHECK(\"maintenance_mode\".\"writes_frozen\" IN (0,1)),\n\tCONSTRAINT \"maintenance_mode_created_at\" CHECK(\"maintenance_mode\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"maintenance_mode_updated_at\" CHECK(\"maintenance_mode\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"maintenance_mode_version\" CHECK(\"maintenance_mode\".\"version\" >= 1),\n\tCONSTRAINT \"maintenance_mode_one_row\" CHECK(\"maintenance_mode\".\"id\" = 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "org_ancestor",
+      "table": "org_ancestor",
+      "sql": "CREATE TABLE `org_ancestor` (\n\t`ancestor_id` text NOT NULL,\n\t`descendant_id` text NOT NULL,\n\t`depth` integer NOT NULL,\n\tPRIMARY KEY(`ancestor_id`, `descendant_id`),\n\tFOREIGN KEY (`ancestor_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`descendant_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"org_ancestor_depth\" CHECK(\"org_ancestor\".\"depth\" >= 0),\n\tCONSTRAINT \"org_ancestor_self\" CHECK((\"org_ancestor\".\"depth\" = 0) = (\"org_ancestor\".\"ancestor_id\" = \"org_ancestor\".\"descendant_id\"))\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "org_unit",
+      "table": "org_unit",
+      "sql": "CREATE TABLE `org_unit` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`name` text NOT NULL,\n\t`parent_id` text,\n\t`hr_system_id` text,\n\t`source` text NOT NULL,\n\t`archived` integer DEFAULT false NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`parent_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"org_unit_kind\" CHECK(\"org_unit\".\"kind\" IN ('company','department','pod')),\n\tCONSTRAINT \"org_unit_source\" CHECK(\"org_unit\".\"source\" IN ('load','app')),\n\tCONSTRAINT \"org_unit_archived\" CHECK(\"org_unit\".\"archived\" IN (0,1)),\n\tCONSTRAINT \"org_unit_created_at\" CHECK(\"org_unit\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"org_unit_updated_at\" CHECK(\"org_unit\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"org_unit_version\" CHECK(\"org_unit\".\"version\" >= 1),\n\tCONSTRAINT \"org_unit_name\" CHECK(length(\"org_unit\".\"name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"org_unit_pod_is_app\" CHECK(\"org_unit\".\"kind\" <> 'pod' OR \"org_unit\".\"source\" = 'app'),\n\tCONSTRAINT \"org_unit_parent\" CHECK(\"org_unit\".\"kind\" = 'company' OR \"org_unit\".\"parent_id\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pause_window",
+      "table": "pause_window",
+      "sql": "CREATE TABLE `pause_window` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`from_at` text NOT NULL,\n\t`to_at` text,\n\t`resolved_at` text,\n\t`resolved_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`resolved_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pause_window_kind\" CHECK(\"pause_window\".\"kind\" IN ('quota','maintenance','incident')),\n\tCONSTRAINT \"pause_window_created_at\" CHECK(\"pause_window\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pause_window_updated_at\" CHECK(\"pause_window\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pause_window_version\" CHECK(\"pause_window\".\"version\" >= 1),\n\tCONSTRAINT \"pause_window_order\" CHECK(\"pause_window\".\"to_at\" IS NULL OR \"pause_window\".\"to_at\" > \"pause_window\".\"from_at\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "person",
+      "table": "person",
+      "sql": "CREATE TABLE `person` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`hr_system_id` text,\n\t`employee_number` text,\n\t`work_email` text NOT NULL,\n\t`display_name` text NOT NULL,\n\t`designation` text,\n\t`designation_key` text,\n\t`department_id` text,\n\t`employment_type` text NOT NULL,\n\t`joined_on` text,\n\t`exited_on` text,\n\t`on_notice_since` text,\n\t`status` text NOT NULL,\n\t`suspended` integer DEFAULT false NOT NULL,\n\t`source_hash` text,\n\t`created_via` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"person_employment_type\" CHECK(\"person\".\"employment_type\" IN ('employee','intern','contract','unknown')),\n\tCONSTRAINT \"person_status\" CHECK(\"person\".\"status\" IN ('pre_joining','active','on_notice','exited')),\n\tCONSTRAINT \"person_suspended\" CHECK(\"person\".\"suspended\" IN (0,1)),\n\tCONSTRAINT \"person_created_via\" CHECK(\"person\".\"created_via\" IN ('load','manager','hr','bootstrap')),\n\tCONSTRAINT \"person_created_at\" CHECK(\"person\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_updated_at\" CHECK(\"person\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_version\" CHECK(\"person\".\"version\" >= 1),\n\tCONSTRAINT \"person_work_email\" CHECK(\"person\".\"work_email\" = lower(\"person\".\"work_email\") AND instr(\"person\".\"work_email\", '@') > 1),\n\tCONSTRAINT \"person_display_name\" CHECK(length(\"person\".\"display_name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"person_joined_on\" CHECK(\"person\".\"joined_on\" IS NULL OR date(\"person\".\"joined_on\") IS \"person\".\"joined_on\"),\n\tCONSTRAINT \"person_exited_on\" CHECK(\"person\".\"exited_on\" IS NULL OR date(\"person\".\"exited_on\") IS \"person\".\"exited_on\"),\n\tCONSTRAINT \"person_on_notice_since\" CHECK(\"person\".\"on_notice_since\" IS NULL OR date(\"person\".\"on_notice_since\") IS \"person\".\"on_notice_since\"),\n\tCONSTRAINT \"person_exited\" CHECK(\"person\".\"status\" <> 'exited' OR \"person\".\"exited_on\" IS NOT NULL),\n\tCONSTRAINT \"person_on_notice\" CHECK(\"person\".\"status\" <> 'on_notice' OR \"person\".\"on_notice_since\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "quota_status",
+      "table": "quota_status",
+      "sql": "CREATE TABLE `quota_status` (\n\t`day_utc` text PRIMARY KEY NOT NULL,\n\t`requests` integer DEFAULT 0 NOT NULL,\n\t`rows_read` integer DEFAULT 0 NOT NULL,\n\t`rows_written` integer DEFAULT 0 NOT NULL,\n\t`db_bytes` integer DEFAULT 0 NOT NULL,\n\t`bulk_paused` integer DEFAULT false NOT NULL,\n\t`exhausted_at` text,\n\t`measured_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tCONSTRAINT \"quota_status_bulk_paused\" CHECK(\"quota_status\".\"bulk_paused\" IN (0,1)),\n\tCONSTRAINT \"quota_status_day_utc\" CHECK(date(\"quota_status\".\"day_utc\") IS \"quota_status\".\"day_utc\")\n) WITHOUT ROWID",
+      "withoutRowid": true
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ix_org_ancestor_desc",
+      "table": "org_ancestor",
+      "sql": "CREATE INDEX `ix_org_ancestor_desc` ON `org_ancestor` (`descendant_id`,`depth`)"
+    },
+    {
+      "name": "ix_org_unit_parent",
+      "table": "org_unit",
+      "sql": "CREATE INDEX `ix_org_unit_parent` ON `org_unit` (`parent_id`,`kind`)"
+    },
+    {
+      "name": "ix_pause_window_open",
+      "table": "pause_window",
+      "sql": "CREATE INDEX `ix_pause_window_open` ON `pause_window` (`resolved_at`,`from_at`)"
+    },
+    {
+      "name": "ix_person_department",
+      "table": "person",
+      "sql": "CREATE INDEX `ix_person_department` ON `person` (`department_id`,`status`)"
+    },
+    {
+      "name": "ix_person_name",
+      "table": "person",
+      "sql": "CREATE INDEX `ix_person_name` ON `person` (`display_name`)"
+    },
+    {
+      "name": "uq_org_unit_hr_system_id",
+      "table": "org_unit",
+      "sql": "CREATE UNIQUE INDEX `uq_org_unit_hr_system_id` ON `org_unit` (`hr_system_id`)"
+    },
+    {
+      "name": "uq_person_employee_number",
+      "table": "person",
+      "sql": "CREATE UNIQUE INDEX `uq_person_employee_number` ON `person` (`employee_number`)"
+    },
+    {
+      "name": "uq_person_hr_system_id",
+      "table": "person",
+      "sql": "CREATE UNIQUE INDEX `uq_person_hr_system_id` ON `person` (`hr_system_id`)"
+    },
+    {
+      "name": "ux_data_key_active",
+      "table": "data_key",
+      "sql": "CREATE UNIQUE INDEX `ux_data_key_active` ON `data_key` (`state`) WHERE \"data_key\".\"state\" = 'active'"
+    },
+    {
+      "name": "ux_person_email",
+      "table": "person",
+      "sql": "CREATE UNIQUE INDEX `ux_person_email` ON `person` (`work_email`)"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "trg_data_key_version",
+      "table": "data_key",
+      "sql": "CREATE TRIGGER trg_data_key_version BEFORE UPDATE ON data_key\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_maintenance_mode_version",
+      "table": "maintenance_mode",
+      "sql": "CREATE TRIGGER trg_maintenance_mode_version BEFORE UPDATE ON maintenance_mode\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_org_unit_version",
+      "table": "org_unit",
+      "sql": "CREATE TRIGGER trg_org_unit_version BEFORE UPDATE ON org_unit\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_pause_window_version",
+      "table": "pause_window",
+      "sql": "CREATE TRIGGER trg_pause_window_version BEFORE UPDATE ON pause_window\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_person_version",
+      "table": "person",
+      "sql": "CREATE TRIGGER trg_person_version BEFORE UPDATE ON person\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_quota_status_version",
+      "table": "quota_status",
+      "sql": "CREATE TRIGGER trg_quota_status_version BEFORE UPDATE ON quota_status\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    }
+  ]
+}
