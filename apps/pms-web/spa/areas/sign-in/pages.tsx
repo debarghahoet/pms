@@ -1,0 +1,55 @@
+// The sign-in area's chunk (SCR-01): the sign-in page and its outcome pages, each an OutcomePage (CMP-71) in AppShell's
+// minimal frame. Staging adds its persona picker through ./staging.ts; production's build has only the provider's button.
+import { OutcomePage } from '@pms/ui';
+import { useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { OUTCOME_ACTIONS, OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGN_IN_PAGE } from './copy.ts';
+import { SignInButton } from './signIn.tsx';
+import { stagingSignIn } from './staging.ts';
+
+/** `/sign-in?return=`: one button, the provider's (SCR-01). */
+export function SignInPage(): ReactNode {
+  const { return: returnTo } = useSearch({ from: '/public/sign-in' });
+  const Staging = stagingSignIn();
+  return (
+    <OutcomePage
+      title={SIGN_IN_PAGE.title}
+      actions={Staging ? <Staging /> : <SignInButton returnTo={returnTo}>{SIGN_IN_PAGE.action}</SignInButton>}
+    >
+      {SIGN_IN_PAGE.body}
+    </OutcomePage>
+  );
+}
+
+/** `/no-access?reason=`: where a sign-in that found no session ends (09 §4.1). An unknown reason reads as `failed`. */
+export function NoAccessPage(): ReactNode {
+  const { reason } = useSearch({ from: '/public/no-access' });
+  const { title, body, action } = OUTCOME_PAGES[reason];
+  return (
+    <OutcomePage title={title} actions={action ? <SignInButton>{OUTCOME_ACTIONS[action]}</SignInButton> : null}>
+      {body}
+    </OutcomePage>
+  );
+}
+
+/** `/signed-out`: after sign-out, and what Back shows afterwards (UX-30). */
+export function SignedOutPage(): ReactNode {
+  return (
+    <OutcomePage title={SIGNED_OUT_PAGE.title} actions={<SignInButton>{SIGNED_OUT_PAGE.action}</SignInButton>}>
+      {SIGNED_OUT_PAGE.body}
+    </OutcomePage>
+  );
+}
+
+/** `/session-ended?return=`: sign in again, then back to the page (D84). */
+export function SessionEndedPage(): ReactNode {
+  const { return: returnTo } = useSearch({ from: '/public/session-ended' });
+  return (
+    <OutcomePage
+      title={SESSION_ENDED_PAGE.title}
+      actions={<SignInButton returnTo={returnTo}>{SESSION_ENDED_PAGE.action}</SignInButton>}
+    >
+      {SESSION_ENDED_PAGE.body}
+    </OutcomePage>
+  );
+}

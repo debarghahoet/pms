@@ -64,9 +64,6 @@ jobs:
       - name: Build the SPA in staging mode (08 §A4.1a)
         run: npm run build -- --mode staging
       - name: The staging build has the persona picker and the banner (test 4c's other half)
-        # A warning, not a failure, until AG-10's SCR-01 merges: main's SPA has neither marker yet.
-        # AG-00 removes continue-on-error in that merge.
-        continue-on-error: true
         run: npm run check:spa -- staging
 
       - name: Apply migrations to pms-staging (D70)

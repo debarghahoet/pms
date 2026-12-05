@@ -1,0 +1,47 @@
+/* CMP-65 RoleNav: the label style (DESIGN.md: "navigation items"), md items, the current one marked (11 §8.2). */
+@layer components {
+  .list {
+    display: flex;
+    flex-wrap: wrap;                                          /* wraps rather than clipping (11 §8.2) */
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+  }
+
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--size-control-md);                   /* 36; 44 below 600 px, in tokens.css */
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    color: var(--color-text-muted);
+    font-family: var(--text-label-family);
+    font-size: var(--text-label);
+    font-weight: var(--text-label-weight);                    /* every item is 500, so the current one needs no reserved width */
+    line-height: var(--text-label-lh);
+    letter-spacing: var(--text-label-tracking);
+    text-decoration-line: none;
+    overflow-wrap: anywhere;
+  }
+  .link[data-hovered] {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+  .link[data-pressed] {
+    background-color: var(--color-bg-pressed);
+    color: var(--color-text);
+  }
+
+  /* the current item: ink, and a 2 px accent bar that takes no space (11 §8.2, §11.13); never colour alone */
+  .link[aria-current] {
+    box-shadow: inset 0 calc(-1 * var(--space-0-5)) 0 var(--color-accent);
+    color: var(--color-text);
+  }
+
+  .link[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}

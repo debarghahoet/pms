@@ -64,7 +64,7 @@ Descriptions: idle, 09 §3.8's sentence; ended, 09 §9.5's; step-up, the caller'
 
 ## 11. Tests
 - `SessionDialog.test.ts`: the idle warning is an alert dialog named and described by 09's words, focus on "Stay signed in", which calls the shell; the countdown is shown as m:ss on a line that isn't live, and Escape doesn't dismiss; an open Select's list closes as the dialog opens, focus moves to "Stay signed in", and comes back to the Select's trigger when the dialog closes; ended offers Copy text, then Sign in again (focused), and Escape doesn't dismiss; waiting and failed use the same reserved line and are each announced once; step-up takes the caller's reason and provider label, and Escape cancels; the absolute warning's Not now, and the account variant's actions; a type error without `continueLabel`.
-- The same happy-dom shim as Dialog's tests (`Symbol.hasInstance`, see Dialog SPEC §11).
+- Imports the shared happy-dom helper `src/testing/documentInstanceof.ts` (see Dialog SPEC §11).
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.

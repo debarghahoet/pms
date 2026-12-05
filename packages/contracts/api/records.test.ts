@@ -6,6 +6,9 @@ const SUBJECT = '6b1d0f4e-2a3c-4b5d-8e9f-0a1b2c3d4e5f';
 const MANAGER = '9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const ITEM = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const PROGRAMME = '0f1e2d3c-4b5a-4968-8776-655443322110';
+const CYCLE = '2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091';
+const ASSIGNMENT = '7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f';
+const EARLIER = '8e9f0a1b-2c3d-4e5f-a6b7-c8d9e0f1a2b3';
 
 /** Tech's monthly check-in, as the seed writes it: the date held, pointers, the concern flag and action items. */
 const draft = {
@@ -117,6 +120,46 @@ describe('the record views (API-014)', () => {
     expect(RecordMetadata.safeParse({ ...metadata, view: 'metadata' }).success).toBe(true);
     expect(RecordView.safeParse({ ...metadata, view: 'metadata', current: full.current }).success).toBe(false);
     expect(RecordView.safeParse({ ...metadata, view: 'metadata', ackNote: 'Thanks' }).success).toBe(false);
+  });
+
+  it("serves a record just started (API-012), and the seed's draft row, in both views", () => {
+    // As the seed writes a draft: no version submitted yet, so no acknowledgement and no concern flag.
+    const startedMetadata = {
+      ...metadata,
+      state: 'draft',
+      cycleId: CYCLE,
+      assignmentId: ASSIGNMENT,
+      currentSeq: 0,
+      version: 1,
+      concernFlag: null,
+      ack: { state: 'none', dueOn: null, acknowledgedAt: null },
+      firstSubmittedAt: null,
+    };
+    const carried = { id: ITEM, text: 'Finish the onboarding guide', owner: 'self', dueOn: null, state: 'open', carriedCount: 1, originRecordId: EARLIER, createdOn: '2026-12-04' };
+    const started = {
+      ...startedMetadata,
+      view: 'full',
+      form,
+      current: null,
+      draft: null,
+      carriedActionItems: [carried],
+      ackNote: null,
+      versions: [],
+      visibleTo: [{ relation: 'author', person: metadata.author, until: null, department: null }],
+    };
+    expect(RECORD_ENDPOINTS['API-012'].response.safeParse(started).success).toBe(true);
+    // The seed's draft content, `{conversation_date, pointers}`, holds one pointer: fewer than the form asks for at submit.
+    const seedDraft = {
+      recordOn: '2027-01-05',
+      savedAt: '2027-01-05T08:30:00.000Z',
+      answers: [
+        { type: 'date', questionId: 'conversation_date', value: '2027-01-05' },
+        { type: 'pointers', questionId: 'pointers', value: ['Delivered the planned work for the month.'] },
+      ],
+      actionItems: [],
+    };
+    expect(RecordView.safeParse({ ...started, draft: seedDraft }).success).toBe(true);
+    expect(RecordMetadata.safeParse({ ...startedMetadata, view: 'metadata' }).success).toBe(true);
   });
 });
 

@@ -72,7 +72,7 @@ Width comes from the content, up to 640; its Buttons and fields are md (12 §3.0
 
 ## 11. Tests
 - `Dialog.test.ts`: closed until its trigger opens it; a confirm is an alert dialog named by its question, described by its consequence, with an `h2`; focus lands on the least destructive Button, the page is inert, and there's no close button; Escape and the close slot cancel, and focus returns to the opener; `isKeyboardDismissDisabled` keeps it open; a Button's pending text reaches the live region the modal leaves audible; a form is a dialog with its fields after the description and focus on the first; a conflict is an alert dialog; controlled, Escape asks the owner to close it.
-- happy-dom's `document` isn't an instance of its window's `Document`, so React Aria's `isFocusWithin` is always false there, and `useDialog` takes focus back from an `autoFocus` Button. A browser's passes that check; the test file makes happy-dom's pass it too (`Symbol.hasInstance`), and opens the dialog by Enter, as a keyboard user does.
+- happy-dom's `document` isn't an instance of its window's `Document`, so React Aria's `isFocusWithin` is always false there, and `useDialog` takes focus back from an `autoFocus` Button. A browser's passes that check; the shared test helper `src/testing/documentInstanceof.ts` makes happy-dom's pass it too, and the tests open the dialog by Enter, as a keyboard user does.
 - Journeys, probe, axe and screenshots: open, with SCR-01 and the e2e suite.
 
 ## 12. Inventory record

@@ -42,7 +42,8 @@ export type MetricActual = z.infer<typeof MetricActual>;
  * is the unit the pod sits under. Archiving needs no members on that date, which the guard checks.
  */
 export const PodBody = z.strictObject({ name: OrgUnitName, parentId: Id, archived: z.boolean().optional() });
-export const Pod = z.strictObject({ id: Id, name: OrgUnitName, parentId: Id, archived: z.boolean() });
+/** `version` is the `org_unit` row's, which `If-Match` names after creation. */
+export const Pod = z.strictObject({ id: Id, name: OrgUnitName, parentId: Id, archived: z.boolean(), version: z.int().min(1) });
 export type Pod = z.infer<typeof Pod>;
 
 export const SCORECARD_ENDPOINTS = {
@@ -53,6 +54,15 @@ export const SCORECARD_ENDPOINTS = {
     params: z.strictObject({ personId: Id, weekOn: BusinessDate }),
     body: MetricActualBody,
     response: MetricActual,
+    ifMatch: 'after_creation',
   },
-  'API-166': { id: 'API-166', method: 'PUT', path: '/api/v1/pods/:podId', params: z.strictObject({ podId: Id }), body: PodBody, response: Pod },
+  'API-166': {
+    id: 'API-166',
+    method: 'PUT',
+    path: '/api/v1/pods/:podId',
+    params: z.strictObject({ podId: Id }),
+    body: PodBody,
+    response: Pod,
+    ifMatch: 'after_creation',
+  },
 } as const satisfies Record<string, Endpoint>;

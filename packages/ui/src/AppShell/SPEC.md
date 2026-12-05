@@ -1,0 +1,95 @@
+# AppShell
+
+## 1. Why it exists
+- Needed by: CMP-64 (12 §3.4): WI-LL-21's "SPA shell" and WI-UX-03's parts; 11 §8.2 (the top bar) and §11.4 (fixed shell geometry); D97's bottom notice bar (11 §11.7).
+- Screens: every signed-in screen (shell set) in the `signed-in` variant; SCR-01 and the outcome pages in `minimal`.
+- Not covered by: nothing else frames a page. The router's root layout routes render it (08 §2.6).
+
+## 2. Anatomy
+- Parts: root (`data-component="app-shell"`, `data-variant`) · skip link "Skip to main content" · `<header>` (sticky) holding a bar: "PMS" (to My tasks) · navigation slot (RoleNav) · search slot · end group (Help, person menu) · BannerStack (CMP-37), when there are banners · `<main id="main" tabindex="-1">` with a centred content box · NoticeBar (CMP-37), always, fixed at the bottom. No footer.
+- Built on: native `<a>`, `<header>`, `<main>`; React Aria `Link` for "PMS"; RoleNav; BannerStack and NoticeBar, which take the caller's `Banner` and `Notice` elements. Slots wait for GlobalSearch (CMP-66) and Menu (CMP-14: Help, person menu, the narrow navigation).
+- DOM order = reading order: skip link, header, banners, main, notice bar.
+
+## 3. Tokens
+| Part | Property | Token |
+|---|---|---|
+| root | min-block-size | 100svh |
+| skip link | position, z-index | fixed, --z-skiplink |
+| skip link | inset, padding | --space-2; --size-control-md-padding-block, --space-4 |
+| skip link | border, radius, fill, colour | --size-border --color-border-strong, --radius-control, --color-bg-canvas, --color-text-link |
+| skip link | font | --text-label-* |
+| skip link | transform | translateY(−100% − --space-4) until `:focus-visible`, then none |
+| header | z-index | --z-sticky |
+| header | min-block-size | --layout-header-height (56) |
+| header | padding-inline | --layout-gutter (32; 24 from 600 px, 16 below, in tokens.css) |
+| header | border-block-end, background | --size-border solid --color-border, --color-bg-canvas |
+| bar | max-inline-size | --layout-content-max (1280) |
+| bar | padding-block | --size-header-padding-block, then that less --size-border (10 + 36 + 9 + 1 = 56; 6 + 44 + 5 + 1 below 600 px) |
+| bar | column-gap | --space-6 |
+| "PMS" | font, colour | --text-card-title-* (16/24 medium), --color-text |
+| "PMS" | min-block-size, radius | --size-control-md, --radius-2 (the ring's curve) |
+| end group | gap | --space-2 |
+| main | padding-inline | --layout-gutter |
+| main | padding-block-end | var(--dock-size, 0px): the notice bar's measured size, which NoticeBar writes (*local*) |
+| content | max-inline-size, padding-block | --layout-content-max, --space-8 |
+| html | --header-size, --dock-size | declared at 0px (*local*); the measured sizes are written inline on the root, which wins: the header's by the shell, the bar's by NoticeBar |
+| html | scroll-padding-block | var(--header-size, 0px) var(--dock-size, 0px) |
+| focus-visible | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
+
+## 4. Variants and sizes
+| Variant | When to use | Control size | Notes |
+|---|---|---|---|
+| signed-in | every signed-in screen | md; 44 below 600 px | navigation required; search and person menu are slots |
+| minimal | SCR-01 and the outcome pages | md | "PMS" and Help only; the types refuse navigation, search and a person menu |
+| pending | the session bootstrap, after 300 ms | — | `minimal` with no page: a header-shaped skeleton (12 CMP-64 states) |
+| print | via PrintLayout (CMP-70) | — | not built: CMP-70 is skipped in wave 2 |
+
+## 5. State matrix
+| State | Trigger | What changes | Box size | Announced as |
+|---|---|---|---|---|
+| default | render, after the session bootstrap | — | the header is 56 unless its items wrap | — |
+| loading the bootstrap | the layout route's pending state | the header frame with "PMS" and an empty `<main>` | the same 56 | — |
+| skip link focused | Tab from the top | the link slides into view | none: fixed, out of flow | "Skip to main content, link" |
+| notice arrives or leaves | the caller's `Notice` (paused, read-only, network) | NoticeBar, rendered once, replaces its notice; `--dock-size` and `<main>`'s end padding follow | the document grows or shrinks at its end only | once, by NoticeBar's live regions: paused as an alert, the others as status |
+| notice text wraps | a narrower window | `--dock-size` follows NoticeBar's ResizeObserver | end padding only | — |
+| header items wrap | a role with every area at a narrow width | the header grows; `--header-size` follows | a floor of 56 | — |
+| hover, focus on "PMS" | pointer, keyboard | underline; an outward ring | unchanged | link, "PMS" |
+
+## 6. Accessibility
+- Landmarks: `banner` (the header), `navigation` (RoleNav, "Main"), `main` (exactly one), and `search` once GlobalSearch lands.
+- Skip link: the first stop on every page. Activated, it focuses `<main>` (`tabindex="-1"`) itself, so no `#main` enters the URL or the history.
+- Focus not obscured (2.4.11): `scroll-padding-block` on the root keeps a focused element clear of the sticky header and of the bar, using their measured sizes.
+- Route changes (11 §15.2): the router moves focus to the page's `<h1>` and announces its title; the shell itself stays mounted, so the skip link stays the first stop.
+- `lang="en-IN"` is on `<html>` (index.html, 09 §10.2).
+
+## 7. Layout-shift plan
+| Change | Async? | Technique (§11.3 row) | Why nothing moves |
+|---|---|---|---|
+| First paint | — | §11.4 rule 1 | The signed-in layout's route waits for the session bootstrap, so the header and its items paint once (LS-5) |
+| Bootstrap slower than 300 ms | yes | §11.4 rule 4 | The pending shell has the same header geometry and an empty `<main>` |
+| Route change | yes | §11.4 rule 4 | Only `<main>`'s contents swap; the header, banners and bar stay |
+| Notice arrives, wraps or leaves | yes | §11.7 rules 2, 4 and 6 | The bar is fixed; `<main>`'s end padding grows or shrinks at the document's end, which moves nothing above it |
+| Skip link appears | no | out of flow | Fixed, and revealed by `transform` |
+| Scrollbar appears | — | LS-7 | `scrollbar-gutter: stable` on the root (the app's base layer) |
+
+## 8. Nesting
+- Hosts rounded children? no: the header, banners and main are full width and square. Is nested? no. Relay? no. Ladder: n/a.
+
+## 9. Motion
+- What animates: nothing in the shell. The notice's own entry is the Banner's (11 §11.7's bottom variant). Reduced motion: nothing to reduce.
+
+## 10. Copy
+- "PMS" and "Skip to main content" only. No brand name in the chrome (12 CMP-64).
+
+## 11. Tests
+- `AppShell.test.ts`: the skip link is the first focusable element and focuses `<main>` without changing the URL; banner, navigation and exactly one main landmark holding the page; "PMS" links to My tasks; no navigation in `minimal`; DOM order skip link, header, banner stack, main, notice bar; no banner stack without banners, and the notice bar's empty live regions before any notice; one notice bar element while notices come and go; `--header-size` written on mount, followed through a resize, and removed on unmount; the measure without a ResizeObserver; type errors for navigation in `minimal` and for `signed-in` without it. From the module: the components layer; `<main>`'s end padding verbatim; the root's scroll padding; the sticky header with its 56 px equation; the skip link revealed by `transform` alone; the 1280 content box between gutters. NoticeBar's own measure and placement are Banner's tests.
+- In the app (`spa/router.test.ts`): one `main` on every route, signed in or not; the bootstrap before the first paint; the notice bar from the system store.
+- Journeys, probe, axe and screenshots: open, with the shell journeys (AG-12).
+
+## 12. Inventory record
+- Status: built (`signed-in`, `minimal`, pending), gate G1a, owner role Build lead (AG-10, wave 2).
+- Slots waiting for AG-09: GlobalSearch (CMP-66), Help and the person menu (CMP-14 Menu), the narrow navigation below 600 px (D95, CMP-14). SessionDialog (CMP-56, D97) is the session flow's, in the app. The print variant waits for CMP-70.
+- `--dock-offset`, which lifts the bar above FormShell's sticky action bar (11 §11.7 rule 7), comes with FormShell.
+- `--header-size` is new *(local)*: 11 §11.7 measures only the bar, but the sticky header hides a focused element just the same (2.4.11).
+- Not built: the header's `--shadow-1` "when scrolled" (12's proposal); the header has its hairline instead, which needs no scroll listener.
+- To settle: 09 §3.9 makes search "the second stop in the tab order, after the skip link", but 11 §8.2 draws it after "PMS" and the navigation. The slot follows the drawing, so DOM order matches what is seen (2.4.3).

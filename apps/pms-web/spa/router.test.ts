@@ -1,0 +1,363 @@
+// @vitest-environment happy-dom
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  notFound,
+} from '@tanstack/react-router';
+import { PageHeader } from '@pms/ui';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createElement as h } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from './queryClient.ts';
+import { AREAS, ROUTER_OPTIONS, createAppRouter } from './router.tsx';
+import type { Area } from './routing/area.ts';
+import { NotFoundPage } from './routing/outcomes.tsx';
+import { followRouteChanges } from './routing/routeChange.ts';
+import { cachedSession } from './routing/session.ts';
+import {
+  announced,
+  heading,
+  mountAnnouncer,
+  mountApp as mount,
+  openApp as open,
+  unmountAnnouncer,
+} from './testing/app.ts';
+import { HEALTHY, SESSION, apiError, fakeWorker, json, signedIn, signedOut } from './testing/fakeWorker.ts';
+
+const PAGES = AREAS.flatMap((area: Area) => area.routes);
+const pathOf = (route: (typeof PAGES)[number]) => (route.options as { path: string }).path;
+
+beforeEach(() => mountAnnouncer());
+afterEach(() => {
+  cleanup();
+  unmountAnnouncer();
+  document.title = '';
+  vi.restoreAllMocks();
+});
+
+const sessionCalls = (calls: string[]) => calls.filter((call) => call === 'GET /api/v1/session').length;
+
+describe('router (08 §2.6, 09 §3.2)', () => {
+  it('opens / on My tasks, replacing the entry so Back never lands on the redirect', async () => {
+    const { router, history } = await open('/');
+    expect((await heading()).textContent).toBe('My tasks');
+    expect(router.state.location.pathname).toBe('/tasks');
+    expect(history.length).toBe(1);
+  });
+
+  it.each(PAGES.map((route) => [pathOf(route), route.options.staticData?.title] as const))(
+    'renders %s inside <main>, titled "%s · PMS"',
+    async (path, title) => {
+      await open(path);
+      const h1 = await heading();
+      expect(h1.textContent).toBe(title);
+      expect(h1.closest('main')).not.toBeNull();
+      expect(document.title).toBe(`${title} · PMS`);
+    },
+  );
+
+  it('gives every area page its own lazy chunk: a component that loads before it renders (D80)', () => {
+    for (const route of PAGES) {
+      expect(route.options.component, pathOf(route)).toHaveProperty('preload', expect.any(Function));
+    }
+  });
+
+  it('shows the same "Page not found" for any path no area has, inside the signed-in shell (UX-16)', async () => {
+    await open('/team/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10');
+    const h1 = await heading();
+    expect(h1.textContent).toBe('Page not found');
+    expect(h1.closest('main')).not.toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+    expect(document.title).toBe('Page not found · PMS');
+  });
+
+  it('sets the timing and loading options of 11 §11.4 for every route', async () => {
+    const { router } = await open('/tasks');
+    expect(router.options).toMatchObject({
+      defaultPendingMs: 300,
+      defaultPendingMinMs: 200,
+      defaultPreload: false,
+      scrollRestoration: false,
+      defaultNotFoundComponent: NotFoundPage,
+    });
+  });
+
+  it('checks paths against the route tree, so a tree whose types collapsed to any fails to compile (routing/area.ts)', () => {
+    const { api, system } = signedIn();
+    const router = createAppRouter({ queryClient: createQueryClient(), api, system });
+    expect(router.buildLocation({ to: '/tasks' }).pathname).toBe('/tasks');
+    // @ts-expect-error '/not-a-route' is no route's path; if this line compiles, every route's type has become any
+    expect(router.buildLocation({ to: '/not-a-route' }).pathname).toBe('/not-a-route');
+  });
+
+  it('has no persona step-up route outside a staging build (08 §A4.1a, guard 5)', async () => {
+    const { router } = await open('/tasks');
+    expect(Object.keys(router.routesByPath)).toContain('/sign-in');
+    expect(Object.keys(router.routesByPath)).not.toContain('/sign-in/step-up');
+  });
+
+  it("shows a loader's notFound() as \"Page not found\" in the route's place, inside its layout (UX-16)", async () => {
+    const root = createRootRoute({ component: () => h('main', null, h(Outlet)) });
+    const record = createRoute({
+      getParentRoute: () => root,
+      path: '/records/$id',
+      loader: () => {
+        throw notFound();
+      },
+      component: () => h('h1', null, 'A record'),
+    });
+    const history = createMemoryHistory({ initialEntries: ['/records/1'] });
+    render(h(RouterProvider, { router: createRouter({ routeTree: root.addChildren([record]), history, ...ROUTER_OPTIONS }) }));
+    const h1 = await heading();
+    expect(h1.textContent).toBe('Page not found');
+    expect(h1.closest('main')).not.toBeNull();
+  });
+});
+
+describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
+  it('reads the session once per page load, not on each navigation', async () => {
+    const { go, worker } = await open('/tasks');
+    await go('/me');
+    await go('/nowhere');
+    await go('/tasks');
+    expect(sessionCalls(worker.calls)).toBe(1);
+  });
+
+  it.each(['/me?tab=ratings', '/nowhere'])(
+    'sends a signed-out visit to %s to sign-in, which returns there, replacing the entry (09 §4.1)',
+    async (path) => {
+      const { router, history } = await open(path, signedOut());
+      expect((await heading('Sign in')).closest('main')).not.toBeNull();
+      expect(router.state.location.pathname).toBe('/sign-in');
+      expect(router.state.location.search).toEqual({ return: path });
+      expect(history.length).toBe(1);
+      expect(document.title).toBe('Sign in · PMS');
+    },
+  );
+
+  it('opens the public pages with no session and no read: "PMS" and no navigation (09 §3.2)', async () => {
+    const worker = signedOut();
+    await open('/sign-in', worker);
+    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/tasks');
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(sessionCalls(worker.calls)).toBe(0);
+  });
+
+  it('shows "We can\'t reach the PMS right now" in the minimal frame when the session has no answer, and tries again', async () => {
+    let up = false;
+    const worker = fakeWorker({
+      'GET /api/v1/session': () => (up ? json(SESSION) : Promise.reject(new TypeError('Failed to fetch'))),
+      'GET /healthz': () => json(HEALTHY),
+    });
+    await open('/tasks', worker);
+    expect((await heading()).textContent).toBe("We can't reach the PMS right now");
+    expect(screen.queryByRole('navigation')).toBeNull();
+    up = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await heading('My tasks')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it("shows \"We can't reach the PMS right now\", never \"Page not found\", when the Worker has no session route", async () => {
+    await open('/tasks', fakeWorker()); // every path answers the API's 404
+    expect((await heading()).textContent).toBe("We can't reach the PMS right now");
+    expect(document.title).toBe("We can't reach the PMS right now · PMS");
+  });
+
+  it('shows the minimal frame while a slow session loads, then the shell, with one <main> throughout (CMP-64)', async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    mount('/tasks', fakeWorker({ 'GET /api/v1/session': () => ready.then(() => json(SESSION)) }));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'PMS' })).toBeTruthy()); // after 300 ms (UX-29)
+    expect(document.querySelectorAll('main')).toHaveLength(1);
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(document.title).toBe('My tasks · PMS'); // the route's title while it loads (11 §11.4 rule 3)
+    await act(async () => answer());
+    expect(await heading('My tasks')).toBeTruthy();
+    expect(document.querySelectorAll('main')).toHaveLength(1);
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it('shows the paused page, with nothing to press, when the daily quota is reached (09 §3.10)', async () => {
+    await open('/tasks', fakeWorker({ 'GET /api/v1/session': () => apiError('QUOTA_EXHAUSTED', 429) }));
+    expect((await heading()).textContent).toBe('The PMS is paused until 05:30 IST');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it("shows the session's global mode from the first paint: read-only in the notice bar, locked as the full page (AZ-21)", async () => {
+    await open('/tasks', signedIn({ mode: 'read_only' }));
+    expect(document.querySelector('[data-component="notice"][data-kind="read-only"]')?.textContent).toContain('The PMS is read-only for maintenance.');
+    cleanup();
+    await open('/tasks', signedIn({ mode: 'locked' }));
+    const h1 = await heading();
+    expect(h1.textContent).toBe('The PMS is temporarily unavailable');
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+    expect(document.title).toBe('The PMS is temporarily unavailable · PMS');
+  });
+});
+
+describe('the signed-in shell (CMP-64, CMP-65)', () => {
+  it('puts the skip link first and one <main> on the page, with "PMS" going to My tasks', async () => {
+    await open('/me');
+    const focusable = document.querySelectorAll('a[href], button');
+    expect(focusable[0]?.textContent).toBe('Skip to main content');
+    expect(document.querySelectorAll('main')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/tasks');
+  });
+
+  it("shows the session's navigation in its fixed order and marks where the person is (09 §3.1)", async () => {
+    const { go } = await open('/tasks', signedIn({ capabilities: ['admin.people', 'team.my_team'] }));
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Tasks', 'Me', 'Team', 'Admin']);
+    expect(within(nav).getByRole('link', { name: 'Tasks' }).getAttribute('aria-current')).toBe('page');
+    await go('/team/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10');
+    expect(within(nav).getByRole('link', { name: 'Team' }).getAttribute('aria-current')).toBe('true');
+    expect(within(nav).getByRole('link', { name: 'Tasks' }).getAttribute('aria-current')).toBeNull();
+  });
+
+  it.each([
+    ['UNAUTHENTICATED', 'unauthenticated', '/sign-in', 'Sign in'],
+    ['SESSION_ENDED', 'session-ended', '/session-ended', 'Your session ended'],
+  ] as const)(
+    'after a %s mid-session, goes to %s and back afterwards, keeping nothing it read (UX-30)',
+    async (_code, failure, path, title) => {
+      const { router, history, worker, queryClient } = await open('/tasks?status=overdue');
+      act(() => worker.system.report({ answered: true, ok: false, write: false, failure }));
+      expect(await heading(title)).toBeTruthy();
+      expect(router.state.location.pathname).toBe(path);
+      expect(router.state.location.search).toEqual({ return: '/tasks?status=overdue' });
+      expect(history.length).toBe(1);
+      expect(worker.system.getSnapshot().session).toBeNull();
+      await waitFor(() => expect(cachedSession(queryClient)).toBeUndefined());
+    },
+  );
+
+  it('replaces an open page with maintenance like a route change, and brings it back with its name (11 §11.7 rule 5)', async () => {
+    const { worker } = await open('/me');
+    act(() => worker.system.report({ answered: true, ok: false, write: true, failure: 'maintenance' }));
+    const h1 = await heading('The PMS is temporarily unavailable');
+    expect(document.activeElement).toBe(h1);
+    expect(document.title).toBe('The PMS is temporarily unavailable · PMS');
+    await waitFor(() => expect(announced()).toEqual(['The PMS is temporarily unavailable']));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await heading('My performance')).toBeTruthy();
+    expect(document.title).toBe('My performance · PMS');
+  });
+
+  it('names maintenance, not the route beneath it, when the person navigates while it is up', async () => {
+    const { worker, go } = await open('/tasks');
+    act(() => worker.system.report({ answered: true, ok: false, write: true, failure: 'maintenance' }));
+    await heading('The PMS is temporarily unavailable');
+    const h1 = await go('/me');
+    expect(h1.textContent).toBe('The PMS is temporarily unavailable');
+    expect(document.activeElement).toBe(h1);
+    expect(document.title).toBe('The PMS is temporarily unavailable · PMS');
+    await waitFor(() => expect(announced()).toContain('The PMS is temporarily unavailable'));
+    expect(announced()).not.toContain('My performance');
+  });
+
+  it('shows a call with no answer in the notice bar, whose Try again asks the health check (09 §3.10)', async () => {
+    const { worker } = await open('/tasks');
+    act(() => worker.system.report({ answered: false, ok: false, write: false, failure: 'unreachable' }));
+    const bar = document.querySelector('[data-component="notice"][data-kind="network"]');
+    expect(bar?.textContent).toContain("We can't reach the PMS right now.");
+    fireEvent.click(within(bar as HTMLElement).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(document.querySelector('[data-component="notice"]')).toBeNull());
+    expect(worker.calls).toContain('GET /healthz');
+  });
+
+  it('has no staging banner outside a staging build (08 §A4.1a, guard 5)', async () => {
+    await open('/tasks');
+    expect(document.querySelector('[data-staging-only]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/synthetic data/i);
+  });
+});
+
+describe('route changes (11 §15.2)', () => {
+  it('moves nothing on the first page of a visit, so the skip link stays the first stop', async () => {
+    for (const [path, worker] of [
+      ['/tasks', signedIn()],
+      ['/', signedIn()],
+      ['/nowhere', signedIn()],
+      ['/sign-in', signedOut()],
+    ] as const) {
+      await open(path, worker);
+      expect(document.activeElement).toBe(document.body);
+      expect(announced()).toEqual([]);
+      cleanup();
+    }
+  });
+
+  it('after an SPA navigation, focuses the new h1 and announces the page by name', async () => {
+    const { go } = await open('/tasks');
+    const h1 = await go('/me');
+    expect(h1.textContent).toBe('My performance');
+    expect(document.activeElement).toBe(h1);
+    expect(h1.getAttribute('tabindex')).toBe('-1');
+    expect(announced()).toEqual(['My performance']);
+    expect(document.title).toBe('My performance · PMS');
+  });
+
+  it('does the same for a page that is not found', async () => {
+    const { go } = await open('/tasks');
+    const h1 = await go('/nowhere');
+    expect(h1.textContent).toBe('Page not found');
+    expect(document.activeElement).toBe(h1);
+    expect(announced()).toEqual(['Page not found']);
+  });
+
+  it("leaves the title to a page's PageHeader once it renders, a change of search included (CMP-28)", async () => {
+    const root = createRootRoute({ component: () => h('main', null, h(Outlet)) });
+    const outcome = createRoute({
+      getParentRoute: () => root,
+      path: '/outcome',
+      staticData: { title: 'An outcome' },
+      component: () => h('h1', null, 'An outcome'),
+    });
+    const record = createRoute({
+      getParentRoute: () => root,
+      path: '/records/$id',
+      staticData: { title: 'Check-in' }, // what the page's skeleton would show
+      component: () => h(PageHeader, { title: 'Check-in with a sample person · March' }),
+    });
+    const history = createMemoryHistory({ initialEntries: ['/outcome'] });
+    const router = createRouter({ routeTree: root.addChildren([outcome, record]), history, ...ROUTER_OPTIONS });
+    followRouteChanges(router);
+    render(h(RouterProvider, { router }));
+    await heading('An outcome');
+    expect(document.title).toBe('An outcome · PMS');
+    await act(() => router.navigate({ href: '/records/1' }));
+    await heading('Check-in with a sample person · March');
+    expect(document.title).toBe('Check-in with a sample person · March · PMS');
+    await act(() => router.navigate({ href: '/records/1?tab=history' }));
+    expect(document.title).toBe('Check-in with a sample person · March · PMS');
+    await act(() => router.navigate({ href: '/outcome' }));
+    expect(document.title).toBe('An outcome · PMS');
+  });
+
+  it('moves nothing when only the query string or the hash changes, where filters live (09 §3.2)', async () => {
+    const { router, go } = await open('/tasks');
+    await go('/tasks?status=overdue');
+    await go('/tasks?status=overdue#due');
+    expect(router.state.location.href).toBe('/tasks?status=overdue#due');
+    expect(document.activeElement).toBe(document.body);
+    expect(announced()).toEqual([]);
+  });
+
+  it('writes nothing to browser storage while navigating or leaving the page (AZ-51)', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const { go } = await open('/');
+    await go('/me');
+    await go('/nowhere');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(setItem).not.toHaveBeenCalled();
+    expect([sessionStorage.length, localStorage.length]).toEqual([0, 0]);
+  });
+});
