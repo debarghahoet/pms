@@ -199,10 +199,28 @@ describe('API-164 step_up and API-004 for persona sessions', () => {
     expect(await sessionOf(w, sid)).not.toBeNull();
   });
 
-  it('refuses a step-up without a session', async () => {
+  // Once the code has matched, a 401 can't mean a wrong code: SCR-01's form tells the two apart by the error code.
+  it.each([
+    ['without a session cookie', false],
+    ['with a cookie for a session the server does not hold', true],
+  ] as const)('answers SESSION_ENDED to a step-up %s, and clears the cookie', async (_label, withCookie) => {
     const w = await world({ self: {} });
-    const res = await signIn(w, 'self', { mode: 'step_up' });
+    const res = await signIn(w, 'self', { mode: 'step_up', ...(withCookie ? { sid: 'A'.repeat(43) } : {}) });
     expect(res.status).toBe(401);
+    expect(ApiErrorBody.parse(await res.json()).error.code).toBe('SESSION_ENDED');
+    expect(res.headers.get('set-cookie')).toMatch(/^__Host-pms_sid=;/);
+    expect(await audits(w.people.self?.ref ?? '')).toEqual([]);
+  });
+
+  it('still answers UNAUTHENTICATED to a step-up with a wrong code, with or without a session', async () => {
+    const w = await world({ self: {} });
+    const sid = await addSession(db, w.e.SESSION_PEPPER ?? '', w.people.self?.id ?? '', { via: 'persona' });
+    for (const opts of [{}, { sid }]) {
+      const res = await signIn(w, 'self', { mode: 'step_up', code: randomSecret(), ...opts });
+      expect(res.status).toBe(401);
+      expect(ApiErrorBody.parse(await res.json()).error.code).toBe('UNAUTHENTICATED');
+    }
+    expect(await sessionOf(w, sid)).not.toBeNull();
   });
 
   it("sends a persona session's API-004 to SCR-01's persona step-up form", async () => {
