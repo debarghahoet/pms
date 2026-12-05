@@ -5,11 +5,7 @@ import { Key } from '../config/common.ts';
 import { AccessMode, Role, SessionVia, SignedInStatus } from './access.ts';
 import { Capability } from './capabilities.ts';
 import { BusinessDate, type Endpoint, Id, Instant } from './http.ts';
-
-/** `person.display_name`: 1 to 120 characters (08 §3). */
-export const DisplayName = z.string().min(1).max(120);
-/** A programme's `title` in its definition (08 §4). */
-const ProgrammeTitle = z.string().min(1).max(80);
+import { DisplayName, ProgrammeTitle } from './refs.ts';
 
 /** A role the person holds today, with its end date for the person menu (09 §3.1, AZ-02). */
 export const RoleHeld = z.strictObject({ role: Role, validTo: BusinessDate.nullable() });

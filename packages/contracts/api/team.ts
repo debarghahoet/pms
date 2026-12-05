@@ -6,8 +6,7 @@
 import { z } from 'zod';
 import { EMPLOYMENT_TYPE, TEAM_CHANGE_KIND, TEAM_CHANGE_REQUESTED_BY_ROLE, TEAM_CHANGE_STATE } from '../enums.ts';
 import { BusinessDate, EmptyBody, type Endpoint, Id, Instant, ListQuery, page, ReasonCode } from './http.ts';
-import { PersonRef } from './refs.ts';
-import { DisplayName } from './session.ts';
+import { DisplayName, PersonRef } from './refs.ts';
 
 /** `person.designation`, as shown; the same bound as a profile's designation defaults (08 §4.3). */
 const Designation = z.string().trim().min(1).max(80);
