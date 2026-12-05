@@ -17,7 +17,7 @@
 | root | border-radius | --radius-2 (DESIGN.md `ring-link`: the ring at offset 2 has radius 4) |
 | root | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
 | standalone, back | font | --text-ui-family, --text-ui, --text-ui-weight, --text-ui-lh, --text-ui-tracking |
-| standalone, back | min-block-size | --size-target-min (24) |
+| standalone, back | min-block-size | --size-target-min (24); --size-control-touch (44) on a coarse pointer |
 | inline, external | font | the sentence's (--text-ui or --text-body), inherited |
 | chevron | size, colour | Icon md (--size-icon-md), currentColor |
 
@@ -25,8 +25,8 @@
 | Variant | When to use | Control size | Notes |
 |---|---|---|---|
 | inline | in running text; the default | n/a: the sentence's line | underlined (1.4.1) |
-| standalone | navigation on its own ("Open the guide"); `goTo` for "go to" links ("Who sees what") | 24 at least | underlined on hover |
-| back | "My tasks" above a page title; PageHeader's | 24 at least | leading left chevron |
+| standalone | navigation on its own ("Open the guide"); `goTo` for "go to" links ("Who sees what") | 24 at least; 44 on touch | underlined on hover |
+| back | "My tasks" above a page title; PageHeader's | 24 at least; 44 on touch | leading left chevron |
 | external | `https` evidence and guide links (UX-10) | n/a: inline | `target="_blank"`, `rel="noopener noreferrer"`, the visible suffix; the type requires `https://` |
 
 ## 5. State matrix
@@ -44,7 +44,7 @@
 - Role and accessible name: native link, named by its visible text (with the suffix, for external links). Chevrons are hidden (Icon).
 - Keyboard: Enter follows it. Focus: native.
 - Live announcements: none.
-- Target size: inline links are exempt (2.5.8's inline exception); standalone and back links are at least 24 px tall. Text spacing (1.4.12): no fixed size.
+- Target size: inline links are exempt (2.5.8's inline exception); standalone and back links are at least 24 px tall, and 44 on a coarse pointer, like every control on a phone (D92). Text spacing (1.4.12): no fixed size.
 - Colour: inline links are underlined, so not colour alone (1.4.1). Link text is 6.03:1 on canvas, hover 8.14:1 (DESIGN.md link pairs).
 
 ## 7. Layout-shift plan
@@ -68,6 +68,7 @@
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
-- Differs from 12: CMP-02 proposes that a standalone link "reaches `--size-target-min` through its line height", but `--text-ui-lh` is 20, under 24. Standalone and back links set `min-block-size: var(--size-target-min)` instead. Below 600 px they stay 24: tokens.css raises controls to 44, not this target. To settle whether back links should be 44 on touch screens.
+- Differs from 12: CMP-02 proposes that a standalone link "reaches `--size-target-min` through its line height", but `--text-ui-lh` is 20, under 24. Standalone and back links set `min-block-size: var(--size-target-min)` instead.
+- Decided (5 Dec 2026): on a coarse pointer, standalone and back links are 44 px tall (`--size-control-touch`), matching D92's 44 for controls on phones; 24 stays the floor elsewhere. The query is `(pointer: coarse)`, not the 600 px width tokens.css uses for controls.
 - The app needs one React Aria `RouterProvider` (`navigate`, and `useHref` if routes have a base path) around the shell, so links navigate without a page load (AG-10's shell).
 - No gap before or after a chevron: in its 20 px box the turned chevron's side bearing is 7.5 to 8 px. That is the chip's visual gap too: 6 px plus the 2 px margin around its 16 px shape.

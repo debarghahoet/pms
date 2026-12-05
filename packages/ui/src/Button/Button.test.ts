@@ -79,6 +79,7 @@ describe('Button (CMP-01)', () => {
         act(() => fireEvent.pointerDown(el, { pointerType: 'mouse', pointerId: 1, button: 0 }));
         act(() => fireEvent.pointerUp(el, { pointerType: 'mouse', pointerId: 1, button: 0 }));
         press(el);
+        act(() => fireEvent.click(el.firstElementChild ?? el)); // a real pointer lands on the label, not the button
       };
       const on = { onPress: vi.fn(), onPressStart: vi.fn() };
       const { unmount } = render(h(Button, { ...on, children: 'Release 9 ratings' }));
@@ -90,6 +91,19 @@ describe('Button (CMP-01)', () => {
       inputs(disabled(off));
       expect(off.onPressStart).not.toHaveBeenCalled();
       expect(off.onPress).not.toHaveBeenCalled();
+    });
+
+    it('presses again once it is enabled, on the same element', () => {
+      const onPress = vi.fn();
+      const reason = h('p', { id: 'why' }, 'Ratings release on 1 March.');
+      const { rerender } = render(h('div', null, h(Button, { disabledReasonId: 'why', onPress, children: 'Release' }), reason));
+      const b = screen.getByRole('button');
+      act(() => fireEvent.click(b.firstElementChild ?? b));
+      rerender(h('div', null, h(Button, { onPress, children: 'Release' }), reason));
+      expect(screen.getByRole('button')).toBe(b);
+      expect(b.hasAttribute('aria-disabled')).toBe(false);
+      act(() => fireEvent.click(b.firstElementChild ?? b));
+      expect(onPress).toHaveBeenCalledTimes(1);
     });
 
     it('does not open the dialog or menu it triggers, though React Aria hands it their press through context', () => {
@@ -196,13 +210,31 @@ describe('Button (CMP-01)', () => {
       expect(polite()).toEqual(['Saving…']);
     });
 
-    it('leaves it to React Aria when the button has focus, so it is said once', () => {
+    it('speaks it politely with focus too, and React Aria says nothing, so it is said once (CMP-01, CMP-19)', () => {
       const { rerender } = render(at(false));
       const b = screen.getByRole('button');
       act(() => b.focus());
       rerender(at(true));
-      expect(polite()).toEqual([]);
-      expect(document.querySelector(`[data-live-announcer] [aria-labelledby="${b.id}"]`)).not.toBeNull();
+      expect(document.activeElement).toBe(b); // focus stays through pending
+      expect(polite()).toEqual(['Saving…']);
+      expect(document.querySelector(`[data-live-announcer] [aria-labelledby="${b.id}"]`)).toBeNull();
+    });
+
+    it('does not submit its form while pending', () => {
+      const onSubmit = vi.fn((e: Event) => e.preventDefault());
+      render(h('form', { onSubmit }, h(Button, { type: 'submit', isPending: true, pendingLabel: 'Submitting…', children: 'Submit' })));
+      act(() => fireEvent.click(screen.getByRole('button')));
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('presses again once it is idle', () => {
+      const onPress = vi.fn();
+      const { rerender } = render(at(true, onPress));
+      rerender(at(false, onPress));
+      const b = screen.getByRole('button', { name: 'Save draft' });
+      expect([b.hasAttribute('aria-disabled'), b.hasAttribute('data-pending')]).toEqual([false, false]);
+      act(() => fireEvent.click(b));
+      expect(onPress).toHaveBeenCalledTimes(1);
     });
   });
 
