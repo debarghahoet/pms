@@ -1,0 +1,23 @@
+/* CMP-18 Icon: a fixed box from the size token, so nothing loads late or moves (LS-11, 11 §13.4). */
+@layer components {
+  .root {
+    display: inline-block;
+    flex: none;
+    vertical-align: middle;
+    inline-size: var(--size-icon-md);
+    block-size: var(--size-icon-md);
+    stroke-width: var(--size-icon-stroke-md);
+  }
+  .root[data-size="sm"] {
+    inline-size: var(--size-icon-sm);
+    block-size: var(--size-icon-sm);
+    stroke-width: var(--size-icon-stroke-sm);
+  }
+  /* one drawing serves both sizes: the stroke stays in CSS pixels (11 §9.2) */
+  .root :where(path, circle) {
+    vector-effect: non-scaling-stroke;
+  }
+  .root[data-direction="up"] { transform: rotate(180deg); }
+  .root[data-direction="left"] { transform: rotate(90deg); }
+  .root[data-direction="right"] { transform: rotate(-90deg); }
+}

@@ -1,2 +1,16 @@
 // UI components on React Aria Components (D80), styled only by tokens.css (D96). Filled from WI-LL-21.
-export {};
+// Each component has a SPEC.md beside it (11 §14.2).
+export { DataStamp } from './DataStamp/DataStamp.tsx';
+export type { DataStampProps, StampPart } from './DataStamp/DataStamp.tsx';
+export { DiffList } from './DiffList/DiffList.tsx';
+export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
+export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
+export type { IconName, IconProps } from './Icon/Icon.tsx';
+export { LiveAnnouncer, announce, mountAnnouncer } from './LiveAnnouncer/LiveAnnouncer.tsx';
+export type { Politeness } from './LiveAnnouncer/LiveAnnouncer.tsx';
+export { Popover } from './Popover/Popover.tsx';
+export type { PopoverProps } from './Popover/Popover.tsx';
+export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, useSkeleton } from './Skeleton/Skeleton.tsx';
+export type { SkeletonBarProps, SkeletonRegionProps } from './Skeleton/Skeleton.tsx';
+export { SummaryList } from './SummaryList/SummaryList.tsx';
+export type { SummaryItem, SummaryListProps } from './SummaryList/SummaryList.tsx';

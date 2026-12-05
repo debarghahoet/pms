@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Performance</title>
+    <!-- D90, 11 §11.5: preload Inter so font-display: optional can use it at first render. The same file as @pms/ui/fonts.css. -->
+    <link rel="preload" href="../../../packages/ui/src/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>
