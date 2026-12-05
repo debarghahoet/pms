@@ -240,6 +240,31 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
     },
   );
 
+  it('shows nothing of a page whose read a 401 answered, not even its error page, on the way to sign in (09 §9.5)', async () => {
+    const id = '7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+    let ended = false; // the session's read answers, and the session ends before the record's
+    const worker = signedIn(
+      {},
+      {
+        'GET /api/v1/session': () => (ended ? apiError('UNAUTHENTICATED', 401) : json(SESSION)),
+        [`GET /api/v1/records/${id}`]: () => {
+          ended = true;
+          return apiError('UNAUTHENTICATED', 401);
+        },
+      },
+    );
+    const titles = new Set<string>();
+    const observer = new MutationObserver(() => {
+      for (const h1 of document.querySelectorAll('h1')) titles.add(h1.textContent ?? '');
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const { router } = mount(`/check-ins/${id}`, worker);
+    expect(await heading('Sign in')).toBeTruthy();
+    observer.disconnect();
+    expect([...titles]).toEqual(['Sign in']);
+    expect(router.state.location.search).toEqual({ return: `/check-ins/${id}` });
+  });
+
   it('replaces an open page with maintenance like a route change, and brings it back with its name (11 §11.7 rule 5)', async () => {
     const { worker } = await open('/me');
     act(() => worker.system.report({ answered: true, ok: false, write: true, failure: 'maintenance' }));

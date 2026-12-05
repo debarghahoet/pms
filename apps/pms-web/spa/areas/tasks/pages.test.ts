@@ -4,12 +4,19 @@
 // acknowledges it from theirs. The clock is IST's Wed 24 Feb 2027, 10:42. Synthetic data only.
 import type { Task } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { announced, heading, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ROUTE_OUTCOMES } from '../../routing/routeOutcomes.ts';
+import { announced, heading, mountAnnouncer, mountApp, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
-import { SESSION, json, signedIn, type Answer } from '../../testing/fakeWorker.ts';
+import { SESSION, apiError, json, signedIn, type Answer, type FakeWorker } from '../../testing/fakeWorker.ts';
 import { ACKNOWLEDGE, EDITOR, RECORD } from '../checkins/copy.ts';
+import { SESSION_ENDED_PAGE, SIGN_IN_PAGE } from '../sign-in/copy.ts';
 import { TASKS } from './copy.ts';
+
+// The chunks these tests visit, imported before them: on a busy machine a first import can outlast a findBy's second.
+beforeAll(async () => {
+  await Promise.all([import('./pages.tsx'), import('../checkins/pages.tsx'), import('../sign-in/pages.tsx')]);
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -62,22 +69,36 @@ const group = (name: string) => screen.getByRole('heading', { level: 2, name }).
 const press = (name: string) => act(() => fireEvent.click(screen.getByRole('button', { name })));
 const type = (label: string, value: string) => act(() => fireEvent.change(screen.getByLabelText(label), { target: { value } }));
 
-/** Whether `text` shows on the page at any moment while `run` goes on. */
-async function showsDuring(text: string, run: () => Promise<unknown>): Promise<boolean> {
-  let seen = false;
+/** Which of `texts` show on the page at any moment while `run` goes on. */
+async function shownDuring(texts: readonly string[], run: () => Promise<unknown>): Promise<string[]> {
+  const seen = new Set<string>();
   const observer = new MutationObserver(() => {
-    seen ||= document.body.textContent?.includes(text) ?? false;
+    const page = document.body.textContent ?? '';
+    for (const text of texts) if (page.includes(text)) seen.add(text);
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   await run();
   observer.disconnect();
-  return seen;
+  return [...seen];
+}
+
+/** Whether `text` shows on the page at any moment while `run` goes on. */
+const showsDuring = async (text: string, run: () => Promise<unknown>) => (await shownDuring([text], run)).length > 0;
+
+/**
+ * `openApp` at /tasks, once the list has loaded: when the page's chunk is slow to load, as on a busy machine, the
+ * first `<h1>` is the skeleton's.
+ */
+async function openTasks(worker: FakeWorker) {
+  const app = await openApp('/tasks', worker);
+  await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull());
+  return app;
 }
 
 describe('SCR-02: the list', () => {
   it('groups the tasks by urgency, each group an h2 over its list, and each task one link described by its line', async () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] });
-    await openApp('/tasks', worker);
+    await openTasks(worker);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual(['Overdue', 'Due this week', 'Later']);
 
@@ -99,14 +120,14 @@ describe('SCR-02: the list', () => {
   });
 
   it('opens a draft in progress at its record, marked as a draft', async () => {
-    await openApp('/tasks', checkinWorker());
+    await openTasks(checkinWorker());
     const hold = link(HOLD);
     expect(hold.getAttribute('href')).toBe(RECORD_PATH);
     expect(described(hold)).toMatch(/^Draft · /);
   });
 
   it('says there is nothing to do, with no list, when API-007 sends none', async () => {
-    await openApp('/tasks', signedIn());
+    await openTasks(signedIn());
     expect(screen.getByText(TASKS.empty)).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     expect(within(screen.getByRole('main')).queryByRole('list')).toBeNull();
@@ -117,7 +138,7 @@ describe('SCR-02: the list', () => {
     const draftId = '5e6f7081-92a3-4b4c-8d5e-6f7a8b9c0d1e';
     const draft: Task = { ...LATER_DELEGATED, state: 'in_progress', recordId: draftId };
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [draft], answers: { 'GET /api/v1/session': () => json(session) } });
-    await openApp('/tasks', worker);
+    await openTasks(worker);
     expect(screen.queryByRole('link', { name: HOLD })).toBeNull();
     expect(screen.getByText(HOLD)).toBeTruthy();
     expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/check-ins/${draftId}`);
@@ -152,7 +173,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
   it('says it has no list when API-007 fails on the first visit, and its button loads it again', async () => {
     let up = false;
     const tasks: Answer = () => (up ? json({ tasks: [] }) : Promise.reject(new TypeError('Failed to fetch')));
-    await openApp('/tasks', checkinWorker({ assignment: 'pending', answers: { 'GET /api/v1/me/tasks': tasks } }));
+    await openTasks(checkinWorker({ assignment: 'pending', answers: { 'GET /api/v1/me/tasks': tasks } }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title);
     expect(screen.getByText(TASKS.failed)).toBeTruthy();
     up = true;
@@ -164,7 +185,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
   it('keeps the last list, marked as possibly out of date, when a later visit fails to read it', async () => {
     let up = true;
     const tasks: Answer = () => (up ? json({ tasks: [LATER_DELEGATED] }) : Promise.reject(new TypeError('Failed to fetch')));
-    const { go } = await openApp('/tasks', checkinWorker({ assignment: 'pending', answers: { 'GET /api/v1/me/tasks': tasks } }));
+    const { go } = await openTasks(checkinWorker({ assignment: 'pending', answers: { 'GET /api/v1/me/tasks': tasks } }));
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
     await go('/me');
     up = false;
@@ -175,12 +196,70 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     await press(TASKS.reload);
     await waitFor(() => expect(screen.queryByText(TASKS.outOfDate)).toBeNull());
   });
+
+  // A 401 isn't the list's to show: the session flow takes the person to sign in, as from any page (09 §4.1).
+  const ENDINGS = [
+    ['UNAUTHENTICATED', '/sign-in', SIGN_IN_PAGE.title],
+    ['SESSION_ENDED', '/session-ended', SESSION_ENDED_PAGE.title],
+  ] as const;
+
+  /**
+   * A Worker whose session ends at `end()`, or right after its first read with `atFirstRead`: from then on API-005
+   * and API-007 answer `code`, as a real one does.
+   */
+  function ending(code: (typeof ENDINGS)[number][0], atFirstRead = false) {
+    let ended = false;
+    const end = () => void (ended = true);
+    const worker = signedIn(
+      {},
+      {
+        'GET /api/v1/session': () => {
+          if (ended) return apiError(code, 401);
+          if (atFirstRead) end();
+          return json(SESSION);
+        },
+        'GET /api/v1/me/tasks': () => (ended ? apiError(code, 401) : json({ tasks: [LATER_DELEGATED] })),
+      },
+    );
+    return { worker, end };
+  }
+
+  // what the page could say on the way: the list's failure or the list it kept, or the route's error page
+  const ON_THE_WAY = [TASKS.failed, TASKS.outOfDate, TASKS.hold('Engineer F'), ROUTE_OUTCOMES.unreachable.title];
+
+  it.each(ENDINGS)('after a %s on the first visit, goes to %s, saying nothing of the list on the way', async (code, path, title) => {
+    const { worker } = ending(code, true); // the session's read answers, and the session ends before the list's
+    let router: ReturnType<typeof mountApp>['router'] | undefined;
+    const shown = await shownDuring(ON_THE_WAY, async () => {
+      router = mountApp('/tasks', worker).router;
+      await heading(title);
+    });
+    expect(shown).toEqual([]);
+    expect(router?.state.location.pathname).toBe(path);
+    expect(router?.state.location.search).toEqual({ return: '/tasks' });
+  });
+
+  it.each(ENDINGS)('after a %s on a later visit, goes to %s, never showing the list it kept', async (code, path, title) => {
+    const { worker, end } = ending(code);
+    const { go, router, queryClient } = await openTasks(worker);
+    expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
+    await go('/me');
+    end();
+    const shown = await shownDuring(ON_THE_WAY, async () => {
+      await act(() => router.navigate({ to: '/tasks' }));
+      await heading(title);
+    });
+    expect(shown).toEqual([]);
+    expect(router.state.location.pathname).toBe(path);
+    expect(router.state.location.search).toEqual({ return: '/tasks' });
+    await waitFor(() => expect(queryClient.getQueryData(['tasks', 'mine'])).toBeUndefined());
+  });
 });
 
 describe('the loop: hold a check-in from My tasks, then acknowledge it from My tasks', () => {
   it("the manager starts it from the list and submits it; back on My tasks, it's gone, and the old list never showed", async () => {
     const worker = checkinWorker({ assignment: 'pending' });
-    const { go } = await openApp('/tasks', worker);
+    const { go } = await openTasks(worker);
     const editor = await go(link(HOLD).getAttribute('href') ?? '');
     expect(editor.textContent).toBe(EDITOR.title('Engineer C', 'Tech growth check-ins'));
     type('Pointer 1 of 3', 'Shipped the billing retry fix');
@@ -195,7 +274,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
 
   it('the employee opens it from their list and acknowledges it; back on My tasks, it has gone', async () => {
     const worker = checkinWorker({ viewer: PEOPLE.subject, record: submittedRecord() });
-    const { go } = await openApp('/tasks', worker);
+    const { go } = await openTasks(worker);
     const acknowledge = within(group('Due this week')).getByRole('link', { name: 'Acknowledge your check-in of Wed 24 Feb' });
     expect(described(acknowledge)).toBe('Tech growth check-ins · Due Wed 3 Mar · in 7 days');
     expect(await go(acknowledge.getAttribute('href') ?? '')).toBeTruthy();

@@ -4,11 +4,16 @@
 // the acknowledgement, versions and the amend. The clock is IST's Wed 24 Feb 2027, 10:42. Synthetic data only.
 import { EntityTag, RecordFull } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announced, heading, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
 import { SESSION, json } from '../../testing/fakeWorker.ts';
 import { ACKNOWLEDGE, AMEND, CLOSED, DIALOGS, EDITOR, ERROR_SUMMARY, FORM_ACTIONS, MESSAGES, RECORD, VERSIONS } from './copy.ts';
+
+// The area's chunk, imported before the tests: on a busy machine its first import can outlast a findBy's second.
+beforeAll(async () => {
+  await import('./pages.tsx');
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
