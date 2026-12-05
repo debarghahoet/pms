@@ -61,7 +61,7 @@ describe('lazyPage (08 §2.6, 11 §11.4)', () => {
     const { load, attempts } = chunk();
     const router = app(load);
     await screen.findByText('Page A');
-    void router.navigate({ to: '/b' });
+    void router.navigate({ href: '/b' });
     await wait(50);
     expect(load).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Page A')).toBeTruthy();
@@ -74,7 +74,7 @@ describe('lazyPage (08 §2.6, 11 §11.4)', () => {
     const { load, attempts } = chunk();
     const router = app(load, true);
     await screen.findByText('Page A');
-    void router.navigate({ to: '/b' });
+    void router.navigate({ href: '/b' });
     await wait(250);
     expect(screen.queryByText('Loading B')).toBeNull();
     await waitFor(() => expect(screen.getByText('Loading B')).toBeTruthy(), { timeout: 300 });
@@ -89,7 +89,7 @@ describe('lazyPage (08 §2.6, 11 §11.4)', () => {
     const { load, attempts } = chunk();
     const router = app(load);
     await screen.findByText('Page A');
-    void router.navigate({ to: '/b' });
+    void router.navigate({ href: '/b' });
     await wait(10);
     await act(async () => attempts[0]?.reject(new TypeError('Failed to fetch dynamically imported module: /assets/pages-x.js')));
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe("We can't reach the PMS right now");

@@ -3,6 +3,7 @@
 // flow (D84), the bottom notice bar (D97) and the full-page maintenance notice. Every other error goes back to the
 // caller, which owns its message (09 §9.5).
 import {
+  type AccessMode,
   ApiErrorCode,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
@@ -308,28 +309,46 @@ export function reduceSystem(state: SystemState, outcome: ApiOutcome): SystemSta
   return same ? state : { session, notice, maintenance };
 }
 
+/**
+ * The global mode the session bootstrap reports (API-005's `mode`, AZ-21), so a mode in force at load shows at once
+ * (11 §11.7: read-only is "usually known from the session"), not only after a write fails.
+ */
+export function reduceMode(state: SystemState, mode: AccessMode): SystemState {
+  let { notice, maintenance } = state;
+  if (mode === 'read_only' && notice !== 'paused') notice = 'read-only';
+  if (mode === 'normal' && notice === 'read-only') notice = null;
+  if (mode === 'locked') maintenance = true;
+  return notice === state.notice && maintenance === state.maintenance ? state : { ...state, notice, maintenance };
+}
+
 export interface SystemStore {
   getSnapshot(): SystemState;
   subscribe(listener: () => void): () => void;
   report(outcome: ApiOutcome): void;
+  /** The session bootstrap's `mode`, each time the bootstrap is fetched. */
+  setMode(mode: AccessMode): void;
+  /** The session flow has acted on `session` (a redirect to sign in, or a sign-in in another tab). */
+  clearSession(): void;
 }
 
 /** A store for `useSyncExternalStore`: the snapshot changes identity only when the state changes. */
 export function createSystemStore(initial: SystemState = INITIAL_SYSTEM_STATE): SystemStore {
   let state = initial;
   const listeners = new Set<() => void>();
+  const apply = (next: SystemState): void => {
+    if (next === state) return;
+    state = next;
+    for (const listener of listeners) listener();
+  };
   return {
     getSnapshot: () => state,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    report(outcome) {
-      const next = reduceSystem(state, outcome);
-      if (next === state) return;
-      state = next;
-      for (const listener of listeners) listener();
-    },
+    report: (outcome) => apply(reduceSystem(state, outcome)),
+    setMode: (mode) => apply(reduceMode(state, mode)),
+    clearSession: () => apply(state.session === null ? state : { ...state, session: null }),
   };
 }
 

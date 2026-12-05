@@ -8,6 +8,7 @@ import {
   createApiClient,
   createSystemStore,
   newIdempotencyKey,
+  reduceMode,
   reduceSystem,
   type ApiOutcome,
   type CallableEndpoint,
@@ -19,6 +20,7 @@ const KEY = '9b2e4c1a-3d5f-4a6b-8c7d-1e2f3a4b5c6d';
 
 const session: Session = {
   person: { id: PERSON, displayName: 'Sample Person', status: 'active' },
+  via: 'google',
   roles: [],
   prefs: { firstRunSeen: true, guideSeen: {} },
   mode: 'normal',
@@ -268,6 +270,27 @@ describe('system store (08 §2.6, D84, D97)', () => {
     expect(run(failed('maintenance')).maintenance).toBe(true);
     expect(run(failed('maintenance'), answered(false, false)).maintenance).toBe(false);
     expect(run(failed('maintenance'), failed('unreachable')).maintenance).toBe(true);
+  });
+
+  it("shows the session's global mode at load: read-only in the bar, locked as the full-page notice (AZ-21)", () => {
+    expect(reduceMode(INITIAL_SYSTEM_STATE, 'read_only').notice).toBe('read-only');
+    expect(reduceMode(INITIAL_SYSTEM_STATE, 'locked').maintenance).toBe(true);
+    expect(reduceMode(INITIAL_SYSTEM_STATE, 'normal')).toBe(INITIAL_SYSTEM_STATE);
+    // a pause outranks read-only, and normal ends read-only only
+    expect(reduceMode(run(failed('paused', false)), 'read_only').notice).toBe('paused');
+    expect(reduceMode(run(failed('read-only')), 'normal').notice).toBeNull();
+    expect(reduceMode(run(failed('unreachable')), 'normal').notice).toBe('network');
+  });
+
+  it('lets the session flow clear its own step, and only that', () => {
+    const store = createSystemStore();
+    store.report(failed('session-ended'));
+    store.report(failed('unreachable'));
+    store.clearSession();
+    expect(store.getSnapshot()).toEqual({ ...INITIAL_SYSTEM_STATE, notice: 'network' });
+    const settled = store.getSnapshot();
+    store.clearSession();
+    expect(store.getSnapshot()).toBe(settled);
   });
 
   it('notifies subscribers only when the state changes, so the snapshot is stable for useSyncExternalStore', () => {
