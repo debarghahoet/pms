@@ -1,0 +1,167 @@
+# Deploy to production (WI-LL-22; 08 §13.2, §13.5; 07 §11.5, §12.2).
+# - Starts on a release tag (v*), for a commit that is on main, passed ci and was deployed to staging.
+# - Waits for approval in the `production` GitHub environment (required reviewers: Tech lead or deputy).
+# - Records what is live and the D1 Time Travel bookmark, applies migrations (CI only, D70),
+#   deploys both Workers, then runs the @smoke journey.
+# - If anything fails after a Worker was deployed, that Worker rolls back to the version that was
+#   live before. Data is not touched: migrations are forward-only (expand-contract, 08 §13.1), and
+#   a Time Travel restore to the recorded bookmark is a human decision (docs/runbooks, 08 §13.5).
+# - The Cloudflare token is in the environment of the wrangler steps only. `npm ci`, the build,
+#   the actions and the smoke journey never see it.
+# Production is its own Cloudflare account (06 TM-28, AZ-114). Environment `production`: secret
+# CLOUDFLARE_API_TOKEN (Workers Scripts Edit, D1 Edit); variables CLOUDFLARE_ACCOUNT_ID and APP_ORIGIN.
+# Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
+name: deploy-prod
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  staged:
+    name: Same commit as main, ci and staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: The same commit passed ci and was deployed to staging (07 §11.5)
+        # ci runs on push, so its runs are listed under the pushed commit. deploy-staging runs on
+        # workflow_run and is listed under main's latest commit instead, so it is matched by its
+        # run-name, which carries the commit it deployed and ci's conclusion.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ci=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$GITHUB_SHA" \
+            --status success --limit 1 --json databaseId --jq 'length')
+          [ "$ci" -gt 0 ] || { echo "::error::No successful ci run on push for $GITHUB_SHA"; exit 1; }
+          staged=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-staging.yml --status success --limit 200 \
+            --json displayTitle --jq "[.[] | select(.displayTitle == \"deploy-staging $GITHUB_SHA (ci success)\")] | length")
+          [ "$staged" -gt 0 ] || { echo "::error::No successful staging deploy of $GITHUB_SHA"; exit 1; }
+
+  deploy:
+    needs: staged
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.APP_ORIGIN }}
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Wrangler writes its deploy results here (version IDs for the summary)
+        run: echo "WRANGLER_OUTPUT_FILE_PATH=$RUNNER_TEMP/wrangler-output.ndjson" >> "$GITHUB_ENV"
+      - name: Build the SPA
+        run: npm run build
+
+      - name: Record what is live and the Time Travel bookmark (07 §9.8, §12.2)
+        id: before
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          live() {
+            npx wrangler deployments status --json --config "$1" 2>/dev/null \
+              | jq -r '.versions | max_by(.percentage) | .version_id' || true
+          }
+          web=$(live apps/pms-web/wrangler.toml)
+          jobs=$(live apps/pms-jobs/wrangler.toml)
+          bookmark=$(npx wrangler d1 time-travel info DB --json --config apps/pms-web/wrangler.toml | jq -r '.bookmark')
+          test -n "$bookmark" && test "$bookmark" != null
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Production: $GITHUB_REF_NAME ($GITHUB_SHA)"
+            echo "- Live before: pms-web ${web:-none}, pms-jobs ${jobs:-none}"
+            echo "- D1 Time Travel bookmark before migrations: \`$bookmark\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply migrations to pms-prod (D70)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply DB --remote --config apps/pms-web/wrangler.toml
+
+      - name: Deploy pms-web
+        id: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: >-
+          npx wrangler deploy --config apps/pms-web/wrangler.toml
+          --outdir "$RUNNER_TEMP/bundle-web" --tag "$GITHUB_REF_NAME" --message "$GITHUB_SHA"
+      - name: Deploy pms-jobs
+        id: jobs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: >-
+          npx wrangler deploy --config apps/pms-jobs/wrangler.toml
+          --outdir "$RUNNER_TEMP/bundle-jobs" --tag "$GITHUB_REF_NAME" --message "$GITHUB_SHA"
+
+      - name: Record the versions and bundle hashes (07 §11.5)
+        run: |
+          set -euo pipefail
+          {
+            jq -r 'select(.type == "deploy") | "- \(.worker_name): version \(.version_id)"' "$WRANGLER_OUTPUT_FILE_PATH"
+            for b in web jobs; do
+              echo "- pms-$b bundle sha256: $(find "$RUNNER_TEMP/bundle-$b" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke journey on production
+        env:
+          E2E_BASE_URL: ${{ vars.APP_ORIGIN }}
+        run: |
+          set -euo pipefail
+          test -n "$E2E_BASE_URL" || { echo "::error::Set the APP_ORIGIN variable in the production environment"; exit 1; }
+          npm run e2e:install -- --with-deps
+          npx playwright test --project chromium-fast --grep @smoke
+
+      # Roll back only a Worker this run actually deployed, to the exact version that was live before.
+      - name: Roll back pms-web
+        if: failure() && steps.web.outcome == 'success' && steps.before.outputs.web != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION: ${{ steps.before.outputs.web }}
+        run: npx wrangler rollback "$VERSION" --config apps/pms-web/wrangler.toml --message "Failed release $GITHUB_REF_NAME" --yes
+      - name: Roll back pms-jobs
+        if: failure() && steps.jobs.outcome == 'success' && steps.before.outputs.jobs != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION: ${{ steps.before.outputs.jobs }}
+        run: npx wrangler rollback "$VERSION" --config apps/pms-jobs/wrangler.toml --message "Failed release $GITHUB_REF_NAME" --yes
+      - name: After a failed release
+        if: failure()
+        run: |
+          {
+            echo "### Release failed"
+            echo "Code was rolled back where a Worker had been deployed. Migrations are not undone."
+            echo "Restore data with Time Travel to the bookmark above only if data was damaged (08 §13.5)."
+          } >> "$GITHUB_STEP_SUMMARY"

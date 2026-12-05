@@ -1,0 +1,55 @@
+# JOB-24 healthcheck (WI-LL-22; 08 §9.7, §15.2; API-006). Calls production's GET /healthz and fails when:
+# - the Worker does not answer 200 with a JSON object, or the body says `ok: false`;
+# - `lastTickAt` is missing or more than 5 minutes old (pms-jobs has stopped ticking);
+# - `quotaPct` is missing or 80 or more;
+# - `lastSyncAt`, if present, is more than 26 hours old. D10 removed the HR-system sync, so it is
+#   checked only when the Worker still reports it.
+# GitHub's failure email to the build team is the alert. It needs no secrets.
+# Inert until the repository variable HEALTHCHECK_URL is set: set it at go-live, once /healthz
+# carries API-006's fields (docs/runbooks/first-deploy.md).
+# CADENCE CONFLICT: 08 §9.7 says every 15 minutes, as below. That is about 2,900 billed Actions
+# minutes a month on its own (each run bills at least a minute), against 07 §12.2's budget of about
+# 2,000 for everything. 07 §12.1 says hourly from 07:00 to 23:00 IST (about 480). The build lead decides.
+name: healthcheck
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  healthz:
+    if: vars.HEALTHCHECK_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      HEALTHZ_URL: ${{ vars.HEALTHCHECK_URL }}
+    steps:
+      - name: GET /healthz
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          # -f fails on any status of 400 or more; /healthz answers 503 when the heartbeat is stale (07 §12.1).
+          body=$(curl -fsS --max-time 20 --retry 2 --retry-delay 10 -H 'Accept: application/json' "$HEALTHZ_URL") \
+            || fail "/healthz did not answer 200"
+          jq -e 'type == "object"' <<<"$body" >/dev/null || fail "/healthz did not return a JSON object"
+          [ "$(jq -r '.ok' <<<"$body")" != false ] || fail "/healthz reports ok: false"
+          now=$(date -u +%s)
+
+          tick=$(jq -r '.lastTickAt // empty' <<<"$body")
+          [ -n "$tick" ] || fail "/healthz has no lastTickAt"
+          age=$(( now - $(date -u -d "$tick" +%s) ))
+          [ "$age" -le 300 ] || fail "The last jobs tick was ${age}s ago (limit 300s)"
+
+          quota=$(jq -r '.quotaPct // empty' <<<"$body")
+          [ -n "$quota" ] || fail "/healthz has no quotaPct"
+          awk -v q="$quota" 'BEGIN { exit !(q < 80) }' || fail "Quota at ${quota}% (limit: under 80%)"
+
+          sync=$(jq -r '.lastSyncAt // empty' <<<"$body")
+          if [ -n "$sync" ]; then
+            age=$(( now - $(date -u -d "$sync" +%s) ))
+            [ "$age" -le 93600 ] || fail "The last sync was ${age}s ago (limit 26 hours)"
+          fi
+          echo "healthy: tick ${tick}, quota ${quota}%"

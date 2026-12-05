@@ -1,0 +1,132 @@
+# JOB-23 backup-export (WI-LL-22; 08 §9.7; 07 §9.8, §10.2, §12.2; D69).
+# - Daily at 22:00 UTC (03:30 IST), inside the dispatcher's 03:25-03:45 IST quiet period.
+# - Exports pms-prod and encrypts it with age to the backup public key before anything is uploaded.
+#   The plaintext exists only on this ephemeral runner: it is never a workflow artifact (07 §12.2),
+#   and it is shredded right after encryption and again in an always-run step.
+# - Uploads the encrypted file to the company Shared Drive folder, checks the upload, then deletes
+#   copies older than 14 days. Nothing is deleted unless today's copy is confirmed.
+# - GitHub's failure email is the alert (07 §12.1: maintainer and Tech lead).
+# - The Cloudflare token is in the environment of the export step only. No other step, and no
+#   third-party action, sees a Cloudflare credential.
+# OPEN: which credential uploads to the Shared Drive is 08 Handback (e) question 14. This file
+# follows 07 §9.8's proposal, keyless Workload Identity Federation, which is unverified for Drive.
+# The fallback is a service-account key held as a secret in the `backup` environment.
+# Environment `backup` (no required reviewers, since it runs on a schedule; deployments from main only):
+#   secret CLOUDFLARE_API_TOKEN (production account: D1 Read, or D1 Edit if export needs it, WI-AR-34);
+#   variables CLOUDFLARE_ACCOUNT_ID, BACKUP_AGE_RECIPIENT (the age public key), BACKUP_DRIVE_FOLDER_ID,
+#   GCP_WORKLOAD_IDENTITY_PROVIDER, BACKUP_SERVICE_ACCOUNT.
+# Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
+name: d1-backup
+
+on:
+  schedule:
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-backup
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: backup
+    permissions:
+      contents: read
+      id-token: write # GitHub's OIDC token, exchanged for a short-lived Google token
+    env:
+      DRIVE_FOLDER_ID: ${{ vars.BACKUP_DRIVE_FOLDER_ID }}
+      KEEP_DAYS: '14'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci # wrangler is pinned as a dev dependency (07 §11.5)
+      - name: Install age
+        run: sudo apt-get update -q && sudo apt-get install -y -q age
+
+      - name: Export pms-prod and encrypt it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$AGE_RECIPIENT" || { echo "::error::Set BACKUP_AGE_RECIPIENT in the backup environment"; exit 1; }
+          name="pms-prod-$(date -u +%Y-%m-%dT%H%MZ).sql.age"
+          plain="$RUNNER_TEMP/pms-prod.sql"
+          npx wrangler d1 export pms-prod --remote --output "$plain" --config apps/pms-web/wrangler.toml
+          test -s "$plain"
+          age --encrypt --recipient "$AGE_RECIPIENT" --output "$RUNNER_TEMP/$name" "$plain"
+          shred -u "$plain"
+          echo "BACKUP_NAME=$name" >> "$GITHUB_ENV"
+          echo "BACKUP_FILE=$RUNNER_TEMP/$name" >> "$GITHUB_ENV"
+
+      - name: Get a Google token for the Shared Drive (Workload Identity Federation)
+        id: google
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.BACKUP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          # drive.file: only the files this identity created, which is all the job needs (07 §10.2).
+          # (unverified) that drive.file allows creating a file in a Shared Drive folder the identity
+          # did not create, and listing and permanently deleting its own files there. If the first
+          # run is refused, widen nothing silently: raise it with the build lead (08 Handback (e) 14).
+          access_token_scopes: https://www.googleapis.com/auth/drive.file
+          create_credentials_file: false
+
+      - name: Upload to the Shared Drive and check it
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          api=https://www.googleapis.com
+          meta=$(jq -n --arg name "$BACKUP_NAME" --arg folder "$DRIVE_FOLDER_ID" '{name: $name, parents: [$folder]}')
+          # Resumable upload: the export outgrows the 5 MB limit of a simple upload.
+          session=$(curl -fsS -X POST "$api/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true" \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json; charset=UTF-8' \
+            -H 'X-Upload-Content-Type: application/octet-stream' -d "$meta" -D - -o /dev/null \
+            | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }')
+          test -n "$session"
+          id=$(curl -fsS -X PUT "$session" -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/octet-stream' --upload-file "$BACKUP_FILE" | jq -r '.id')
+          remote=$(curl -fsS "$api/drive/v3/files/$id?fields=md5Checksum,size&supportsAllDrives=true" \
+            -H "Authorization: Bearer $TOKEN")
+          test "$(jq -r '.md5Checksum' <<<"$remote")" = "$(md5sum "$BACKUP_FILE" | cut -d' ' -f1)"
+          echo "Uploaded $BACKUP_NAME ($(jq -r '.size' <<<"$remote") bytes), checksum matches" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete copies older than 14 days (D69)
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          api=https://www.googleapis.com
+          # Two hours of margin for the schedule's jitter, so the run 14 days on removes that day's copy.
+          cutoff=$(date -u -d "-$KEEP_DAYS days +2 hours" +%Y-%m-%dT%H:%M:%SZ)
+          q="'$DRIVE_FOLDER_ID' in parents and name contains 'pms-prod-' and createdTime < '$cutoff' and trashed = false"
+          ids=$(curl -fsS -G "$api/drive/v3/files" -H "Authorization: Bearer $TOKEN" \
+            --data-urlencode "q=$q" --data-urlencode 'fields=files(id,name)' \
+            -d corpora=allDrives -d includeItemsFromAllDrives=true -d supportsAllDrives=true -d pageSize=100 \
+            | jq -r '.files[].id')
+          # Permanent deletion, not the trash: erased data must leave every backup within 14 days (07 §9.8).
+          for id in $ids; do
+            curl -fsS -X DELETE "$api/drive/v3/files/$id?supportsAllDrives=true" -H "Authorization: Bearer $TOKEN"
+          done
+          echo "Deleted $(wc -w <<<"$ids") copies created before $cutoff" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the local copies, plaintext first
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/pms-prod.sql" ]; then shred -u "$RUNNER_TEMP/pms-prod.sql"; fi
+          rm -f "$RUNNER_TEMP"/pms-prod-*.sql.age
