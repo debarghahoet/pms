@@ -6,3 +6,5 @@ export {
   assignmentStarted,
   assignmentSubmitted,
 } from './dal/assignment.ts';
+export { type TaskRoute, type TaskRoutesDeps, taskRoutes } from './routes.ts';
+export { myTasks, type TaskContext } from './tasks.ts';
