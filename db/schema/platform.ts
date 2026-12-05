@@ -1,7 +1,7 @@
 // platform (08 §3.3): the batch guard, data keys, quota, maintenance mode and pauses. No domain knowledge.
 import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { bizDate, checks, fk, flag, instant, isDate, std, withoutRowid } from './_table.ts';
+import { bizDate, checks, flag, instant, isDate, ref, std, withoutRowid } from './_table.ts';
 import { DATA_KEY_STATE, PAUSE_WINDOW_KIND } from './enums.ts';
 
 /**
@@ -59,7 +59,7 @@ export const maintenanceMode = sqliteTable(
     noticeFrom: instant('notice_from'), // the banner's window
     noticeTo: instant('notice_to'),
     noticeCode: text('notice_code'), // a template key, never free text
-    setByPersonId: text('set_by_person_id').references(fk('person')),
+    setByPersonId: ref('set_by_person_id', 'person'),
     ...std(),
   },
   (t) => [...checks(t), check('maintenance_mode_one_row', sql`${t.id} = 1`)],
@@ -74,7 +74,7 @@ export const pauseWindow = sqliteTable(
     fromAt: instant('from_at').notNull(),
     toAt: instant('to_at'), // NULL while the pause lasts
     resolvedAt: instant('resolved_at'), // set when an HR admin has extended the affected windows
-    resolvedByPersonId: text('resolved_by_person_id').references(fk('person')),
+    resolvedByPersonId: ref('resolved_by_person_id', 'person'),
     ...std(),
   },
   (t) => [

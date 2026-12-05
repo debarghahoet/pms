@@ -1,19 +1,109 @@
 {
   "counts": {
-    "tables": 8,
-    "withoutRowid": 2,
-    "indexes": 10,
-    "namedIndexes": 7,
-    "uniqueConstraintIndexes": 3,
-    "triggers": 6,
-    "versionTriggers": 6,
-    "ruleTriggers": 0
+    "tables": 81,
+    "withoutRowid": 29,
+    "indexes": 138,
+    "namedIndexes": 108,
+    "uniqueConstraintIndexes": 30,
+    "triggers": 76,
+    "versionTriggers": 46,
+    "ruleTriggers": 30
   },
   "tables": [
+    {
+      "name": "access_mode",
+      "table": "access_mode",
+      "sql": "CREATE TABLE `access_mode` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`mode` text NOT NULL,\n\t`reason_code` text,\n\t`set_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"access_mode_mode\" CHECK(\"access_mode\".\"mode\" IN ('normal','read_only','locked')),\n\tCONSTRAINT \"access_mode_created_at\" CHECK(\"access_mode\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"access_mode_updated_at\" CHECK(\"access_mode\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"access_mode_version\" CHECK(\"access_mode\".\"version\" >= 1),\n\tCONSTRAINT \"access_mode_one_row\" CHECK(\"access_mode\".\"id\" = 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "acknowledgement",
+      "table": "acknowledgement",
+      "sql": "CREATE TABLE `acknowledgement` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`target_type` text NOT NULL,\n\t`target_id` text NOT NULL,\n\t`target_seq` integer NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`comment_ct` text,\n\t`acknowledged_at` text NOT NULL,\n\t`due_on` text NOT NULL,\n\t`late` integer NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"acknowledgement_target_type\" CHECK(\"acknowledgement\".\"target_type\" IN ('record','outcome')),\n\tCONSTRAINT \"acknowledgement_comment_ct\" CHECK(\"acknowledgement\".\"comment_ct\" IS NULL OR \"acknowledgement\".\"comment_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"acknowledgement_late\" CHECK(\"acknowledgement\".\"late\" IN (0,1)),\n\tCONSTRAINT \"acknowledgement_target_seq\" CHECK(\"acknowledgement\".\"target_seq\" >= 1),\n\tCONSTRAINT \"acknowledgement_due_on\" CHECK(date(\"acknowledgement\".\"due_on\") IS \"acknowledgement\".\"due_on\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "action_item",
+      "table": "action_item",
+      "sql": "CREATE TABLE `action_item` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`origin_record_id` text NOT NULL,\n\t`origin_seq` integer NOT NULL,\n\t`owner` text NOT NULL,\n\t`text_ct` text NOT NULL,\n\t`due_on` text,\n\t`state` text NOT NULL,\n\t`carried_count` integer DEFAULT 0 NOT NULL,\n\t`closed_in_record_id` text,\n\t`development_action` integer DEFAULT false NOT NULL,\n\t`created_on` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`origin_record_id`) REFERENCES `record`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`closed_in_record_id`) REFERENCES `record`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"action_item_owner\" CHECK(\"action_item\".\"owner\" IN ('self','manager')),\n\tCONSTRAINT \"action_item_text_ct\" CHECK(\"action_item\".\"text_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"action_item_state\" CHECK(\"action_item\".\"state\" IN ('open','done','dropped')),\n\tCONSTRAINT \"action_item_development_action\" CHECK(\"action_item\".\"development_action\" IN (0,1)),\n\tCONSTRAINT \"action_item_created_at\" CHECK(\"action_item\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"action_item_updated_at\" CHECK(\"action_item\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"action_item_version\" CHECK(\"action_item\".\"version\" >= 1),\n\tCONSTRAINT \"action_item_due_on\" CHECK(\"action_item\".\"due_on\" IS NULL OR date(\"action_item\".\"due_on\") IS \"action_item\".\"due_on\"),\n\tCONSTRAINT \"action_item_carried_count\" CHECK(\"action_item\".\"carried_count\" >= 0),\n\tCONSTRAINT \"action_item_created_on\" CHECK(date(\"action_item\".\"created_on\") IS \"action_item\".\"created_on\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "approval",
+      "table": "approval",
+      "sql": "CREATE TABLE `approval` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`target_id` text NOT NULL,\n\t`subject_person_id` text,\n\t`requested_by_person_id` text NOT NULL,\n\t`approver_roles_json` text NOT NULL,\n\t`approvals_needed` integer NOT NULL,\n\t`first_approver_person_id` text,\n\t`first_approved_at` text,\n\t`first_approver_slot` text,\n\t`first_approver_standin` integer DEFAULT false NOT NULL,\n\t`second_approver_person_id` text,\n\t`second_approved_at` text,\n\t`second_approver_slot` text,\n\t`second_approver_standin` integer DEFAULT false NOT NULL,\n\t`state` text NOT NULL,\n\t`decided_reason_code` text,\n\t`expires_at` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`requested_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`first_approver_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`second_approver_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"approval_kind\" CHECK(\"approval\".\"kind\" IN ('role_grant','case_grant','case_extend','break_glass','programme_widen','population_change','rebind','domain_allow_list','company_settings','people_load')),\n\tCONSTRAINT \"approval_approver_roles_json\" CHECK(json_valid(\"approval\".\"approver_roles_json\")),\n\tCONSTRAINT \"approval_first_approver_slot\" CHECK(\"approval\".\"first_approver_slot\" IS NULL OR \"approval\".\"first_approver_slot\" IN ('hr_sponsor','department_head','tech_lead','hr_admin','system_admin','leadership')),\n\tCONSTRAINT \"approval_first_approver_standin\" CHECK(\"approval\".\"first_approver_standin\" IN (0,1)),\n\tCONSTRAINT \"approval_second_approver_slot\" CHECK(\"approval\".\"second_approver_slot\" IS NULL OR \"approval\".\"second_approver_slot\" IN ('hr_sponsor','department_head','tech_lead','hr_admin','system_admin','leadership')),\n\tCONSTRAINT \"approval_second_approver_standin\" CHECK(\"approval\".\"second_approver_standin\" IN (0,1)),\n\tCONSTRAINT \"approval_state\" CHECK(\"approval\".\"state\" IN ('pending','approved','rejected','withdrawn','expired')),\n\tCONSTRAINT \"approval_created_at\" CHECK(\"approval\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"approval_updated_at\" CHECK(\"approval\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"approval_version\" CHECK(\"approval\".\"version\" >= 1),\n\tCONSTRAINT \"approval_approvals_needed\" CHECK(\"approval\".\"approvals_needed\" IN (1,2)),\n\tCONSTRAINT \"approval_first_approved_at\" CHECK(\"approval\".\"first_approved_at\" IS NULL OR \"approval\".\"first_approved_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"approval_second_approved_at\" CHECK(\"approval\".\"second_approved_at\" IS NULL OR \"approval\".\"second_approved_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"approval_first_approver\" CHECK(\"approval\".\"first_approver_person_id\" IS NULL OR \"approval\".\"first_approver_person_id\" NOT IN (\"approval\".\"requested_by_person_id\", COALESCE(\"approval\".\"subject_person_id\", ''))),\n\tCONSTRAINT \"approval_second_approver\" CHECK(\"approval\".\"second_approver_person_id\" IS NULL OR \"approval\".\"second_approver_person_id\" NOT IN\n        (\"approval\".\"requested_by_person_id\", \"approval\".\"first_approver_person_id\", COALESCE(\"approval\".\"subject_person_id\", ''))),\n\tCONSTRAINT \"approval_case_two\" CHECK(\"approval\".\"kind\" NOT IN ('case_grant','case_extend') OR \"approval\".\"approvals_needed\" = 2),\n\tCONSTRAINT \"approval_case_first_slot\" CHECK(\"approval\".\"kind\" NOT IN ('case_grant','case_extend') OR \"approval\".\"first_approver_slot\" IS NULL\n        OR \"approval\".\"first_approver_slot\" IN ('hr_sponsor','department_head')),\n\tCONSTRAINT \"approval_case_second_slot\" CHECK(\"approval\".\"kind\" NOT IN ('case_grant','case_extend') OR \"approval\".\"second_approver_slot\" IS NULL\n        OR \"approval\".\"second_approver_slot\" IN ('hr_sponsor','department_head')),\n\tCONSTRAINT \"approval_slots_differ\" CHECK(\"approval\".\"first_approver_slot\" IS NULL OR \"approval\".\"second_approver_slot\" IS NULL OR \"approval\".\"first_approver_slot\" <> \"approval\".\"second_approver_slot\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "assignment",
+      "table": "assignment",
+      "sql": "CREATE TABLE `assignment` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`window_id` text NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`component_key` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`accountable_person_id` text NOT NULL,\n\t`actor_role` text NOT NULL,\n\t`state` text NOT NULL,\n\t`due_at` text NOT NULL,\n\t`close_at` text NOT NULL,\n\t`record_id` text,\n\t`outcome_id` text,\n\t`submitted_at` text,\n\t`reassigned_count` integer DEFAULT 0 NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`window_id`) REFERENCES `cycle_window`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`accountable_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`record_id`) REFERENCES `record`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`outcome_id`) REFERENCES `outcome`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"assignment_kind\" CHECK(\"assignment\".\"kind\" IN ('checkin','self_review','manager_review','one_on_one','company_rating','weekly_review','potential_assessment','feedback_nomination','goal_setting','goal_review')),\n\tCONSTRAINT \"assignment_actor_role\" CHECK(\"assignment\".\"actor_role\" IN ('self','reviewer')),\n\tCONSTRAINT \"assignment_state\" CHECK(\"assignment\".\"state\" IN ('pending','in_progress','submitted','missed','waived','cancelled')),\n\tCONSTRAINT \"assignment_created_at\" CHECK(\"assignment\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"assignment_updated_at\" CHECK(\"assignment\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"assignment_version\" CHECK(\"assignment\".\"version\" >= 1),\n\tCONSTRAINT \"assignment_submitted_at\" CHECK(\"assignment\".\"submitted_at\" IS NULL OR \"assignment\".\"submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"assignment_submitted\" CHECK(\"assignment\".\"state\" <> 'submitted' OR \"assignment\".\"submitted_at\" IS NOT NULL),\n\tCONSTRAINT \"assignment_due\" CHECK(\"assignment\".\"due_at\" <= \"assignment\".\"close_at\"),\n\tCONSTRAINT \"assignment_self_kinds\" CHECK(\"assignment\".\"actor_role\" <> 'self' OR \"assignment\".\"kind\" IN ('self_review','feedback_nomination'))\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "assignment_event",
+      "table": "assignment_event",
+      "sql": "CREATE TABLE `assignment_event` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`assignment_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`event` text NOT NULL,\n\t`from_person_id` text,\n\t`to_person_id` text,\n\t`actor_type` text NOT NULL,\n\t`actor_person_id` text,\n\t`on_behalf_of_person_id` text,\n\t`reason_code` text,\n\t`occurred_at` text NOT NULL,\n\tFOREIGN KEY (`assignment_id`) REFERENCES `assignment`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`from_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`to_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`actor_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`on_behalf_of_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"assignment_event_event\" CHECK(\"assignment_event\".\"event\" IN ('created','started','submitted','missed','waived','reopened','reassigned','returned','extended','cancelled','discarded')),\n\tCONSTRAINT \"assignment_event_actor_type\" CHECK(\"assignment_event\".\"actor_type\" IN ('person','system'))\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "audit_digest",
+      "table": "audit_digest",
+      "sql": "CREATE TABLE `audit_digest` (\n\t`day_ist` text PRIMARY KEY NOT NULL,\n\t`first_seq` integer NOT NULL,\n\t`last_seq` integer NOT NULL,\n\t`event_count` integer NOT NULL,\n\t`prev_chain_sha256` text NOT NULL,\n\t`chain_sha256` text NOT NULL,\n\t`computed_at` text NOT NULL,\n\t`recomputed_at` text,\n\t`recompute_ok` integer,\n\tCONSTRAINT \"audit_digest_recompute_ok\" CHECK(\"audit_digest\".\"recompute_ok\" IS NULL OR \"audit_digest\".\"recompute_ok\" IN (0,1)),\n\tCONSTRAINT \"audit_digest_day_ist\" CHECK(date(\"audit_digest\".\"day_ist\") IS \"audit_digest\".\"day_ist\"),\n\tCONSTRAINT \"audit_digest_recomputed_at\" CHECK(\"audit_digest\".\"recomputed_at\" IS NULL OR \"audit_digest\".\"recomputed_at\" LIKE '____-__-__T__:__:__.___Z')\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "audit_event",
+      "table": "audit_event",
+      "sql": "CREATE TABLE `audit_event` (\n\t`seq` integer PRIMARY KEY NOT NULL,\n\t`event_id` text NOT NULL,\n\t`occurred_at` text NOT NULL,\n\t`actor_type` text NOT NULL,\n\t`actor_person_ref` text,\n\t`on_behalf_of_ref` text,\n\t`session_id_hash` text,\n\t`request_id` text,\n\t`ip_prefix` text,\n\t`ua_hash` text,\n\t`action` text NOT NULL,\n\t`resource_type` text NOT NULL,\n\t`resource_ids_json` text DEFAULT '[]' NOT NULL,\n\t`subject_person_ref` text,\n\t`programme_id` text,\n\t`cycle_id` text,\n\t`basis` text,\n\t`grant_id` text,\n\t`decision` text NOT NULL,\n\t`reason_code` text,\n\t`details_json` text DEFAULT '{}' NOT NULL,\n\t`dedupe_key` text,\n\tCONSTRAINT \"audit_event_actor_type\" CHECK(\"audit_event\".\"actor_type\" IN ('person','system','break_glass')),\n\tCONSTRAINT \"audit_event_resource_ids_json\" CHECK(json_valid(\"audit_event\".\"resource_ids_json\")),\n\tCONSTRAINT \"audit_event_decision\" CHECK(\"audit_event\".\"decision\" IN ('allow','deny','not_found')),\n\tCONSTRAINT \"audit_event_details_json\" CHECK(json_valid(\"audit_event\".\"details_json\"))\n)",
+      "withoutRowid": false
+    },
     {
       "name": "batch_guard",
       "table": "batch_guard",
       "sql": "CREATE TABLE `batch_guard` (\n\t`code` text,\n\tCONSTRAINT \"guard_failed\" CHECK(\"batch_guard\".\"code\" IS NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "break_glass_grant",
+      "table": "break_glass_grant",
+      "sql": "CREATE TABLE `break_glass_grant` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`requester_person_id` text NOT NULL,\n\t`justification_ct` text NOT NULL,\n\t`scope_json` text NOT NULL,\n\t`mode` text NOT NULL,\n\t`approval_id` text,\n\t`state` text NOT NULL,\n\t`starts_at` text,\n\t`expires_at` text,\n\t`disclosure_due_on` text,\n\t`deferred_until` text,\n\t`disclosed_at` text,\n\t`reviewed_at` text,\n\t`reviewed_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`requester_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`approval_id`) REFERENCES `approval`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`reviewed_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"break_glass_grant_justification_ct\" CHECK(\"break_glass_grant\".\"justification_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"break_glass_grant_scope_json\" CHECK(json_valid(\"break_glass_grant\".\"scope_json\")),\n\tCONSTRAINT \"break_glass_grant_mode\" CHECK(\"break_glass_grant\".\"mode\" IN ('read','repair')),\n\tCONSTRAINT \"break_glass_grant_state\" CHECK(\"break_glass_grant\".\"state\" IN ('requested','rejected','active','expired','closed')),\n\tCONSTRAINT \"break_glass_grant_created_at\" CHECK(\"break_glass_grant\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"break_glass_grant_updated_at\" CHECK(\"break_glass_grant\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"break_glass_grant_version\" CHECK(\"break_glass_grant\".\"version\" >= 1),\n\tCONSTRAINT \"break_glass_grant_starts_at\" CHECK(\"break_glass_grant\".\"starts_at\" IS NULL OR \"break_glass_grant\".\"starts_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"break_glass_grant_expires_at\" CHECK(\"break_glass_grant\".\"expires_at\" IS NULL OR \"break_glass_grant\".\"expires_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"break_glass_grant_deferred_until\" CHECK(\"break_glass_grant\".\"deferred_until\" IS NULL OR date(\"break_glass_grant\".\"deferred_until\") IS \"break_glass_grant\".\"deferred_until\"),\n\tCONSTRAINT \"break_glass_grant_disclosed_at\" CHECK(\"break_glass_grant\".\"disclosed_at\" IS NULL OR \"break_glass_grant\".\"disclosed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"break_glass_grant_reviewed_at\" CHECK(\"break_glass_grant\".\"reviewed_at\" IS NULL OR \"break_glass_grant\".\"reviewed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"break_glass_grant_four_hours\" CHECK(\"break_glass_grant\".\"expires_at\" IS NULL OR \"break_glass_grant\".\"starts_at\" IS NULL OR julianday(\"break_glass_grant\".\"expires_at\") - julianday(\"break_glass_grant\".\"starts_at\") <= 4.0 / 24)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "case_grant",
+      "table": "case_grant",
+      "sql": "CREATE TABLE `case_grant` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`requester_person_id` text NOT NULL,\n\t`reason_category` text NOT NULL,\n\t`justification_ct` text NOT NULL,\n\t`record_types_json` text NOT NULL,\n\t`range_from` text NOT NULL,\n\t`range_to` text NOT NULL,\n\t`earlier_period` integer DEFAULT false NOT NULL,\n\t`approval_id` text,\n\t`dept_head_person_id` text,\n\t`state` text NOT NULL,\n\t`activated_at` text,\n\t`expires_at` text,\n\t`outcome_code` text,\n\t`subject_notified_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`requester_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`approval_id`) REFERENCES `approval`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`dept_head_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"case_grant_reason_category\" CHECK(\"case_grant\".\"reason_category\" IN ('performance_improvement_evidence','grievance_or_complaint','legal_or_regulatory','data_principal_request')),\n\tCONSTRAINT \"case_grant_justification_ct\" CHECK(\"case_grant\".\"justification_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"case_grant_record_types_json\" CHECK(json_valid(\"case_grant\".\"record_types_json\")),\n\tCONSTRAINT \"case_grant_earlier_period\" CHECK(\"case_grant\".\"earlier_period\" IN (0,1)),\n\tCONSTRAINT \"case_grant_state\" CHECK(\"case_grant\".\"state\" IN ('requested','rejected','withdrawn','active','closed','expired','revoked')),\n\tCONSTRAINT \"case_grant_outcome_code\" CHECK(\"case_grant\".\"outcome_code\" IS NULL OR \"case_grant\".\"outcome_code\" IN ('no_action','informal_action','formal_process','escalated','legal_hold')),\n\tCONSTRAINT \"case_grant_created_at\" CHECK(\"case_grant\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"case_grant_updated_at\" CHECK(\"case_grant\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"case_grant_version\" CHECK(\"case_grant\".\"version\" >= 1),\n\tCONSTRAINT \"case_grant_range_from\" CHECK(date(\"case_grant\".\"range_from\") IS \"case_grant\".\"range_from\"),\n\tCONSTRAINT \"case_grant_range_to\" CHECK(date(\"case_grant\".\"range_to\") IS \"case_grant\".\"range_to\"),\n\tCONSTRAINT \"case_grant_activated_at\" CHECK(\"case_grant\".\"activated_at\" IS NULL OR \"case_grant\".\"activated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"case_grant_expires_at\" CHECK(\"case_grant\".\"expires_at\" IS NULL OR \"case_grant\".\"expires_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"case_grant_subject_notified_at\" CHECK(\"case_grant\".\"subject_notified_at\" IS NULL OR \"case_grant\".\"subject_notified_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"case_grant_not_self\" CHECK(\"case_grant\".\"requester_person_id\" <> \"case_grant\".\"subject_person_id\"),\n\tCONSTRAINT \"case_grant_range\" CHECK(\"case_grant\".\"range_to\" >= \"case_grant\".\"range_from\"),\n\tCONSTRAINT \"case_grant_closed_outcome\" CHECK(\"case_grant\".\"state\" <> 'closed' OR \"case_grant\".\"outcome_code\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "company_settings_version",
+      "table": "company_settings_version",
+      "sql": "CREATE TABLE `company_settings_version` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`seq` integer NOT NULL,\n\t`schema_version` integer NOT NULL,\n\t`values_json` text NOT NULL,\n\t`changed_json` text DEFAULT '[]' NOT NULL,\n\t`base_version_id` text,\n\t`state` text NOT NULL,\n\t`effective_from_on` text,\n\t`reason` text NOT NULL,\n\t`edited_by_person_id` text NOT NULL,\n\t`needs_hr_sponsor` integer DEFAULT false NOT NULL,\n\t`approval_id` text,\n\t`bootstrap` integer DEFAULT false NOT NULL,\n\t`approved_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`base_version_id`) REFERENCES `company_settings_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`edited_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`approval_id`) REFERENCES `approval`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"company_settings_version_values_json\" CHECK(json_valid(\"company_settings_version\".\"values_json\")),\n\tCONSTRAINT \"company_settings_version_changed_json\" CHECK(json_valid(\"company_settings_version\".\"changed_json\")),\n\tCONSTRAINT \"company_settings_version_state\" CHECK(\"company_settings_version\".\"state\" IN ('draft','pending_approval','approved','rejected','withdrawn')),\n\tCONSTRAINT \"company_settings_version_needs_hr_sponsor\" CHECK(\"company_settings_version\".\"needs_hr_sponsor\" IN (0,1)),\n\tCONSTRAINT \"company_settings_version_bootstrap\" CHECK(\"company_settings_version\".\"bootstrap\" IN (0,1)),\n\tCONSTRAINT \"company_settings_version_created_at\" CHECK(\"company_settings_version\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"company_settings_version_updated_at\" CHECK(\"company_settings_version\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"company_settings_version_version\" CHECK(\"company_settings_version\".\"version\" >= 1),\n\tCONSTRAINT \"company_settings_version_seq\" CHECK(\"company_settings_version\".\"seq\" >= 1),\n\tCONSTRAINT \"company_settings_version_schema_version\" CHECK(\"company_settings_version\".\"schema_version\" >= 1),\n\tCONSTRAINT \"company_settings_version_effective_from_on\" CHECK(\"company_settings_version\".\"effective_from_on\" IS NULL OR date(\"company_settings_version\".\"effective_from_on\") IS \"company_settings_version\".\"effective_from_on\"),\n\tCONSTRAINT \"company_settings_version_reason\" CHECK(length(\"company_settings_version\".\"reason\") BETWEEN 1 AND 300),\n\tCONSTRAINT \"company_settings_version_approved_at\" CHECK(\"company_settings_version\".\"approved_at\" IS NULL OR \"company_settings_version\".\"approved_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"company_settings_version_bootstrap_first\" CHECK(\"company_settings_version\".\"bootstrap\" = 0 OR \"company_settings_version\".\"seq\" = 1),\n\tCONSTRAINT \"company_settings_version_approved\" CHECK(\"company_settings_version\".\"state\" <> 'approved' OR \"company_settings_version\".\"approval_id\" IS NOT NULL OR \"company_settings_version\".\"bootstrap\" = 1),\n\tCONSTRAINT \"company_settings_version_effective\" CHECK(\"company_settings_version\".\"state\" <> 'approved' OR \"company_settings_version\".\"effective_from_on\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "cycle",
+      "table": "cycle",
+      "sql": "CREATE TABLE `cycle` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`programme_version_id` text NOT NULL,\n\t`company_settings_version_id` text NOT NULL,\n\t`family_key` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`period_key` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`reference_on` text NOT NULL,\n\t`state` text NOT NULL,\n\t`roster_frozen_at` text,\n\t`release_on` text,\n\t`release_opened_at` text,\n\t`transition` integer DEFAULT false NOT NULL,\n\t`needs_extension` integer DEFAULT false NOT NULL,\n\t`opened_at` text,\n\t`closed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`programme_version_id`) REFERENCES `programme_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`company_settings_version_id`) REFERENCES `company_settings_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"cycle_kind\" CHECK(\"cycle\".\"kind\" IN ('checkin','review','rating','weekly','talent','goals')),\n\tCONSTRAINT \"cycle_state\" CHECK(\"cycle\".\"state\" IN ('scheduled','open','closing','finalising','closed','cancelled')),\n\tCONSTRAINT \"cycle_transition\" CHECK(\"cycle\".\"transition\" IN (0,1)),\n\tCONSTRAINT \"cycle_needs_extension\" CHECK(\"cycle\".\"needs_extension\" IN (0,1)),\n\tCONSTRAINT \"cycle_created_at\" CHECK(\"cycle\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_updated_at\" CHECK(\"cycle\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_version\" CHECK(\"cycle\".\"version\" >= 1),\n\tCONSTRAINT \"cycle_period_from\" CHECK(date(\"cycle\".\"period_from\") IS \"cycle\".\"period_from\"),\n\tCONSTRAINT \"cycle_period_to\" CHECK(date(\"cycle\".\"period_to\") IS \"cycle\".\"period_to\"),\n\tCONSTRAINT \"cycle_reference_on\" CHECK(date(\"cycle\".\"reference_on\") IS \"cycle\".\"reference_on\"),\n\tCONSTRAINT \"cycle_roster_frozen_at\" CHECK(\"cycle\".\"roster_frozen_at\" IS NULL OR \"cycle\".\"roster_frozen_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_release_on\" CHECK(\"cycle\".\"release_on\" IS NULL OR date(\"cycle\".\"release_on\") IS \"cycle\".\"release_on\"),\n\tCONSTRAINT \"cycle_release_opened_at\" CHECK(\"cycle\".\"release_opened_at\" IS NULL OR \"cycle\".\"release_opened_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_opened_at\" CHECK(\"cycle\".\"opened_at\" IS NULL OR \"cycle\".\"opened_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_closed_at\" CHECK(\"cycle\".\"closed_at\" IS NULL OR \"cycle\".\"closed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_period_order\" CHECK(\"cycle\".\"period_to\" >= \"cycle\".\"period_from\"),\n\tCONSTRAINT \"cycle_release\" CHECK(\"cycle\".\"kind\" IN ('rating','review') OR \"cycle\".\"release_on\" IS NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "cycle_parameter",
+      "table": "cycle_parameter",
+      "sql": "CREATE TABLE `cycle_parameter` (\n\t`cycle_id` text NOT NULL,\n\t`key` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`value_milli` integer NOT NULL,\n\t`locked` integer DEFAULT false NOT NULL,\n\t`reason_code` text,\n\t`set_by_person_id` text NOT NULL,\n\t`set_at` text NOT NULL,\n\tPRIMARY KEY(`cycle_id`, `key`, `seq`),\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"cycle_parameter_key\" CHECK(\"cycle_parameter\".\"key\" IN ('winner_roas_cutoff','winner_min_spend','eligibility_min_spend')),\n\tCONSTRAINT \"cycle_parameter_locked\" CHECK(\"cycle_parameter\".\"locked\" IN (0,1)),\n\tCONSTRAINT \"cycle_parameter_seq\" CHECK(\"cycle_parameter\".\"seq\" >= 1),\n\tCONSTRAINT \"cycle_parameter_value_milli\" CHECK(\"cycle_parameter\".\"value_milli\" >= 0),\n\tCONSTRAINT \"cycle_parameter_reason\" CHECK(\"cycle_parameter\".\"seq\" = 1 OR \"cycle_parameter\".\"reason_code\" IS NOT NULL)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "cycle_participant",
+      "table": "cycle_participant",
+      "sql": "CREATE TABLE `cycle_participant` (\n\t`cycle_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`department_id` text,\n\t`pod_id` text,\n\t`primary_manager_id` text,\n\t`accountable_person_id` text,\n\t`department_head_id` text,\n\t`designation_key` text,\n\t`employment_type` text NOT NULL,\n\t`joined_on` text,\n\t`tenure_days` integer,\n\t`profile_key` text,\n\t`eligibility` text NOT NULL,\n\t`dept_head_step` text DEFAULT 'off' NOT NULL,\n\t`added_after_freeze` integer DEFAULT false NOT NULL,\n\t`frozen_at` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`cycle_id`, `subject_person_id`),\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`pod_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`primary_manager_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`accountable_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`department_head_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"cycle_participant_eligibility\" CHECK(\"cycle_participant\".\"eligibility\" IN ('eligible','conversation_only','ineligible_tenure','ineligible_type','on_notice','excluded')),\n\tCONSTRAINT \"cycle_participant_dept_head_step\" CHECK(\"cycle_participant\".\"dept_head_step\" IN ('off','required','not_required_is_reviewer','not_required_vacant','not_required_is_subject')),\n\tCONSTRAINT \"cycle_participant_added_after_freeze\" CHECK(\"cycle_participant\".\"added_after_freeze\" IN (0,1)),\n\tCONSTRAINT \"cycle_participant_created_at\" CHECK(\"cycle_participant\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_participant_updated_at\" CHECK(\"cycle_participant\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_participant_version\" CHECK(\"cycle_participant\".\"version\" >= 1),\n\tCONSTRAINT \"cycle_participant_joined_on\" CHECK(\"cycle_participant\".\"joined_on\" IS NULL OR date(\"cycle_participant\".\"joined_on\") IS \"cycle_participant\".\"joined_on\")\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "cycle_window",
+      "table": "cycle_window",
+      "sql": "CREATE TABLE `cycle_window` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`window_key` text NOT NULL,\n\t`open_at` text NOT NULL,\n\t`due_at` text NOT NULL,\n\t`grace_until` text,\n\t`close_at` text NOT NULL,\n\t`state` text NOT NULL,\n\t`extended_count` integer DEFAULT 0 NOT NULL,\n\t`last_reason_code` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"cycle_window_window_key\" CHECK(\"cycle_window\".\"window_key\" IN ('main','self_review','manager_review','one_on_one','actuals_import','work_ethics','rating','department_head','feedback_nomination','feedback','assessment','acknowledge','goal_setting','goal_review')),\n\tCONSTRAINT \"cycle_window_state\" CHECK(\"cycle_window\".\"state\" IN ('scheduled','open','closed')),\n\tCONSTRAINT \"cycle_window_created_at\" CHECK(\"cycle_window\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_window_updated_at\" CHECK(\"cycle_window\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_window_version\" CHECK(\"cycle_window\".\"version\" >= 1),\n\tCONSTRAINT \"cycle_window_grace_until\" CHECK(\"cycle_window\".\"grace_until\" IS NULL OR \"cycle_window\".\"grace_until\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"cycle_window_order\" CHECK(\"cycle_window\".\"open_at\" <= \"cycle_window\".\"due_at\" AND \"cycle_window\".\"due_at\" <= COALESCE(\"cycle_window\".\"grace_until\", \"cycle_window\".\"due_at\")\n        AND COALESCE(\"cycle_window\".\"grace_until\", \"cycle_window\".\"due_at\") <= \"cycle_window\".\"close_at\")\n)",
       "withoutRowid": false
     },
     {
@@ -23,9 +113,159 @@
       "withoutRowid": false
     },
     {
+      "name": "delegation",
+      "table": "delegation",
+      "sql": "CREATE TABLE `delegation` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`delegator_person_id` text NOT NULL,\n\t`delegate_person_id` text NOT NULL,\n\t`created_by_role` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text NOT NULL,\n\t`covers_from` text NOT NULL,\n\t`state` text NOT NULL,\n\t`end_reason_code` text,\n\t`ended_at` text,\n\t`end_warned_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`delegator_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`delegate_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"delegation_created_by_role\" CHECK(\"delegation\".\"created_by_role\" IN ('manager','hr_admin')),\n\tCONSTRAINT \"delegation_state\" CHECK(\"delegation\".\"state\" IN ('active','ended','expired','auto_ended')),\n\tCONSTRAINT \"delegation_created_at\" CHECK(\"delegation\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"delegation_updated_at\" CHECK(\"delegation\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"delegation_version\" CHECK(\"delegation\".\"version\" >= 1),\n\tCONSTRAINT \"delegation_valid_from\" CHECK(date(\"delegation\".\"valid_from\") IS \"delegation\".\"valid_from\"),\n\tCONSTRAINT \"delegation_valid_to\" CHECK(date(\"delegation\".\"valid_to\") IS \"delegation\".\"valid_to\"),\n\tCONSTRAINT \"delegation_covers_from\" CHECK(date(\"delegation\".\"covers_from\") IS \"delegation\".\"covers_from\"),\n\tCONSTRAINT \"delegation_ended_at\" CHECK(\"delegation\".\"ended_at\" IS NULL OR \"delegation\".\"ended_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"delegation_end_warned_at\" CHECK(\"delegation\".\"end_warned_at\" IS NULL OR \"delegation\".\"end_warned_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"delegation_delegate\" CHECK(\"delegation\".\"delegate_person_id\" NOT IN (\"delegation\".\"subject_person_id\", \"delegation\".\"delegator_person_id\")),\n\tCONSTRAINT \"delegation_length\" CHECK(julianday(\"delegation\".\"valid_to\") - julianday(\"delegation\".\"valid_from\") BETWEEN 1 AND 183)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "dq_issue",
+      "table": "dq_issue",
+      "sql": "CREATE TABLE `dq_issue` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`severity` text NOT NULL,\n\t`subject_key` text NOT NULL,\n\t`person_id` text,\n\t`org_unit_id` text,\n\t`details_json` text DEFAULT '{}' NOT NULL,\n\t`state` text NOT NULL,\n\t`first_seen_at` text NOT NULL,\n\t`last_seen_at` text NOT NULL,\n\t`resolved_at` text,\n\t`resolved_by_person_id` text,\n\t`import_batch_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`resolved_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`import_batch_id`) REFERENCES `import_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"dq_issue_kind\" CHECK(\"dq_issue\".\"kind\" IN ('manager_unresolved','manager_loop','worker_type_unknown','employment_status_unknown','l2_mismatch','department_missing','department_head_vacant','department_head_ambiguous','email_duplicate','identity_ambiguous','span_over_15','reviewer_invalid','pod_missing','profile_missing','load_held','move_unanswered','backdated_line')),\n\tCONSTRAINT \"dq_issue_severity\" CHECK(\"dq_issue\".\"severity\" IN ('blocking','warning')),\n\tCONSTRAINT \"dq_issue_details_json\" CHECK(json_valid(\"dq_issue\".\"details_json\")),\n\tCONSTRAINT \"dq_issue_state\" CHECK(\"dq_issue\".\"state\" IN ('open','resolved','accepted')),\n\tCONSTRAINT \"dq_issue_created_at\" CHECK(\"dq_issue\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"dq_issue_updated_at\" CHECK(\"dq_issue\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"dq_issue_version\" CHECK(\"dq_issue\".\"version\" >= 1),\n\tCONSTRAINT \"dq_issue_resolved_at\" CHECK(\"dq_issue\".\"resolved_at\" IS NULL OR \"dq_issue\".\"resolved_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "employment_period",
+      "table": "employment_period",
+      "sql": "CREATE TABLE `employment_period` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`joined_on` text NOT NULL,\n\t`exited_on` text,\n\t`hr_system_id` text,\n\t`import_batch_id` text,\n\t`team_change_id` text,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`import_batch_id`) REFERENCES `import_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`team_change_id`) REFERENCES `team_change`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"employment_period_joined_on\" CHECK(date(\"employment_period\".\"joined_on\") IS \"employment_period\".\"joined_on\"),\n\tCONSTRAINT \"employment_period_exited_on\" CHECK(\"employment_period\".\"exited_on\" IS NULL OR date(\"employment_period\".\"exited_on\") IS \"employment_period\".\"exited_on\"),\n\tCONSTRAINT \"employment_period_order\" CHECK(\"employment_period\".\"exited_on\" IS NULL OR \"employment_period\".\"exited_on\" >= \"employment_period\".\"joined_on\"),\n\tCONSTRAINT \"employment_period_provenance\" CHECK(\"employment_period\".\"import_batch_id\" IS NULL OR \"employment_period\".\"team_change_id\" IS NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "evidence",
+      "table": "evidence",
+      "sql": "CREATE TABLE `evidence` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`goal_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`url_ct` text,\n\t`upload_id` text,\n\t`label_ct` text,\n\t`added_by_person_id` text NOT NULL,\n\t`state` text NOT NULL,\n\t`removed_by_person_id` text,\n\t`removed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`goal_id`) REFERENCES `goal`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`upload_id`) REFERENCES `upload`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`added_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`removed_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"evidence_kind\" CHECK(\"evidence\".\"kind\" IN ('link','file')),\n\tCONSTRAINT \"evidence_url_ct\" CHECK(\"evidence\".\"url_ct\" IS NULL OR \"evidence\".\"url_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"evidence_label_ct\" CHECK(\"evidence\".\"label_ct\" IS NULL OR \"evidence\".\"label_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"evidence_state\" CHECK(\"evidence\".\"state\" IN ('active','removed')),\n\tCONSTRAINT \"evidence_created_at\" CHECK(\"evidence\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"evidence_updated_at\" CHECK(\"evidence\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"evidence_version\" CHECK(\"evidence\".\"version\" >= 1),\n\tCONSTRAINT \"evidence_removed_at\" CHECK(\"evidence\".\"removed_at\" IS NULL OR \"evidence\".\"removed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"evidence_link\" CHECK((\"evidence\".\"kind\" = 'link') = (\"evidence\".\"url_ct\" IS NOT NULL)),\n\tCONSTRAINT \"evidence_file\" CHECK((\"evidence\".\"kind\" = 'file') = (\"evidence\".\"upload_id\" IS NOT NULL)),\n\tCONSTRAINT \"evidence_removed\" CHECK(\"evidence\".\"state\" <> 'removed' OR \"evidence\".\"removed_at\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "export_batch",
+      "table": "export_batch",
+      "sql": "CREATE TABLE `export_batch` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`series` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`programme_id` text,\n\t`exporter_person_id` text NOT NULL,\n\t`purpose_code` text NOT NULL,\n\t`params_json` text NOT NULL,\n\t`row_count` integer NOT NULL,\n\t`csv_sha256` text NOT NULL,\n\t`state` text NOT NULL,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`exporter_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"export_batch_series\" CHECK(\"export_batch\".\"series\" IN ('weekly','company_rating')),\n\tCONSTRAINT \"export_batch_params_json\" CHECK(json_valid(\"export_batch\".\"params_json\")),\n\tCONSTRAINT \"export_batch_state\" CHECK(\"export_batch\".\"state\" IN ('building','published')),\n\tCONSTRAINT \"export_batch_seq\" CHECK(\"export_batch\".\"seq\" >= 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "export_row",
+      "table": "export_row",
+      "sql": "CREATE TABLE `export_row` (\n\t`export_batch_id` text NOT NULL,\n\t`row_no` integer NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`source_json` text NOT NULL,\n\t`values_json` text NOT NULL,\n\t`row_sha256` text NOT NULL,\n\t`amended_since_last` integer DEFAULT false NOT NULL,\n\tPRIMARY KEY(`export_batch_id`, `row_no`),\n\tFOREIGN KEY (`export_batch_id`) REFERENCES `export_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"export_row_source_json\" CHECK(json_valid(\"export_row\".\"source_json\")),\n\tCONSTRAINT \"export_row_values_json\" CHECK(json_valid(\"export_row\".\"values_json\")),\n\tCONSTRAINT \"export_row_amended_since_last\" CHECK(\"export_row\".\"amended_since_last\" IN (0,1)),\n\tCONSTRAINT \"export_row_row_no\" CHECK(\"export_row\".\"row_no\" >= 1)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "feature_flag",
+      "table": "feature_flag",
+      "sql": "CREATE TABLE `feature_flag` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`enabled` integer DEFAULT false NOT NULL,\n\t`scope_json` text DEFAULT '{}' NOT NULL,\n\t`decision_ref` text,\n\t`set_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"feature_flag_key\" CHECK(\"feature_flag\".\"key\" IN ('d34_counts_per_level','weekly_auto_finalise','print_history','export_work_ethics_column')),\n\tCONSTRAINT \"feature_flag_enabled\" CHECK(\"feature_flag\".\"enabled\" IN (0,1)),\n\tCONSTRAINT \"feature_flag_scope_json\" CHECK(json_valid(\"feature_flag\".\"scope_json\")),\n\tCONSTRAINT \"feature_flag_created_at\" CHECK(\"feature_flag\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"feature_flag_updated_at\" CHECK(\"feature_flag\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"feature_flag_version\" CHECK(\"feature_flag\".\"version\" >= 1)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "feedback_aggregate",
+      "table": "feedback_aggregate",
+      "sql": "CREATE TABLE `feedback_aggregate` (\n\t`request_id` text NOT NULL,\n\t`question_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`n` integer NOT NULL,\n\t`items_json` text NOT NULL,\n\t`created_on` text NOT NULL,\n\t`delete_after_on` text NOT NULL,\n\tPRIMARY KEY(`request_id`, `question_id`),\n\tFOREIGN KEY (`request_id`) REFERENCES `feedback_request`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"feedback_aggregate_items_json\" CHECK(json_valid(\"feedback_aggregate\".\"items_json\")),\n\tCONSTRAINT \"feedback_aggregate_n\" CHECK(\"feedback_aggregate\".\"n\" >= 0),\n\tCONSTRAINT \"feedback_aggregate_created_on\" CHECK(date(\"feedback_aggregate\".\"created_on\") IS \"feedback_aggregate\".\"created_on\"),\n\tCONSTRAINT \"feedback_aggregate_delete_after_on\" CHECK(date(\"feedback_aggregate\".\"delete_after_on\") IS \"feedback_aggregate\".\"delete_after_on\")\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "feedback_nomination",
+      "table": "feedback_nomination",
+      "sql": "CREATE TABLE `feedback_nomination` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`request_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`rater_person_id` text NOT NULL,\n\t`added_by` text NOT NULL,\n\t`state` text NOT NULL,\n\t`responded` integer DEFAULT false NOT NULL,\n\t`replaced_by_id` text,\n\t`decline_reason_ct` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`request_id`) REFERENCES `feedback_request`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`rater_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`replaced_by_id`) REFERENCES `feedback_nomination`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"feedback_nomination_added_by\" CHECK(\"feedback_nomination\".\"added_by\" IN ('self','reviewer')),\n\tCONSTRAINT \"feedback_nomination_state\" CHECK(\"feedback_nomination\".\"state\" IN ('proposed','approved','declined','replaced','removed')),\n\tCONSTRAINT \"feedback_nomination_responded\" CHECK(\"feedback_nomination\".\"responded\" IN (0,1)),\n\tCONSTRAINT \"feedback_nomination_decline_reason_ct\" CHECK(\"feedback_nomination\".\"decline_reason_ct\" IS NULL OR \"feedback_nomination\".\"decline_reason_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"feedback_nomination_created_at\" CHECK(\"feedback_nomination\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"feedback_nomination_updated_at\" CHECK(\"feedback_nomination\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"feedback_nomination_version\" CHECK(\"feedback_nomination\".\"version\" >= 1),\n\tCONSTRAINT \"feedback_nomination_not_self\" CHECK(\"feedback_nomination\".\"rater_person_id\" <> \"feedback_nomination\".\"subject_person_id\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "feedback_request",
+      "table": "feedback_request",
+      "sql": "CREATE TABLE `feedback_request` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`component_key` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`reviewer_person_id` text NOT NULL,\n\t`mode` text NOT NULL,\n\t`k` integer NOT NULL,\n\t`min_nominations` integer NOT NULL,\n\t`max_nominations` integer NOT NULL,\n\t`state` text NOT NULL,\n\t`n_submitted` integer,\n\t`closed_at` text,\n\t`delete_after_on` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`reviewer_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"feedback_request_mode\" CHECK(\"feedback_request\".\"mode\" IN ('anonymous','reviewer_visible')),\n\tCONSTRAINT \"feedback_request_state\" CHECK(\"feedback_request\".\"state\" IN ('nominating','awaiting_approval','open','closed_aggregated','closed_sealed','visible_until_release','sealed','deleted')),\n\tCONSTRAINT \"feedback_request_created_at\" CHECK(\"feedback_request\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"feedback_request_updated_at\" CHECK(\"feedback_request\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"feedback_request_version\" CHECK(\"feedback_request\".\"version\" >= 1),\n\tCONSTRAINT \"feedback_request_k\" CHECK(\"feedback_request\".\"k\" >= 3),\n\tCONSTRAINT \"feedback_request_min_nominations\" CHECK(\"feedback_request\".\"min_nominations\" >= 2),\n\tCONSTRAINT \"feedback_request_closed_at\" CHECK(\"feedback_request\".\"closed_at\" IS NULL OR \"feedback_request\".\"closed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"feedback_request_delete_after_on\" CHECK(\"feedback_request\".\"delete_after_on\" IS NULL OR date(\"feedback_request\".\"delete_after_on\") IS \"feedback_request\".\"delete_after_on\"),\n\tCONSTRAINT \"feedback_request_anonymous_k\" CHECK(\"feedback_request\".\"mode\" = 'reviewer_visible' OR \"feedback_request\".\"min_nominations\" >= \"feedback_request\".\"k\"),\n\tCONSTRAINT \"feedback_request_nominations\" CHECK(\"feedback_request\".\"max_nominations\" >= \"feedback_request\".\"min_nominations\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "feedback_response",
+      "table": "feedback_response",
+      "sql": "CREATE TABLE `feedback_response` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`request_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`handle` text,\n\t`rater_person_id` text,\n\t`answers_json` text NOT NULL,\n\tFOREIGN KEY (`request_id`) REFERENCES `feedback_request`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`rater_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"feedback_response_answers_json\" CHECK(json_valid(\"feedback_response\".\"answers_json\")),\n\tCONSTRAINT \"feedback_response_handle_or_rater\" CHECK(\"feedback_response\".\"handle\" IS NULL OR \"feedback_response\".\"rater_person_id\" IS NULL)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "goal",
+      "table": "goal",
+      "sql": "CREATE TABLE `goal` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`programme_version_id` text NOT NULL,\n\t`cycle_id` text,\n\t`subject_person_id` text NOT NULL,\n\t`accountable_person_id` text NOT NULL,\n\t`period_key` text NOT NULL,\n\t`ordinal` integer NOT NULL,\n\t`key_result_id` text,\n\t`state` text NOT NULL,\n\t`current_seq` integer DEFAULT 0 NOT NULL,\n\t`draft_ct` text,\n\t`draft_author_person_id` text,\n\t`delivery_point` integer,\n\t`judgement_ct` text,\n\t`judged_by_person_id` text,\n\t`judged_at` text,\n\t`drop_reason_code` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`programme_version_id`) REFERENCES `programme_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`accountable_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`key_result_id`) REFERENCES `key_result`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`draft_author_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`judged_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"goal_state\" CHECK(\"goal\".\"state\" IN ('draft','proposed','agreed','judged','dropped')),\n\tCONSTRAINT \"goal_draft_ct\" CHECK(\"goal\".\"draft_ct\" IS NULL OR \"goal\".\"draft_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"goal_judgement_ct\" CHECK(\"goal\".\"judgement_ct\" IS NULL OR \"goal\".\"judgement_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"goal_created_at\" CHECK(\"goal\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"goal_updated_at\" CHECK(\"goal\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"goal_version\" CHECK(\"goal\".\"version\" >= 1),\n\tCONSTRAINT \"goal_ordinal\" CHECK(\"goal\".\"ordinal\" >= 1),\n\tCONSTRAINT \"goal_current_seq\" CHECK(\"goal\".\"current_seq\" >= 0),\n\tCONSTRAINT \"goal_delivery_point\" CHECK(\"goal\".\"delivery_point\" IS NULL OR \"goal\".\"delivery_point\" BETWEEN 1 AND 9),\n\tCONSTRAINT \"goal_judged_at\" CHECK(\"goal\".\"judged_at\" IS NULL OR \"goal\".\"judged_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"goal_not_self\" CHECK(\"goal\".\"accountable_person_id\" <> \"goal\".\"subject_person_id\"),\n\tCONSTRAINT \"goal_agreed_seq\" CHECK(\"goal\".\"state\" IN ('draft','proposed') OR \"goal\".\"current_seq\" >= 1 OR \"goal\".\"state\" = 'dropped'),\n\tCONSTRAINT \"goal_judged\" CHECK(\"goal\".\"state\" <> 'judged' OR (\"goal\".\"delivery_point\" IS NOT NULL AND \"goal\".\"judged_by_person_id\" IS NOT NULL)),\n\tCONSTRAINT \"goal_judge_not_subject\" CHECK(\"goal\".\"judged_by_person_id\" IS NULL OR \"goal\".\"judged_by_person_id\" <> \"goal\".\"subject_person_id\"),\n\tCONSTRAINT \"goal_dropped_reason\" CHECK(\"goal\".\"state\" <> 'dropped' OR \"goal\".\"drop_reason_code\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "goal_version",
+      "table": "goal_version",
+      "sql": "CREATE TABLE `goal_version` (\n\t`goal_id` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`content_ct` text NOT NULL,\n\t`key_result_id` text,\n\t`agreed_by_person_id` text NOT NULL,\n\t`agreed_at` text NOT NULL,\n\t`change_reason_code` text,\n\tPRIMARY KEY(`goal_id`, `seq`),\n\tFOREIGN KEY (`goal_id`) REFERENCES `goal`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`key_result_id`) REFERENCES `key_result`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`agreed_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"goal_version_content_ct\" CHECK(\"goal_version\".\"content_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"goal_version_seq\" CHECK(\"goal_version\".\"seq\" >= 1),\n\tCONSTRAINT \"goal_version_change_reason\" CHECK(\"goal_version\".\"seq\" = 1 OR \"goal_version\".\"change_reason_code\" IS NOT NULL),\n\tCONSTRAINT \"goal_version_not_self\" CHECK(\"goal_version\".\"agreed_by_person_id\" <> \"goal_version\".\"subject_person_id\")\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "guardrail_result",
+      "table": "guardrail_result",
+      "sql": "CREATE TABLE `guardrail_result` (\n\t`outcome_id` text NOT NULL,\n\t`outcome_seq` integer NOT NULL,\n\t`rule` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`mode` text NOT NULL,\n\t`result` text NOT NULL,\n\t`route` text NOT NULL,\n\t`route_ref` text,\n\t`evidence_json` text NOT NULL,\n\t`evaluated_at` text NOT NULL,\n\tPRIMARY KEY(`outcome_id`, `outcome_seq`, `rule`),\n\tFOREIGN KEY (`outcome_id`) REFERENCES `outcome`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"guardrail_result_rule\" CHECK(\"guardrail_result\".\"rule\" IN ('BR-50','BR-51')),\n\tCONSTRAINT \"guardrail_result_mode\" CHECK(\"guardrail_result\".\"mode\" IN ('warn','block')),\n\tCONSTRAINT \"guardrail_result_result\" CHECK(\"guardrail_result\".\"result\" IN ('pass','warned','justified')),\n\tCONSTRAINT \"guardrail_result_route\" CHECK(\"guardrail_result\".\"route\" IN ('no_rule','concern_evidence','justification','reason')),\n\tCONSTRAINT \"guardrail_result_evidence_json\" CHECK(json_valid(\"guardrail_result\".\"evidence_json\")),\n\tCONSTRAINT \"guardrail_result_outcome_seq\" CHECK(\"guardrail_result\".\"outcome_seq\" >= 1),\n\tCONSTRAINT \"guardrail_result_block_not_warned\" CHECK(\"guardrail_result\".\"mode\" = 'warn' OR \"guardrail_result\".\"result\" <> 'warned')\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "handoff_grant",
+      "table": "handoff_grant",
+      "sql": "CREATE TABLE `handoff_grant` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`old_manager_person_id` text NOT NULL,\n\t`new_manager_person_id` text NOT NULL,\n\t`effective_on` text NOT NULL,\n\t`expires_on` text NOT NULL,\n\t`handoff_record_id` text,\n\t`state` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`old_manager_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`new_manager_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`handoff_record_id`) REFERENCES `record`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"handoff_grant_state\" CHECK(\"handoff_grant\".\"state\" IN ('active','submitted','expired','revoked')),\n\tCONSTRAINT \"handoff_grant_created_at\" CHECK(\"handoff_grant\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"handoff_grant_updated_at\" CHECK(\"handoff_grant\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"handoff_grant_version\" CHECK(\"handoff_grant\".\"version\" >= 1),\n\tCONSTRAINT \"handoff_grant_effective_on\" CHECK(date(\"handoff_grant\".\"effective_on\") IS \"handoff_grant\".\"effective_on\"),\n\tCONSTRAINT \"handoff_grant_expires_on\" CHECK(date(\"handoff_grant\".\"expires_on\") IS \"handoff_grant\".\"expires_on\"),\n\tCONSTRAINT \"handoff_grant_managers\" CHECK(\"handoff_grant\".\"old_manager_person_id\" <> \"handoff_grant\".\"new_manager_person_id\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "identity_link",
+      "table": "identity_link",
+      "sql": "CREATE TABLE `identity_link` (\n\t`person_id` text PRIMARY KEY NOT NULL,\n\t`google_sub` text,\n\t`bound_email` text,\n\t`state` text NOT NULL,\n\t`bound_at` text,\n\t`disabled_at` text,\n\t`disabled_reason_code` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"identity_link_state\" CHECK(\"identity_link\".\"state\" IN ('unbound','active','disabled','rebind_pending')),\n\tCONSTRAINT \"identity_link_created_at\" CHECK(\"identity_link\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"identity_link_updated_at\" CHECK(\"identity_link\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"identity_link_version\" CHECK(\"identity_link\".\"version\" >= 1),\n\tCONSTRAINT \"identity_link_bound_at\" CHECK(\"identity_link\".\"bound_at\" IS NULL OR \"identity_link\".\"bound_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"identity_link_disabled_at\" CHECK(\"identity_link\".\"disabled_at\" IS NULL OR \"identity_link\".\"disabled_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"identity_link_active_sub\" CHECK(\"identity_link\".\"state\" <> 'active' OR \"identity_link\".\"google_sub\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "import_batch",
+      "table": "import_batch",
+      "sql": "CREATE TABLE `import_batch` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`scope_key` text NOT NULL,\n\t`programme_id` text,\n\t`cycle_id` text,\n\t`week_on` text,\n\t`uploader_person_id` text NOT NULL,\n\t`file_sha256` text NOT NULL,\n\t`file_name_hash` text NOT NULL,\n\t`row_count` integer NOT NULL,\n\t`unit_count` integer NOT NULL,\n\t`chunks_expected` integer NOT NULL,\n\t`chunks_received` integer DEFAULT 0 NOT NULL,\n\t`error_units` integer DEFAULT 0 NOT NULL,\n\t`is_correction` integer DEFAULT false NOT NULL,\n\t`correction_reason_code` text,\n\t`state` text NOT NULL,\n\t`committed_at` text,\n\t`source_retain_until` text NOT NULL,\n\t`active_before` integer,\n\t`new_count` integer,\n\t`update_count` integer,\n\t`exit_count` integer,\n\t`missing_count` integer,\n\t`changed_bp` integer,\n\t`exits_bp` integer,\n\t`lines_bp` integer,\n\t`held_reason_code` text,\n\t`approval_id` text,\n\t`apply_cursor_json` text DEFAULT '{}' NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`uploader_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`approval_id`) REFERENCES `approval`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"import_batch_kind\" CHECK(\"import_batch\".\"kind\" IN ('kpi_actuals','people')),\n\tCONSTRAINT \"import_batch_is_correction\" CHECK(\"import_batch\".\"is_correction\" IN (0,1)),\n\tCONSTRAINT \"import_batch_state\" CHECK(\"import_batch\".\"state\" IN ('created','staging','staged','held','applying','committed','abandoned','expired')),\n\tCONSTRAINT \"import_batch_apply_cursor_json\" CHECK(json_valid(\"import_batch\".\"apply_cursor_json\")),\n\tCONSTRAINT \"import_batch_created_at\" CHECK(\"import_batch\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"import_batch_updated_at\" CHECK(\"import_batch\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"import_batch_version\" CHECK(\"import_batch\".\"version\" >= 1),\n\tCONSTRAINT \"import_batch_week_on\" CHECK(\"import_batch\".\"week_on\" IS NULL OR date(\"import_batch\".\"week_on\") IS \"import_batch\".\"week_on\"),\n\tCONSTRAINT \"import_batch_file_sha256\" CHECK(length(\"import_batch\".\"file_sha256\") = 64),\n\tCONSTRAINT \"import_batch_row_count\" CHECK(\"import_batch\".\"row_count\" BETWEEN 1 AND 20000),\n\tCONSTRAINT \"import_batch_unit_count\" CHECK(\"import_batch\".\"unit_count\" >= 1),\n\tCONSTRAINT \"import_batch_chunks_expected\" CHECK(\"import_batch\".\"chunks_expected\" BETWEEN 1 AND 100),\n\tCONSTRAINT \"import_batch_committed_at\" CHECK(\"import_batch\".\"committed_at\" IS NULL OR \"import_batch\".\"committed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"import_batch_source_retain_until\" CHECK(date(\"import_batch\".\"source_retain_until\") IS \"import_batch\".\"source_retain_until\"),\n\tCONSTRAINT \"import_batch_kpi_scope\" CHECK(\"import_batch\".\"kind\" <> 'kpi_actuals' OR (\"import_batch\".\"programme_id\" IS NOT NULL AND \"import_batch\".\"cycle_id\" IS NOT NULL AND \"import_batch\".\"week_on\" IS NOT NULL)),\n\tCONSTRAINT \"import_batch_correction_reason\" CHECK(\"import_batch\".\"is_correction\" = 0 OR \"import_batch\".\"correction_reason_code\" IS NOT NULL),\n\tCONSTRAINT \"import_batch_chunks\" CHECK(\"import_batch\".\"chunks_received\" <= \"import_batch\".\"chunks_expected\"),\n\tCONSTRAINT \"import_batch_people_states\" CHECK(\"import_batch\".\"kind\" = 'people' OR \"import_batch\".\"state\" NOT IN ('held','applying')),\n\tCONSTRAINT \"import_batch_people_active_before\" CHECK(\"import_batch\".\"kind\" <> 'people' OR \"import_batch\".\"state\" IN ('created','staging') OR \"import_batch\".\"active_before\" IS NOT NULL),\n\tCONSTRAINT \"import_batch_held_reason\" CHECK(\"import_batch\".\"state\" <> 'held' OR \"import_batch\".\"held_reason_code\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "import_row",
+      "table": "import_row",
+      "sql": "CREATE TABLE `import_row` (\n\t`import_batch_id` text NOT NULL,\n\t`unit_key` text NOT NULL,\n\t`subject_person_id` text,\n\t`week_on` text,\n\t`chunk_no` integer NOT NULL,\n\t`row_numbers_json` text NOT NULL,\n\t`raw_ct` text NOT NULL,\n\t`values_json` text,\n\t`errors_json` text DEFAULT '[]' NOT NULL,\n\t`state` text NOT NULL,\n\t`change_kind` text,\n\t`line_changed` integer DEFAULT false NOT NULL,\n\t`department_changed` integer DEFAULT false NOT NULL,\n\t`manager_edit_after` integer DEFAULT false NOT NULL,\n\tPRIMARY KEY(`import_batch_id`, `unit_key`),\n\tFOREIGN KEY (`import_batch_id`) REFERENCES `import_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"import_row_row_numbers_json\" CHECK(json_valid(\"import_row\".\"row_numbers_json\")),\n\tCONSTRAINT \"import_row_raw_ct\" CHECK(\"import_row\".\"raw_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"import_row_values_json\" CHECK(\"import_row\".\"values_json\" IS NULL OR json_valid(\"import_row\".\"values_json\")),\n\tCONSTRAINT \"import_row_errors_json\" CHECK(json_valid(\"import_row\".\"errors_json\")),\n\tCONSTRAINT \"import_row_state\" CHECK(\"import_row\".\"state\" IN ('staged','error','committed')),\n\tCONSTRAINT \"import_row_change_kind\" CHECK(\"import_row\".\"change_kind\" IS NULL OR \"import_row\".\"change_kind\" IN ('new','update','exit','unchanged')),\n\tCONSTRAINT \"import_row_line_changed\" CHECK(\"import_row\".\"line_changed\" IN (0,1)),\n\tCONSTRAINT \"import_row_department_changed\" CHECK(\"import_row\".\"department_changed\" IN (0,1)),\n\tCONSTRAINT \"import_row_manager_edit_after\" CHECK(\"import_row\".\"manager_edit_after\" IN (0,1)),\n\tCONSTRAINT \"import_row_week_on\" CHECK(\"import_row\".\"week_on\" IS NULL OR date(\"import_row\".\"week_on\") IS \"import_row\".\"week_on\"),\n\tCONSTRAINT \"import_row_chunk_no\" CHECK(\"import_row\".\"chunk_no\" >= 1)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "job_run",
+      "table": "job_run",
+      "sql": "CREATE TABLE `job_run` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`job` text NOT NULL,\n\t`slot` text NOT NULL,\n\t`state` text NOT NULL,\n\t`priority` integer DEFAULT 5 NOT NULL,\n\t`cursor_json` text DEFAULT '{}' NOT NULL,\n\t`attempts` integer DEFAULT 0 NOT NULL,\n\t`lease_until` text,\n\t`not_before` text NOT NULL,\n\t`started_at` text,\n\t`finished_at` text,\n\t`last_error_code` text,\n\t`metrics_json` text DEFAULT '{}' NOT NULL,\n\tCONSTRAINT \"job_run_state\" CHECK(\"job_run\".\"state\" IN ('pending','running','done','failed','held','cancelled')),\n\tCONSTRAINT \"job_run_cursor_json\" CHECK(json_valid(\"job_run\".\"cursor_json\")),\n\tCONSTRAINT \"job_run_metrics_json\" CHECK(json_valid(\"job_run\".\"metrics_json\")),\n\tCONSTRAINT \"job_run_priority\" CHECK(\"job_run\".\"priority\" BETWEEN 1 AND 9),\n\tCONSTRAINT \"job_run_started_at\" CHECK(\"job_run\".\"started_at\" IS NULL OR \"job_run\".\"started_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"job_run_finished_at\" CHECK(\"job_run\".\"finished_at\" IS NULL OR \"job_run\".\"finished_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "job_schedule",
+      "table": "job_schedule",
+      "sql": "CREATE TABLE `job_schedule` (\n\t`job` text PRIMARY KEY NOT NULL,\n\t`rule` text NOT NULL,\n\t`next_due_at` text NOT NULL,\n\t`enabled` integer DEFAULT true NOT NULL,\n\t`bulk` integer DEFAULT false NOT NULL,\n\t`last_slot` text,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tCONSTRAINT \"job_schedule_enabled\" CHECK(\"job_schedule\".\"enabled\" IN (0,1)),\n\tCONSTRAINT \"job_schedule_bulk\" CHECK(\"job_schedule\".\"bulk\" IN (0,1))\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "key_result",
+      "table": "key_result",
+      "sql": "CREATE TABLE `key_result` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`objective_id` text NOT NULL,\n\t`org_unit_id` text NOT NULL,\n\t`period_key` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`ordinal` integer NOT NULL,\n\t`title` text NOT NULL,\n\t`state` text NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`published_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`objective_id`) REFERENCES `objective`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"key_result_state\" CHECK(\"key_result\".\"state\" IN ('draft','published','retired')),\n\tCONSTRAINT \"key_result_created_at\" CHECK(\"key_result\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"key_result_updated_at\" CHECK(\"key_result\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"key_result_version\" CHECK(\"key_result\".\"version\" >= 1),\n\tCONSTRAINT \"key_result_period_from\" CHECK(date(\"key_result\".\"period_from\") IS \"key_result\".\"period_from\"),\n\tCONSTRAINT \"key_result_period_to\" CHECK(date(\"key_result\".\"period_to\") IS \"key_result\".\"period_to\"),\n\tCONSTRAINT \"key_result_ordinal\" CHECK(\"key_result\".\"ordinal\" >= 1),\n\tCONSTRAINT \"key_result_title\" CHECK(length(\"key_result\".\"title\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"key_result_published_at\" CHECK(\"key_result\".\"published_at\" IS NULL OR \"key_result\".\"published_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"key_result_period_order\" CHECK(\"key_result\".\"period_to\" > \"key_result\".\"period_from\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "kpi_link",
+      "table": "kpi_link",
+      "sql": "CREATE TABLE `kpi_link` (\n\t`subject_person_id` text NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`period_key` text NOT NULL,\n\t`metric_key` text NOT NULL,\n\t`key_result_id` text NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`subject_person_id`, `period_key`, `metric_key`),\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`key_result_id`) REFERENCES `key_result`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"kpi_link_created_at\" CHECK(\"kpi_link\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"kpi_link_updated_at\" CHECK(\"kpi_link\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"kpi_link_version\" CHECK(\"kpi_link\".\"version\" >= 1)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
       "name": "maintenance_mode",
       "table": "maintenance_mode",
       "sql": "CREATE TABLE `maintenance_mode` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`writes_frozen` integer DEFAULT false NOT NULL,\n\t`notice_from` text,\n\t`notice_to` text,\n\t`notice_code` text,\n\t`set_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"maintenance_mode_writes_frozen\" CHECK(\"maintenance_mode\".\"writes_frozen\" IN (0,1)),\n\tCONSTRAINT \"maintenance_mode_created_at\" CHECK(\"maintenance_mode\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"maintenance_mode_updated_at\" CHECK(\"maintenance_mode\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"maintenance_mode_version\" CHECK(\"maintenance_mode\".\"version\" >= 1),\n\tCONSTRAINT \"maintenance_mode_one_row\" CHECK(\"maintenance_mode\".\"id\" = 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "metric_actual",
+      "table": "metric_actual",
+      "sql": "CREATE TABLE `metric_actual` (\n\t`subject_person_id` text NOT NULL,\n\t`week_on` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`import_batch_id` text,\n\t`source` text NOT NULL,\n\t`entered_by_person_id` text NOT NULL,\n\t`values_json` text NOT NULL,\n\t`correction_reason_code` text,\n\t`created_at` text NOT NULL,\n\tPRIMARY KEY(`subject_person_id`, `week_on`, `seq`),\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`import_batch_id`) REFERENCES `import_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`entered_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"metric_actual_source\" CHECK(\"metric_actual\".\"source\" IN ('entry','upload')),\n\tCONSTRAINT \"metric_actual_values_json\" CHECK(json_valid(\"metric_actual\".\"values_json\")),\n\tCONSTRAINT \"metric_actual_week_on\" CHECK(date(\"metric_actual\".\"week_on\") IS \"metric_actual\".\"week_on\"),\n\tCONSTRAINT \"metric_actual_seq\" CHECK(\"metric_actual\".\"seq\" >= 1),\n\tCONSTRAINT \"metric_actual_correction_reason\" CHECK(\"metric_actual\".\"seq\" = 1 OR \"metric_actual\".\"correction_reason_code\" IS NOT NULL),\n\tCONSTRAINT \"metric_actual_upload_batch\" CHECK(\"metric_actual\".\"source\" <> 'upload' OR \"metric_actual\".\"import_batch_id\" IS NOT NULL)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "notification",
+      "table": "notification",
+      "sql": "CREATE TABLE `notification` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`natural_key` text NOT NULL,\n\t`template_key` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`recipient_person_id` text NOT NULL,\n\t`subject_person_id` text,\n\t`params_json` text NOT NULL,\n\t`status` text NOT NULL,\n\t`attempts` integer DEFAULT 0 NOT NULL,\n\t`next_attempt_at` text NOT NULL,\n\t`lease_until` text,\n\t`created_at` text NOT NULL,\n\t`sent_at` text,\n\t`last_error_code` text,\n\tFOREIGN KEY (`recipient_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"notification_kind\" CHECK(\"notification\".\"kind\" IN ('event','digest','oversight','security')),\n\tCONSTRAINT \"notification_params_json\" CHECK(json_valid(\"notification\".\"params_json\")),\n\tCONSTRAINT \"notification_status\" CHECK(\"notification\".\"status\" IN ('pending','sent','dead','suppressed','captured'))\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "objective",
+      "table": "objective",
+      "sql": "CREATE TABLE `objective` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`period_key` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`company_settings_version_id` text NOT NULL,\n\t`ordinal` integer NOT NULL,\n\t`title` text NOT NULL,\n\t`description` text,\n\t`state` text NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`published_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`company_settings_version_id`) REFERENCES `company_settings_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"objective_state\" CHECK(\"objective\".\"state\" IN ('draft','published','retired')),\n\tCONSTRAINT \"objective_created_at\" CHECK(\"objective\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"objective_updated_at\" CHECK(\"objective\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"objective_version\" CHECK(\"objective\".\"version\" >= 1),\n\tCONSTRAINT \"objective_period_from\" CHECK(date(\"objective\".\"period_from\") IS \"objective\".\"period_from\"),\n\tCONSTRAINT \"objective_period_to\" CHECK(date(\"objective\".\"period_to\") IS \"objective\".\"period_to\"),\n\tCONSTRAINT \"objective_ordinal\" CHECK(\"objective\".\"ordinal\" >= 1),\n\tCONSTRAINT \"objective_title\" CHECK(length(\"objective\".\"title\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"objective_description\" CHECK(\"objective\".\"description\" IS NULL OR length(\"objective\".\"description\") <= 600),\n\tCONSTRAINT \"objective_published_at\" CHECK(\"objective\".\"published_at\" IS NULL OR \"objective\".\"published_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"objective_period_order\" CHECK(\"objective\".\"period_to\" > \"objective\".\"period_from\")\n)",
       "withoutRowid": false
     },
     {
@@ -41,6 +281,24 @@
       "withoutRowid": false
     },
     {
+      "name": "org_unit_head",
+      "table": "org_unit_head",
+      "sql": "CREATE TABLE `org_unit_head` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`org_unit_id` text NOT NULL,\n\t`head_person_id` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`source` text NOT NULL,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`head_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"org_unit_head_source\" CHECK(\"org_unit_head\".\"source\" IN ('load','hr')),\n\tCONSTRAINT \"org_unit_head_valid_from\" CHECK(date(\"org_unit_head\".\"valid_from\") IS \"org_unit_head\".\"valid_from\"),\n\tCONSTRAINT \"org_unit_head_valid_to\" CHECK(\"org_unit_head\".\"valid_to\" IS NULL OR date(\"org_unit_head\".\"valid_to\") IS \"org_unit_head\".\"valid_to\"),\n\tCONSTRAINT \"org_unit_head_order\" CHECK(\"org_unit_head\".\"valid_to\" IS NULL OR \"org_unit_head\".\"valid_to\" > \"org_unit_head\".\"valid_from\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "outcome",
+      "table": "outcome",
+      "sql": "CREATE TABLE `outcome` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`assignment_id` text,\n\t`subject_person_id` text NOT NULL,\n\t`reviewer_person_id` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`moment` text NOT NULL,\n\t`state` text NOT NULL,\n\t`current_seq` integer DEFAULT 0 NOT NULL,\n\t`draft_values_json` text,\n\t`draft_narrative_ct` text,\n\t`dept_head_state` text DEFAULT 'off' NOT NULL,\n\t`dept_head_person_id` text,\n\t`dept_head_return_code` text,\n\t`release_on` text,\n\t`released_at` text,\n\t`released_by_person_id` text,\n\t`finalised_at` text,\n\t`auto_finalised` integer DEFAULT false NOT NULL,\n\t`ack_state` text DEFAULT 'none' NOT NULL,\n\t`ack_due_on` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`assignment_id`) REFERENCES `assignment`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`reviewer_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`dept_head_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`released_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"outcome_kind\" CHECK(\"outcome\".\"kind\" IN ('company_rating','quarter_rating','weekly_score')),\n\tCONSTRAINT \"outcome_moment\" CHECK(\"outcome\".\"moment\" IN ('mid_year','annual','quarter','week')),\n\tCONSTRAINT \"outcome_state\" CHECK(\"outcome\".\"state\" IN ('draft','submitted','returned','approved','released','finalised')),\n\tCONSTRAINT \"outcome_draft_values_json\" CHECK(\"outcome\".\"draft_values_json\" IS NULL OR json_valid(\"outcome\".\"draft_values_json\")),\n\tCONSTRAINT \"outcome_draft_narrative_ct\" CHECK(\"outcome\".\"draft_narrative_ct\" IS NULL OR \"outcome\".\"draft_narrative_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"outcome_dept_head_state\" CHECK(\"outcome\".\"dept_head_state\" IN ('off','pending','approved','returned','not_required')),\n\tCONSTRAINT \"outcome_auto_finalised\" CHECK(\"outcome\".\"auto_finalised\" IN (0,1)),\n\tCONSTRAINT \"outcome_ack_state\" CHECK(\"outcome\".\"ack_state\" IN ('none','awaiting','acknowledged')),\n\tCONSTRAINT \"outcome_created_at\" CHECK(\"outcome\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"outcome_updated_at\" CHECK(\"outcome\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"outcome_version\" CHECK(\"outcome\".\"version\" >= 1),\n\tCONSTRAINT \"outcome_release_on\" CHECK(\"outcome\".\"release_on\" IS NULL OR date(\"outcome\".\"release_on\") IS \"outcome\".\"release_on\"),\n\tCONSTRAINT \"outcome_released_at\" CHECK(\"outcome\".\"released_at\" IS NULL OR \"outcome\".\"released_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"outcome_finalised_at\" CHECK(\"outcome\".\"finalised_at\" IS NULL OR \"outcome\".\"finalised_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"outcome_ack_due_on\" CHECK(\"outcome\".\"ack_due_on\" IS NULL OR date(\"outcome\".\"ack_due_on\") IS \"outcome\".\"ack_due_on\"),\n\tCONSTRAINT \"outcome_finalised_weekly\" CHECK(\"outcome\".\"kind\" = 'weekly_score' OR \"outcome\".\"state\" <> 'finalised'),\n\tCONSTRAINT \"outcome_weekly_states\" CHECK(\"outcome\".\"kind\" <> 'weekly_score' OR \"outcome\".\"state\" IN ('draft','finalised')),\n\tCONSTRAINT \"outcome_released\" CHECK(\"outcome\".\"state\" <> 'released' OR \"outcome\".\"released_at\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "outcome_version",
+      "table": "outcome_version",
+      "sql": "CREATE TABLE `outcome_version` (\n\t`outcome_id` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`rating` integer,\n\t`suggestion` integer,\n\t`suggestion_num` integer,\n\t`suggestion_den` integer,\n\t`suggestion_weeks` integer,\n\t`suggestion_basis` text,\n\t`score_num` integer,\n\t`score_den` integer,\n\t`score_real` real,\n\t`work_ethics` integer,\n\t`work_ethics_changed` integer,\n\t`work_ethics_check` text,\n\t`transition` integer DEFAULT false NOT NULL,\n\t`rating_definition_version_id` text,\n\t`narrative_ct` text,\n\t`guardrail_state` text,\n\t`submitted_by_person_id` text NOT NULL,\n\t`submitted_at` text NOT NULL,\n\t`amend_reason_code` text,\n\tPRIMARY KEY(`outcome_id`, `seq`),\n\tFOREIGN KEY (`outcome_id`) REFERENCES `outcome`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`rating_definition_version_id`) REFERENCES `rating_definition_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`submitted_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"outcome_version_suggestion_basis\" CHECK(\"outcome_version\".\"suggestion_basis\" IS NULL OR \"outcome_version\".\"suggestion_basis\" IN ('weekly_scores','insufficient_weeks','none')),\n\tCONSTRAINT \"outcome_version_work_ethics_changed\" CHECK(\"outcome_version\".\"work_ethics_changed\" IS NULL OR \"outcome_version\".\"work_ethics_changed\" IN (0,1)),\n\tCONSTRAINT \"outcome_version_work_ethics_check\" CHECK(\"outcome_version\".\"work_ethics_check\" IS NULL OR \"outcome_version\".\"work_ethics_check\" IN ('meets','concern')),\n\tCONSTRAINT \"outcome_version_transition\" CHECK(\"outcome_version\".\"transition\" IN (0,1)),\n\tCONSTRAINT \"outcome_version_narrative_ct\" CHECK(\"outcome_version\".\"narrative_ct\" IS NULL OR \"outcome_version\".\"narrative_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"outcome_version_guardrail_state\" CHECK(\"outcome_version\".\"guardrail_state\" IS NULL OR \"outcome_version\".\"guardrail_state\" IN ('pass','warned','justified')),\n\tCONSTRAINT \"outcome_version_seq\" CHECK(\"outcome_version\".\"seq\" >= 1),\n\tCONSTRAINT \"outcome_version_rating\" CHECK(\"outcome_version\".\"rating\" IS NULL OR \"outcome_version\".\"rating\" BETWEEN 1 AND 5),\n\tCONSTRAINT \"outcome_version_suggestion\" CHECK(\"outcome_version\".\"suggestion\" IS NULL OR \"outcome_version\".\"suggestion\" BETWEEN 1 AND 5),\n\tCONSTRAINT \"outcome_version_suggestion_den\" CHECK(\"outcome_version\".\"suggestion_den\" IS NULL OR \"outcome_version\".\"suggestion_den\" > 0),\n\tCONSTRAINT \"outcome_version_score_den\" CHECK(\"outcome_version\".\"score_den\" IS NULL OR \"outcome_version\".\"score_den\" > 0),\n\tCONSTRAINT \"outcome_version_work_ethics\" CHECK(\"outcome_version\".\"work_ethics\" IS NULL OR \"outcome_version\".\"work_ethics\" BETWEEN 1 AND 5),\n\tCONSTRAINT \"outcome_version_amend_reason\" CHECK(\"outcome_version\".\"seq\" = 1 OR \"outcome_version\".\"amend_reason_code\" IS NOT NULL),\n\tCONSTRAINT \"outcome_version_suggestion_pair\" CHECK((\"outcome_version\".\"suggestion_num\" IS NULL) = (\"outcome_version\".\"suggestion_den\" IS NULL)),\n\tCONSTRAINT \"outcome_version_score_pair\" CHECK((\"outcome_version\".\"score_num\" IS NULL) = (\"outcome_version\".\"score_den\" IS NULL))\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
       "name": "pause_window",
       "table": "pause_window",
       "sql": "CREATE TABLE `pause_window` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`from_at` text NOT NULL,\n\t`to_at` text,\n\t`resolved_at` text,\n\t`resolved_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`resolved_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pause_window_kind\" CHECK(\"pause_window\".\"kind\" IN ('quota','maintenance','incident')),\n\tCONSTRAINT \"pause_window_created_at\" CHECK(\"pause_window\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pause_window_updated_at\" CHECK(\"pause_window\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pause_window_version\" CHECK(\"pause_window\".\"version\" >= 1),\n\tCONSTRAINT \"pause_window_order\" CHECK(\"pause_window\".\"to_at\" IS NULL OR \"pause_window\".\"to_at\" > \"pause_window\".\"from_at\")\n)",
@@ -53,22 +311,457 @@
       "withoutRowid": false
     },
     {
+      "name": "person_attribute_history",
+      "table": "person_attribute_history",
+      "sql": "CREATE TABLE `person_attribute_history` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`attribute` text NOT NULL,\n\t`value` text,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`import_batch_id` text,\n\t`team_change_id` text,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`import_batch_id`) REFERENCES `import_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`team_change_id`) REFERENCES `team_change`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"person_attribute_history_attribute\" CHECK(\"person_attribute_history\".\"attribute\" IN ('designation_key','department_id','employment_type','status','location')),\n\tCONSTRAINT \"person_attribute_history_valid_from\" CHECK(date(\"person_attribute_history\".\"valid_from\") IS \"person_attribute_history\".\"valid_from\"),\n\tCONSTRAINT \"person_attribute_history_valid_to\" CHECK(\"person_attribute_history\".\"valid_to\" IS NULL OR date(\"person_attribute_history\".\"valid_to\") IS \"person_attribute_history\".\"valid_to\"),\n\tCONSTRAINT \"person_attribute_history_order\" CHECK(\"person_attribute_history\".\"valid_to\" IS NULL OR \"person_attribute_history\".\"valid_to\" > \"person_attribute_history\".\"valid_from\"),\n\tCONSTRAINT \"person_attribute_history_provenance\" CHECK(\"person_attribute_history\".\"import_batch_id\" IS NULL OR \"person_attribute_history\".\"team_change_id\" IS NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "person_org_unit",
+      "table": "person_org_unit",
+      "sql": "CREATE TABLE `person_org_unit` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`org_unit_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`source` text NOT NULL,\n\t`import_batch_id` text,\n\t`team_change_id` text,\n\t`set_by_person_id` text,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`import_batch_id`) REFERENCES `import_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`team_change_id`) REFERENCES `team_change`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"person_org_unit_kind\" CHECK(\"person_org_unit\".\"kind\" IN ('department','pod')),\n\tCONSTRAINT \"person_org_unit_source\" CHECK(\"person_org_unit\".\"source\" IN ('load','manager','hr','app')),\n\tCONSTRAINT \"person_org_unit_valid_from\" CHECK(date(\"person_org_unit\".\"valid_from\") IS \"person_org_unit\".\"valid_from\"),\n\tCONSTRAINT \"person_org_unit_valid_to\" CHECK(\"person_org_unit\".\"valid_to\" IS NULL OR date(\"person_org_unit\".\"valid_to\") IS \"person_org_unit\".\"valid_to\"),\n\tCONSTRAINT \"person_org_unit_order\" CHECK(\"person_org_unit\".\"valid_to\" IS NULL OR \"person_org_unit\".\"valid_to\" > \"person_org_unit\".\"valid_from\"),\n\tCONSTRAINT \"person_org_unit_pod_is_app\" CHECK(\"person_org_unit\".\"kind\" <> 'pod' OR \"person_org_unit\".\"source\" = 'app'),\n\tCONSTRAINT \"person_org_unit_department_not_app\" CHECK(\"person_org_unit\".\"kind\" <> 'department' OR \"person_org_unit\".\"source\" <> 'app'),\n\tCONSTRAINT \"person_org_unit_provenance\" CHECK(\"person_org_unit\".\"import_batch_id\" IS NULL OR \"person_org_unit\".\"team_change_id\" IS NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "person_pref",
+      "table": "person_pref",
+      "sql": "CREATE TABLE `person_pref` (\n\t`person_id` text PRIMARY KEY NOT NULL,\n\t`first_run_seen_at` text,\n\t`guide_seen_json` text DEFAULT '{}' NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"person_pref_guide_seen_json\" CHECK(json_valid(\"person_pref\".\"guide_seen_json\")),\n\tCONSTRAINT \"person_pref_created_at\" CHECK(\"person_pref\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_pref_updated_at\" CHECK(\"person_pref\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_pref_version\" CHECK(\"person_pref\".\"version\" >= 1),\n\tCONSTRAINT \"person_pref_first_run_seen_at\" CHECK(\"person_pref\".\"first_run_seen_at\" IS NULL OR \"person_pref\".\"first_run_seen_at\" LIKE '____-__-__T__:__:__.___Z')\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "person_ref",
+      "table": "person_ref",
+      "sql": "CREATE TABLE `person_ref` (\n\t`ref` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`anonymised_at` text,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"person_ref_anonymised_at\" CHECK(\"person_ref\".\"anonymised_at\" IS NULL OR \"person_ref\".\"anonymised_at\" LIKE '____-__-__T__:__:__.___Z')\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "population_override",
+      "table": "population_override",
+      "sql": "CREATE TABLE `population_override` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`mode` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`reason_code` text NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`approval_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`approval_id`) REFERENCES `approval`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"population_override_mode\" CHECK(\"population_override\".\"mode\" IN ('include','exclude')),\n\tCONSTRAINT \"population_override_created_at\" CHECK(\"population_override\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"population_override_updated_at\" CHECK(\"population_override\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"population_override_version\" CHECK(\"population_override\".\"version\" >= 1),\n\tCONSTRAINT \"population_override_valid_from\" CHECK(date(\"population_override\".\"valid_from\") IS \"population_override\".\"valid_from\"),\n\tCONSTRAINT \"population_override_valid_to\" CHECK(\"population_override\".\"valid_to\" IS NULL OR date(\"population_override\".\"valid_to\") IS \"population_override\".\"valid_to\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "programme",
+      "table": "programme",
+      "sql": "CREATE TABLE `programme` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`key` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`state` text NOT NULL,\n\t`current_version_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`current_version_id`) REFERENCES `programme_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"programme_kind\" CHECK(\"programme\".\"kind\" IN ('team','talent')),\n\tCONSTRAINT \"programme_state\" CHECK(\"programme\".\"state\" IN ('draft','pilot','live','retired')),\n\tCONSTRAINT \"programme_created_at\" CHECK(\"programme\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"programme_updated_at\" CHECK(\"programme\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"programme_version\" CHECK(\"programme\".\"version\" >= 1),\n\tCONSTRAINT \"programme_key\" CHECK(length(\"programme\".\"key\") BETWEEN 3 AND 60)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "programme_setting",
+      "table": "programme_setting",
+      "sql": "CREATE TABLE `programme_setting` (\n\t`programme_id` text NOT NULL,\n\t`key` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`value_json` text NOT NULL,\n\t`reason_code` text NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\tPRIMARY KEY(`programme_id`, `key`, `seq`),\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"programme_setting_key\" CHECK(\"programme_setting\".\"key\" IN ('live_components','department_head_review','reminder_offsets','ack_due_days')),\n\tCONSTRAINT \"programme_setting_value_json\" CHECK(json_valid(\"programme_setting\".\"value_json\")),\n\tCONSTRAINT \"programme_setting_seq\" CHECK(\"programme_setting\".\"seq\" >= 1)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "programme_version",
+      "table": "programme_version",
+      "sql": "CREATE TABLE `programme_version` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`parent_version_id` text,\n\t`schema_version` integer NOT NULL,\n\t`definition_json` text NOT NULL,\n\t`sha256` text NOT NULL,\n\t`source_commit` text NOT NULL,\n\t`authored_by_email` text NOT NULL,\n\t`validation_json` text NOT NULL,\n\t`widens_visibility` integer DEFAULT false NOT NULL,\n\t`changes_population` integer DEFAULT false NOT NULL,\n\t`approval_id` text,\n\t`state` text NOT NULL,\n\t`effective_from_on` text,\n\t`published_by_person_id` text,\n\t`published_at` text,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`parent_version_id`) REFERENCES `programme_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`approval_id`) REFERENCES `approval`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`published_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"programme_version_kind\" CHECK(\"programme_version\".\"kind\" IN ('full','hotfix')),\n\tCONSTRAINT \"programme_version_definition_json\" CHECK(json_valid(\"programme_version\".\"definition_json\")),\n\tCONSTRAINT \"programme_version_validation_json\" CHECK(json_valid(\"programme_version\".\"validation_json\")),\n\tCONSTRAINT \"programme_version_widens_visibility\" CHECK(\"programme_version\".\"widens_visibility\" IN (0,1)),\n\tCONSTRAINT \"programme_version_changes_population\" CHECK(\"programme_version\".\"changes_population\" IN (0,1)),\n\tCONSTRAINT \"programme_version_state\" CHECK(\"programme_version\".\"state\" IN ('draft','pending_approval','published','superseded','rejected')),\n\tCONSTRAINT \"programme_version_seq\" CHECK(\"programme_version\".\"seq\" >= 1),\n\tCONSTRAINT \"programme_version_schema_version\" CHECK(\"programme_version\".\"schema_version\" >= 1),\n\tCONSTRAINT \"programme_version_sha256\" CHECK(length(\"programme_version\".\"sha256\") = 64),\n\tCONSTRAINT \"programme_version_effective_from_on\" CHECK(\"programme_version\".\"effective_from_on\" IS NULL OR date(\"programme_version\".\"effective_from_on\") IS \"programme_version\".\"effective_from_on\"),\n\tCONSTRAINT \"programme_version_published_at\" CHECK(\"programme_version\".\"published_at\" IS NULL OR \"programme_version\".\"published_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"programme_version_hotfix_parent\" CHECK(\"programme_version\".\"kind\" = 'full' OR \"programme_version\".\"parent_version_id\" IS NOT NULL),\n\tCONSTRAINT \"programme_version_published\" CHECK(\"programme_version\".\"state\" <> 'published' OR (\"programme_version\".\"published_by_person_id\" IS NOT NULL AND \"programme_version\".\"published_at\" IS NOT NULL)),\n\tCONSTRAINT \"programme_version_approval\" CHECK(NOT (\"programme_version\".\"widens_visibility\" = 1 OR \"programme_version\".\"changes_population\" = 1) OR \"programme_version\".\"state\" NOT IN ('published','superseded')\n        OR \"programme_version\".\"approval_id\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
       "name": "quota_status",
       "table": "quota_status",
       "sql": "CREATE TABLE `quota_status` (\n\t`day_utc` text PRIMARY KEY NOT NULL,\n\t`requests` integer DEFAULT 0 NOT NULL,\n\t`rows_read` integer DEFAULT 0 NOT NULL,\n\t`rows_written` integer DEFAULT 0 NOT NULL,\n\t`db_bytes` integer DEFAULT 0 NOT NULL,\n\t`bulk_paused` integer DEFAULT false NOT NULL,\n\t`exhausted_at` text,\n\t`measured_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tCONSTRAINT \"quota_status_bulk_paused\" CHECK(\"quota_status\".\"bulk_paused\" IN (0,1)),\n\tCONSTRAINT \"quota_status_day_utc\" CHECK(date(\"quota_status\".\"day_utc\") IS \"quota_status\".\"day_utc\")\n) WITHOUT ROWID",
       "withoutRowid": true
+    },
+    {
+      "name": "rating_definition",
+      "table": "rating_definition",
+      "sql": "CREATE TABLE `rating_definition` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`key` text NOT NULL,\n\t`current_version_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`current_version_id`) REFERENCES `rating_definition_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"rating_definition_created_at\" CHECK(\"rating_definition\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"rating_definition_updated_at\" CHECK(\"rating_definition\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"rating_definition_version\" CHECK(\"rating_definition\".\"version\" >= 1),\n\tCONSTRAINT \"rating_definition_key\" CHECK(\"rating_definition\".\"key\" = 'company_rating')\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "rating_definition_version",
+      "table": "rating_definition_version",
+      "sql": "CREATE TABLE `rating_definition_version` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`rating_definition_id` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`schema_version` integer NOT NULL,\n\t`definition_json` text NOT NULL,\n\t`sha256` text NOT NULL,\n\t`source_commit` text NOT NULL,\n\t`authored_by_email` text NOT NULL,\n\t`state` text NOT NULL,\n\t`effective_from_on` text,\n\t`published_by_person_id` text,\n\t`published_at` text,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`rating_definition_id`) REFERENCES `rating_definition`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`published_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"rating_definition_version_definition_json\" CHECK(json_valid(\"rating_definition_version\".\"definition_json\")),\n\tCONSTRAINT \"rating_definition_version_state\" CHECK(\"rating_definition_version\".\"state\" IN ('draft','published','superseded','rejected')),\n\tCONSTRAINT \"rating_definition_version_seq\" CHECK(\"rating_definition_version\".\"seq\" >= 1),\n\tCONSTRAINT \"rating_definition_version_sha256\" CHECK(length(\"rating_definition_version\".\"sha256\") = 64),\n\tCONSTRAINT \"rating_definition_version_effective_from_on\" CHECK(\"rating_definition_version\".\"effective_from_on\" IS NULL OR date(\"rating_definition_version\".\"effective_from_on\") IS \"rating_definition_version\".\"effective_from_on\"),\n\tCONSTRAINT \"rating_definition_version_published_at\" CHECK(\"rating_definition_version\".\"published_at\" IS NULL OR \"rating_definition_version\".\"published_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "record",
+      "table": "record",
+      "sql": "CREATE TABLE `record` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`programme_version_id` text NOT NULL,\n\t`cycle_id` text,\n\t`assignment_id` text,\n\t`component_key` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`author_person_id` text NOT NULL,\n\t`accountable_person_id` text NOT NULL,\n\t`delegation_id` text,\n\t`record_on` text NOT NULL,\n\t`state` text NOT NULL,\n\t`current_seq` integer DEFAULT 0 NOT NULL,\n\t`draft_ct` text,\n\t`draft_saved_at` text,\n\t`concern_flag` integer,\n\t`ack_state` text DEFAULT 'none' NOT NULL,\n\t`ack_due_on` text,\n\t`outcome_id` text,\n\t`written_after_change` integer DEFAULT false NOT NULL,\n\t`first_submitted_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`programme_version_id`) REFERENCES `programme_version`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`assignment_id`) REFERENCES `assignment`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`author_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`accountable_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`delegation_id`) REFERENCES `delegation`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`outcome_id`) REFERENCES `outcome`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"record_kind\" CHECK(\"record\".\"kind\" IN ('checkin','self_review','manager_review','one_on_one','handoff_note','potential_assessment')),\n\tCONSTRAINT \"record_state\" CHECK(\"record\".\"state\" IN ('draft','submitted','discarded')),\n\tCONSTRAINT \"record_draft_ct\" CHECK(\"record\".\"draft_ct\" IS NULL OR \"record\".\"draft_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"record_concern_flag\" CHECK(\"record\".\"concern_flag\" IS NULL OR \"record\".\"concern_flag\" IN (0,1)),\n\tCONSTRAINT \"record_ack_state\" CHECK(\"record\".\"ack_state\" IN ('none','awaiting','acknowledged')),\n\tCONSTRAINT \"record_written_after_change\" CHECK(\"record\".\"written_after_change\" IN (0,1)),\n\tCONSTRAINT \"record_created_at\" CHECK(\"record\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"record_updated_at\" CHECK(\"record\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"record_version\" CHECK(\"record\".\"version\" >= 1),\n\tCONSTRAINT \"record_record_on\" CHECK(date(\"record\".\"record_on\") IS \"record\".\"record_on\"),\n\tCONSTRAINT \"record_current_seq\" CHECK(\"record\".\"current_seq\" >= 0),\n\tCONSTRAINT \"record_draft_saved_at\" CHECK(\"record\".\"draft_saved_at\" IS NULL OR \"record\".\"draft_saved_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"record_ack_due_on\" CHECK(\"record\".\"ack_due_on\" IS NULL OR date(\"record\".\"ack_due_on\") IS \"record\".\"ack_due_on\"),\n\tCONSTRAINT \"record_first_submitted_at\" CHECK(\"record\".\"first_submitted_at\" IS NULL OR \"record\".\"first_submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"record_submitted_seq\" CHECK(\"record\".\"state\" <> 'submitted' OR \"record\".\"current_seq\" >= 1),\n\tCONSTRAINT \"record_author\" CHECK(\"record\".\"kind\" = 'self_review' OR \"record\".\"author_person_id\" <> \"record\".\"subject_person_id\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "record_version",
+      "table": "record_version",
+      "sql": "CREATE TABLE `record_version` (\n\t`record_id` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`record_on` text NOT NULL,\n\t`content_ct` text NOT NULL,\n\t`concern_flag` integer,\n\t`action_items_open` integer DEFAULT 0 NOT NULL,\n\t`submitted_by_person_id` text NOT NULL,\n\t`on_behalf_of_person_id` text,\n\t`delegation_id` text,\n\t`submitted_at` text NOT NULL,\n\t`amend_reason_code` text,\n\tPRIMARY KEY(`record_id`, `seq`),\n\tFOREIGN KEY (`record_id`) REFERENCES `record`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`submitted_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`on_behalf_of_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`delegation_id`) REFERENCES `delegation`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"record_version_content_ct\" CHECK(\"record_version\".\"content_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"record_version_concern_flag\" CHECK(\"record_version\".\"concern_flag\" IS NULL OR \"record_version\".\"concern_flag\" IN (0,1)),\n\tCONSTRAINT \"record_version_seq\" CHECK(\"record_version\".\"seq\" >= 1),\n\tCONSTRAINT \"record_version_amend_reason\" CHECK(\"record_version\".\"seq\" = 1 OR \"record_version\".\"amend_reason_code\" IS NOT NULL)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "reporting_line",
+      "table": "reporting_line",
+      "sql": "CREATE TABLE `reporting_line` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`manager_person_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`voided_at` text,\n\t`source` text NOT NULL,\n\t`import_batch_id` text,\n\t`team_change_id` text,\n\t`reason_code` text,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`manager_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`import_batch_id`) REFERENCES `import_batch`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`team_change_id`) REFERENCES `team_change`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"reporting_line_kind\" CHECK(\"reporting_line\".\"kind\" IN ('primary','dotted')),\n\tCONSTRAINT \"reporting_line_source\" CHECK(\"reporting_line\".\"source\" IN ('load','manager','hr_correction','hr_backdate','succession')),\n\tCONSTRAINT \"reporting_line_valid_from\" CHECK(date(\"reporting_line\".\"valid_from\") IS \"reporting_line\".\"valid_from\"),\n\tCONSTRAINT \"reporting_line_valid_to\" CHECK(\"reporting_line\".\"valid_to\" IS NULL OR date(\"reporting_line\".\"valid_to\") IS \"reporting_line\".\"valid_to\"),\n\tCONSTRAINT \"reporting_line_voided_at\" CHECK(\"reporting_line\".\"voided_at\" IS NULL OR \"reporting_line\".\"voided_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"reporting_line_not_self\" CHECK(\"reporting_line\".\"person_id\" <> \"reporting_line\".\"manager_person_id\"),\n\tCONSTRAINT \"reporting_line_order\" CHECK(\"reporting_line\".\"valid_to\" IS NULL OR \"reporting_line\".\"valid_to\" > \"reporting_line\".\"valid_from\"),\n\tCONSTRAINT \"reporting_line_backdate_reason\" CHECK(\"reporting_line\".\"source\" <> 'hr_backdate' OR \"reporting_line\".\"reason_code\" IS NOT NULL),\n\tCONSTRAINT \"reporting_line_load\" CHECK(\"reporting_line\".\"source\" <> 'load' OR \"reporting_line\".\"import_batch_id\" IS NOT NULL),\n\tCONSTRAINT \"reporting_line_team_change\" CHECK(\"reporting_line\".\"source\" NOT IN ('manager','hr_correction') OR \"reporting_line\".\"team_change_id\" IS NOT NULL),\n\tCONSTRAINT \"reporting_line_provenance\" CHECK(\"reporting_line\".\"import_batch_id\" IS NULL OR \"reporting_line\".\"team_change_id\" IS NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "reviewer_override",
+      "table": "reviewer_override",
+      "sql": "CREATE TABLE `reviewer_override` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`reviewer_person_id` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`reason_code` text NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`reviewer_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"reviewer_override_created_at\" CHECK(\"reviewer_override\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"reviewer_override_updated_at\" CHECK(\"reviewer_override\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"reviewer_override_version\" CHECK(\"reviewer_override\".\"version\" >= 1),\n\tCONSTRAINT \"reviewer_override_valid_from\" CHECK(date(\"reviewer_override\".\"valid_from\") IS \"reviewer_override\".\"valid_from\"),\n\tCONSTRAINT \"reviewer_override_valid_to\" CHECK(\"reviewer_override\".\"valid_to\" IS NULL OR date(\"reviewer_override\".\"valid_to\") IS \"reviewer_override\".\"valid_to\"),\n\tCONSTRAINT \"reviewer_override_not_self\" CHECK(\"reviewer_override\".\"subject_person_id\" <> \"reviewer_override\".\"reviewer_person_id\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "role_grant",
+      "table": "role_grant",
+      "sql": "CREATE TABLE `role_grant` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`role` text NOT NULL,\n\t`scope_kind` text NOT NULL,\n\t`scope_json` text DEFAULT '[]' NOT NULL,\n\t`state` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`requested_by_person_id` text NOT NULL,\n\t`approval_id` text,\n\t`suspended_reason_code` text,\n\t`bootstrap` integer DEFAULT false NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`requested_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`approval_id`) REFERENCES `approval`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"role_grant_role\" CHECK(\"role_grant\".\"role\" IN ('hr_admin','hrbp','programme_owner','leadership_viewer','system_admin','hr_sponsor','tech_lead')),\n\tCONSTRAINT \"role_grant_scope_kind\" CHECK(\"role_grant\".\"scope_kind\" IN ('global','departments','programme')),\n\tCONSTRAINT \"role_grant_scope_json\" CHECK(json_valid(\"role_grant\".\"scope_json\")),\n\tCONSTRAINT \"role_grant_state\" CHECK(\"role_grant\".\"state\" IN ('requested','active','suspended','revoked','expired','rejected')),\n\tCONSTRAINT \"role_grant_bootstrap\" CHECK(\"role_grant\".\"bootstrap\" IN (0,1)),\n\tCONSTRAINT \"role_grant_created_at\" CHECK(\"role_grant\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"role_grant_updated_at\" CHECK(\"role_grant\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"role_grant_version\" CHECK(\"role_grant\".\"version\" >= 1),\n\tCONSTRAINT \"role_grant_valid_from\" CHECK(date(\"role_grant\".\"valid_from\") IS \"role_grant\".\"valid_from\"),\n\tCONSTRAINT \"role_grant_valid_to\" CHECK(\"role_grant\".\"valid_to\" IS NULL OR date(\"role_grant\".\"valid_to\") IS \"role_grant\".\"valid_to\"),\n\tCONSTRAINT \"role_grant_programme_owner\" CHECK(\"role_grant\".\"role\" <> 'programme_owner' OR \"role_grant\".\"scope_kind\" = 'programme'),\n\tCONSTRAINT \"role_grant_hrbp\" CHECK(\"role_grant\".\"role\" <> 'hrbp' OR \"role_grant\".\"scope_kind\" = 'departments'),\n\tCONSTRAINT \"role_grant_bootstrap_role\" CHECK(\"role_grant\".\"bootstrap\" = 0 OR \"role_grant\".\"role\" IN ('system_admin','hr_admin')),\n\tCONSTRAINT \"role_grant_active\" CHECK(\"role_grant\".\"state\" <> 'active' OR \"role_grant\".\"approval_id\" IS NOT NULL OR \"role_grant\".\"bootstrap\" = 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "score",
+      "table": "score",
+      "sql": "CREATE TABLE `score` (\n\t`subject_person_id` text NOT NULL,\n\t`week_on` text NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`profile_key` text NOT NULL,\n\t`actual_seq` integer,\n\t`inputs_json` text DEFAULT '{}' NOT NULL,\n\t`points_json` text DEFAULT '{}' NOT NULL,\n\t`state` text NOT NULL,\n\t`num` integer,\n\t`den` integer,\n\t`real` real,\n\t`computed_at` text,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`subject_person_id`, `week_on`),\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"score_inputs_json\" CHECK(json_valid(\"score\".\"inputs_json\")),\n\tCONSTRAINT \"score_points_json\" CHECK(json_valid(\"score\".\"points_json\")),\n\tCONSTRAINT \"score_state\" CHECK(\"score\".\"state\" IN ('pending','computed','missing_actuals','missing_target')),\n\tCONSTRAINT \"score_den\" CHECK(\"score\".\"den\" IS NULL OR \"score\".\"den\" > 0),\n\tCONSTRAINT \"score_computed_at\" CHECK(\"score\".\"computed_at\" IS NULL OR \"score\".\"computed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"score_computed\" CHECK(\"score\".\"state\" <> 'computed' OR (\"score\".\"num\" IS NOT NULL AND \"score\".\"den\" IS NOT NULL))\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "scorecard_profile_assignment",
+      "table": "scorecard_profile_assignment",
+      "sql": "CREATE TABLE `scorecard_profile_assignment` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`profile_key` text NOT NULL,\n\t`source` text NOT NULL,\n\t`valid_from` text NOT NULL,\n\t`valid_to` text,\n\t`set_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`programme_id`) REFERENCES `programme`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"scorecard_profile_assignment_source\" CHECK(\"scorecard_profile_assignment\".\"source\" IN ('designation_default','owner')),\n\tCONSTRAINT \"scorecard_profile_assignment_created_at\" CHECK(\"scorecard_profile_assignment\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"scorecard_profile_assignment_updated_at\" CHECK(\"scorecard_profile_assignment\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"scorecard_profile_assignment_version\" CHECK(\"scorecard_profile_assignment\".\"version\" >= 1),\n\tCONSTRAINT \"scorecard_profile_assignment_valid_from\" CHECK(date(\"scorecard_profile_assignment\".\"valid_from\") IS \"scorecard_profile_assignment\".\"valid_from\"),\n\tCONSTRAINT \"scorecard_profile_assignment_valid_to\" CHECK(\"scorecard_profile_assignment\".\"valid_to\" IS NULL OR date(\"scorecard_profile_assignment\".\"valid_to\") IS \"scorecard_profile_assignment\".\"valid_to\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "session",
+      "table": "session",
+      "sql": "CREATE TABLE `session` (\n\t`id_hash` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`last_activity_at` text NOT NULL,\n\t`absolute_expires_at` text NOT NULL,\n\t`idle_limit_s` integer NOT NULL,\n\t`privileged` integer NOT NULL,\n\t`step_up_at` text,\n\t`auth_time_at` text,\n\t`ip_prefix` text NOT NULL,\n\t`ua_hash` text NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"session_privileged\" CHECK(\"session\".\"privileged\" IN (0,1)),\n\tCONSTRAINT \"session_idle_limit_s\" CHECK(\"session\".\"idle_limit_s\" IN (900,1800)),\n\tCONSTRAINT \"session_step_up_at\" CHECK(\"session\".\"step_up_at\" IS NULL OR \"session\".\"step_up_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"session_auth_time_at\" CHECK(\"session\".\"auth_time_at\" IS NULL OR \"session\".\"auth_time_at\" LIKE '____-__-__T__:__:__.___Z')\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "split_rating_grant",
+      "table": "split_rating_grant",
+      "sql": "CREATE TABLE `split_rating_grant` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`grantee_person_id` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`state` text NOT NULL,\n\t`expires_on` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`grantee_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"split_rating_grant_state\" CHECK(\"split_rating_grant\".\"state\" IN ('active','expired','revoked')),\n\tCONSTRAINT \"split_rating_grant_created_at\" CHECK(\"split_rating_grant\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"split_rating_grant_updated_at\" CHECK(\"split_rating_grant\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"split_rating_grant_version\" CHECK(\"split_rating_grant\".\"version\" >= 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "sum_access_day",
+      "table": "sum_access_day",
+      "sql": "CREATE TABLE `sum_access_day` (\n\t`day_ist` text NOT NULL,\n\t`action` text NOT NULL,\n\t`viewer_ref` text NOT NULL,\n\t`basis` text NOT NULL,\n\t`events` integer NOT NULL,\n\t`subjects` integer NOT NULL,\n\tPRIMARY KEY(`day_ist`, `action`, `viewer_ref`, `basis`)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "sum_completion_manager",
+      "table": "sum_completion_manager",
+      "sql": "CREATE TABLE `sum_completion_manager` (\n\t`programme_id` text NOT NULL,\n\t`period_key` text NOT NULL,\n\t`accountable_person_id` text NOT NULL,\n\t`department_id` text,\n\t`eligible` integer NOT NULL,\n\t`due` integer NOT NULL,\n\t`on_time` integer NOT NULL,\n\t`completed` integer NOT NULL,\n\t`missed` integer NOT NULL,\n\t`waived` integer NOT NULL,\n\t`median_days_late_x10` integer,\n\t`actions_raised` integer NOT NULL,\n\t`actions_closed` integer NOT NULL,\n\t`ack_median_days_x10` integer,\n\t`delegated` integer NOT NULL,\n\t`refreshed_at` text NOT NULL,\n\tPRIMARY KEY(`programme_id`, `period_key`, `accountable_person_id`),\n\tFOREIGN KEY (`accountable_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "sum_conversation_person",
+      "table": "sum_conversation_person",
+      "sql": "CREATE TABLE `sum_conversation_person` (\n\t`period_key` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`conversations` integer NOT NULL,\n\t`last_conversation_on` text,\n\t`required` integer NOT NULL,\n\t`frequency_met` integer NOT NULL,\n\t`refreshed_at` text NOT NULL,\n\tPRIMARY KEY(`period_key`, `subject_person_id`),\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"sum_conversation_person_frequency_met\" CHECK(\"sum_conversation_person\".\"frequency_met\" IN (0,1))\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "sum_distribution",
+      "table": "sum_distribution",
+      "sql": "CREATE TABLE `sum_distribution` (\n\t`cycle_id` text NOT NULL,\n\t`department_id` text NOT NULL,\n\t`programme_id` text NOT NULL,\n\t`scale_point` integer NOT NULL,\n\t`count` integer NOT NULL,\n\t`refreshed_at` text NOT NULL,\n\tPRIMARY KEY(`cycle_id`, `department_id`, `programme_id`, `scale_point`),\n\tCONSTRAINT \"sum_distribution_scale_point\" CHECK(\"sum_distribution\".\"scale_point\" BETWEEN 1 AND 5)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "sum_pod_week",
+      "table": "sum_pod_week",
+      "sql": "CREATE TABLE `sum_pod_week` (\n\t`pod_id` text NOT NULL,\n\t`week_on` text NOT NULL,\n\t`members` integer NOT NULL,\n\t`finalised` integer NOT NULL,\n\t`spend_milli` integer NOT NULL,\n\t`revenue_milli` integer NOT NULL,\n\t`ads_produced` integer NOT NULL,\n\t`winner_ads` integer NOT NULL,\n\t`eligible_members` integer NOT NULL,\n\t`score_sum_num` integer NOT NULL,\n\t`score_den` integer NOT NULL,\n\t`refreshed_at` text NOT NULL,\n\tPRIMARY KEY(`pod_id`, `week_on`),\n\tCONSTRAINT \"sum_pod_week_score_den\" CHECK(\"sum_pod_week\".\"score_den\" > 0)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "sum_talent_cell",
+      "table": "sum_talent_cell",
+      "sql": "CREATE TABLE `sum_talent_cell` (\n\t`cycle_id` text NOT NULL,\n\t`department_id` text NOT NULL,\n\t`cell` integer NOT NULL,\n\t`count` integer NOT NULL,\n\t`refreshed_at` text NOT NULL,\n\tPRIMARY KEY(`cycle_id`, `department_id`, `cell`),\n\tCONSTRAINT \"sum_talent_cell_cell\" CHECK(\"sum_talent_cell\".\"cell\" BETWEEN 1 AND 9)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "talent_placement",
+      "table": "talent_placement",
+      "sql": "CREATE TABLE `talent_placement` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`assessor_person_id` text NOT NULL,\n\t`assessment_record_id` text,\n\t`department_id` text NOT NULL,\n\t`potential_sum` integer,\n\t`potential_band` text,\n\t`performance_band` text,\n\t`cell` integer,\n\t`moved` integer DEFAULT false NOT NULL,\n\t`move_reason_ct` text,\n\t`flags_json` text DEFAULT '[]' NOT NULL,\n\t`state` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`assessor_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`assessment_record_id`) REFERENCES `record`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"talent_placement_potential_band\" CHECK(\"talent_placement\".\"potential_band\" IS NULL OR \"talent_placement\".\"potential_band\" IN ('low','medium','high')),\n\tCONSTRAINT \"talent_placement_performance_band\" CHECK(\"talent_placement\".\"performance_band\" IS NULL OR \"talent_placement\".\"performance_band\" IN ('low','medium','high')),\n\tCONSTRAINT \"talent_placement_moved\" CHECK(\"talent_placement\".\"moved\" IN (0,1)),\n\tCONSTRAINT \"talent_placement_move_reason_ct\" CHECK(\"talent_placement\".\"move_reason_ct\" IS NULL OR \"talent_placement\".\"move_reason_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"talent_placement_flags_json\" CHECK(json_valid(\"talent_placement\".\"flags_json\")),\n\tCONSTRAINT \"talent_placement_state\" CHECK(\"talent_placement\".\"state\" IN ('awaiting_assessment','placed','final')),\n\tCONSTRAINT \"talent_placement_created_at\" CHECK(\"talent_placement\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"talent_placement_updated_at\" CHECK(\"talent_placement\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"talent_placement_version\" CHECK(\"talent_placement\".\"version\" >= 1),\n\tCONSTRAINT \"talent_placement_potential_sum\" CHECK(\"talent_placement\".\"potential_sum\" IS NULL OR \"talent_placement\".\"potential_sum\" BETWEEN 4 AND 12),\n\tCONSTRAINT \"talent_placement_cell\" CHECK(\"talent_placement\".\"cell\" IS NULL OR \"talent_placement\".\"cell\" BETWEEN 1 AND 9),\n\tCONSTRAINT \"talent_placement_move_reason\" CHECK(\"talent_placement\".\"moved\" = 0 OR \"talent_placement\".\"move_reason_ct\" IS NOT NULL),\n\tCONSTRAINT \"talent_placement_potential_pair\" CHECK((\"talent_placement\".\"potential_sum\" IS NULL) = (\"talent_placement\".\"potential_band\" IS NULL))\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "target",
+      "table": "target",
+      "sql": "CREATE TABLE `target` (\n\t`cycle_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`metric_key` text NOT NULL,\n\t`value_milli` integer NOT NULL,\n\t`source` text NOT NULL,\n\t`locked` integer DEFAULT false NOT NULL,\n\t`set_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`cycle_id`, `subject_person_id`, `metric_key`),\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"target_source\" CHECK(\"target\".\"source\" IN ('default','manager')),\n\tCONSTRAINT \"target_locked\" CHECK(\"target\".\"locked\" IN (0,1)),\n\tCONSTRAINT \"target_created_at\" CHECK(\"target\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"target_updated_at\" CHECK(\"target\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"target_version\" CHECK(\"target\".\"version\" >= 1),\n\tCONSTRAINT \"target_value_milli\" CHECK(\"target\".\"value_milli\" > 0)\n) WITHOUT ROWID",
+      "withoutRowid": true
+    },
+    {
+      "name": "team_change",
+      "table": "team_change",
+      "sql": "CREATE TABLE `team_change` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`kind` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`requested_by_person_id` text NOT NULL,\n\t`requested_by_role` text NOT NULL,\n\t`from_manager_person_id` text,\n\t`to_manager_person_id` text,\n\t`to_department_id` text,\n\t`effective_on` text NOT NULL,\n\t`details_json` text DEFAULT '{}' NOT NULL,\n\t`reason_code` text,\n\t`state` text NOT NULL,\n\t`decided_by_person_id` text,\n\t`decided_at` text,\n\t`expires_on` text,\n\t`applied_at` text,\n\t`corrected_by_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`requested_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`from_manager_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`to_manager_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`to_department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`decided_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`corrected_by_id`) REFERENCES `team_change`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"team_change_kind\" CHECK(\"team_change\".\"kind\" IN ('joiner','notice','notice_withdrawn','exit','move','hr_correction')),\n\tCONSTRAINT \"team_change_requested_by_role\" CHECK(\"team_change\".\"requested_by_role\" IN ('manager','hr_admin')),\n\tCONSTRAINT \"team_change_details_json\" CHECK(json_valid(\"team_change\".\"details_json\")),\n\tCONSTRAINT \"team_change_state\" CHECK(\"team_change\".\"state\" IN ('requested','scheduled','applied','declined','withdrawn','expired')),\n\tCONSTRAINT \"team_change_created_at\" CHECK(\"team_change\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"team_change_updated_at\" CHECK(\"team_change\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"team_change_version\" CHECK(\"team_change\".\"version\" >= 1),\n\tCONSTRAINT \"team_change_effective_on\" CHECK(date(\"team_change\".\"effective_on\") IS \"team_change\".\"effective_on\"),\n\tCONSTRAINT \"team_change_decided_at\" CHECK(\"team_change\".\"decided_at\" IS NULL OR \"team_change\".\"decided_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"team_change_expires_on\" CHECK(\"team_change\".\"expires_on\" IS NULL OR date(\"team_change\".\"expires_on\") IS \"team_change\".\"expires_on\"),\n\tCONSTRAINT \"team_change_applied_at\" CHECK(\"team_change\".\"applied_at\" IS NULL OR \"team_change\".\"applied_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"team_change_not_self\" CHECK(\"team_change\".\"requested_by_person_id\" <> \"team_change\".\"subject_person_id\"),\n\tCONSTRAINT \"team_change_only_moves_wait\" CHECK(\"team_change\".\"kind\" = 'move' OR \"team_change\".\"state\" IN ('scheduled','applied','withdrawn')),\n\tCONSTRAINT \"team_change_move\" CHECK(\"team_change\".\"kind\" <> 'move' OR (\"team_change\".\"from_manager_person_id\" IS NOT NULL AND \"team_change\".\"to_manager_person_id\" IS NOT NULL\n        AND \"team_change\".\"from_manager_person_id\" <> \"team_change\".\"to_manager_person_id\" AND \"team_change\".\"to_manager_person_id\" <> \"team_change\".\"subject_person_id\"\n        AND \"team_change\".\"expires_on\" IS NOT NULL)),\n\tCONSTRAINT \"team_change_receiver_decides\" CHECK(\"team_change\".\"kind\" <> 'move' OR \"team_change\".\"state\" IN ('requested','withdrawn','expired') OR \"team_change\".\"decided_by_person_id\" = \"team_change\".\"to_manager_person_id\"),\n\tCONSTRAINT \"team_change_decider\" CHECK(\"team_change\".\"decided_by_person_id\" IS NULL OR \"team_change\".\"decided_by_person_id\" <> \"team_change\".\"requested_by_person_id\"),\n\tCONSTRAINT \"team_change_hr_correction\" CHECK(\"team_change\".\"kind\" <> 'hr_correction' OR (\"team_change\".\"requested_by_role\" = 'hr_admin' AND \"team_change\".\"reason_code\" IS NOT NULL)),\n\tCONSTRAINT \"team_change_exit_reason\" CHECK(\"team_change\".\"kind\" <> 'exit' OR \"team_change\".\"reason_code\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "upload",
+      "table": "upload",
+      "sql": "CREATE TABLE `upload` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`object_key` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`parent_type` text NOT NULL,\n\t`parent_id` text NOT NULL,\n\t`content_type` text NOT NULL,\n\t`size_bytes` integer NOT NULL,\n\t`sha256` text NOT NULL,\n\t`file_name_ct` text NOT NULL,\n\t`encrypted` integer NOT NULL,\n\t`key_id` text,\n\t`state` text NOT NULL,\n\t`uploaded_by_person_id` text NOT NULL,\n\t`stored_at` text,\n\t`attached_at` text,\n\t`deleted_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`key_id`) REFERENCES `data_key`(`key_id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`uploaded_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"upload_parent_type\" CHECK(\"upload\".\"parent_type\" IN ('goal','record','outcome')),\n\tCONSTRAINT \"upload_file_name_ct\" CHECK(\"upload\".\"file_name_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"upload_encrypted\" CHECK(\"upload\".\"encrypted\" IN (0,1)),\n\tCONSTRAINT \"upload_state\" CHECK(\"upload\".\"state\" IN ('pending','stored','attached','deleted')),\n\tCONSTRAINT \"upload_created_at\" CHECK(\"upload\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"upload_updated_at\" CHECK(\"upload\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"upload_version\" CHECK(\"upload\".\"version\" >= 1),\n\tCONSTRAINT \"upload_size_bytes\" CHECK(\"upload\".\"size_bytes\" >= 1),\n\tCONSTRAINT \"upload_sha256\" CHECK(length(\"upload\".\"sha256\") = 64),\n\tCONSTRAINT \"upload_stored_at\" CHECK(\"upload\".\"stored_at\" IS NULL OR \"upload\".\"stored_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"upload_attached_at\" CHECK(\"upload\".\"attached_at\" IS NULL OR \"upload\".\"attached_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"upload_deleted_at\" CHECK(\"upload\".\"deleted_at\" IS NULL OR \"upload\".\"deleted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"upload_encrypted_key\" CHECK(\"upload\".\"encrypted\" = 0 OR \"upload\".\"key_id\" IS NOT NULL),\n\tCONSTRAINT \"upload_attached\" CHECK(\"upload\".\"state\" <> 'attached' OR \"upload\".\"attached_at\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "waiver",
+      "table": "waiver",
+      "sql": "CREATE TABLE `waiver` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`component_key` text DEFAULT '*' NOT NULL,\n\t`reason_code` text NOT NULL,\n\t`note_ct` text,\n\t`source` text NOT NULL,\n\t`state` text NOT NULL,\n\t`waived_by_person_id` text,\n\t`waived_at` text NOT NULL,\n\t`reopened_by_person_id` text,\n\t`reopened_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`waived_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`reopened_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"waiver_reason_code\" CHECK(\"waiver\".\"reason_code\" IN ('leave','on_notice','joined_late','exited','transfer','below_tenure','other')),\n\tCONSTRAINT \"waiver_note_ct\" CHECK(\"waiver\".\"note_ct\" IS NULL OR \"waiver\".\"note_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"waiver_source\" CHECK(\"waiver\".\"source\" IN ('hr','system')),\n\tCONSTRAINT \"waiver_state\" CHECK(\"waiver\".\"state\" IN ('active','reopened')),\n\tCONSTRAINT \"waiver_created_at\" CHECK(\"waiver\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"waiver_updated_at\" CHECK(\"waiver\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"waiver_version\" CHECK(\"waiver\".\"version\" >= 1),\n\tCONSTRAINT \"waiver_reopened_at\" CHECK(\"waiver\".\"reopened_at\" IS NULL OR \"waiver\".\"reopened_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"waiver_waived_by\" CHECK(\"waiver\".\"source\" = 'system' OR \"waiver\".\"waived_by_person_id\" IS NOT NULL),\n\tCONSTRAINT \"waiver_other_note\" CHECK(\"waiver\".\"reason_code\" <> 'other' OR \"waiver\".\"note_ct\" IS NOT NULL)\n)",
+      "withoutRowid": false
     }
   ],
   "indexes": [
+    {
+      "name": "ix_ack_subject",
+      "table": "acknowledgement",
+      "sql": "CREATE INDEX `ix_ack_subject` ON `acknowledgement` (`subject_person_id`,`acknowledged_at`)"
+    },
+    {
+      "name": "ix_action_item_origin",
+      "table": "action_item",
+      "sql": "CREATE INDEX `ix_action_item_origin` ON `action_item` (`origin_record_id`)"
+    },
+    {
+      "name": "ix_action_item_subject",
+      "table": "action_item",
+      "sql": "CREATE INDEX `ix_action_item_subject` ON `action_item` (`subject_person_id`,`state`)"
+    },
+    {
+      "name": "ix_approval_state",
+      "table": "approval",
+      "sql": "CREATE INDEX `ix_approval_state` ON `approval` (`state`,`kind`,`created_at`)"
+    },
+    {
+      "name": "ix_assignment_accountable",
+      "table": "assignment",
+      "sql": "CREATE INDEX `ix_assignment_accountable` ON `assignment` (`accountable_person_id`,`state`,`due_at`)"
+    },
+    {
+      "name": "ix_assignment_event",
+      "table": "assignment_event",
+      "sql": "CREATE INDEX `ix_assignment_event` ON `assignment_event` (`assignment_id`,`occurred_at`)"
+    },
+    {
+      "name": "ix_assignment_subject",
+      "table": "assignment",
+      "sql": "CREATE INDEX `ix_assignment_subject` ON `assignment` (`subject_person_id`,`cycle_id`)"
+    },
+    {
+      "name": "ix_assignment_window",
+      "table": "assignment",
+      "sql": "CREATE INDEX `ix_assignment_window` ON `assignment` (`window_id`,`state`)"
+    },
+    {
+      "name": "ix_audit_actor",
+      "table": "audit_event",
+      "sql": "CREATE INDEX `ix_audit_actor` ON `audit_event` (`actor_person_ref`,`seq`)"
+    },
+    {
+      "name": "ix_audit_subject",
+      "table": "audit_event",
+      "sql": "CREATE INDEX `ix_audit_subject` ON `audit_event` (`subject_person_ref`,`seq`)"
+    },
+    {
+      "name": "ix_break_glass_state",
+      "table": "break_glass_grant",
+      "sql": "CREATE INDEX `ix_break_glass_state` ON `break_glass_grant` (`state`,`disclosure_due_on`)"
+    },
+    {
+      "name": "ix_case_requester",
+      "table": "case_grant",
+      "sql": "CREATE INDEX `ix_case_requester` ON `case_grant` (`requester_person_id`,`state`)"
+    },
+    {
+      "name": "ix_case_subject",
+      "table": "case_grant",
+      "sql": "CREATE INDEX `ix_case_subject` ON `case_grant` (`subject_person_id`,`state`)"
+    },
+    {
+      "name": "ix_cp_accountable",
+      "table": "cycle_participant",
+      "sql": "CREATE INDEX `ix_cp_accountable` ON `cycle_participant` (`accountable_person_id`,`cycle_id`)"
+    },
+    {
+      "name": "ix_cp_department",
+      "table": "cycle_participant",
+      "sql": "CREATE INDEX `ix_cp_department` ON `cycle_participant` (`cycle_id`,`department_id`)"
+    },
+    {
+      "name": "ix_cp_subject",
+      "table": "cycle_participant",
+      "sql": "CREATE INDEX `ix_cp_subject` ON `cycle_participant` (`subject_person_id`,`cycle_id`)"
+    },
+    {
+      "name": "ix_csv_effective",
+      "table": "company_settings_version",
+      "sql": "CREATE INDEX `ix_csv_effective` ON `company_settings_version` (`state`,`effective_from_on`,`seq`)"
+    },
+    {
+      "name": "ix_cycle_period",
+      "table": "cycle",
+      "sql": "CREATE INDEX `ix_cycle_period` ON `cycle` (`programme_id`,`kind`,`period_from`)"
+    },
+    {
+      "name": "ix_cycle_state",
+      "table": "cycle",
+      "sql": "CREATE INDEX `ix_cycle_state` ON `cycle` (`state`,`programme_id`)"
+    },
+    {
+      "name": "ix_delegation_delegate",
+      "table": "delegation",
+      "sql": "CREATE INDEX `ix_delegation_delegate` ON `delegation` (`delegate_person_id`,`state`)"
+    },
+    {
+      "name": "ix_delegation_delegator",
+      "table": "delegation",
+      "sql": "CREATE INDEX `ix_delegation_delegator` ON `delegation` (`delegator_person_id`,`state`)"
+    },
+    {
+      "name": "ix_dq_issue_state",
+      "table": "dq_issue",
+      "sql": "CREATE INDEX `ix_dq_issue_state` ON `dq_issue` (`state`,`severity`,`kind`)"
+    },
+    {
+      "name": "ix_evidence_goal",
+      "table": "evidence",
+      "sql": "CREATE INDEX `ix_evidence_goal` ON `evidence` (`goal_id`,`state`)"
+    },
+    {
+      "name": "ix_export_exporter",
+      "table": "export_batch",
+      "sql": "CREATE INDEX `ix_export_exporter` ON `export_batch` (`exporter_person_id`,`created_at`)"
+    },
+    {
+      "name": "ix_export_row_subject",
+      "table": "export_row",
+      "sql": "CREATE INDEX `ix_export_row_subject` ON `export_row` (`subject_person_id`,`export_batch_id`)"
+    },
+    {
+      "name": "ix_feedback_aggregate_subject",
+      "table": "feedback_aggregate",
+      "sql": "CREATE INDEX `ix_feedback_aggregate_subject` ON `feedback_aggregate` (`subject_person_id`)"
+    },
+    {
+      "name": "ix_feedback_nomination_rater",
+      "table": "feedback_nomination",
+      "sql": "CREATE INDEX `ix_feedback_nomination_rater` ON `feedback_nomination` (`rater_person_id`,`state`)"
+    },
+    {
+      "name": "ix_feedback_request_reviewer",
+      "table": "feedback_request",
+      "sql": "CREATE INDEX `ix_feedback_request_reviewer` ON `feedback_request` (`reviewer_person_id`,`state`)"
+    },
+    {
+      "name": "ix_goal_accountable",
+      "table": "goal",
+      "sql": "CREATE INDEX `ix_goal_accountable` ON `goal` (`accountable_person_id`,`state`)"
+    },
+    {
+      "name": "ix_goal_key_result",
+      "table": "goal",
+      "sql": "CREATE INDEX `ix_goal_key_result` ON `goal` (`key_result_id`)"
+    },
+    {
+      "name": "ix_goal_subject",
+      "table": "goal",
+      "sql": "CREATE INDEX `ix_goal_subject` ON `goal` (`subject_person_id`,`period_key`)"
+    },
+    {
+      "name": "ix_goal_version_subject",
+      "table": "goal_version",
+      "sql": "CREATE INDEX `ix_goal_version_subject` ON `goal_version` (`subject_person_id`,`agreed_at`)"
+    },
+    {
+      "name": "ix_guardrail_subject",
+      "table": "guardrail_result",
+      "sql": "CREATE INDEX `ix_guardrail_subject` ON `guardrail_result` (`subject_person_id`,`evaluated_at`)"
+    },
+    {
+      "name": "ix_handoff_old",
+      "table": "handoff_grant",
+      "sql": "CREATE INDEX `ix_handoff_old` ON `handoff_grant` (`old_manager_person_id`,`state`)"
+    },
+    {
+      "name": "ix_handoff_state",
+      "table": "handoff_grant",
+      "sql": "CREATE INDEX `ix_handoff_state` ON `handoff_grant` (`state`,`expires_on`)"
+    },
+    {
+      "name": "ix_import_row_chunk",
+      "table": "import_row",
+      "sql": "CREATE INDEX `ix_import_row_chunk` ON `import_row` (`import_batch_id`,`chunk_no`)"
+    },
+    {
+      "name": "ix_import_uploader",
+      "table": "import_batch",
+      "sql": "CREATE INDEX `ix_import_uploader` ON `import_batch` (`uploader_person_id`,`created_at`)"
+    },
+    {
+      "name": "ix_job_run_ready",
+      "table": "job_run",
+      "sql": "CREATE INDEX `ix_job_run_ready` ON `job_run` (`state`,`priority`,`not_before`)"
+    },
+    {
+      "name": "ix_key_result_objective",
+      "table": "key_result",
+      "sql": "CREATE INDEX `ix_key_result_objective` ON `key_result` (`objective_id`,`state`)"
+    },
+    {
+      "name": "ix_key_result_period",
+      "table": "key_result",
+      "sql": "CREATE INDEX `ix_key_result_period` ON `key_result` (`period_key`,`org_unit_id`)"
+    },
+    {
+      "name": "ix_kpi_link_key_result",
+      "table": "kpi_link",
+      "sql": "CREATE INDEX `ix_kpi_link_key_result` ON `kpi_link` (`key_result_id`)"
+    },
+    {
+      "name": "ix_metric_actual_batch",
+      "table": "metric_actual",
+      "sql": "CREATE INDEX `ix_metric_actual_batch` ON `metric_actual` (`import_batch_id`)"
+    },
+    {
+      "name": "ix_metric_actual_cycle",
+      "table": "metric_actual",
+      "sql": "CREATE INDEX `ix_metric_actual_cycle` ON `metric_actual` (`cycle_id`,`subject_person_id`)"
+    },
+    {
+      "name": "ix_notification_due",
+      "table": "notification",
+      "sql": "CREATE INDEX `ix_notification_due` ON `notification` (`status`,`next_attempt_at`)"
+    },
+    {
+      "name": "ix_objective_period",
+      "table": "objective",
+      "sql": "CREATE INDEX `ix_objective_period` ON `objective` (`period_key`,`state`)"
+    },
     {
       "name": "ix_org_ancestor_desc",
       "table": "org_ancestor",
       "sql": "CREATE INDEX `ix_org_ancestor_desc` ON `org_ancestor` (`descendant_id`,`depth`)"
     },
     {
+      "name": "ix_org_unit_head_person",
+      "table": "org_unit_head",
+      "sql": "CREATE INDEX `ix_org_unit_head_person` ON `org_unit_head` (`head_person_id`,`valid_to`)"
+    },
+    {
       "name": "ix_org_unit_parent",
       "table": "org_unit",
       "sql": "CREATE INDEX `ix_org_unit_parent` ON `org_unit` (`parent_id`,`kind`)"
+    },
+    {
+      "name": "ix_outcome_cycle",
+      "table": "outcome",
+      "sql": "CREATE INDEX `ix_outcome_cycle` ON `outcome` (`cycle_id`,`state`)"
+    },
+    {
+      "name": "ix_outcome_reviewer",
+      "table": "outcome",
+      "sql": "CREATE INDEX `ix_outcome_reviewer` ON `outcome` (`reviewer_person_id`,`state`,`cycle_id`)"
+    },
+    {
+      "name": "ix_outcome_subject",
+      "table": "outcome",
+      "sql": "CREATE INDEX `ix_outcome_subject` ON `outcome` (`subject_person_id`,`kind`,`period_to`)"
+    },
+    {
+      "name": "ix_ov_subject",
+      "table": "outcome_version",
+      "sql": "CREATE INDEX `ix_ov_subject` ON `outcome_version` (`subject_person_id`,`period_to`)"
+    },
+    {
+      "name": "ix_pah_asof",
+      "table": "person_attribute_history",
+      "sql": "CREATE INDEX `ix_pah_asof` ON `person_attribute_history` (`person_id`,`attribute`,`valid_from`)"
     },
     {
       "name": "ix_pause_window_open",
@@ -86,9 +779,229 @@
       "sql": "CREATE INDEX `ix_person_name` ON `person` (`display_name`)"
     },
     {
+      "name": "ix_pop_override_subject",
+      "table": "population_override",
+      "sql": "CREATE INDEX `ix_pop_override_subject` ON `population_override` (`subject_person_id`,`valid_to`)"
+    },
+    {
+      "name": "ix_pou_unit",
+      "table": "person_org_unit",
+      "sql": "CREATE INDEX `ix_pou_unit` ON `person_org_unit` (`org_unit_id`,`valid_from`)"
+    },
+    {
+      "name": "ix_pv_state",
+      "table": "programme_version",
+      "sql": "CREATE INDEX `ix_pv_state` ON `programme_version` (`programme_id`,`state`)"
+    },
+    {
+      "name": "ix_record_author",
+      "table": "record",
+      "sql": "CREATE INDEX `ix_record_author` ON `record` (`author_person_id`,`state`)"
+    },
+    {
+      "name": "ix_record_cycle",
+      "table": "record",
+      "sql": "CREATE INDEX `ix_record_cycle` ON `record` (`cycle_id`,`kind`,`state`)"
+    },
+    {
+      "name": "ix_record_subject",
+      "table": "record",
+      "sql": "CREATE INDEX `ix_record_subject` ON `record` (`subject_person_id`,`record_on`)"
+    },
+    {
+      "name": "ix_reporting_line_manager",
+      "table": "reporting_line",
+      "sql": "CREATE INDEX `ix_reporting_line_manager` ON `reporting_line` (`manager_person_id`,`kind`,`valid_from`)"
+    },
+    {
+      "name": "ix_reporting_line_person",
+      "table": "reporting_line",
+      "sql": "CREATE INDEX `ix_reporting_line_person` ON `reporting_line` (`person_id`,`kind`,`valid_from`)"
+    },
+    {
+      "name": "ix_reviewer_override_reviewer",
+      "table": "reviewer_override",
+      "sql": "CREATE INDEX `ix_reviewer_override_reviewer` ON `reviewer_override` (`reviewer_person_id`,`valid_to`)"
+    },
+    {
+      "name": "ix_role_grant_person",
+      "table": "role_grant",
+      "sql": "CREATE INDEX `ix_role_grant_person` ON `role_grant` (`person_id`,`state`)"
+    },
+    {
+      "name": "ix_role_grant_role",
+      "table": "role_grant",
+      "sql": "CREATE INDEX `ix_role_grant_role` ON `role_grant` (`role`,`state`)"
+    },
+    {
+      "name": "ix_rv_subject",
+      "table": "record_version",
+      "sql": "CREATE INDEX `ix_rv_subject` ON `record_version` (`subject_person_id`,`submitted_at`)"
+    },
+    {
+      "name": "ix_scm_department",
+      "table": "sum_completion_manager",
+      "sql": "CREATE INDEX `ix_scm_department` ON `sum_completion_manager` (`period_key`,`department_id`)"
+    },
+    {
+      "name": "ix_score_cycle",
+      "table": "score",
+      "sql": "CREATE INDEX `ix_score_cycle` ON `score` (`cycle_id`,`state`)"
+    },
+    {
+      "name": "ix_scp_subject",
+      "table": "sum_conversation_person",
+      "sql": "CREATE INDEX `ix_scp_subject` ON `sum_conversation_person` (`subject_person_id`,`period_key`)"
+    },
+    {
+      "name": "ix_session_person",
+      "table": "session",
+      "sql": "CREATE INDEX `ix_session_person` ON `session` (`person_id`,`created_at`)"
+    },
+    {
+      "name": "ix_spa_subject",
+      "table": "scorecard_profile_assignment",
+      "sql": "CREATE INDEX `ix_spa_subject` ON `scorecard_profile_assignment` (`subject_person_id`,`valid_from`)"
+    },
+    {
+      "name": "ix_split_grant_grantee",
+      "table": "split_rating_grant",
+      "sql": "CREATE INDEX `ix_split_grant_grantee` ON `split_rating_grant` (`grantee_person_id`,`state`)"
+    },
+    {
+      "name": "ix_target_subject",
+      "table": "target",
+      "sql": "CREATE INDEX `ix_target_subject` ON `target` (`subject_person_id`,`cycle_id`)"
+    },
+    {
+      "name": "ix_team_change_due",
+      "table": "team_change",
+      "sql": "CREATE INDEX `ix_team_change_due` ON `team_change` (`state`,`effective_on`)"
+    },
+    {
+      "name": "ix_team_change_receiver",
+      "table": "team_change",
+      "sql": "CREATE INDEX `ix_team_change_receiver` ON `team_change` (`to_manager_person_id`,`state`)"
+    },
+    {
+      "name": "ix_team_change_subject",
+      "table": "team_change",
+      "sql": "CREATE INDEX `ix_team_change_subject` ON `team_change` (`subject_person_id`,`effective_on`)"
+    },
+    {
+      "name": "ix_tp_cycle_dept",
+      "table": "talent_placement",
+      "sql": "CREATE INDEX `ix_tp_cycle_dept` ON `talent_placement` (`cycle_id`,`department_id`,`cell`)"
+    },
+    {
+      "name": "ix_upload_parent",
+      "table": "upload",
+      "sql": "CREATE INDEX `ix_upload_parent` ON `upload` (`parent_type`,`parent_id`)"
+    },
+    {
+      "name": "ix_upload_state",
+      "table": "upload",
+      "sql": "CREATE INDEX `ix_upload_state` ON `upload` (`state`,`created_at`)"
+    },
+    {
+      "name": "ix_waiver_subject",
+      "table": "waiver",
+      "sql": "CREATE INDEX `ix_waiver_subject` ON `waiver` (`subject_person_id`,`state`)"
+    },
+    {
+      "name": "ix_window_close",
+      "table": "cycle_window",
+      "sql": "CREATE INDEX `ix_window_close` ON `cycle_window` (`state`,`close_at`)"
+    },
+    {
+      "name": "ix_window_open",
+      "table": "cycle_window",
+      "sql": "CREATE INDEX `ix_window_open` ON `cycle_window` (`state`,`open_at`)"
+    },
+    {
+      "name": "uq_acknowledgement_target",
+      "table": "acknowledgement",
+      "sql": "CREATE UNIQUE INDEX `uq_acknowledgement_target` ON `acknowledgement` (`target_type`,`target_id`,`target_seq`)"
+    },
+    {
+      "name": "uq_assignment_cycle_component_subject",
+      "table": "assignment",
+      "sql": "CREATE UNIQUE INDEX `uq_assignment_cycle_component_subject` ON `assignment` (`cycle_id`,`component_key`,`subject_person_id`)"
+    },
+    {
+      "name": "uq_company_settings_version_seq",
+      "table": "company_settings_version",
+      "sql": "CREATE UNIQUE INDEX `uq_company_settings_version_seq` ON `company_settings_version` (`seq`)"
+    },
+    {
+      "name": "uq_cycle_programme_family_period",
+      "table": "cycle",
+      "sql": "CREATE UNIQUE INDEX `uq_cycle_programme_family_period` ON `cycle` (`programme_id`,`family_key`,`period_key`)"
+    },
+    {
+      "name": "uq_cycle_window_cycle_window_key",
+      "table": "cycle_window",
+      "sql": "CREATE UNIQUE INDEX `uq_cycle_window_cycle_window_key` ON `cycle_window` (`cycle_id`,`window_key`)"
+    },
+    {
+      "name": "uq_employment_period_person_joined",
+      "table": "employment_period",
+      "sql": "CREATE UNIQUE INDEX `uq_employment_period_person_joined` ON `employment_period` (`person_id`,`joined_on`)"
+    },
+    {
+      "name": "uq_evidence_upload_id",
+      "table": "evidence",
+      "sql": "CREATE UNIQUE INDEX `uq_evidence_upload_id` ON `evidence` (`upload_id`)"
+    },
+    {
+      "name": "uq_export_batch_series_seq",
+      "table": "export_batch",
+      "sql": "CREATE UNIQUE INDEX `uq_export_batch_series_seq` ON `export_batch` (`series`,`seq`)"
+    },
+    {
+      "name": "uq_feedback_nomination_request_rater",
+      "table": "feedback_nomination",
+      "sql": "CREATE UNIQUE INDEX `uq_feedback_nomination_request_rater` ON `feedback_nomination` (`request_id`,`rater_person_id`)"
+    },
+    {
+      "name": "uq_feedback_request_cycle_component_subject",
+      "table": "feedback_request",
+      "sql": "CREATE UNIQUE INDEX `uq_feedback_request_cycle_component_subject` ON `feedback_request` (`cycle_id`,`component_key`,`subject_person_id`)"
+    },
+    {
+      "name": "uq_goal_programme_subject_period_ordinal",
+      "table": "goal",
+      "sql": "CREATE UNIQUE INDEX `uq_goal_programme_subject_period_ordinal` ON `goal` (`programme_id`,`subject_person_id`,`period_key`,`ordinal`)"
+    },
+    {
+      "name": "uq_handoff_grant_subject_effective",
+      "table": "handoff_grant",
+      "sql": "CREATE UNIQUE INDEX `uq_handoff_grant_subject_effective` ON `handoff_grant` (`subject_person_id`,`effective_on`)"
+    },
+    {
+      "name": "uq_job_run_job_slot",
+      "table": "job_run",
+      "sql": "CREATE UNIQUE INDEX `uq_job_run_job_slot` ON `job_run` (`job`,`slot`)"
+    },
+    {
+      "name": "uq_key_result_unit_period_ordinal",
+      "table": "key_result",
+      "sql": "CREATE UNIQUE INDEX `uq_key_result_unit_period_ordinal` ON `key_result` (`org_unit_id`,`period_key`,`ordinal`)"
+    },
+    {
+      "name": "uq_objective_period_ordinal",
+      "table": "objective",
+      "sql": "CREATE UNIQUE INDEX `uq_objective_period_ordinal` ON `objective` (`period_key`,`ordinal`)"
+    },
+    {
       "name": "uq_org_unit_hr_system_id",
       "table": "org_unit",
       "sql": "CREATE UNIQUE INDEX `uq_org_unit_hr_system_id` ON `org_unit` (`hr_system_id`)"
+    },
+    {
+      "name": "uq_outcome_cycle_subject_kind",
+      "table": "outcome",
+      "sql": "CREATE UNIQUE INDEX `uq_outcome_cycle_subject_kind` ON `outcome` (`cycle_id`,`subject_person_id`,`kind`)"
     },
     {
       "name": "uq_person_employee_number",
@@ -101,21 +1014,376 @@
       "sql": "CREATE UNIQUE INDEX `uq_person_hr_system_id` ON `person` (`hr_system_id`)"
     },
     {
+      "name": "uq_person_ref_person_id",
+      "table": "person_ref",
+      "sql": "CREATE UNIQUE INDEX `uq_person_ref_person_id` ON `person_ref` (`person_id`)"
+    },
+    {
+      "name": "uq_programme_key",
+      "table": "programme",
+      "sql": "CREATE UNIQUE INDEX `uq_programme_key` ON `programme` (`key`)"
+    },
+    {
+      "name": "uq_programme_version_programme_seq",
+      "table": "programme_version",
+      "sql": "CREATE UNIQUE INDEX `uq_programme_version_programme_seq` ON `programme_version` (`programme_id`,`seq`)"
+    },
+    {
+      "name": "uq_programme_version_programme_sha256",
+      "table": "programme_version",
+      "sql": "CREATE UNIQUE INDEX `uq_programme_version_programme_sha256` ON `programme_version` (`programme_id`,`sha256`)"
+    },
+    {
+      "name": "uq_rating_definition_key",
+      "table": "rating_definition",
+      "sql": "CREATE UNIQUE INDEX `uq_rating_definition_key` ON `rating_definition` (`key`)"
+    },
+    {
+      "name": "uq_rating_definition_version_definition_seq",
+      "table": "rating_definition_version",
+      "sql": "CREATE UNIQUE INDEX `uq_rating_definition_version_definition_seq` ON `rating_definition_version` (`rating_definition_id`,`seq`)"
+    },
+    {
+      "name": "uq_rating_definition_version_definition_sha256",
+      "table": "rating_definition_version",
+      "sql": "CREATE UNIQUE INDEX `uq_rating_definition_version_definition_sha256` ON `rating_definition_version` (`rating_definition_id`,`sha256`)"
+    },
+    {
+      "name": "uq_record_assignment_id",
+      "table": "record",
+      "sql": "CREATE UNIQUE INDEX `uq_record_assignment_id` ON `record` (`assignment_id`)"
+    },
+    {
+      "name": "uq_split_rating_grant_cycle_subject_grantee",
+      "table": "split_rating_grant",
+      "sql": "CREATE UNIQUE INDEX `uq_split_rating_grant_cycle_subject_grantee` ON `split_rating_grant` (`cycle_id`,`subject_person_id`,`grantee_person_id`)"
+    },
+    {
+      "name": "uq_talent_placement_cycle_subject",
+      "table": "talent_placement",
+      "sql": "CREATE UNIQUE INDEX `uq_talent_placement_cycle_subject` ON `talent_placement` (`cycle_id`,`subject_person_id`)"
+    },
+    {
+      "name": "uq_upload_object_key",
+      "table": "upload",
+      "sql": "CREATE UNIQUE INDEX `uq_upload_object_key` ON `upload` (`object_key`)"
+    },
+    {
+      "name": "ux_approval_pending",
+      "table": "approval",
+      "sql": "CREATE UNIQUE INDEX `ux_approval_pending` ON `approval` (`kind`,`target_id`) WHERE \"approval\".\"state\" = 'pending'"
+    },
+    {
+      "name": "ux_audit_dedupe",
+      "table": "audit_event",
+      "sql": "CREATE UNIQUE INDEX `ux_audit_dedupe` ON `audit_event` (`dedupe_key`) WHERE \"audit_event\".\"dedupe_key\" IS NOT NULL"
+    },
+    {
+      "name": "ux_break_glass_active",
+      "table": "break_glass_grant",
+      "sql": "CREATE UNIQUE INDEX `ux_break_glass_active` ON `break_glass_grant` (`requester_person_id`) WHERE \"break_glass_grant\".\"state\" = 'active'"
+    },
+    {
+      "name": "ux_csv_one_open",
+      "table": "company_settings_version",
+      "sql": "CREATE UNIQUE INDEX `ux_csv_one_open` ON `company_settings_version` (`bootstrap`) WHERE \"company_settings_version\".\"state\" IN ('draft','pending_approval')"
+    },
+    {
       "name": "ux_data_key_active",
       "table": "data_key",
       "sql": "CREATE UNIQUE INDEX `ux_data_key_active` ON `data_key` (`state`) WHERE \"data_key\".\"state\" = 'active'"
     },
     {
+      "name": "ux_delegation_active",
+      "table": "delegation",
+      "sql": "CREATE UNIQUE INDEX `ux_delegation_active` ON `delegation` (`subject_person_id`) WHERE \"delegation\".\"state\" = 'active'"
+    },
+    {
+      "name": "ux_dq_issue_open",
+      "table": "dq_issue",
+      "sql": "CREATE UNIQUE INDEX `ux_dq_issue_open` ON `dq_issue` (`kind`,`subject_key`) WHERE \"dq_issue\".\"state\" = 'open'"
+    },
+    {
+      "name": "ux_employment_period_open",
+      "table": "employment_period",
+      "sql": "CREATE UNIQUE INDEX `ux_employment_period_open` ON `employment_period` (`person_id`) WHERE \"employment_period\".\"exited_on\" IS NULL"
+    },
+    {
+      "name": "ux_feedback_response_handle",
+      "table": "feedback_response",
+      "sql": "CREATE UNIQUE INDEX `ux_feedback_response_handle` ON `feedback_response` (`request_id`,`handle`) WHERE \"feedback_response\".\"handle\" IS NOT NULL"
+    },
+    {
+      "name": "ux_feedback_response_named",
+      "table": "feedback_response",
+      "sql": "CREATE UNIQUE INDEX `ux_feedback_response_named` ON `feedback_response` (`request_id`,`rater_person_id`) WHERE \"feedback_response\".\"rater_person_id\" IS NOT NULL"
+    },
+    {
+      "name": "ux_identity_link_sub",
+      "table": "identity_link",
+      "sql": "CREATE UNIQUE INDEX `ux_identity_link_sub` ON `identity_link` (`google_sub`) WHERE \"identity_link\".\"google_sub\" IS NOT NULL"
+    },
+    {
+      "name": "ux_import_duplicate",
+      "table": "import_batch",
+      "sql": "CREATE UNIQUE INDEX `ux_import_duplicate` ON `import_batch` (`kind`,`scope_key`,`file_sha256`) WHERE \"import_batch\".\"state\" NOT IN ('abandoned','expired')"
+    },
+    {
+      "name": "ux_notification_key",
+      "table": "notification",
+      "sql": "CREATE UNIQUE INDEX `ux_notification_key` ON `notification` (`natural_key`)"
+    },
+    {
+      "name": "ux_org_unit_head_open",
+      "table": "org_unit_head",
+      "sql": "CREATE UNIQUE INDEX `ux_org_unit_head_open` ON `org_unit_head` (`org_unit_id`) WHERE \"org_unit_head\".\"valid_to\" IS NULL"
+    },
+    {
+      "name": "ux_pah_open",
+      "table": "person_attribute_history",
+      "sql": "CREATE UNIQUE INDEX `ux_pah_open` ON `person_attribute_history` (`person_id`,`attribute`) WHERE \"person_attribute_history\".\"valid_to\" IS NULL"
+    },
+    {
       "name": "ux_person_email",
       "table": "person",
       "sql": "CREATE UNIQUE INDEX `ux_person_email` ON `person` (`work_email`)"
+    },
+    {
+      "name": "ux_pop_override_open",
+      "table": "population_override",
+      "sql": "CREATE UNIQUE INDEX `ux_pop_override_open` ON `population_override` (`programme_id`,`subject_person_id`) WHERE \"population_override\".\"valid_to\" IS NULL"
+    },
+    {
+      "name": "ux_pou_open",
+      "table": "person_org_unit",
+      "sql": "CREATE UNIQUE INDEX `ux_pou_open` ON `person_org_unit` (`person_id`,`kind`) WHERE \"person_org_unit\".\"valid_to\" IS NULL"
+    },
+    {
+      "name": "ux_reporting_line_open_primary",
+      "table": "reporting_line",
+      "sql": "CREATE UNIQUE INDEX `ux_reporting_line_open_primary` ON `reporting_line` (`person_id`) WHERE \"reporting_line\".\"kind\" = 'primary' AND \"reporting_line\".\"valid_to\" IS NULL AND \"reporting_line\".\"voided_at\" IS NULL"
+    },
+    {
+      "name": "ux_reviewer_override_open",
+      "table": "reviewer_override",
+      "sql": "CREATE UNIQUE INDEX `ux_reviewer_override_open` ON `reviewer_override` (`programme_id`,`subject_person_id`) WHERE \"reviewer_override\".\"valid_to\" IS NULL"
+    },
+    {
+      "name": "ux_role_grant_bootstrap",
+      "table": "role_grant",
+      "sql": "CREATE UNIQUE INDEX `ux_role_grant_bootstrap` ON `role_grant` (`role`) WHERE \"role_grant\".\"bootstrap\" = 1"
+    },
+    {
+      "name": "ux_spa_open",
+      "table": "scorecard_profile_assignment",
+      "sql": "CREATE UNIQUE INDEX `ux_spa_open` ON `scorecard_profile_assignment` (`programme_id`,`subject_person_id`) WHERE \"scorecard_profile_assignment\".\"valid_to\" IS NULL"
+    },
+    {
+      "name": "ux_team_change_open_move",
+      "table": "team_change",
+      "sql": "CREATE UNIQUE INDEX `ux_team_change_open_move` ON `team_change` (`subject_person_id`) WHERE \"team_change\".\"kind\" = 'move' AND \"team_change\".\"state\" IN ('requested','scheduled')"
+    },
+    {
+      "name": "ux_waiver_active",
+      "table": "waiver",
+      "sql": "CREATE UNIQUE INDEX `ux_waiver_active` ON `waiver` (`cycle_id`,`subject_person_id`,`component_key`) WHERE \"waiver\".\"state\" = 'active'"
     }
   ],
   "triggers": [
     {
+      "name": "trg_access_mode_version",
+      "table": "access_mode",
+      "sql": "CREATE TRIGGER trg_access_mode_version BEFORE UPDATE ON access_mode\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_ack_no_delete",
+      "table": "acknowledgement",
+      "sql": "CREATE TRIGGER trg_ack_no_delete BEFORE DELETE ON acknowledgement BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_ack_no_update",
+      "table": "acknowledgement",
+      "sql": "CREATE TRIGGER trg_ack_no_update BEFORE UPDATE ON acknowledgement BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_action_item_version",
+      "table": "action_item",
+      "sql": "CREATE TRIGGER trg_action_item_version BEFORE UPDATE ON action_item\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_approval_version",
+      "table": "approval",
+      "sql": "CREATE TRIGGER trg_approval_version BEFORE UPDATE ON approval\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_assignment_event_no_delete",
+      "table": "assignment_event",
+      "sql": "CREATE TRIGGER trg_assignment_event_no_delete BEFORE DELETE ON assignment_event BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_assignment_event_no_update",
+      "table": "assignment_event",
+      "sql": "CREATE TRIGGER trg_assignment_event_no_update BEFORE UPDATE ON assignment_event BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_assignment_version",
+      "table": "assignment",
+      "sql": "CREATE TRIGGER trg_assignment_version BEFORE UPDATE ON assignment\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_audit_event_no_update",
+      "table": "audit_event",
+      "sql": "CREATE TRIGGER trg_audit_event_no_update BEFORE UPDATE ON audit_event\nBEGIN SELECT RAISE(ABORT, 'append_only'); END"
+    },
+    {
+      "name": "trg_audit_event_retention",
+      "table": "audit_event",
+      "sql": "CREATE TRIGGER trg_audit_event_retention BEFORE DELETE ON audit_event\nWHEN OLD.occurred_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-366 days')\nBEGIN SELECT RAISE(ABORT, 'retention'); END"
+    },
+    {
+      "name": "trg_break_glass_grant_version",
+      "table": "break_glass_grant",
+      "sql": "CREATE TRIGGER trg_break_glass_grant_version BEFORE UPDATE ON break_glass_grant\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_case_grant_version",
+      "table": "case_grant",
+      "sql": "CREATE TRIGGER trg_case_grant_version BEFORE UPDATE ON case_grant\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_company_settings_version_no_delete",
+      "table": "company_settings_version",
+      "sql": "CREATE TRIGGER trg_company_settings_version_no_delete BEFORE DELETE ON company_settings_version\nWHEN OLD.state <> 'draft' BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_company_settings_version_rules",
+      "table": "company_settings_version",
+      "sql": "CREATE TRIGGER trg_company_settings_version_rules BEFORE UPDATE ON company_settings_version\nWHEN OLD.state IN ('approved','rejected','withdrawn')\nBEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_company_settings_version_version",
+      "table": "company_settings_version",
+      "sql": "CREATE TRIGGER trg_company_settings_version_version BEFORE UPDATE ON company_settings_version\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_cycle_participant_version",
+      "table": "cycle_participant",
+      "sql": "CREATE TRIGGER trg_cycle_participant_version BEFORE UPDATE ON cycle_participant\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_cycle_settings_pinned",
+      "table": "cycle",
+      "sql": "CREATE TRIGGER trg_cycle_settings_pinned BEFORE UPDATE OF company_settings_version_id ON cycle\nWHEN OLD.state <> 'scheduled' AND NEW.company_settings_version_id IS NOT OLD.company_settings_version_id\nBEGIN SELECT RAISE(ABORT, 'pinned'); END"
+    },
+    {
+      "name": "trg_cycle_version",
+      "table": "cycle",
+      "sql": "CREATE TRIGGER trg_cycle_version BEFORE UPDATE ON cycle\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_cycle_window_version",
+      "table": "cycle_window",
+      "sql": "CREATE TRIGGER trg_cycle_window_version BEFORE UPDATE ON cycle_window\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
       "name": "trg_data_key_version",
       "table": "data_key",
       "sql": "CREATE TRIGGER trg_data_key_version BEFORE UPDATE ON data_key\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_delegation_version",
+      "table": "delegation",
+      "sql": "CREATE TRIGGER trg_delegation_version BEFORE UPDATE ON delegation\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_dq_issue_version",
+      "table": "dq_issue",
+      "sql": "CREATE TRIGGER trg_dq_issue_version BEFORE UPDATE ON dq_issue\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_evidence_version",
+      "table": "evidence",
+      "sql": "CREATE TRIGGER trg_evidence_version BEFORE UPDATE ON evidence\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_export_row_no_delete",
+      "table": "export_row",
+      "sql": "CREATE TRIGGER trg_export_row_no_delete BEFORE DELETE ON export_row BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_export_row_no_update",
+      "table": "export_row",
+      "sql": "CREATE TRIGGER trg_export_row_no_update BEFORE UPDATE ON export_row BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_feature_flag_version",
+      "table": "feature_flag",
+      "sql": "CREATE TRIGGER trg_feature_flag_version BEFORE UPDATE ON feature_flag\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_feedback_nomination_version",
+      "table": "feedback_nomination",
+      "sql": "CREATE TRIGGER trg_feedback_nomination_version BEFORE UPDATE ON feedback_nomination\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_feedback_request_version",
+      "table": "feedback_request",
+      "sql": "CREATE TRIGGER trg_feedback_request_version BEFORE UPDATE ON feedback_request\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_goal_version",
+      "table": "goal",
+      "sql": "CREATE TRIGGER trg_goal_version BEFORE UPDATE ON goal\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_goal_version_no_delete",
+      "table": "goal_version",
+      "sql": "CREATE TRIGGER trg_goal_version_no_delete BEFORE DELETE ON goal_version BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_goal_version_no_update",
+      "table": "goal_version",
+      "sql": "CREATE TRIGGER trg_goal_version_no_update BEFORE UPDATE ON goal_version BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_handoff_grant_version",
+      "table": "handoff_grant",
+      "sql": "CREATE TRIGGER trg_handoff_grant_version BEFORE UPDATE ON handoff_grant\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_identity_link_version",
+      "table": "identity_link",
+      "sql": "CREATE TRIGGER trg_identity_link_version BEFORE UPDATE ON identity_link\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_import_batch_version",
+      "table": "import_batch",
+      "sql": "CREATE TRIGGER trg_import_batch_version BEFORE UPDATE ON import_batch\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_job_schedule_version",
+      "table": "job_schedule",
+      "sql": "CREATE TRIGGER trg_job_schedule_version BEFORE UPDATE ON job_schedule\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_key_result_in_half",
+      "table": "key_result",
+      "sql": "CREATE TRIGGER trg_key_result_in_half BEFORE INSERT ON key_result\nWHEN NOT EXISTS (SELECT 1 FROM objective o WHERE o.id = NEW.objective_id\n                  AND o.period_from <= NEW.period_from AND NEW.period_to <= o.period_to)\nBEGIN SELECT RAISE(ABORT, 'kr_outside_objective'); END"
+    },
+    {
+      "name": "trg_key_result_in_half_upd",
+      "table": "key_result",
+      "sql": "CREATE TRIGGER trg_key_result_in_half_upd BEFORE UPDATE OF objective_id, period_from, period_to ON key_result\nWHEN NOT EXISTS (SELECT 1 FROM objective o WHERE o.id = NEW.objective_id\n                  AND o.period_from <= NEW.period_from AND NEW.period_to <= o.period_to)\nBEGIN SELECT RAISE(ABORT, 'kr_outside_objective'); END"
+    },
+    {
+      "name": "trg_key_result_version",
+      "table": "key_result",
+      "sql": "CREATE TRIGGER trg_key_result_version BEFORE UPDATE ON key_result\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_kpi_link_version",
+      "table": "kpi_link",
+      "sql": "CREATE TRIGGER trg_kpi_link_version BEFORE UPDATE ON kpi_link\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
       "name": "trg_maintenance_mode_version",
@@ -123,9 +1391,44 @@
       "sql": "CREATE TRIGGER trg_maintenance_mode_version BEFORE UPDATE ON maintenance_mode\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
+      "name": "trg_metric_actual_no_delete",
+      "table": "metric_actual",
+      "sql": "CREATE TRIGGER trg_metric_actual_no_delete BEFORE DELETE ON metric_actual BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_metric_actual_no_update",
+      "table": "metric_actual",
+      "sql": "CREATE TRIGGER trg_metric_actual_no_update BEFORE UPDATE ON metric_actual BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_objective_version",
+      "table": "objective",
+      "sql": "CREATE TRIGGER trg_objective_version BEFORE UPDATE ON objective\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
       "name": "trg_org_unit_version",
       "table": "org_unit",
       "sql": "CREATE TRIGGER trg_org_unit_version BEFORE UPDATE ON org_unit\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_outcome_release_rules",
+      "table": "outcome",
+      "sql": "CREATE TRIGGER trg_outcome_release_rules BEFORE UPDATE OF state ON outcome\nWHEN NEW.state = 'released' AND OLD.state <> 'released' AND (\n       OLD.state NOT IN ('submitted','approved')\n    OR NEW.dept_head_state NOT IN ('off','approved','not_required')\n    OR (NEW.release_on IS NOT NULL AND NEW.release_on > date('now', '+330 minutes')))\nBEGIN SELECT RAISE(ABORT, 'release_gate'); END"
+    },
+    {
+      "name": "trg_outcome_version",
+      "table": "outcome",
+      "sql": "CREATE TRIGGER trg_outcome_version BEFORE UPDATE ON outcome\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_outcome_version_no_delete",
+      "table": "outcome_version",
+      "sql": "CREATE TRIGGER trg_outcome_version_no_delete BEFORE DELETE ON outcome_version BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_outcome_version_no_update",
+      "table": "outcome_version",
+      "sql": "CREATE TRIGGER trg_outcome_version_no_update BEFORE UPDATE ON outcome_version BEGIN SELECT RAISE(ABORT, 'immutable'); END"
     },
     {
       "name": "trg_pause_window_version",
@@ -133,14 +1436,139 @@
       "sql": "CREATE TRIGGER trg_pause_window_version BEFORE UPDATE ON pause_window\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
+      "name": "trg_person_pref_version",
+      "table": "person_pref",
+      "sql": "CREATE TRIGGER trg_person_pref_version BEFORE UPDATE ON person_pref\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
       "name": "trg_person_version",
       "table": "person",
       "sql": "CREATE TRIGGER trg_person_version BEFORE UPDATE ON person\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
+      "name": "trg_population_override_version",
+      "table": "population_override",
+      "sql": "CREATE TRIGGER trg_population_override_version BEFORE UPDATE ON population_override\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_programme_version",
+      "table": "programme",
+      "sql": "CREATE TRIGGER trg_programme_version BEFORE UPDATE ON programme\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_programme_version_no_delete",
+      "table": "programme_version",
+      "sql": "CREATE TRIGGER trg_programme_version_no_delete BEFORE DELETE ON programme_version\nWHEN OLD.state <> 'draft' BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_programme_version_rules",
+      "table": "programme_version",
+      "sql": "CREATE TRIGGER trg_programme_version_rules BEFORE UPDATE ON programme_version\nWHEN OLD.state IN ('published','superseded','rejected')\n AND NOT (OLD.state = 'published' AND NEW.state = 'superseded'\n          AND NEW.definition_json IS OLD.definition_json AND NEW.sha256 IS OLD.sha256)\nBEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
       "name": "trg_quota_status_version",
       "table": "quota_status",
       "sql": "CREATE TRIGGER trg_quota_status_version BEFORE UPDATE ON quota_status\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_rating_def_version_no_delete",
+      "table": "rating_definition_version",
+      "sql": "CREATE TRIGGER trg_rating_def_version_no_delete BEFORE DELETE ON rating_definition_version\nWHEN OLD.state <> 'draft' BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_rating_def_version_rules",
+      "table": "rating_definition_version",
+      "sql": "CREATE TRIGGER trg_rating_def_version_rules BEFORE UPDATE ON rating_definition_version\nWHEN OLD.state IN ('published','superseded','rejected')\n AND NOT (OLD.state = 'published' AND NEW.state = 'superseded' AND NEW.definition_json IS OLD.definition_json)\nBEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_rating_definition_version",
+      "table": "rating_definition",
+      "sql": "CREATE TRIGGER trg_rating_definition_version BEFORE UPDATE ON rating_definition\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_record_version",
+      "table": "record",
+      "sql": "CREATE TRIGGER trg_record_version BEFORE UPDATE ON record\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_record_version_no_delete",
+      "table": "record_version",
+      "sql": "CREATE TRIGGER trg_record_version_no_delete BEFORE DELETE ON record_version BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_record_version_no_update",
+      "table": "record_version",
+      "sql": "CREATE TRIGGER trg_record_version_no_update BEFORE UPDATE ON record_version BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_reporting_line_no_overlap",
+      "table": "reporting_line",
+      "sql": "CREATE TRIGGER trg_reporting_line_no_overlap BEFORE INSERT ON reporting_line\nWHEN NEW.kind = 'primary' AND EXISTS (\n  SELECT 1 FROM reporting_line r\n   WHERE r.person_id = NEW.person_id AND r.kind = 'primary' AND r.voided_at IS NULL\n     AND r.valid_from < COALESCE(NEW.valid_to, '9999-12-31')\n     AND NEW.valid_from < COALESCE(r.valid_to, '9999-12-31'))\nBEGIN SELECT RAISE(ABORT, 'line_overlap'); END"
+    },
+    {
+      "name": "trg_reporting_line_update_rules",
+      "table": "reporting_line",
+      "sql": "CREATE TRIGGER trg_reporting_line_update_rules BEFORE UPDATE ON reporting_line\nWHEN NEW.person_id IS NOT OLD.person_id OR NEW.manager_person_id IS NOT OLD.manager_person_id\n  OR NEW.kind IS NOT OLD.kind OR NEW.valid_from IS NOT OLD.valid_from OR NEW.source IS NOT OLD.source\n  OR OLD.voided_at IS NOT NULL\n  OR (OLD.valid_to IS NOT NULL AND (NEW.valid_to IS NULL OR NEW.valid_to > OLD.valid_to))\nBEGIN SELECT RAISE(ABORT, 'line_rules'); END"
+    },
+    {
+      "name": "trg_reviewer_override_version",
+      "table": "reviewer_override",
+      "sql": "CREATE TRIGGER trg_reviewer_override_version BEFORE UPDATE ON reviewer_override\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_role_grant_version",
+      "table": "role_grant",
+      "sql": "CREATE TRIGGER trg_role_grant_version BEFORE UPDATE ON role_grant\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_score_version",
+      "table": "score",
+      "sql": "CREATE TRIGGER trg_score_version BEFORE UPDATE ON score\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_scorecard_profile_assignment_version",
+      "table": "scorecard_profile_assignment",
+      "sql": "CREATE TRIGGER trg_scorecard_profile_assignment_version BEFORE UPDATE ON scorecard_profile_assignment\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_split_rating_grant_version",
+      "table": "split_rating_grant",
+      "sql": "CREATE TRIGGER trg_split_rating_grant_version BEFORE UPDATE ON split_rating_grant\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_talent_placement_version",
+      "table": "talent_placement",
+      "sql": "CREATE TRIGGER trg_talent_placement_version BEFORE UPDATE ON talent_placement\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_target_version",
+      "table": "target",
+      "sql": "CREATE TRIGGER trg_target_version BEFORE UPDATE ON target\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_team_change_no_delete",
+      "table": "team_change",
+      "sql": "CREATE TRIGGER trg_team_change_no_delete BEFORE DELETE ON team_change BEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_team_change_rules",
+      "table": "team_change",
+      "sql": "CREATE TRIGGER trg_team_change_rules BEFORE UPDATE ON team_change\nWHEN OLD.state IN ('applied','declined','withdrawn','expired')\n AND NOT (NEW.state IS OLD.state AND NEW.decided_by_person_id IS OLD.decided_by_person_id\n          AND NEW.effective_on IS OLD.effective_on AND NEW.to_manager_person_id IS OLD.to_manager_person_id\n          AND OLD.corrected_by_id IS NULL AND NEW.corrected_by_id IS NOT NULL)\nBEGIN SELECT RAISE(ABORT, 'immutable'); END"
+    },
+    {
+      "name": "trg_team_change_version",
+      "table": "team_change",
+      "sql": "CREATE TRIGGER trg_team_change_version BEFORE UPDATE ON team_change\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_upload_version",
+      "table": "upload",
+      "sql": "CREATE TRIGGER trg_upload_version BEFORE UPDATE ON upload\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_waiver_version",
+      "table": "waiver",
+      "sql": "CREATE TRIGGER trg_waiver_version BEFORE UPDATE ON waiver\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     }
   ]
 }

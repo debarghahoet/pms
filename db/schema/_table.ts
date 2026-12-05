@@ -119,6 +119,9 @@ export function fk(table: string, column = 'id'): () => AnySQLiteColumn {
   };
 }
 
+/** A text column referencing `<table>.<column>`: `ref('subject_person_id', 'person').notNull()`. */
+export const ref = (name: string, table: string, column = 'id') => text(name).references(fk(table, column));
+
 /** Marks a table WITHOUT ROWID (08 §3): every one has a primary key. */
 export function withoutRowid<T extends SQLiteTable>(table: T): T {
   withoutRowidTables.add(getTableName(table));

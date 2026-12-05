@@ -2,7 +2,7 @@
 // The local D1 is the staging database's local copy, through the same config the apps use (14 §4).
 // Nothing here can reach a remote database: every wrangler call passes --local, and metrics are off.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +13,9 @@ export const migrationsDir = join(repoRoot, 'db', 'migrations');
 
 const WRANGLER_DB = ['pms-staging', '--local', '--env', 'staging', '--config', 'apps/pms-web/wrangler.toml'];
 
-/** The migration files in the order wrangler applies them: by their numeric prefix. */
+/** The migration files in the order wrangler applies them: by their numeric prefix. None before the first. */
 export function listMigrations() {
+  if (!existsSync(migrationsDir)) return [];
   return readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))
     .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10) || (a < b ? -1 : 1));

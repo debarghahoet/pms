@@ -5,15 +5,22 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1796449890670,
-      "tag": "0000_slice",
+      "when": 1796451267896,
+      "tag": "0000_init",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "6",
-      "when": 1796449892714,
+      "when": 1796451269440,
       "tag": "0001_version_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796451302308,
+      "tag": "0002_rule_triggers",
       "breakpoints": true
     }
   ]
