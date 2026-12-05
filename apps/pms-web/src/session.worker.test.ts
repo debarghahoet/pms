@@ -3,8 +3,11 @@
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ApiErrorBody, Session } from '@pms/contracts/api';
+import { AppError } from '@pms/platform/errors';
 import { addMs, type IsoInstant, nowUtc } from '@pms/platform/time';
 import { createApp } from './app';
+import { csrf, IDLE_REMAINING_HEADER, requireSession, type RouteDef } from './http';
+import { registerRoutes } from './routes';
 import { addPerson, addRole, addSession, prepareDb, spa, testEnv, type TestEnv } from './test-fixtures';
 
 const db = env.DB;
@@ -139,6 +142,76 @@ describe('API-005 GET /api/v1/session', () => {
     const res = await call(e, '/api/v1/session', { headers: spa(newSessionId()) });
     expect(res.status).toBe(500);
     expect(ApiErrorBody.parse(await res.json()).error).not.toHaveProperty('details');
+  });
+});
+
+describe('the idle header on /api/v1 answers (§8.3, 09 §4.1)', () => {
+  const idle = (res: Response) => res.headers.get(IDLE_REMAINING_HEADER);
+  /** The deployed app plus two routes that fail after the session step, registered the way every route is. */
+  function withFailingRoutes(e: TestEnv) {
+    const app = createApp(e);
+    const after: RouteDef[] = [
+      { id: 'API-T01', method: 'GET', path: '/api/v1/test/not-found', steps: [requireSession, () => Promise.reject(new AppError('NOT_FOUND', { reason: 'test' }))] },
+      { id: 'API-T02', method: 'POST', path: '/api/v1/test/write', steps: [requireSession, csrf, (c) => Promise.resolve(c.body(null, 204))] },
+    ];
+    registerRoutes(app, after);
+    return (path: string, init: RequestInit) => app.request(`https://pms.test${path}`, init, e);
+  }
+
+  it("carries the server's own deadline: what is left since the last recorded activity", async () => {
+    const e = testEnv(db);
+    const person = await addPerson(db);
+    const sid = await addSession(db, e.SESSION_PEPPER ?? '', person.id, { lastActivityAt: ago(4 * MIN) });
+    const left = Number(idle(await call(e, '/api/v1/session', { headers: spa(sid) })));
+    expect(left).toBeLessThanOrEqual(1800 - 240);
+    expect(left).toBeGreaterThan(1800 - 240 - 10);
+  });
+
+  it('counts from now once the request records activity, at the privileged limit too', async () => {
+    const e = testEnv(db);
+    const person = await addPerson(db);
+    const standard = await addSession(db, e.SESSION_PEPPER ?? '', person.id, { lastActivityAt: ago(6 * MIN) });
+    const privileged = await addSession(db, e.SESSION_PEPPER ?? '', person.id, { lastActivityAt: ago(6 * MIN), privileged: true });
+    expect(Number(idle(await call(e, '/api/v1/session', { headers: spa(standard) })))).toBeGreaterThan(1800 - 10);
+    expect(Number(idle(await call(e, '/api/v1/session', { headers: spa(privileged) })))).toBeGreaterThan(900 - 10);
+    expect(Number(idle(await call(e, '/api/v1/session', { headers: spa(privileged) })))).toBeLessThanOrEqual(900);
+  });
+
+  it('is on error answers made after the session step', async () => {
+    const e = testEnv(db);
+    const person = await addPerson(db);
+    const sid = await addSession(db, e.SESSION_PEPPER ?? '', person.id);
+    const request = withFailingRoutes(e);
+    const missing = await request('/api/v1/test/not-found', { headers: spa(sid) });
+    expect(missing.status).toBe(404);
+    expect(Number(idle(missing))).toBeGreaterThan(1800 - 10);
+    const noCsrf = spa(sid);
+    delete noCsrf['X-PMS-Request'];
+    const refused = await request('/api/v1/test/write', { method: 'POST', headers: noCsrf });
+    expect(refused.status).toBe(403);
+    expect(Number(idle(refused))).toBeGreaterThan(1800 - 10);
+    expect((await request('/api/v1/test/write', { method: 'POST', headers: spa(sid) })).headers.has(IDLE_REMAINING_HEADER)).toBe(true);
+  });
+
+  it('is absent without a live session, before the session step, off /api/v1 and on paths no route claims', async () => {
+    const e = testEnv(db);
+    const person = await addPerson(db);
+    const live = await addSession(db, e.SESSION_PEPPER ?? '', person.id);
+    const ended = await addSession(db, e.SESSION_PEPPER ?? '', person.id, { lastActivityAt: ago(31 * MIN) });
+    expect(idle(await call(e, '/api/v1/session', { headers: spa() }))).toBeNull(); // 401 UNAUTHENTICATED
+    const gone = await call(e, '/api/v1/session', { headers: spa(ended) });
+    expect(gone.status).toBe(401);
+    expect(idle(gone)).toBeNull(); // SESSION_ENDED
+    expect(idle(await call(e, '/api/v1/no-such-route', { headers: spa(live) }))).toBeNull();
+    const out = await call(e, '/auth/logout', { method: 'POST', headers: spa(live) });
+    expect(out.status).toBe(204);
+    expect(idle(out)).toBeNull();
+    const limited = testEnv(db);
+    limited.RL_API.allow = false;
+    const other = await addSession(db, limited.SESSION_PEPPER ?? '', person.id);
+    const res = await call(limited, '/api/v1/session', { headers: spa(other) });
+    expect(res.status).toBe(429);
+    expect(idle(res)).toBeNull();
   });
 });
 

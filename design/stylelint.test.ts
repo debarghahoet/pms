@@ -38,6 +38,7 @@ const SEEDED: [string, string, string][] = [
   ['transition-property: all', 'declaration-property-value-disallowed-list', rule('transition-property: all;')],
   ['a non-colour token as a colour', 'declaration-property-value-allowed-list', rule('color: var(--text-body);')],
   ['padding not from the spacing scale', 'declaration-property-value-allowed-list', rule('padding: var(--size-control-md);')],
+  ['one dock size as padding, without the other', 'declaration-property-value-allowed-list', rule('padding-block-end: var(--dock-size, 0px);')],
   ['a radius that is not a token', 'declaration-property-value-allowed-list', rule('border-radius: var(--space-2);')],
   ['a fixed text-box height', 'declaration-property-value-allowed-list', rule('block-size: var(--size-control-md);')],
   ['a max height not in svh', 'declaration-property-value-allowed-list', rule('max-block-size: 50%;')],
@@ -61,7 +62,7 @@ const SEEDED: [string, string, string][] = [
 ];
 
 // 11 §6.3, §13.3 and §11.2's patterns, and §12.3's edge cases: all must pass.
-const COMPLIANT = `/* the §6.3 popover, menu item and relay; the §13.3 card; §11.2's reservations */
+const COMPLIANT = `/* the §6.3 popover, menu item and relay; the §13.3 card; §11.2's reservations; <main>'s end (§11.7, AG-00) */
 @layer components {
   .popover {
     --nest-r: var(--radius-popover);
@@ -81,6 +82,7 @@ const COMPLIANT = `/* the §6.3 popover, menu item and relay; the §13.3 card; �
   .card { display: grid; gap: var(--space-4); padding: var(--space-5); border: var(--size-border) solid var(--color-border); border-radius: var(--radius-card); }
   .edge { margin-block-start: calc(var(--space-2) - 1px); margin-inline: calc(-1 * var(--space-2)); }
   .status { min-block-size: 1lh; min-inline-size: 12ch; font-variant-numeric: tabular-nums; }
+  .main { padding-block-end: calc(var(--dock-size, 0px) + var(--dock-offset, 0px)); }
   .label { font-size: var(--text-label); line-height: var(--text-label-lh); font-weight: var(--text-label-weight); color: var(--color-text-muted); }
   .icon { block-size: var(--size-icon-md); fill: currentColor; stroke: currentColor; }
   .root[data-hovered] { background-color: var(--color-bg-hover); }
@@ -165,7 +167,7 @@ describe('no unlayered component CSS (11 §13.1)', () => {
 // 11 §6.3: --nest-* are set by a container and read by its listed children; 11 §10, §11.6: --bar is set inline;
 // React Aria sets --trigger-width inline on a Select's or ComboBox's popover
 // 11 §11.7 rule 6: NoticeBar's ResizeObserver writes --dock-size on the root; AppShell reads it
-// 11 §11.7 rule 7: the sticky ActionBar writes --dock-offset there; NoticeBar and AppShell read it
+// 11 §11.7 rule 7: the fixed ActionBar (AG-00's decision) writes --dock-offset there; NoticeBar and AppShell read it
 const LOCAL = new Set(['--nest-r', '--nest-inset', '--bar', '--trigger-width', '--dock-size', '--dock-offset']);
 
 describe('every custom property a module reads exists', () => {

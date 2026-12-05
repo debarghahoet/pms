@@ -34,10 +34,11 @@ export function eligibleSql(alias: string): string {
 
 /**
  * AZ-11 (e), an access basis, for the person bound to `:p` *(proposal; WI-LL-09's facts refine it)*: a granted
- * role in force; a roster place or an assigned reviewer's place (`cycle_participant`); a current line over someone
- * on a roster; an active delegation, hand-off, split-rating, case or break-glass grant; or records of their own.
- * Every branch is an indexed lookup. A line alone isn't a basis, so people outside every programme (Sales in v1)
- * get "no access".
+ * role in force; a roster place or an assigned reviewer's place (`cycle_participant`); a primary line in force today
+ * over someone on a roster; an active delegation, hand-off, split-rating, case or break-glass grant; or records of
+ * their own. Every branch is an indexed lookup. A line alone isn't a basis, so people outside every programme (Sales
+ * in v1) get "no access". A line is in force on [valid_from, valid_to), as in WI-LL-09's facts (08 §6.3), and a
+ * dotted line gives nothing (AZ-77). A role grant's `valid_to` is its last day (AZ-02).
  */
 export const BASIS_SQL = `(
   EXISTS (SELECT 1 FROM role_grant g WHERE g.person_id = :p AND g.state = 'active'
@@ -45,8 +46,8 @@ export const BASIS_SQL = `(
   OR EXISTS (SELECT 1 FROM cycle_participant cp WHERE cp.subject_person_id = :p)
   OR EXISTS (SELECT 1 FROM cycle_participant cp WHERE cp.accountable_person_id = :p)
   OR EXISTS (SELECT 1 FROM reporting_line rl JOIN cycle_participant cp ON cp.subject_person_id = rl.person_id
-              WHERE rl.manager_person_id = :p AND rl.voided_at IS NULL AND rl.valid_from <= :today
-                AND (rl.valid_to IS NULL OR rl.valid_to >= :today))
+              WHERE rl.manager_person_id = :p AND rl.kind = 'primary' AND rl.voided_at IS NULL AND rl.valid_from <= :today
+                AND (rl.valid_to IS NULL OR rl.valid_to > :today))
   OR EXISTS (SELECT 1 FROM delegation d WHERE d.delegate_person_id = :p AND d.state = 'active')
   OR EXISTS (SELECT 1 FROM handoff_grant h WHERE h.old_manager_person_id = :p AND h.state = 'active')
   OR EXISTS (SELECT 1 FROM handoff_grant h WHERE h.new_manager_person_id = :p AND h.state = 'active')
