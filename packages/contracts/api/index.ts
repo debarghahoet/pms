@@ -9,4 +9,5 @@ export * from './persona.ts';
 export * from './health.ts';
 export * from './refs.ts';
 export * from './team.ts';
+export * from './scorecards.ts';
 export * from './endpoints.ts';
