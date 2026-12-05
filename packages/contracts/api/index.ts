@@ -7,4 +7,6 @@ export * from './capabilities.ts';
 export * from './session.ts';
 export * from './persona.ts';
 export * from './health.ts';
+export * from './refs.ts';
+export * from './team.ts';
 export * from './endpoints.ts';
