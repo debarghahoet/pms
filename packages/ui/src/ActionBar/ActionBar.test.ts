@@ -119,7 +119,8 @@ describe('the bottom stack: ActionBar fixed at every width', () => {
     expect([value(column, 'max-inline-size'), value(column, 'margin-inline')]).toEqual([value(content, 'max-inline-size'), value(content, 'margin-inline')]);
     expect(value(rows, 'max-inline-size')).toBe(value(fields, 'max-inline-size')); // from the column's start, as the form
     expect(own).toMatch(new RegExp(`${FIXED.replace(/[.[\]]/g, '\\$&')} \\.status,\\s*${FIXED.replace(/[.[\]]/g, '\\$&')} \\.row\\s*{`)); // the status line too
-    expect(value(box, 'padding-inline')).toBe('var(--layout-gutter)');
+    expect([value(box, 'padding-inline'), value(column, 'max-inline-size'), value(column, 'margin-inline'), value(rows, 'max-inline-size')])
+      .toEqual(['var(--layout-gutter)', 'var(--layout-content-max)', 'auto', 'var(--layout-measure)']); // and not all empty
   });
 
   it('sits the notice on the bar, and pads <main>\'s end and the scroll padding by both: 45 + 89 = 134', async () => {
