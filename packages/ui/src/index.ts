@@ -6,6 +6,8 @@ export { DiffList } from './DiffList/DiffList.tsx';
 export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
+export { LiveAnnouncer, announce, mountAnnouncer } from './LiveAnnouncer/LiveAnnouncer.tsx';
+export type { Politeness } from './LiveAnnouncer/LiveAnnouncer.tsx';
 export { Popover } from './Popover/Popover.tsx';
 export type { PopoverProps } from './Popover/Popover.tsx';
 export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, useSkeleton } from './Skeleton/Skeleton.tsx';
