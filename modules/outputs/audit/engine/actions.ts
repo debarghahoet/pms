@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = [
   'checkin.acknowledge',
   'checkin.amend',
   'checkin.view',
+  // An action item's own status (API-010, WI-LL-15): 08 names only its policy action, action_item.own_status
+  'action_item.status',
   // Reviews, outcomes and ratings (§5.5 B-10, B-11; §5.6 B-13; §5.7 B-14; §5.8)
   'review.submit',
   'outcome.release',

@@ -1,7 +1,8 @@
-// API-005's Session (08 §7.3; contracts' Session): the principal plus one read for what the shell needs at load.
-// Capabilities are WI-LL-09's (policy) and the delegation, hot-fix, guide and pause banners belong to the modules
-// that own them, so this build sends them empty.
+// API-005's Session (08 §7.3; contracts' Session): the principal plus one read batch for what the shell needs at
+// load, the policy's capability facts included (WI-LL-09). The delegation, hot-fix, guide and pause banners belong to
+// the modules that own them, so this build sends them empty.
 import type { Session } from '@pms/contracts/api';
+import { capabilitiesFor, capabilityFacts, capabilityQuery } from '@pms/policy';
 import { prepare, readBatch } from '@pms/platform/db';
 import { AppError } from '@pms/platform/errors';
 import { isUuid } from '@pms/platform/ids';
@@ -59,7 +60,12 @@ function rolesHeld(p: SessionPrincipal): Session['roles'] {
 
 /** API-005 for a signed-in principal. */
 export async function sessionView(db: D1Database, p: SessionPrincipal, now: IsoInstant, budget: Budget): Promise<Session> {
-  const [found] = await readBatch(db, [prepare(db, VIEW, { p: p.personId, now, today: istDate(now) })], budget);
+  const caps = capabilityQuery(p.personId, now);
+  const [found, facts] = await readBatch(
+    db,
+    [prepare(db, VIEW, { p: p.personId, now, today: istDate(now) }), prepare(db, caps.sql, caps.params)],
+    budget,
+  );
   const r = found?.results[0] as Record<string, unknown> | undefined;
   if (r === undefined || typeof r.display_name !== 'string') throw new AppError('INTERNAL', { reason: 'session_view_missing' });
   return {
@@ -72,7 +78,7 @@ export async function sessionView(db: D1Database, p: SessionPrincipal, now: IsoI
     stepUpUntil: p.stepUpUntil ?? null,
     idleLimitSeconds: p.idleLimitSeconds,
     absoluteExpiresAt: p.absoluteExpiresAt,
-    capabilities: [],
+    capabilities: capabilitiesFor(p, capabilityFacts(facts?.results[0])),
     banners: {
       actingFor: [],
       // AZ-19: on notice, a granted role is suspended; the banner says so to its holder.

@@ -35,13 +35,22 @@ function refused(outcome: Ineligible | 'locked'): AppError {
   return new AppError('FORBIDDEN', { details, reason: `sign_in_${outcome}` });
 }
 
-/** API-164 `step_up`: the current session, read only now that the code has matched. */
+/**
+ * API-164 `step_up`: the current session, read only now that the code has matched. Past that point a 401 can't mean
+ * a wrong code, so no session, or one the server doesn't hold, answers SESSION_ENDED like an expired one: SCR-01's
+ * form reads UNAUTHENTICATED as a wrong code (§A4.1a step 2).
+ */
 async function currentSession(c: AppContext, pepper: string) {
   const sid = sessionCookie(c);
-  if (sid === undefined) throw new AppError('UNAUTHENTICATED', { reason: 'no_session' });
-  const p = await loadPrincipal(c.env.DB, await sessionIdHash(sid, pepper), c.var.now, c.var.budget);
-  c.set('principal', p);
-  return p;
+  if (sid === undefined) throw new AppError('SESSION_ENDED', { reason: 'step_up_no_session' });
+  try {
+    const p = await loadPrincipal(c.env.DB, await sessionIdHash(sid, pepper), c.var.now, c.var.budget);
+    c.set('principal', p);
+    return p;
+  } catch (e) {
+    if (e instanceof AppError && e.code === 'UNAUTHENTICATED') throw new AppError('SESSION_ENDED', { reason: 'step_up_session_unknown', cause: e });
+    throw e;
+  }
 }
 
 /** `googleSignIn`: whether this build serves Google's sign-in, so SCR-01 never enables a button that leads nowhere. */

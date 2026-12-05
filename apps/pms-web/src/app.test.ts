@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ApiErrorBody, Health } from '@pms/contracts/api';
-import { app, createApp } from './app';
+import { app, contentKeyCache, createApp } from './app';
 import type { Bindings } from './http';
+import { randomSecret, spa, testEnv, tripwireDb } from './test-fakes';
 
 // No secrets and no D1: the app still builds, answers the health check and refuses unknown paths (08 §7.1, AZ-09).
 const env = { APP_ORIGIN: 'https://pms.test', ALLOWED_HD: 'example.test', ENVIRONMENT: 'production' } satisfies Partial<Bindings>;
@@ -45,5 +46,57 @@ describe('pms-web shell', () => {
     const text = await res.text();
     expect(text).not.toContain('secret detail');
     expect(ApiErrorBody.parse(JSON.parse(text)).error.code).toBe('INTERNAL');
+  });
+});
+
+describe('the check-in routes and My tasks (WI-LL-15)', () => {
+  // API-007, API-010, API-012 and API-014 to API-020, each by its method.
+  const id = crypto.randomUUID();
+  const CALLS = [
+    ['GET', '/api/v1/me/tasks'],
+    ['PATCH', `/api/v1/me/action-items/${id}`],
+    ['POST', `/api/v1/assignments/${id}/start`],
+    ['GET', `/api/v1/records/${id}`],
+    ['PUT', `/api/v1/records/${id}/draft`],
+    ['DELETE', `/api/v1/records/${id}/draft`],
+    ['POST', `/api/v1/records/${id}/submit`],
+    ['POST', `/api/v1/records/${id}/amend`],
+    ['POST', `/api/v1/records/${id}/acknowledge`],
+    ['GET', `/api/v1/records/${id}/versions/1`],
+  ] as const;
+
+  it.each(['production', 'staging'])('are served in %s, behind the API limit and the session step, before any query', async (environment) => {
+    const db = tripwireDb();
+    const e = testEnv(db, { ENVIRONMENT: environment, PERSONA_ACCESS_CODE: randomSecret() });
+    const built = createApp(e);
+    for (const [method, path] of CALLS) {
+      const res = await built.request(`https://pms.test${path}`, { method, headers: spa() }, e);
+      expect([method, path, res.status]).toEqual([method, path, 401]);
+      expect(ApiErrorBody.parse(await res.json()).error.code).toBe('UNAUTHENTICATED');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
+    expect(e.RL_API.keys).toEqual(CALLS.map(() => 'ip:192.0.2.10'));
+    expect(db.uses).toEqual([]);
+  });
+});
+
+describe('the content keys (08 §12.1)', () => {
+  const kek = { CONTENT_KEK_V1: randomSecret(), KEK_CURRENT: '1' } satisfies Partial<Bindings>;
+
+  it('imports the keys once and keeps them', async () => {
+    const keys = contentKeyCache();
+    const first = keys(kek);
+    expect(keys(kek)).toBe(first);
+    expect((await first).keks.currentId).toBe('v1');
+    expect(keys({})).toBe(first);
+  });
+
+  it('never keeps a failed import: the next call tries again', async () => {
+    const keys = contentKeyCache();
+    await expect(keys({ KEK_CURRENT: '1' })).rejects.toMatchObject({ code: 'INTERNAL', reason: 'crypto_kek_current_missing' });
+    await expect(keys({ KEK_CURRENT: '1', CONTENT_KEK_V1: 'too-short' })).rejects.toMatchObject({ code: 'INTERNAL', reason: 'crypto_kek_invalid' });
+    const ok = keys(kek);
+    expect((await ok).keks.currentId).toBe('v1');
+    expect(keys({})).toBe(ok);
   });
 });

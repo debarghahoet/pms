@@ -20,7 +20,6 @@ import {
   RECORD_ENDPOINTS,
   SubmitBody,
 } from '@pms/contracts/api';
-import type { AuditAction } from '@pms/audit';
 import { AppError } from '@pms/platform/errors';
 import { type Context, type Env, type ErrorHandler, Hono, type MiddlewareHandler } from 'hono';
 import {
@@ -50,8 +49,6 @@ export interface CheckinRoutesDeps<E extends Env> {
   readonly steps?: (route: CheckinRoute) => readonly MiddlewareHandler<E>[];
   /** An error answer for this app on its own (tests). Mounted, leave it out so errors reach the app's mapper (§7.2). */
   readonly onError?: ErrorHandler<E>;
-  /** API-010's audit action until the allow-list has `action_item.status` (tests only). */
-  readonly itemAuditAction?: AuditAction;
 }
 
 /** 08 §7.1: a JSON body of at most 64 KB. */
@@ -120,7 +117,7 @@ export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E
     const { id } = params(c, E['API-010'].params);
     const key = idempotencyKey(c);
     await body(c, ActionItemDoneBody);
-    const out = await markItemDone(await ctx(c), id, key, deps.itemAuditAction ? { auditAction: deps.itemAuditAction } : {});
+    const out = await markItemDone(await ctx(c), id, key);
     written(c, out.replayed);
     return c.json(out.value);
   });
