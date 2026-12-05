@@ -51,6 +51,10 @@ export function mountAnnouncer(): void {
   if (regions?.root.isConnected) return;
   const root = document.createElement('div');
   root.dataset['component'] = 'live-announcer';
+  // A React Aria modal makes everything outside it inert, except live announcers marked like this
+  // one. Without it, nothing said while a Dialog is open would be heard. Set before the node is
+  // added, so a modal that is already open sees it too.
+  root.dataset['liveAnnouncer'] = 'true';
   Object.assign(root.style, VISUALLY_HIDDEN);
   const polite = region('polite');
   const assertive = region('assertive');

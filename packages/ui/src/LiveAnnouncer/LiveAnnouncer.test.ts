@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { createElement as h } from 'react';
+import { Dialog, Modal } from 'react-aria-components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANNOUNCE_CLEAR_MS, ANNOUNCE_DEDUPE_MS, ANNOUNCE_FIRST_DELAY_MS, LiveAnnouncer, announce, mountAnnouncer, unmountAnnouncer,
@@ -81,5 +82,33 @@ describe('LiveAnnouncer (CMP-19)', () => {
     announce('Saved again');
     expect(document.activeElement).toBe(input);
     input.remove();
+  });
+
+  describe('while a modal dialog is open (React Aria hides the rest of the page)', () => {
+    const hidden = (el: HTMLElement | null): boolean => el?.inert === true || el?.getAttribute('aria-hidden') === 'true';
+    const modal = (): void => {
+      render(h(Modal, { isOpen: true }, h(Dialog, { 'aria-label': 'Release ratings' }, 'Release 9 ratings?')));
+    };
+
+    it('stays audible when it existed before the dialog opened', () => {
+      const page = document.createElement('main');
+      document.body.append(page);
+      mountAnnouncer();
+      modal();
+      expect(hidden(page)).toBe(true); // the control: the page behind the dialog is hidden
+      expect(hidden(document.querySelector('[data-component="live-announcer"]'))).toBe(false);
+      announce('Releasing…');
+      expect(said('polite')).toEqual(['Releasing…']);
+      page.remove();
+    });
+
+    it('stays audible when it is created while the dialog is open', async () => {
+      modal();
+      announce('Releasing…');
+      await act(async () => {}); // React Aria's MutationObserver sees the new node
+      expect(hidden(document.querySelector('[data-component="live-announcer"]'))).toBe(false);
+      vi.advanceTimersByTime(ANNOUNCE_FIRST_DELAY_MS);
+      expect(said('polite')).toEqual(['Releasing…']);
+    });
   });
 });
