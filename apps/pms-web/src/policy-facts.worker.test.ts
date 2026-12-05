@@ -134,6 +134,23 @@ describe('lines, delegations and moves at their boundaries', () => {
   });
 });
 
+describe('the current employment period (AZ-34)', () => {
+  // The seed's people have employee numbers; the people this file adds have none and no employment period.
+  it('is open for every active or on-notice person in the seed, so only exited people lose their relationship bases', async () => {
+    const without = await db
+      .prepare(
+        `SELECT p.employee_number AS n FROM person p WHERE p.status IN ('active', 'on_notice') AND p.employee_number IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM employment_period e WHERE e.person_id = p.id AND e.exited_on IS NULL)`,
+      )
+      .all<{ n: string }>();
+    expect(without.results).toEqual([]);
+    const counted = await db
+      .prepare("SELECT count(*) AS n FROM person WHERE status IN ('active', 'on_notice') AND employee_number IS NOT NULL")
+      .first<{ n: number }>();
+    expect(counted?.n).toBeGreaterThan(0);
+  });
+});
+
 describe('capabilityQuery over the seed', () => {
   it("reads a manager's reports and reviewees, a head's oversight and a member's goals", async () => {
     expect(await capabilities(await seeded('SYN-T002'))).toMatchObject({ hasReports: true, hasReviewees: true, inGoals: true, isDepartmentHead: false });
