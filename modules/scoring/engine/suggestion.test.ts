@@ -52,10 +52,8 @@ describe('suggestion: golden cases from 04 §5.1 (PM-05, D33)', () => {
   it('the annual uses every week of the year: H2 at 3.70 gives 3.47 → 3, at 3.80 gives 3.53 → 4', () => {
     const year = (h2: string) => suggestion(weeksOf([...H1_SCORES, ...Array<string>(26).fill(h2)]), YEAR, RULE);
     const [low, high] = [year('3.70'), year('3.80')];
-    expect(low).toMatchObject({ basis: 'weekly_scores', value: 3, weeks: 51 });
-    expect(high).toMatchObject({ basis: 'weekly_scores', value: 4, weeks: 51 });
-    expect(low.basis === 'weekly_scores' && displayFixed(low.mean, 2)).toBe('3.47');
-    expect(high.basis === 'weekly_scores' && displayFixed(high.mean, 2)).toBe('3.52'); // 3.5255…: shown truncated, still ≥ 3.50
+    expect(low).toEqual({ basis: 'weekly_scores', value: 3, mean: fraction(886n, 255n), weeks: 51 }); // 177.20 ÷ 51 = 3.4745…
+    expect(high).toEqual({ basis: 'weekly_scores', value: 4, mean: fraction(899n, 255n), weeks: 51 }); // 179.80 ÷ 51 = 3.5254…
   });
 });
 

@@ -89,10 +89,10 @@ export function roundHalfUp(a: Fraction): bigint {
 }
 
 /**
- * For display only (PM-16; CFG-179's displayDecimals). Truncates toward zero, by integer division, so a shown value is
- * at or above any edge of at most `places` decimals exactly when the value is: a mean of 2.4987 shows 2.49 beside a
- * suggestion of 2, and an achievement of 0.7999 shows 0.79 beside band point 1, never 0.80. 09 §9.4 fixes the number of
- * decimals but no rounding mode; half up is fixed only for the suggestion (D74).
+ * Display only (PM-16; CFG-179's displayDecimals), and engine-internal: screens format in the SPA (09 §9.4), and which
+ * rounding their 2 decimals use is open. This one truncates toward zero, by integer division, so a shown value is at or
+ * above any edge of at most `places` decimals exactly when the value is (an achievement of 0.7999 shows 0.79 beside
+ * band point 1, never 0.80). 04 §5.1's illustrative figures round half up instead (0.77, 3.53).
  */
 export function displayFixed(a: Fraction, places: number): string {
   if (!Number.isInteger(places) || places < 0 || places > 12) throw bug('scoring_display_places');
