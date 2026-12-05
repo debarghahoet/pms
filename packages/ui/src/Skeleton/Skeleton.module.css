@@ -1,9 +1,5 @@
 /* CMP-27 Skeleton (11 §11.6): flat bars, no shimmer, inside the component's own boxes. */
 @layer components {
-  /* the first 300 ms of a load: the region keeps its box but paints nothing (UX-29) */
-  [data-skeleton="pending"] {
-    visibility: hidden;
-  }
   .bar {
     display: block;
     block-size: 1lh;                       /* one line at the surrounding text token */

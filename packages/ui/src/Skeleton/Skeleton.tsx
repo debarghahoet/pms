@@ -9,13 +9,19 @@ export const SKELETON_ROWS = 5;
 export interface SkeletonRegionProps {
   'aria-busy'?: true;
   'data-skeleton'?: 'pending' | 'shown';
+  style?: CSSProperties;
 }
+
+// Inline, not in the CSS Module: a consumer that imports only the hook would otherwise lose the
+// rule when the bundler drops the module's unused class map (seen in a Vite library build).
+const PENDING: CSSProperties = { visibility: 'hidden' };
 
 /**
  * CMP-27, as 11 §11.6 rule 1 has it: the skeleton is a component's own loading state, in its own
  * boxes, so this is the timing and the busy flag for that state. Spread the result on the region.
  * While `loading`, the region is `aria-busy` and keeps its box from the first render; it stays
- * invisible for 300 ms (`pending`), then shows its bars and real labels (`shown`).
+ * invisible for 300 ms (`pending`, `visibility: hidden` inline), then shows its bars and real
+ * labels (`shown`). Merge `style` if the region has its own.
  */
 export function useSkeleton(loading: boolean): SkeletonRegionProps {
   const [shown, setShown] = useState(false);
@@ -28,7 +34,7 @@ export function useSkeleton(loading: boolean): SkeletonRegionProps {
     };
   }, [loading]);
   if (!loading) return {};
-  return { 'aria-busy': true, 'data-skeleton': shown ? 'shown' : 'pending' };
+  return shown ? { 'aria-busy': true, 'data-skeleton': 'shown' } : { 'aria-busy': true, 'data-skeleton': 'pending', style: PENDING };
 }
 
 export interface SkeletonBarProps {

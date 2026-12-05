@@ -29,12 +29,14 @@ describe('Skeleton (CMP-27)', () => {
   it('is busy and keeps its box from the first render, but paints nothing for 300 ms', () => {
     render(h(Summary, { loading: true }));
     expect(region().getAttribute('aria-busy')).toBe('true');
-    expect(region().getAttribute('data-skeleton')).toBe('pending'); // visibility: hidden, box kept
+    expect(region().getAttribute('data-skeleton')).toBe('pending');
+    expect(region().style.visibility).toBe('hidden'); // paints nothing, keeps its box
     expect(region().textContent).toBe('Open tasks'); // in the DOM from the start: nothing is inserted later
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
     expect(region().getAttribute('data-skeleton')).toBe('pending');
     act(() => vi.advanceTimersByTime(1));
     expect(region().getAttribute('data-skeleton')).toBe('shown');
+    expect(region().style.visibility).toBe('');
   });
 
   it('replaces the bars with data in the same element, and clears the busy flag', () => {
