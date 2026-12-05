@@ -11,6 +11,7 @@ import { addMs, type IsoInstant, istDate, nowUtc } from '@pms/platform/time';
 import { BASIS_SQL, eligibleSql, ineligibility, type Ineligible, PRIVILEGED_SQL, SYSTEM_ADMIN_SQL } from '../engine/eligibility.ts';
 import type { IdentityClaims } from '../engine/identity.ts';
 import { mfaRefusal, stepUpRefusal } from '../engine/oidc.ts';
+import type { Persona } from '../engine/personas.ts';
 import { ABSOLUTE_MS, idleLimitFor, MAX_SESSIONS, type SessionPrincipal, type SessionVia } from '../engine/session.ts';
 import type { RequestOrigin } from './session.ts';
 
@@ -221,10 +222,36 @@ async function openSession(db: D1Database, personId: string, action: SignInActio
   return { ok: true };
 }
 
-/** API-164 `login` (§A4.1a step 4): §8.2's batch without the identity-link step, marked `via = 'persona'`. */
-export async function personaSignIn(db: D1Database, personId: string, persona: string, ctx: SignInContext, budget: Budget): Promise<PersonaSignInResult> {
-  const details: PersonaSignInAuditDetails = { persona, mode: 'login' };
-  const r = await openSession(db, personId, 'auth.persona_sign_in', ctx, budget, { via: 'persona', authTimeAt: null, details });
+/** The seeded person a persona signs in as, by `person.employee_number` (unique), or null when the seed lacks them. */
+async function personByNumber(db: D1Database, employeeNumber: string, budget: Budget): Promise<string | null> {
+  const [found] = await readBatch(db, [prepare(db, 'SELECT p.id FROM person p WHERE p.employee_number = :n', { n: employeeNumber })], budget);
+  const id = (found?.results[0] as Row | undefined)?.id;
+  return typeof id === 'string' ? id : null;
+}
+
+/** A person's employee number, which names their persona (§A4.1a), or null. */
+export async function employeeNumberOf(db: D1Database, personId: string, budget: Budget): Promise<string | null> {
+  const [found] = await readBatch(db, [prepare(db, 'SELECT p.employee_number FROM person p WHERE p.id = :p', { p: personId })], budget);
+  const n = (found?.results[0] as Row | undefined)?.employee_number;
+  return typeof n === 'string' ? n : null;
+}
+
+/**
+ * API-164 `login` (§A4.1a step 4): the persona's seeded person, then §8.2's batch without the identity-link step,
+ * marked `via = 'persona'`. A persona the seed lacks is refused as "no access".
+ */
+export async function personaSignIn(
+  db: D1Database,
+  persona: Pick<Persona, 'key' | 'employeeNumber'>,
+  ctx: SignInContext,
+  budget: Budget,
+): Promise<PersonaSignInResult> {
+  const details: PersonaSignInAuditDetails = { persona: persona.key, mode: 'login' };
+  const personId = await personByNumber(db, persona.employeeNumber, budget);
+  const r =
+    personId === null
+      ? await refuse(db, 'auth.persona_sign_in', { outcome: 'no_access', reason: 'persona_unseeded', actorRef: null, subjectId: null }, ctx, budget, details)
+      : await openSession(db, personId, 'auth.persona_sign_in', ctx, budget, { via: 'persona', authTimeAt: null, details });
   if (r.ok) return r;
   const outcome = r.outcome;
   if (outcome === 'unmatched' || outcome === 'failed') throw new AppError('INTERNAL', { reason: `persona_refusal:${outcome}` });

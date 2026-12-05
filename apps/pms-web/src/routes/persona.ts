@@ -2,6 +2,7 @@
 // holds. Nothing reaches D1 before the sign-in limit and the access code pass (AZ-13): a wrong code is a log line.
 import {
   codeMatches,
+  employeeNumberOf,
   type Ineligible,
   loadPrincipal,
   newSessionId,
@@ -80,12 +81,13 @@ export function personaRoutes(personas: PersonaDirectory, googleServed: boolean)
         const sid = newSessionId();
         const ctx = { sessionIdHash: await sessionIdHash(sid, pepper), now: c.var.now, origin: await origin(c) };
         if (body.mode === 'login') {
-          const result = await personaSignIn(c.env.DB, persona.personId, persona.key, ctx, c.var.budget);
+          const result = await personaSignIn(c.env.DB, persona, ctx, c.var.budget);
           if (!result.ok) throw refused(result.outcome);
         } else {
           const p = await currentSession(c, pepper);
           // A Google session can't step up here, and a persona session only as its own persona (§A4.1a).
-          if (p.via !== 'persona' || p.personId !== persona.personId) throw new AppError('FORBIDDEN', { reason: 'step_up_other_persona' });
+          const own = p.via === 'persona' && (await employeeNumberOf(c.env.DB, p.personId, c.var.budget)) === persona.employeeNumber;
+          if (!own) throw new AppError('FORBIDDEN', { reason: 'step_up_other_persona' });
           await personaStepUp(c.env.DB, p, persona.key, ctx, c.var.budget);
         }
         setSessionCookie(c, sid);

@@ -1,6 +1,6 @@
 // API-004 step-up (08 §8.4, §A4.1a). A persona session goes to SCR-01's persona step-up form; a Google session to
 // Google with §8.4's claims request, in a build that serves Google's sign-in.
-import type { IdentityProvider, PersonaDirectory } from '@pms/access';
+import { employeeNumberOf, type IdentityProvider, type PersonaDirectory } from '@pms/access';
 import { PERSONA_STEP_UP_PATH, StepUpQuery } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { principal, rateLimit, readQuery, requireSession, type RouteDef, sessionKey } from '../http';
@@ -26,7 +26,8 @@ export function stepUpRoute(personas: PersonaDirectory, personaOn: boolean, iden
         const q = readQuery(c, StepUpQuery);
         const p = principal(c);
         if (p.via === 'persona') {
-          const persona = personaOn ? personas.byPersonId(p.personId) : undefined;
+          const n = personaOn ? await employeeNumberOf(c.env.DB, p.personId, c.var.budget) : null;
+          const persona = n === null ? undefined : personas.byEmployeeNumber(n);
           if (persona === undefined) throw new AppError('FORBIDDEN', { reason: 'persona_step_up_unavailable' });
           return c.redirect(personaStepUpUrl(persona.key, q.return), 302);
         }

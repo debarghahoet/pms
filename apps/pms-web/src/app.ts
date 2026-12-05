@@ -3,17 +3,18 @@
 // → log line. The routes come from the registry in routes.ts, built from `env` once per isolate (§A4.1a).
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
-import { personaDirectory, PROPOSED_PERSONAS } from '@pms/access';
+import { personaDirectory } from '@pms/access';
 import { AppError } from '@pms/platform/errors';
 import { type AppDeps, type AppEnv, type Bindings, errorResponse, requestContext } from './http';
+import { PERSONAS } from '../../../db/seed/personas.ts';
 import { registerRoutes, routeKey, routeTable } from './routes';
 
 export type { AppDeps, Bindings } from './http';
 
-/** What the deployed Worker is built with: the proposed persona list (WI-LL-07 fixes it) and, until WI-LL-08's
- * Google wiring, no identity provider. */
+/** What the deployed Worker is built with: the seed's personas (WI-LL-07) and, until Google's adapter is wired, no
+ * identity provider, so no build serves API-001 or API-002. */
 export function defaultDeps(): AppDeps {
-  return { personas: personaDirectory(PROPOSED_PERSONAS) };
+  return { personas: personaDirectory(PERSONAS) };
 }
 
 /** The app for one configuration: its routes are fixed when it is built. */

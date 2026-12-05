@@ -28,10 +28,12 @@ async function world(specs: Record<string, Parameters<typeof addPerson>[1] & { r
   const people: World['people'] = {};
   const list: Persona[] = [];
   for (const [key, spec] of Object.entries(specs)) {
-    const p = spec.seeded === false ? { id: uuid(), ref: '' } : await addPerson(db, spec);
+    // A fresh employee number per test: the persona names its person by it, never by id (§A4.1a).
+    const employeeNumber = `SYN-TEST-${uuid()}`;
+    const p = spec.seeded === false ? { id: uuid(), ref: '' } : await addPerson(db, { ...spec, employeeNumber });
     if (spec.role !== undefined) await addRole(db, p.id, spec.role);
     people[key] = p;
-    list.push({ key, label: `Persona ${key}`, team: 'tech', roles: [], personId: p.id });
+    list.push({ key, label: `Persona ${key}`, team: 'tech', roles: [], employeeNumber });
   }
   return { e, code, deps: { personas: personaDirectory(list) }, people };
 }

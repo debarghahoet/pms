@@ -2,7 +2,7 @@
 // Spine, layer 2: sessions, sign-in and the statements other modules' batches use to end sessions.
 export { UNKNOWN_IP_PREFIX, ipPrefix, uaHash } from './engine/client.ts';
 export { ineligibility, type Ineligible, type PersonState } from './engine/eligibility.ts';
-export { type Persona, type PersonaDirectory, personaDirectory, PROPOSED_PERSONAS } from './engine/personas.ts';
+export { type Persona, type PersonaDirectory, personaDirectory } from './engine/personas.ts';
 export { codeMatches, isSessionId, newSessionId, sessionIdHash, sha256Hex } from './engine/secrets.ts';
 export {
   ABSOLUTE_MS,
@@ -17,6 +17,7 @@ export {
 export { endSessionsStmt, exitedSessionsStmt, loadPrincipal, type RequestOrigin, signOut } from './dal/session.ts';
 export { sessionView } from './dal/view.ts';
 export {
+  employeeNumberOf,
   googleSignIn,
   googleStepUp,
   personaSignIn,

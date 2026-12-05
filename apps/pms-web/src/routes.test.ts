@@ -6,8 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { personaDirectory } from '@pms/access';
 import { ApiErrorBody, PersonaList } from '@pms/contracts/api';
-import { uuid } from '@pms/platform/ids';
-import { createApp } from './app';
+import { PERSONAS } from '../../../db/seed/personas.ts';
+import { app, createApp } from './app';
 import type { AppDeps, Bindings } from './http';
 import { personaEnabled, routeTable } from './routes';
 import { fakeIdentity, randomSecret, spa, testEnv, tripwireDb } from './test-fakes';
@@ -34,8 +34,8 @@ const VARS = {
 
 const deps: AppDeps = {
   personas: personaDirectory([
-    { key: 'tech_engineer', label: 'Tech engineer', team: 'tech', roles: [], personId: uuid() },
-    { key: 'hr_admin_1', label: 'HR admin (first)', team: 'hr_and_admin', roles: ['hr_admin'], personId: uuid() },
+    { key: 'tech_engineer', label: 'Tech engineer', team: 'tech', roles: [], employeeNumber: 'SYN-TEST-1' },
+    { key: 'hr_admin_1', label: 'HR admin (first)', team: 'hr_and_admin', roles: ['hr_admin'], employeeNumber: 'SYN-TEST-2' },
   ]),
 };
 
@@ -133,6 +133,33 @@ describe('test 4a: the route table, four ways', () => {
         expect(res.status).toBe(404);
         expect(await shape(res)).toEqual(await shape(await app.request('https://pms.test/auth/zzz', { headers: spa() }, env)));
       }
+    }
+    expect(db.uses).toEqual([]);
+  });
+
+  // What src/index.ts deploys: the seed's personas, and no identity provider until Google's adapter is wired.
+  it.each(['production', 'staging'] as const)('the deployed handler in %s, with the code and the client secret set', async (deploy) => {
+    const db = tripwireDb();
+    const env = testEnv(db, {
+      ...(VARS[deploy] as Partial<Bindings>),
+      PERSONA_ACCESS_CODE: randomSecret(),
+      OIDC_CLIENT_ID: 'client.test',
+      OIDC_CLIENT_SECRET: randomSecret(),
+    });
+    const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined, props: {} } as unknown as ExecutionContext;
+    const get = async (path: string): Promise<Response> => app.fetch(new Request(`https://pms.test${path}`, { headers: spa() }), env, ctx);
+    const unknown = await shape(await get('/auth/zzz'));
+    const paths = ['/auth/login', '/auth/callback?state=s&code=c', ...(deploy === 'production' ? ['/auth/personas'] : [])];
+    for (const path of paths) {
+      const res = await get(path);
+      expect(res.status).toBe(404);
+      expect(await shape(res)).toEqual(unknown);
+    }
+    if (deploy === 'staging') {
+      const body = PersonaList.parse(await (await get('/auth/personas')).json());
+      expect(body.googleSignIn).toBe(false);
+      // Each seeded persona, in the seed's order, without its employee number (Persona is a strict object).
+      expect(body.items).toEqual(PERSONAS.map(({ key, label, team, roles }) => ({ key, label, team, roles })));
     }
     expect(db.uses).toEqual([]);
   });

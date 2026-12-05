@@ -5,19 +5,9 @@ import { newSessionId, sessionIdHash } from '@pms/access';
 import { uuid } from '@pms/platform/ids';
 import { addMs, type IsoInstant, nowUtc } from '@pms/platform/time';
 
-/**
- * §A4.1a's column, added with its DDL when the migrations don't have it yet. AG-02's migration 0003 adds it on
- * main; once that lands this does nothing.
- */
-export async function ensureSessionVia(db: D1Database): Promise<void> {
-  const cols = await db.prepare("SELECT name FROM pragma_table_info('session')").all<{ name: string }>();
-  if (cols.results.some((c) => c.name === 'via')) return;
-  await db.prepare("ALTER TABLE session ADD COLUMN via TEXT NOT NULL DEFAULT 'google' CHECK (via IN ('google','persona'))").run();
-}
-
+/** The real schema, migration 0003's `session.via` included. */
 export async function prepareDb(db: D1Database): Promise<void> {
   await applyMigrations(db);
-  await ensureSessionVia(db);
 }
 
 export {
@@ -42,6 +32,8 @@ export interface PersonSpec {
   readonly exitedOn?: string | null;
   /** Gives the person a roster place, an access basis (AZ-11 e); default true. */
   readonly basis?: boolean;
+  /** `person.employee_number`, which a persona names (§A4.1a); none by default. */
+  readonly employeeNumber?: string;
 }
 
 const T = '2026-01-01T00:00:00.000Z';
@@ -55,11 +47,12 @@ export async function addPerson(db: D1Database, spec: PersonSpec = {}): Promise<
   await db
     .prepare(
       `INSERT INTO person (id, work_email, display_name, employment_type, joined_on, exited_on, on_notice_since, status,
-         suspended, created_via, created_at, updated_at) VALUES (?1, ?2, ?3, 'employee', ?4, ?5, ?6, ?7, ?8, 'load', ?9, ?9)`,
+         suspended, created_via, created_at, updated_at, employee_number)
+       VALUES (?1, ?2, ?3, 'employee', ?4, ?5, ?6, ?7, ?8, 'load', ?9, ?9, ?10)`,
     )
     // The CHECK needs a lower-case value with @ after the first character; no address.
     .bind(id, `${id}@`, `Synthetic ${id.slice(0, 8)}`, spec.joinedOn === undefined ? '2025-01-01' : spec.joinedOn, exitedOn,
-      status === 'on_notice' ? '2026-01-01' : null, status, spec.suspended ? 1 : 0, T)
+      status === 'on_notice' ? '2026-01-01' : null, status, spec.suspended ? 1 : 0, T, spec.employeeNumber ?? null)
     .run();
   await db.prepare('INSERT INTO person_ref (ref, person_id, created_at) VALUES (?1, ?2, ?3)').bind(ref, id, T).run();
   if (spec.basis ?? true) await addRosterPlace(db, id);
