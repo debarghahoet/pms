@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 const nodeGlobals = { process: 'readonly', console: 'readonly', module: 'writable', require: 'readonly', URL: 'readonly' };
 
 export default defineConfig(
-  { ignores: ['**/node_modules/**', 'dist/**', '.wrangler/**', '.claude/**', 'design/**', '**/*.d.ts'] },
+  { ignores: ['**/node_modules/**', 'dist/**', '.wrangler/**', '.claude/**', 'test-results/**', 'playwright-report/**', 'blob-report/**', 'design/**', '**/*.d.ts'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -23,6 +23,18 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         { selector: "NewExpression[callee.name='Date']", message: 'Use @pms/platform/time for dates (LL-05).' },
+      ],
+    },
+  },
+  {
+    // Server code reaches the network only through @pms/platform/net's allow-list (07 AR-12).
+    files: ['apps/pms-web/src/**/*.ts', 'apps/pms-jobs/**/*.ts', 'modules/**/*.ts', 'packages/policy/**/*.ts', 'packages/platform/**/*.ts'],
+    ignores: ['packages/platform/net/**', 'packages/platform/log/**', '**/*.test.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'console', message: 'Use @pms/platform/log (LL-25).' },
+        { name: 'fetch', message: 'Use createEgress from @pms/platform/net (07 AR-12).' },
       ],
     },
   },

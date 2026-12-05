@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "tokens": "python3 -I -B design/build_tokens.py design/DESIGN.md packages/ui/src",
-    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.spa.json",
+    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.spa.json && tsc -p e2e/tsconfig.json",
     "lint": "eslint .",
     "depcruise": "depcruise apps packages modules --config .dependency-cruiser.cjs",
     "deps:count": "node tools/count-deps.mjs",
@@ -33,6 +33,7 @@
     "@cloudflare/workers-types": "5.20261203.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
     "@types/papaparse": "5.5.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
