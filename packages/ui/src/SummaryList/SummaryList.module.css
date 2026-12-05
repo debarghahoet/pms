@@ -1,0 +1,73 @@
+/* CMP-30 SummaryList: the card ladder's first two rungs, inside a group 8 < between groups 16. */
+@layer components {
+  .list {
+    display: grid;
+    gap: var(--space-4);                       /* between groups */
+    margin: 0;
+  }
+  .group {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);                       /* inside a group */
+  }
+  .term {
+    font-size: var(--text-label);
+    line-height: var(--text-label-lh);
+    font-weight: var(--text-label-weight);
+    letter-spacing: var(--text-label-tracking);
+    color: var(--color-text);
+    overflow-wrap: anywhere;                   /* long text wraps, never truncates (1.4.12) */
+  }
+  .value {
+    margin: 0;
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+  .value[data-empty] {
+    color: var(--color-text-muted);
+  }
+  .help {
+    margin: 0;
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+    color: var(--color-text-muted);
+  }
+
+  /* rows: label beside value from 600 px, aligned across rows on one subgrid */
+  @media (width >= 600px) {
+    .list[data-variant="rows"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      column-gap: var(--space-4);
+    }
+    .list[data-variant="rows"] .group {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+    .list[data-variant="rows"] :is(.value, .help) {
+      grid-column: 2;
+    }
+  }
+
+  /* tiles: counts side by side, wrapping; the figure is tabular with a reserved width (LS-3) */
+  .list[data-variant="tiles"] {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .list[data-variant="tiles"] .group {
+    flex: 1 1 max-content;                     /* wraps to the next line before squeezing; long labels still wrap */
+  }
+  .list[data-variant="tiles"] .value:not([data-empty]) {
+    min-inline-size: 5ch;                      /* "1,234" in tabular numerals */
+    font-size: var(--text-figure);
+    line-height: var(--text-figure-lh);
+    font-weight: var(--text-figure-weight);
+    letter-spacing: var(--text-figure-tracking);
+    font-variant-numeric: var(--text-figure-numeric);
+  }
+}

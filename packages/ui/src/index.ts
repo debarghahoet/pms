@@ -6,3 +6,5 @@ export { Popover } from './Popover/Popover.tsx';
 export type { PopoverProps } from './Popover/Popover.tsx';
 export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, useSkeleton } from './Skeleton/Skeleton.tsx';
 export type { SkeletonBarProps, SkeletonRegionProps } from './Skeleton/Skeleton.tsx';
+export { SummaryList } from './SummaryList/SummaryList.tsx';
+export type { SummaryItem, SummaryListProps } from './SummaryList/SummaryList.tsx';
