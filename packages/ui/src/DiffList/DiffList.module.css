@@ -1,0 +1,35 @@
+/* CMP-54 DiffList: words mark each change; --space-2 between changes, lines inside a change touch. */
+@layer components {
+  .list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .list,
+  .empty {
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text);
+  }
+  .empty {
+    margin: 0;
+  }
+  .change {
+    display: grid;
+    overflow-wrap: anywhere;                   /* long items wrap, never truncate (1.4.12) */
+  }
+  .marker {
+    font-weight: var(--font-weight-medium);
+  }
+  .meta {
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+    color: var(--color-text-muted);
+  }
+}
