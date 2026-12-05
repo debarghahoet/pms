@@ -83,7 +83,8 @@
   .main {
     flex-grow: 1;
     padding-inline: var(--layout-gutter);
-    padding-block-end: var(--dock-size, 0px);                 /* the notice bar's measured size; nothing above moves */
+    /* the notice bar's and a form's fixed action bar's measured sizes, so the page's end clears both; nothing above moves */
+    padding-block-end: calc(var(--dock-size, 0px) + var(--dock-offset, 0px));
   }
   .content {
     max-inline-size: var(--layout-content-max);
@@ -94,7 +95,7 @@
   /*
    * The local properties the shell reads (11 §11.7), declared here with their resting values. The measured sizes are
    * written inline on the root element, which wins over this rule: the header's by the shell, the bar's by NoticeBar,
-   * and a form's sticky action bar's by ActionBar.
+   * and a form's fixed action bar's by ActionBar.
    */
   :global(html) {
     --header-size: 0px;

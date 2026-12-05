@@ -32,7 +32,7 @@ export default {
       // colour properties take semantic tokens (11 §12.3, "What the rules can't see")
       '/^(color|background-color|border-color|outline-color|fill|stroke)$/': ['/var\\(--color-/', 'currentColor', 'transparent', 'inherit'],
       // spacing tokens, the nest inset (DESIGN.md rule S1) and the declared control paddings
-      '/^(padding|margin|gap|row-gap|column-gap)/': ['0', 'auto', '/var\\(--(space|layout)-/', '/var\\(--nest-inset\\)/', '/var\\(--size-[\\w-]+-padding-block\\)/', '/^var\\(--dock-(size|offset), 0px\\)$/'],  // the last: the notice bar's and the sticky action bar's measured sizes (§11.7 rules 6, 7; local)
+      '/^(padding|margin|gap|row-gap|column-gap)/': ['0', 'auto', '/var\\(--(space|layout)-/', '/var\\(--nest-inset\\)/', '/var\\(--size-[\\w-]+-padding-block\\)/', '/^calc\\(var\\(--dock-size, 0px\\) \\+ var\\(--dock-offset, 0px\\)\\)$/'],  // the last: <main>'s end, the notice bar's and the fixed action bar's measured sizes (§11.7 rules 6, 7; AG-00's fixed bar; local)
       // semantic radii, the container's own --nest-r, and the concentric formula (§6.3), verbatim
       '/radius$/': ['0', '/^var\\(--radius-[\\w-]+\\)$/', '/^var\\(--nest-r\\)$/',
         '/^max\\(var\\(--radius-2\\), calc\\(var\\(--nest-r\\) - var\\(--nest-inset\\)\\)\\)$/'],

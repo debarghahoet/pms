@@ -30,9 +30,9 @@
 | "PMS" | min-block-size, radius | --size-control-md, --radius-2 (the ring's curve) |
 | end group | gap | --space-2 |
 | main | padding-inline | --layout-gutter |
-| main | padding-block-end | var(--dock-size, 0px): the notice bar's measured size, which NoticeBar writes (*local*) |
+| main | padding-block-end | calc(var(--dock-size, 0px) + var(--dock-offset, 0px)): the notice bar's and a form's fixed action bar's measured sizes, which NoticeBar and ActionBar write (*local*; AG-00's fixed action bar) |
 | content | max-inline-size, padding-block | --layout-content-max, --space-8 |
-| html | --header-size, --dock-size, --dock-offset | declared at 0px (*local*); the measured sizes are written inline on the root, which wins: the header's by the shell, the notice bar's by NoticeBar, a form's sticky action bar's by ActionBar |
+| html | --header-size, --dock-size, --dock-offset | declared at 0px (*local*); the measured sizes are written inline on the root, which wins: the header's by the shell, the notice bar's by NoticeBar, a form's fixed action bar's by ActionBar |
 | html | scroll-padding-block | var(--header-size, 0px) calc(var(--dock-size, 0px) + var(--dock-offset, 0px)) |
 | focus-visible | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
 
@@ -89,7 +89,7 @@
 ## 12. Inventory record
 - Status: built (`signed-in`, `minimal`, pending), gate G1a, owner role Build lead (AG-10, wave 2).
 - Slots waiting for AG-09: GlobalSearch (CMP-66), Help and the person menu (CMP-14 Menu), the narrow navigation below 600 px (D95, CMP-14). SessionDialog (CMP-56, D97) is the session flow's, in the app. The print variant waits for CMP-70.
-- `--dock-offset` (11 §11.7 rule 7) came with ActionBar: the root's end scroll padding adds it. `blockSize.ts` holds the same measuring hook for NoticeBar and ActionBar; the shell can import it in place of its own copy.
+- `--dock-offset` (11 §11.7 rule 7) came with ActionBar: the root's end scroll padding adds it, and `<main>`'s end padding too, since the action bar is fixed at every width (AG-00's decision). `blockSize.ts` holds the same measuring hook for NoticeBar and ActionBar; the shell can import it in place of its own copy.
 - `--header-size` is new *(local)*: 11 §11.7 measures only the bar, but the sticky header hides a focused element just the same (2.4.11).
 - Not built: the header's `--shadow-1` "when scrolled" (12's proposal); the header has its hairline instead, which needs no scroll listener.
 - To settle: 09 §3.9 makes search "the second stop in the tab order, after the skip link", but 11 §8.2 draws it after "PMS" and the navigation. The slot follows the drawing, so DOM order matches what is seen (2.4.3).

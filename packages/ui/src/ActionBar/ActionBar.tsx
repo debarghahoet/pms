@@ -3,7 +3,10 @@ import { useBlockSizeProperty } from '../blockSize.ts';
 import { cx } from '../cx.ts';
 import styles from './ActionBar.module.css';
 
-/** The sticky bar's measured size, on the root (11 §11.7 rule 7, *local*): the notice bar's lift below 600 px and part of the root's scroll padding. */
+/**
+ * The fixed bar's measured size, hairline included, on the root (11 §11.7 rule 7, *local*): the notice bar's bottom
+ * edge, and part of `<main>`'s end padding and the root's scroll padding (AppShell).
+ */
 export const DOCK_OFFSET_PROPERTY = '--dock-offset';
 
 export interface ActionBarProps {
@@ -19,24 +22,24 @@ export interface ActionBarProps {
   /** Words after the actions, such as "Ctrl+Enter submits". Hidden where the main pointer is touch. */
   hint?: string;
   /**
-   * `sticky` (default): sticks to the bottom of the window while the form runs past it; below 600 px it is fixed to
-   * the bottom of the window (M-02). `static`: in flow, for short forms that fit the window (SCR-10).
+   * `fixed-bottom` (default): fixed to the bottom of the window at every width (AG-00's decision; 12 has it below
+   * 600 px), its rows lined up with the form above it. `static`: in flow, for short forms that fit the window (SCR-10).
    */
-  position?: 'sticky' | 'static';
+  position?: 'fixed-bottom' | 'static';
   className?: string;
 }
 
 /**
  * CMP-22. The form's actions, present from the first paint and never inserted. The status line has its own row, so
- * its words never move a button. The sticky bar writes its size to `--dock-offset`: below 600 px the notice bar
- * rises above it, and the page keeps a focused field clear of both (2.4.11).
+ * its words never move a button. The fixed bar writes its size to `--dock-offset`: the notice bar sits on it, and
+ * AppShell keeps the page's end and a focused field clear of both (2.4.11).
  */
-export function ActionBar({ children, end, status, hint, position = 'sticky', className }: ActionBarProps): ReactElement {
-  const bar = useRef<HTMLDivElement>(null);
-  useBlockSizeProperty(DOCK_OFFSET_PROPERTY, () => (position === 'sticky' ? bar.current : null), position);
+export function ActionBar({ children, end, status, hint, position = 'fixed-bottom', className }: ActionBarProps): ReactElement {
+  const root = useRef<HTMLDivElement>(null);
+  useBlockSizeProperty(DOCK_OFFSET_PROPERTY, () => (position === 'fixed-bottom' ? root.current : null), position);
   return (
-    <div className={cx(styles.root, className)} data-component="action-bar" data-position={position}>
-      <div ref={bar} role="group" aria-label="Form actions" className={styles.bar}>
+    <div ref={root} className={cx(styles.root, className)} data-component="action-bar" data-position={position}>
+      <div role="group" aria-label="Form actions" className={styles.bar}>
         {status === undefined ? null : <p role="status" className={styles.status}>{status}</p>}
         <div className={styles.row}>
           <div className={styles.actions}>{children}</div>

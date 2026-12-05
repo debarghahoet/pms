@@ -170,8 +170,8 @@ describe('AppShell (CMP-64)', () => {
       expect((await css()).trim().startsWith('@layer components {')).toBe(true);
     });
 
-    it("pads <main>'s end by the notice bar's measured size, verbatim (rule 6)", async () => {
-      expect(rule(await css(), '.main')).toMatch(/padding-block-end:\s*var\(--dock-size, 0px\);/);
+    it("pads <main>'s end by the notice bar's and a form's fixed action bar's measured sizes (rule 6; AG-00's fixed bar)", async () => {
+      expect(rule(await css(), '.main')).toMatch(/padding-block-end:\s*calc\(var\(--dock-size, 0px\) \+ var\(--dock-offset, 0px\)\);/);
     });
 
     it('keeps a focused element clear of the sticky header, the notice bar and a form\'s action bar (2.4.11)', async () => {

@@ -62,7 +62,7 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 - Under a modal Dialog the bar stays audible: it is marked `data-react-aria-top-layer`, React Aria's mark for toasts, so the modal doesn't make it inert. A paused notice that answers an action taken in a confirm dialog is still heard (tested, both when it was there first and when it arrives). The scrim still covers it, and focus stays in the dialog.
 - Dismiss is a text Button named "Dismiss" and described by the banner's words, so several are told apart. After it, focus goes to the page's `h1` (11 §15.2), given `tabindex="-1"` if it has none. Tested.
 - Colour isn't the only signal: the words carry the meaning; paused and network add the error shape.
-- 2.4.11: AppShell pads `<main>` and the root's scroll padding by `--dock-size`, so a focused field is never hidden behind the bar. On a form the bar rises above the action bar by `--dock-offset`, at every width (11 §11.7 rule 7, §11.17). ActionBar's SPEC records what happens from 600 px up whenever that bar isn't stuck: the notice floats a bar-height up, and at a long form's end it covers the bar's buttons *(inferred)*.
+- 2.4.11: AppShell pads `<main>` and the root's scroll padding by `--dock-size` plus `--dock-offset`, so neither the page's end nor a focused field is ever hidden behind the bar or a form's action bar. On a form the bar sits directly on the action bar, which is fixed to the window's bottom at every width (AG-00's decision): its bottom edge is at `--dock-offset` (11 §11.7 rule 7, §11.17), so it never floats and never covers the bar.
 
 ## 7. Layout-shift plan
 | Change | Async? | Technique (§11.3 row) | Why nothing moves |
@@ -89,6 +89,6 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 - Status: built, gate G1a, owner role Build lead.
 - Differs from 12: its anatomy says "Icon (info or △)"; 11 §9.1 says information banners lead with their words and have no icon, and the paused banner takes the error shape. Built to 11.
 - Proposals: `environment`'s info tone; read-only's info tone; network's warning tone and error shape; a third banner waits until one is dismissed (12's own proposal).
-- AppShell's part (AG-10): render `BannerStack` under the header and `NoticeBar` once; set `main { padding-block-end: var(--dock-size, 0px) }` and the root's `scroll-padding-block-end: var(--dock-size, 0px)` (11 §11.7 rule 6); give the environment Banner the staging words and the attribute that marks staging-only output (both AG-10's, from the staging-only branch).
-- `--dock-offset` (rule 7) came with ActionBar; the measuring hook is the shared `blockSize.ts`. Watch: whether the watermark header counts toward the two (09 §3.8 ranks it); Watermark isn't built yet.
+- AppShell's part (AG-10): render `BannerStack` under the header and `NoticeBar` once; set `<main>`'s end padding and the root's end scroll padding to `calc(var(--dock-size, 0px) + var(--dock-offset, 0px))` (11 §11.7 rule 6, plus the fixed action bar); give the environment Banner the staging words and the attribute that marks staging-only output (both AG-10's, from the staging-only branch).
+- `--dock-offset` (rule 7) came with ActionBar, the fixed bar's measured size; the measuring hook is the shared `blockSize.ts`. Watch: whether the watermark header counts toward the two (09 §3.8 ranks it); Watermark isn't built yet.
 - A notice's words never change while it shows (rule 4): a different message is a different kind, or a new Notice the caller keys.
