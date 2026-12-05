@@ -2,5 +2,11 @@
   "name": "@pms/contracts",
   "private": true,
   "type": "module",
-  "exports": { ".": "./index.ts" }
+  "exports": {
+    ".": "./index.ts",
+    "./config": "./config/index.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
 }

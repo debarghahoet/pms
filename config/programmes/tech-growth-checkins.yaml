@@ -1,0 +1,105 @@
+# Tech: monthly check-ins with outcome goals (G1); 360 twice a year and the company rating (G4).
+# 08 §4.11 as amended by 13 and the decisions of 4–5 Dec 2026. Values in <angle brackets> are placeholders that
+# HR and the team lead fill before publishing; no real names are committed. Windows are proposals (02 §4).
+# Company defaults (Company settings) apply wherever a field is left out: conversations from day 15, ratings at
+# 90 days' tenure, interns in conversations only, the joiner's 10 days, the first review on day 90 (D6; 13 §2.3).
+kind: programme
+schemaVersion: 1
+programme: tech-growth-checkins
+title: Tech growth check-ins
+ownerRole: programme_owner                      # granted to the Tech lead (02 §4.1)
+population:
+  rules:
+    - departments: ["<Tech department name>"]   # by department (D24); exceptions are population_override rows
+  exclusiveWith: [product-quarterly-review, perf-marketing-weekly, monthly-checkins]
+firstReview:
+  component: monthly_checkin                    # CFG-005: day 90 from Company settings, due 14 days later (proposal)
+conversationFrequency: monthly                  # D4: set per programme in its SOP (CFG-044)
+reviewers:
+  default: primary_manager_at_open              # BR-36, AZ-79
+  overrides: []
+  splitPeriod: most_days_then_latest            # D13, AZ-73
+scales:
+  - key: goal_delivery                          # D26, CFG-058: 3 anchored points (proposal); the anchors are the Tech lead's text
+    points:
+      - { value: 1, label: "<label>", descriptor: "<anchor from the Tech lead>" }
+      - { value: 2, label: "<label>", descriptor: "<anchor from the Tech lead>" }
+      - { value: 3, label: "<label>", descriptor: "<anchor from the Tech lead>" }
+forms:
+  - key: monthly_checkin_form
+    title: Monthly check-in
+    questions:
+      - { type: date, id: conversation_date, label: "Date of the conversation", required: true, defaultToday: true }
+      - { type: pointers, id: pointers, label: "Pointers", min: 2, max: 3, maxChars: 280, copyable: true }   # T5
+      - { type: concern_flag, id: concern_flag, label: "Is anything off track?", noteMaxChars: 200 }          # PM-07, D30
+      - { type: action_items, id: action_items, label: "Action items", carryForward: true, maxItems: 6 }      # T5
+    # employee_note: captured at acknowledgement (D83); see acknowledge.commentMaxChars
+  - key: feedback_360_form
+    title: Feedback for a colleague
+    questions:
+      - { type: text, id: going_well, label: "What is going well", required: true, maxChars: 1500 }
+      - { type: text, id: even_better, label: "What would make it even better", required: true, maxChars: 1500 }
+components:
+  - key: monthly_checkin
+    type: checkin
+    label: Monthly check-in
+    gate: G1
+    cadence: monthly
+    window: { open: period_start, due: last_working_day, grace: 5d }          # proposal (02 §4.1)
+    eligibility: { employmentTypes: [employee, intern, contract] }            # D6 defaults: day 15, interns in conversations
+    actor: reviewer_or_delegate                                                # T11, BR-35
+    countsAsConversation: true                                                 # D4, CFG-045
+    form: monthly_checkin_form
+    reminders: { beforeDue: [3d], overdue: [1d, 5d], escalate: { to: skip_level, after: 10d }, digest: true }   # BR-31
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }           # D83, D87, D88
+  - key: feedback_360
+    type: feedback
+    label: 360 feedback
+    gate: G4
+    mode: reviewer_visible                      # D54, BR-53
+    k: 3
+    raters: { min: 2, max: 3 }                  # T13, D11
+    nominatedBy: self
+    approvedBy: reviewer
+    delegateMayBeRater: true                    # D11 amendment
+    scored: false                               # PM-10, BR-52
+    form: feedback_360_form
+    rounds:                                     # D26, CFG-129: one round before each rating moment; 08's annual offsets, mirrored for H1 (proposal)
+      - moment: mid_year
+        nominationWindow: { open: period_end-45d, due: period_end-38d }
+        window: { open: period_end-37d, due: period_end-24d }
+      - moment: annual
+        nominationWindow: { open: period_end-45d, due: period_end-38d }   # timing OPEN (07 Q16, T14)
+        window: { open: period_end-37d, due: period_end-24d }
+  - key: company_rating
+    type: company_rating
+    label: Company rating
+    gate: G4
+    moments:
+      - { key: mid_year, period: H1, window: { open: period_end+1d, due: period_end+20d }, before: [feedback_360] }      # PM-11, T8
+      - { key: annual, period: full_year, window: { open: period_end-30d, due: period_end-10d }, before: [feedback_360] } # T13, D5
+    suggestionSource: none                      # PM-04
+    evidence: [checkins, concern_flags, feedback, links]
+    departmentHeadReview: on_where_head_not_reviewer   # PM-12: off while the head is the reviewer
+    eligibility: { employmentTypes: [employee, contract], interns: exclude }   # D6: 90 days' tenure from Company settings
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }   # D15, D88
+goals:                                          # D26: a few outcome goals a quarter, judged by the manager, never by formula
+  perPerson: { min: 1, max: 3 }                 # CFG-056 (proposal)
+  fieldMaxChars: { problem: 300, intendedValue: 300, howWeKnow: 300 }   # CFG-057 (proposal)
+  deliveryScale: goal_delivery                  # CFG-058
+visibility:
+  checkinContent: [self, primary_manager, delegate, department_head]   # D56: the department head instead of the skip-level
+  hrContent: case_grant_only                    # D3 = b, D53
+guardrails:
+  noSurprises:
+    signals: [{ source: checkin_concern_flag, n: 2 }]   # PM-08, D31; "below 3" is the fixed MEETS_POINT (CFG-025)
+    lookback: rating_period
+  deviation: { from: [last_company_rating] }    # BR-51
+sop:                                            # D64, CFG-051: HR writes the text; the Tech lead reviews it (D21)
+  blocks:
+    - { key: intro, body: "<What the programme is for, and that conversations happen monthly (D4).>" }
+    - { key: local_practice, body: "<How Tech runs check-ins and sets outcome goals.>" }
+    - { key: support_contact, body: "<Who to contact with questions.>" }
+    - { key: faq, body: "<Frequently asked questions.>" }
+outputs:
+  modes: [rpt08_company_rating]

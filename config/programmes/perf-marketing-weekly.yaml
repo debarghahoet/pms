@@ -1,0 +1,149 @@
+# Performance-marketing pods: weekly KPI scorecards (G3); 360 twice a year and the company rating (G4).
+# 08 §4.11 as amended by 13 and the decisions of 4–5 Dec 2026. D10: pod managers set targets and enter or confirm
+# actuals in the app (an optional sheet upload); there is no data steward. Values in <angle brackets> are
+# placeholders; `illustrative: true` values wait on D8, and production publishing refuses them.
+kind: programme
+schemaVersion: 1
+programme: perf-marketing-weekly
+title: Performance-marketing weekly scorecard
+ownerRole: programme_owner                      # Performance Marketing lead
+population:
+  rules:
+    - podMembers: true                          # platform-owned pods (D10); membership is operational (CFG-178)
+  exclusiveWith: [tech-growth-checkins, product-quarterly-review, monthly-checkins]
+joinerMinDaysRemaining: 3                       # CFG-085: overrides the company default of 10 (08)
+# firstReview: none. The pods have no conversation component to carry it (CFG-005): OPEN.
+conversationFrequency: null                     # OPEN: what counts as a documented conversation for the pods (05 question 10)
+reviewers:
+  default: primary_manager_at_open              # members: the pod manager
+  overrides:
+    - whenDesignationIn: ["<pod manager designation>"]   # pod managers: the override list names the reviewer (M4, D7: OPEN)
+      reviewer: override_list
+  splitPeriod: most_days_then_latest
+scales:
+  - key: kpi_points                             # M8: illustrative until D8
+    points:
+      - { value: 1, label: "1", descriptor: "Well below target" }
+      - { value: 2, label: "2", descriptor: "Below target" }
+      - { value: 3, label: "3", descriptor: "On target" }
+      - { value: 4, label: "4", descriptor: "Above target" }
+      - { value: 5, label: "5", descriptor: "Far above target" }
+  - key: work_ethics                            # M7, M9
+    points:
+      - { value: 1, label: "1", descriptor: "<descriptor from the Performance Marketing lead>" }
+      - { value: 2, label: "2", descriptor: "<descriptor>" }
+      - { value: 3, label: "3", descriptor: "<descriptor>" }
+      - { value: 4, label: "4", descriptor: "<descriptor>" }
+      - { value: 5, label: "5", descriptor: "<descriptor>" }
+    default: 3                                  # CFG-028
+    reasonRequiredIfChanged: true               # BR-47
+forms:
+  - key: weekly_review_form                     # the pod manager's weekly review (SCR-27)
+    title: Weekly review
+    questions:
+      - { type: rating, id: work_ethics, label: "Work ethics", scale: work_ethics, required: true }
+      - { type: text, id: comment, label: "Comment", required: false, maxChars: 600 }
+  - key: feedback_360_form
+    title: Feedback for a colleague
+    questions:
+      - { type: text, id: going_well, label: "What is going well", required: true, maxChars: 1500 }
+      - { type: text, id: even_better, label: "What would make it even better", required: true, maxChars: 1500 }
+components:
+  - key: kpi_scorecard
+    type: kpi_scorecard
+    label: Weekly scorecard
+    gate: G3
+    cadence: weekly
+    weekStarts: mon                             # D8 proposal (CFG-170)
+    windows:
+      actualsEntry: { open: period_end+1d, due: period_end+2d }    # Mon–Tue after the week: the pod manager's entry window (D10)
+      workEthics: { open: period_end+1d, due: period_end+3d }      # rating due Wednesday
+      close: period_end+4d                                         # Thursday
+    source: manager_entry                       # D10, CFG-171
+    sheetUpload: true                           # CFG-171 (proposal): the same manager may upload a sheet instead
+    metrics:
+      - { kind: imported, key: ad_spend, label: "Ad spend", unit: inr, direction: higher_is_better, range: { min: "0", max: "100000000" } }
+      - { kind: imported, key: revenue, label: "Attributed revenue", unit: inr, direction: higher_is_better, range: { min: "0", max: "1000000000" } }
+      - { kind: ratio_of, key: roas, label: "ROAS", numerator: revenue, denominator: ad_spend, direction: higher_is_better }
+      - { kind: imported, key: ads_produced, label: "Ads produced", unit: count, direction: higher_is_better, range: { min: "0", max: "500" } }
+      - { kind: winner_ads, key: winner_ads, label: "Winner ads", direction: higher_is_better,
+          roasCutoff: "cycle_parameter:winner_roas_cutoff", minSpend: "cycle_parameter:winner_min_spend" }   # M6
+    profiles:                                   # PM-15, D36; weights and bands: D8 ("nothing assumed")
+      - key: media_buyer
+        label: Media buyer
+        designationDefaults: ["<media buyer designations>"]
+        kpis: [{ metric: ad_spend, weight: 50, bands: achievement_points }, { metric: roas, weight: 50, bands: achievement_points }]
+        illustrative: true
+      - key: ad_creator
+        label: Ad creator
+        designationDefaults: ["<ad creator designations>"]
+        kpis: [{ metric: ads_produced, weight: 50, bands: achievement_points }, { metric: winner_ads, weight: 50, bands: achievement_points }]
+        illustrative: true
+      - key: pod_manager
+        label: Pod manager
+        designationDefaults: ["<pod manager designation>"]
+        kpis: null                              # D8: OPEN (proposal: pod totals)
+        illustrative: true
+    bands:
+      - key: achievement_points                 # 02 §3.8 example (M8)
+        input: achievement
+        illustrative: true
+        bands: [{ from: "0", point: 1 }, { from: "0.8", point: 2 }, { from: "1.0", point: 3 }, { from: "1.2", point: 4 }, { from: "1.5", point: 5 }]
+    workEthics: { scale: work_ethics }
+    weeklyScore: { stored: exact_fraction, displayDecimals: 2 }   # PM-16, D74
+    missingActuals: block_finalisation          # BR-45
+    onCloseWithoutReview: leave_open            # CFG-181 (D8 (proposed)); the field replaces feature_flag.weekly_auto_finalise
+    cycleParameters: [winner_roas_cutoff, winner_min_spend, eligibility_min_spend]   # M6, M3
+    # OPEN (13 open question 2): 08's values, kept as this programme's override of D6's defaults (day 15, interns in
+    # conversations only) until the Performance Marketing lead and the HR sponsor confirm them.
+    eligibility: { conversationFromDay: 0, employmentTypes: [employee, intern, contract], interns: include }
+  - key: feedback_360                           # D26: a 360 for every team, twice a year
+    type: feedback
+    label: 360 feedback
+    gate: G4
+    mode: reviewer_visible                      # OPEN (13 open question 4): Tech's mode as the starting point (D54)
+    k: 3
+    raters: { min: 2, max: 3 }                  # OPEN (13 open question 4): Tech's range (CFG-127)
+    nominatedBy: self
+    approvedBy: reviewer
+    scored: false                               # PM-10, BR-52
+    form: feedback_360_form
+    rounds:                                     # CFG-129; offsets as Tech's (proposal)
+      - moment: mid_year
+        nominationWindow: { open: period_end-45d, due: period_end-38d }
+        window: { open: period_end-37d, due: period_end-24d }
+      - moment: annual
+        nominationWindow: { open: period_end-45d, due: period_end-38d }
+        window: { open: period_end-37d, due: period_end-24d }
+  - key: company_rating
+    type: company_rating
+    label: Company rating
+    gate: G4
+    moments:
+      - { key: mid_year, period: H1, window: { open: period_end+1d, due: period_end+20d }, before: [feedback_360] }   # after the last H1 week (04 §4.3)
+      - { key: annual, period: full_year, window: { open: period_end-30d, due: period_end-10d }, before: [feedback_360] }
+    suggestionSource: weekly_scores             # PM-05: mean of finalised weeks, ≥ 8, half up once (D33)
+    evidence: [weekly_scores, feedback, links]
+    departmentHeadReview: "on"                  # PM-12; who exactly depends on D7
+    eligibility: { employmentTypes: [employee, contract], interns: exclude }
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }
+# goals: none. The pods are measured by KPIs (D26, CFG-056).
+visibility:
+  weekly:
+    selfFrom: week_finalised                    # 06 §12.1 errata: targets, actuals, scores, comments, reasons
+    departmentHeadBeforeFinalised: closed       # CFG-123; OPEN (05 says no, 06 §12.1 says R): deny by default (AZ-29)
+  hrContent: case_grant_only
+guardrails:
+  noSurprises:
+    signals: [{ source: suggestion_below, threshold: 3 }]   # PM-08
+    lookback: rating_period
+  deviation: { from: [last_company_rating, suggestion] }   # BR-51, PM-06
+sop:                                            # D64, CFG-051: HR writes the text; the Performance Marketing lead reviews it (D21)
+  blocks:
+    - { key: intro, body: "<What the programme is for, and how the weekly scorecard works.>" }
+    - { key: local_practice, body: "<How pod managers set targets and enter actuals each week (D10).>" }
+    - { key: support_contact, body: "<Who to contact with questions.>" }
+    - { key: faq, body: "<Frequently asked questions.>" }
+outputs:
+  modes: [rpt08_weekly, rpt08_company_rating]
+  workEthicsColumn: false                       # CFG-182 (D45 (proposed))
