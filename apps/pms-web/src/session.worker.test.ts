@@ -186,4 +186,54 @@ describe('API-003 POST /auth/logout', () => {
     });
     expect(e.RL_SENSITIVE.keys).toHaveLength(1);
   });
+
+  it.each([
+    ['an IPv6 address as its /48', { 'CF-Connecting-IP': '2001:db8:12:3456::1' }, '2001:db8:12::/48'],
+    ['no address as the unknown prefix', { 'CF-Connecting-IP': undefined }, '0.0.0.0/24'],
+  ])('records %s, which the audit writer accepts', async (_label, more, prefix) => {
+    const e = testEnv(db);
+    const person = await addPerson(db);
+    const sid = await addSession(db, e.SESSION_PEPPER ?? '', person.id);
+    const { h } = await sessionRow(sid, e);
+    const headers = Object.fromEntries(Object.entries({ ...spa(sid), ...more }).filter((kv): kv is [string, string] => kv[1] !== undefined));
+    expect((await call(e, '/auth/logout', { method: 'POST', headers })).status).toBe(204);
+    const audit = await db.prepare('SELECT ip_prefix FROM audit_event WHERE session_id_hash = ?1').bind(h).first<{ ip_prefix: string }>();
+    expect(audit?.ip_prefix).toBe(prefix);
+  });
+});
+
+describe('ending sessions from other batches (AZ-18, AZ-19, §8.5)', () => {
+  const count = async (personId: string) =>
+    (await db.prepare('SELECT count(*) AS n FROM session WHERE person_id = ?1').bind(personId).first<{ n: number }>())?.n;
+
+  it("endSessionsStmt deletes every session of one person and nobody else's", async () => {
+    const e = testEnv(db);
+    const { endSessionsStmt } = await import('@pms/access');
+    const [a, b] = [await addPerson(db), await addPerson(db)];
+    const sid = await addSession(db, e.SESSION_PEPPER ?? '', a.id);
+    await addSession(db, e.SESSION_PEPPER ?? '', a.id, { via: 'persona' });
+    await addSession(db, e.SESSION_PEPPER ?? '', b.id);
+    await endSessionsStmt(db, a.id).run();
+    expect([await count(a.id), await count(b.id)]).toEqual([0, 1]);
+    const res = await call(e, '/api/v1/session', { headers: spa(sid) });
+    expect(ApiErrorBody.parse(await res.json()).error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('exitedSessionsStmt deletes the sessions of people past their exit date (IST) or marked exited, and keeps the rest', async () => {
+    const e = testEnv(db);
+    const { exitedSessionsStmt } = await import('@pms/access');
+    const { addDays, istDate } = await import('@pms/platform/time');
+    const today = istDate(nowUtc());
+    const people = {
+      exitedYesterday: await addPerson(db, { status: 'on_notice', exitedOn: addDays(today, -1) }),
+      markedExited: await addPerson(db, { status: 'exited', exitedOn: addDays(today, 3) }),
+      exitsToday: await addPerson(db, { status: 'on_notice', exitedOn: today }),
+      exitsLater: await addPerson(db, { status: 'on_notice', exitedOn: addDays(today, 1) }),
+      staying: await addPerson(db),
+    };
+    for (const p of Object.values(people)) await addSession(db, e.SESSION_PEPPER ?? '', p.id);
+    await exitedSessionsStmt(db, today).run();
+    const left = Object.fromEntries(await Promise.all(Object.entries(people).map(async ([k, p]) => [k, await count(p.id)] as const)));
+    expect(left).toEqual({ exitedYesterday: 0, markedExited: 0, exitsToday: 1, exitsLater: 1, staying: 1 });
+  });
 });
