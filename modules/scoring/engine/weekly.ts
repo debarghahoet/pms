@@ -1,7 +1,7 @@
 // The weekly score (BR-44, BR-45, BR-47, PM-15, PM-16, M7–M9; 08 §5.6): each KPI of the person's scorecard profile
 // gets a band point from its achievement, and the points are weighted into one exact fraction from 1.00 to 5.00. It is
 // a team score, not the company scale (04 §4.3), and it is never rounded here: it is stored as it is (D74, CFG-179).
-import { COMPANY_SCALE_POINTS, type BandMapping, type Scale } from '@pms/contracts';
+import { COMPANY_SCALE_POINTS, type BandMapping, type Profile, type Scale } from '@pms/contracts';
 import { AppError } from '@pms/platform/errors';
 import { bandPoint } from './bands.ts';
 import { fraction, type Fraction } from './fraction.ts';
@@ -39,6 +39,9 @@ export type KpiScore =
       readonly point: number;
     }
   | { readonly source: 'work_ethics'; readonly metric: typeof WORK_ETHICS_KPI; readonly weight: number; readonly point: number };
+
+/** One entry of a profile's KPI list: a metric, its weight and its band mapping (CFG-173). */
+export type ProfileKpi = NonNullable<Profile['kpis']>[number];
 
 export type WeeklyBlocker =
   | MetricBlocker
@@ -110,34 +113,41 @@ function workEthicsPoint(scorecard: Scorecard, rating: number | undefined): numb
   return weeklyPoint(value);
 }
 
+/** One KPI of a profile for the week: its achievement and band point (BR-40, BR-41), or the work-ethics rating (M7). */
+export function kpiScore(scorecard: Scorecard, kpi: ProfileKpi, week: WeekInputs): { ok: true; score: KpiScore } | { ok: false; blockers: WeeklyBlocker[] } {
+  if (kpi.metric === WORK_ETHICS_KPI) {
+    const point = workEthicsPoint(scorecard, week.workEthics);
+    if (point === undefined) return { ok: false, blockers: [{ kind: 'work_ethics' }] };
+    return { ok: true, score: { source: 'work_ethics', metric: WORK_ETHICS_KPI, weight: kpi.weight, point } };
+  }
+  const bands = kpiBands(scorecard.component, kpi.bands);
+  const value = metricValue(kpi.metric, scorecard.component.metrics, week.actuals, week.parameters);
+  const target = week.targets[kpi.metric];
+  if (!value.ok || target === undefined) {
+    const blockers: WeeklyBlocker[] = value.ok ? [] : [...value.blockers];
+    if (target === undefined) blockers.push({ kind: 'target', metric: kpi.metric });
+    return { ok: false, blockers };
+  }
+  const ratio = achievement(value.value, target);
+  const point = weeklyPoint(bandPoint(ratio, bands));
+  return { ok: true, score: { source: 'metric', metric: kpi.metric, weight: kpi.weight, actual: value.value, target, achievement: ratio, point } };
+}
+
 const ENTERED_BY_POD_MANAGER: ReadonlySet<WeeklyBlocker['kind']> = new Set(['actual', 'zero_denominator', 'work_ethics']);
 
 /** One person-week's score from their profile (PM-15). Live for drafts; B-12 stores it (08 §5.6). */
 export function weeklyScore(scorecard: Scorecard, profileKey: string, week: WeekInputs): WeeklyScore {
-  const { component } = scorecard;
-  const profile = component.profiles.find((p) => p.key === profileKey);
+  const profile = scorecard.component.profiles.find((p) => p.key === profileKey);
   if (profile === undefined) throw bug('scoring_unknown_profile');
   if (profile.kpis === null) return { state: 'pending', blockers: [{ kind: 'profile_without_kpis', profile: profile.key }], kpis: [] };
   if (profile.kpis.reduce((total, k) => total + k.weight, 0) !== 100) throw bug('scoring_weights_not_100');
 
   const kpis: KpiScore[] = [];
   const blockers = new Map<string, WeeklyBlocker>(); // keyed, so a value two ratios share is listed once
-  const block = (b: WeeklyBlocker) => blockers.set(JSON.stringify(b), b);
   for (const kpi of profile.kpis) {
-    if (kpi.metric === WORK_ETHICS_KPI) {
-      const point = workEthicsPoint(scorecard, week.workEthics);
-      if (point === undefined) block({ kind: 'work_ethics' });
-      else kpis.push({ source: 'work_ethics', metric: WORK_ETHICS_KPI, weight: kpi.weight, point });
-      continue;
-    }
-    const bands = kpiBands(component, kpi.bands);
-    const value = metricValue(kpi.metric, component.metrics, week.actuals, week.parameters);
-    const target = week.targets[kpi.metric];
-    if (!value.ok) value.blockers.forEach(block);
-    if (target === undefined) block({ kind: 'target', metric: kpi.metric });
-    if (!value.ok || target === undefined) continue;
-    const ratio = achievement(value.value, target);
-    kpis.push({ source: 'metric', metric: kpi.metric, weight: kpi.weight, actual: value.value, target, achievement: ratio, point: weeklyPoint(bandPoint(ratio, bands)) });
+    const result = kpiScore(scorecard, kpi, week);
+    if (result.ok) kpis.push(result.score);
+    else for (const b of result.blockers) blockers.set(JSON.stringify(b), b);
   }
 
   if (blockers.size === 0) return { state: 'computed', score: weightedScore(kpis), kpis };

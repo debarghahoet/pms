@@ -4,7 +4,7 @@ import { KpiScorecardComponent, Scale } from '@pms/contracts';
 import { AppError } from '@pms/platform/errors';
 import { displayFixed, fraction, fromDecimal, fromMilli, integer, mul, type Fraction } from './fraction.ts';
 import type { WeekActuals } from './metrics.ts';
-import { defaultedRating, weeklyScore, weightedScore, WORK_ETHICS_KPI, type Scorecard, type WeekInputs } from './weekly.ts';
+import { defaultedRating, kpiScore, weeklyScore, weightedScore, WORK_ETHICS_KPI, type Scorecard, type WeekInputs } from './weekly.ts';
 
 // The pods' scorecard (config/programmes/perf-marketing-weekly.yaml), parsed by the contracts' own schema so that it
 // has the merged types and defaults. `example_04` is 04 §5.1's placeholder profile with work ethics weighted in (M7):
@@ -88,6 +88,28 @@ describe('weeklyScore: golden weeks from 04 §5.1 (spend 40%, ROAS 40%, work eth
     const week = weeklyScore(SCORECARD, 'example_04', buyerWeek('9.1', '3.1', 4));
     expect(scoreOf(week)).toBe('4.80');
     expect(week.state === 'computed' && week.score).toEqual(fraction(24n, 5n));
+  });
+});
+
+describe('kpiScore: one KPI of a profile (BR-40, BR-41, M7)', () => {
+  const roas = { metric: 'roas', weight: 40, bands: 'achievement_points' };
+  it('gives a KPI its exact actual, achievement and band point: week 25’s ROAS 3.1 against 2.0 is 1.55 → 5', () => {
+    expect(kpiScore(SCORECARD, roas, buyerWeek('9.1', '3.1'))).toEqual({
+      ok: true,
+      score: { source: 'metric', metric: 'roas', weight: 40, actual: fraction(31n, 10n), target: integer(2), achievement: fraction(31n, 20n), point: 5 },
+    });
+  });
+
+  it('names everything it is missing, the target included, and scores nothing', () => {
+    expect(kpiScore(SCORECARD, roas, { actuals: { values: {} }, targets: {}, parameters: {} })).toEqual({
+      ok: false,
+      blockers: [{ kind: 'actual', metric: 'revenue' }, { kind: 'actual', metric: 'ad_spend' }, { kind: 'target', metric: 'roas' }],
+    });
+  });
+
+  it('takes the pod manager’s work-ethics rating as the point of a work_ethics KPI', () => {
+    const ethics = { metric: WORK_ETHICS_KPI, weight: 20, bands: 'achievement_points' };
+    expect(kpiScore(SCORECARD, ethics, buyerWeek('6', '2', 4))).toEqual({ ok: true, score: { source: 'work_ethics', metric: 'work_ethics', weight: 20, point: 4 } });
   });
 });
 
