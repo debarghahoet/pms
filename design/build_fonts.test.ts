@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CHECKED, FONT_DIR, FONT_FILE, fallbackMetrics, pct } from './build_fonts.ts';
+import { CHECKED, FONT_DIR, FONT_FILE, NEEDED, fallbackMetrics, glyphNote, pct } from './build_fonts.ts';
 import { readFontTables } from './sfnt.ts';
 
 const repo = join(FONT_DIR, '../../../..');
@@ -57,6 +57,11 @@ describe('Inter (D90)', () => {
     expect(inter.features.has('tnum')).toBe(true);
     const missing = [...new Set(CHECKED.flatMap(([s]) => [...s]))].filter((c) => !inter.hasCodePoint(c.codePointAt(0) ?? 0));
     expect(missing).toEqual([]);
+  });
+
+  it('says which needed characters the file lacks, as the font itself shows', () => {
+    expect(css).toContain(glyphNote(inter));
+    expect(NEEDED.map(([c]) => c)).toEqual(['₹', '≈']);
   });
 
   it('is preloaded from the SPA with crossorigin, pointing at the same file', () => {

@@ -68,6 +68,8 @@ const SHAPES = {
       <circle cx="10" cy="6.5" r="1" {...FILLED} />
     </>
   ),
+  /** An open arc: a busy Button's indicator (11 §9.1 #15); Button turns it */
+  spinner: <path d="M10 2.5a7.5 7.5 0 1 1-7.5 7.5" />,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof SHAPES;
