@@ -179,6 +179,21 @@ describe('test 4a: the route table, four ways', () => {
     expect(db.uses).toEqual([]);
   });
 
+  it('without the RL_SIGNIN binding: 500, never an unlimited sign-in, and nothing reaches D1', async () => {
+    const { db, env, app } = build('staging', true);
+    const unbound: Partial<Bindings> = { ...env };
+    delete unbound.RL_SIGNIN;
+    for (const [method, path] of [
+      ['GET', '/auth/personas'],
+      ['POST', '/auth/persona'],
+    ] as const) {
+      const res = await app.request(`https://pms.test${path}`, wrongCode(method), unbound);
+      expect(res.status).toBe(500);
+      expect(ApiErrorBody.parse(await res.json()).error.code).toBe('INTERNAL');
+    }
+    expect(db.uses).toEqual([]);
+  });
+
   it('refuses a cross-site sign-in before the code is checked', async () => {
     const { db, env, app } = build('staging', true);
     const init = wrongCode('POST');
