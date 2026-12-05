@@ -1,0 +1,15 @@
+/* CMP-29 DataStamp: one caption line, wrapping on narrow screens, with tabular times. */
+@layer components {
+  .root {
+    margin: 0;
+    font-size: var(--text-caption);
+    line-height: var(--text-caption-lh);
+    font-weight: var(--text-caption-weight);
+    letter-spacing: var(--text-caption-tracking);
+    color: var(--color-text-muted);
+  }
+  .time {
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;                       /* "Wed 24 Feb 02:10 IST" never breaks inside */
+  }
+}
