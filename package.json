@@ -12,7 +12,7 @@
     "modules/outputs/*"
   ],
   "scripts": {
-    "tokens": "python3 -I -B design/build_tokens.py design/DESIGN.md packages/ui/src",
+    "tokens": "node --disable-warning=ExperimentalWarning design/build_tokens.ts design/DESIGN.md packages/ui/src",
     "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.spa.json",
     "lint": "eslint .",
     "depcruise": "depcruise apps packages modules --config .dependency-cruiser.cjs",
