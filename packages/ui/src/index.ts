@@ -17,6 +17,8 @@ export { Link, NEW_TAB_SUFFIX } from './Link/Link.tsx';
 export type { LinkProps } from './Link/Link.tsx';
 export { LiveAnnouncer, announce, mountAnnouncer } from './LiveAnnouncer/LiveAnnouncer.tsx';
 export type { Politeness } from './LiveAnnouncer/LiveAnnouncer.tsx';
+export { PageHeader } from './PageHeader/PageHeader.tsx';
+export type { PageHeaderProps } from './PageHeader/PageHeader.tsx';
 export { Popover } from './Popover/Popover.tsx';
 export type { PopoverProps } from './Popover/Popover.tsx';
 export { Select, SelectItem, SelectSection } from './Select/Select.tsx';
