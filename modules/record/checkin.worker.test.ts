@@ -138,13 +138,31 @@ describe('who reads a check-in (06 §12.1, §12.2; D56)', () => {
     )).id;
   });
 
-  it('gives the department head the content, HR admin metadata, and a peer nothing', async () => {
+  it('gives the department head the content, HR admin metadata without the concern flag, a system admin a refusal and a peer nothing', async () => {
     expect((await readRecord(await context(head), submitted)).view).toBe('full');
     const hr = RecordView.parse(await readRecord(await context(hrAdmin), submitted));
     expect(hr.view).toBe('metadata');
     expect(Object.keys(hr)).not.toContain('current');
-    await expect(readRecord(await context(systemAdmin), submitted)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(hr.concernFlag).toBeNull(); // content (06 §7.1): HR reads it only through a case (AZ-54)
+    // The system admin role is a basis with technical metadata only, so the record's existence isn't secret (06 §5.4, AZ-38)
+    await expect(readRecord(await context(systemAdmin), submitted)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(readRecord(await context(await person('SYN-T003')), submitted)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(readVersion(await context(hrAdmin), submitted, 1)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it("audits every read by the department head, and a participant's once a day (D71, AZ-102)", async () => {
+    const views = async (who: RecordActor) =>
+      (
+        await one<{ n: number }>(
+          "SELECT count(*) AS n FROM audit_event WHERE action = 'checkin.view' AND actor_person_ref = ? AND resource_ids_json = ?",
+          who.personRef,
+          JSON.stringify([submitted]),
+        )
+      ).n;
+    const before = [await views(head), await views(engineer)];
+    await readRecord(await context(head), submitted);
+    await readRecord(await context(engineer), submitted);
+    expect([await views(head), await views(engineer)]).toEqual([(before[0] ?? 0) + 1, before[1]]);
   });
 
   it("opens the seed's draft for its author alone (AZ-55 a)", async () => {
@@ -157,7 +175,8 @@ describe('who reads a check-in (06 §12.1, §12.2; D56)', () => {
     expect(mine.draft?.answers.map((a) => a.questionId)).toEqual(['conversation_date', 'pointers']);
     expect((await readRecord(await context(await person(draft.subject)), draft.id)).view).toBe('metadata');
     expect((await readRecord(await context(head), draft.id)).view).toBe('metadata');
-    await expect(readRecord(await context(systemAdmin), draft.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(readRecord(await context(systemAdmin), draft.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(readRecord(await context(engineer), draft.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 
@@ -206,9 +225,10 @@ describe('submit (B-04)', () => {
     await expect(submitRecord(after, d.id, d.version, bodyOn(d.record_on), key())).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
   });
 
-  it('lets only the author submit: the subject is refused, a stranger finds nothing', async () => {
+  it('lets only the author submit: the subject and a system admin are refused, a stranger finds nothing', async () => {
     await expect(submitRecord(await context(d.subjectActor), d.id, d.version, bodyOn(d.record_on), key())).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(submitRecord(await context(systemAdmin), d.id, d.version, bodyOn(d.record_on), key())).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(submitRecord(await context(systemAdmin), d.id, d.version, bodyOn(d.record_on), key())).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(submitRecord(await context(engineer), d.id, d.version, bodyOn(d.record_on), key())).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('answers a retry with the same Idempotency-Key with the record as it now stands, stale If-Match and all', async () => {

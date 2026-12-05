@@ -71,7 +71,7 @@ import {
   submitGuard,
   versionInsert,
 } from './dal/writes.ts';
-import { assertMayWrite, type Basis, knowsSubject, type ReadAccess, type RecordFacts, readAccess, refusal, type Relations, startBasis, type WriteAction } from './engine/authorize.ts';
+import { assertMayWrite, type Basis, knowsSubject, type ReadDecision, type RecordFacts, readDecision, refusal, type Relations, startBasis, type WriteAction } from './engine/authorize.ts';
 import { type CheckinDefinition, checkinDefinition } from './engine/definition.ts';
 import { ackDueDays, ackDueOn, amendItemIssues, amendReasonError, type Issue, planItems, recordOnIssues, validationFailed, windowOpen } from './engine/rules.ts';
 import { actionItemView, fullView, metadataView, versionSummary } from './view.ts';
@@ -154,7 +154,8 @@ interface Loaded {
   readonly record: RecordRow;
   readonly rel: Relations;
   readonly def: CheckinDefinition;
-  readonly access: ReadAccess | null;
+  /** The policy's `record.read` decision (engine/authorize.ts). */
+  readonly read: ReadDecision;
   readonly replayed: boolean;
   /** Present when asked for: what a write that seals needs. */
   readonly ring: KeyRing | null;
@@ -181,7 +182,7 @@ async function load(ctx: CheckinContext, recordId: string, opts: { idem?: Idempo
     record,
     rel,
     def,
-    access: readAccess(ctx.actor.personId, factsOf(record), rel, def.audiences),
+    read: readDecision(ctx.actor.personId, factsOf(record), rel, def.audiences),
     replayed: at.replay >= 0 && replayOf(res[at.replay]),
     ring,
     carried: at.carried >= 0 ? idsOf(res[at.carried]) : [],
@@ -189,7 +190,7 @@ async function load(ctx: CheckinContext, recordId: string, opts: { idem?: Idempo
 }
 
 function may(action: WriteAction, ctx: CheckinContext, l: Loaded): void {
-  assertMayWrite(action, ctx.actor.personId, factsOf(l.record), l.access !== null);
+  assertMayWrite(action, ctx.actor.personId, factsOf(l.record), l.read.known);
 }
 
 /** The audit event of a check-in action; a delegate's names the delegator and the delegation (AZ-68). */
@@ -235,13 +236,13 @@ async function listedItems(ctx: CheckinContext, ring: KeyRing, ids: readonly str
   });
 }
 
-/** The `.view` event of a content read, de-duplicated per participant and day (D71); a delegate's per request. */
+/** The `.view` event of a content read, de-duplicated as the decision's obligation says (D71). */
 function viewAudit(ctx: CheckinContext, l: Loaded): Stmt {
-  const access = l.access;
-  if (access === null || access.view !== 'full') throw new AppError('INTERNAL', { reason: 'record_view_audit' });
+  const { access, dedupe } = l.read;
+  if (access === null || access.view !== 'full' || dedupe === null) throw new AppError('INTERNAL', { reason: 'record_view_audit' });
   const delegation = access.delegationId !== undefined && l.rel.delegation ? l.rel.delegation : null;
   const e = event(ctx, 'checkin.view', l.record, { basis: access.basis, delegation });
-  return auditInsert(ctx.db, e, { kind: 'read', mode: delegation ? 'per_request' : 'participant_day' });
+  return auditInsert(ctx.db, e, { kind: 'read', mode: dedupe });
 }
 
 /**
@@ -251,9 +252,11 @@ function viewAudit(ctx: CheckinContext, l: Loaded): Stmt {
 async function render(ctx: CheckinContext, l: Loaded, audit: boolean): Promise<RecordView> {
   const { db } = ctx;
   const r = l.record;
-  if (l.access === null) throw notFound('record_unreadable');
-  const full = l.access.view === 'full';
-  const authorDraft = full && l.access.basis === 'author' && r.state === 'draft';
+  const access = l.read.access;
+  if (access === null) throw refusal(l.read.known, 'record_unreadable');
+  const full = access.view === 'full';
+  // the draft and the carried items are the author's: the policy redacts them for anyone else (AZ-55 a, T5)
+  const authorDraft = full && access.basis === 'author' && r.state === 'draft';
   const named = [r.subjectPersonId, r.authorPersonId, ...(r.delegation ? [r.delegation.delegatorPersonId] : [])];
   const stmts = [versionsRead(db, r.id, full && r.currentSeq > 0 ? r.currentSeq : null), ackRead(db, r.id, full), peopleRead(db, r.id, named)];
   if (full) stmts.push(itemsRead(db, r.id, r.subjectPersonId), audienceRead(db, r.subjectPersonId, r.recordOn, today(ctx)));
@@ -268,7 +271,11 @@ async function render(ctx: CheckinContext, l: Loaded, audit: boolean): Promise<R
   const versions = versionsOf(res[0]);
   const ack = ackOf(res[1]);
   const names = peopleOf(res[2]);
-  if (!full) return metadataView(r, l.def, names, ack);
+  if (!full) {
+    const view = metadataView(r, l.def, names, ack);
+    // AZ-37: the concern flag is content (06 §7.1, AZ-54), so the metadata view leaves it out
+    return l.read.redact.includes('concernFlag') ? { ...view, concernFlag: null } : view;
+  }
 
   const ring = l.ring ?? openingRing(ctx);
   const items = await openItems(ring, itemsOf(res[3]));
@@ -299,8 +306,8 @@ async function after(ctx: CheckinContext, recordId: string): Promise<RecordView>
 export async function readVersion(ctx: CheckinContext, recordId: string, seq: number): Promise<RecordVersion> {
   const { db } = ctx;
   const l = await load(ctx, recordId);
-  if (l.access === null) throw notFound('record_unreadable');
-  if (l.access.view !== 'full') throw new AppError('FORBIDDEN', { reason: 'policy:record.read_content' });
+  if (l.read.access === null) throw refusal(l.read.known, 'record_unreadable');
+  if (l.read.access.view !== 'full') throw new AppError('FORBIDDEN', { reason: 'policy:record.read_content' });
   const r = l.record;
   const stmts = [versionsRead(db, r.id, seq), itemsRead(db, r.id, r.subjectPersonId), peopleRead(db, r.id, [])];
   const out = await runBatch(db, { changes: [], audit: [viewAudit(ctx, l)], outbox: [], reads: stmts }, { budget: ctx.budget });
