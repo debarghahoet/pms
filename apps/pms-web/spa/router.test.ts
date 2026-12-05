@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { QueryClientProvider } from '@tanstack/react-query';
 import {
   Outlet,
   RouterProvider,
@@ -12,13 +11,19 @@ import {
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-// The announcer's test hooks aren't in @pms/ui's index; the module is the same one the app imports.
-import { mountAnnouncer, unmountAnnouncer } from '../../../packages/ui/src/LiveAnnouncer/LiveAnnouncer.tsx';
 import { createQueryClient } from './queryClient.ts';
 import { AREAS, ROUTER_OPTIONS, createAppRouter } from './router.tsx';
 import type { Area } from './routing/area.ts';
 import { NotFoundPage } from './routing/outcomes.tsx';
 import { cachedSession } from './routing/session.ts';
+import {
+  announced,
+  heading,
+  mountAnnouncer,
+  mountApp as mount,
+  openApp as open,
+  unmountAnnouncer,
+} from './testing/app.ts';
 import { HEALTHY, SESSION, apiError, fakeWorker, json, signedIn, signedOut } from './testing/fakeWorker.ts';
 
 const PAGES = AREAS.flatMap((area: Area) => area.routes);
@@ -31,29 +36,6 @@ afterEach(() => {
   document.title = '';
   vi.restoreAllMocks();
 });
-
-const announced = () => [...document.querySelectorAll('[data-politeness="polite"] > div')].map((n) => n.textContent);
-const heading = (name?: string) => screen.findByRole('heading', { level: 1, ...(name ? { name } : {}) });
-
-/** The app's router on a memory history and a fake Worker, rendered. */
-function mount(path: string, worker: ReturnType<typeof fakeWorker>) {
-  const history = createMemoryHistory({ initialEntries: [path] });
-  const queryClient = createQueryClient();
-  const router = createAppRouter({ queryClient, api: worker.api, system: worker.system, history });
-  render(h(QueryClientProvider, { client: queryClient, children: h(RouterProvider, { router }) }));
-  return { router, history, queryClient };
-}
-
-/** As `mount`, with the first page up. */
-async function open(path: string, worker: ReturnType<typeof fakeWorker> = signedIn()) {
-  const { router, history, queryClient } = mount(path, worker);
-  await heading();
-  const go = async (href: string) => {
-    await act(() => router.navigate({ href }));
-    return heading();
-  };
-  return { router, history, go, worker, queryClient };
-}
 
 const sessionCalls = (calls: string[]) => calls.filter((call) => call === 'GET /api/v1/session').length;
 

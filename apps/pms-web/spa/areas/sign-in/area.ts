@@ -18,10 +18,14 @@ const NoAccessPage = lazyPage(() => import('./pages.tsx'), 'NoAccessPage');
 const SignedOutPage = lazyPage(() => import('./pages.tsx'), 'SignedOutPage');
 const SessionEndedPage = lazyPage(() => import('./pages.tsx'), 'SessionEndedPage');
 
-/** `?return=`: the page to come back to. One the contract refuses is dropped, so sign-in lands on My tasks (08 §8.2). */
-function returnSearch(search: Record<string, unknown>): { return?: string } {
+/**
+ * `?return=`: the page to come back to. One the contract refuses is dropped, so sign-in lands on My tasks (08 §8.2).
+ * A validator sets each of its keys, `undefined` when it refuses the value: the router merges the address's own
+ * search under what the validator returns, so a key left out would reach the page unchecked.
+ */
+function returnSearch(search: Record<string, unknown>): { return?: string | undefined } {
   const parsed = ReturnPath.safeParse(search.return);
-  return parsed.success ? { return: parsed.data } : {};
+  return { return: parsed.success ? parsed.data : undefined };
 }
 
 const signInRoute = createRoute({
@@ -70,9 +74,9 @@ function stagingRoutes() {
       createRoute({
         getParentRoute: () => publicLayout,
         path: PERSONA_STEP_UP_PATH,
-        validateSearch: (search: Record<string, unknown>): { persona?: string; return?: string } => {
+        validateSearch: (search: Record<string, unknown>): { persona?: string | undefined; return?: string | undefined } => {
           const persona = PersonaStepUpQuery.shape.persona.safeParse(search.persona);
-          return { ...(persona.success ? { persona: persona.data } : {}), ...returnSearch(search) };
+          return { persona: persona.success ? persona.data : undefined, ...returnSearch(search) };
         },
         staticData: { titleFromSearch: (search: { persona?: string }) => (search.persona ? STEP_UP_TITLE : NOT_FOUND_TITLE) },
         loader: ({ context }) => prepareStaging(context),

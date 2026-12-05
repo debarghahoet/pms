@@ -51,6 +51,8 @@ export function fakeWorker(answers: Record<string, Answer> = {}) {
   return { api, system, calls, requests };
 }
 
+export type FakeWorker = ReturnType<typeof fakeWorker>;
+
 /** A Worker with a session, and the health check up. */
 export function signedIn(session: Partial<Session> = {}, answers: Record<string, Answer> = {}) {
   return fakeWorker({
