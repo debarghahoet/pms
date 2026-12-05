@@ -1,6 +1,6 @@
 // API contracts (08 §7): what the SPA's typed client and the Worker's routes both import. Layer 1: nothing but zod.
 export * from '../errors.ts';
-export * from '../enums.ts';
+export * from './access.ts';
 export * from './http.ts';
 export * from './auth.ts';
 export * from './capabilities.ts';

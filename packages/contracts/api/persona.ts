@@ -4,7 +4,7 @@
 // holds, and only staging's SPA build calls it.
 import { z } from 'zod';
 import { Key } from '../config/common.ts';
-import { Role } from '../enums.ts';
+import { Role } from './access.ts';
 import { ReturnPath, type SignInOutcome } from './auth.ts';
 import type { Endpoint } from './http.ts';
 
