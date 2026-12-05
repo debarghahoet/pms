@@ -2,3 +2,5 @@
 // Each component has a SPEC.md beside it (11 §14.2).
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
+export { Popover } from './Popover/Popover.tsx';
+export type { PopoverProps } from './Popover/Popover.tsx';

@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { cx } from '../cx.ts';
 import styles from './Icon.module.css';
 
 // One drawing per shape on a 20 × 20 grid, stroke centre lines inside 2.5–17.5, so a 1.67 px
@@ -85,7 +86,7 @@ export interface IconProps {
 export function Icon({ name, size = 'md', direction, className }: IconProps): ReactElement {
   return (
     <svg
-      className={className ? `${styles.root} ${className}` : styles.root}
+      className={cx(styles.root, className)}
       data-component="icon"
       data-icon={name}
       data-size={size}
