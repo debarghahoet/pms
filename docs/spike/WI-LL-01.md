@@ -13,6 +13,8 @@ Run against **remote staging D1** (`pms-staging`, APAC location hint, D61) throu
 | U10 | `WITHOUT ROWID` tables export in primary-key order | **Holds** | Inserted `m, c, x, a`; exported `a, c, m, x` |
 | D61 | An append-only trigger blocks deletes | **Holds** | `D1_ERROR: append_only: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)` |
 
+**Second run (5 Dec 2026): platform/db's assumptions on remote D1.** `tools/spike/vitest.remote.config.ts` ran `packages/platform/db/d1-assumptions.worker.test.ts` against remote staging (confirmed: its tables appeared in `pms-staging`, then were dropped). **All 14 tests passed**: U1–U5 again, and AG-02's A1–A9: error text on the error and its cause (A1); a reused `?NNN` binds one value and booleans bind as 1/0 (A2); batch results in order with per-statement `changes` (A3); a later SELECT in a batch sees earlier writes (A4); a bare `ON CONFLICT DO NOTHING` skips partial-index conflicts (A5); **a 100-row `VALUES` list is not held to the 5-term compound SELECT limit, while a 6-term UNION is refused (A6), so `chunkInsert` keeps 100 rows per statement**; an UPDATE matching no row reports 0 changes (A7); `bind(undefined)` is refused (A8); `rows_written` is as measured (A9). The test runtime needs compatibility date 2026-08-22 or earlier; production keeps 2026-11-01.
+
 **Budget finding (for 08 §15.4).** A successful insert into a table with a primary key and one partial unique index reported `rows_written` **3**, not 1: index entries count as rows written. Write budgets should count one row per index touched.
 
 **Error text format.** D1 prefixes messages with `D1_ERROR: ` and appends `: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_<KIND>)`. Error mapping should match on the inner text, not the whole string.
