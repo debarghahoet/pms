@@ -238,8 +238,8 @@ export const FIELD_IDS = {
 } as const;
 
 export interface FieldError {
-  /** The field's DOM id. */
-  readonly field: string;
+  /** The field's DOM id (the kit's FormError, CMP-21). */
+  readonly fieldId: string;
   readonly message: string;
 }
 
@@ -261,40 +261,40 @@ export const ACK_NOTE_MAX = AcknowledgeBody.shape.note.unwrap().maxLength ?? 100
 /** Every problem, in the fields' order on the page. An empty list means the submit may go. */
 export function validate(model: EditorModel, values: CheckinValues, today: string): FieldError[] {
   const errors: FieldError[] = [];
-  if (!isBusinessDate(values.recordOn)) errors.push({ field: FIELD_IDS.date, message: MESSAGES.dateMissing });
-  else if (values.recordOn > today) errors.push({ field: FIELD_IDS.date, message: MESSAGES.dateFuture });
+  if (!isBusinessDate(values.recordOn)) errors.push({ fieldId: FIELD_IDS.date, message: MESSAGES.dateMissing });
+  else if (values.recordOn > today) errors.push({ fieldId: FIELD_IDS.date, message: MESSAGES.dateFuture });
 
   for (const question of model.content) {
     if (question.type === 'pointers') {
       const fields = values.pointers[question.id] ?? [];
       fields.forEach((pointer, index) => {
         if ([...pointer.trim()].length > question.maxChars) {
-          errors.push({ field: FIELD_IDS.pointer(question.id, index), message: MESSAGES.pointerLong(question.maxChars) });
+          errors.push({ fieldId: FIELD_IDS.pointer(question.id, index), message: MESSAGES.pointerLong(question.maxChars) });
         }
       });
       const filled = fields.filter((p) => p.trim() !== '').length;
       if (filled < question.min) {
         const blank = Math.max(0, fields.findIndex((p) => p.trim() === ''));
-        errors.push({ field: FIELD_IDS.pointer(question.id, blank), message: MESSAGES.pointersMin(question.min) });
+        errors.push({ fieldId: FIELD_IDS.pointer(question.id, blank), message: MESSAGES.pointersMin(question.min) });
       }
     } else {
       const text = (values.texts[question.id] ?? '').trim();
-      if (question.required && text === '') errors.push({ field: FIELD_IDS.text(question.id), message: MESSAGES.answerMissing });
+      if (question.required && text === '') errors.push({ fieldId: FIELD_IDS.text(question.id), message: MESSAGES.answerMissing });
       else if ([...text].length > question.maxChars) {
-        errors.push({ field: FIELD_IDS.text(question.id), message: MESSAGES.textLong(question.maxChars) });
+        errors.push({ fieldId: FIELD_IDS.text(question.id), message: MESSAGES.textLong(question.maxChars) });
       }
     }
   }
 
   for (const item of values.added) {
-    if ([...item.text.trim()].length > ITEM_TEXT_MAX) errors.push({ field: FIELD_IDS.added(item.key), message: MESSAGES.itemLong(ITEM_TEXT_MAX) });
+    if ([...item.text.trim()].length > ITEM_TEXT_MAX) errors.push({ fieldId: FIELD_IDS.added(item.key), message: MESSAGES.itemLong(ITEM_TEXT_MAX) });
   }
 
   if (model.concern && values.concern.raised) {
     const note = values.concern.note.trim();
     const field = FIELD_IDS.concernNote(model.concern.id);
-    if (note === '') errors.push({ field, message: MESSAGES.concernMissing });
-    else if ([...note].length > model.concern.noteMaxChars) errors.push({ field, message: MESSAGES.concernLong(model.concern.noteMaxChars) });
+    if (note === '') errors.push({ fieldId: field, message: MESSAGES.concernMissing });
+    else if ([...note].length > model.concern.noteMaxChars) errors.push({ fieldId: field, message: MESSAGES.concernLong(model.concern.noteMaxChars) });
   }
   return errors;
 }
@@ -306,9 +306,9 @@ export function validate(model: EditorModel, values: CheckinValues, today: strin
 export function validateAmend(model: EditorModel, values: CheckinValues, reason: AmendReasonValue, today: string): FieldError[] {
   const errors = validate(model, values, today);
   const note = reason.note.trim();
-  if (!reason.code) errors.push({ field: FIELD_IDS.reason, message: MESSAGES.reasonMissing });
-  else if (reason.code === 'other' && note === '') errors.push({ field: FIELD_IDS.reasonNote, message: MESSAGES.reasonMissing });
-  if ([...note].length > REASON_NOTE_MAX) errors.push({ field: FIELD_IDS.reasonNote, message: MESSAGES.noteLong(REASON_NOTE_MAX) });
+  if (!reason.code) errors.push({ fieldId: FIELD_IDS.reason, message: MESSAGES.reasonMissing });
+  else if (reason.code === 'other' && note === '') errors.push({ fieldId: FIELD_IDS.reasonNote, message: MESSAGES.reasonMissing });
+  if ([...note].length > REASON_NOTE_MAX) errors.push({ fieldId: FIELD_IDS.reasonNote, message: MESSAGES.noteLong(REASON_NOTE_MAX) });
   return errors;
 }
 

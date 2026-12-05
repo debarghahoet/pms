@@ -139,31 +139,31 @@ describe("the checks before a submit, with 09 §9.5's words", () => {
 
   it('asks for the minimum of pointers at the first empty one', () => {
     expect(validate(model, withPointers(fresh(), ['One', '', '']), TODAY)).toEqual([
-      { field: pointer(1), message: MESSAGES.pointersMin(2) },
+      { fieldId: pointer(1), message: MESSAGES.pointersMin(2) },
     ]);
-    expect(validate(model, fresh(), TODAY)).toEqual([{ field: pointer(0), message: MESSAGES.pointersMin(2) }]);
+    expect(validate(model, fresh(), TODAY)).toEqual([{ fieldId: pointer(0), message: MESSAGES.pointersMin(2) }]);
   });
 
   it('counts characters, not code units, against the limit', () => {
     const emoji = '🙂'.repeat(280); // 560 code units, 280 characters
     expect(validate(model, withPointers(fresh(), [emoji, 'Two', '']), TODAY)).toEqual([]);
     expect(validate(model, withPointers(fresh(), [`${emoji}!`, 'Two', '']), TODAY)).toEqual([
-      { field: pointer(0), message: MESSAGES.pointerLong(280) },
+      { fieldId: pointer(0), message: MESSAGES.pointerLong(280) },
     ]);
   });
 
   it('wants a date that is a real day and not later than today (IST)', () => {
     const ok = withPointers(fresh(), ['One', 'Two', '']);
-    expect(validate(model, { ...ok, recordOn: '' }, TODAY)).toEqual([{ field: FIELD_IDS.date, message: MESSAGES.dateMissing }]);
-    expect(validate(model, { ...ok, recordOn: '2027-02-25' }, TODAY)).toEqual([{ field: FIELD_IDS.date, message: MESSAGES.dateFuture }]);
+    expect(validate(model, { ...ok, recordOn: '' }, TODAY)).toEqual([{ fieldId: FIELD_IDS.date, message: MESSAGES.dateMissing }]);
+    expect(validate(model, { ...ok, recordOn: '2027-02-25' }, TODAY)).toEqual([{ fieldId: FIELD_IDS.date, message: MESSAGES.dateFuture }]);
   });
 
   it('wants what needs to change once a concern is raised, within its limit', () => {
     const ok = withPointers(fresh(), ['One', 'Two', '']);
     const note = FIELD_IDS.concernNote('concern_flag');
-    expect(validate(model, { ...ok, concern: { raised: true, note: '  ' } }, TODAY)).toEqual([{ field: note, message: MESSAGES.concernMissing }]);
+    expect(validate(model, { ...ok, concern: { raised: true, note: '  ' } }, TODAY)).toEqual([{ fieldId: note, message: MESSAGES.concernMissing }]);
     expect(validate(model, { ...ok, concern: { raised: true, note: 'x'.repeat(201) } }, TODAY)).toEqual([
-      { field: note, message: MESSAGES.concernLong(200) },
+      { fieldId: note, message: MESSAGES.concernLong(200) },
     ]);
     expect(validate(model, { ...ok, concern: { raised: false, note: 'x'.repeat(201) } }, TODAY)).toEqual([]);
   });
@@ -171,15 +171,15 @@ describe("the checks before a submit, with 09 §9.5's words", () => {
   it('lists problems in page order, and an amend asks for its reason last', () => {
     const values = { ...fresh(), recordOn: '2027-03-01', concern: { raised: true, note: '' } };
     const errors = validateAmend(model, values, { code: null, note: '' }, TODAY);
-    expect(errors.map((e) => e.field)).toEqual([FIELD_IDS.date, pointer(0), FIELD_IDS.concernNote('concern_flag'), FIELD_IDS.reason]);
+    expect(errors.map((e) => e.fieldId)).toEqual([FIELD_IDS.date, pointer(0), FIELD_IDS.concernNote('concern_flag'), FIELD_IDS.reason]);
   });
 
   it('asks for the note with "Another reason" (API-018 REASON_REQUIRED), and holds new items to SCR-04\'s 200', () => {
     const ok = withPointers(fresh(), ['One', 'Two', '']);
-    expect(validateAmend(model, ok, { code: 'other', note: ' ' }, TODAY)).toEqual([{ field: FIELD_IDS.reasonNote, message: MESSAGES.reasonMissing }]);
+    expect(validateAmend(model, ok, { code: 'other', note: ' ' }, TODAY)).toEqual([{ fieldId: FIELD_IDS.reasonNote, message: MESSAGES.reasonMissing }]);
     expect(validateAmend(model, ok, { code: 'correction', note: '' }, TODAY)).toEqual([]);
     const added = { ...ok, added: [{ key: 'k', text: 'x'.repeat(201), owner: 'self' as const, dueOn: '' }] };
-    expect(validate(model, added, TODAY)).toEqual([{ field: FIELD_IDS.added('k'), message: MESSAGES.itemLong(200) }]);
+    expect(validate(model, added, TODAY)).toEqual([{ fieldId: FIELD_IDS.added('k'), message: MESSAGES.itemLong(200) }]);
   });
 });
 

@@ -2,7 +2,7 @@
 // policy shows it to; the subject acknowledges it, with an optional note (D83). At its address the author's draft is
 // the editor (SCR-04), which becomes this page in place on submit.
 import { RECORD_ENDPOINTS, type RecordFull, type RecordVersion, type RecordView as RecordViewData } from '@pms/contracts/api';
-import { Button, Link, PageHeader, TextArea, announce } from '@pms/ui';
+import { Button, InlineMessage, Link, PageHeader, PlainText, TextArea, announce } from '@pms/ui';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
@@ -14,7 +14,7 @@ import styles from './checkins.module.css';
 import { ACKNOWLEDGE, AMEND_REASON_WORDS, CHECKIN, EDITOR, MESSAGES, RECORD, VERSIONS } from './copy.ts';
 import { Editor } from './editor.tsx';
 import { ACK_NOTE_MAX, FIELD_IDS, editorModel, nameFor, ownerOf, visibleToParts } from './model.ts';
-import { InlineMessage, ItemList, type Refusal, RefusalDialog, SubmittedChip, VisibleToLine, focusField, refusalOf } from './parts.tsx';
+import { ItemList, type Refusal, RefusalDialog, SubmittedChip, VisibleToLine, focusField, refusalOf } from './parts.tsx';
 import { CHECKIN_KEYS, recordQuery } from './queries.ts';
 
 const recordApi = getRouteApi('/signed-in/check-ins/$recordId');
@@ -90,24 +90,32 @@ function RecordView({ record, version, me, arrivedBySubmit }: RecordViewProps): 
         meta={`${byLine(record.author, record.onBehalfOf, me)} · ${RECORD.version(shown.seq)}`}
       />
       {record.state === 'submitted' && record.firstSubmittedAt ? (
-        <InlineMessage icon="filled-circle">
-          <p>
-            {RECORD.locked(formatDateTime(record.firstSubmittedAt))}
-            {amender ? ` ${RECORD.lockedAmend}` : null}
-          </p>
-          {amender ? (
-            <Link variant="standalone" href={`/check-ins/${record.id}/amend`}>
-              {RECORD.amend}
-            </Link>
-          ) : null}
+        <InlineMessage
+          variant="locked"
+          {...(amender
+            ? {
+                actions: (
+                  <Link variant="standalone" href={`/check-ins/${record.id}/amend`}>
+                    {RECORD.amend}
+                  </Link>
+                ),
+              }
+            : {})}
+        >
+          {RECORD.locked(formatDateTime(record.firstSubmittedAt))}
+          {amender ? ` ${RECORD.lockedAmend}` : null}
         </InlineMessage>
       ) : null}
       {version ? (
-        <InlineMessage>
-          <p>{RECORD.earlier(version.seq, record.currentSeq)}</p>
-          <Link variant="standalone" href={`/check-ins/${record.id}`}>
-            {RECORD.readCurrent}
-          </Link>
+        <InlineMessage
+          variant="info"
+          actions={
+            <Link variant="standalone" href={`/check-ins/${record.id}`}>
+              {RECORD.readCurrent}
+            </Link>
+          }
+        >
+          {RECORD.earlier(version.seq, record.currentSeq)}
         </InlineMessage>
       ) : null}
       <VisibleToLine parts={visibleToParts(record.visibleTo, me, record.subject)} />
@@ -128,8 +136,8 @@ function RecordView({ record, version, me, arrivedBySubmit }: RecordViewProps): 
                     </li>
                   ))}
                 </ul>
-              ) : question.type === 'text' && text !== '' ? (
-                <p className={styles.plain}>{text}</p>
+              ) : question.type === 'text' ? (
+                <PlainText text={text} empty={RECORD.notAnswered} />
               ) : (
                 <p className={styles.muted}>{RECORD.notAnswered}</p>
               )}
@@ -145,7 +153,7 @@ function RecordView({ record, version, me, arrivedBySubmit }: RecordViewProps): 
         {concern?.type === 'concern_flag' ? (
           <div className={styles.answer}>
             <p>{RECORD.concern(concern.value)}</p>
-            {concern.value && concern.note ? <p className={styles.plain}>{concern.note}</p> : null}
+            {concern.value && concern.note ? <PlainText text={concern.note} /> : null}
           </div>
         ) : null}
       </div>
@@ -194,7 +202,7 @@ function Acknowledgement({ record, me }: { record: RecordFull; me: string }): Re
         {record.ackNote ? (
           <>
             <h3 className={styles.sectionTitle}>{ACKNOWLEDGE.noteHeading(record.subject.displayName)}</h3>
-            <p className={styles.plain}>{record.ackNote}</p>
+            <PlainText text={record.ackNote} />
           </>
         ) : null}
       </section>
@@ -245,7 +253,7 @@ function Acknowledgement({ record, me }: { record: RecordFull; me: string }): Re
           {record.ackNote ? (
             <>
               <h3 className={styles.sectionTitle}>{ACKNOWLEDGE.yourNote}</h3>
-              <p className={styles.plain}>{record.ackNote}</p>
+              <PlainText text={record.ackNote} />
             </>
           ) : null}
         </>

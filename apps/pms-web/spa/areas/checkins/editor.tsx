@@ -1,45 +1,31 @@
-// SCR-04, the check-in editor (09 SCR-04, W-03; 11 §11.9, §11.10): the author's draft, saved as they type (UX-11),
-// checked in the submit's frame (D97), and shared on submit, when the page becomes the record in place (SCR-05).
-// TODO(AG-09 CMP-38): FormShell takes over the autosave, the summary, the action bar and the leave-page guard.
+// SCR-04, the check-in editor (09 SCR-04, W-03; 11 §11.9, §11.10), in FormShell (CMP-38): the author's draft, saved
+// as they type (UX-11) with If-Match from each answer, checked in the submit's frame (D97), and shared on submit,
+// when the page becomes the record in place (SCR-05).
 import { ApiErrorCode, RECORD_ENDPOINTS, type RecordFull } from '@pms/contracts/api';
-import { Button, Dialog, PageHeader } from '@pms/ui';
+import { Button, Dialog, FormShell, type FormShellHandle, PageHeader } from '@pms/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { type FormEvent, type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { ApiError, newIdempotencyKey } from '../../apiClient.ts';
 import { formatTime, isBusinessDate, istToday } from '../../format.ts';
-import { type Autosave, type SaveStatus, createAutosave } from './autosave.ts';
 import styles from './checkins.module.css';
-import { AUTOSAVE, CHECKIN, DIALOGS, EDITOR } from './copy.ts';
+import { CHECKIN, DIALOGS, EDITOR } from './copy.ts';
 import { CheckinFields } from './fields.tsx';
 import { type CheckinValues, type FieldError, contentBody, draftValues, editorModel, validate, visibleToParts } from './model.ts';
-import { ActionBar, ErrorSummary, type Refusal, RefusalDialog, VisibleToLine, refusalOf } from './parts.tsx';
+import { type Refusal, RefusalDialog, VisibleToLine, refusalOf } from './parts.tsx';
 import { CHECKIN_KEYS } from './queries.ts';
 
 const recordApi = getRouteApi('/signed-in/check-ins/$recordId');
 
 type DraftInput = ReturnType<typeof contentBody>;
-
-/** UX-11's words for the status line; a conflict is the dialog's to say. */
-function statusText(status: SaveStatus): string {
-  switch (status.kind) {
-    case 'saving':
-      return AUTOSAVE.saving;
-    case 'saved':
-      return AUTOSAVE.saved(formatTime(status.at));
-    case 'failed':
-      return AUTOSAVE.failed;
-    case 'idle':
-    case 'conflict':
-      return '';
-  }
-}
+type ServerDraft = RecordFull & { draft: NonNullable<RecordFull['draft']> };
 
 /** 409 CONFLICT_STALE: another tab wrote the draft since this one read it (08 §7.1). */
 const isStale = (error: unknown): boolean => error instanceof ApiError && error.code === ApiErrorCode.enum.CONFLICT_STALE;
 
-type EditorDialog = { kind: 'conflict'; server: RecordFull & { draft: NonNullable<RecordFull['draft']> } } | { kind: 'discard' } | null;
+/** The draft as the API takes it: a date it can file the draft under, today or earlier (the window is the API's). */
+const savable = (values: CheckinValues, today: string): boolean => isBusinessDate(values.recordOn) && values.recordOn <= today;
 
 export interface EditorProps {
   /** The author's draft, in their `full` view. */
@@ -56,136 +42,109 @@ export function Editor({ record, onShared }: EditorProps): ReactNode {
   const [today] = useState(istToday);
   const model = useMemo(() => editorModel(record.form), [record.form]);
   const [values, setValues] = useState(() => draftValues(model, record, today));
-  const latest = useRef(values); // what the handlers send: the values as the person last left them
+  const latest = useRef(values); // the values as the person last left them, for the handlers
+  const [draft, setDraft] = useState<DraftInput>(() => contentBody(model, values)); // the last one the API can take
+  const version = useRef(record.version); // If-Match: the version the last answer gave (08 §7.1)
   const [errors, setErrors] = useState<FieldError[]>([]);
-  const [status, setStatus] = useState<SaveStatus>(() => (record.draft ? { kind: 'saved', at: record.draft.savedAt } : { kind: 'idle' }));
-  const [dialog, setDialog] = useState<EditorDialog>(null);
+  const [conflict, setConflict] = useState<ServerDraft | null>(null);
+  const [discarding, setDiscarding] = useState<'asking' | 'sending' | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
-  const autosave = useRef<Autosave<DraftInput> | null>(null);
-  const summary = useRef<HTMLDivElement>(null);
-  const readOnlyId = useId();
+  const [shellKey, setShellKey] = useState(0); // "Load that version" mounts the form again with the other draft
+  const shell = useRef<FormShellHandle>(null);
+  const blockedId = useId();
   const readOnly = useSyncExternalStore(system.subscribe, () => system.getSnapshot().notice) === 'read-only';
+  // why nothing is sent: a conflict being decided, a discard on its way, or read-only mode (FormShell `blocked`)
+  const blocked = conflict ? DIALOGS.conflict.title : discarding === 'sending' ? DIALOGS.discard.pending : readOnly ? EDITOR.readOnly : null;
 
   /**
    * A stale version: another tab saved the draft. The 409 names only the version, so the page reads the record again
-   * and asks which to keep (09 §9.5); nothing is sent meanwhile. A read the service didn't answer tries the save again
-   * later, which meets the conflict again once it's back.
+   * and asks which to keep (09 §9.5); nothing is sent meanwhile.
    */
   const onStale = useCallback(async () => {
     try {
       const { data } = await api.request(RECORD_ENDPOINTS['API-014'], { params: { id: record.id } });
-      if (data.view === 'full' && data.state === 'draft' && data.draft !== null) setDialog({ kind: 'conflict', server: { ...data, draft: data.draft } });
+      if (data.view === 'full' && data.state === 'draft' && data.draft !== null) setConflict({ ...data, draft: data.draft });
       else setRefusal('refused'); // submitted or discarded elsewhere
     } catch (error) {
-      if (error instanceof ApiError && error.kind === 'rejected') return setRefusal('refused');
-      const saver = autosave.current;
-      saver?.resume(saver.version, contentBody(model, latest.current));
+      if (error instanceof ApiError && error.kind === 'rejected') setRefusal('refused');
+      // no answer: FormShell retries the save, which meets the conflict again once the PMS answers
     }
-  }, [api, record.id, model]);
-
-  useEffect(() => {
-    const saver = createAutosave<DraftInput>({
-      version: record.version,
-      save: async (body, version) => (await api.request(RECORD_ENDPOINTS['API-015'], { params: { id: record.id }, body, ifMatch: version })).data,
-      isConflict: isStale,
-      onStatus: setStatus,
-      onConflict: () => void onStale(),
-    });
-    autosave.current = saver;
-    return () => {
-      autosave.current = null;
-      saver.leave(); // UX-11: what's unsaved goes now
-    };
-  }, [api, record.id, record.version, onStale]);
+  }, [api, record.id]);
 
   const change = (patch: Partial<CheckinValues>) => {
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setValues(next);
-    // the API refuses a draft dated in the future or left blank: it waits for a date it can take
-    if (isBusinessDate(next.recordOn) && next.recordOn <= today) autosave.current?.change(contentBody(model, next));
+    if (savable(next, today)) setDraft(contentBody(model, next));
   };
 
-  const submit = async () => {
-    if (submitting) return;
-    const found = validate(model, latest.current, today);
-    if (found.length > 0) {
-      flushSync(() => setErrors(found)); // in the press's frame (LS-9), then focus goes to the summary
-      summary.current?.focus();
-      return;
+  const onSave = async (body: DraftInput): Promise<string> => {
+    try {
+      const { data } = await api.request(RECORD_ENDPOINTS['API-015'], { params: { id: record.id }, body, ifMatch: version.current });
+      version.current = data.version;
+      return formatTime(data.savedAt);
+    } catch (error) {
+      if (isStale(error)) void onStale();
+      throw error;
     }
-    setErrors([]);
-    setSubmitting(true);
-    const saver = autosave.current;
-    const version = saver ? await saver.hold() : record.version;
+  };
+
+  const check = () => {
+    const found = validate(model, latest.current, today);
+    setErrors(found);
+    return found;
+  };
+
+  const onSubmit = async () => {
     try {
       const { data } = await api.request(RECORD_ENDPOINTS['API-017'], {
         params: { id: record.id },
         body: contentBody(model, latest.current),
-        ifMatch: version,
+        ifMatch: version.current, // read now: the save FormShell forced first may have moved it
         idempotencyKey: newIdempotencyKey(),
       });
-      saver?.stop();
       queryClient.setQueryData(CHECKIN_KEYS.record(record.id), data);
       onShared();
     } catch (error) {
-      setSubmitting(false);
-      if (isStale(error)) return void onStale(); // held until the person chooses
-      saver?.release();
-      if (error instanceof ApiError && error.kind === 'rejected') setRefusal(refusalOf(error));
+      if (isStale(error)) void onStale();
+      else if (error instanceof ApiError && error.kind === 'rejected') setRefusal(refusalOf(error));
       // anything else is the notice bar's or the session flow's to say (D97)
+      throw error;
     }
   };
 
   const discard = async () => {
-    setDiscarding(true);
-    const saver = autosave.current;
-    await saver?.hold();
+    setDiscarding('sending'); // blocks saving while the draft goes
     try {
       await api.request(RECORD_ENDPOINTS['API-016'], { params: { id: record.id }, idempotencyKey: newIdempotencyKey() });
-      saver?.stop();
+      shell.current?.discard();
       await navigate({ to: '/tasks', replace: true });
       queryClient.removeQueries({ queryKey: CHECKIN_KEYS.record(record.id), exact: true });
     } catch (error) {
-      setDiscarding(false);
-      setDialog(null);
-      saver?.release();
+      setDiscarding(null);
       if (error instanceof ApiError && error.kind === 'rejected') setRefusal(refusalOf(error));
     }
   };
 
-  /** "Load that version": the other tab's draft replaces this page's, and saving carries on from it. */
-  const load = (server: RecordFull & { draft: NonNullable<RecordFull['draft']> }) => {
+  /** "Keep this one": this page's draft is written over the other tab's, at once. */
+  const keep = (server: ServerDraft) => {
+    version.current = server.version;
+    flushSync(() => setConflict(null)); // unblocked before the save, which reads it
+    void shell.current?.save();
+  };
+
+  /** "Load that version": the other tab's draft replaces this page's, and saving goes on from it. */
+  const load = (server: ServerDraft) => {
     const next = draftValues(model, server, today);
+    version.current = server.version;
     latest.current = next;
     setValues(next);
+    setDraft(contentBody(model, next));
     setErrors([]);
-    setStatus({ kind: 'saved', at: server.draft.savedAt });
-    autosave.current?.resume(server.version);
-    setDialog(null);
+    setConflict(null);
+    setShellKey((key) => key + 1);
   };
 
-  /** "Keep this one": this page's draft is saved over the other, at once. */
-  const keep = (server: RecordFull) => {
-    autosave.current?.resume(server.version, contentBody(model, latest.current));
-    setDialog(null);
-  };
-
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    void submit();
-  };
-  // Ctrl+Enter (Cmd+Enter) submits from any field (09 §10.3); TextArea's own handler has already sent it
-  const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
-    event.preventDefault();
-    event.currentTarget.requestSubmit();
-  };
-
-  const held = readOnly ? { disabledReasonId: readOnlyId } : {};
-  const conflict = dialog?.kind === 'conflict' ? dialog.server : null;
   return (
     <div className={styles.page}>
       <PageHeader
@@ -194,40 +153,47 @@ export function Editor({ record, onShared }: EditorProps): ReactNode {
         back={EDITOR.back}
         {...(record.onBehalfOf ? { meta: EDITOR.onBehalfOf(record.author.displayName, record.onBehalfOf.displayName) } : {})}
       />
-      <VisibleToLine parts={visibleToParts(record.visibleTo, me, record.subject)} />
-      <ErrorSummary ref={summary} errors={errors} />
-      <form className={styles.form} noValidate onSubmit={onSubmit} onKeyDown={onKeyDown}>
-        <CheckinFields model={model} values={values} onChange={change} errors={errors} record={record} today={today} me={me} />
-        <ActionBar status={statusText(status)}>
-          <Button variant="primary" isPending={submitting} pendingLabel={EDITOR.submitting} onPress={() => void submit()} {...held}>
-            {EDITOR.submit(record.subject.displayName)}
-          </Button>
-          <span className={styles.muted}>{EDITOR.submitHint}</span>
-          {readOnly ? (
-            <p id={readOnlyId} className={styles.muted}>
-              {EDITOR.readOnly}
-            </p>
-          ) : null}
-          <Button variant="quiet" className={styles.end ?? ''} onPress={() => setDialog({ kind: 'discard' })} {...held}>
+      <FormShell
+        key={shellKey}
+        ref={shell}
+        variant="draft"
+        draft={draft}
+        onSave={onSave}
+        visibleTo={<VisibleToLine parts={visibleToParts(record.visibleTo, me, record.subject)} />}
+        errors={errors}
+        validate={check}
+        onSubmit={onSubmit}
+        submitLabel={EDITOR.submit(record.subject.displayName)}
+        pendingLabel={EDITOR.submitting}
+        hint={EDITOR.submitHint}
+        end={
+          <Button variant="quiet" onPress={() => setDiscarding('asking')} {...(blocked ? { disabledReasonId: blockedId } : {})}>
             {EDITOR.discard}
           </Button>
-        </ActionBar>
-      </form>
+        }
+        {...(blocked ? { blockedReasonId: blockedId } : {})}
+      >
+        <CheckinFields model={model} values={values} onChange={change} errors={errors} record={record} today={today} me={me} />
+      </FormShell>
+      {/* the reason a blocked Submit names; the notice bar or the open dialog says it on screen */}
+      <span id={blockedId} className={styles.visuallyHidden}>
+        {blocked}
+      </span>
       <Dialog
         variant="confirm"
         title={DIALOGS.discard.title}
         description={DIALOGS.discard.body}
-        isOpen={dialog?.kind === 'discard'}
+        isOpen={discarding !== null}
         onOpenChange={(open) => {
-          if (!open && !discarding) setDialog(null);
+          if (!open && discarding === 'asking') setDiscarding(null);
         }}
-        isKeyboardDismissDisabled={discarding}
+        isKeyboardDismissDisabled={discarding === 'sending'}
         actions={
           <>
             <Button slot="close" autoFocus>
               {DIALOGS.discard.keep}
             </Button>
-            <Button variant="danger" isPending={discarding} pendingLabel={DIALOGS.discard.pending} onPress={() => void discard()}>
+            <Button variant="danger" isPending={discarding === 'sending'} pendingLabel={DIALOGS.discard.pending} onPress={() => void discard()}>
               {DIALOGS.discard.discard}
             </Button>
           </>
@@ -238,7 +204,7 @@ export function Editor({ record, onShared }: EditorProps): ReactNode {
         title={DIALOGS.conflict.title}
         description={conflict ? DIALOGS.conflict.body(formatTime(conflict.draft.savedAt)) : ''}
         isOpen={conflict !== null}
-        isKeyboardDismissDisabled // a choice is needed: nothing is saved until one is made
+        isKeyboardDismissDisabled // a choice is needed: nothing saves until one is made
         actions={
           conflict ? (
             <>

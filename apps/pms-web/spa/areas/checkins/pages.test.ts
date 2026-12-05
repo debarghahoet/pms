@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announced, heading, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
+import { SESSION, json } from '../../testing/fakeWorker.ts';
 import { ACKNOWLEDGE, AMEND, CLOSED, DIALOGS, EDITOR, ERROR_SUMMARY, FORM_ACTIONS, MESSAGES, RECORD, VERSIONS } from './copy.ts';
 
 beforeEach(() => {
@@ -94,7 +95,7 @@ describe('SCR-04: starting and the draft', () => {
     expect(document.activeElement).toBe(input('Pointer 1 of 3'));
   });
 
-  it('submits with If-Match and a key, and the page becomes the record in place, focused and announced', async () => {
+  it('submits after saving the change, with the version that save gave, and becomes the record in place, focused and announced', async () => {
     const worker = checkinWorker();
     const { router } = await openApp(RECORD_PATH, worker);
     type('Pointer 1 of 3', 'Shipped the billing retry fix');
@@ -103,14 +104,14 @@ describe('SCR-04: starting and the draft', () => {
     const title = RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027');
     const h1 = await heading(title);
     expect(router.state.location.pathname).toBe(RECORD_PATH);
-    const submit = sent(worker, 'POST', '/submit')[0];
-    expect(header(submit, 'If-Match')).toBe(EntityTag.encode(1));
-    expect(header(submit, 'Idempotency-Key')).toBeTruthy();
+    // FormShell saves the change first (UX-11), then the submit sends If-Match from that save's answer
+    expect(worker.state.ifMatch).toEqual([EntityTag.encode(1), EntityTag.encode(2)]);
+    expect(header(sent(worker, 'POST', '/submit')[0], 'Idempotency-Key')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(h1));
     expect(announced()).toContain(title);
-    expect(screen.getByText(RECORD.locked('Wed 24 Feb 2027 10:43 IST'), { exact: false })).toBeTruthy();
+    expect(screen.getByText(RECORD.locked('Wed 24 Feb 2027 10:44 IST'), { exact: false })).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(sent(worker, 'PUT', '/draft')).toEqual([]); // the autosave stopped with the submit
+    expect(sent(worker, 'PUT', '/draft')).toHaveLength(1); // nothing saves once it is sent
   });
 
   it('a stale version reads the record again and asks; "Keep this one" saves over it at once', async () => {
@@ -127,6 +128,38 @@ describe('SCR-04: starting and the draft', () => {
     await press(DIALOGS.conflict.keep, dialog);
     expect(worker.state.ifMatch).toEqual([EntityTag.encode(1), EntityTag.encode(5)]);
     await waitFor(() => expect(worker.state.record.draft?.answers).toContainEqual({ type: 'pointers', questionId: 'pointers', value: ['Mine'] }));
+  });
+
+  it('"Load that version" puts the other tab\'s draft on the page, and saving goes on from its version', async () => {
+    const worker = checkinWorker();
+    await openApp(RECORD_PATH, worker);
+    const other = {
+      recordOn: '2027-02-24',
+      answers: [{ type: 'pointers' as const, questionId: 'pointers', value: ['Theirs'] }],
+      actionItems: [],
+      savedAt: '2027-02-24T05:30:00.000Z',
+    };
+    worker.state.record = RecordFull.parse({ ...worker.state.record, version: 5, draft: other });
+    type('Pointer 1 of 3', 'Mine');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await press(DIALOGS.conflict.load, await screen.findByRole('alertdialog', { name: DIALOGS.conflict.title }));
+    expect(input('Pointer 1 of 3').value).toBe('Theirs');
+    type('Pointer 1 of 3', 'Theirs, then mine');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(worker.state.ifMatch).toEqual([EntityTag.encode(1), EntityTag.encode(5)]);
+  });
+
+  it('read-only mode keeps the draft unsent and holds Submit, saying why', async () => {
+    const session = { ...SESSION, person: { ...PEOPLE.manager, status: 'active' as const }, mode: 'read_only' as const };
+    const worker = checkinWorker({ answers: { 'GET /api/v1/session': () => json(session) } });
+    await openApp(RECORD_PATH, worker);
+    const submit = screen.getByRole('button', { name: EDITOR.submit('Engineer C') });
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    const reasons = (submit.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
+    expect(reasons).toContain(EDITOR.readOnly);
+    type('Pointer 1 of 3', 'Kept on the page');
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(sent(worker, 'PUT', '/draft')).toEqual([]);
   });
 
   it('discards only after asking, then goes to My tasks', async () => {
