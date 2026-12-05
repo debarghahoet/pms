@@ -1,0 +1,25 @@
+/* CMP-56 SessionDialog: the kit Dialog, plus one reserved line under its description. */
+@layer components {
+  /* LS-3: one line is always kept, so the countdown, "Waiting…" or the failure never moves the buttons */
+  .line {
+    margin: 0;
+    min-block-size: 1lh;
+    overflow-wrap: anywhere;
+  }
+  .countdown {
+    font-variant-numeric: var(--font-numeric);                /* every second the same width */
+  }
+  .waiting {
+    color: var(--color-text-muted);
+  }
+  /* as Field's error: the error shape beside the words, 20 px beside 14/20 text (11 §13.4) */
+  .failed {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);
+    color: var(--color-danger-text);
+  }
+  .icon {
+    flex: none;
+  }
+}

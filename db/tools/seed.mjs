@@ -1,0 +1,62 @@
+// The synthetic seed as files (08 §13.3, §A2; WI-LL-07), for `wrangler d1 execute --file` after the migrations.
+//   npm run db:seed                         writes dist/seed/: seed-plain.sql, seed-content.sql if a KEK is set, people/
+//   npm run db:seed -- --as-of 2027-01-05   another "today" for the seed (2026-10-01 to 2027-03-15)
+//   npm run db:seed -- --require-content    fails if CONTENT_KEK_V<n> and KEK_CURRENT are not in the environment
+//   npm run db:seed:local                   writes the files, then applies them to the local staging copy
+// Both SQL files are idempotent (a second run writes nothing) and start with a guard that aborts the whole file on
+// any database holding a person outside the seed's domain: staging and local only. Only CI applies them to
+// staging (D70). seed-content.sql is sealed with the current KEK from the environment and needs the plain file
+// applied first; without a KEK it is not written, and a stale copy is removed.
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { COMPANY_SETTINGS_SEED } from '@pms/contracts/config';
+import { readSources } from '../../tools/config-load.ts';
+import { buildSeed } from '../seed/build.ts';
+import { currentKek, seedSealer } from '../seed/seal.ts';
+import { seedSql, SYNTHETIC_ONLY_GUARD, tierStatements } from '../seed/sql.ts';
+import { executeLocalFile, repoRoot } from './lib.mjs';
+
+const { values } = parseArgs({
+  options: {
+    out: { type: 'string', default: 'dist/seed' },
+    'as-of': { type: 'string' },
+    'require-content': { type: 'boolean', default: false },
+    'apply-local': { type: 'boolean', default: false },
+  },
+});
+
+const out = resolve(repoRoot, values.out);
+mkdirSync(join(out, 'people'), { recursive: true });
+const seed = await buildSeed({ sources: readSources(repoRoot), ...(values['as-of'] ? { asOf: values['as-of'] } : {}) });
+
+const write = (name, lines) => {
+  writeFileSync(join(out, name), `${lines.join('\n')}\n`);
+  console.log(`${join(values.out, name)}: ${lines.length} statements`);
+  return join(out, name);
+};
+
+const files = [write('seed-plain.sql', await seedSql(seed, 'plain'))];
+const kek = currentKek(process.env);
+const contentPath = join(out, 'seed-content.sql');
+if (kek) {
+  const at = `${seed.asOf}T03:30:00.000Z`; // 09:00 IST on the as-of day
+  const sealer = await seedSealer(kek, seed.ops, COMPANY_SETTINGS_SEED.calendar.performanceYearStartMonth, at);
+  files.push(write('seed-content.sql', [SYNTHETIC_ONLY_GUARD, ...sealer.header, ...(await tierStatements(seed.ops, 'content', sealer.seal))]));
+} else {
+  rmSync(contentPath, { force: true });
+  if (values['require-content']) {
+    console.error('seed: --require-content, but CONTENT_KEK_V<n> and KEK_CURRENT are not set');
+    process.exit(1);
+  }
+  console.log('seed-content.sql: not written (no CONTENT_KEK_V<n> and KEK_CURRENT in the environment)');
+}
+for (const f of seed.files) writeFileSync(join(out, 'people', f.name), f.text);
+console.log(`${join(values.out, 'people')}: ${seed.files.map((f) => f.name).join(', ')}`);
+
+if (values['apply-local']) {
+  for (const file of files) {
+    executeLocalFile(file);
+    console.log(`applied to the local staging copy: ${file}`);
+  }
+}

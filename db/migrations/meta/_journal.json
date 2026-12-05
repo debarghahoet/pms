@@ -22,6 +22,13 @@
       "when": 1796451302308,
       "tag": "0002_rule_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796453617179,
+      "tag": "0003_session_via",
+      "breakpoints": true
     }
   ]
 }

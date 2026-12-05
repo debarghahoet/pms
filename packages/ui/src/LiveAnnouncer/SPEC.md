@@ -35,6 +35,7 @@
 - Role and accessible name: `log` regions with explicit `aria-live`.
 - Keyboard and focus: never moves focus (tested).
 - Live announcements: polite by default; repeated words after a second are a new node, so they are spoken again.
+- Under a modal: an open React Aria modal (Dialog, SessionDialog) makes everything outside it inert, which would silence these regions. The root carries `data-live-announcer="true"`, the mark React Aria keeps visible, so a pending button in a dialog and SessionDialog are still heard (tested, with the root made before and during the dialog).
 - Target size, text spacing: n/a.
 
 ## 7. Layout-shift plan
@@ -52,7 +53,7 @@
 - Short sentences from 09 §10.4, written by the caller.
 
 ## 11. Tests
-- `LiveAnnouncer.test.ts`: both regions and their hidden box; speaking and clearing; on-demand creation with the first-message wait; de-duplication within a second and repeat after; politeness kept apart; empty ignored; focus never moves.
+- `LiveAnnouncer.test.ts`: both regions and their hidden box; speaking and clearing; on-demand creation with the first-message wait; de-duplication within a second and repeat after; politeness kept apart; empty ignored; focus never moves; not hidden by an open modal, whether made before it or during it (both fail without the mark).
 - Screen-reader smoke test (WI-UX-17): open.
 
 ## 12. Inventory record

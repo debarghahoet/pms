@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { Button, Dialog, DialogTrigger } from 'react-aria-components';
-import { afterEach, describe, expect, it } from 'vitest';
-import { Popover } from './Popover.tsx';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Popover, closeOpenPopovers } from './Popover.tsx';
 
 afterEach(cleanup);
 
@@ -50,5 +50,29 @@ describe('Popover (CMP-15)', () => {
     act(() => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filters' })));
+  });
+
+  describe('closeOpenPopovers (for SessionDialog, CMP-56)', () => {
+    it('closes a popover its trigger opened, and leaves nothing to close afterwards', () => {
+      open();
+      act(() => closeOpenPopovers());
+      expect(document.querySelector('[data-component="popover"]')).toBeNull();
+      expect(() => act(() => closeOpenPopovers())).not.toThrow();
+    });
+
+    it('asks a controlled popover\'s owner to close it', () => {
+      const onOpenChange = vi.fn();
+      const anchor = { current: document.body };
+      render(h(Popover, { isOpen: true, onOpenChange, triggerRef: anchor }, h(Dialog, { 'aria-label': 'Filters' }, 'x')));
+      act(() => closeOpenPopovers());
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it('does nothing to a closed popover', () => {
+      const onOpenChange = vi.fn();
+      render(h(Popover, { isOpen: false, onOpenChange, triggerRef: { current: document.body } }, 'x'));
+      act(() => closeOpenPopovers());
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
   });
 });

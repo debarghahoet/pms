@@ -1,0 +1,14 @@
+# Gitleaks reads this from the repository root, in ci.yml's secrets job and in a local scan alike.
+title = "pms"
+
+[extend]
+useDefault = true
+
+# Tests use made-up UUIDs as idempotency keys and IDs, and generic-api-key reads `key: '<uuid>'` as a
+# credential. This lets through a UUID only, in a test file only, for that one rule only.
+[[allowlists]]
+description = "UUIDs in test files are fixtures, not credentials"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''\.test\.tsx?$''']
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']

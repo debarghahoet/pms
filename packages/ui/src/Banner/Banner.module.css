@@ -1,0 +1,71 @@
+/* CMP-37 Banner: full width, radius 0. Ladder 8 < 12: text to action 8; padding 12 block × 16 inline (DESIGN.md banner). */
+@layer components {
+  .stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .banner {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;                                          /* the actions go under the words when they don't fit */
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: 0 solid var(--color-info-border);
+    border-block-end-width: var(--size-border);               /* a hairline between stacked banners and the page */
+    background-color: var(--color-info-bg);
+    color: var(--color-info-text);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .banner[data-tone="warning"] {
+    border-color: var(--color-warning-border);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+  }
+
+  /* the words grow to fill the row; a long text wraps, never truncates (1.4.12) */
+  .message {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);                                    /* the error shape to its words (11 §13.4) */
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .icon {
+    flex: none;                                               /* 20 px beside 14/20 text: no offset */
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* the bottom notice bar: a fixed overlay that never moves the page (11 §11.7) */
+  .dock {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: var(--z-banner);
+  }
+  .notice {
+    border-block-start-width: var(--size-border);             /* its edge faces the page above it */
+    border-block-end-width: 0;
+    transition-property: opacity, transform;                  /* it rises in at --motion-base (11 §15.3) */
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease);
+  }
+  @starting-style {
+    .notice {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+  }
+}

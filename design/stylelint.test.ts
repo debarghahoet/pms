@@ -162,8 +162,10 @@ describe('no unlayered component CSS (11 §13.1)', () => {
 // Nothing compiles the kit's CSS against tokens.css, and Stylelint's patterns accept a misspelt
 // token, so a typo would silently fall back to the initial value. Every var(--x) must name a token,
 // a property the same file declares, or one of 11's documented local properties.
-// 11 §6.3: --nest-* are set by a container and read by its listed children; 11 §10, §11.6: --bar is set inline
-const LOCAL = new Set(['--nest-r', '--nest-inset', '--bar']);
+// 11 §6.3: --nest-* are set by a container and read by its listed children; 11 §10, §11.6: --bar is set inline;
+// React Aria sets --trigger-width inline on a Select's or ComboBox's popover
+// 11 §11.7 rule 6: NoticeBar's ResizeObserver writes --dock-size on the root; AppShell reads it
+const LOCAL = new Set(['--nest-r', '--nest-inset', '--bar', '--trigger-width', '--dock-size']);
 
 describe('every custom property a module reads exists', () => {
   const tokens = new Set(readFileSync(join(repo, 'packages/ui/src/tokens.css'), 'utf8').match(/--[\w-]+(?=\s*:)/g));

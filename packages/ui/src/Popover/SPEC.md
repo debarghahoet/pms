@@ -62,12 +62,12 @@
 - n/a: the owner's.
 
 ## 11. Tests
-- `Popover.test.ts`: closed until opened; opens on the trigger with the owner's content and `data-placement`; stacks at `--z-popover`; renders outside the trigger's flow; Escape closes and returns focus.
+- `Popover.test.ts`: closed until opened; opens on the trigger with the owner's content and `data-placement`; stacks at `--z-popover`; renders outside the trigger's flow; Escape closes and returns focus; `closeOpenPopovers()` closes a trigger's popover, asks a controlled one's owner, and leaves a closed one alone.
 - `design/nesting.test.ts`: the 10, 4 → 6 pair, the outer radius and the S1 padding.
 - Journeys, probe, axe, the geometry check (§12.5) and screenshots: open, with Menu and Select.
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
 - Decided (AG-00, 5 Dec 2026): an overlay opened from another stacks above it, so `--z-popover` is now 40, above `--z-dialog` (30); only `--z-skiplink` (50) is higher. A Menu, Select or ComboBox popover inside a form dialog (CMP-16) renders above the dialog, though React Aria portals both to `<body>`. Changed in `design/DESIGN.md` and the generator's check (g) baseline; 11 §7.3 still lists popover 30 and dialog 40.
-- Watch: a dialog that opens on its own while a popover is open (the session warning, CMP-56) sits under that popover. SessionDialog should close open popovers when it opens.
+- A dialog that opens on its own while a popover is open (the session warning, CMP-56) would sit under that popover. So each open Popover registers how to close itself: its owner's state (`OverlayTriggerStateContext`, from Select, MenuTrigger or DialogTrigger) or, when controlled, `onOpenChange(false)`. `closeOpenPopovers()` closes them all, and SessionDialog calls it as it opens (decided 5 Dec 2026). A popover opened with `defaultOpen` and no owner can't be closed from outside; the kit has none.
 - The 8 px gap to the trigger is React Aria's default `offset`, equal to `--space-2`; a JS prop can't read the token.

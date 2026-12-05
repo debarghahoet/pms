@@ -68,6 +68,14 @@ const SHAPES = {
       <circle cx="10" cy="6.5" r="1" {...FILLED} />
     </>
   ),
+  /** ! in a circle: field errors, the error summary, the paused notice (11 §9.1 #12); info turned over */
+  error: (
+    <>
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M10 6.25v4.5" />
+      <circle cx="10" cy="13.5" r="1" {...FILLED} />
+    </>
+  ),
   /** An open arc: a busy Button's indicator (11 §9.1 #15); Button turns it */
   spinner: <path d="M10 2.5a7.5 7.5 0 1 1-7.5 7.5" />,
 } satisfies Record<string, ReactElement>;

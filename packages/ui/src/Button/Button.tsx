@@ -18,7 +18,7 @@ type Pending =
 
 export type ButtonProps = Omit<
   AriaButtonProps,
-  'children' | 'className' | 'style' | 'isDisabled' | 'isPending' | 'aria-disabled'
+  'children' | 'className' | 'style' | 'render' | 'isDisabled' | 'isPending' | 'aria-disabled'
 > &
   Pending & {
     /** The visible label, which names the action ("Release 9 ratings", never "OK"; 09 §11.3). */
@@ -70,12 +70,18 @@ function guard(node: HTMLButtonElement): () => void {
   };
 }
 
-/** CMP-01, on React Aria's Button. Pressing, pending and disabling never change its size. */
+/**
+ * CMP-01, on React Aria's Button. Pressing, pending and disabling never change its size.
+ * Pending is done here, not with React Aria's `isPending`, which announces assertively in its own
+ * live region when the button has focus; CMP-01 and CMP-19 want one polite announcement. What
+ * 11 §11.12 relies on stays: focus kept, presses and hover off, `aria-disabled` and `data-pending`.
+ */
 export function Button(props: ButtonProps): ReactElement {
   const { children, variant = 'secondary', size = 'md', disabledReasonId, isPending, pendingLabel, className, ref, ...rest } =
     props;
   const pending = isPending === true;
   const disabled = disabledReasonId !== undefined;
+  const inert = disabled || pending;
 
   const own = useRef<HTMLButtonElement | null>(null);
   const setRef = useCallback(
@@ -87,20 +93,16 @@ export function Button(props: ButtonProps): ReactElement {
     [ref],
   );
 
-  // Attached before paint, and removed as soon as the button is enabled again.
+  // Attached before paint, and removed as soon as the button is enabled and idle again.
   useLayoutEffect(() => {
     const node = own.current;
-    return disabled && node ? guard(node) : undefined;
-  }, [disabled]);
+    return inert && node ? guard(node) : undefined;
+  }, [inert]);
 
-  // One voice: React Aria announces the pending state itself when the button has focus, so the
-  // shared polite region speaks only when it hasn't (CMP-01, CMP-19).
+  // One voice, polite, focused or not (CMP-01, CMP-19). The result is the caller's to announce.
   const wasPending = useRef(pending);
   useEffect(() => {
-    const node = own.current;
-    if (pending && !wasPending.current && pendingLabel && node !== node?.ownerDocument.activeElement) {
-      announce(pendingLabel);
-    }
+    if (pending && !wasPending.current && pendingLabel) announce(pendingLabel);
     wasPending.current = pending;
   }, [pending, pendingLabel]);
 
@@ -109,14 +111,15 @@ export function Button(props: ButtonProps): ReactElement {
   return (
     <AriaButton
       {...rest}
-      {...(disabled ? { 'aria-disabled': true } : {})}
+      {...(inert ? { 'aria-disabled': true } : {})}
       {...(describedBy ? { 'aria-describedby': describedBy } : {})}
       ref={setRef}
-      isPending={pending}
       className={cx(styles.root, className)}
       data-component="button"
       data-variant={variant}
       data-size={size}
+      // React Aria writes its own data-pending last, so the attribute is added on the element it renders
+      render={(dom) => <button {...dom} data-pending={pending || undefined} />}
     >
       {/* one grid cell: the hidden part keeps its width, so nothing moves (11 §11.12, LS-8) */}
       <span className={styles.label} aria-hidden={pending || undefined}>

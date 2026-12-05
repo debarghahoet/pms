@@ -1,0 +1,118 @@
+/* CMP-07 Select: the trigger draws as DESIGN.md's text-input; options sit in the Popover at 10 − 4 = 6 (popover-menu-item). */
+@layer components {
+  /* line + 2 × padding + 2 × border: 20 + 14 + 2 = 36 (sm 32; 24 + 18 + 2 = 44 below 600 px) */
+  .trigger {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);                                    /* words to icon, 11 §13.4 */
+    inline-size: 100%;                                        /* the field's width, whatever the value */
+    min-inline-size: 0;
+    min-block-size: var(--size-control-md);
+    margin: 0;
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: var(--space-3) var(--space-2);           /* one rung down beside the chevron (11 §13.4) */
+    border: var(--size-border) solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    text-align: start;
+  }
+  .trigger[data-size="sm"] {
+    min-block-size: var(--size-control-sm);
+    padding-block: var(--size-control-sm-padding-block);
+  }
+  .value {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;                                  /* a long value wraps (1.4.12) */
+  }
+  .value[data-placeholder] {
+    color: var(--color-text-muted);
+  }
+  .chevron {
+    flex: none;
+  }
+  .trigger[data-hovered] {
+    background-color: var(--color-bg-hover);
+  }
+  .trigger[data-pressed] {                                    /* React Aria keeps it pressed while the list is open */
+    background-color: var(--color-bg-pressed);
+  }
+  .trigger[data-focus-visible] {
+    border-color: var(--color-accent);
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .root[data-invalid] .trigger {                              /* danger-border is 1.88:1, too faint (TextField SPEC) */
+    border-color: var(--color-danger-text);
+  }
+
+  .popover {
+    min-inline-size: var(--trigger-width);                    /* React Aria's measure of the trigger */
+  }
+
+  /* an option: the control's height equation, with a transparent hairline as quiet buttons have */
+  .option {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    min-block-size: var(--size-control-md);
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: var(--space-3) var(--space-2);           /* one rung down beside the tick */
+    border: var(--size-border) solid transparent;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+  }
+  .text {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;                                  /* long labels wrap (CMP-07) */
+  }
+  .tick {
+    flex: none;
+    color: var(--color-accent);                               /* a selected mark (D91); 3:1 or better on accent-subtle-bg */
+  }
+  .option:not([data-selected]) .tick {
+    visibility: hidden;                                       /* reserved, so choosing changes no width */
+  }
+  .option[data-hovered],
+  .option[data-focused] {
+    background-color: var(--color-bg-hover);
+  }
+  .option[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  .option[data-selected] {
+    background-color: var(--color-accent-subtle-bg);
+  }
+  /* drawn 2 px inside: an outward ring would reach 4 px past the option, and the popover clips at 3 (D92, proposal) */
+  .option[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  .header {
+    padding-block: var(--space-2) var(--space-1);
+    padding-inline: calc(var(--space-3) + var(--size-border));   /* lines up with the options' words */
+    color: var(--color-text-muted);
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-caption-weight);
+    line-height: var(--text-caption-lh);
+    letter-spacing: var(--text-caption-tracking);
+  }
+}
