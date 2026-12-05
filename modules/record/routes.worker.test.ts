@@ -39,7 +39,6 @@ const app = checkinRoutes({
     const e = toAppError(err);
     return c.json(toErrorBody(e, 'test'), e.status as 400);
   },
-  itemAuditAction: 'checkin.amend', // until the allow-list has 'action_item.status'
 });
 
 interface Call {

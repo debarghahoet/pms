@@ -394,30 +394,25 @@ describe('own action items (API-010)', () => {
     );
     return { ...row, subjectActor: await person(row.subject) };
   }
-  const STAND_IN = { auditAction: 'checkin.amend' as const }; // until the allow-list has 'action_item.status'
-
-  it('fails closed while the audit allow-list lacks its action, changing nothing', async () => {
-    const item = await openItem('self');
-    await expect(markItemDone(await context(item.subjectActor), item.id, key())).rejects.toMatchObject({ code: 'INTERNAL' });
-    expect(await one('SELECT state, version FROM action_item WHERE id = ?', item.id)).toEqual({ state: 'open', version: item.version });
-  });
-
   it('lets the subject mark their own item done, once', async () => {
     const item = await openItem('self');
     const k = key();
-    const out = await markItemDone(await context(item.subjectActor), item.id, k, STAND_IN);
+    const out = await markItemDone(await context(item.subjectActor), item.id, k);
     expect(ActionItem.parse(out.value)).toMatchObject({ id: item.id, state: 'done', owner: 'self' });
     expect(await one('SELECT state, version FROM action_item WHERE id = ?', item.id)).toEqual({ state: 'done', version: item.version + 1 });
-    const audit = await one<{ resource_type: string; dedupe_key: string }>('SELECT resource_type, dedupe_key FROM audit_event WHERE resource_ids_json = ?', JSON.stringify([item.id]));
-    expect(audit).toEqual({ resource_type: 'action_item', dedupe_key: `idem:${item.subjectActor.personRef}:${k}` });
-    expect((await markItemDone(await context(item.subjectActor), item.id, k, STAND_IN)).replayed).toBe(true);
-    await expect(markItemDone(await context(item.subjectActor), item.id, key(), STAND_IN)).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
+    const audit = await one<{ action: string; resource_type: string; dedupe_key: string }>(
+      'SELECT action, resource_type, dedupe_key FROM audit_event WHERE resource_ids_json = ?',
+      JSON.stringify([item.id]),
+    );
+    expect(audit).toEqual({ action: 'action_item.status', resource_type: 'action_item', dedupe_key: `idem:${item.subjectActor.personRef}:${k}` });
+    expect((await markItemDone(await context(item.subjectActor), item.id, k)).replayed).toBe(true);
+    await expect(markItemDone(await context(item.subjectActor), item.id, key())).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
   });
 
   it("refuses the manager's items to the subject, and anyone else's items to everyone", async () => {
     const item = await openItem('manager');
-    await expect(markItemDone(await context(item.subjectActor), item.id, key(), STAND_IN)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(markItemDone(await context(engineer), item.id, key(), STAND_IN)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(markItemDone(await context(item.subjectActor), item.id, key())).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(markItemDone(await context(engineer), item.id, key())).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
 

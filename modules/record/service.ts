@@ -4,7 +4,7 @@
 // that audits it (LL-27). An audited write's retry with the same Idempotency-Key answers with the record as it now
 // stands, before any other check (§7.1), so a replayed submit never meets its own stale If-Match.
 import type { AcknowledgeBody, ActionItem, AmendBody, DraftBody, RecordVersion, RecordView } from '@pms/contracts/api';
-import { type AuditAction, type AuditContext, type AuditEvent, auditInsert, isAuditAction } from '@pms/audit';
+import { type AuditAction, type AuditContext, type AuditEvent, auditInsert } from '@pms/audit';
 import { actionItemsQuestion, checkAnswers } from '@pms/form';
 import type { ContentKeys, KeyRing } from '@pms/platform/crypto/content';
 import { type BatchPlan, guardError, type Idempotency, readBatch, runBatch, type Stmt } from '@pms/platform/db';
@@ -98,11 +98,8 @@ export interface Written<T> {
   readonly replayed: boolean;
 }
 
-/**
- * API-010's audit action. 08 names none; the audit allow-list (modules/outputs/audit) must gain it before the route
- * can write: until then API-010 fails closed (INTERNAL) and changes nothing. Tests pass a stand-in.
- */
-export const ITEM_STATUS_ACTION = 'action_item.status';
+/** API-010's audit action. 08 names only the policy action (action_item.own_status); the allow-list has this name. */
+export const ITEM_STATUS_ACTION: AuditAction = 'action_item.status';
 
 const settingsCache: CompanySettingsCache = new Map();
 
@@ -623,17 +620,12 @@ export async function acknowledgeRecord(ctx: CheckinContext, recordId: string, b
 
 // --- API-010: the subject marks their own item done --------------------------------------------------------------------
 
-export interface ItemDoneOptions {
-  /** The audit action to write: `ITEM_STATUS_ACTION` once the allow-list has it. A test may name a stand-in. */
-  readonly auditAction?: AuditAction;
-}
-
 async function itemAnswer(ctx: CheckinContext, row: ItemWithText | undefined): Promise<ActionItem> {
   if (row === undefined) throw notFound('item_unknown');
   return actionItemView(row, await openItemText(openingRing(ctx), row.id, row.textCt));
 }
 
-export async function markItemDone(ctx: CheckinContext, itemId: string, idempotencyKey: string, opts: ItemDoneOptions = {}): Promise<Written<ActionItem>> {
+export async function markItemDone(ctx: CheckinContext, itemId: string, idempotencyKey: string): Promise<Written<ActionItem>> {
   const { db, now } = ctx;
   const me = ctx.actor.personId;
   const idem = idemOf(ctx, idempotencyKey);
@@ -644,13 +636,11 @@ export async function markItemDone(ctx: CheckinContext, itemId: string, idempote
   if (replayOf(res[1])) return { value: await itemAnswer(ctx, itemsOf((await readBatch(db, [itemsByIdRead(db, [itemId])], ctx.budget))[0])[0]), replayed: true };
   if (item.owner !== 'self') throw new AppError('FORBIDDEN', { reason: 'policy:action_item.own_status' });
   if (item.state !== 'open') throw guardError('not_own_open_item');
-  const action = opts.auditAction ?? (isAuditAction(ITEM_STATUS_ACTION) ? ITEM_STATUS_ACTION : null);
-  if (action === null) throw new AppError('INTERNAL', { reason: 'audit_action_missing' });
   const e: AuditEvent = {
     at: now,
     actor: { type: 'person', ref: ctx.actor.personRef },
     context: ctx.audit,
-    action,
+    action: ITEM_STATUS_ACTION,
     resource: { type: 'action_item', ids: [item.id] },
     subjectPersonId: me,
     programmeId: item.programmeId,
