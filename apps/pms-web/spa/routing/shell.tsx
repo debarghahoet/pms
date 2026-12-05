@@ -15,6 +15,7 @@ import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { currentNavItem, navFor } from './nav.ts';
 import { systemNotice } from './notices.tsx';
 import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
+import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { bootstrapSession } from './session.ts';
 
@@ -126,6 +127,7 @@ function SignedInLayout(): ReactNode {
       variant="signed-in"
       homeHref={HOME}
       nav={<RoleNav items={items} current={currentNavItem(items, location.pathname)} />}
+      person={<PersonMenu api={api} session={session} />}
       banners={environmentBanner()}
       notice={systemNotice(state.notice, api)}
     >

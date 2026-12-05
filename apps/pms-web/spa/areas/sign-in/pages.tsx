@@ -1,6 +1,6 @@
 // The sign-in area's chunk (SCR-01): the sign-in page and its outcome pages, each an OutcomePage (CMP-71) in AppShell's
 // minimal frame. Staging adds its persona picker through ./staging.ts; production's build has only the provider's button.
-import { OutcomePage } from '@pms/ui';
+import { Link, OutcomePage } from '@pms/ui';
 import { useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { OUTCOME_ACTIONS, OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGN_IN_PAGE } from './copy.ts';
@@ -32,10 +32,22 @@ export function NoAccessPage(): ReactNode {
   );
 }
 
-/** `/signed-out`: after sign-out, and what Back shows afterwards (UX-30). */
+/**
+ * `/signed-out`: after sign-out, and what Back shows afterwards (UX-30). Staging signs in on `/sign-in`, where the
+ * persona picker is and the provider's button waits for staging's OAuth client (08 §A4.1a), so there the action goes
+ * to that page; production's build folds the branch away and keeps the provider's button.
+ */
 export function SignedOutPage(): ReactNode {
+  const action =
+    import.meta.env.MODE === 'staging' ? (
+      <Link variant="standalone" href="/sign-in">
+        {SIGNED_OUT_PAGE.action}
+      </Link>
+    ) : (
+      <SignInButton>{SIGNED_OUT_PAGE.action}</SignInButton>
+    );
   return (
-    <OutcomePage title={SIGNED_OUT_PAGE.title} actions={<SignInButton>{SIGNED_OUT_PAGE.action}</SignInButton>}>
+    <OutcomePage title={SIGNED_OUT_PAGE.title} actions={action}>
       {SIGNED_OUT_PAGE.body}
     </OutcomePage>
   );
