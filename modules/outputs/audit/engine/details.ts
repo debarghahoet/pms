@@ -19,6 +19,8 @@ export const DETAIL_KEYS = [
   'template', // AZ-102: a notification's template only
   'effectiveOn', // §A1.2: team changes carry codes, dates and field names only
   'releaseOn', // §5.8: a cycle's release date
+  'persona', // §A4.1a auth.persona_sign_in: the persona's key, never a person
+  'mode', // §A4.1a auth.persona_sign_in: 'login' or 'step_up'
 ] as const;
 
 export type DetailKey = (typeof DETAIL_KEYS)[number];

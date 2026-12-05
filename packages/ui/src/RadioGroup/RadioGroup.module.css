@@ -1,0 +1,81 @@
+/* CMP-06 RadioGroup: a 16 circle on a row of at least --size-control-md (36; 44 below 600 px), so every option meets 2.5.8's 24 and the touch 44. */
+@layer components {
+  .root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);                                      /* the revealed field sits a group's gap below (DESIGN.md page form: 16) */
+    min-inline-size: 0;
+  }
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
+  }
+  [data-layout="stacked"] .options {
+    flex-direction: column;
+  }
+
+  /* the circle beside the first line of words; a description goes under the words */
+  .option {
+    display: grid;
+    grid-template-columns: var(--size-radio) minmax(0, 1fr);
+    column-gap: var(--space-2);
+    align-items: start;
+    align-content: center;                                    /* one line sits in the middle of the row */
+    min-block-size: var(--size-control-md);
+    color: var(--color-text);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    cursor: default;
+  }
+  .circle {
+    box-sizing: border-box;
+    display: block;
+    inline-size: var(--size-radio);
+    block-size: var(--size-radio);
+    margin-block-start: var(--space-0-5);                     /* (20 − 16) / 2: centred on the 20 px line */
+    border: var(--size-border) solid var(--color-border-control);   /* 3.30:1 or better (1.4.11) */
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-accent);
+  }
+  /* the dot is drawn, not a background, so forced-colours mode keeps it (11 §7.1) */
+  .dot {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    fill: currentColor;
+    visibility: hidden;
+  }
+  .label,
+  .description {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+  .description {
+    color: var(--color-text-muted);
+  }
+
+  .option[data-hovered] .circle {
+    border-color: var(--color-accent);
+  }
+  .option[data-pressed] .circle {
+    background-color: var(--color-bg-pressed);
+  }
+  .option[data-selected] .circle {
+    border-color: var(--color-accent);
+  }
+  .option[data-selected] .dot {
+    visibility: visible;
+  }
+  .option[data-focus-visible] .circle {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);   /* ring-out: full radius (DESIGN.md ring-chip-or-radio) */
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .option[data-invalid] .circle {
+    border-color: var(--color-danger-text);
+  }
+}
