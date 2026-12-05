@@ -51,6 +51,7 @@ export function RadioGroup(props: RadioGroupProps): ReactElement {
         isInvalid={errorMessage !== undefined}
         validationBehavior="aria"
         className={cx(fieldClass)}
+        orientation={layout === 'inline' ? 'horizontal' : 'vertical'}
         data-layout={layout}
       >
         <FieldLabel label={label} />

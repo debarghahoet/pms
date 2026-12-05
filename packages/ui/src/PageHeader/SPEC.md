@@ -59,5 +59,5 @@ Its controls are md; the back link is 44 px tall on touch (Link).
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
-- Decided here: the document title is set from PageHeader, in an effect, because nothing else set it and `index.html` has a static title that a hoisted React `<title>` wouldn't replace. If the router takes this over, drop the effect.
+- Decided here: the document title is set from PageHeader, in an effect, because nothing else set it and `index.html` has a static title that a hoisted React `<title>` wouldn't replace. If the router takes this over, drop the effect. Until then, a page without a PageHeader (SCR-01, the outcome pages, a loading route) keeps the previous page's title: a question for AG-00.
 - 12's variants are documented as slot combinations (§4), not a prop: they differ only in what the screen puts in the slots.

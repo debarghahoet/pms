@@ -56,5 +56,6 @@
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
 - Fallback *(as 12 infers)*: where `CSS.supports('field-sizing', 'content')` is false, it sets its height from its scroll height after every input and render, through the CSSOM, which the CSP allows. The 3-line floor stays in CSS.
+- For FormShell: 09 §10.3 has Ctrl+Enter submit "from any field". FormShell's form-level handler must skip events whose default is already prevented, or a TextArea's Ctrl+Enter submits twice.
 - No drag handle (`resize: none`): it grows by itself, and dragging would fix its height.
 - Deferred, as for TextField: disabled and read-only (decided with paused mode), the counter and its limit, and `--text-body` for long answers (self-review and feedback, G2 onwards).

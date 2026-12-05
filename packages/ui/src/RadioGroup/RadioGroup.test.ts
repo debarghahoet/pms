@@ -55,6 +55,19 @@ describe('RadioGroup (CMP-06) in its Field (CMP-20)', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('moves and chooses with the arrow keys (09 §10.3), revealing the field the same way', async () => {
+    render(concern());
+    const group = screen.getByRole('radiogroup');
+    expect(group.getAttribute('aria-orientation')).toBe('horizontal');
+    const no = screen.getByRole('radio', { name: 'No' });
+    act(() => no.focus());
+    act(() => fireEvent.keyDown(no, { key: 'ArrowRight' }));
+    const yes = screen.getByRole<HTMLInputElement>('radio', { name: 'Yes' });
+    expect([yes.checked, document.activeElement === yes]).toEqual([true, true]);
+    expect(screen.getByRole('textbox', { name: 'What needs to change, and by when?' })).toBeTruthy();
+    await waitFor(() => expect(polite()).toEqual(['What needs to change, and by when? added']));
+  });
+
   it('shows the field at once, with no announcement, when the chosen value already reveals it', () => {
     render(concern({ value: 'yes' }));
     expect(screen.getByRole('textbox', { name: 'What needs to change, and by when?' })).toBeTruthy();

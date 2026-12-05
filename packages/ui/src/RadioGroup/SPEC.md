@@ -64,10 +64,12 @@
 - Option words are 09 §9.2's terms. Defaults follow UX-04 (Concern: No; Keep open; Meets), set by the caller.
 
 ## 11. Tests
-- `RadioGroup.test.ts`: a radio group named by its label, the default chosen, inline; choosing "Yes" reveals the field after the group, reports the value, keeps focus on the radio and announces "[label] added", and "No" removes it; a value that already reveals shows the field with no announcement; stacked radios are described by their descriptions; the caller's error marks the group invalid; a type error for `isDisabled`.
+- `RadioGroup.test.ts`: a radio group named by its label, the default chosen, inline; ArrowRight from "No" chooses "Yes" in a horizontal group, reveals the field and announces it; choosing "Yes" reveals the field after the group, reports the value, keeps focus on the radio and announces "[label] added", and "No" removes it; a value that already reveals shows the field with no announcement; stacked radios are described by their descriptions; the caller's error marks the group invalid; a type error for `isDisabled`.
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
 - Differs from 12: React Aria renders `role="radiogroup"` with `aria-labelledby`, not `fieldset`/`legend`; both are the grouping 1.3.1 asks for (ARIA16). The revealed field is outside the radiogroup, so the group holds only radios.
 - Decided here: an option row is `--size-control-md` tall, so 44 on touch without a media query; the chosen dot is an SVG filled with the current colour, because forced-colours mode replaces background colours.
+- For callers: the revealed field unmounts when another option is chosen, so an uncontrolled field loses its text on Yes → No → Yes. Keep its value in the form's state.
+- The inline group is `aria-orientation="horizontal"`; stacked is vertical.
 - Deferred: disabled (paused mode) and read-only (as text, "Concern raised: No").

@@ -57,6 +57,6 @@
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
-- Decided here: the input is as wide as its date, not the field's full width.
+- Decided here: the input is as wide as its date, not the field's full width. A `min` or `max` requires `description` in the type, so 12's "the range in words too" is checked (tested).
 - Deferred: `range` (timeline filters, SCR-17, SCR-21); disabled and read-only (as formatted text, 09 §9.4), with paused mode.
 - Watch: iOS Safari draws an empty date input with no height when its appearance is reset, which is why this input keeps the native appearance inside the kit's border, and centres its value; check on a device.

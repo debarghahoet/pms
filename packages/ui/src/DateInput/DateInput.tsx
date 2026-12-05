@@ -6,20 +6,21 @@ import styles from './DateInput.module.css';
 
 export type DateInputProps = Omit<AriaTextFieldProps,
   | 'children' | 'className' | 'style' | 'render' | 'type' | 'inputMode' | 'isInvalid' | 'validate' | 'validationBehavior'
-  | 'isDisabled' | 'isReadOnly' | 'maxLength' | 'minLength' | 'pattern' | 'autoComplete'> & FieldProps & {
+  | 'isDisabled' | 'isReadOnly' | 'maxLength' | 'minLength' | 'pattern' | 'autoComplete'> & Omit<FieldProps, 'description'> & {
   /** `time` only for the maintenance notice's start and end (SCR-22). */
   type?: 'date' | 'time';
-  /**
-   * The allowed range, as the native input takes it (`yyyy-mm-dd`, or `hh:mm`). Say it in words in
-   * `description` too ("between Mon 1 Feb and today"): native pickers don't announce their limits
-   * consistently (12).
-   */
-  min?: string;
-  max?: string;
   size?: 'sm' | 'md';
   className?: string;
   ref?: Ref<HTMLInputElement>;
-};
+} & (
+    | { min?: undefined; max?: undefined; description?: string }
+    /**
+     * The allowed range, as the native input takes it (`yyyy-mm-dd`, or `hh:mm`), needs its words in
+     * `description` too ("between Mon 1 Feb and today"): native pickers don't announce their limits
+     * consistently (12). The type requires them.
+     */
+    | { min?: string; max?: string; description: string }
+  );
 
 /**
  * CMP-09. A native `<input type="date">` (or `time`) in Field (CMP-20), never React Aria's

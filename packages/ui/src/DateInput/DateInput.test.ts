@@ -46,9 +46,11 @@ describe('DateInput (CMP-09) in its Field (CMP-20)', () => {
     expect([input('Starts (IST)').type, input('Starts (IST)').dataset['size']]).toEqual(['time', 'sm']);
   });
 
-  it('has no disabled or read-only state yet', () => {
+  it('needs the range in words whenever it has one, and has no disabled or read-only state yet', () => {
+    // @ts-expect-error a range without its words: native pickers don't announce limits (12)
+    const silent: DateInputProps = { label: 'x', min: '2027-02-01' };
     // @ts-expect-error disabled (paused mode) is decided with that mode
     const paused: DateInputProps = { label: 'x', isDisabled: true };
-    expect(paused.label).toBe('x');
+    expect([silent.label, paused.label]).toEqual(['x', 'x']);
   });
 });
