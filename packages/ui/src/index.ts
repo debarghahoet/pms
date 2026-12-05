@@ -4,3 +4,5 @@ export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
 export { Popover } from './Popover/Popover.tsx';
 export type { PopoverProps } from './Popover/Popover.tsx';
+export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, useSkeleton } from './Skeleton/Skeleton.tsx';
+export type { SkeletonBarProps, SkeletonRegionProps } from './Skeleton/Skeleton.tsx';
