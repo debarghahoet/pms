@@ -62,7 +62,7 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 - Under a modal Dialog the bar stays audible: it is marked `data-react-aria-top-layer`, React Aria's mark for toasts, so the modal doesn't make it inert. A paused notice that answers an action taken in a confirm dialog is still heard (tested, both when it was there first and when it arrives). The scrim still covers it, and focus stays in the dialog.
 - Dismiss is a text Button named "Dismiss" and described by the banner's words, so several are told apart. After it, focus goes to the page's `h1` (11 §15.2), given `tabindex="-1"` if it has none. Tested.
 - Colour isn't the only signal: the words carry the meaning; paused and network add the error shape.
-- 2.4.11: AppShell pads `<main>` and the root's scroll padding by `--dock-size`, so a focused field is never hidden behind the bar. On a form the bar rises above the action bar by `--dock-offset`, at every width (11 §11.7 rule 7, §11.17). ActionBar's SPEC records where the two still meet, at a long form's end from 600 px up *(inferred)*.
+- 2.4.11: AppShell pads `<main>` and the root's scroll padding by `--dock-size`, so a focused field is never hidden behind the bar. On a form the bar rises above the action bar by `--dock-offset`, at every width (11 §11.7 rule 7, §11.17). ActionBar's SPEC records what happens from 600 px up whenever that bar isn't stuck: the notice floats a bar-height up, and at a long form's end it covers the bar's buttons *(inferred)*.
 
 ## 7. Layout-shift plan
 | Change | Async? | Technique (§11.3 row) | Why nothing moves |

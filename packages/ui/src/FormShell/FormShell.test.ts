@@ -304,6 +304,19 @@ describe('FormShell (CMP-38)', () => {
       expect(onSave.mock.calls.map(([d]) => d.pointer)).toEqual(['Shipped the fix', 'Shipped the retry fix']);
     });
 
+    it('sends even when the forced save fails, since the submit carries the content too', async () => {
+      const onSave = vi.fn(() => Promise.reject(new Error('offline')));
+      const onSubmit = vi.fn(() => Promise.resolve());
+      render(h(Page, { onSave, onSubmit }));
+      type('Pointer 1', 'Shipped the fix');
+      act(() => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+      await flush();
+      expect([onSave.mock.calls.length, onSubmit.mock.calls.length]).toEqual([1, 1]);
+      act(() => vi.advanceTimersByTime(2 * SAVE_EVERY_MS));
+      await flush();
+      expect(onSave).toHaveBeenCalledTimes(1); // sent: nothing retries
+    });
+
     it('tries once when it leaves the page, and not again once it has gone', async () => {
       const onSave = vi.fn(() => Promise.reject(new Error('offline')));
       const { unmount } = render(h(Page, { onSave }));

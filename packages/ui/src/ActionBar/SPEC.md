@@ -6,7 +6,7 @@
 
 ## 2. Anatomy
 - The outer box (`data-component="action-bar"`, `data-position`) · the bar (`role="group"`, "Form actions"): the status line (`role="status"`, only when `status` is given) · a row: the actions (primary first), the hint, the far-end action.
-- Built on: native `div`, `p`; Button (CMP-01) from the caller; the shared `useBlockSizeProperty` (`blockSize.ts`, also AppShell's and NoticeBar's).
+- Built on: native `div`, `p`; Button (CMP-01) from the caller; the shared `useBlockSizeProperty` (`blockSize.ts`, also NoticeBar's; AppShell keeps its own copy).
 - DOM order = reading order (09 §10.2, 2.4.3): status, primary, secondary actions, hint, far-end action.
 
 ## 3. Tokens
@@ -40,7 +40,7 @@
 
 ## 6. Accessibility
 - A group named "Form actions" (12). The status line is a polite status region that exists before its words change (09 §10.4, 4.1.3).
-- 2.4.11: the bar writes its size to `--dock-offset`. NoticeBar rises by it, and AppShell's root scroll padding is the notice bar plus this, so a focused field is never hidden under either. Below 600 px the outer box keeps the bar's place, so the form's last field scrolls clear. From 600 px up, the end of a long form is an open finding (§12).
+- 2.4.11: the bar writes its size to `--dock-offset`. NoticeBar rises by it, and AppShell's root scroll padding is the notice bar plus this, so a focused field is never hidden under either. Below 600 px the outer box keeps the bar's place, so the form's last field scrolls clear. From 600 px up, wherever the bar isn't stuck is an open finding (§12).
 - The hint is words, not a control; the shortcut works without it.
 
 ## 7. Layout-shift plan
@@ -69,7 +69,11 @@
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
 - Built to 11 §11.7 rule 7 at every width (§11.17: "the same rules hold at every width"): the notice bar rises by `--dock-offset`, and the sticky bar never moves for it.
-- Open finding against rule 7, from 600 px up *(inferred: arithmetic, not run in a browser)*. A sticky bar can't leave its form, so at the end of a long form it rests in flow, on the shell's 32 px content padding plus `--dock-size`. The notice, lifted by the bar's height (12 + 20 + 8 + 36 + 12 + 1 = 89 px), then covers the bar's lowest min(notice, 89 − 32) px. Any notice is at least 45 px, so it covers the buttons row, and on the way down to its stuck place the bar passes under the notice. Paused and read-only disable those buttons, and network defeats them, but a focused button would be hidden (2.4.11). Below 600 px the bar is fixed and its outer box keeps its place, so nothing is covered. Ways out, for the build lead: `<main>`'s end padding adds `--dock-offset` (AppShell, AG-10's), or the bar is fixed at every width, as below 600 px.
+- Open finding against rule 7, from 600 px up *(inferred: arithmetic, not run in a browser)*. FormShell's bar is always sticky and always writes `--dock-offset`, so a notice always sits one bar-height (12 + 20 + 8 + 36 + 12 + 1 = 89 px) above the window's edge. While the bar is stuck, that is rule 7's stack. Whenever it isn't, the notice floats 89 px up, with the page showing in the strip under it:
+  - a form that fits its window: always;
+  - a long form's end: the bar rests in flow on the shell's 32 px content padding plus `--dock-size`, so the notice covers its lowest min(notice, 89 − 32) px. Any notice is at least 45 px, so that is the buttons row, and on the way down to its stuck place the bar passes under the notice. Paused and read-only disable those buttons, and network defeats them, but a focused button would be hidden (2.4.11).
+  - Below 600 px the bar is fixed and its outer box keeps its place, so neither happens.
+  - Ways out, for the build lead. The bar fixed at every width, as below 600 px, closes both; it then spans the window, not the form's column, and a short form keeps an empty bar-height at its end. `<main>`'s end padding adding `--dock-offset` (AppShell, AG-10's) only clears a long form's resting end; the notice still floats.
 - Differs from 11 §11.9's sample: the status has a row of its own, not a side track. LS-3 allows "on its own line", W-03 draws it there, and at the 640 px measure SCR-04's three buttons leave a side track about 170 px wide.
 - Differs from 12's tokens: no `--shadow-1`. DESIGN.md gives it to the sticky bar "when content scrolls under", which needs a scroll listener; the hairline does the work, as on AppShell's header.
 - For callers: one sticky bar per page (it owns `--dock-offset`).
