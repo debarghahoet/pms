@@ -12,7 +12,9 @@ export type FontTables = {
   /** In font units; undefined if there is no glyph. `tabular` applies the font's 'tnum' substitutions. */
   advance: (codePoint: number, tabular?: boolean) => number | undefined;
   hasCodePoint: (codePoint: number) => boolean;
+  codePoints: number[]; // every mapped code point, ascending
   features: Set<string>; // GSUB and GPOS feature tags, for example 'tnum'
+  axes: string[]; // variation axis tags from fvar, for example ['wght']; [] for a static font
 };
 
 // WOFF2 known table tags (WOFF2 spec, table 1), index 0 to 62; 63 means an explicit tag follows.
@@ -144,6 +146,14 @@ function readCmap(cmap: Buffer): Map<number, number> {
   return map;
 }
 
+/** fvar: the variation axes' tags, in the font's order. */
+function axisTags(table: RawTable | undefined): string[] {
+  if (!table) return [];
+  const d = table.data;
+  const [offset, count, size] = [d.readUInt16BE(4), d.readUInt16BE(8), d.readUInt16BE(10)];
+  return Array.from({ length: count }, (_, i) => d.toString('latin1', offset + i * size, offset + i * size + 4));
+}
+
 function featureTags(table: RawTable | undefined): string[] {
   if (!table) return [];
   const d = table.data;
@@ -226,7 +236,9 @@ export function readFontTables(buf: Buffer): FontTables {
       return advanceAt(tabular ? (tnum.get(glyph) ?? glyph) : glyph);
     },
     hasCodePoint: (codePoint) => cmap.has(codePoint),
+    codePoints: [...cmap.keys()].sort((a, b) => a - b),
     features: new Set([...featureTags(tables.get('GSUB')), ...featureTags(tables.get('GPOS'))]),
+    axes: axisTags(tables.get('fvar')),
   };
 }
 
