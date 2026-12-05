@@ -5,6 +5,8 @@
 # - The Cloudflare token is in the environment of the wrangler steps only. `npm ci`, the build,
 #   the actions and the smoke journey never see it.
 # - Only CI applies migrations to a remote database (D70). They run before the new code is deployed.
+# - The SPA is built in staging mode, the only build with the persona picker and the staging banner
+#   (08 §A4.1a). A check confirms the build has both.
 # - Then the @smoke journey runs against staging (08 §13.5: "E2E on staging").
 # Environment `staging`: secret CLOUDFLARE_API_TOKEN (staging account: Workers Scripts Edit, D1 Edit);
 # variables CLOUDFLARE_ACCOUNT_ID and APP_ORIGIN. Set-up: docs/runbooks/first-deploy.md.
@@ -59,8 +61,10 @@ jobs:
       - run: npm ci
       - name: Wrangler writes its deploy results here (version IDs for the summary)
         run: echo "WRANGLER_OUTPUT_FILE_PATH=$RUNNER_TEMP/wrangler-output.ndjson" >> "$GITHUB_ENV"
-      - name: Build the SPA
-        run: npm run build
+      - name: Build the SPA in staging mode (08 §A4.1a)
+        run: npm run build -- --mode staging
+      - name: The staging build has the persona picker and the banner (test 4c's other half)
+        run: npm run check:spa -- staging
 
       - name: Apply migrations to pms-staging (D70)
         env:
