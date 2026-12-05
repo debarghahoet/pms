@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MetricActual, MetricActualBody, PodBody, SCORECARD_ENDPOINTS } from './scorecards.ts';
+import { MetricActual, MetricActualBody, Pod, PodBody, SCORECARD_ENDPOINTS } from './scorecards.ts';
 
 const PERSON = '3f2a9c1e-8b7d-4e6f-9a1b-2c3d4e5f6a7b';
 const DEPARTMENT = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const POD = '5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f';
 
 describe("a pod manager's entry (API-165)", () => {
   const entry = { values: { ad_spend: '125000.50', revenue: '400000', ads_produced: '12' }, ads: [{ spend: '5000', revenue: '21000.125' }] };
@@ -38,5 +39,11 @@ describe("the programme owner's pods (API-166)", () => {
     expect(PodBody.safeParse({ name: '  ', parentId: DEPARTMENT }).success).toBe(false);
     expect(PodBody.safeParse({ name: 'Pod 1' }).success).toBe(false);
     expect(PodBody.safeParse({ name: 'x'.repeat(121), parentId: DEPARTMENT }).success).toBe(false);
+  });
+
+  it('answers with the pod and its version, which the next save sends as If-Match', () => {
+    const unversioned = { id: POD, name: 'Pod 1', parentId: DEPARTMENT, archived: false };
+    expect(Pod.safeParse({ ...unversioned, version: 1 }).success).toBe(true);
+    expect(Pod.safeParse(unversioned).success).toBe(false);
   });
 });
