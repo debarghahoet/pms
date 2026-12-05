@@ -4,6 +4,8 @@ export { Button } from './Button/Button.tsx';
 export type { ButtonProps } from './Button/Button.tsx';
 export { DataStamp } from './DataStamp/DataStamp.tsx';
 export type { DataStampProps, StampPart } from './DataStamp/DataStamp.tsx';
+export { Dialog, DialogTrigger } from './Dialog/Dialog.tsx';
+export type { DialogProps } from './Dialog/Dialog.tsx';
 export { DiffList } from './DiffList/DiffList.tsx';
 export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
 export type { FieldProps } from './Field/Field.tsx';
