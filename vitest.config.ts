@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 // Tests never report to Cloudflare and never reach a remote binding (14 §4 standing rules).
 process.env.WRANGLER_SEND_METRICS = 'false';
 
-const exclude = ['**/node_modules/**', 'dist/**', '.wrangler/**'];
+const exclude = ['**/node_modules/**', 'dist/**', '.wrangler/**', '.claude/**'];
 
 export default defineConfig({
   test: {

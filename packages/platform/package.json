@@ -6,6 +6,8 @@
     "./errors": "./errors/index.ts",
     "./ids": "./ids/index.ts",
     "./log": "./log/index.ts",
+    "./net": "./net/index.ts",
+    "./quota": "./quota/index.ts",
     "./time": "./time/index.ts"
   }
 }
