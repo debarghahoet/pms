@@ -8,6 +8,8 @@ export { DiffList } from './DiffList/DiffList.tsx';
 export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
+export { Link, NEW_TAB_SUFFIX } from './Link/Link.tsx';
+export type { LinkProps } from './Link/Link.tsx';
 export { LiveAnnouncer, announce, mountAnnouncer } from './LiveAnnouncer/LiveAnnouncer.tsx';
 export type { Politeness } from './LiveAnnouncer/LiveAnnouncer.tsx';
 export { Popover } from './Popover/Popover.tsx';
