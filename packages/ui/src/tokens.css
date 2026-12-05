@@ -247,8 +247,8 @@
   --z-base: 0;
   --z-sticky: 10;
   --z-banner: 20;
-  --z-popover: 30;
-  --z-dialog: 40;
+  --z-dialog: 30;
+  --z-popover: 40;
   --z-skiplink: 50;
 
   /* Semantic: motion */

@@ -440,8 +440,8 @@ z:
   base: "0"
   sticky: "10"
   banner: "20"
-  popover: "30"
-  dialog: "40"
+  dialog: "30"
+  popover: "40"  # above dialog: a popover opened from a dialog stacks above it (AG-00, 5 Dec 2026)
   skiplink: "50"
 
 motion:
@@ -799,7 +799,7 @@ Density comes from tight, consistent steps, not from removing space. Tables use 
 | `{elevation.shadow-2}` | `0 8px 24px rgba(0,0,0,0.08)` | Popovers, menus, listboxes |
 | `{elevation.shadow-3}` | `0 16px 48px rgba(0,0,0,0.12)` | Modal dialogs |
 
-Z-index: `{z.base}` 0 · `{z.sticky}` 10 · `{z.banner}` 20 · `{z.popover}` 30 · `{z.dialog}` 40 · `{z.skiplink}` 50.
+Z-index: `{z.base}` 0 · `{z.sticky}` 10 · `{z.banner}` 20 · `{z.dialog}` 30 · `{z.popover}` 40 · `{z.skiplink}` 50. An overlay opened from another stacks above it, so a Menu, Select or ComboBox popover inside a dialog renders above the dialog (AG-00, 5 Dec 2026; 11 §7.3 had popover 30 and dialog 40).
 
 There is no decorative depth: no gradients, glows or atmospheric backgrounds.
 

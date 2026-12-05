@@ -755,7 +755,8 @@ def main(argv):
     for k, e in tree["typography"].items():
         if T.resolve(e["fontWeight"]) not in ("400", "500"):
             fail("g", f"typography.{k}: weight must be 400 or 500 (600 needs a written reason)")
-    for k, v in {"base": "0", "sticky": "10", "banner": "20", "popover": "30", "dialog": "40", "skiplink": "50"}.items():
+    # popover above dialog: AG-00's decision of 5 Dec 2026 (11 §7.3 still lists popover 30, dialog 40)
+    for k, v in {"base": "0", "sticky": "10", "banner": "20", "dialog": "30", "popover": "40", "skiplink": "50"}.items():
         if T.get(f"z.{k}") != v:
             fail("g", f"z.{k} must be {v}")
     for k, v in {"fast": "120ms", "base": "160ms", "slow": "200ms", "ease": "cubic-bezier(0.2, 0, 0, 1)", "ease-exit": "cubic-bezier(0.4, 0, 1, 1)"}.items():
