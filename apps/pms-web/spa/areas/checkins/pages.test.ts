@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announced, heading, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
-import { SESSION, json } from '../../testing/fakeWorker.ts';
+import { SESSION, apiError, json } from '../../testing/fakeWorker.ts';
 import { ACKNOWLEDGE, AMEND, CLOSED, DIALOGS, EDITOR, ERROR_SUMMARY, FORM_ACTIONS, MESSAGES, RECORD, VERSIONS } from './copy.ts';
 
 // The area's chunk, imported before the tests: on a busy machine its first import can outlast a findBy's second.
@@ -177,6 +177,43 @@ describe('SCR-04: starting and the draft', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/tasks'));
     expect(header(sent(worker, 'DELETE', '/draft')[0], 'Idempotency-Key')).toBeTruthy();
     expect(worker.state.record.state).toBe('discarded');
+  });
+});
+
+describe('SCR-04: a session that ends while the draft is open (09 §4.1)', () => {
+  const DRAFT = `PUT /api/v1/records/${IDS.record}/draft`;
+  const SUBMIT = `POST /api/v1/records/${IDS.record}/submit`;
+
+  it.each([
+    ['UNAUTHENTICATED', 'the autosave', '/sign-in'],
+    ['SESSION_ENDED', 'the autosave', '/session-ended'],
+    ['UNAUTHENTICATED', 'Submit', '/sign-in'],
+    ['SESSION_ENDED', 'Submit', '/session-ended'],
+  ] as const)('a %s on %s goes to %s once, with the record to come back to, and writes nothing more', async (code, write, path) => {
+    const ends = write === 'Submit' ? SUBMIT : DRAFT;
+    let ended = false;
+    const worker = checkinWorker({
+      answers: {
+        'GET /api/v1/session': () => (ended ? apiError(code, 401) : json({ ...SESSION, person: { ...PEOPLE.manager, status: 'active' } })),
+        [ends]: () => {
+          ended = true;
+          return apiError(code, 401);
+        },
+      },
+    });
+    const { router, history } = await openApp(RECORD_PATH, worker);
+    type('Pointer 1 of 3', 'Shipped the billing retry fix');
+    type('Pointer 2 of 3', 'Led the design review');
+    if (ends === SUBMIT) await press(EDITOR.submit('Engineer C'));
+    else await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
+    await act(() => vi.advanceTimersByTimeAsync(60_000)); // an autosave's interval and more
+    expect(router.state.location.search).toEqual({ return: RECORD_PATH });
+    expect(history.length).toBe(1);
+    expect(worker.system.getSnapshot().session).toBeNull();
+    // after the 401, only the save FormShell makes as the form leaves with a change unsaved (UX-11), refused too; a
+    // refused submit leaves none, since it saved the change first
+    expect(worker.calls.slice(worker.calls.indexOf(ends) + 1)).toEqual(ends === DRAFT ? [DRAFT] : []);
   });
 });
 
