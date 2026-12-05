@@ -55,5 +55,10 @@ export const CompanySettings = z.strictObject({
 });
 export type CompanySettings = z.infer<typeof CompanySettings>;
 
-/** The go-live seed: every default above (13 §5.4). */
-export const COMPANY_SETTINGS_SEED: CompanySettings = CompanySettings.parse({});
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) for (const v of Object.values(value)) deepFreeze(v);
+  return Object.freeze(value);
+}
+
+/** The go-live seed: every default above (13 §5.4). Frozen, because validation shares it as its default calendar. */
+export const COMPANY_SETTINGS_SEED: CompanySettings = deepFreeze(CompanySettings.parse({}));
