@@ -1,0 +1,93 @@
+// The action allow-list (08 §3.12: `action` is checked in code, not by a CHECK on a hot table).
+// It is data, not code: each build item that writes a name adds it here, with the section that
+// names it (08 §A4.3). Content reads end in `.view`, which "Access to my records" selects on (§6.7).
+// D10's team changes are audited with no approval step: HR is notified and corrects (§A1.2).
+
+export const AUDIT_ACTIONS = [
+  // Authentication and security (§8.2, §8.6)
+  'auth.sign_in',
+  'security.kill_switch',
+  // Cycles and windows (§5.1 B-01, §5.2 B-02, §5.8, §9.3)
+  'cycle.schedule',
+  'cycle.open',
+  'cycle.release_date',
+  'cycle.release_open',
+  'window.close',
+  // Check-ins (§5.4 B-03 to B-09; 06 §13.2)
+  'checkin.start',
+  'checkin.submit',
+  'checkin.discard',
+  'checkin.acknowledge',
+  'checkin.amend',
+  'checkin.view',
+  // Reviews, outcomes and ratings (§5.5 B-10, B-11; §5.6 B-13; §5.7 B-14; §5.8)
+  'review.submit',
+  'outcome.release',
+  'week.finalise',
+  'rating.submit',
+  'rating.dept_head_approve',
+  'rating.dept_head_not_required',
+  'rating.return',
+  // Waivers (§5.13 B-15, B-16)
+  'waiver.create',
+  'waiver.reopen',
+  // Lines and teams (§5.9; §A1.2, D10)
+  'org.line_change',
+  'team.joiner',
+  'team.notice',
+  'team.notice_withdrawn',
+  'team.exit',
+  'team.move.request',
+  'team.move.accept',
+  'team.move.decline',
+  'team.move.withdraw',
+  'team.move.expire',
+  'team.correct',
+  // The people load (§A1.2, D10)
+  'people_load.create',
+  'people_load.hold',
+  'people_load.approve',
+  'people_load.apply',
+  // Company settings (§A1.3, D5, D64)
+  'company_settings.draft',
+  'company_settings.submit',
+  'company_settings.approve',
+  'company_settings.reject',
+  'company_settings.effective',
+  // Goals, evidence and uploads (§A1.4, §A1.6, D26, D65)
+  'goal.draft',
+  'goal.propose',
+  'goal.agree',
+  'goal.change',
+  'goal.judge',
+  'goal.drop',
+  'goal.view',
+  'kpi_link.set',
+  'evidence.add',
+  'evidence.remove',
+  'upload.store',
+  'upload.view',
+  'upload.delete',
+  // Feedback and talent (§5.11, §5.12)
+  'feedback.respond',
+  'talent.move',
+  // Data movement and print (§10.2, §11.4, API-022)
+  'import.commit',
+  'export.create',
+  'print',
+  // Cases (06 §13.2)
+  'case.approve',
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+const KNOWN: ReadonlySet<string> = new Set(AUDIT_ACTIONS);
+
+export function isAuditAction(s: unknown): s is AuditAction {
+  return typeof s === 'string' && KNOWN.has(s);
+}
+
+/** A content read (D71, §6.7): its action ends in `.view`. */
+export function isReadAction(action: AuditAction): boolean {
+  return action.endsWith('.view');
+}
