@@ -28,6 +28,8 @@
     "db:snapshot": "node --disable-warning=ExperimentalWarning db/tools/schema.mjs snapshot",
     "db:check": "node --disable-warning=ExperimentalWarning db/tools/schema.mjs check",
     "db:migrate:local": "WRANGLER_SEND_METRICS=false wrangler d1 migrations apply pms-staging --local --env staging --config apps/pms-web/wrangler.toml",
+    "db:seed": "node --disable-warning=ExperimentalWarning db/tools/seed.mjs",
+    "db:seed:local": "node --disable-warning=ExperimentalWarning db/tools/seed.mjs --apply-local",
     "dev:api": "wrangler dev --config apps/pms-web/wrangler.toml",
     "dev:web": "vite --config apps/pms-web/vite.config.ts",
     "dev:jobs": "wrangler dev --config apps/pms-jobs/wrangler.toml --test-scheduled",

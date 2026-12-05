@@ -36,6 +36,7 @@ head_sampling_rate = 1
 APP_ORIGIN = "https://pms-web.<account-subdomain>.workers.dev"
 ALLOWED_HD = "<company-domain>"            # AZ-08 allow-list, comma-separated
 ENVIRONMENT = "production"
+KEK_CURRENT = "1"                          # which CONTENT_KEK_V<n> wraps new data keys (08 §12.1)
 OIDC_CLIENT_ID = "<public client id>"
 # Secrets (wrangler secret put; never in files): CONTENT_KEK_V1, OIDC_CLIENT_SECRET, COOKIE_KEY, SESSION_PEPPER
 
@@ -65,4 +66,5 @@ simple = { limit = 10, period = 60 }
 APP_ORIGIN = "https://pms-web-staging.<staging-account-subdomain>.workers.dev"
 ALLOWED_HD = "<company-domain>"
 ENVIRONMENT = "staging"
+KEK_CURRENT = "1"
 OIDC_CLIENT_ID = "<staging public client id>"

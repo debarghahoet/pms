@@ -6,9 +6,15 @@ on:
     branches: [main]
 permissions:
   contents: read
+# A newer push to the same branch or pull request cancels the older run. On main, the newer commit is
+# the one that deploys. Each job has a time limit, so a hung run can't spend the Actions minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -25,6 +31,7 @@ jobs:
   e2e:
     # Journeys, the CLS 0.000 gate and axe (D96). Always runs, so it can be a required check.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -38,6 +45,7 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
   secrets:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
