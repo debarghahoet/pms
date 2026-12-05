@@ -23,7 +23,7 @@ export const TASKS = {
   /** 09 §3.4's verbs and objects. */
   hold: (person: string) => `Hold the check-in with ${person}`,
   acknowledge: (date: string) => `Acknowledge your check-in of ${date}`,
-  /** A delegate's task: the manager they run it for (SCR-02, "for Meera"). */
+  /** A delegate's task: the manager they run it for (SCR-02, "for [manager]"). */
   forManager: (person: string) => `for ${person}`,
   /** 09 §3.5's chips for a check-in still to hold. */
   status: { pending: 'Not started', in_progress: 'Draft' },

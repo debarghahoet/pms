@@ -21,7 +21,7 @@ const recordApi = getRouteApi('/signed-in/check-ins/$recordId');
 
 type Person = { id: string; displayName: string };
 
-/** "by Neel on behalf of Meera" (09 SCR-05), with "you" for the viewer. */
+/** "by [delegate] on behalf of [manager]" (09 SCR-05), with "you" for the viewer. */
 function byLine(author: Person, onBehalfOf: Person | null, me: string): string {
   return onBehalfOf ? RECORD.byOnBehalf(nameFor(author, me), nameFor(onBehalfOf, me)) : RECORD.by(nameFor(author, me));
 }

@@ -1,4 +1,4 @@
-// The person menu in the signed-in header (09 §3.1, W-01 "Meera v"): the name, the roles held with their end dates,
+// The person menu in the signed-in header (09 §3.1, W-01 "[name] v"): the name, the roles held with their end dates,
 // and "Sign out" (API-003). TODO(AG-09 CMP-14): the kit's Menu, `person` variant, replaces this stand-in. It is built
 // as CMP-14 says, on React Aria's MenuTrigger and Menu in the kit's Popover, so the swap changes no behaviour.
 import { AUTH_ENDPOINTS, type Role, type Session } from '@pms/contracts/api';
