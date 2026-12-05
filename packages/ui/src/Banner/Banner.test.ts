@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { type ReactElement, createElement as h, useState } from 'react';
+import { Fragment, type ReactElement, createElement as h, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Dialog } from '../Dialog/Dialog.tsx';
 import { Banner, type BannerProps, BannerStack, Notice, NoticeBar } from './Banner.tsx';
 
 afterEach(() => {
@@ -17,6 +18,7 @@ const onNotice = (): ReactElement => h(Banner, { key: 'n', kind: 'on-notice', ch
 const maintenance = (onDismiss = (): void => undefined): ReactElement =>
   h(Banner, { key: 'm', kind: 'planned-maintenance', onDismiss, children: 'Planned maintenance on Sat 12 Dec 2026, 23:00 to 23:30 IST. Save your work before then.' });
 const environment = (): ReactElement => h(Banner, { key: 'e', kind: 'environment', 'data-flag': 'environment-only', children: 'Test environment' });
+const hidden = (el: Element | null | undefined): boolean => el?.closest('[inert], [aria-hidden="true"]') != null;
 
 describe('Banner (CMP-37) under the header', () => {
   it('shows the caller\'s words and action, with no live role, and passes data-* to its root', () => {
@@ -58,6 +60,25 @@ describe('Banner (CMP-37) under the header', () => {
     cleanup();
     render(h(BannerStack, null));
     expect(document.querySelector('[data-component="banner-stack"]')).toBeNull();
+  });
+
+  it('reads banners inside a Fragment, and throws for a wrapper component rather than dropping it', () => {
+    render(h(BannerStack, null, h(Fragment, { key: 'f' }, maintenance(), environment()), actingFor()));
+    expect(kinds()).toEqual(['environment', 'acting-for', 'planned-maintenance']);
+    cleanup();
+
+    function Wrapped(): ReactElement {
+      return onNotice();
+    }
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined); // React reports the throw too
+    expect(() => render(h(BannerStack, null, h(Wrapped)))).toThrow('BannerStack takes Banner elements directly, or in a Fragment');
+    expect(() => render(h(NoticeBar, null, 'The PMS is paused.'))).toThrow('NoticeBar takes Notice elements directly, or in a Fragment');
+    quiet.mockRestore();
+  });
+
+  it('passes data-* values of any kind to the root, as JSX writes a bare attribute', () => {
+    render(h(Banner, { kind: 'environment', 'data-flag': true, children: 'Test environment' }));
+    expect(document.querySelector<HTMLElement>('[data-component="banner"]')?.dataset['flag']).toBe('true');
   });
 
   it('dismisses with a text button described by the banner\'s words, and puts focus on the page\'s h1', () => {
@@ -110,6 +131,20 @@ describe('NoticeBar (CMP-37, the bottom bar)', () => {
     expect(status.firstElementChild).not.toBe(first);
     expect(status.textContent).toBe('We can\'t reach the PMS right now. Your text is still here.Try again');
     expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
+  it('stays audible under a modal Dialog, whether the notice came before it or arrives while it is open', () => {
+    const page = (notice: boolean): ReactElement => h('div', null,
+      h('main', null, 'Page'),
+      h(NoticeBar, null, notice ? paused() : null),
+      h(Dialog, { variant: 'confirm', isOpen: true, title: 'Release 9 ratings?', actions: h('button', null, 'Cancel') }),
+    );
+    const { rerender } = render(page(false));
+    expect(hidden(document.querySelector('main'))).toBe(true);
+    rerender(page(true));
+    const alert = screen.getByRole('alert');
+    expect([hidden(alert), hidden(alert.firstElementChild)]).toEqual([false, false]);
+    expect(alert.textContent).toMatch(/^The PMS is paused/);
   });
 
   it('writes its measured height to --dock-size on the root, and clears it when it leaves', () => {

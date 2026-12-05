@@ -10,7 +10,8 @@
 - `BannerStack`: the column under the header that orders and limits Banners.
 - `Notice` (the bottom bar): the error shape for paused and network · the words · optional action ("Copy text", "Try again").
 - `NoticeBar`: a fixed dock at the bottom holding two live regions (`role="alert"`, `role="status"`), always present, and at most one Notice in one of them.
-- Built on: `<div>`, `<p>`, Button (CMP-01), Icon (`error`). `data-*` props go to the root of Banner and Notice.
+- Built on: `<div>`, `<p>`, Button (CMP-01), Icon (`error`). `data-*` props (string, number or boolean) go to the root of Banner and Notice.
+- The containers' contract: BannerStack and NoticeBar read their children's kinds, so each child must be a Banner (or Notice) element itself, or a Fragment or array of them; `null` and `false` are skipped. A wrapper component can't be read before it renders, so it throws, as React Router does for a stray child of `<Routes>`, rather than being dropped silently: banners are decided at route render, so the route's first render shows the mistake (tested). Put a conditional banner in place: `{staging ? <Banner kind="environment" …>…</Banner> : null}`.
 
 ## 3. Tokens
 | Part | Property | Token |
@@ -57,6 +58,7 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 ## 6. Accessibility
 - Banners under the header have no live role: they're in the first paint and read in page order (12). They never take focus.
 - The bar's two live regions exist before any notice, so a notice inserted into one is announced: paused as an alert (09 §10.4), read-only and network as status (12). Tested.
+- Under a modal Dialog the bar stays audible: it is marked `data-react-aria-top-layer`, React Aria's mark for toasts, so the modal doesn't make it inert. A paused notice that answers an action taken in a confirm dialog is still heard (tested, both when it was there first and when it arrives). The scrim still covers it, and focus stays in the dialog.
 - Dismiss is a text Button named "Dismiss" and described by the banner's words, so several are told apart. After it, focus goes to the page's `h1` (11 §15.2), given `tabindex="-1"` if it has none. Tested.
 - Colour isn't the only signal: the words carry the meaning; paused and network add the error shape.
 - 2.4.11: AppShell pads `<main>` and the root's scroll padding by `--dock-size`, so a focused field is never hidden behind the bar.
@@ -79,7 +81,7 @@ Under the header the order is 09 §3.8's: acting for, then the others in its tab
 - Every word comes from the caller (09 §3.8, §9.5), with dates and times per 09 §9.4. The kit's only word is "Dismiss". The staging banner's words come from the staging-only build (08 §A4.1a); they never appear in the kit, so production's build carries neither them nor the attribute that marks them (08 §A4.1a test 4c).
 
 ## 11. Tests
-- `Banner.test.ts`: words, action and Dismiss in order, info tone, no icon, no live role, and `data-*` on the root; the stack puts environment first, uncounted, then two in 09's order, and a dismiss lets the third in; nothing renders with no banners; Dismiss is described by the words and moves focus to the `h1`; type errors for dismissing environment and for a dismissible kind without `onDismiss`; the bar's two live regions exist before a notice; paused wins over network and is the alert, warning-toned with the error shape; a change of kind replaces the element, read-only and network in the status region; `--dock-size` follows the measured height and clears on unmount.
+- `Banner.test.ts`: a Fragment's banners are read, and a wrapper or bare text throws; a boolean `data-*` value reaches the root; the bar stays audible under a modal Dialog; words, action and Dismiss in order, info tone, no icon, no live role, and `data-*` on the root; the stack puts environment first, uncounted, then two in 09's order, and a dismiss lets the third in; nothing renders with no banners; Dismiss is described by the words and moves focus to the `h1`; type errors for dismissing environment and for a dismissible kind without `onDismiss`; the bar's two live regions exist before a notice; paused wins over network and is the alert, warning-toned with the error shape; a change of kind replaces the element, read-only and network in the status region; `--dock-size` follows the measured height and clears on unmount.
 - Journeys, probe, axe and screenshots: open, with AppShell and SCR-01.
 
 ## 12. Inventory record

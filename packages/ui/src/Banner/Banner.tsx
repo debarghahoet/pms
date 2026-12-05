@@ -1,11 +1,11 @@
-import { Children, type ReactElement, type ReactNode, isValidElement, useId, useLayoutEffect, useRef } from 'react';
+import { Children, Fragment, type ReactElement, type ReactNode, isValidElement, useId, useLayoutEffect, useRef } from 'react';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import styles from './Banner.module.css';
 
 /** `data-*` attributes go to the root element, so a caller can mark a banner (a build check, a test). */
-export type DataAttributes = { [key: `data-${string}`]: string | undefined };
+export type DataAttributes = { [key: `data-${string}`]: string | number | boolean | undefined };
 
 /**
  * Under the header (D97, 11 §11.7 rule 1), decided at route render, in this order of priority
@@ -88,8 +88,31 @@ export function Banner(props: BannerProps): ReactElement {
   );
 }
 
-const isBanner = (child: unknown): child is ReactElement<BannerProps> => isValidElement(child) && child.type === Banner;
-const isNotice = (child: unknown): child is ReactElement<NoticeProps> => isValidElement(child) && child.type === Notice;
+interface Picked<P> {
+  key: string;
+  element: ReactElement<P>;
+  props: P;
+}
+
+/**
+ * The containers read their children's kinds, so a child must be the element itself: a Banner (or
+ * Notice), or a Fragment or array of them; `null` and `false` are skipped. A wrapper component can't
+ * be read before it renders, so anything else throws, as React Router does for a stray child of
+ * `<Routes>`: banners are decided at route render, so the first render of that route shows it.
+ */
+function pick<P>(children: ReactNode, type: (props: P) => ReactElement, container: string, prefix = ''): Picked<P>[] {
+  const out: Picked<P>[] = [];
+  for (const child of Children.toArray(children)) {
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
+      out.push(...pick(child.props.children, type, container, `${prefix}${String(child.key)}/`));
+    } else if (isValidElement<P>(child) && child.type === type) {
+      out.push({ key: `${prefix}${String(child.key)}`, element: child, props: child.props }); // a path key: unique across Fragments
+    } else {
+      throw new TypeError(`${container} takes ${type.name} elements directly, or in a Fragment; render a wrapper's banner in place.`);
+    }
+  }
+  return out;
+}
 
 /**
  * The banners under the header: `environment` first, then at most two others in 09 §3.8's order.
@@ -97,15 +120,19 @@ const isNotice = (child: unknown): child is ReactElement<NoticeProps> => isValid
  * chooses. Nothing renders when there are none.
  */
 export function BannerStack({ children }: { children?: ReactNode }): ReactElement | null {
-  const banners = Children.toArray(children).filter(isBanner);
-  const rank = (b: ReactElement<BannerProps>): number => BANNER_ORDER.indexOf(b.props.kind);
+  const banners = pick(children, Banner, 'BannerStack');
+  const rank = (b: Picked<BannerProps>): number => BANNER_ORDER.indexOf(b.props.kind);
   const sorted = [...banners].sort((a, b) => rank(a) - rank(b));
   const shown = [
     ...sorted.filter((b) => b.props.kind === 'environment'),
     ...sorted.filter((b) => b.props.kind !== 'environment').slice(0, BANNER_LIMIT),
   ];
   if (shown.length === 0) return null;
-  return <div className={styles.stack} data-component="banner-stack">{shown}</div>;
+  return (
+    <div className={styles.stack} data-component="banner-stack">
+      {shown.map((b) => <Fragment key={b.key}>{b.element}</Fragment>)}
+    </div>
+  );
 }
 
 /** One notice in the bottom bar. Render it inside NoticeBar, which places it and picks one. */
@@ -133,7 +160,7 @@ export function Notice(props: NoticeProps): ReactElement {
  * above moves.
  */
 export function NoticeBar({ children }: { children?: ReactNode }): ReactElement {
-  const notices = Children.toArray(children).filter(isNotice);
+  const notices = pick(children, Notice, 'NoticeBar');
   const top = [...notices].sort((a, b) => NOTICE_ORDER.indexOf(a.props.kind) - NOTICE_ORDER.indexOf(b.props.kind))[0];
   const alert = top && NOTICE_LOOK[top.props.kind].role === 'alert' ? top : undefined;
   const status = top && !alert ? top : undefined;
@@ -158,7 +185,8 @@ export function NoticeBar({ children }: { children?: ReactNode }): ReactElement 
   }, []);
 
   return (
-    <div ref={dock} className={styles.dock} data-component="notice-bar">
+    // a top layer, as React Aria calls toasts: a modal Dialog leaves it audible instead of inert
+    <div ref={dock} className={styles.dock} data-component="notice-bar" data-react-aria-top-layer="true">
       <div role="alert">{alert ? <Notice key={alert.props.kind} {...alert.props} /> : null}</div>
       <div role="status">{status ? <Notice key={status.props.kind} {...status.props} /> : null}</div>
     </div>
