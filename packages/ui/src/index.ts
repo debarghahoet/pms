@@ -1,5 +1,7 @@
 // UI components on React Aria Components (D80), styled only by tokens.css (D96). Filled from WI-LL-21.
 // Each component has a SPEC.md beside it (11 §14.2).
+export { Button } from './Button/Button.tsx';
+export type { ButtonProps } from './Button/Button.tsx';
 export { DataStamp } from './DataStamp/DataStamp.tsx';
 export type { DataStampProps, StampPart } from './DataStamp/DataStamp.tsx';
 export { DiffList } from './DiffList/DiffList.tsx';

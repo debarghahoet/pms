@@ -361,6 +361,21 @@ components:
     rounded: "{rounded.control}"
     minHeight: "{sizes.control-md}"
     padding: "{controls.control-md.paddingBlock} {spacing.3}"
+  # CMP-01's danger variant (kill switch, end delegation, revoke): outlined, not filled (a filled
+  # danger button is 11 §17's "Later"). Only backgrounds contrast_pairs checks for danger text.
+  # Proposed by AG-09 for the design reviewer (5 Dec 2026).
+  button-danger:
+    backgroundColor: "{colors.bg-canvas}"
+    backgroundColorHover: "{colors.danger-bg}"
+    backgroundColorPressed: "{colors.danger-bg}"
+    textColor: "{colors.danger-text}"
+    borderColor: "{colors.danger-border}"
+    borderColorPressed: "{colors.danger-text}"
+    typography: "{typography.control}"
+    fontWeight: "{font.weight-medium}"
+    rounded: "{rounded.control}"
+    minHeight: "{sizes.control-md}"
+    padding: "{controls.control-md.paddingBlock} {spacing.4}"
   text-input:
     backgroundColor: "{colors.bg-canvas}"
     textColor: "{colors.text}"

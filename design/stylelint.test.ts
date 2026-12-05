@@ -56,6 +56,7 @@ const SEEDED: [string, string, string][] = [
   ['a weight change on selection', 'rule-selector-property-disallowed-list', '@layer components {\n  .root[data-selected] { font-weight: var(--text-label-weight); }\n}\n'],
   ['a padding change on hover', 'rule-selector-property-disallowed-list', '@layer components {\n  .root:hover { padding: var(--space-2); }\n}\n'],
   ['a border width on aria-current', 'rule-selector-property-disallowed-list', '@layer components {\n  .root[aria-current="page"] { border-width: var(--size-border); }\n}\n'],
+  ['a swapped label taken out of layout', 'rule-selector-property-disallowed-list', '@layer components {\n  .label[aria-hidden="true"] { display: none; }\n}\n'],
   ['a third breakpoint', 'media-feature-name-value-allowed-list', '@layer components {\n  @media (width >= 800px) { .root { display: grid; } }\n}\n'],
 ];
 
@@ -83,6 +84,9 @@ const COMPLIANT = `/* the §6.3 popover, menu item and relay; the §13.3 card; �
   .label { font-size: var(--text-label); line-height: var(--text-label-lh); font-weight: var(--text-label-weight); color: var(--color-text-muted); }
   .icon { block-size: var(--size-icon-md); fill: currentColor; stroke: currentColor; }
   .root[data-hovered] { background-color: var(--color-bg-hover); }
+  .swap { display: inline-grid; }
+  .swap > * { grid-area: 1 / 1; }
+  .swap > [aria-hidden="true"] { visibility: hidden; }
   .root[data-focus-visible] { outline: var(--size-focus-ring) solid var(--color-focus-ring); outline-offset: var(--size-focus-ring-offset); }
   @media (width >= 600px) { .card { padding: var(--space-6); } }
   @media (width >= 1024px) { .card { gap: var(--space-5); } }

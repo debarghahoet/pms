@@ -1,0 +1,22 @@
+/*
+ * motion.css: the kit's keyframes, in the tokens layer (11 §13.1), exempt from the component lint.
+ * Keyframes live only here (11 §12.3), and so does each binding: a CSS Module would rename an
+ * animation name it uses, so a component sets the data attribute and this file animates it.
+ * Durations are --motion-* tokens; tokens.css sets them to 0 ms under reduced motion (D94), so
+ * the spinner then stands still: the static indicator of 11 §11.12.
+ */
+@layer tokens {
+  @keyframes pms-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  /* a busy Button's indicator (11 §9.1 #15, §11.12) */
+  [data-motion="spin"] {
+    animation-name: pms-spin;
+    animation-duration: var(--motion-spin);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+}
