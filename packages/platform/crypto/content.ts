@@ -246,5 +246,5 @@ export async function openBytes(ring: KeyRing, sealed: SealedBytes, aad: Aad): P
   aadString(aad);
   if (sealed.bytes.length < IV_BYTES + TAG_BYTES) throw failed('crypto_envelope_invalid');
   const key = await ring.openKey(sealed.keyId);
-  return decrypt(key, aad, sealed.bytes.slice(0, IV_BYTES), sealed.bytes.slice(IV_BYTES));
+  return decrypt(key, aad, sealed.bytes.subarray(0, IV_BYTES), sealed.bytes.subarray(IV_BYTES)); // views: no copy of a large file
 }
