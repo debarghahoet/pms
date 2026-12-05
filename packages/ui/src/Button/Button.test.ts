@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createElement as h, createRef } from 'react';
+import { Fragment, type ReactElement, createElement as h, createRef } from 'react';
+import { Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal, Popover } from 'react-aria-components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountAnnouncer, unmountAnnouncer } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { Button } from './Button.tsx';
@@ -73,13 +74,73 @@ describe('Button (CMP-01)', () => {
       expect(document.activeElement).toBe(b);
     });
 
-    it('does nothing on click or Enter', () => {
-      const onPress = vi.fn();
-      const onPressStart = vi.fn();
-      const b = disabled({ onPress, onPressStart });
-      press(b);
-      expect(onPress).not.toHaveBeenCalled();
-      expect(onPressStart).not.toHaveBeenCalled();
+    it('does nothing on pointer, click or Enter, which press an enabled one', () => {
+      const inputs = (el: HTMLElement): void => {
+        act(() => fireEvent.pointerDown(el, { pointerType: 'mouse', pointerId: 1, button: 0 }));
+        act(() => fireEvent.pointerUp(el, { pointerType: 'mouse', pointerId: 1, button: 0 }));
+        press(el);
+      };
+      const on = { onPress: vi.fn(), onPressStart: vi.fn() };
+      const { unmount } = render(h(Button, { ...on, children: 'Release 9 ratings' }));
+      inputs(screen.getByRole('button'));
+      expect([on.onPressStart.mock.calls.length > 0, on.onPress.mock.calls.length > 0]).toEqual([true, true]);
+      unmount();
+
+      const off = { onPress: vi.fn(), onPressStart: vi.fn() };
+      inputs(disabled(off));
+      expect(off.onPressStart).not.toHaveBeenCalled();
+      expect(off.onPress).not.toHaveBeenCalled();
+    });
+
+    it('does not open the dialog or menu it triggers, though React Aria hands it their press through context', () => {
+      const dialog = (button: ReactElement): ReactElement =>
+        h(DialogTrigger, null, button, h(Modal, null, h(Dialog, { 'aria-label': 'Confirm' }, 'Release 9 ratings?')));
+      const menu = (button: ReactElement): ReactElement =>
+        h(MenuTrigger, null, button, h(Popover, null, h(Menu, { 'aria-label': 'More' }, h(MenuItem, null, 'Export'))));
+      const act$ = (b: HTMLElement, input: string): void => {
+        if (input === 'click') act(() => fireEvent.click(b));
+        else {
+          act(() => fireEvent.keyDown(b, { key: input }));
+          act(() => fireEvent.keyUp(b, { key: input }));
+        }
+      };
+      const cases = [[dialog, 'dialog', ['click', 'Enter', ' ']], [menu, 'menu', ['click', 'Enter', ' ', 'ArrowDown']]] as const;
+      for (const [wrap, role, inputs] of cases) {
+        for (const input of inputs) {
+          const control = render(wrap(h(Button, { children: 'Release' })));
+          act$(screen.getByRole('button'), input);
+          expect(screen.queryByRole(role), `the control: an enabled trigger opens its ${role} on ${input}`).not.toBeNull();
+          control.unmount();
+
+          const { unmount } = render(
+            h('div', null, wrap(h(Button, { disabledReasonId: 'why', children: 'Release' })), h('p', { id: 'why' }, 'Not before 1 March.')),
+          );
+          act$(screen.getByRole('button'), input);
+          expect(screen.queryByRole(role), `${role} on ${input}`).toBeNull();
+          unmount();
+        }
+      }
+    });
+
+    it('lets Escape through, so the dialog around it still closes', () => {
+      render(
+        h(DialogTrigger, {
+          defaultOpen: true,
+          children: h(Fragment, null,
+            h(Button, { children: 'Open' }),
+            h(Modal, null,
+              h(Dialog, { 'aria-label': 'Release' },
+                h(Button, { disabledReasonId: 'why', children: 'Release 9 ratings' }),
+                h('p', { id: 'why' }, 'Not before 1 March.'),
+              ),
+            ),
+          ),
+        }),
+      );
+      const b = screen.getByRole('button', { name: 'Release 9 ratings' });
+      act(() => b.focus());
+      act(() => fireEvent.keyDown(b, { key: 'Escape' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('does not submit its form', () => {
@@ -97,7 +158,8 @@ describe('Button (CMP-01)', () => {
       );
       const b = screen.getByRole('button');
       act(() => fireEvent.click(b));
-      expect(b.getAttribute('type')).toBe('button');
+      // the type stays: the form's implicit submission clicks its default button, and that click is cancelled too
+      expect(b.getAttribute('type')).toBe('submit');
       expect(onSubmit).toHaveBeenCalledTimes(1);
     });
   });

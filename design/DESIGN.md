@@ -866,6 +866,8 @@ Only the core controls are specified here. The full inventory, with variants and
 
 **`button-quiet`**: no fill and no visible border (a transparent 1 px border keeps the height equation). `{colors.bg-hover}` on hover. For low-emphasis actions in rows and panels ("Copy", "Dismiss").
 
+**`button-danger`** *(proposed for the design reviewer, 5 Dec 2026)*: `{colors.bg-canvas}`, `{colors.danger-text}` text (6.57:1), a `{colors.danger-border}` hairline, the same shape. Hover and pressed `{colors.danger-bg}` (5.74:1); the pressed border turns `{colors.danger-text}`. Outlined, because a filled danger button is 11 §17's "Later". For destructive actions only: kill switch, end delegation, revoke (CMP-01).
+
 ### Inputs and forms
 **`text-input`**: `{colors.bg-canvas}`, `{colors.text}`, a `{colors.border-control}` hairline (3.30:1 or better), `{rounded.control}`, min-height `{sizes.control-md}`, padding 7 × 12. On focus the border turns `{colors.accent}` and the focus ring appears. Placeholders use `{colors.text-muted}`; they never replace a label.
 

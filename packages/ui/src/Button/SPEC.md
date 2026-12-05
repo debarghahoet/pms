@@ -45,14 +45,15 @@ Height equation (D92): line + 2 × padding + 2 × border = 20 + 14 + 2 = 36 (sm 
 | hover | pointer | background (primary: background and border) | unchanged | — |
 | pressed | pointer down, Enter, Space | background; danger also its border | unchanged | — |
 | focus-visible | keyboard | an outward ring, 2 px at a 2 px offset | unchanged (outline) | its label |
-| disabled (with reason) | `disabledReasonId` | disabled fill and text; every press ignored | unchanged | its label, unavailable, then the reason (`aria-describedby`) |
+| disabled (with reason) | `disabledReasonId` | disabled fill and text; presses ignored, an overlay trigger's included | unchanged | its label, unavailable, then the reason (`aria-describedby`) |
 | pending | `isPending` | the label hides in place, the spinner shows and turns; presses ignored; the variant's colours stay | unchanged: one grid cell | the pending text (§6) |
 | long text | a long label | wraps, centred; never truncated | grows in block size only | — |
 | loading, empty, error and 09 §3.7's other states | n/a: the page's | — | — | — |
 
 ## 6. Accessibility
 - Role and accessible name: native `<button>`, named by its visible label; while pending, by `pendingLabel` (the label cell is `aria-hidden`). `children` is required, so there are no icon-only buttons (09 §10.4).
-- Keyboard: Enter and Space press it (React Aria). A disabled button keeps its place in the tab order with `aria-disabled="true"` and no `disabled` attribute; it drops every press handler and never submits its form (its `type` becomes `button`).
+- Keyboard: Enter and Space press it (React Aria). A disabled button keeps its place in the tab order with `aria-disabled="true"` and no `disabled` attribute. On the element itself it stops pointer presses, clicks, Enter and Space, and the arrows on a menu trigger, before React's handlers see them. So neither its own handlers nor a DialogTrigger's or MenuTrigger's fire. Escape, Tab, focus and hover pass.
+- Forms: a disabled button's click is cancelled, so it doesn't submit its form (tested). HTML's implicit submission (Enter in a field) clicks the form's default button, so a disabled default button blocks that too; this needs confirming in a browser. FormShell still guards its own submit.
 - Focus: stays on the button while pending (React Aria keeps it focusable).
 - Live announcements: one voice. With focus, React Aria says the pending name assertively in its own region; without focus, the button calls `announce(pendingLabel)`, polite, through CMP-19.
 - Target size: 32 at least, 44 below 600 px (2.5.8 needs 24). Text spacing (1.4.12): only a minimum height, so the button grows.
@@ -75,15 +76,16 @@ Height equation (D92): line + 2 × padding + 2 × border = 20 + 14 + 2 = 36 (sm 
 - The label names the action with 09 §9.2's verbs ("Release 9 ratings", never "OK"). The pending text says what is running ("Saving…", "Releasing…"). The reason for disabling is the caller's visible text, next to the button.
 
 ## 11. Tests
-- `Button.test.ts`: a native button named by its label, `type="button"`, the ref; variants and sizes; click and Enter press it. Disabled: `aria-disabled` without `disabled`, described by the reason, focusable, click and Enter ignored, its form not submitted (against an enabled control that does submit). Pending: the same element and both cells, the label hidden in place, the name is the pending text, the spinner bound, presses ignored. One voice: polite when unfocused, React Aria's region when focused. Type errors for pending without its text and for disabling without a reason.
+- `Button.test.ts`: a native button named by its label, `type="button"`, the ref; variants and sizes; click and Enter press it. Disabled: `aria-disabled` without `disabled`, described by the reason, focusable; pointer, click and Enter ignored; a DialogTrigger's dialog and a MenuTrigger's menu stay closed on click, Enter, Space and ArrowDown; Escape still closes a dialog around it; its form isn't submitted. Each has an enabled control that does open or submit. Pending: the same element and both cells, the label hidden in place, the name is the pending text, the spinner bound, presses ignored. One voice: polite when unfocused, React Aria's region when focused. Type errors for pending without its text and for disabling without a reason.
 - `design/stylelint.test.ts`: the swap rule fires on `display: none` under `[aria-hidden]`.
 - A library build keeps `@keyframes pms-spin` and its binding, which CSS Modules would have renamed (checked by hand, 5 Dec 2026).
 - Journeys, probe, axe, the geometry check (§12.5) and screenshots: open, with SCR-01.
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
-- Confirms 12 §3.0.2's proposal (WI-UX-01): React Aria's Button passes `aria-disabled` through to the DOM, so the wrapper disables with it and the button stays focusable (tested).
+- Answers 12 §3.0.2's question (WI-UX-01): React Aria's Button passes `aria-disabled` through to the DOM, and the button stays focusable (tested). But `aria-disabled` alone doesn't stop presses: DialogTrigger and MenuTrigger hand the button their handlers through React Aria's PressResponder context, which props can't remove, and a disabled button opened both. So the wrapper also stops the press events on the element (above).
 - Differs from 12:
+  - Pending is announced two ways. CMP-01 asks for a polite "Saving…" through LiveAnnouncer. With focus, the usual case, React Aria says the pending name assertively in its own live region, and says the label again when pending ends (11 §11.12 relies on that). LiveAnnouncer speaks, politely, only when the button doesn't have focus. So v1 has an assertive announcement and a second pair of live regions, though CMP-19's notes say v1 has none. To settle.
   - lg is offered: 11 §5.1 gives the single action on the sign-in and outcome pages `--size-control-lg` (40, SCR-01), but 12 says "lg not offered". To settle.
   - danger is outlined: DESIGN.md had no entry and a filled danger button is 11 §17's "Later". `button-danger` uses only colour pairs DESIGN.md already checks. Proposed for the design reviewer.
   - secondary's border is DESIGN.md's `--color-border-strong`; 12's token list names `--color-border-control`. DESIGN.md is authoritative (D96).

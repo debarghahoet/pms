@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, type Ref, useCallback, useEffect, useRef } from 'react';
+import { type ReactElement, type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps, VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
@@ -37,12 +37,37 @@ export type ButtonProps = Omit<
     ref?: Ref<HTMLButtonElement>;
   };
 
-// The events React Aria keeps on a pending button (focus, blur, hover); a disabled one keeps the same.
-const KEEP = /Focus|Blur|Hover|Pointer(Enter|Leave|Over|Out)|Mouse(Enter|Leave|Over|Out)/;
+// The events that press a button. Keys: Enter and Space press it; a menu trigger (aria-haspopup)
+// also opens on the arrows. Escape, Tab, focus and hover are never stopped.
+const POINTER = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'] as const;
+const PRESS_KEYS = new Set(['Enter', ' ']);
+const OPEN_KEYS = new Set(['ArrowDown', 'ArrowUp']);
 
-/** Drops every other event handler, so pressing a disabled button does nothing. */
-function inert<T extends object>(props: T): T {
-  return Object.fromEntries(Object.entries(props).filter(([k]) => !k.startsWith('on') || KEEP.test(k))) as T;
+/**
+ * Makes a disabled button inert to presses, on the element itself, before the events bubble to
+ * React's handlers. Props alone can't: DialogTrigger and MenuTrigger hand the button their press
+ * handlers through React Aria's PressResponder context. The cancelled click also stops the form's
+ * implicit submission, which goes through its default button. Returns the cleanup.
+ */
+function guard(node: HTMLButtonElement): () => void {
+  const stop = (e: Event): void => e.stopPropagation();
+  const click = (e: Event): void => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const key = (e: KeyboardEvent): void => {
+    if (PRESS_KEYS.has(e.key) || (OPEN_KEYS.has(e.key) && node.hasAttribute('aria-haspopup'))) e.stopPropagation();
+  };
+  for (const type of POINTER) node.addEventListener(type, stop);
+  node.addEventListener('click', click);
+  node.addEventListener('keydown', key);
+  node.addEventListener('keyup', key);
+  return () => {
+    for (const type of POINTER) node.removeEventListener(type, stop);
+    node.removeEventListener('click', click);
+    node.removeEventListener('keydown', key);
+    node.removeEventListener('keyup', key);
+  };
 }
 
 /** CMP-01, on React Aria's Button. Pressing, pending and disabling never change its size. */
@@ -62,6 +87,12 @@ export function Button(props: ButtonProps): ReactElement {
     [ref],
   );
 
+  // Attached before paint, and removed as soon as the button is enabled again.
+  useLayoutEffect(() => {
+    const node = own.current;
+    return disabled && node ? guard(node) : undefined;
+  }, [disabled]);
+
   // One voice: React Aria announces the pending state itself when the button has focus, so the
   // shared polite region speaks only when it hasn't (CMP-01, CMP-19).
   const wasPending = useRef(pending);
@@ -77,8 +108,8 @@ export function Button(props: ButtonProps): ReactElement {
 
   return (
     <AriaButton
-      {...(disabled ? inert(rest) : rest)}
-      {...(disabled ? { 'aria-disabled': true, type: 'button' as const } : {})}
+      {...rest}
+      {...(disabled ? { 'aria-disabled': true } : {})}
       {...(describedBy ? { 'aria-describedby': describedBy } : {})}
       ref={setRef}
       isPending={pending}
