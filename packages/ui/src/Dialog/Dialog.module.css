@@ -1,0 +1,85 @@
+/* CMP-16 Dialog: DESIGN.md dialog. Radius 16, no border, padding 24: the inset is 0 + 24 = 24 ≥ 16, so children keep their own radii (nesting pair dialog-inset-panel, mode own; 12 §3.0.4). */
+@layer components {
+  /* the scrim: a fixed layer at --z-dialog (React Aria sets no z-index here) */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-dialog);
+    display: flex;                                            /* the dialog centres by auto margins; a tall one scrolls from its top */
+    overflow-y: auto;
+    padding: var(--layout-gutter);
+    background-color: var(--color-scrim);
+    transition-property: opacity;                             /* the scrim fades in at --motion-slow (11 §7.4) */
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  .overlay[data-entering] {
+    opacity: 0;
+  }
+  .overlay[data-exiting] {
+    opacity: 0;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+
+  /* width from its content, up to the reading measure (CMP-16, proposal) */
+  .modal {
+    margin: auto;
+    max-inline-size: var(--layout-measure);
+    transition-property: opacity, transform;                  /* opacity and scale(0.98 → 1) at --motion-base (11 §15.3) */
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease);
+  }
+  .modal[data-entering] {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  .modal[data-exiting] {
+    opacity: 0;
+    transform: scale(0.98);
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+
+  .surface {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);                                      /* between groups 16 (DESIGN.md dialog ladder: 6 < 16 < 24) */
+    padding: var(--space-6);
+    border-radius: var(--radius-dialog);
+    outline: var(--size-border) solid transparent;           /* takes no space; forced-colours mode draws it where it drops the shadow (11 §7.1, §18.2) */
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    box-shadow: var(--shadow-3);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  /* React Aria focuses the dialog itself when nothing inside takes focus: the kit's ring, never none */
+  .surface:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .title {
+    margin: 0;
+    font-family: var(--text-section-title-family);
+    font-size: var(--text-section-title);
+    font-weight: var(--text-section-title-weight);
+    line-height: var(--text-section-title-lh);
+    letter-spacing: var(--text-section-title-tracking);
+    overflow-wrap: anywhere;
+  }
+  .description {
+    overflow-wrap: anywhere;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;                                          /* at 360 px the buttons wrap; they never shrink their words */
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+}

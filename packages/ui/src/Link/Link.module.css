@@ -32,4 +32,12 @@
   .root[data-variant="back"][data-hovered] {
     text-decoration-line: underline;
   }
+
+  /* on a touch screen, 44 like every control there (D92); 24 stays the floor elsewhere */
+  @media (pointer: coarse) {
+    .root[data-variant="standalone"],
+    .root[data-variant="back"] {
+      min-block-size: var(--size-control-touch);
+    }
+  }
 }
