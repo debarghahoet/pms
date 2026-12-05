@@ -37,6 +37,13 @@ export type Op = InsertOp | LinkOp;
 
 export const isSealed = (c: Cell): c is Sealed => typeof c === 'object' && c !== null;
 
+/** A row value to seal, bound to `<table>|<column>|<rowId>|<version>` (§12.2) and keyed by its business date. */
+export const sealedRow = (table: string, column: string, rowId: string, version: number, plain: string, on: string): Sealed => ({
+  plain,
+  aad: { kind: 'row', table, column, rowId, version },
+  on,
+});
+
 export class SeedWriter {
   readonly ops: Op[] = [];
   private readonly keys = new Set<string>();
