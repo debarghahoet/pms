@@ -9,6 +9,8 @@ import { ACCESS_MODE, PERSON_STATUS, ROLE, SESSION_VIA } from '../enums.ts';
  */
 export const Role = z.enum(ROLE);
 export type Role = z.infer<typeof Role>;
+/** Contracts (a)'s name for the list (merged in df22ed2), kept for code written against it. */
+export const ROLES = ROLE;
 
 /** The global access mode (AZ-21; `access_mode.mode`). */
 export const AccessMode = z.enum(ACCESS_MODE);
