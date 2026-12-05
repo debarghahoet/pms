@@ -37,6 +37,14 @@ describe('ErrorSummary (CMP-21)', () => {
     ]);
   });
 
+  it('lists two messages for one field as two links to it', () => {
+    render(h(ErrorSummary, { errors: [{ fieldId: 'pointers', message: 'Add at least 2 pointers.' }, { fieldId: 'pointers', message: 'Keep each pointer under 300 characters.' }] }));
+    expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Add at least 2 pointers.', '#pointers'],
+      ['Keep each pointer under 300 characters.', '#pointers'],
+    ]);
+  });
+
   it('moves focus to the field and brings its whole Field into view, without navigating', () => {
     const navigate = vi.fn();
     render(h(RouterProvider, { navigate, children: [

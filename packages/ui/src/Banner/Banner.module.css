@@ -52,14 +52,8 @@
   .dock {
     position: fixed;
     inset-inline: 0;
-    inset-block-end: 0;
+    inset-block-end: var(--dock-offset, 0px);                 /* directly above a form's action bar, at every width (rule 7, §11.17) */
     z-index: var(--z-banner);
-  }
-  /* below 600 px a form's action bar is fixed too: the notice rises above it (11 §11.7 rule 7, §11.17) */
-  @media (width < 600px) {
-    .dock {
-      inset-block-end: var(--dock-offset, 0px);
-    }
   }
   .notice {
     border-block-start-width: var(--size-border);             /* its edge faces the page above it */

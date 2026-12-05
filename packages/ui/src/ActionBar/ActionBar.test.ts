@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { type ReactElement, createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../Button/Button.tsx';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { ActionBar, type ActionBarProps, DOCK_OFFSET_PROPERTY } from './ActionBar.tsx';
 
 afterEach(() => {
@@ -74,5 +75,13 @@ describe('ActionBar (CMP-22)', () => {
     render(bar({ position: 'static' }));
     expect(root.style.getPropertyValue(DOCK_OFFSET_PROPERTY)).toBe('0px');
     expect(observe).not.toHaveBeenCalled();
+  });
+
+  it('sticks on the window\'s bottom edge whatever the notice bar does, so a notice never moves it (11 §11.7 rule 7)', async () => {
+    const [sticky, narrow, ...more] = declarations(await moduleCss(new URL('./ActionBar.module.css', import.meta.url)), '.root[data-position="sticky"]');
+    expect(sticky).toMatch(/position:\s*sticky;\s*inset-block-end:\s*0;/);
+    expect(narrow).toMatch(/position:\s*static;/); // below 600 px the bar inside it is fixed instead
+    expect(narrow).not.toMatch(/inset-block-end/);
+    expect(more).toEqual([]);
   });
 });

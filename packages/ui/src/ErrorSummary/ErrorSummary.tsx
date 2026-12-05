@@ -52,8 +52,9 @@ export function ErrorSummary({ errors, ref }: ErrorSummaryProps): ReactElement |
         There's a problem
       </h2>
       <ul className={styles.list} onClickCapture={stayOnPage}>
-        {errors.map((error) => (
-          <li key={error.fieldId}>
+        {errors.map((error, index) => (
+          // keyed by place too: one field can have two messages
+          <li key={`${String(index)} ${error.fieldId}`}>
             <Link variant="standalone" href={`#${error.fieldId}`} onPress={() => goToField(error.fieldId)}>
               {error.message}
             </Link>

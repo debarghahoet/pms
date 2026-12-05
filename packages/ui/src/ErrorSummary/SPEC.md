@@ -54,7 +54,7 @@
 - Heading "There's a problem" *(proposal, 12)*. Each message is the same text as its field's message (09 §9.5), passed by the caller.
 
 ## 11. Tests
-- `ErrorSummary.test.ts`: renders nothing with no errors; a group named by its heading, focusable from code, with the error shape and one standalone link per message; a link focuses the field, scrolls its Field into view and never calls the router; a radio group's link focuses its first radio.
+- `ErrorSummary.test.ts`: renders nothing with no errors; a group named by its heading, focusable from code, with the error shape and one standalone link per message, two for a field with two messages; a link focuses the field, scrolls its Field into view and never calls the router; a radio group's link focuses its first radio.
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.

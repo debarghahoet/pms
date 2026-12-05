@@ -78,10 +78,10 @@ const type = (name: string, value: string): void => {
   act(() => fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } }));
 };
 const status = (): string | null => screen.getByRole('status').textContent;
-/** Lets settled promises run their callbacks inside act. */
+/** Lets settled promises run their callbacks inside act: a submit's forced save, then its send, take a few turns. */
 const flush = async (): Promise<void> => {
   await act(async () => {
-    await Promise.resolve();
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
   });
 };
 
@@ -261,25 +261,58 @@ describe('FormShell (CMP-38)', () => {
       expect(unload()).toBe(true);
     });
 
-    it('waits for a save in flight before sending, and writes nothing after a sent form leaves', async () => {
-      const saved = deferred<string>();
-      const onSave = vi.fn(() => saved.promise);
-      const onSubmit = vi.fn(() => Promise.resolve());
+    it('on submit, lets a save in flight settle, saves the change since, then sends; a sent form writes nothing more', async () => {
+      const log: string[] = [];
+      const first = deferred<string>();
+      const onSave = vi.fn((d: Draft) => {
+        log.push(`save ${d.pointer}`);
+        return log.length === 1 ? first.promise : Promise.resolve('10:43 IST');
+      });
+      const onSubmit = vi.fn(() => {
+        log.push('submit');
+        return Promise.resolve();
+      });
       const { unmount } = render(h(Page, { onSave, onSubmit }));
       type('Pointer 1', 'Shipped');
       act(() => vi.advanceTimersByTime(SAVE_EVERY_MS));
       type('Pointer 1', 'Shipped the fix');
       act(() => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
       await flush();
-      expect(onSubmit).not.toHaveBeenCalled(); // its If-Match needs the version this save returns
-      saved.resolve('10:42 IST');
+      expect(log).toEqual(['save Shipped']); // each If-Match needs the version the save before it returns
+      first.resolve('10:42 IST');
       await flush();
-      await flush();
-      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(log).toEqual(['save Shipped', 'save Shipped the fix', 'submit']); // 12 CMP-38: submitting forces a save
       unmount();
       act(() => vi.advanceTimersByTime(2 * SAVE_EVERY_MS));
       await flush();
-      expect(onSave).toHaveBeenCalledTimes(1); // the submit carried "Shipped the fix"
+      expect(onSave).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the change saved when a submit is refused, and goes on saving', async () => {
+      const onSave = vi.fn((d: Draft) => Promise.resolve(d.pointer));
+      const onSubmit = vi.fn(() => Promise.reject(new Error('WINDOW_CLOSED')));
+      render(h(Page, { onSave, onSubmit }));
+      type('Pointer 1', 'Shipped the fix');
+      act(() => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+      await flush();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(status()).toBe('Saved Shipped the fix');
+      expect(screen.getByRole('button', { name: 'Submit' }).hasAttribute('data-pending')).toBe(false);
+      type('Pointer 1', 'Shipped the retry fix');
+      act(() => vi.advanceTimersByTime(SAVE_EVERY_MS));
+      await flush();
+      expect(onSave.mock.calls.map(([d]) => d.pointer)).toEqual(['Shipped the fix', 'Shipped the retry fix']);
+    });
+
+    it('tries once when it leaves the page, and not again once it has gone', async () => {
+      const onSave = vi.fn(() => Promise.reject(new Error('offline')));
+      const { unmount } = render(h(Page, { onSave }));
+      type('Pointer 1', 'Shipped the fix');
+      unmount();
+      await flush();
+      act(() => vi.advanceTimersByTime(3 * SAVE_EVERY_MS));
+      await flush();
+      expect(onSave).toHaveBeenCalledTimes(1);
     });
 
     it('saves nothing while blocked, Submit disabled with the reason, and saves once it clears', async () => {

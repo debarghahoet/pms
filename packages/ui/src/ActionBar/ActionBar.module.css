@@ -3,10 +3,10 @@
   .root {
     box-sizing: border-box;
   }
-  /* the outer box sticks, so its containing block is the form; it rests directly above the notice bar */
+  /* the outer box sticks, so its containing block is the form; a notice rises above it and it never moves (11 §11.7 rule 7) */
   .root[data-position="sticky"] {
     position: sticky;
-    inset-block-end: var(--dock-size, 0px);
+    inset-block-end: 0;
     z-index: var(--z-sticky);
   }
   .bar {
