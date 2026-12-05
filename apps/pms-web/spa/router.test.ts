@@ -195,7 +195,8 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
     await open('/tasks', signedIn({ mode: 'read_only' }));
     expect(document.querySelector('[data-component="notice"][data-kind="read-only"]')?.textContent).toContain('The PMS is read-only for maintenance.');
     cleanup();
-    await open('/tasks', signedIn({ mode: 'locked' }));
+    // locked, the API answers every other read MAINTENANCE: an answer of any other kind would end the maintenance page
+    await open('/tasks', signedIn({ mode: 'locked' }, { 'GET /api/v1/me/tasks': () => apiError('MAINTENANCE', 503) }));
     const h1 = await heading();
     expect(h1.textContent).toBe('The PMS is temporarily unavailable');
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();

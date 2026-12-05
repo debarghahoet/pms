@@ -1,6 +1,15 @@
 // 09 §9.4's formats, in IST whatever the machine's zone: the tests below run in any TZ.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { daysBetween, formatDate, formatDateTime, formatTime, isBusinessDate, istDateOf, istToday } from './format.ts';
+import {
+  daysBetween,
+  formatDate,
+  formatDateTime,
+  formatPeriod,
+  formatTime,
+  isBusinessDate,
+  istDateOf,
+  istToday,
+} from './format.ts';
 
 afterEach(() => vi.useRealTimers());
 
@@ -56,5 +65,11 @@ describe("09 §9.4's formats", () => {
 
   it('refuses what is not a date', () => {
     expect(() => formatDate('2027-02-30')).toThrow(RangeError);
+  });
+
+  it("writes a month's period as month and year, and any other period as its key", () => {
+    expect(formatPeriod('2027-02')).toBe('February 2027');
+    expect(formatPeriod('2026-12')).toBe('December 2026');
+    expect(formatPeriod('FY2027-Q1')).toBe('FY2027-Q1');
   });
 });

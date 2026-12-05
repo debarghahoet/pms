@@ -74,6 +74,17 @@ export function formatDate(date: string, { dense = false, today }: DateFormatOpt
   return nearThisYear ? `${weekday} ${day} ${month}` : `${weekday} ${day} ${month} ${year}`;
 }
 
+const monthYear = new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', month: 'long', year: 'numeric' });
+
+/**
+ * A cycle's period (`PeriodKey`): a month reads "February 2027" (09 W-03's "Tech growth check-ins · February 2027").
+ * The other periods (FY2027-Q1, 2027-W06) have no format in 09 §9.4 yet, so they show as their key.
+ */
+export function formatPeriod(periodKey: string): string {
+  const month = /^(\d{4})-(\d{2})$/.exec(periodKey);
+  return month ? monthYear.format(Date.UTC(Number(month[1]), Number(month[2]) - 1, 1)) : periodKey;
+}
+
 /** An instant's time of day: "09:30 IST", 24-hour and always IST (09 §9.4). */
 export function formatTime(instant: string): string {
   const { hour, minute } = partsOf(clock, Date.parse(instant));

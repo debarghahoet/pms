@@ -50,18 +50,21 @@ export const startRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/check-ins/$assignmentId/edit',
   staticData: { title: CHECKIN },
-  loader: async ({ context, params }) => {
-    const assignmentId = idOrNotFound(params.assignmentId);
-    let record: RecordFull;
-    try {
-      record = await startCheckin(context.api, assignmentId);
-    } catch (error) {
-      const closed = closedBy(error);
-      if (closed) return { closed };
-      throw error;
-    }
-    showNext(context.queryClient, record);
-    throw redirect({ to: '/check-ins/$recordId', params: { recordId: record.id }, replace: true });
+  loader: {
+    handler: async ({ context, params }) => {
+      const assignmentId = idOrNotFound(params.assignmentId);
+      let record: RecordFull;
+      try {
+        record = await startCheckin(context.api, assignmentId);
+      } catch (error) {
+        const closed = closedBy(error);
+        if (closed) return { closed };
+        throw error;
+      }
+      showNext(context.queryClient, record);
+      throw redirect({ to: '/check-ins/$recordId', params: { recordId: record.id }, replace: true });
+    },
+    staleReloadMode: 'blocking', // a return waits for its answer, as a first visit does (see ../tasks/area.ts)
   },
   component: StartPage,
 });
@@ -76,19 +79,23 @@ export const recordRoute = createRoute({
   staticData: { title: CHECKIN },
   validateSearch: versionSearch,
   loaderDeps: ({ search }) => ({ v: search.v }),
-  loader: async ({ context, params, deps, cause }) => {
-    const recordId = idOrNotFound(params.recordId);
-    const record = await arriveAtRecord(context.queryClient, context.api, recordId, cause);
-    if (record.state === 'discarded') throw notFound();
-    if (record.state === 'draft') {
-      // a draft is its author's alone (AZ-55 a)
-      if (record.view !== 'full' || record.author.id !== context.session.person.id) throw notFound();
-      return { version: null };
-    }
-    const earlier = record.view === 'full' && deps.v !== undefined && deps.v !== record.currentSeq;
-    if (earlier && !record.versions.some((version) => version.seq === deps.v)) throw notFound();
-    const version = earlier && deps.v !== undefined ? await context.queryClient.ensureQueryData(versionQuery(context.api, recordId, deps.v)) : null;
-    return { version };
+  loader: {
+    handler: async ({ context, params, deps, cause }) => {
+      const recordId = idOrNotFound(params.recordId);
+      const record = await arriveAtRecord(context.queryClient, context.api, recordId, cause);
+      if (record.state === 'discarded') throw notFound();
+      if (record.state === 'draft') {
+        // a draft is its author's alone (AZ-55 a)
+        if (record.view !== 'full' || record.author.id !== context.session.person.id) throw notFound();
+        return { version: null };
+      }
+      const earlier = record.view === 'full' && deps.v !== undefined && deps.v !== record.currentSeq;
+      if (earlier && !record.versions.some((version) => version.seq === deps.v)) throw notFound();
+      const version =
+        earlier && deps.v !== undefined ? await context.queryClient.ensureQueryData(versionQuery(context.api, recordId, deps.v)) : null;
+      return { version };
+    },
+    staleReloadMode: 'blocking',
   },
   component: RecordPage,
 });
@@ -101,13 +108,16 @@ export const amendRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/check-ins/$recordId/amend',
   staticData: { title: AMEND.documentTitle },
-  loader: async ({ context, params, cause }) => {
-    const recordId = idOrNotFound(params.recordId);
-    // the record page's read, when the person comes from it
-    const record = await arriveAtRecord(context.queryClient, context.api, recordId, cause === 'enter' ? 'stay' : cause);
-    const me = context.session.person.id;
-    const author = record.view === 'full' && (record.author.id === me || record.onBehalfOf?.id === me);
-    if (!author || record.state !== 'submitted') throw notFound();
+  loader: {
+    handler: async ({ context, params, cause }) => {
+      const recordId = idOrNotFound(params.recordId);
+      // the record page's read, when the person comes from it
+      const record = await arriveAtRecord(context.queryClient, context.api, recordId, cause === 'enter' ? 'stay' : cause);
+      const me = context.session.person.id;
+      const author = record.view === 'full' && (record.author.id === me || record.onBehalfOf?.id === me);
+      if (!author || record.state !== 'submitted') throw notFound();
+    },
+    staleReloadMode: 'blocking',
   },
   component: AmendPage,
 });

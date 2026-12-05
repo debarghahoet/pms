@@ -1,6 +1,6 @@
-// Test support: a stand-in for AG-06's check-in routes (API-012, API-014 to API-020; 08 §5.4, §7.1, §7.3), with state,
-// so a test sees what the real API does to the next request. It follows AG-06's build (modules/record, on main since
-// 2d77342), which pms-web doesn't serve yet:
+// Test support: a stand-in for AG-06's check-in routes (API-012, API-014 to API-020; 08 §5.4, §7.1, §7.3) and My tasks
+// (API-007), with state, so a test sees what the real API does to the next request. It follows AG-06's build
+// (modules/record since 2d77342, modules/workflow's tasks since 1fc5a5e), which pms-web doesn't serve yet:
 // - API-012 starts a pending assignment once. Any other state answers 409 CONFLICT_STATE `not_startable` (started,
 //   waived and missed alike), except a repeat with the start's own Idempotency-Key, which answers the record; a
 //   pending assignment outside its window answers 409 WINDOW_CLOSED.
@@ -19,12 +19,14 @@ import {
   DraftBody,
   EntityTag,
   IF_MATCH_HEADER,
+  MyTasks,
   type PersonRef,
   RecordFull,
   RecordMetadata,
   type RecordView,
   RecordVersion,
   SubmitBody,
+  type Task,
 } from '@pms/contracts/api';
 import type { Form } from '@pms/contracts/config';
 import { z } from 'zod';
@@ -169,9 +171,14 @@ export interface CheckinWorkerOptions {
   windowOpensOn?: string;
   /** The clock the writes stamp, moving a minute per write. */
   startAt?: string;
+  /** Tasks in `viewer`'s My tasks besides this check-in's (API-007), as the API sends them. */
+  otherTasks?: Task[];
   /** Answers to add or override, by "METHOD /path". */
   answers?: Record<string, Answer>;
 }
+
+/** The February 2027 window the assignment is in: due on its last working day, then 5 days' grace (BR-30). */
+export const WINDOW = { periodKey: '2027-02', dueOn: '2027-02-26', closesOn: '2027-03-03' } as const;
 
 const withTag = (body: unknown, version: number, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json', ETag: EntityTag.encode(version), ...headers } });
@@ -208,6 +215,36 @@ export function checkinWorker(options: CheckinWorkerOptions = {}) {
     return RecordMetadata.parse({ ...z.object(RecordMetadata.shape).parse({ ...r, view: 'metadata' }) });
   };
   const exists = () => state.assignment !== 'pending' && state.assignment !== 'window_closed' && state.record.state !== 'discarded';
+
+  /**
+   * API-007 as AG-06's workflow/tasks.ts answers it: the check-in to hold goes to whoever holds the assignment, while
+   * it is pending, then to the draft's author while the draft is open; the shared version's acknowledgement goes to
+   * its subject until it is given (D88). Earliest due first.
+   */
+  const tasks = (): Task[] => {
+    const r = state.record;
+    const own: Task[] = [];
+    const open = state.assignment === 'pending' || (state.assignment === 'started' && r.state === 'draft');
+    if (open && viewer.id === r.author.id) {
+      const pending = state.assignment === 'pending';
+      own.push({
+        kind: 'hold_checkin',
+        state: pending ? 'pending' : 'in_progress',
+        assignmentId: IDS.assignment,
+        recordId: pending ? null : r.id,
+        programme: r.programme,
+        cycle: { id: IDS.cycle, periodKey: WINDOW.periodKey },
+        subject: r.subject,
+        onBehalfOf: r.onBehalfOf,
+        dueOn: WINDOW.dueOn,
+        closesOn: WINDOW.closesOn,
+      });
+    }
+    if (r.state === 'submitted' && r.ack.state === 'awaiting' && r.ack.dueOn && viewer.id === r.subject.id) {
+      own.push({ kind: 'acknowledge_checkin', recordId: r.id, programme: r.programme, recordOn: r.recordOn, dueOn: r.ack.dueOn });
+    }
+    return [...own, ...(options.otherTasks ?? [])].sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  };
 
   /** 08 §7.1: `If-Match` on API-015 and API-017; 400 without it, 409 with the version and state, no content, when stale. */
   const checkVersion = (init: RequestInit): Response | null => {
@@ -277,6 +314,7 @@ export function checkinWorker(options: CheckinWorkerOptions = {}) {
   }
 
   const routes: Record<string, Answer> = {
+    'GET /api/v1/me/tasks': () => json(MyTasks.parse({ tasks: tasks() })),
     [`POST /api/v1/assignments/${IDS.assignment}/start`]: ({ init }) => {
       const refused = keyless(init);
       if (refused) return refused;

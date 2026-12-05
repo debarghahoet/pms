@@ -14,19 +14,26 @@ export function NotFoundPage(): ReactNode {
   return <OutcomePage title={title}>{body}</OutcomePage>;
 }
 
-/** A "Try again" that waits, with its pending name, for whatever it runs. */
-function TryAgain({ run }: { run: () => Promise<unknown> }): ReactNode {
+export interface TryAgainProps {
+  run: () => Promise<unknown>;
+  /** Another name where the notice bar's "Try again", which asks only whether the PMS answers, may show too. */
+  label?: string;
+  pendingLabel?: string;
+}
+
+/** A "Try again" that waits, with its pending name, for whatever it runs: a route's loading, or a region's. */
+export function TryAgain({ run, label = 'Try again', pendingLabel = 'Trying again…' }: TryAgainProps): ReactNode {
   const [pending, setPending] = useState(false);
   return (
     <Button
       isPending={pending}
-      pendingLabel="Trying again…"
+      pendingLabel={pendingLabel}
       onPress={() => {
         setPending(true);
         void run().finally(() => setPending(false));
       }}
     >
-      Try again
+      {label}
     </Button>
   );
 }
