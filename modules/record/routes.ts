@@ -1,29 +1,28 @@
 // The check-in routes (API-010, API-012, API-014 to API-020; 08 §7.3) as a Hono sub-app at their catalogue paths,
-// for pms-web to mount at `/`: `app.route('/', checkinRoutes(deps))`, before its `/api/*` catch-all. The mount
-// supplies, per 08 §7.1: the request id, clock and budget; the session (401 without one); CSRF on non-GET; the rate
-// limit; and `Cache-Control: no-store`. Here: the params, body, `Idempotency-Key` and `If-Match` checks (§7.1),
-// the policy (through the service) and the answer with its `ETag`. Handlers touch no database (handlers-no-db).
+// for pms-web to mount: `app.route('/', checkinRoutes(deps))`. The mount supplies, per 08 §7.1: the request id, clock
+// and budget (its `requestContext`); each route's steps, through `deps.steps` (`named`, the rate limit, the session
+// with its 401, CSRF on non-GET, the body limit); `Cache-Control: no-store`; and the error answer, its app's mapper,
+// which a mounted sub-app without `onError` reaches. Here: the params, body, `Idempotency-Key` and `If-Match` checks
+// (§7.1), the policy (through the service) and the answer with its `ETag`. Handlers touch no database (handlers-no-db).
 import {
   AcknowledgeBody,
   ActionItemDoneBody,
   AmendBody,
+  type ApiId,
   DraftBody,
   ETAG_HEADER,
   EntityTag,
+  type HttpMethod,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_REPLAYED_HEADER,
   IdempotencyKey,
   IF_MATCH_HEADER,
   RECORD_ENDPOINTS,
-  REQUEST_ID_HEADER,
   SubmitBody,
 } from '@pms/contracts/api';
 import type { AuditAction } from '@pms/audit';
-import { AppError, toAppError, toErrorBody } from '@pms/platform/errors';
-import { uuid } from '@pms/platform/ids';
-import { log } from '@pms/platform/log';
-import { type Context, type Env, Hono } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { AppError } from '@pms/platform/errors';
+import { type Context, type Env, type ErrorHandler, Hono, type MiddlewareHandler } from 'hono';
 import {
   acknowledgeRecord,
   amendRecord,
@@ -37,11 +36,20 @@ import {
   submitRecord,
 } from './service.ts';
 
+/** One route this app serves, as the mount's steps see it. */
+export interface CheckinRoute {
+  readonly id: ApiId;
+  readonly method: HttpMethod;
+  readonly path: string;
+}
+
 export interface CheckinRoutesDeps<E extends Env> {
   /** The request's context from the mount's steps: its D1, budget, now, principal, audit origin and content keys. */
   readonly context: (c: Context<E>) => CheckinContext | Promise<CheckinContext>;
-  /** The app's error answer (§7.2); a plain envelope when absent. */
-  readonly onError?: (err: Error, c: Context<E>) => Response | Promise<Response>;
+  /** The mount's §7.1 steps for one route, run in order before its handler. */
+  readonly steps?: (route: CheckinRoute) => readonly MiddlewareHandler<E>[];
+  /** An error answer for this app on its own (tests). Mounted, leave it out so errors reach the app's mapper (§7.2). */
+  readonly onError?: ErrorHandler<E>;
   /** API-010's audit action until the allow-list has `action_item.status` (tests only). */
   readonly itemAuditAction?: AuditAction;
 }
@@ -96,20 +104,19 @@ function written(c: Context, replayed: boolean, version?: number): void {
   if (version !== undefined) c.header(ETAG_HEADER, EntityTag.encode(version));
 }
 
-function plainError(err: Error, c: Context): Response {
-  const e = toAppError(err);
-  if (e.code === 'INTERNAL') log.failure('checkin.request_failed', err, { reason: e.reason ?? null });
-  const requestId = c.res.headers.get(REQUEST_ID_HEADER) ?? c.req.header(REQUEST_ID_HEADER) ?? uuid();
-  return c.json(toErrorBody(e, requestId), e.status as ContentfulStatusCode);
-}
+type Served = 'API-010' | 'API-012' | 'API-014' | 'API-015' | 'API-016' | 'API-017' | 'API-018' | 'API-019' | 'API-020';
 
 export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E> {
   const app = new Hono<E>();
   const E = RECORD_ENDPOINTS;
   const ctx = (c: Context<E>) => deps.context(c);
   const params = <T>(c: Context<E>, schema: Parser<T>) => parse(schema, c.req.param(), 'params_invalid');
+  const serve = (id: Served, handler: (c: Context<E>) => Promise<Response>) => {
+    const { method, path } = E[id];
+    app.on(method, [path], ...(deps.steps?.({ id, method, path }) ?? []), handler);
+  };
 
-  app.patch(E['API-010'].path, async (c) => {
+  serve('API-010', async (c) => {
     const { id } = params(c, E['API-010'].params);
     const key = idempotencyKey(c);
     await body(c, ActionItemDoneBody);
@@ -118,7 +125,7 @@ export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E
     return c.json(out.value);
   });
 
-  app.post(E['API-012'].path, async (c) => {
+  serve('API-012', async (c) => {
     const { id } = params(c, E['API-012'].params);
     const key = idempotencyKey(c);
     await body(c, E['API-012'].body);
@@ -127,14 +134,14 @@ export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E
     return c.json(out.value);
   });
 
-  app.get(E['API-014'].path, async (c) => {
+  serve('API-014', async (c) => {
     const { id } = params(c, E['API-014'].params);
     const view = await readRecord(await ctx(c), id);
     written(c, false, view.version);
     return c.json(view);
   });
 
-  app.put(E['API-015'].path, async (c) => {
+  serve('API-015', async (c) => {
     const { id } = params(c, E['API-015'].params);
     const version = ifMatch(c);
     const draft = await body(c, DraftBody);
@@ -143,14 +150,14 @@ export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E
     return c.json(saved);
   });
 
-  app.delete(E['API-016'].path, async (c) => {
+  serve('API-016', async (c) => {
     const { id } = params(c, E['API-016'].params);
     const out = await discardDraft(await ctx(c), id, idempotencyKey(c));
     written(c, out.replayed);
     return c.body(null, 204);
   });
 
-  app.post(E['API-017'].path, async (c) => {
+  serve('API-017', async (c) => {
     const { id } = params(c, E['API-017'].params);
     const key = idempotencyKey(c);
     const version = ifMatch(c);
@@ -160,7 +167,7 @@ export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E
     return c.json(out.value);
   });
 
-  app.post(E['API-018'].path, async (c) => {
+  serve('API-018', async (c) => {
     const { id } = params(c, E['API-018'].params);
     const key = idempotencyKey(c);
     const raw = await body(c, { safeParse: (v: unknown) => ({ success: true as const, data: v }) });
@@ -174,7 +181,7 @@ export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E
     return c.json(out.value);
   });
 
-  app.post(E['API-019'].path, async (c) => {
+  serve('API-019', async (c) => {
     const { id } = params(c, E['API-019'].params);
     const key = idempotencyKey(c);
     const ack = await body(c, AcknowledgeBody);
@@ -183,11 +190,11 @@ export function checkinRoutes<E extends Env>(deps: CheckinRoutesDeps<E>): Hono<E
     return c.json(out.value);
   });
 
-  app.get(E['API-020'].path, async (c) => {
+  serve('API-020', async (c) => {
     const { id, seq } = params(c, E['API-020'].params);
     return c.json(await readVersion(await ctx(c), id, seq));
   });
 
-  app.onError(deps.onError ?? plainError);
+  if (deps.onError !== undefined) app.onError(deps.onError);
   return app;
 }
