@@ -1,0 +1,86 @@
+// Dates and times as every screen shows them: in IST, whatever the device's zone (09 §9.4, NFR-23; 08 §7.1).
+// 08 §2.6 puts these formatters in @pms/contracts/format.ts, shared with the email templates; it has none yet, so
+// the SPA keeps them here until AG-03 adopts them there (TODO(AG-03): `formatIstDate` and friends).
+// Business dates are `YYYY-MM-DD` in IST; instants are ISO 8601 UTC. `Date` objects are never made (LL-05): Intl
+// formats epoch milliseconds, and `Date.parse` and `Date.UTC` read them.
+
+const IST = 'Asia/Kolkata';
+const LOCALE = 'en-IN';
+const DAY_MS = 86_400_000;
+
+/** A business date's parts, or null for anything that isn't a real `YYYY-MM-DD` date. */
+function dateParts(date: string): { year: number; month: number; day: number; ms: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const ms = Date.UTC(year, month - 1, day);
+  // 2027-02-30 rolls over to 2 Mar: not a date
+  return calendarDate.format(ms) === date ? { year, month, day, ms } : null;
+}
+
+function partsOf(format: Intl.DateTimeFormat, ms: number): Record<string, string> {
+  return Object.fromEntries(format.formatToParts(ms).map((part) => [part.type, part.value]));
+}
+
+// en-CA writes the calendar date as yyyy-mm-dd; UTC, because a business date is a calendar date, not an instant
+const calendarDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' });
+const istCalendarDate = new Intl.DateTimeFormat('en-CA', { timeZone: IST, year: 'numeric', month: '2-digit', day: '2-digit' });
+// 09 §9.4: en-IN alone gives "Sat, 12 Dec, 2026", so the parts are joined here
+const longDate = new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const clock = new Intl.DateTimeFormat(LOCALE, { timeZone: IST, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** True for a real business date, `YYYY-MM-DD`. */
+export function isBusinessDate(date: string): boolean {
+  return dateParts(date) !== null;
+}
+
+/** The IST business date an instant falls on (an ISO string, or epoch milliseconds). */
+export function istDateOf(instant: string | number): string {
+  const ms = typeof instant === 'number' ? instant : Date.parse(instant);
+  const { year, month, day } = partsOf(istCalendarDate, ms);
+  return `${year}-${month}-${day}`;
+}
+
+/** Today in IST, `YYYY-MM-DD`: the date the person is living in, wherever their device thinks it is. */
+export function istToday(now: number = Date.now()): string {
+  return istDateOf(now);
+}
+
+/** Whole days from `from` to `to`, both business dates: negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  const a = dateParts(from);
+  const b = dateParts(to);
+  if (!a || !b) throw new RangeError(`daysBetween: not a date (${from}, ${to})`);
+  return Math.round((b.ms - a.ms) / DAY_MS);
+}
+
+export interface DateFormatOptions {
+  /**
+   * Dense lists drop the year when it's the current one (09 §9.4), "Fri 26 Feb". Records and anything over 6 months
+   * away keep it, so leave this off for them.
+   */
+  dense?: boolean;
+  /** Today's business date, for `dense`; IST today when left out. */
+  today?: string;
+}
+
+/** A business date: "Sat 12 Dec 2026", or "Fri 26 Feb" in a dense list (09 §9.4). */
+export function formatDate(date: string, { dense = false, today }: DateFormatOptions = {}): string {
+  const parts = dateParts(date);
+  if (!parts) throw new RangeError(`formatDate: not a date (${date})`);
+  const { weekday, day, month, year } = partsOf(longDate, parts.ms);
+  const now = today ?? istToday();
+  const nearThisYear = dense && year === now.slice(0, 4) && Math.abs(daysBetween(now, date)) <= 183;
+  return nearThisYear ? `${weekday} ${day} ${month}` : `${weekday} ${day} ${month} ${year}`;
+}
+
+/** An instant's time of day: "09:30 IST", 24-hour and always IST (09 §9.4). */
+export function formatTime(instant: string): string {
+  const { hour, minute } = partsOf(clock, Date.parse(instant));
+  return `${hour}:${minute} IST`;
+}
+
+/** An instant as a date and a time: "Tue 2 Mar 2027 16:40 IST" (09 §9.1). */
+export function formatDateTime(instant: string): string {
+  return `${formatDate(istDateOf(instant))} ${formatTime(instant)}`;
+}
