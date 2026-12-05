@@ -3,6 +3,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRoute, createRouter, redirect, type RouterHistory } from '@tanstack/react-router';
 import type { ApiClient, SystemStore } from './apiClient.ts';
+import { checkinsArea } from './areas/checkins/area.ts';
 import { meArea } from './areas/me/area.ts';
 import { signInArea } from './areas/sign-in/area.ts';
 import { tasksArea } from './areas/tasks/area.ts';
@@ -12,6 +13,12 @@ import { notFoundRoute, publicLayout, rootRoute, signedInLayout } from './routin
 
 /** Every signed-in area, for RoleNav's prefetch (11 §11.4 rule 7). A lane adds its own here, and its routes below. */
 export const AREAS = [tasksArea, meArea] as const;
+
+/**
+ * Areas no navigation item leads to, reached from tasks, records and email links instead (09 §3.2): their chunks are
+ * prefetched for everyone signed in. Their routes take ids, so they aren't in AREAS, whose pages router.test opens.
+ */
+export const LINKED_AREAS = [checkinsArea] as const;
 
 /** `/` is My tasks, the home for every role (09 §3.2). It replaces, so Back never lands on the redirect. */
 const homeRoute = createRoute({
@@ -29,7 +36,7 @@ const homeRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   publicLayout.addChildren([...signInArea.routes]),
-  signedInLayout.addChildren([...tasksArea.routes, ...meArea.routes, notFoundRoute]),
+  signedInLayout.addChildren([...tasksArea.routes, ...meArea.routes, ...checkinsArea.routes, notFoundRoute]),
 ]);
 
 /** 11 §11.4's timing and loading rules, set once for every route. */

@@ -53,11 +53,12 @@ export function fakeWorker(answers: Record<string, Answer> = {}) {
 
 export type FakeWorker = ReturnType<typeof fakeWorker>;
 
-/** A Worker with a session, and the health check up. */
+/** A Worker with a session, the health check up, and nothing to do: My tasks (API-007), where sign-in lands, is empty. */
 export function signedIn(session: Partial<Session> = {}, answers: Record<string, Answer> = {}) {
   return fakeWorker({
     'GET /api/v1/session': () => json({ ...SESSION, ...session }),
     'GET /healthz': () => json(HEALTHY),
+    'GET /api/v1/me/tasks': () => json({ tasks: [] }),
     ...answers,
   });
 }

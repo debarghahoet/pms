@@ -1,0 +1,75 @@
+// 09 §9.4's formats, in IST whatever the machine's zone: the tests below run in any TZ.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  daysBetween,
+  formatDate,
+  formatDateTime,
+  formatPeriod,
+  formatTime,
+  isBusinessDate,
+  istDateOf,
+  istToday,
+} from './format.ts';
+
+afterEach(() => vi.useRealTimers());
+
+describe('IST business dates (08 §7.1)', () => {
+  it("is IST's date, not UTC's: 00:30 IST is already the next day", () => {
+    expect(istToday(Date.parse('2027-02-23T19:00:00.000Z'))).toBe('2027-02-24'); // 00:30 IST
+    expect(istToday(Date.parse('2027-02-23T18:29:59.999Z'))).toBe('2027-02-23'); // 23:59 IST
+    expect(istDateOf('2026-12-31T18:30:00.000Z')).toBe('2027-01-01');
+  });
+
+  it('reads the clock when no time is given', () => {
+    vi.useFakeTimers({ now: Date.parse('2027-02-23T19:00:00.000Z'), toFake: ['Date'] });
+    expect(istToday()).toBe('2027-02-24');
+  });
+
+  it('knows a real date from a look-alike', () => {
+    expect(isBusinessDate('2027-02-28')).toBe(true);
+    expect(isBusinessDate('2028-02-29')).toBe(true);
+    for (const date of ['2027-02-29', '2027-13-01', '2027-2-1', '', '24/02/2027']) expect(isBusinessDate(date), date).toBe(false);
+  });
+
+  it('counts whole days between dates, across months and years', () => {
+    expect(daysBetween('2027-02-24', '2027-03-03')).toBe(7);
+    expect(daysBetween('2027-03-03', '2027-02-24')).toBe(-7);
+    expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+    expect(() => daysBetween('2027-02-30', '2027-03-01')).toThrow(RangeError);
+  });
+});
+
+describe("09 §9.4's formats", () => {
+  it('writes a date as weekday, day, month and year', () => {
+    expect(formatDate('2026-12-12')).toBe('Sat 12 Dec 2026');
+    expect(formatDate('2027-02-24')).toBe('Wed 24 Feb 2027');
+  });
+
+  it('drops the year in dense lists for dates in the current year, and keeps it beyond 6 months', () => {
+    const today = '2027-02-24';
+    expect(formatDate('2027-02-26', { dense: true, today })).toBe('Fri 26 Feb');
+    expect(formatDate('2026-12-12', { dense: true, today })).toBe('Sat 12 Dec 2026');
+    expect(formatDate('2027-12-31', { dense: true, today })).toBe('Fri 31 Dec 2027');
+  });
+
+  it('writes times 24-hour in IST, with the zone', () => {
+    expect(formatTime('2027-02-24T05:12:00.000Z')).toBe('10:42 IST');
+    expect(formatTime('2027-02-23T19:00:00.000Z')).toBe('00:30 IST');
+    expect(formatTime('2027-03-02T11:10:00.000Z')).toBe('16:40 IST');
+  });
+
+  it('writes an instant as its IST date and time', () => {
+    expect(formatDateTime('2027-03-02T11:10:00.000Z')).toBe('Tue 2 Mar 2027 16:40 IST');
+    expect(formatDateTime('2027-02-23T19:00:00.000Z')).toBe('Wed 24 Feb 2027 00:30 IST');
+  });
+
+  it('refuses what is not a date', () => {
+    expect(() => formatDate('2027-02-30')).toThrow(RangeError);
+  });
+
+  it("writes a month's period as month and year, and any other period as its key", () => {
+    expect(formatPeriod('2027-02')).toBe('February 2027');
+    expect(formatPeriod('2026-12')).toBe('December 2026');
+    expect(formatPeriod('FY2027-Q1')).toBe('FY2027-Q1');
+  });
+});

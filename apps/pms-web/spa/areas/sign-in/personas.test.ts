@@ -6,8 +6,9 @@ import type { PersonaList } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announced, heading, mountAnnouncer, mountApp, openApp, unmountAnnouncer } from '../../testing/app.ts';
-import { apiError, json, noContent, signedIn, signedOut, type Answer } from '../../testing/fakeWorker.ts';
-import { OUTCOME_PAGES, SIGNING_IN, SIGN_IN_PAGE, STEP_UP_TITLE } from './copy.ts';
+import { PERSON_MENU } from '../../routing/personMenu.tsx';
+import { SESSION, apiError, json, noContent, signedIn, signedOut, type Answer } from '../../testing/fakeWorker.ts';
+import { OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGNING_IN, SIGN_IN_PAGE, STEP_UP_TITLE } from './copy.ts';
 import { PERSONA_COPY, PERSONA_MESSAGES } from './personas.tsx';
 import { browser } from './signIn.tsx';
 
@@ -75,6 +76,33 @@ describe('a staging build (08 §A4.1a, guard 5)', () => {
     await openApp('/tasks', signedIn());
     expect(screen.getByText(BANNER).closest('[data-staging-only]')).not.toBeNull();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it("switches persona: Sign out in the person menu, then /signed-out's action leads to the picker, not the held button", async () => {
+    const worker = signedIn({}, { 'POST /auth/logout': () => noContent(), 'GET /auth/personas': () => json(PERSONAS) });
+    const { router } = await openApp('/tasks', worker);
+    act(() => fireEvent.click(screen.getByRole('button', { name: SESSION.person.displayName })));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: PERSON_MENU.signOut })));
+    expect(await heading(SIGNED_OUT_PAGE.title)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: SIGNED_OUT_PAGE.action })).toBeNull();
+    expect(screen.getByRole('link', { name: SIGNED_OUT_PAGE.action }).getAttribute('href')).toBe('/sign-in');
+    await act(() => router.navigate({ href: '/sign-in' }));
+    expect(await heading(SIGN_IN_PAGE.title)).toBeTruthy();
+    expect(trigger().textContent).toBe(PERSONA_COPY.choose);
+  });
+
+  it("after a session ends mid-visit, /session-ended's action leads to the picker, with the page to come back to", async () => {
+    const worker = signedIn({}, { 'GET /auth/personas': () => json(PERSONAS) });
+    const { router } = await openApp('/tasks', worker);
+    act(() => worker.system.report({ answered: true, ok: false, write: false, failure: 'session-ended' }));
+    expect(await heading(SESSION_ENDED_PAGE.title)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: SESSION_ENDED_PAGE.action })).toBeNull();
+    const action = screen.getByRole('link', { name: SESSION_ENDED_PAGE.action }).getAttribute('href') ?? '';
+    expect(action).toBe('/sign-in?return=%2Ftasks');
+    await act(() => router.navigate({ href: action }));
+    expect(await heading(SIGN_IN_PAGE.title)).toBeTruthy();
+    expect(router.state.location.search).toEqual({ return: '/tasks' });
+    expect(trigger().textContent).toBe(PERSONA_COPY.choose);
   });
 });
 

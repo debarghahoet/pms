@@ -1,0 +1,108 @@
+/* My tasks (09 SCR-02, W-01, W-02): the page header, then the task list, one bottom-anchored region (12 LS-2). Nothing
+   sits below the region, so its skeleton, its groups and its messages never move anything. The skeleton
+   (./skeleton.tsx) uses these boxes too (11 §11.6 rule 1). The parts marked TODO(AG-09) in ./pages.tsx are stand-ins
+   for 12's TaskList, DueBadge and StatusChip, styled to their entries' tokens. */
+@layer components {
+  /* header to content: 24, as on the check-in pages */
+  .page {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* the region: a message, then the groups, 32 apart (11 rule S4: page section to page section, W-01) */
+  .list {
+    display: grid;
+    gap: var(--space-8);
+    min-inline-size: 0;
+  }
+
+  /* a group: its h2, then its list (12 CMP-33) */
+  .group {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .groupTitle {
+    margin: 0;
+    font-family: var(--text-section-title-family);
+    font-size: var(--text-section-title);
+    font-weight: var(--text-section-title-weight);
+    line-height: var(--text-section-title-lh);
+    letter-spacing: var(--text-section-title-tracking);
+  }
+
+  /* 12 between tasks (12 CMP-47) */
+  .items {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .task {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* the task's line: the standalone link's target, 24 (44 on touch), so a skeleton bar sits in the same box */
+  .title {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-target-min);
+    min-inline-size: 0;
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    .title {
+      min-block-size: var(--size-control-touch);
+    }
+  }
+
+  /* the line under it: status, programme, month, "for [manager]", then the due badge; it wraps, never cut */
+  .meta {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* a shape beside its word, 6 apart (11 rule S4, 16 px icon); CMP-34's chip and CMP-35's △ */
+  .status,
+  .due {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    vertical-align: top;
+  }
+
+  .due {
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  /* overdue: warning text with △, never a red page (09 §3.7; 12 CMP-35) */
+  .overdue {
+    color: var(--color-warning-text);
+  }
+
+  .empty {
+    margin: 0;
+    font-family: var(--text-body-family);
+    font-size: var(--text-body);
+    font-weight: var(--text-body-weight);
+    line-height: var(--text-body-lh);
+    letter-spacing: var(--text-body-tracking);
+  }
+}
