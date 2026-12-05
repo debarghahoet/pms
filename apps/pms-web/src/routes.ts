@@ -2,6 +2,7 @@
 // the builds whose configuration allows it, and each route carries its own steps (§7.1), so a path no route
 // claims answers like any unknown path. Handlers call modules and never touch D1 (LL-10, depcruise handlers-no-db).
 import type { Hono } from 'hono';
+import { healthReader } from './health';
 import { type AppDeps, type AppEnv, type Bindings, named, present, type RouteDef } from './http';
 import { stepUpRoute } from './routes/auth';
 import { googleRoutes } from './routes/google';
@@ -23,12 +24,11 @@ export function routeKey(env: RouteEnv): string {
   return personaEnabled(env) ? 'persona' : 'core';
 }
 
-const healthz: RouteDef = {
-  id: 'API-006',
-  method: 'GET',
-  path: '/healthz',
-  steps: [async (c) => c.json({ status: 'ok' })],
-};
+/** API-006 (§7.3): public, no session and no limiter, as JOB-24 calls it; its reader keeps an answer 30 seconds. */
+function healthz(): RouteDef {
+  const health = healthReader();
+  return { id: 'API-006', method: 'GET', path: '/healthz', steps: [async (c) => c.json(await health(c.env.DB, c.var.now, c.var.budget))] };
+}
 
 /** The routes this build serves, in registration order. */
 export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
@@ -37,7 +37,7 @@ export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
   const google = deps.identity === undefined ? [] : googleRoutes(deps.identity);
   const googleServed = ['API-001', 'API-002'].every((id) => google.some((r) => r.id === id));
   return [
-    healthz,
+    healthz(),
     ...google,
     logout,
     stepUpRoute(deps.personas, personaOn, deps.identity),

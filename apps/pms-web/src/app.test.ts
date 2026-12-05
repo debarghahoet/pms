@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiErrorBody } from '@pms/contracts/api';
+import { ApiErrorBody, Health } from '@pms/contracts/api';
 import { app, createApp } from './app';
 import type { Bindings } from './http';
 
@@ -13,6 +13,8 @@ describe('pms-web shell', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
     expect(res.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+    // API-006's fields; without a database the Worker says so and still answers 200 (§7.3).
+    expect(Health.parse(await res.json())).toEqual({ ok: false, db: false, quotaPct: 0, lastTickAt: null });
   });
 
   it.each(['/api/unknown', '/api/v1/nothing', '/auth/zzz', '/elsewhere'])('answers %s with the error envelope', async (path) => {
