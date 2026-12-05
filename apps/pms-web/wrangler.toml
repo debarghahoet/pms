@@ -28,6 +28,11 @@ name = "RL_SENSITIVE"                      # exports, import commits, step-up, s
 namespace_id = "1002"
 simple = { limit = 10, period = 60 }
 
+[[ratelimits]]
+name = "RL_SIGNIN"                         # 08 §A4.1 (T-046): 60 sign-in requests a minute per client address
+namespace_id = "1003"
+simple = { limit = 60, period = 60 }
+
 [observability]
 enabled = true
 head_sampling_rate = 1
@@ -61,6 +66,11 @@ simple = { limit = 120, period = 60 }
 name = "RL_SENSITIVE"
 namespace_id = "1002"
 simple = { limit = 10, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "RL_SIGNIN"
+namespace_id = "1003"
+simple = { limit = 60, period = 60 }
 
 [env.staging.vars]
 APP_ORIGIN = "https://pms-web-staging.<staging-account-subdomain>.workers.dev"

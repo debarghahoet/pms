@@ -26,7 +26,7 @@ test('smoke: the app, its health check, the API fallback and deep links', { tag:
     const res = await request.get('/api/x');
     expect(res.status()).toBe(404);
     expect(res.headers()['content-type']).toMatch(/^application\/json/);
-    expect(await res.json()).toEqual({ error: { code: 'NOT_FOUND' } });
+    expect(await res.json()).toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String), requestId: res.headers()['x-request-id'] } });
   });
 
   await test.step('a deep link falls back to the SPA', async () => {
