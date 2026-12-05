@@ -15,11 +15,12 @@
     "tokens": "node --disable-warning=ExperimentalWarning design/build_tokens.ts design/DESIGN.md packages/ui/src",
     "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.spa.json",
     "lint": "eslint .",
+    "lint:css": "stylelint \"apps/**/*.css\" \"packages/**/*.css\"",
     "depcruise": "depcruise apps packages modules --config .dependency-cruiser.cjs",
     "deps:count": "node tools/count-deps.mjs",
     "test": "vitest run",
     "build": "vite build --config apps/pms-web/vite.config.ts",
-    "check": "npm run typecheck && npm run lint && npm run depcruise && npm run deps:count && npm test && npm run build",
+    "check": "npm run typecheck && npm run lint && npm run lint:css && npm run depcruise && npm run deps:count && npm test && npm run build",
     "dev:api": "wrangler dev --config apps/pms-web/wrangler.toml",
     "dev:web": "vite --config apps/pms-web/vite.config.ts",
     "dev:jobs": "wrangler dev --config apps/pms-jobs/wrangler.toml --test-scheduled"
