@@ -93,11 +93,14 @@
 
   /*
    * The local properties the shell reads (11 §11.7), declared here with their resting values. The measured sizes are
-   * written inline on the root element, which wins over this rule: the header's by the shell, the bar's by NoticeBar.
+   * written inline on the root element, which wins over this rule: the header's by the shell, the bar's by NoticeBar,
+   * and a form's sticky action bar's by ActionBar.
    */
   :global(html) {
     --header-size: 0px;
     --dock-size: 0px;
-    scroll-padding-block: var(--header-size, 0px) var(--dock-size, 0px);   /* 2.4.11: never under the header or the bar */
+    --dock-offset: 0px;
+    /* 2.4.11: never under the header, the notice bar or a form's action bar (11 §15.5) */
+    scroll-padding-block: var(--header-size, 0px) calc(var(--dock-size, 0px) + var(--dock-offset, 0px));
   }
 }

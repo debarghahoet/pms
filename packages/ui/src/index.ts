@@ -1,9 +1,12 @@
 // UI components on React Aria Components (D80), styled only by tokens.css (D96). Filled from WI-LL-21.
 // Each component has a SPEC.md beside it (11 §14.2).
+export { ActionBar, DOCK_OFFSET_PROPERTY } from './ActionBar/ActionBar.tsx';
+export type { ActionBarProps } from './ActionBar/ActionBar.tsx';
 export { BANNER_LIMIT, BANNER_ORDER, Banner, BannerStack, NOTICE_ORDER, Notice, NoticeBar } from './Banner/Banner.tsx';
 export type { BannerKind, BannerProps, DataAttributes, NoticeKind, NoticeProps } from './Banner/Banner.tsx';
 export { Button } from './Button/Button.tsx';
 export type { ButtonProps } from './Button/Button.tsx';
+export { cx } from './cx.ts';
 export { DataStamp } from './DataStamp/DataStamp.tsx';
 export type { DataStampProps, StampPart } from './DataStamp/DataStamp.tsx';
 export { DateInput } from './DateInput/DateInput.tsx';
@@ -12,15 +15,23 @@ export { Dialog, DialogTrigger } from './Dialog/Dialog.tsx';
 export type { DialogProps } from './Dialog/Dialog.tsx';
 export { DiffList } from './DiffList/DiffList.tsx';
 export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
+export { ErrorSummary } from './ErrorSummary/ErrorSummary.tsx';
+export type { ErrorSummaryProps, FormError } from './ErrorSummary/ErrorSummary.tsx';
 export type { FieldProps } from './Field/Field.tsx';
+export { FormShell, SAVE_EVERY_MS, SAVE_STATUS, formText } from './FormShell/FormShell.tsx';
+export type { FormShellHandle, FormShellProps } from './FormShell/FormShell.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';
+export { InlineMessage } from './InlineMessage/InlineMessage.tsx';
+export type { InlineMessageProps, InlineMessageVariant } from './InlineMessage/InlineMessage.tsx';
 export { Link, NEW_TAB_SUFFIX } from './Link/Link.tsx';
 export type { LinkProps } from './Link/Link.tsx';
 export { LiveAnnouncer, announce, mountAnnouncer } from './LiveAnnouncer/LiveAnnouncer.tsx';
 export type { Politeness } from './LiveAnnouncer/LiveAnnouncer.tsx';
 export { PageHeader } from './PageHeader/PageHeader.tsx';
 export type { PageHeaderProps } from './PageHeader/PageHeader.tsx';
+export { PlainText, parsePlainText } from './PlainText/PlainText.tsx';
+export type { PlainTextProps, TextBlock } from './PlainText/PlainText.tsx';
 export { Popover } from './Popover/Popover.tsx';
 export type { PopoverProps } from './Popover/Popover.tsx';
 export { Radio, RadioGroup } from './RadioGroup/RadioGroup.tsx';

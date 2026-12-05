@@ -174,8 +174,8 @@ describe('AppShell (CMP-64)', () => {
       expect(rule(await css(), '.main')).toMatch(/padding-block-end:\s*var\(--dock-size, 0px\);/);
     });
 
-    it('keeps a focused element clear of the sticky header and the bar (2.4.11)', async () => {
-      expect(rule(await css(), ':global(html)')).toMatch(/scroll-padding-block:\s*var\(--header-size, 0px\) var\(--dock-size, 0px\);/);
+    it('keeps a focused element clear of the sticky header, the notice bar and a form\'s action bar (2.4.11)', async () => {
+      expect(rule(await css(), ':global(html)')).toMatch(/scroll-padding-block:\s*var\(--header-size, 0px\) calc\(var\(--dock-size, 0px\) \+ var\(--dock-offset, 0px\)\);/);
     });
 
     it('makes the header sticky with a 56 px floor: 10 + 36 + 9 + the 1 px hairline', async () => {

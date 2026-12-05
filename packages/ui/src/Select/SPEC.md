@@ -9,6 +9,7 @@
 - Parts: the field's root (`data-component="select"`) · Field's label and guidance · the trigger button (`data-size`: the value or placeholder, then a chevron) · Field's error · Popover (CMP-15) · the listbox · options (`SelectItem`: words, then a tick) · optional titled groups (`SelectSection`: a header, then its options).
 - Built on: React Aria `Select`, `SelectValue`, `Button`, `ListBox`, `ListBoxItem`, `ListBoxSection`, `Header`, `Collection`; Field (CMP-20), Popover (CMP-15), Icon (`chevron`, `check`). React Aria also renders a hidden native `<select>` for forms and autofill.
 - DOM order = reading order: label, guidance, trigger, error; the list is portalled, and React Aria keeps it tied to the trigger.
+- `ref` is the trigger's, as TextField's is its input: code focuses the field through it. `id` names the trigger too, so ErrorSummary's links reach it.
 
 ## 3. Tokens
 | Part | Property | Token |
@@ -77,7 +78,7 @@ Height equation (D92): 20 + 2 × 7 + 2 × 1 = 36 for the trigger and each option
 - Option labels use 09 §9.2's vocabulary. The placeholder says what to choose ("Choose a persona"), or "Loading…" while the options load; it never replaces the label.
 
 ## 11. Tests
-- `Select.test.ts`: a button named by value and label, md by default; the list opens in the Popover, grouped by titled sections, with every tick in place; choosing reports the id, shows the value, closes and returns focus; the chosen option is selected when it opens again; the keyboard opens it and Escape closes it, back on the trigger; with no options it can't open and keeps its placeholder; the caller's error is read after the guidance and marks the field invalid; sm; a type error for `isDisabled`.
+- `Select.test.ts`: a button named by value and label, md by default; the list opens in the Popover, grouped by titled sections, with every tick in place; choosing reports the id, shows the value, closes and returns focus; the chosen option is selected when it opens again; the keyboard opens it and Escape closes it, back on the trigger; with no options it can't open and keeps its placeholder; the caller's error is read after the guidance and marks the field invalid; `ref` and `id` are the trigger's, and focusing through the ref works; sm; a type error for `isDisabled`.
 - `design/stylelint.test.ts`: `--trigger-width` is a known local property (set inline by React Aria).
 - Journeys, probe, axe and screenshots: open, with SCR-01.
 

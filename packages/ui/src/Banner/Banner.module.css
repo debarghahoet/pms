@@ -52,7 +52,7 @@
   .dock {
     position: fixed;
     inset-inline: 0;
-    inset-block-end: 0;
+    inset-block-end: var(--dock-offset, 0px);                 /* directly above a form's action bar, at every width (rule 7, §11.17) */
     z-index: var(--z-banner);
   }
   .notice {

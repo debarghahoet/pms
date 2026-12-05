@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { type ReactElement, createElement as h } from 'react';
+import { type ReactElement, createElement as h, createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Select, SelectItem, SelectSection } from './Select.tsx';
 
@@ -102,6 +102,16 @@ describe('Select (CMP-07) in its Field (CMP-20)', () => {
     const field = trigger.closest('[data-component="select"]')!;
     expect(field.hasAttribute('data-invalid')).toBe(true);
     expect(trigger.nextElementSibling?.querySelector('[data-icon="error"]')).not.toBeNull();
+  });
+
+  it('hands its ref to the trigger, so code can focus the field, and its id names the trigger', () => {
+    const ref = createRef<HTMLButtonElement>();
+    render(personas({ ref, id: 'persona' }));
+    const trigger = screen.getByRole('button');
+    expect(ref.current).toBe(trigger);
+    expect(trigger.id).toBe('persona'); // ErrorSummary's links go by this id
+    act(() => ref.current?.focus());
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('offers sm for table rows, and has no disabled state yet (paused mode decides it)', () => {
