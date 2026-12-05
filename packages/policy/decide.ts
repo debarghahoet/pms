@@ -1,13 +1,14 @@
 // `decide` for check-ins (08 §6.1, §6.2; 06 §5.4), WI-LL-09's rows for WI-LL-15. It answers who may act and through
 // which view: H2, Self-exclusion (H3), the on-notice delegate (H11), the employment-period bound (AZ-34), each
-// basis's cell narrowed by the programme (AZ-36), the draft rule (AZ-55 a), the delegation's covers_from and the
-// author rules. When (the window, the record's state, the acknowledgement, the version) stays with each batch's
-// guard (08 §5.4), so the two can't disagree about who, and the guard has the last word on when.
-import type { Audience } from '@pms/contracts/config';
+// basis's cell with its conditions (the programme's list, AZ-36; the rating window, AZ-55 e; the delegation's
+// covers_from), the draft rule (AZ-55 a) and the author rules. When (the window, the record's state, the
+// acknowledgement, the version) stays with each batch's guard (08 §5.4), so the two can't disagree about who, and the
+// guard has the last word on when.
 import type { RECORD_ENDPOINTS } from '@pms/contracts/api';
+import type { Audience } from '@pms/contracts/config';
 import { AppError } from '@pms/platform/errors';
 import { type IsoDate, type IsoInstant, istDate } from '@pms/platform/time';
-import { type Cell, contentCeiling, MATRIX, type Permit, type Row } from './matrix.ts';
+import { type Cell, MATRIX, type Permit, type Row } from './matrix.ts';
 import { type Basis, type CheckinFacts, type Decision, LEVELS, type Level, type Obligation, type Principal, type Rel } from './types.ts';
 
 /** 08 §7.3's Policy column for API-010, API-012 and API-014 to API-020. */
@@ -73,14 +74,6 @@ const ORDER: readonly Basis[] = [
   'system_admin',
 ];
 const RELS: readonly Rel[] = ['primary_manager', 'delegate', 'assigned_reviewer', 'department_head', 'skip_level'];
-/** CFG-120's minimum: an absent list is read as narrowly as validation allows. */
-const CORE: readonly Audience[] = ['self', 'primary_manager'];
-
-/** Who may read a check-in's content under the programme's list, within 06 §7.1's ceiling (AZ-36, 08 §6.7). */
-export function contentAudience(checkinContent: readonly Audience[] | undefined): Audience[] {
-  const listed = checkinContent ?? CORE;
-  return contentCeiling('checkin').filter((a) => listed.includes(a));
-}
 
 const deny = (code: 'FORBIDDEN' | 'MAINTENANCE' | 'READ_ONLY_MODE', reason: string): Decision => ({ effect: 'deny', code, reason });
 const notFound = (reason: string): Decision => ({ effect: 'not_found', code: 'NOT_FOUND', reason });
@@ -106,11 +99,11 @@ function basesOf(p: Principal, f: CheckinFacts, dated: IsoDate): Basis[] {
 }
 
 /** One basis's level on this resource: its cell, narrowed (AZ-32: conditions only ever lower it). */
-function levelOf(cell: Cell, p: Principal, f: CheckinFacts, audience: readonly Audience[], dated: IsoDate): Level {
+function levelOf(cell: Cell, p: Principal, f: CheckinFacts, listed: readonly Audience[], dated: IsoDate): Level {
   let level = cell.level;
   if (!atLeast(level, 'R')) return level;
   const narrowed =
-    (cell.audience !== undefined && !audience.includes(cell.audience)) ||
+    (cell.ifProgramme !== undefined && !listed.includes(cell.ifProgramme)) ||
     (cell.whileRatingWindow === true && f.reviewerWindowOpen !== true) ||
     (cell.fromCoversFrom === true && (f.delegationCoversFrom === null || dated < f.delegationCoversFrom));
   if (narrowed) level = 'M';
@@ -130,12 +123,13 @@ export function decide(p: Principal, action: CheckinAction, f: CheckinFacts, now
   const r = f.resource;
   const row: Row = r.type === 'action_item' ? 'action_item' : 'checkin';
   const dated = r.type === 'checkin' ? r.recordOn : r.type === 'action_item' ? r.createdOn : istDate(now);
-  const audience = contentAudience(r.checkinContent);
+  // An absent list names nobody, so a conditional cell stays at metadata (08 §6.4's "includes")
+  const listed = r.checkinContent ?? [];
   const cells: Partial<Record<Basis, Cell>> = MATRIX[row];
   const scored = basesOf(p, f, dated).flatMap((b) => {
     const cell = cells[b];
     if (cell === undefined) return []; // deny by default (AZ-29)
-    const level = levelOf(cell, p, f, audience, dated);
+    const level = levelOf(cell, p, f, listed, dated);
     return level === 'none' ? [] : [{ basis: b, level, permits: cell.permits ?? [] }];
   });
   if (scored.length === 0) return notFound('no_basis'); // no existence leak (AZ-38)

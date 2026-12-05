@@ -83,27 +83,37 @@ export interface RelationshipFacts {
 
 type RecordState = (typeof RECORD_STATE)[number];
 
+/**
+ * The programme's `visibility.checkinContent` for a resource (CFG-120): which audiences beyond Self, the manager,
+ * the delegate and the reviewer get content. AZ-36 (d): a widening reaches only records created after it, a narrowing
+ * every record at once, so for a record pass the audiences both its own programme version and the current one list.
+ */
+type ProgrammeList = readonly Audience[] | undefined;
+
 /** A check-in `record`, as API-014 to API-020 load it. */
 export interface CheckinRecordFacts {
   readonly type: 'checkin';
+  /** `record.subject_person_id`. */
   readonly subjectId: string;
+  /** `record.author_person_id`. */
   readonly authorId: string;
-  /** The delegator, when a delegate wrote it: B-08 lets them amend it too. */
+  /** `delegation.delegator_person_id` through `record.delegation_id`, when a delegate wrote it: B-08 lets them amend too. */
   readonly delegatorId: string | null;
   readonly programmeId: string;
+  /** `record.record_on`, the conversation date (AZ-34 and covers_from compare it), never the period's start. */
   readonly recordOn: IsoDate;
   readonly state: RecordState;
+  /** `record.current_seq`: 0 until a version is submitted (AZ-55 a). */
   readonly currentSeq: number;
-  /** `visibility.checkinContent` of the record's programme version (CFG-120). */
-  readonly checkinContent: readonly Audience[] | undefined;
+  readonly checkinContent: ProgrammeList;
 }
 
-/** A check-in `assignment`, as API-012 loads it. */
+/** A check-in `assignment`, as API-012 loads it. It is dated today. */
 export interface CheckinAssignmentFacts {
   readonly type: 'checkin_assignment';
   readonly subjectId: string;
   readonly programmeId: string;
-  readonly checkinContent: readonly Audience[] | undefined;
+  readonly checkinContent: ProgrammeList;
 }
 
 /** An `action_item`, as API-010 loads it, with its origin record's programme. */
@@ -111,8 +121,9 @@ export interface ActionItemFacts {
   readonly type: 'action_item';
   readonly subjectId: string;
   readonly programmeId: string;
+  /** `action_item.created_on`. */
   readonly createdOn: IsoDate;
-  readonly checkinContent: readonly Audience[] | undefined;
+  readonly checkinContent: ProgrammeList;
 }
 
 export interface CheckinFacts extends RelationshipFacts {

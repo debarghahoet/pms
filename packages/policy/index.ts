@@ -22,5 +22,5 @@ export type {
 export { LEVELS } from './types.ts';
 export { type Cell, contentCeiling, MATRIX, type Permit, type Row } from './matrix.ts';
 export { type FactsQuery, relationshipFacts, relationshipQuery } from './facts.ts';
-export { CHECKIN_ACTIONS, CHECKIN_ENDPOINT_POLICY, type CheckinAction, contentAudience, decide, decideCheckin } from './decide.ts';
+export { CHECKIN_ACTIONS, CHECKIN_ENDPOINT_POLICY, type CheckinAction, decide, decideCheckin } from './decide.ts';
 export { capabilitiesFor, type CapabilityFacts, capabilityFacts, capabilityQuery } from './capabilities.ts';
