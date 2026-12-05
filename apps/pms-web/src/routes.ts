@@ -4,6 +4,7 @@
 import type { Hono } from 'hono';
 import { type AppDeps, type AppEnv, type Bindings, named, present, type RouteDef } from './http';
 import { stepUpRoute } from './routes/auth';
+import { googleRoutes } from './routes/google';
 import { personaRoutes } from './routes/persona';
 import { logout, session } from './routes/session';
 
@@ -32,14 +33,14 @@ const healthz: RouteDef = {
 /** The routes this build serves, in registration order. */
 export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
   const personaOn = personaEnabled(env);
-  // API-001 and API-002 come with an identity provider (WI-LL-08's Google wiring); until then no build serves them.
-  const google: readonly RouteDef[] = [];
+  // API-001 and API-002 come with an identity provider; the deployed build has none until Google's adapter lands.
+  const google = deps.identity === undefined ? [] : googleRoutes(deps.identity);
   const googleServed = ['API-001', 'API-002'].every((id) => google.some((r) => r.id === id));
   return [
     healthz,
     ...google,
     logout,
-    stepUpRoute(deps.personas, personaOn),
+    stepUpRoute(deps.personas, personaOn, deps.identity),
     session,
     ...(personaOn ? personaRoutes(deps.personas, googleServed) : []),
   ];

@@ -2,13 +2,13 @@
 // holds. Nothing reaches D1 before the sign-in limit and the access code pass (AZ-13): a wrong code is a log line.
 import {
   codeMatches,
+  type Ineligible,
   loadPrincipal,
   newSessionId,
   type PersonaDirectory,
   personaSignIn,
   personaStepUp,
   sessionIdHash,
-  type SignInRefusal,
 } from '@pms/access';
 import { type PersonaList, type PersonaRefusal, PersonaSignInBody } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
@@ -18,7 +18,6 @@ import {
   bodyLimit,
   csrf,
   origin,
-  present,
   rateLimit,
   readJson,
   type RouteDef,
@@ -26,9 +25,10 @@ import {
   sessionCookie,
   setSessionCookie,
 } from '../http';
+import { googleConfigured } from './google';
 
 /** The global lock answers MAINTENANCE (§7.2); the person's own state, 403 with the outcome page to show (09 §4.1). */
-function refused(outcome: SignInRefusal): AppError {
+function refused(outcome: Ineligible | 'locked'): AppError {
   if (outcome === 'locked') return new AppError('MAINTENANCE', { reason: 'sign_in_locked' });
   const details: PersonaRefusal = { outcome };
   return new AppError('FORBIDDEN', { details, reason: `sign_in_${outcome}` });
@@ -54,7 +54,7 @@ export function personaRoutes(personas: PersonaDirectory, googleServed: boolean)
       async (c) => {
         const body: PersonaList = {
           items: personas.list.map(({ key, label, team, roles }) => ({ key, label, team, roles: [...roles] })),
-          googleSignIn: googleServed && present(c.env.OIDC_CLIENT_SECRET),
+          googleSignIn: googleServed && googleConfigured(c.env),
         };
         return c.json(body);
       },

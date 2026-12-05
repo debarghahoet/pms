@@ -1,7 +1,8 @@
 // 08 §A4.1a test 4: production can't expose the persona sign-in. (a) The route table, four ways: only staging with
 // the access code lists and answers API-163 and API-164; the other three list no persona route and answer them as
 // any unknown /auth path. The production build reads its variables from wrangler.toml's top level, so a change there
-// fails this test. (b) Production's config itself. Runs in Node: none of this may reach D1.
+// fails this test. API-163's googleSignIn is true only where Google's routes are served and configured. (b)
+// Production's config itself. Runs in Node: none of this may reach D1.
 import { describe, expect, it } from 'vitest';
 import { personaDirectory } from '@pms/access';
 import { ApiErrorBody, PersonaList } from '@pms/contracts/api';
@@ -9,7 +10,7 @@ import { uuid } from '@pms/platform/ids';
 import { createApp } from './app';
 import type { AppDeps, Bindings } from './http';
 import { personaEnabled, routeTable } from './routes';
-import { randomSecret, spa, testEnv, tripwireDb } from './test-fakes';
+import { fakeIdentity, randomSecret, spa, testEnv, tripwireDb } from './test-fakes';
 import { parseToml, type TomlTable } from './test-toml';
 
 const files = import.meta.glob<string>('../wrangler.toml', { query: '?raw', import: 'default', eager: true });
@@ -104,16 +105,36 @@ describe('test 4a: the route table, four ways', () => {
     expect(db.uses).toEqual([]);
   });
 
+  // SCR-01 enables Google's button only when this build serves API-001 and API-002 and the client secret is set.
   it.each([
-    ['without', {}],
-    ['with', { OIDC_CLIENT_SECRET: randomSecret() }],
-  ] as const)('reports Google sign-in as unavailable %s the client secret while no build serves API-001 and API-002', async (_w, more) => {
-    const { env, app } = build('staging', true, more);
-    const ids = routeTable(env, deps).map((r) => r.id);
-    expect(ids).not.toContain('API-001');
-    expect(ids).not.toContain('API-002');
+    ['no identity provider, no secret', false, undefined, false],
+    ['no identity provider, the secret set', false, randomSecret(), false],
+    ['an identity provider, no secret', true, undefined, false],
+    ['an identity provider, a blank secret', true, '  ', false],
+    ['an identity provider and the secret', true, randomSecret(), true],
+  ] as const)('googleSignIn with %s', async (_label, withIdp, clientSecret, expected) => {
+    const built: AppDeps = withIdp ? { ...deps, identity: fakeIdentity() } : deps;
+    const db = tripwireDb();
+    const env = testEnv(db, {
+      ...(VARS.staging as Partial<Bindings>),
+      PERSONA_ACCESS_CODE: randomSecret(),
+      ...(clientSecret === undefined ? {} : { OIDC_CLIENT_SECRET: clientSecret }),
+    });
+    const app = createApp(env, built);
+    const ids = routeTable(env, built).map((r) => r.id);
+    expect(ids.includes('API-001')).toBe(withIdp);
+    expect(ids.includes('API-002')).toBe(withIdp);
     const body = PersonaList.parse(await (await app.request('https://pms.test/auth/personas', { headers: spa() }, env)).json());
-    expect(body.googleSignIn).toBe(false);
+    expect(body.googleSignIn).toBe(expected);
+    if (!withIdp) {
+      // Not served: Google's routes answer as any unknown /auth path.
+      for (const path of ['/auth/login', '/auth/callback?state=s&code=c']) {
+        const res = await app.request(`https://pms.test${path}`, { headers: spa() }, env);
+        expect(res.status).toBe(404);
+        expect(await shape(res)).toEqual(await shape(await app.request('https://pms.test/auth/zzz', { headers: spa() }, env)));
+      }
+    }
+    expect(db.uses).toEqual([]);
   });
 
   it('over the sign-in limit: 429 with Retry-After, and nothing reaches D1 (T-046)', async () => {

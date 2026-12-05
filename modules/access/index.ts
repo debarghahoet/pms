@@ -16,5 +16,25 @@ export {
 } from './engine/session.ts';
 export { endSessionsStmt, exitedSessionsStmt, loadPrincipal, type RequestOrigin, signOut } from './dal/session.ts';
 export { sessionView } from './dal/view.ts';
-export { personaSignIn, personaStepUp, type SignInContext, type SignInRefusal, type SignInResult } from './dal/signin.ts';
+export {
+  googleSignIn,
+  googleStepUp,
+  personaSignIn,
+  type PersonaSignInResult,
+  personaStepUp,
+  type SignInContext,
+  type SignInRefusal,
+  type SignInResult,
+} from './dal/signin.ts';
 export type { AuthMode, AuthorizationRequest, IdentityClaims, IdentityConfig, IdentityProvider } from './engine/identity.ts';
+export {
+  AUTH_STATE_MS,
+  type AuthState,
+  claimsRefusal,
+  type ClaimsRefusal,
+  cookieKey,
+  newAuthRequest,
+  openAuthState,
+  pkceChallenge,
+  sealAuthState,
+} from './engine/oidc.ts';

@@ -20,7 +20,19 @@ export async function prepareDb(db: D1Database): Promise<void> {
   await ensureSessionVia(db);
 }
 
-export { cookieOf, fakeLimiter, ORIGIN, randomSecret, spa, testEnv, type TestEnv } from './test-fakes';
+export {
+  authCookieOf,
+  cookieOf,
+  FAKE_IDP,
+  type FakeIdentity,
+  fakeIdentity,
+  fakeLimiter,
+  ORIGIN,
+  randomSecret,
+  spa,
+  testEnv,
+  type TestEnv,
+} from './test-fakes';
 
 export interface PersonSpec {
   readonly id?: string;
@@ -120,6 +132,24 @@ export async function addRole(db: D1Database, personId: string, role: string, st
       )
       .bind(id, personId, role, role === 'hrbp' ? 'departments' : role === 'programme_owner' ? 'programme' : 'global', state, approval, T),
   ]);
+}
+
+export interface LinkSpec {
+  readonly state?: 'unbound' | 'active' | 'disabled' | 'rebind_pending';
+  /** The bound Google account; null for an unbound link. */
+  readonly sub?: string | null;
+}
+
+/** The person's identity link (§A1.2: every person gets one, unbound, when they are created). */
+export async function addLink(db: D1Database, personId: string, spec: LinkSpec = {}): Promise<void> {
+  const sub = spec.sub ?? null;
+  await db
+    .prepare(
+      `INSERT INTO identity_link (person_id, google_sub, bound_email, state, bound_at, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)`,
+    )
+    .bind(personId, sub, sub === null ? null : `${personId}@`, spec.state ?? 'unbound', sub === null ? null : T, T)
+    .run();
 }
 
 export interface SessionSpec {

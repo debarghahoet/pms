@@ -74,7 +74,7 @@ export interface AppDeps {
 }
 
 /** A secret is present when it holds something other than whitespace (§A4.1a guard 1). */
-export function present(value: unknown): boolean {
+export function present(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
