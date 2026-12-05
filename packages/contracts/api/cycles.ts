@@ -30,13 +30,13 @@ export const CycleWindow = z.strictObject({
 export const CHECKLIST_ITEMS = ['guide_published', 'no_blocking_data_issues', 'reviewers_resolved'] as const;
 export const ChecklistItem = z.strictObject({ item: z.enum(CHECKLIST_ITEMS), ok: z.boolean(), count: Count.nullable() });
 
-/** SCR-14's roster counts, per component: before opening, the live preview; after, the frozen roster (RPT-05). */
+/** SCR-14's roster counts, per component: before opening, the live preview (W-16); after, the frozen roster (RPT-05). */
 export const RosterCounts = z.strictObject({
   people: Count,
   components: z.array(z.strictObject({ key: Key, eligible: Count, waived: Count })),
 });
 
-/** A cycle as SCR-14 shows it, for API-055 to API-058 and API-061. */
+/** API-055's row: the `cycle` and its programme. */
 export const Cycle = z.strictObject({
   id: Id,
   programme: ProgrammeRef,
@@ -45,15 +45,20 @@ export const Cycle = z.strictObject({
   periodFrom: BusinessDate,
   periodTo: BusinessDate,
   state: z.enum(CYCLE_STATE),
-  windows: z.array(CycleWindow),
   releaseOn: BusinessDate.nullable(), // a rating moment's common release date (PM-13)
-  departmentHeadReview: z.boolean().nullable(), // a rating moment's department-head review, on or off (PM-12); null otherwise
   rosterFrozenAt: Instant.nullable(),
   needsExtension: z.boolean(), // a pause left windows to extend (D78, API-059)
+});
+export type Cycle = z.infer<typeof Cycle>;
+
+/** API-056's cycle "with windows and the open checklist", as SCR-14 shows one; also the answer of API-057, 058 and 061. */
+export const CycleDetail = Cycle.extend({
+  windows: z.array(CycleWindow),
+  departmentHeadReview: z.boolean().nullable(), // a rating moment's department-head review, on or off (PM-12); null otherwise
   rosterCounts: RosterCounts,
   checklist: z.array(ChecklistItem).nullable(), // until the cycle opens
 });
-export type Cycle = z.infer<typeof Cycle>;
+export type CycleDetail = z.infer<typeof CycleDetail>;
 
 /** API-055: `?programme&state&kind`. */
 export const CycleQuery = ListQuery.extend({ programme: Id.optional(), state: z.enum(CYCLE_STATE).optional(), kind: z.enum(CYCLE_KIND).optional() });
@@ -204,10 +209,10 @@ export const CYCLE_ENDPOINTS = {
   'API-034': { id: 'API-034', method: 'POST', path: '/api/v1/waivers', body: WaiverBody, response: Waiver },
   'API-035': { id: 'API-035', method: 'POST', path: '/api/v1/waivers/:id/reopen', params: z.strictObject({ id: Id }), body: WaiverReopenBody, response: Assignment },
   'API-055': { id: 'API-055', method: 'GET', path: '/api/v1/cycles', query: CycleQuery, response: page(Cycle) },
-  'API-056': { id: 'API-056', method: 'GET', path: '/api/v1/cycles/:id', params: CycleParams, response: Cycle },
-  'API-057': { id: 'API-057', method: 'POST', path: '/api/v1/cycles/:id/open-now', params: CycleParams, body: CycleReasonBody, response: Cycle },
-  'API-058': { id: 'API-058', method: 'PATCH', path: '/api/v1/cycles/:id', params: CycleParams, body: CycleDatesBody, response: Cycle },
+  'API-056': { id: 'API-056', method: 'GET', path: '/api/v1/cycles/:id', params: CycleParams, response: CycleDetail },
+  'API-057': { id: 'API-057', method: 'POST', path: '/api/v1/cycles/:id/open-now', params: CycleParams, body: CycleReasonBody, response: CycleDetail },
+  'API-058': { id: 'API-058', method: 'PATCH', path: '/api/v1/cycles/:id', params: CycleParams, body: CycleDatesBody, response: CycleDetail },
   'API-059': { id: 'API-059', method: 'GET', path: '/api/v1/pause-windows/:id', params: z.strictObject({ id: Id }), response: PauseWindow },
   'API-060': { id: 'API-060', method: 'POST', path: '/api/v1/pause-windows/:id/extend', params: z.strictObject({ id: Id }), body: PauseExtendBody, response: PauseWindow },
-  'API-061': { id: 'API-061', method: 'POST', path: '/api/v1/cycles/:id/cancel', params: CycleParams, body: CycleReasonBody, response: Cycle },
+  'API-061': { id: 'API-061', method: 'POST', path: '/api/v1/cycles/:id/cancel', params: CycleParams, body: CycleReasonBody, response: CycleDetail },
 } as const satisfies Record<string, Endpoint>;

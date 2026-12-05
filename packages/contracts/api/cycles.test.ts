@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CYCLE_ENDPOINTS, Cycle, CycleDatesBody, CycleQuery, PauseExtendBody, PeriodKey, RosterRow, WaiverBody, WaiverReopenBody } from './cycles.ts';
+import { CYCLE_ENDPOINTS, Cycle, CycleDatesBody, CycleDetail, CycleQuery, PauseExtendBody, PeriodKey, RosterRow, WaiverBody, WaiverReopenBody } from './cycles.ts';
 
 const CYCLE = '3f2a9c1e-8b7d-4e6f-9a1b-2c3d4e5f6a7b';
 const PERSON = '6b1d0f4e-2a3c-4b5d-8e9f-0a1b2c3d4e5f';
@@ -7,7 +7,7 @@ const ASSIGNMENT = '9c8b7a6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const WINDOW = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const PROGRAMME = '0f1e2d3c-4b5a-4968-8776-655443322110';
 
-const scheduled = {
+const row = {
   id: CYCLE,
   programme: { id: PROGRAMME, title: 'Monthly check-ins' },
   kind: 'checkin',
@@ -15,13 +15,16 @@ const scheduled = {
   periodFrom: '2027-03-01',
   periodTo: '2027-03-31',
   state: 'scheduled',
+  releaseOn: null,
+  rosterFrozenAt: null,
+  needsExtension: false,
+};
+const scheduled = {
+  ...row,
   windows: [
     { id: WINDOW, key: 'main', state: 'scheduled', openAt: '2027-02-28T18:30:00.000Z', dueAt: '2027-03-31T18:29:59.999Z', graceUntil: '2027-04-05T18:29:59.999Z', closeAt: '2027-04-05T18:29:59.999Z' },
   ],
-  releaseOn: null,
   departmentHeadReview: null,
-  rosterFrozenAt: null,
-  needsExtension: false,
   rosterCounts: { people: 39, components: [{ key: 'monthly_checkin', eligible: 37, waived: 2 }] },
   checklist: [
     { item: 'guide_published', ok: true, count: null },
@@ -31,10 +34,16 @@ const scheduled = {
 };
 
 describe('cycles (API-055 to API-061)', () => {
-  it("shows a scheduled cycle with SCR-14's checklist and roster counts", () => {
-    expect(Cycle.safeParse(scheduled).success).toBe(true);
-    expect(CYCLE_ENDPOINTS['API-055'].response.safeParse({ items: [scheduled], nextCursor: 'AAEC' }).success).toBe(true);
-    expect(Cycle.safeParse({ ...scheduled, state: 'running' }).success).toBe(false);
+  it('lists cycles as rows, without the windows, counts and checklist that only API-056 computes', () => {
+    expect(CYCLE_ENDPOINTS['API-055'].response.safeParse({ items: [row], nextCursor: 'AAEC' }).success).toBe(true);
+    expect(Cycle.safeParse(scheduled).success).toBe(false);
+    expect(Cycle.safeParse({ ...row, state: 'running' }).success).toBe(false);
+  });
+
+  it("shows one cycle with SCR-14's windows, checklist and roster counts", () => {
+    expect(CycleDetail.safeParse(scheduled).success).toBe(true);
+    for (const id of ['API-056', 'API-057', 'API-058', 'API-061'] as const) expect(CYCLE_ENDPOINTS[id].response, id).toBe(CycleDetail);
+    expect(CycleDetail.safeParse({ ...scheduled, checklist: undefined }).success).toBe(false);
   });
 
   it('keys periods as CFG-009 and 08 §3.7 name them', () => {
