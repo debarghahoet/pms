@@ -74,6 +74,21 @@ describe('prefetchAreas (11 §11.4 rule 7)', () => {
     expect(tasks.prefetch).toHaveBeenCalledTimes(1);
   });
 
+  it('asks a function for the areas only when it runs, once the first page has loaded them (the session)', () => {
+    const runIdle = idle();
+    const { router, rendered } = fakeRouter();
+    const [tasks, admin] = [area('tasks'), area('admin')];
+    let session: string[] = []; // nothing before the first page
+    const ids = vi.fn(() => session);
+    prefetchAreas(router, [tasks, admin], ids);
+    session = ['tasks'];
+    rendered();
+    expect(ids).not.toHaveBeenCalled();
+    runIdle();
+    expect(ids).toHaveBeenCalledTimes(1);
+    expect([tasks, admin].map((a) => a.prefetch.mock.calls.length)).toEqual([1, 0]);
+  });
+
   it('can be cancelled before it runs', () => {
     const runIdle = idle();
     const { router, rendered } = fakeRouter();
