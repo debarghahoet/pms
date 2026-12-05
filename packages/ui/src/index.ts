@@ -30,6 +30,8 @@ export { LiveAnnouncer, announce, mountAnnouncer } from './LiveAnnouncer/LiveAnn
 export type { Politeness } from './LiveAnnouncer/LiveAnnouncer.tsx';
 export { PageHeader } from './PageHeader/PageHeader.tsx';
 export type { PageHeaderProps } from './PageHeader/PageHeader.tsx';
+export { PlainText, parsePlainText } from './PlainText/PlainText.tsx';
+export type { PlainTextProps, TextBlock } from './PlainText/PlainText.tsx';
 export { Popover } from './Popover/Popover.tsx';
 export type { PopoverProps } from './Popover/Popover.tsx';
 export { Radio, RadioGroup } from './RadioGroup/RadioGroup.tsx';
