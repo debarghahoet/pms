@@ -45,6 +45,13 @@ export interface Bindings {
   SESSION_PEPPER?: string;
   /** §A4.1a: staging only. With ENVIRONMENT = 'staging' it turns on the persona sign-in. */
   PERSONA_ACCESS_CODE?: string;
+  /** §12.1, a var ("1"): which CONTENT_KEK_V<n> wraps new data keys. */
+  KEK_CURRENT?: string;
+  /**
+   * §12.1: 32 bytes, base64url, wrapping the content data keys. Read only by the routes that seal or open content;
+   * without it (or with a bad one) they answer INTERNAL and write nothing, and every other route works.
+   */
+  CONTENT_KEK_V1?: string;
 }
 
 export interface Vars {
