@@ -60,4 +60,30 @@ describe('db/migrations on an empty D1', () => {
     const versionTriggerTables = schema.triggers.filter((t) => /^trg_[a-z0-9_]+_version$/.test(t.name)).map((t) => t.table);
     expect(versionTriggerTables.sort()).toEqual(versioned);
   });
+
+  it("default session.via to 'google' and accept only 'google' or 'persona' (§A1.9, §A4.1a)", async () => {
+    const at = '2026-12-05T04:30:00.000Z';
+    await env.DB.prepare(
+      `INSERT INTO person (id, work_email, display_name, employment_type, status, created_via, created_at, updated_at)
+       VALUES ('via-p', 'via-p@', 'Tech Engineer 01', 'employee', 'active', 'load', ?1, ?1)`,
+    )
+      .bind(at)
+      .run();
+    const insert = (id: string, via?: string) =>
+      env.DB.prepare(
+        `INSERT INTO session (id_hash, person_id, created_at, last_activity_at, absolute_expires_at, idle_limit_s, privileged,
+           ip_prefix, ua_hash${via === undefined ? '' : ', via'})
+         VALUES (?1, 'via-p', ?2, ?2, ?2, 1800, 0, '192.0.2.0/24', 'ua'${via === undefined ? '' : ', ?3'})`,
+      )
+        .bind(...(via === undefined ? [id, at] : [id, at, via]))
+        .run();
+    await insert('s-default');
+    await insert('s-persona', 'persona');
+    await expect(insert('s-other', 'password')).rejects.toThrow(/session_via/);
+    const { results } = await env.DB.prepare('SELECT id_hash, via FROM session ORDER BY id_hash').all();
+    expect(results).toEqual([
+      { id_hash: 's-default', via: 'google' },
+      { id_hash: 's-persona', via: 'persona' },
+    ]);
+  });
 });

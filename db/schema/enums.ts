@@ -53,6 +53,7 @@ export const CASE_OUTCOME = ['no_action', 'informal_action', 'formal_process', '
 export const BREAK_GLASS_MODE = ['read', 'repair'] as const;
 export const BREAK_GLASS_STATE = ['requested', 'rejected', 'active', 'expired', 'closed'] as const;
 export const ACCESS_MODE = ['normal', 'read_only', 'locked'] as const;
+export const SESSION_VIA = ['google', 'persona'] as const; // §A1.9: 'persona' only on staging (§A4.1a, WI-LL-55)
 
 // programme (§3.6, §A1.3 Company settings, §A1.9)
 export const PROGRAMME_KIND = ['team', 'talent'] as const;
