@@ -37,3 +37,10 @@ export { TextArea } from './TextArea/TextArea.tsx';
 export type { TextAreaProps } from './TextArea/TextArea.tsx';
 export { TextField } from './TextField/TextField.tsx';
 export type { TextFieldProps } from './TextField/TextField.tsx';
+// The shell (CMP-64, CMP-65, CMP-71): AG-10's since wave 2 (14 §2), on the conventions above. Appended, not sorted.
+export { AppShell } from './AppShell/AppShell.tsx';
+export type { AppShellProps } from './AppShell/AppShell.tsx';
+export { OutcomePage } from './OutcomePage/OutcomePage.tsx';
+export type { OutcomePageProps } from './OutcomePage/OutcomePage.tsx';
+export { RoleNav } from './RoleNav/RoleNav.tsx';
+export type { RoleNavItem, RoleNavProps } from './RoleNav/RoleNav.tsx';
