@@ -17,6 +17,7 @@ export function startGuard(db: D1Database, p: { assignmentId: string; me: string
       WHERE a.id = :a AND a.kind = 'checkin' AND a.state = 'pending' AND w.open_at <= :now AND :now <= a.close_at
         AND (a.accountable_person_id = :me OR EXISTS (
               SELECT 1 FROM delegation d WHERE d.id = :d AND d.subject_person_id = a.subject_person_id
+                 AND d.delegator_person_id = a.accountable_person_id
                  AND d.delegate_person_id = :me AND d.state = 'active' AND d.valid_from <= :today AND d.valid_to >= :today))`,
     { a: p.assignmentId, me: p.me, d: p.delegationId, now: p.now, today: p.today },
   );

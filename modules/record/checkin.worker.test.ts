@@ -421,3 +421,46 @@ describe('own action items (API-010)', () => {
   });
 });
 
+describe('a delegate (AZ-63 to AZ-69; B-03, B-08)', () => {
+  let delegate: RecordActor; // Tech Manager B
+  /** Tech Manager A's next pending December check-in, delegated by `from` to Tech Manager B. */
+  async function delegated(from: RecordActor) {
+    const a = await one<{ id: string; subject_person_id: string }>(
+      `SELECT a.id, a.subject_person_id FROM assignment a JOIN cycle c ON c.id = a.cycle_id
+        WHERE c.period_key = '2026-12' AND a.state = 'pending' AND a.accountable_person_id = ? ORDER BY a.id LIMIT 1`,
+      manager.personId,
+    );
+    const grant = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO delegation (id, subject_person_id, delegator_person_id, delegate_person_id, created_by_role, valid_from, valid_to, covers_from, state, created_at, updated_at, version)
+       VALUES (?, ?, ?, ?, 'manager', '2026-12-01', '2026-12-31', '2026-04-01', 'active', ?, ?, 1)`,
+    )
+      .bind(grant, a.subject_person_id, from.personId, delegate.personId, NOW, NOW)
+      .run();
+    return { assignmentId: a.id, grant };
+  }
+  beforeAll(async () => {
+    delegate = await person('SYN-T003');
+  });
+
+  it('starts and submits for the manager, who is named on the record, the version and the audit; the manager amends', async () => {
+    const { assignmentId, grant } = await delegated(manager);
+    const started = full((await startCheckin(await context(delegate), assignmentId, key())).value);
+    expect([started.author.id, started.onBehalfOf?.id]).toEqual([delegate.personId, manager.personId]);
+    const view = full((await submitRecord(await context(delegate), started.id, started.version, bodyOn('2026-12-02'), key())).value);
+    expect(view.versions[0]?.onBehalfOf?.id).toBe(manager.personId);
+    expect(await one('SELECT on_behalf_of_ref, basis, grant_id FROM audit_event WHERE action = ? AND resource_ids_json = ?', 'checkin.submit', JSON.stringify([started.id]))).toEqual({
+      on_behalf_of_ref: manager.personRef,
+      basis: 'delegate',
+      grant_id: grant,
+    });
+    const amended = full((await amendRecord(await context(manager), started.id, { ...bodyOn('2026-12-02'), reasonCode: 'correction' }, key())).value);
+    expect(amended.currentSeq).toBe(2);
+  });
+
+  it("refuses a start to someone else's delegate", async () => {
+    const { assignmentId } = await delegated(head);
+    await expect(startCheckin(await context(delegate), assignmentId, key())).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+

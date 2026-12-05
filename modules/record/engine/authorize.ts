@@ -122,7 +122,7 @@ export function assertMayWrite(action: WriteAction, me: string, r: RecordFacts, 
 /** `assignment.start` (B-03): the accountable reviewer, or a delegate acting for them (BR-35, AZ-65). */
 export function startBasis(me: string, accountablePersonId: string, rel: Relations): { readonly basis: Basis; readonly delegation: Relations['delegation'] } | null {
   if (accountablePersonId === me) return { basis: 'primary_manager', delegation: null };
-  if (rel.delegation) return { basis: 'delegate', delegation: rel.delegation };
+  if (rel.delegation?.delegatorPersonId === accountablePersonId) return { basis: 'delegate', delegation: rel.delegation };
   return null;
 }
 

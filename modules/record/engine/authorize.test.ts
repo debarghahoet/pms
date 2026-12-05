@@ -82,6 +82,7 @@ describe('startBasis', () => {
   it('lets the accountable reviewer start, or their delegate, and no one else', () => {
     expect(startBasis('me', 'me', none)).toEqual({ basis: 'primary_manager', delegation: null });
     expect(startBasis('me', 'manager', { ...none, delegation: delegation('2026-11-01') })).toEqual({ basis: 'delegate', delegation: delegation('2026-11-01') });
+    expect(startBasis('me', 'another-manager', { ...none, delegation: delegation('2026-11-01') })).toBeNull(); // not their delegate
     expect(startBasis('me', 'manager', { ...none, departmentHead: true })).toBeNull();
   });
 });
