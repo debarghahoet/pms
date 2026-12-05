@@ -169,6 +169,17 @@ describe('a delegate (AZ-63 to AZ-69; 09 §4.2 step 1)', () => {
     expect(holds(await tasksOf(managerA)).some((t) => t.assignmentId === draft.assignment_id)).toBe(false);
     expect(holds(await tasksOf(managerB)).find((t) => t.assignmentId === draft.assignment_id)).toMatchObject({ state: 'in_progress', onBehalfOf: null });
   });
+
+  it("drops the delegate's draft when the delegation ends, and gives the manager nothing until it is discarded (AZ-67)", async () => {
+    await env.DB.prepare(
+      `UPDATE delegation SET state = 'ended', ended_at = ?, updated_at = ?, version = version + 1
+        WHERE delegator_person_id = ? AND delegate_person_id = ? AND state = 'active'`,
+    )
+      .bind(NOW, NOW, managerA, managerB)
+      .run();
+    expect(holds(await tasksOf(managerB)).some((t) => t.assignmentId === assignment)).toBe(false);
+    expect(holds(await tasksOf(managerA)).some((t) => t.assignmentId === assignment)).toBe(false); // API-030 and JOB-18 discard it (not built)
+  });
 });
 
 describe('over HTTP', () => {
