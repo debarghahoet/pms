@@ -16,7 +16,8 @@ const STALE_TEXT = /(?:^|:\s)stale(?::|\s|$)/; // RAISE(ABORT, 'stale') from the
 const UNIQUE_TEXT = /UNIQUE constraint failed: ([a-z0-9_.]+(?:, [a-z0-9_.]+)*)/;
 const DEDUPE_TARGET = 'audit_event.dedupe_key'; // ux_audit_dedupe (§3.12): an Idempotency-Key seen before
 /** U9, unverified: D1's wording when a daily limit is exhausted. Excludes SQL that merely says LIMIT. */
-export const QUOTA_TEXT = /\b(?:exceeded|reached)\b[^:]{0,60}\b(?:limit|quota)\b|\b(?:daily|day's)\s+(?:limit|quota)\b/i;
+export const QUOTA_TEXT =
+  /\b(?:exceeded|reached)\b[^:]{0,60}\b(?:limit|quota)\b|\b(?:limit|quota)\b[^:]{0,60}\b(?:exceeded|reached)\b|\b(?:daily|day's)\s+(?:limit|quota)\b/i;
 const SQLITE_CODE = /SQLITE_[A-Z_]+/;
 
 function textOf(e: unknown): string {
