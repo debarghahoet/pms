@@ -4,9 +4,14 @@
 // D10's team changes are audited with no approval step: HR is notified and corrects (§A1.2).
 
 export const AUDIT_ACTIONS = [
-  // Authentication and security (§8.2, §8.6)
+  // Authentication and security (§8.2, §8.4, §8.5, §8.6). A refused sign-in after a valid ID token or access code
+  // is its sign-in action with decision 'deny' and the outcome as reason code (AZ-102).
   'auth.sign_in',
+  'auth.step_up',
+  'auth.sign_out',
   'security.kill_switch',
+  // Staging's persona sign-in (§A4.1a, WI-LL-55): its own name, so it can't be read as a Google sign-in
+  'auth.persona_sign_in',
   // Cycles and windows (§5.1 B-01, §5.2 B-02, §5.8, §9.3)
   'cycle.schedule',
   'cycle.open',

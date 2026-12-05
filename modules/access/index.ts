@@ -3,7 +3,7 @@
 export { UNKNOWN_IP_PREFIX, ipPrefix, uaHash } from './engine/client.ts';
 export { ineligibility, type Ineligible, type PersonState } from './engine/eligibility.ts';
 export { type Persona, type PersonaDirectory, personaDirectory, PERSONA_TEAMS, type PersonaTeam, PROPOSED_PERSONAS } from './engine/personas.ts';
-export { codeMatches, isSessionId, newSessionId, sessionIdHash } from './engine/secrets.ts';
+export { codeMatches, isSessionId, newSessionId, sessionIdHash, sha256Hex } from './engine/secrets.ts';
 export {
   ABSOLUTE_MS,
   IDLE_PRIVILEGED_S,
@@ -15,3 +15,5 @@ export {
   STEP_UP_MS,
   TOUCH_AFTER_MS,
 } from './engine/session.ts';
+export { endSessionsStmt, exitedSessionsStmt, loadPrincipal, type RequestOrigin, signOut } from './dal/session.ts';
+export { sessionView } from './dal/view.ts';

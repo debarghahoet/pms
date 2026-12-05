@@ -2,16 +2,25 @@
 // and the per-route steps (body limit, rate limit, CSRF, zod). Routes attach only the steps they need, so a
 // path that no route claims gets none of them and answers 404 like any other unknown path (§A4.1a guard 2).
 import type { Context, MiddlewareHandler } from 'hono';
-import { deleteCookie } from 'hono/cookie';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import type { z } from 'zod';
-import { CSRF_HEADER, CSRF_HEADER_VALUE, REQUEST_ID_HEADER } from '@pms/contracts/api';
+import { type ApiId, CSRF_HEADER, CSRF_HEADER_VALUE, REQUEST_ID_HEADER } from '@pms/contracts/api';
 import { AppError, type ErrorCode, toAppError, toErrorBody } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { log } from '@pms/platform/log';
 import { Budget, REQUEST_LIMITS } from '@pms/platform/quota';
 import { type IsoInstant, nowUtc } from '@pms/platform/time';
-import type { SessionPrincipal } from '@pms/access';
+import {
+  ipPrefix,
+  isSessionId,
+  loadPrincipal,
+  type RequestOrigin,
+  type SessionPrincipal,
+  sessionIdHash,
+  sha256Hex,
+  uaHash,
+} from '@pms/access';
 
 export interface Bindings {
   DB: D1Database;
@@ -50,6 +59,14 @@ export interface Vars {
 export type AppEnv = { Bindings: Bindings; Variables: Vars };
 export type AppContext = Context<AppEnv>;
 export type Step = MiddlewareHandler<AppEnv>;
+
+/** One catalogue entry as served: its §7.1 steps in order, ending with the handler. */
+export interface RouteDef {
+  readonly id: ApiId;
+  readonly method: 'GET' | 'POST';
+  readonly path: string;
+  readonly steps: readonly Step[];
+}
 
 /** 08 §7.1: bodyLimit 64 KB. */
 export const BODY_LIMIT_BYTES = 64 * 1024;
@@ -188,4 +205,54 @@ export async function readJson<S extends z.ZodType>(c: AppContext, schema: S): P
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw invalid(parsed.error, 'body_invalid');
   return parsed.data;
+}
+
+/** The session cookie's value when it is shaped like a session id; anything else is no session. */
+export function sessionCookie(c: AppContext): string | undefined {
+  const sid = getCookie(c, SESSION_COOKIE, 'host');
+  return isSessionId(sid) ? sid : undefined;
+}
+
+/**
+ * The per-session limiter key (§7.1): a digest of the cookie, so the id itself never leaves the Worker. A request
+ * without one is keyed by its address; the session step refuses it next, before any query.
+ */
+export async function sessionKey(c: AppContext): Promise<string> {
+  const sid = sessionCookie(c);
+  return sid === undefined ? `ip:${clientIp(c) ?? 'unknown'}` : `s:${(await sha256Hex(sid)).slice(0, 32)}`;
+}
+
+/** The sign-in limit's key (§A4.1): the client's address, used for the count and never stored. */
+export function addressKey(c: AppContext): string {
+  return `ip:${clientIp(c) ?? 'unknown'}`;
+}
+
+/** The session step (§7.1, §8.3): 401 without a usable session, otherwise the principal for the handler. */
+export const requireSession: Step = async (c, next) => {
+  const sid = sessionCookie(c);
+  if (sid === undefined) throw new AppError('UNAUTHENTICATED', { reason: 'no_session' });
+  const hash = await sessionIdHash(sid, secret(c, 'SESSION_PEPPER'));
+  c.set('principal', await loadPrincipal(c.env.DB, hash, c.var.now, c.var.budget));
+  await next();
+};
+
+/** The principal the session step set. A route that reads it without that step is a bug. */
+export function principal(c: AppContext): SessionPrincipal {
+  const p = c.var.principal;
+  if (p === undefined) throw new AppError('INTERNAL', { reason: 'principal_missing' });
+  return p;
+}
+
+/** The request's origin for its audit events (AZ-13): the request id, the address prefix and the user-agent hash. */
+export async function origin(c: AppContext): Promise<RequestOrigin> {
+  return { requestId: c.var.rid, ipPrefix: ipPrefix(clientIp(c)), uaHash: await uaHash(c.req.header('user-agent')) };
+}
+
+/** Sets `__Host-pms_sid` (§8.1): no Max-Age, so it lasts until sign-out or the server ends the session. */
+export function setSessionCookie(c: AppContext, sid: string): void {
+  setCookie(c, SESSION_COOKIE, sid, HOST_COOKIE);
+}
+
+export function clearSessionCookie(c: AppContext): void {
+  deleteCookie(c, SESSION_COOKIE, HOST_COOKIE);
 }

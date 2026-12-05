@@ -2,16 +2,10 @@
 // the builds whose configuration allows it, and each route carries its own steps (§7.1), so a path no route
 // claims answers like any unknown path. Handlers call modules and never touch D1 (LL-10, depcruise handlers-no-db).
 import type { Hono } from 'hono';
-import type { ApiId } from '@pms/contracts/api';
-import { type AppEnv, type Bindings, named, type Step } from './http';
+import { type AppEnv, type Bindings, named, type RouteDef } from './http';
+import { logout, session } from './routes/session';
 
-export interface RouteDef {
-  readonly id: ApiId;
-  readonly method: 'GET' | 'POST';
-  readonly path: string;
-  /** The route's own steps, in §7.1's order, ending with its handler. */
-  readonly steps: readonly Step[];
-}
+export type { RouteDef } from './http';
 
 /** What the registry reads from `env`: the environment and whether the persona code is set. */
 export type RouteEnv = Partial<Pick<Bindings, 'ENVIRONMENT' | 'PERSONA_ACCESS_CODE'>>;
@@ -39,7 +33,7 @@ const personaRoutes: readonly RouteDef[] = [];
 
 /** The routes this build serves, in registration order. */
 export function routeTable(env: RouteEnv): readonly RouteDef[] {
-  return [healthz, ...(personaEnabled(env) ? personaRoutes : [])];
+  return [healthz, logout, session, ...(personaEnabled(env) ? personaRoutes : [])];
 }
 
 export function registerRoutes(app: Hono<AppEnv>, routes: readonly RouteDef[]): void {
