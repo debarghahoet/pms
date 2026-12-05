@@ -8,6 +8,7 @@ export * from './capabilities.ts';
 export * from './session.ts';
 export * from './persona.ts';
 export * from './health.ts';
+export * from './records.ts';
 export * from './cycles.ts';
 export * from './team.ts';
 export * from './scorecards.ts';

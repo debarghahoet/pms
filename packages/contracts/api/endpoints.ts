@@ -3,6 +3,7 @@
 import { AUTH_ENDPOINTS } from './auth.ts';
 import { CYCLE_ENDPOINTS } from './cycles.ts';
 import { HEALTH_ENDPOINTS } from './health.ts';
+import { RECORD_ENDPOINTS } from './records.ts';
 import { SESSION_ENDPOINTS } from './session.ts';
 import { SCORECARD_ENDPOINTS } from './scorecards.ts';
 import { TEAM_ENDPOINTS } from './team.ts';
@@ -11,6 +12,7 @@ export const API_ENDPOINTS = {
   ...AUTH_ENDPOINTS,
   ...SESSION_ENDPOINTS,
   ...HEALTH_ENDPOINTS,
+  ...RECORD_ENDPOINTS,
   ...CYCLE_ENDPOINTS,
   ...TEAM_ENDPOINTS,
   ...SCORECARD_ENDPOINTS,
