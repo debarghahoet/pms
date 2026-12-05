@@ -5,7 +5,8 @@
   "exports": {
     ".": "./index.ts",
     "./api": "./api/index.ts",
-    "./config": "./config/index.ts"
+    "./config": "./config/index.ts",
+    "./format": "./format.ts"
   },
   "dependencies": {
     "zod": "4.6.7"
