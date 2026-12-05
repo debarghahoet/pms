@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import '../testing/documentInstanceof.ts';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Fragment, type ReactElement, createElement as h, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,13 +7,6 @@ import { Button } from '../Button/Button.tsx';
 import { mountAnnouncer, unmountAnnouncer } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { TextField } from '../TextField/TextField.tsx';
 import { Dialog, type DialogProps, DialogTrigger } from './Dialog.tsx';
-
-// happy-dom's document isn't an instance of its window's Document, so React Aria's isFocusWithin is
-// always false there, and useDialog takes focus back from an autoFocus button. A browser's document
-// passes that check; this makes happy-dom's pass it too.
-Object.defineProperty(window.Document, Symbol.hasInstance, {
-  value: (v: unknown) => typeof v === 'object' && v !== null && (v as { nodeType?: unknown }).nodeType === 9,
-});
 
 beforeEach(mountAnnouncer);
 afterEach(() => {
