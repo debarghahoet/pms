@@ -1,0 +1,63 @@
+// What the seed builder produces: rows in insert order, split into two tiers (08 §A2; WI-LL-07).
+// - 'plain': no free text, so no secret is needed to write it. It applies on its own.
+// - 'content': rows whose columns are encrypted (D62, §12.2), sealed with the environment's content key when the
+//   SQL is written, plus every row that depends on them. Nothing in the plain tier refers to a content row.
+// A `link` fills a pointer that two tables hold to each other (programme.current_version_id, assignment.record_id),
+// after both rows exist, as a guarded update that a second run leaves alone.
+import type { Aad } from '@pms/platform/crypto/content';
+
+export type Tier = 'plain' | 'content';
+export type Scalar = string | number | null;
+
+/** A value to encrypt into a `_ct` column: plaintext, its AAD (§12.2) and the business date that picks the key. */
+export interface Sealed {
+  readonly plain: string;
+  readonly aad: Aad;
+  readonly on: string;
+}
+export type Cell = Scalar | Sealed;
+export type Row = Readonly<Record<string, Cell>>;
+
+export interface InsertOp {
+  readonly op: 'insert';
+  readonly tier: Tier;
+  readonly table: string;
+  readonly row: Row;
+}
+export interface LinkOp {
+  readonly op: 'link';
+  readonly tier: Tier;
+  readonly table: string;
+  readonly id: string;
+  readonly column: string;
+  readonly value: string;
+  readonly at: string;
+}
+export type Op = InsertOp | LinkOp;
+
+export const isSealed = (c: Cell): c is Sealed => typeof c === 'object' && c !== null;
+
+export class SeedWriter {
+  readonly ops: Op[] = [];
+  private readonly keys = new Set<string>();
+
+  /** One row. A second row with the same table and id is a builder bug, so it throws. */
+  insert(table: string, row: Row, tier: Tier = 'plain'): void {
+    const id = row.id;
+    if (typeof id === 'string') {
+      const key = `${table}|${id}`;
+      if (this.keys.has(key)) throw new Error(`seed: ${table} ${id} written twice`);
+      this.keys.add(key);
+    }
+    this.ops.push({ op: 'insert', tier, table, row });
+  }
+
+  /** `UPDATE <table> SET <column> = <value> … WHERE id = <id> AND <column> IS NULL`, with the version bump (LL-02). */
+  link(table: string, id: string, column: string, value: string, at: string, tier: Tier = 'plain'): void {
+    this.ops.push({ op: 'link', tier, table, id, column, value, at });
+  }
+
+  rows(table: string): Row[] {
+    return this.ops.filter((o): o is InsertOp => o.op === 'insert' && o.table === table).map((o) => o.row);
+  }
+}
