@@ -64,6 +64,7 @@ export async function sessionView(db: D1Database, p: SessionPrincipal, now: IsoI
   if (r === undefined || typeof r.display_name !== 'string') throw new AppError('INTERNAL', { reason: 'session_view_missing' });
   return {
     person: { id: p.personId, displayName: r.display_name, status: p.status },
+    via: p.via,
     roles: rolesHeld(p),
     prefs: { firstRunSeen: typeof r.first_run_seen_at === 'string', guideSeen: guideSeen(r.guide_seen_json) },
     mode: p.mode,

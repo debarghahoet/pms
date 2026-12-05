@@ -42,7 +42,7 @@ describe('API-005 GET /api/v1/session', () => {
     const body = Session.parse(await res.json());
     expect(body.person).toEqual({ id: person.id, displayName: expect.stringMatching(/^Synthetic /), status: 'active' });
     expect(body.roles).toEqual([{ role: 'leadership_viewer', validTo: null }]);
-    expect(body).toMatchObject({ mode: 'normal', notice: null, stepUpUntil: null, idleLimitSeconds: 1800, capabilities: [] });
+    expect(body).toMatchObject({ via: 'google', mode: 'normal', notice: null, stepUpUntil: null, idleLimitSeconds: 1800, capabilities: [] });
     expect(body.prefs).toEqual({ firstRunSeen: false, guideSeen: {} });
     expect(e.RL_API.keys).toHaveLength(1);
     expect(e.RL_API.keys[0]).toMatch(/^s:[0-9a-f]{32}$/);

@@ -2,10 +2,8 @@
 // never written anywhere; people have no names or addresses (14 §4).
 import { applyMigrations } from '../../../db/test-migrations.ts';
 import { newSessionId, sessionIdHash } from '@pms/access';
-import { b64url } from '@pms/platform/crypto';
 import { uuid } from '@pms/platform/ids';
-import { addMs, type IsoInstant, istDate, nowUtc } from '@pms/platform/time';
-import type { Bindings } from './http';
+import { addMs, type IsoInstant, nowUtc } from '@pms/platform/time';
 
 /**
  * §A4.1a's column, added with its DDL when the migrations don't have it yet. AG-02's migration 0003 adds it on
@@ -22,52 +20,7 @@ export async function prepareDb(db: D1Database): Promise<void> {
   await ensureSessionVia(db);
 }
 
-/** A fresh secret, as §12.1's are made: 32 random bytes, base64url. */
-export function randomSecret(): string {
-  return b64url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-export interface FakeLimiter extends RateLimit {
-  readonly keys: string[];
-  allow: boolean;
-}
-
-export function fakeLimiter(allow = true): FakeLimiter {
-  const keys: string[] = [];
-  const limiter = {
-    keys,
-    allow,
-    limit: async ({ key }: RateLimitOptions) => {
-      keys.push(key);
-      return { success: limiter.allow };
-    },
-  };
-  return limiter;
-}
-
-export const ORIGIN = 'https://pms.test';
-
-export interface TestEnv extends Bindings {
-  RL_API: FakeLimiter;
-  RL_SENSITIVE: FakeLimiter;
-  RL_SIGNIN: FakeLimiter;
-}
-
-export function testEnv(db: D1Database, more: Partial<Bindings> = {}): TestEnv {
-  return {
-    DB: db,
-    ASSETS: { fetch: async () => new Response(null, { status: 404 }) } as unknown as Fetcher,
-    RL_API: fakeLimiter(),
-    RL_SENSITIVE: fakeLimiter(),
-    RL_SIGNIN: fakeLimiter(),
-    APP_ORIGIN: ORIGIN,
-    ALLOWED_HD: 'example.test',
-    ENVIRONMENT: 'production',
-    SESSION_PEPPER: randomSecret(),
-    COOKIE_KEY: randomSecret(),
-    ...more,
-  } as TestEnv;
-}
+export { cookieOf, fakeLimiter, ORIGIN, randomSecret, spa, testEnv, type TestEnv } from './test-fakes';
 
 export interface PersonSpec {
   readonly id?: string;
@@ -148,29 +101,25 @@ export async function addRosterPlace(db: D1Database, personId: string): Promise<
     .run();
 }
 
-/** A granted role in force. HR admin and System admin are bootstrap grants; others hang off an approved approval. */
+/** A granted role in force, hanging off an approved approval. Never a bootstrap grant: there can be one per role, and a
+ *  test file shares its database across tests. */
 export async function addRole(db: D1Database, personId: string, role: string, state = 'active'): Promise<void> {
   const id = uuid();
-  const bootstrap = role === 'hr_admin' || role === 'system_admin';
-  let approval: string | null = null;
-  if (!bootstrap) {
-    approval = uuid();
-    await db
+  const approval = uuid();
+  await db.batch([
+    db
       .prepare(
         `INSERT INTO approval (id, kind, target_id, requested_by_person_id, approver_roles_json, approvals_needed, state, expires_at,
            created_at, updated_at) VALUES (?1, 'role_grant', ?2, ?3, '[]', 1, 'approved', ?4, ?4, ?4)`,
       )
-      .bind(approval, id, personId, T)
-      .run();
-  }
-  await db
-    .prepare(
-      `INSERT INTO role_grant (id, person_id, role, scope_kind, scope_json, state, valid_from, requested_by_person_id, approval_id,
-         bootstrap, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, '[]', ?5, '2025-01-01', ?2, ?6, ?7, ?8, ?8)`,
-    )
-    .bind(id, personId, role, role === 'hrbp' ? 'departments' : role === 'programme_owner' ? 'programme' : 'global', state, approval,
-      bootstrap ? 1 : 0, T)
-    .run();
+      .bind(approval, id, personId, T),
+    db
+      .prepare(
+        `INSERT INTO role_grant (id, person_id, role, scope_kind, scope_json, state, valid_from, requested_by_person_id, approval_id,
+           bootstrap, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, '[]', ?5, '2025-01-01', ?2, ?6, 0, ?7, ?7)`,
+      )
+      .bind(id, personId, role, role === 'hrbp' ? 'departments' : role === 'programme_owner' ? 'programme' : 'global', state, approval, T),
+  ]);
 }
 
 export interface SessionSpec {
@@ -197,24 +146,4 @@ export async function addSession(db: D1Database, pepper: string, personId: strin
       '0'.repeat(64), spec.via ?? 'google')
     .run();
   return sid;
-}
-
-export function today(): string {
-  return istDate(nowUtc());
-}
-
-export function cookieOf(res: Response): string | undefined {
-  const set = res.headers.get('set-cookie') ?? '';
-  return /__Host-pms_sid=([^;]*)/.exec(set)?.[1];
-}
-
-/** Headers of a same-origin request from the SPA (§7.1's CSRF). */
-export function spa(sid?: string): Record<string, string> {
-  return {
-    'X-PMS-Request': '1',
-    'Sec-Fetch-Site': 'same-origin',
-    'CF-Connecting-IP': '192.0.2.10',
-    'User-Agent': 'synthetic-test-agent',
-    ...(sid === undefined ? {} : { Cookie: `__Host-pms_sid=${sid}` }),
-  };
 }

@@ -3,14 +3,21 @@
 // → log line. The routes come from the registry in routes.ts, built from `env` once per isolate (§A4.1a).
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
+import { personaDirectory, PROPOSED_PERSONAS } from '@pms/access';
 import { AppError } from '@pms/platform/errors';
-import { type AppEnv, type Bindings, errorResponse, requestContext } from './http';
+import { type AppDeps, type AppEnv, type Bindings, errorResponse, requestContext } from './http';
 import { registerRoutes, routeKey, routeTable } from './routes';
 
-export type { Bindings } from './http';
+export type { AppDeps, Bindings } from './http';
+
+/** What the deployed Worker is built with: the proposed persona list (WI-LL-07 fixes it) and, until WI-LL-08's
+ * Google wiring, no identity provider. */
+export function defaultDeps(): AppDeps {
+  return { personas: personaDirectory(PROPOSED_PERSONAS) };
+}
 
 /** The app for one configuration: its routes are fixed when it is built. */
-export function createApp(env: Partial<Bindings>): Hono<AppEnv> {
+export function createApp(env: Partial<Bindings>, deps: AppDeps = defaultDeps()): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use('*', requestContext);
   // API and auth responses: nothing to render, nothing to frame, never cached (NFR-16).
@@ -28,7 +35,7 @@ export function createApp(env: Partial<Bindings>): Hono<AppEnv> {
     await next();
     c.header('Cache-Control', 'no-store');
   });
-  registerRoutes(app, routeTable(env));
+  registerRoutes(app, routeTable(env, deps));
   app.notFound((c) => errorResponse(c, new AppError('NOT_FOUND', { reason: 'no_route' })));
   app.onError((err, c) => errorResponse(c, err));
   return app;

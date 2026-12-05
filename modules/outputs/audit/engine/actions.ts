@@ -2,6 +2,7 @@
 // It is data, not code: each build item that writes a name adds it here, with the section that
 // names it (08 §A4.3). Content reads end in `.view`, which "Access to my records" selects on (§6.7).
 // D10's team changes are audited with no approval step: HR is notified and corrects (§A1.2).
+import { PERSONA_SIGN_IN_AUDIT_ACTION } from '@pms/contracts/api';
 
 export const AUDIT_ACTIONS = [
   // Authentication and security (§8.2, §8.4, §8.5, §8.6). A refused sign-in after a valid ID token or access code
@@ -11,7 +12,7 @@ export const AUDIT_ACTIONS = [
   'auth.sign_out',
   'security.kill_switch',
   // Staging's persona sign-in (§A4.1a, WI-LL-55): its own name, so it can't be read as a Google sign-in
-  'auth.persona_sign_in',
+  PERSONA_SIGN_IN_AUDIT_ACTION,
   // Cycles and windows (§5.1 B-01, §5.2 B-02, §5.8, §9.3)
   'cycle.schedule',
   'cycle.open',

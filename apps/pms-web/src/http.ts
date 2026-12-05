@@ -12,9 +12,11 @@ import { log } from '@pms/platform/log';
 import { Budget, REQUEST_LIMITS } from '@pms/platform/quota';
 import { type IsoInstant, nowUtc } from '@pms/platform/time';
 import {
+  type IdentityProvider,
   ipPrefix,
   isSessionId,
   loadPrincipal,
+  type PersonaDirectory,
   type RequestOrigin,
   type SessionPrincipal,
   sessionIdHash,
@@ -59,6 +61,22 @@ export interface Vars {
 export type AppEnv = { Bindings: Bindings; Variables: Vars };
 export type AppContext = Context<AppEnv>;
 export type Step = MiddlewareHandler<AppEnv>;
+
+/** What a build is made with besides `env`: tests bring their own. */
+export interface AppDeps {
+  /** §A4.1a: the seed's personas, by key, with the person each signs in as. */
+  readonly personas: PersonaDirectory;
+  /**
+   * §8.2's identity provider. Without one the build doesn't serve API-001 and API-002, and API-163 reports Google
+   * sign-in as unavailable.
+   */
+  readonly identity?: IdentityProvider;
+}
+
+/** A secret is present when it holds something other than whitespace (§A4.1a guard 1). */
+export function present(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
 
 /** One catalogue entry as served: its §7.1 steps in order, ending with the handler. */
 export interface RouteDef {

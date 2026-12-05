@@ -1,6 +1,6 @@
 // The session's rules (08 §8.2, §8.3; AZ-11, AZ-13 to AZ-15): its limits, the per-request check and the
 // principal a request carries. Pure: the instant is an argument and the row arrives as D1 returned it.
-import { AccessMode as ACCESS_MODE, ROLES } from '@pms/contracts/api';
+import { AccessMode as ACCESS_MODE, ROLES, type SessionVia } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { isUuid } from '@pms/platform/ids';
 import { addMs, type IsoInstant, isIsoInstant, istDate } from '@pms/platform/time';
@@ -17,8 +17,7 @@ export const STEP_UP_MS = 10 * 60 * 1000;
 export const MAX_SESSIONS = 5;
 
 export type IdleLimit = typeof IDLE_PRIVILEGED_S | typeof IDLE_STANDARD_S;
-export const SESSION_VIA = ['google', 'persona'] as const;
-export type SessionVia = (typeof SESSION_VIA)[number];
+export type { SessionVia } from '@pms/contracts/api';
 
 const KNOWN_ROLES: ReadonlySet<string> = new Set<string>(ROLES);
 const MODES: ReadonlySet<string> = new Set<string>(ACCESS_MODE.options);

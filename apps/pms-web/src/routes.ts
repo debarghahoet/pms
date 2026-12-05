@@ -2,7 +2,9 @@
 // the builds whose configuration allows it, and each route carries its own steps (§7.1), so a path no route
 // claims answers like any unknown path. Handlers call modules and never touch D1 (LL-10, depcruise handlers-no-db).
 import type { Hono } from 'hono';
-import { type AppEnv, type Bindings, named, type RouteDef } from './http';
+import { type AppDeps, type AppEnv, type Bindings, named, present, type RouteDef } from './http';
+import { stepUpRoute } from './routes/auth';
+import { personaRoutes } from './routes/persona';
 import { logout, session } from './routes/session';
 
 export type { RouteDef } from './http';
@@ -12,8 +14,7 @@ export type RouteEnv = Partial<Pick<Bindings, 'ENVIRONMENT' | 'PERSONA_ACCESS_CO
 
 /** §A4.1a guard 1: both conditions, or nothing. */
 export function personaEnabled(env: RouteEnv): boolean {
-  const code = env.PERSONA_ACCESS_CODE;
-  return env.ENVIRONMENT === 'staging' && typeof code === 'string' && code.trim().length > 0;
+  return env.ENVIRONMENT === 'staging' && present(env.PERSONA_ACCESS_CODE);
 }
 
 /** Builds are cached by what changes the table, so an isolate builds each table once. */
@@ -28,12 +29,20 @@ const healthz: RouteDef = {
   steps: [async (c) => c.json({ status: 'ok' })],
 };
 
-/** §A4.1a's API-163 and API-164: staging with the access code only. */
-const personaRoutes: readonly RouteDef[] = [];
-
 /** The routes this build serves, in registration order. */
-export function routeTable(env: RouteEnv): readonly RouteDef[] {
-  return [healthz, logout, session, ...(personaEnabled(env) ? personaRoutes : [])];
+export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
+  const personaOn = personaEnabled(env);
+  // API-001 and API-002 come with an identity provider (WI-LL-08's Google wiring); until then no build serves them.
+  const google: readonly RouteDef[] = [];
+  const googleServed = ['API-001', 'API-002'].every((id) => google.some((r) => r.id === id));
+  return [
+    healthz,
+    ...google,
+    logout,
+    stepUpRoute(deps.personas, personaOn),
+    session,
+    ...(personaOn ? personaRoutes(deps.personas, googleServed) : []),
+  ];
 }
 
 export function registerRoutes(app: Hono<AppEnv>, routes: readonly RouteDef[]): void {

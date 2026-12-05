@@ -1,14 +1,12 @@
 // Staging's persona sign-in (08 §A4.1a, WI-LL-55): the seed's personas, by key. The route takes a key, never a
 // person id, so only these people can be signed in as. Labels are role labels only (§13.3): no names.
+import { PERSONA_TEAMS, type PersonaTeam } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { isUuid } from '@pms/platform/ids';
 import type { Role } from '@pms/policy';
 
-export const PERSONA_TEAMS = ['tech', 'product', 'marketing', 'hr_and_admin', 'edge_cases'] as const;
-export type PersonaTeam = (typeof PERSONA_TEAMS)[number];
-
 export interface Persona {
-  /** The contracts' Key shape: lower snake case. */
+  /** API-163's `Persona` (contracts), plus the person it signs in as, which never leaves the server. */
   readonly key: string;
   readonly label: string;
   readonly team: PersonaTeam;
@@ -32,7 +30,7 @@ export function personaDirectory(list: readonly Persona[]): PersonaDirectory {
   const byKey = new Map<string, Persona>();
   const byPerson = new Map<string, Persona>();
   for (const p of list) {
-    const ok = KEY.test(p.key) && TEAMS.has(p.team) && isUuid(p.personId) && p.label.length >= 1 && p.label.length <= 80;
+    const ok = KEY.test(p.key) && TEAMS.has(p.team) && isUuid(p.personId) && p.label.length >= 1 && p.label.length <= 120;
     if (!ok || byKey.has(p.key) || byPerson.has(p.personId)) throw new AppError('INTERNAL', { reason: 'persona_list_invalid' });
     byKey.set(p.key, p);
     byPerson.set(p.personId, p);
