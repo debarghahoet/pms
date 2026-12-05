@@ -6,6 +6,8 @@ export { Button } from './Button/Button.tsx';
 export type { ButtonProps } from './Button/Button.tsx';
 export { DataStamp } from './DataStamp/DataStamp.tsx';
 export type { DataStampProps, StampPart } from './DataStamp/DataStamp.tsx';
+export { DateInput } from './DateInput/DateInput.tsx';
+export type { DateInputProps } from './DateInput/DateInput.tsx';
 export { Dialog, DialogTrigger } from './Dialog/Dialog.tsx';
 export type { DialogProps } from './Dialog/Dialog.tsx';
 export { DiffList } from './DiffList/DiffList.tsx';
