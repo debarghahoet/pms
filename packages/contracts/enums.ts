@@ -12,3 +12,8 @@ export type Role = z.infer<typeof Role>;
 /** The global access mode (AZ-21; `access_mode.mode`). */
 export const AccessMode = z.enum(['normal', 'read_only', 'locked']);
 export type AccessMode = z.infer<typeof AccessMode>;
+
+/** How a session signed in (`session.via`, 08 §A1.9): `persona` only on staging (§A4.1a, WI-LL-55). */
+export const SESSION_VIA = ['google', 'persona'] as const;
+export const SessionVia = z.enum(SESSION_VIA);
+export type SessionVia = z.infer<typeof SessionVia>;

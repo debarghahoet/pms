@@ -5,5 +5,6 @@ export * from './http.ts';
 export * from './auth.ts';
 export * from './capabilities.ts';
 export * from './session.ts';
+export * from './persona.ts';
 export * from './health.ts';
 export * from './endpoints.ts';
