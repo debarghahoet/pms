@@ -1,0 +1,96 @@
+# The check-in programme: Marketing people without a scorecard profile (D9) and Support Automation (D12).
+# Monthly check-ins (the Tech template); 360 twice a year and the company rating (G4).
+# 08 §4.11 as amended by 13 and the decisions of 4–5 Dec 2026. Under D20 it launches with the other teams, so the
+# check-in is G1 like Tech's (08 had G2 and G3 by population). Company defaults apply where a field is left out.
+kind: programme
+schemaVersion: 1
+programme: monthly-checkins
+title: Monthly check-ins
+ownerRole: programme_owner                      # HR admin until a lead is named
+population:
+  rules:
+    - departments: ["<Marketing department name>"]
+      withoutScorecardProfile: true             # D9: Marketing designations without a scorecard profile
+    - departments: ["<Product department name>"]
+      designationsIn: ["<Support Automation designations>"]   # D12
+  exclusiveWith: [tech-growth-checkins, product-quarterly-review, perf-marketing-weekly]
+firstReview:
+  component: monthly_checkin                    # CFG-005: day 90 from Company settings, due 14 days later (proposal)
+conversationFrequency: monthly                  # D4, CFG-044
+reviewers:
+  default: primary_manager_at_open              # 02 §4.4: the reviewer is the primary manager
+  overrides: []
+  splitPeriod: most_days_then_latest
+forms:
+  - key: monthly_checkin_form                   # as Tech's
+    title: Monthly check-in
+    questions:
+      - { type: date, id: conversation_date, label: "Date of the conversation", required: true, defaultToday: true }
+      - { type: pointers, id: pointers, label: "Pointers", min: 2, max: 3, maxChars: 280, copyable: true }
+      - { type: concern_flag, id: concern_flag, label: "Is anything off track?", noteMaxChars: 200 }
+      - { type: action_items, id: action_items, label: "Action items", carryForward: true, maxItems: 6 }
+  - key: feedback_360_form
+    title: Feedback for a colleague
+    questions:
+      - { type: text, id: going_well, label: "What is going well", required: true, maxChars: 1500 }
+      - { type: text, id: even_better, label: "What would make it even better", required: true, maxChars: 1500 }
+components:
+  - key: monthly_checkin
+    type: checkin
+    label: Monthly check-in
+    gate: G1
+    cadence: monthly
+    window: { open: period_start, due: last_working_day, grace: 5d }
+    eligibility: { employmentTypes: [employee, intern, contract] }
+    actor: reviewer_or_delegate
+    countsAsConversation: true
+    form: monthly_checkin_form
+    reminders: { beforeDue: [3d], overdue: [1d, 5d], escalate: { to: skip_level, after: 10d }, digest: true }
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }
+  - key: feedback_360                           # D26: a 360 for every team, twice a year (08 had none here, M12)
+    type: feedback
+    label: 360 feedback
+    gate: G4
+    mode: reviewer_visible                      # OPEN (13 open question 4): Tech's mode as the starting point (D54)
+    k: 3
+    raters: { min: 2, max: 3 }                  # OPEN (13 open question 4): Tech's range (CFG-127)
+    nominatedBy: self
+    approvedBy: reviewer
+    scored: false                               # PM-10, BR-52
+    form: feedback_360_form
+    rounds:                                     # CFG-129; offsets as Tech's (proposal)
+      - moment: mid_year
+        nominationWindow: { open: period_end-45d, due: period_end-38d }
+        window: { open: period_end-37d, due: period_end-24d }
+      - moment: annual
+        nominationWindow: { open: period_end-45d, due: period_end-38d }
+        window: { open: period_end-37d, due: period_end-24d }
+  - key: company_rating
+    type: company_rating
+    label: Company rating
+    gate: G4
+    moments:
+      - { key: mid_year, period: H1, window: { open: period_end+1d, due: period_end+20d }, before: [feedback_360] }
+      - { key: annual, period: full_year, window: { open: period_end-30d, due: period_end-10d }, before: [feedback_360] }
+    suggestionSource: none
+    evidence: [checkins, concern_flags, feedback, links]
+    departmentHeadReview: on_where_head_not_reviewer   # in Marketing: everyone except the head's direct reports
+    eligibility: { employmentTypes: [employee, contract], interns: exclude }
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }
+# goals: none yet. Outcome goals for this programme are open (13: CFG-056).
+visibility:
+  checkinContent: [self, primary_manager, delegate]   # skip-level and department head: metadata (06 §7.1)
+  hrContent: case_grant_only
+guardrails:
+  noSurprises:
+    signals: [{ source: checkin_concern_flag, n: 2 }]
+    lookback: rating_period
+  deviation: { from: [last_company_rating] }
+sop:                                            # D64, CFG-051: HR writes the text; the team leads review it (D21)
+  blocks:
+    - { key: intro, body: "<What the programme is for, and that conversations happen monthly (D4).>" }
+    - { key: local_practice, body: "<How check-ins run for these roles.>" }
+    - { key: support_contact, body: "<Who to contact with questions.>" }
+    - { key: faq, body: "<Frequently asked questions.>" }
+outputs:
+  modes: [rpt08_company_rating]

@@ -1,0 +1,166 @@
+# Product: quarterly outcome goals, self-review, manager review and 1:1 (G2); 360 twice a year and the company
+# rating (G4). 08 §4.11 as amended by 13 and the decisions of 4–5 Dec 2026. Values in <angle brackets> are
+# placeholders filled before publishing. Windows are proposals (02 §4). Company defaults apply where a field is
+# left out (D6; 13 §2.3).
+kind: programme
+schemaVersion: 1
+programme: product-quarterly-review
+title: Product quarterly review
+ownerRole: programme_owner                      # Product lead
+population:
+  rules:
+    - departments: ["<Product department name>"]
+      designationsNotIn: ["<Support Automation designations>"]   # they join monthly-checkins (D12)
+  exclusiveWith: [tech-growth-checkins, perf-marketing-weekly, monthly-checkins]
+firstReview:
+  component: one_on_one                         # CFG-005: Product's 1:1; day 90 from Company settings, due 14 days later (proposal)
+conversationFrequency: quarterly                # D4, CFG-044
+reviewers:
+  default: primary_manager_at_open              # analysts: per their reporting line (D12)
+  overrides: []
+  splitPeriod: most_days_then_latest
+scales:
+  - key: product_4pt                            # R9; D4: mapped onto the company scale, shown only (PM-04, CFG-027)
+    points:
+      - { value: 1, label: "Below standard", descriptor: "<descriptor from the Product lead>", companyEquivalent: 2 }
+      - { value: 2, label: "Meets standard", descriptor: "<descriptor>", companyEquivalent: 3 }
+      - { value: 3, label: "Above standard", descriptor: "<descriptor>", companyEquivalent: 4 }
+      - { value: 4, label: "Exceptional", descriptor: "<descriptor>", companyEquivalent: 5 }
+  - key: goal_delivery                          # D26, CFG-058: 3 anchored points (proposal); the anchors are the Product lead's text
+    points:
+      - { value: 1, label: "<label>", descriptor: "<anchor from the Product lead>" }
+      - { value: 2, label: "<label>", descriptor: "<anchor from the Product lead>" }
+      - { value: 3, label: "<label>", descriptor: "<anchor from the Product lead>" }
+forms:
+  - key: self_review_form                       # R3
+    title: Quarterly self-review
+    questions:
+      - { type: text, id: went_right, label: "What went right this quarter", required: true, maxChars: 2000 }
+      - { type: pointers, id: top_projects, label: "Top projects", min: 1, max: 5, maxChars: 280 }
+      - { type: text, id: interests, label: "Interests and side explorations", required: false, maxChars: 1500 }
+      - { type: text, id: wanted_but_couldnt, label: "What I wanted to do but couldn't", required: false, maxChars: 1500 }
+  - key: manager_review_form                    # R3, R9
+    title: Quarterly manager review
+    questions:
+      - { type: text, id: qualitative_feedback, label: "Feedback", required: true, maxChars: 3000 }
+      - { type: rating, id: quarter_rating, label: "Quarter rating", scale: product_4pt, required: true }
+  - key: one_on_one_form                        # R4, R11
+    title: Review 1:1
+    questions:
+      - { type: date, id: conversation_date, label: "Date of the 1:1", required: true, defaultToday: true }
+      - { type: pointers, id: discussion_notes, label: "Discussion notes", min: 1, max: 5, maxChars: 280 }
+      - { type: action_items, id: action_items, label: "Action items", carryForward: true, maxItems: 6 }
+  - key: product_checkin_form                   # optional check-ins (R6, PM-07)
+    title: Check-in
+    questions:
+      - { type: date, id: conversation_date, label: "Date of the conversation", required: true, defaultToday: true }
+      - { type: pointers, id: pointers, label: "Pointers", min: 1, max: 3, maxChars: 280 }
+      - { type: concern_flag, id: concern_flag, label: "Is anything off track?", noteMaxChars: 200 }
+      - { type: action_items, id: action_items, label: "Action items", carryForward: true, maxItems: 6 }
+  - key: feedback_360_form
+    title: Feedback for a colleague
+    questions:
+      - { type: text, id: going_well, label: "What is going well", required: true, maxChars: 1500 }
+      - { type: text, id: even_better, label: "What would make it even better", required: true, maxChars: 1500 }
+components:
+  - key: self_review
+    type: review
+    label: Self-review
+    gate: G2
+    role: self
+    cadence: quarterly
+    window: { open: period_end-9d, due: period_end+5d }        # last 10 days of the quarter; quarter end + 5 days
+    form: self_review_form
+    eligibility: { employmentTypes: [employee, intern, contract] }
+    reminders: { beforeDue: [3d], overdue: [1d], escalate: null, digest: true }
+  - key: manager_review
+    type: review
+    label: Manager review
+    gate: G2
+    role: manager
+    cadence: quarterly
+    startsAfter: self_review_submitted_or_closed
+    window: { open: period_end-9d, due: period_end+20d }       # proposal; aligned with the company rating windows
+    form: manager_review_form
+    rating: { scale: product_4pt, outcome: quarter_rating }    # omitted for conversation-only participants (BR-20)
+    release: { mode: on_approval, commonDateQuarters: [Q2, Q4] }   # R10; Q2, Q4 released whole on the common date (PM-13)
+    countsAsConversation: true
+    eligibility: { employmentTypes: [employee, intern, contract] }   # D6 defaults: day 15, 90 days for the rating, interns unrated
+    reminders: { beforeDue: [3d], overdue: [1d, 5d], escalate: { to: skip_level, after: 10d }, digest: true }
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }
+  - key: one_on_one
+    type: review
+    label: Review 1:1
+    gate: G2
+    role: one_on_one
+    cadence: quarterly
+    startsAfter: release                        # 09 Handback b: the employee reads the review first
+    window: { open: period_end+1d, due: period_end+35d }
+    form: one_on_one_form
+    countsAsConversation: true
+    eligibility: { employmentTypes: [employee, intern, contract] }
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }
+  - key: product_checkins
+    type: checkin
+    label: Check-in (optional)
+    gate: G2
+    cadence: on_demand
+    eligibility: { employmentTypes: [employee, intern, contract] }
+    actor: reviewer_or_delegate
+    countsAsConversation: true
+    form: product_checkin_form
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }
+  - key: feedback_360                           # D26 replaces 08's phase-2 peer feedback: a 360 twice a year
+    type: feedback
+    label: 360 feedback
+    gate: G4
+    mode: anonymous                             # D54 (proposed), D12: Product peers anonymous at k = 3
+    k: 3
+    raters: { min: 3, max: 5, recommended: 4 }  # AZ-97: at least k, k + 1 recommended (CFG-127, proposal)
+    nominatedBy: self
+    approvedBy: reviewer
+    scored: false                               # PM-10, BR-52
+    form: feedback_360_form
+    rounds:                                     # CFG-129; offsets as Tech's (proposal)
+      - moment: mid_year
+        nominationWindow: { open: period_end-45d, due: period_end-38d }
+        window: { open: period_end-37d, due: period_end-24d }
+      - moment: annual
+        nominationWindow: { open: period_end-45d, due: period_end-38d }
+        window: { open: period_end-37d, due: period_end-24d }
+  - key: company_rating
+    type: company_rating
+    label: Company rating
+    gate: G4
+    moments:                                    # at Q2 (H1) and Q4 (full year), with the manager review (PM-11)
+      - { key: mid_year, period: H1, window: { open: period_end+1d, due: period_end+20d }, before: [feedback_360] }
+      - { key: annual, period: full_year, window: { open: period_end-30d, due: period_end-10d }, before: [feedback_360] }   # Q4 reviewed early (04 §6)
+    suggestionSource: none                      # PM-04
+    evidence: [reviews, quarter_ratings, checkins, concern_flags, feedback, links]
+    departmentHeadReview: on_where_head_not_reviewer   # off today: the head is the reviewer (PM-12)
+    eligibility: { employmentTypes: [employee, contract], interns: exclude }
+    acknowledge: { required: true, commentMaxChars: 1000, dueDays: 7, notAcknowledgedAfterDays: 14 }
+goals:                                          # D26: Product's quarterly outcome goals
+  perPerson: { min: 1, max: 3 }                 # CFG-056 (proposal)
+  fieldMaxChars: { problem: 300, intendedValue: 300, howWeKnow: 300 }   # CFG-057 (proposal)
+  deliveryScale: goal_delivery                  # CFG-058
+visibility:
+  checkinContent: [self, primary_manager, delegate]   # 06 §7.1: skip-level and department head get metadata
+  reviewContentBeforeRelease: [self, assigned_reviewer]   # the self-review: reviewer after submit (06 §7.1)
+  reviewContentAfterRelease: [self, assigned_reviewer, skip_level, department_head]
+  hrContent: case_grant_only
+guardrails:
+  noSurprises:
+    signals:
+      - { source: released_quarter_rating, atOrBelow: 1, n: 1 }   # "Below standard" (PM-08, D31)
+      - { source: checkin_concern_flag, n: 2 }
+    lookback: rating_period
+  deviation: { from: [last_company_rating] }
+sop:                                            # D64, CFG-051: HR writes the text; the Product lead reviews it (D21)
+  blocks:
+    - { key: intro, body: "<What the programme is for, and that conversations happen each quarter (D4).>" }
+    - { key: local_practice, body: "<How Product sets outcome goals and runs reviews and 1:1s.>" }
+    - { key: support_contact, body: "<Who to contact with questions.>" }
+    - { key: faq, body: "<Frequently asked questions.>" }
+outputs:
+  modes: [rpt08_company_rating]
