@@ -12,4 +12,5 @@ export * from './records.ts';
 export * from './cycles.ts';
 export * from './team.ts';
 export * from './scorecards.ts';
+export * from './tasks.ts';
 export * from './endpoints.ts';
