@@ -177,9 +177,9 @@ export const RECORD_ENDPOINTS = {
   // A company rating's start answers with an Outcome; that view arrives with WI-LL-29.
   'API-012': { id: 'API-012', method: 'POST', path: '/api/v1/assignments/:id/start', params: z.strictObject({ id: Id }), body: EmptyBody, response: RecordFull },
   'API-014': { id: 'API-014', method: 'GET', path: '/api/v1/records/:id', params: RecordParams, response: RecordView },
-  'API-015': { id: 'API-015', method: 'PUT', path: '/api/v1/records/:id/draft', params: RecordParams, body: DraftBody, response: DraftSaved },
+  'API-015': { id: 'API-015', method: 'PUT', path: '/api/v1/records/:id/draft', params: RecordParams, body: DraftBody, response: DraftSaved, ifMatch: 'required' },
   'API-016': { id: 'API-016', method: 'DELETE', path: '/api/v1/records/:id/draft', params: RecordParams, response: 'no_content' },
-  'API-017': { id: 'API-017', method: 'POST', path: '/api/v1/records/:id/submit', params: RecordParams, body: SubmitBody, response: RecordFull },
+  'API-017': { id: 'API-017', method: 'POST', path: '/api/v1/records/:id/submit', params: RecordParams, body: SubmitBody, response: RecordFull, ifMatch: 'required' },
   'API-018': { id: 'API-018', method: 'POST', path: '/api/v1/records/:id/amend', params: RecordParams, body: AmendBody, response: RecordFull },
   'API-019': { id: 'API-019', method: 'POST', path: '/api/v1/records/:id/acknowledge', params: RecordParams, body: AcknowledgeBody, response: RecordFull },
   'API-020': {
