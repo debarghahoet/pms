@@ -38,6 +38,7 @@
   }
 
   .form {
+    flex-basis: 100%;                                         /* the step-up form: the whole row of OutcomePage's actions */
     display: grid;
     justify-items: start;                                     /* the button keeps its own width */
     gap: var(--space-4);                                      /* 16 between fields (DESIGN.md) */
