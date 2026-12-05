@@ -43,8 +43,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The gitleaks CLI (MIT licence), not gitleaks-action: the action needs a paid licence for an
-      # organisation's repositories. The download is checked against the release's published SHA-256.
+      # The gitleaks CLI (MIT licence), not gitleaks-action: for an organisation's repositories the action
+      # needs a licence key, and getting one means sending a name, an email and the company to a sign-up
+      # form. The download is checked against the release's published SHA-256.
       - name: Install gitleaks 8.30.1
         run: |
           set -euo pipefail
