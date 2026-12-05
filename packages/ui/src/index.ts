@@ -12,6 +12,8 @@ export { Dialog, DialogTrigger } from './Dialog/Dialog.tsx';
 export type { DialogProps } from './Dialog/Dialog.tsx';
 export { DiffList } from './DiffList/DiffList.tsx';
 export type { Change, DiffListProps } from './DiffList/DiffList.tsx';
+export { ErrorSummary } from './ErrorSummary/ErrorSummary.tsx';
+export type { ErrorSummaryProps, FormError } from './ErrorSummary/ErrorSummary.tsx';
 export type { FieldProps } from './Field/Field.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
 export type { IconName, IconProps } from './Icon/Icon.tsx';

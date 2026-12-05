@@ -1,0 +1,43 @@
+/* CMP-21 ErrorSummary: an inline alert in the danger colours, radius 8 (DESIGN.md rounded.8, 11 §6.1). Inset 1 + 12 = 13 ≥ 8: its links keep their own radius (own). Ladder 8 < 12. */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: var(--size-border) solid var(--color-danger-border);  /* decorative: the words and the shape carry it */
+    border-radius: var(--radius-8);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-text);
+  }
+  /* it takes focus after a failed submit: the kit's ring, which follows the radius (8 + 2 = 10) */
+  .root:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .heading {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);                                    /* the error shape to its words (11 §13.4) */
+    margin: 0;
+    font-family: var(--text-label-family);
+    font-size: var(--text-label);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-label-lh);
+    letter-spacing: var(--text-label-tracking);
+  }
+  .icon {
+    flex: none;                                               /* 20 px beside 14/20 text: no offset */
+  }
+  /* each link is a standalone Link: 24 px tall (2.5.8), 44 on touch (D92), so the rows need no gap */
+  .list {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
