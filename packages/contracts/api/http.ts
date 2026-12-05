@@ -19,13 +19,15 @@ export const IDEMPOTENCY_REPLAYED_HEADER = 'Idempotency-Replayed';
 /** On every response, and in the log line and the audit event (08 §7.1). */
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
-/** 08 §7.3's catalogue id, `API-001` to `API-162`. */
+/** 08 §7.3's catalogue id, `API-001` to `API-130`, and §A0's `API-131` to `API-166`. */
 export type ApiId = `API-${string}`;
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
  * One catalogue entry. `path` uses `:name` segments, which `params` describes. `response` is the JSON body of a
  * success, or `no_content` (204) or `redirect` (302). The common errors of 08 §7.3 apply to every entry.
+ * `stagingOnly` marks a route that exists only on staging with its secret set (08 §A4.1a, guards 1 and 2); such
+ * routes are kept out of `API_ENDPOINTS`.
  */
 export interface Endpoint {
   readonly id: ApiId;
@@ -35,4 +37,5 @@ export interface Endpoint {
   readonly query?: z.ZodType;
   readonly body?: z.ZodType;
   readonly response: z.ZodType | 'no_content' | 'redirect';
+  readonly stagingOnly?: true;
 }

@@ -29,6 +29,12 @@ describe('navItemsFor', () => {
     expect(navItemsFor(['me.scorecard'])).toEqual(['tasks', 'me']);
   });
 
+  it("shows 08 §A4.9's new bases: a receiving manager without reports, a programme owner's cycles", () => {
+    expect(navItemsFor(['team.changes'])).toEqual(['tasks', 'me', 'team']); // D50
+    expect(navItemsFor(['programme.cycles'])).toEqual(['tasks', 'me', 'programme']); // D25
+    expect(navItemsFor(['me.goals'])).toEqual(['tasks', 'me']); // D26
+  });
+
   it('keeps the fixed order, whatever order the capabilities come in', () => {
     expect(navItemsFor(['admin.system', 'team.my_team', 'oversight.completion', 'team.delegations'])).toEqual([
       'tasks',

@@ -2,7 +2,7 @@
 // (08 §7.3, §8.3; 09 §3.1, §3.8; 12 LS-5, CMP-56, CMP-65).
 import { z } from 'zod';
 import { Key } from '../config/common.ts';
-import { AccessMode, Role } from '../enums.ts';
+import { AccessMode, Role, SessionVia, SignedInStatus } from './access.ts';
 import { Capability } from './capabilities.ts';
 import { BusinessDate, type Endpoint, Id, Instant } from './http.ts';
 
@@ -45,12 +45,14 @@ export const Banners = z.strictObject({
 });
 
 /**
- * API-005. 08 §7.3 lists person, roles, flags, mode, notice and `stepUpUntil`. Added here: the session's limits,
- * which SessionDialog's warnings need (12 CMP-56; AZ-13, AZ-14), the capabilities, and the banners. The work email
- * is left out: the shell doesn't show it.
+ * API-005. 08 §7.3 lists person, roles, flags, mode, notice and `stepUpUntil`, and §A4.1a adds `via`. Added here: the
+ * session's limits, which SessionDialog's warnings need (12 CMP-56; AZ-13, AZ-14), the capabilities, and the banners.
+ * The work email is left out: the shell doesn't show it.
  */
 export const Session = z.strictObject({
-  person: z.strictObject({ id: Id, displayName: DisplayName, status: z.enum(['active', 'on_notice']) }),
+  person: z.strictObject({ id: Id, displayName: DisplayName, status: SignedInStatus }),
+  /** `session.via`: for `persona`, STEP_UP_REQUIRED opens the persona step-up instead of Google's (§A4.1a, §A4.9). */
+  via: SessionVia,
   roles: z.array(RoleHeld).max(50),
   prefs: Prefs,
   mode: AccessMode,
