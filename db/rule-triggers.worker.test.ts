@@ -67,7 +67,7 @@ async function person(id: string): Promise<void> {
     `INSERT INTO person (id, work_email, display_name, employment_type, status, created_via, created_at, updated_at)
      VALUES (?, ?, ?, 'employee', 'active', 'load', ?, ?)`,
     id,
-    `${id}@test.invalid`,
+    `${id}@`, // the CHECK needs a lower-case value with @ after the first character; no address
     `Synthetic ${id}`,
     T,
     T,
@@ -104,7 +104,7 @@ beforeAll(async () => {
   await ok(
     `INSERT INTO programme_version (id, programme_id, seq, kind, schema_version, definition_json, sha256, source_commit,
        authored_by_email, validation_json, state, published_by_person_id, published_at, created_at)
-     VALUES ('pv-1', 'prog-1', 1, 'full', 1, '{}', ?1, 'c0', 'author@test.invalid', '[]', 'published', 'hr-a', ?2, ?2)`,
+     VALUES ('pv-1', 'prog-1', 1, 'full', 1, '{}', ?1, 'c0', 'author-1', '[]', 'published', 'hr-a', ?2, ?2)`,
     SHA('a'),
     T,
   );
@@ -203,7 +203,7 @@ describe('db/migrations rule triggers on a local D1', () => {
     await ok(
       `INSERT INTO programme_version (id, programme_id, seq, kind, schema_version, definition_json, sha256, source_commit,
          authored_by_email, validation_json, state, published_by_person_id, published_at, created_at)
-       VALUES (?, 'prog-1', ?, 'full', 1, '{}', ?, 'c0', 'author@test.invalid', '[]', ?, ?, ?, ?)`,
+       VALUES (?, 'prog-1', ?, 'full', 1, '{}', ?, 'c0', 'author-1', '[]', ?, ?, ?, ?)`,
       'pv-2', 2, SHA('b'), 'published', 'hr-a', T, T,
     );
     await fails(`UPDATE programme_version SET definition_json = '{"a":1}' WHERE id = 'pv-2'`, [], 'immutable');
@@ -213,7 +213,7 @@ describe('db/migrations rule triggers on a local D1', () => {
     await ok(
       `INSERT INTO programme_version (id, programme_id, seq, kind, schema_version, definition_json, sha256, source_commit,
          authored_by_email, validation_json, state, created_at)
-       VALUES ('pv-3', 'prog-1', 3, 'full', 1, '{}', ?, 'c0', 'author@test.invalid', '[]', 'draft', ?)`,
+       VALUES ('pv-3', 'prog-1', 3, 'full', 1, '{}', ?, 'c0', 'author-1', '[]', 'draft', ?)`,
       SHA('c'), T,
     );
     await ok(`UPDATE programme_version SET definition_json = '{"a":1}' WHERE id = 'pv-3'`);
@@ -224,7 +224,7 @@ describe('db/migrations rule triggers on a local D1', () => {
     await ok(`INSERT INTO rating_definition (id, key, created_at, updated_at) VALUES ('rd-1', 'company_rating', ?1, ?1)`, T);
     const version = `INSERT INTO rating_definition_version (id, rating_definition_id, seq, schema_version, definition_json,
                        sha256, source_commit, authored_by_email, state, created_at)
-                     VALUES (?, 'rd-1', ?, 1, '{}', ?, 'c0', 'author@test.invalid', ?, ?)`;
+                     VALUES (?, 'rd-1', ?, 1, '{}', ?, 'c0', 'author-1', ?, ?)`;
     await ok(version, 'rdv-1', 1, SHA('a'), 'published', T);
     await fails(`UPDATE rating_definition_version SET definition_json = '{"a":1}' WHERE id = 'rdv-1'`, [], 'immutable');
     await ok(`UPDATE rating_definition_version SET state = 'superseded' WHERE id = 'rdv-1'`);
