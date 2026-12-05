@@ -12,33 +12,16 @@ import { d1DataKeyStore } from '../../packages/platform/crypto/dal/data-key.ts';
 import { applyMigrations } from '../test-migrations.ts';
 import { buildSeed, type Seed } from './build.ts';
 import { PERSONAS, SEED_EMAIL_DOMAIN } from './personas.ts';
-import { currentKek, seedSealer } from './seal.ts';
-import { SYNTHETIC_ONLY_GUARD, seedSql, tierStatements } from './sql.ts';
+import { seedSql } from './sql.ts';
+import { applyStatements, contentStatements, SEED_SOURCES, TEST_KEK } from './testkit.ts';
 
-// Vite reads the definitions, as config:check reads them from disk
-const sources = Object.entries(import.meta.glob<string>('../../config/**/*.yaml', { query: '?raw', import: 'default', eager: true })).map(
-  ([path, text]) => ({ path: path.replace(/^(\.\.\/)+/, ''), text }),
-);
-/** A test KEK: 32 bytes 0…31, base64url. Not a secret. */
-const TEST_KEK = { CONTENT_KEK_V1: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8', KEK_CURRENT: '1' };
 const AT = '2026-12-01T03:30:00.000Z';
 
 let seed: Seed;
 let plain: string[];
 
-async function contentFile(secrets: Record<string, string>): Promise<string[]> {
-  const kek = currentKek(secrets);
-  if (!kek) throw new Error('no KEK');
-  const sealer = await seedSealer(kek, seed.ops, 4, AT);
-  return [SYNTHETIC_ONLY_GUARD, ...sealer.header, ...(await tierStatements(seed.ops, 'content', sealer.seal))];
-}
-
-async function apply(statements: readonly string[]): Promise<void> {
-  // The same lines `wrangler d1 execute --file` runs, in batches (each batch is one transaction)
-  for (let i = 0; i < statements.length; i += 250) {
-    await env.DB.batch(statements.slice(i, i + 250).map((s) => env.DB.prepare(s)));
-  }
-}
+const contentFile = (secrets: Readonly<Record<string, string>>) => contentStatements(seed, secrets);
+const apply = (statements: readonly string[]) => applyStatements(env.DB, statements);
 
 async function counts(): Promise<Record<string, number>> {
   const tables = [...new Set(seed.ops.map((o) => o.table))].sort();
@@ -51,7 +34,7 @@ const all = async <T>(sql: string, ...binds: unknown[]) => (await env.DB.prepare
 
 beforeAll(async () => {
   await applyMigrations(env.DB);
-  seed = await buildSeed({ sources });
+  seed = await buildSeed({ sources: SEED_SOURCES });
   plain = await seedSql(seed, 'plain');
   await apply(plain);
 });

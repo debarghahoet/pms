@@ -33,10 +33,13 @@ const JUDGEMENTS = ['Delivered in full and measured as agreed.', 'Partly deliver
 
 type GoalState = 'draft' | 'proposed' | 'agreed' | 'judged' | 'dropped';
 
-/** Personas whose goals show particular states (§A4.1a): the Tech engineer and the Product member. */
+/** This quarter's goals for the personas (§A4.1a) and one colleague each, so every state shows in both programmes
+ * whatever the draws give everyone else (last quarter's are judged or dropped). */
 const SHOWCASE: Readonly<Record<string, readonly GoalState[]>> = {
   'tech.engineer.07': ['agreed', 'agreed', 'proposed'],
+  'tech.engineer.08': ['agreed', 'draft', 'dropped'],
   'product.member.01': ['agreed', 'draft', 'dropped'],
+  'product.member.02': ['agreed', 'proposed'],
 };
 
 const keyResultId = (dept: string, quarter: string, ordinal: number) => seedId('key_result', dept, quarter, ordinal);
@@ -172,16 +175,20 @@ function writePersonGoals(w: SeedWriter, org: Org, cycle: SeedCycle, p: Particip
   const agreedDays: DayNumber[] = [];
   const dept = s.dept as DeptKey;
   const krCount = dept === 'tech' || dept === 'product' ? KEY_RESULTS[dept].length : 0;
-  states.forEach((state, i) => {
+  states.forEach((drawn, i) => {
     const id = seedId('goal', cycle.id, s.key, i + 1);
     const content = JSON.stringify(GOALS[r.int(0, GOALS.length - 1)]);
-    const drafted = Math.min(org.asOf - 1, setting.openDay + r.int(0, 6));
-    const agreed = Math.min(org.asOf - 1, drafted + r.int(1, 4));
+    // Drafted in the goal-setting window, agreed a few days later; nothing happens on or after the as-of day
+    const drafted = setting.openDay + r.int(0, 6);
+    const agreed = drafted + r.int(1, 4);
     const kr = krCount > 0 && r.chance(0.8) ? keyResultId(dept, cycle.periodKey, r.int(1, krCount)) : null;
-    const everAgreed = state === 'agreed' || state === 'judged' || (state === 'dropped' && i % 2 === 0);
+    if (drafted >= org.asOf) return;
+    const state: GoalState = agreed >= org.asOf && (drawn === 'agreed' || drawn === 'judged') ? 'proposed' : drawn;
+    const everAgreed = agreed < org.asOf && (state === 'agreed' || state === 'judged' || (state === 'dropped' && i % 2 === 0));
     const judgedDay = review.dueDay - 5;
     const version = { draft: 1, proposed: 2, agreed: 3, judged: 4, dropped: everAgreed ? 4 : 2 }[state];
-    const updated = state === 'judged' ? ist(judgedDay, 17, 0) : state === 'dropped' ? ist(Math.min(org.asOf - 1, agreed + 10), 10, 0) : ist(everAgreed ? agreed : drafted, 16, 0);
+    const droppedDay = Math.min(org.asOf - 1, (everAgreed ? agreed : drafted) + 10);
+    const updated = state === 'judged' ? ist(judgedDay, 17, 0) : state === 'dropped' ? ist(droppedDay, 10, 0) : ist(everAgreed ? agreed : drafted, 16, 0);
     w.insert(
       'goal',
       {
