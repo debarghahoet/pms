@@ -88,17 +88,27 @@ export function formatPath(path: ConfigPath): string {
   return out === '' ? '(root)' : out;
 }
 
-/** Layer 1: one issue per zod issue, with 08's codes. */
-export function fromZod(error: z.ZodError): ConfigIssue[] {
+function valueAt(input: unknown, path: ConfigPath): unknown {
+  let value = input;
+  for (const part of path) value = typeof value === 'object' && value !== null ? (value as Record<string | number, unknown>)[part] : undefined;
+  return value;
+}
+
+/** Layer 1: one issue per zod issue, with 08's codes. A missing required key is CFG_TYPE, whatever its schema. */
+export function fromZod(error: z.ZodError, input: unknown): ConfigIssue[] {
   const out: ConfigIssue[] = [];
   for (const zi of error.issues) {
     const path = zi.path.filter((p): p is string | number => typeof p !== 'symbol');
+    if (zi.code !== 'unrecognized_keys' && valueAt(input, path) === undefined) {
+      out.push(issue('CFG_TYPE', path, `required: ${zi.message}`));
+      continue;
+    }
     switch (zi.code) {
       case 'unrecognized_keys':
         for (const key of zi.keys) out.push(issue('CFG_UNKNOWN_KEY', [...path, key], `unknown key "${key}"`));
         break;
       case 'invalid_type':
-        out.push(issue('CFG_TYPE', path, zi.message.includes('received undefined') ? `required: ${zi.message}` : zi.message));
+        out.push(issue('CFG_TYPE', path, zi.message));
         break;
       case 'too_small':
       case 'too_big':

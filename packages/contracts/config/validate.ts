@@ -46,7 +46,7 @@ type ComponentOf<T extends Component['type']> = Extract<Component, { type: T }>;
 
 function parse<T>(schema: ZodType<T>, json: unknown): Validated<T> {
   const result = schema.safeParse(json);
-  return result.success ? { value: result.data, issues: [] } : { issues: fromZod(result.error) };
+  return result.success ? { value: result.data, issues: [] } : { issues: fromZod(result.error, json) };
 }
 
 function duplicates<K>(keys: readonly K[], pathOf: (i: number) => ConfigPath, what: string, out: ConfigIssue[]): void {
