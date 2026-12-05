@@ -25,6 +25,7 @@
 | eye | "Visible to" line | n/a | |
 | chevron | Menus, disclosures (down/up), back links (left), row links (right) | n/a | one drawing, turned by `direction` |
 | info | InlineMessage | n/a | |
+| error | Field's error message, the error summary, the paused notice (11 §9.1 #12) | n/a | "!" in a circle: info turned over |
 | spinner | A busy Button (11 §9.1 #15) | n/a | an open arc; Button turns it through motion.css |
 | sm / md | sm beside `--text-chip` and `--text-caption`; md beside `--text-ui` and larger | n/a | 11 §13.4 |
 
@@ -65,4 +66,4 @@
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.
-- Differs from 11 §9.1: CMP-18's set is used (check and info). 11 §9.1 lists "! in a circle" (error) and a spinner instead. The spinner is added for Button's pending state, so the set is 15 drawings; the error shape waits for its first consumer (ErrorSummary).
+- Differs from 11 §9.1: CMP-18's set is used (check and info). 11 §9.1 lists "! in a circle" (error) and a spinner instead. The spinner is added for Button's pending state, and the error shape for Field's error message, its first consumer (5 Dec 2026), so the set is 16 drawings: one over 11 §9.1's 15, inside 09's "at most about 15".
