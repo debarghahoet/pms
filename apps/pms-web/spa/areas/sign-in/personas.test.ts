@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announced, heading, mountAnnouncer, mountApp, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { PERSON_MENU } from '../../routing/personMenu.tsx';
 import { SESSION, apiError, json, noContent, signedIn, signedOut, type Answer } from '../../testing/fakeWorker.ts';
-import { OUTCOME_PAGES, SIGNED_OUT_PAGE, SIGNING_IN, SIGN_IN_PAGE, STEP_UP_TITLE } from './copy.ts';
+import { OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGNING_IN, SIGN_IN_PAGE, STEP_UP_TITLE } from './copy.ts';
 import { PERSONA_COPY, PERSONA_MESSAGES } from './personas.tsx';
 import { browser } from './signIn.tsx';
 
@@ -88,6 +88,20 @@ describe('a staging build (08 §A4.1a, guard 5)', () => {
     expect(screen.getByRole('link', { name: SIGNED_OUT_PAGE.action }).getAttribute('href')).toBe('/sign-in');
     await act(() => router.navigate({ href: '/sign-in' }));
     expect(await heading(SIGN_IN_PAGE.title)).toBeTruthy();
+    expect(trigger().textContent).toBe(PERSONA_COPY.choose);
+  });
+
+  it("after a session ends mid-visit, /session-ended's action leads to the picker, with the page to come back to", async () => {
+    const worker = signedIn({}, { 'GET /auth/personas': () => json(PERSONAS) });
+    const { router } = await openApp('/tasks', worker);
+    act(() => worker.system.report({ answered: true, ok: false, write: false, failure: 'session-ended' }));
+    expect(await heading(SESSION_ENDED_PAGE.title)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: SESSION_ENDED_PAGE.action })).toBeNull();
+    const action = screen.getByRole('link', { name: SESSION_ENDED_PAGE.action }).getAttribute('href') ?? '';
+    expect(action).toBe('/sign-in?return=%2Ftasks');
+    await act(() => router.navigate({ href: action }));
+    expect(await heading(SIGN_IN_PAGE.title)).toBeTruthy();
+    expect(router.state.location.search).toEqual({ return: '/tasks' });
     expect(trigger().textContent).toBe(PERSONA_COPY.choose);
   });
 });

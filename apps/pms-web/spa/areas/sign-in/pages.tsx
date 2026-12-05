@@ -53,14 +53,22 @@ export function SignedOutPage(): ReactNode {
   );
 }
 
-/** `/session-ended?return=`: sign in again, then back to the page (D84). */
+/**
+ * `/session-ended?return=`: sign in again, then back to the page (D84). Staging, as on `/signed-out`, goes to
+ * `/sign-in`, with the page to come back to, which the persona sign-in returns to.
+ */
 export function SessionEndedPage(): ReactNode {
   const { return: returnTo } = useSearch({ from: '/public/session-ended' });
+  const action =
+    import.meta.env.MODE === 'staging' ? (
+      <Link variant="standalone" href={returnTo ? `/sign-in?${new URLSearchParams({ return: returnTo })}` : '/sign-in'}>
+        {SESSION_ENDED_PAGE.action}
+      </Link>
+    ) : (
+      <SignInButton returnTo={returnTo}>{SESSION_ENDED_PAGE.action}</SignInButton>
+    );
   return (
-    <OutcomePage
-      title={SESSION_ENDED_PAGE.title}
-      actions={<SignInButton returnTo={returnTo}>{SESSION_ENDED_PAGE.action}</SignInButton>}
-    >
+    <OutcomePage title={SESSION_ENDED_PAGE.title} actions={action}>
       {SESSION_ENDED_PAGE.body}
     </OutcomePage>
   );
