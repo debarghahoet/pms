@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./api": "./api/index.ts",
     "./config": "./config/index.ts"
   },
   "dependencies": {

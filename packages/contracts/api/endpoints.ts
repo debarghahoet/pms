@@ -1,0 +1,7 @@
+// The catalogue so far, by 08 §7.3 id. Each group of endpoints adds its record here.
+import { AUTH_ENDPOINTS } from './auth.ts';
+import { HEALTH_ENDPOINTS } from './health.ts';
+import { SESSION_ENDPOINTS } from './session.ts';
+
+export const API_ENDPOINTS = { ...AUTH_ENDPOINTS, ...SESSION_ENDPOINTS, ...HEALTH_ENDPOINTS } as const;
+export type ApiEndpointId = keyof typeof API_ENDPOINTS;
