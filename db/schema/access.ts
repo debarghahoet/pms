@@ -18,10 +18,11 @@ import {
   ROLE,
   ROLE_GRANT_STATE,
   ROLE_SCOPE_KIND,
+  SESSION_VIA,
   SPLIT_RATING_GRANT_STATE,
 } from './enums.ts';
 
-/** AZ-13, AZ-14; hot (LL-08). */
+/** AZ-13, AZ-14; hot (LL-08). §A1.9: `via` says how the session signed in (§A4.1a: 'persona' on staging only). */
 export const session = withoutRowid(
   sqliteTable(
     'session',
@@ -37,6 +38,7 @@ export const session = withoutRowid(
       authTimeAt: instant('auth_time_at'),
       ipPrefix: text('ip_prefix').notNull(), // /24 or /48
       uaHash: text('ua_hash').notNull(),
+      via: text('via', { enum: SESSION_VIA }).notNull().default('google'),
     },
     (t) => [
       ...checks(t),

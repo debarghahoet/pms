@@ -74,6 +74,7 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 | `pms-jobs` | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `CF_ANALYTICS_TOKEN` |
 
 - **Staging:** log in to the staging account. Run `wrangler secret put <NAME> --env staging --config apps/pms-web/wrangler.toml` for `pms-web`. For `pms-jobs`, use `apps/pms-jobs/wrangler.toml`. Then run `wrangler logout`.
+- **Staging's content key in GitHub:** the repository secret `STAGING_CONTENT_KEK_V1` holds the same value as staging's `CONTENT_KEK_V1`, so `seed-staging` can seal the synthetic records. Set both from one generated value, so it never appears on screen or in a file.
 - **Staging only: `PERSONA_ACCESS_CODE`** for `pms-web`, the access code for persona sign-in (WI-LL-55, 08 §A4.1a). Generate it like the others, at least 32 random bytes, and give it to the build team only. Never set it on production: `deploy-prod` stops if production's `pms-web` has it.
 - **Production:** set them in the Cloudflare dashboard, under each Worker's settings, Variables and Secrets. Do this after its first CI deploy has created the Worker.
 
@@ -106,7 +107,8 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
    - it deploys `pms-web-staging` and `pms-jobs-staging`;
    - it runs the @smoke journey.
 2. Read the run's summary. It lists both Worker version IDs and the bundle hashes.
-3. Open `APP_ORIGIN` for staging. Every page shows the staging banner. Sign in as a persona with the access code (08 §A4.1a), or with a build-team Google account once staging's OAuth client exists. Only synthetic data is loaded (08 §13.3).
+3. Run `seed-staging` once (Actions, seed-staging, Run workflow). It applies the migrations, then the synthetic seed. Run it again only after staging's database is recreated.
+4. Open `APP_ORIGIN` for staging. Every page shows the staging banner. Sign in as a persona with the access code (08 §A4.1a), or with a build-team Google account once staging's OAuth client exists. Only synthetic data is loaded (08 §13.3).
 
 ## 7. First production release (only once every T-049 condition is met)
 

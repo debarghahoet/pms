@@ -60,6 +60,11 @@ export function applyLocal(persistTo) {
   run('npx', ['wrangler', 'd1', 'migrations', 'apply', ...WRANGLER_DB, ...persist], { capture: true });
 }
 
+/** `wrangler d1 execute --file` on the local staging copy (the seed, WI-LL-07). */
+export function executeLocalFile(file) {
+  run('npx', ['wrangler', 'd1', 'execute', ...WRANGLER_DB, '--yes', '--file', file], { capture: true });
+}
+
 /** Rows of one SELECT on the local staging copy. */
 export function queryLocal(sql, persistTo) {
   const persist = persistTo ? ['--persist-to', persistTo] : [];
