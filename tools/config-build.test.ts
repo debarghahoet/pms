@@ -90,7 +90,10 @@ const FAILING_CASES: Record<ConfigCode, readonly Case[]> = {
     () => checkSources([{ path: 'config/elsewhere/a.yaml', text: 'kind: programme\n' }]).issues,
   ],
   CFG_UNKNOWN_KEY: [() => programme('tech', (d) => (d.calendar = { performanceYearStart: '04-01' }))], // 08's calendar block is gone (D5)
-  CFG_TYPE: [() => programme('tech', (d) => delete d.conversationFrequency)],
+  CFG_TYPE: [
+    () => programme('tech', (d) => delete d.conversationFrequency),
+    () => programme('pods', scorecard((s) => delete s.profiles[0].kpis[0].bands)), // a metric KPI needs its bands
+  ],
   CFG_RANGE: [() => programme('tech', (d) => (d.components[0].acknowledge.dueDays = 31))],
   CFG_FORMAT: [() => programme('tech', (d) => (d.components[0].window.due = 'end_of_month'))],
   CFG_VALUE: [() => programme('pods', scorecard((s) => (s.source = 'csv_import')))], // D10
@@ -106,6 +109,7 @@ const FAILING_CASES: Record<ConfigCode, readonly Case[]> = {
     () => programme('pods', scorecard((s) => (s.metrics[1].key = 'ad_spend'))),
     () => programme('pods', scorecard((s) => (s.profiles[1].key = 'media_buyer'))),
     () => programme('pods', scorecard((s) => s.bands.push(structuredClone(s.bands[0])))),
+    () => programme('pods', scorecard((s) => s.profiles[0].kpis.push({ metric: 'roas', weight: 10, bands: 'achievement_points' }))), // BR-44
   ],
   CFG_REF_FORM: [() => programme('tech', (d) => (d.components[0].form = 'missing_form'))],
   CFG_REF_SCALE: [
@@ -133,6 +137,7 @@ const FAILING_CASES: Record<ConfigCode, readonly Case[]> = {
     () => programme('tech', (d) => (component(d, 'company_rating').moments[0].before = ['monthly_checkin'])),
     () => programme('tech', (d) => (component(d, 'company_rating').moments[0].before = ['missing_component'])),
   ],
+  CFG_RESERVED_KEY: [() => programme('pods', scorecard((s) => s.metrics.push({ ...s.metrics[0], key: 'work_ethics', label: 'Work ethics' })))], // 08 §5.6
   // Layer 3
   CFG_POPULATION_RULE: [() => programme('tech', (d) => (d.population.rules = [{ designationsIn: ['<designation>'] }]))],
   CFG_FREQUENCY: [() => programme('monthly', (d) => d.components.forEach((c: J) => (c.countsAsConversation = false)))],
@@ -173,6 +178,10 @@ const FAILING_CASES: Record<ConfigCode, readonly Case[]> = {
     () => programme('pods', scorecard((s) => Object.assign(s.bands[0], { input: 'company_rating', bands: [{ from: '1', point: 1 }, { from: '3', point: 3 }] }))),
   ],
   CFG_WEIGHTS_SUM: [() => programme('pods', scorecard((s) => (s.profiles[0].kpis[0].weight = 40)))],
+  CFG_WEEKLY_POINTS: [
+    () => programme('pods', scorecard((s) => (s.bands[0].bands[4].point = 6))), // a KPI band point
+    () => programme('pods', (d) => d.scales.find((s: J) => s.key === 'work_ethics').points.push({ value: 6, label: '6', descriptor: '<descriptor>' })),
+  ],
   CFG_K_TOO_LOW: [
     () => programme('tech', (d) => (component(d, 'feedback').k = 2)),
     () => programme('product', (d) => (component(d, 'feedback').raters.min = 2)),

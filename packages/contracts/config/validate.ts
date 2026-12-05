@@ -7,7 +7,7 @@ import { COMPANY_SETTINGS_SEED, CompanySettings } from './companySettings.ts';
 import { CompanyRatingDefinition } from './ratingDefinition.ts';
 import { ProgrammeDefinition } from './programme.ts';
 import type { Component } from './component.ts';
-import type { BandMapping } from './scoring.ts';
+import { type BandMapping, WORK_ETHICS_KPI } from './scoring.ts';
 import { CONTENT_CEILING, type ContentCeiling } from './visibility.ts';
 import { fromZod, issue, type ConfigIssue, type ConfigPath } from './issues.ts';
 import { isoDate, parseIsoDate, performanceYear, resolveDateRule, type Period, type PerformanceYear, type ResolvedDay } from './calendar.ts';
@@ -112,6 +112,8 @@ export function checkProgrammeReferences(p: Programme): ConfigIssue[] {
         const metrics = new Set(c.metrics.map((m) => m.key));
         const scorecardBands = new Set(c.bands.map((b) => b.key));
         c.metrics.forEach((m, mi) => {
+          if (m.key === WORK_ETHICS_KPI)
+            out.push(issue('CFG_RESERVED_KEY', at('metrics', mi, 'key'), `"${WORK_ETHICS_KPI}" names the work-ethics rating in a profile, so no metric may use it (08 §5.6)`));
           if (m.kind === 'ratio_of')
             for (const side of ['numerator', 'denominator'] as const)
               if (!metrics.has(m[side]) || m[side] === m.key)
@@ -121,14 +123,16 @@ export function checkProgrammeReferences(p: Programme): ConfigIssue[] {
               if (!c.cycleParameters.includes(parameter))
                 out.push(issue('CFG_REF_PARAMETER', at('cycleParameters'), `metric "${m.key}" needs the cycle parameter "${parameter}"`));
         });
-        c.profiles.forEach((pr, pi) =>
+        c.profiles.forEach((pr, pi) => {
+          // Each KPI once, or its weight would count twice (BR-44).
+          duplicates((pr.kpis ?? []).map((k) => k.metric), (ki) => at('profiles', pi, 'kpis', ki, 'metric'), `KPI in profile "${pr.key}"`, out);
           pr.kpis?.forEach((k, ki) => {
             if (!metrics.has(k.metric))
               out.push(issue('CFG_REF_METRIC', at('profiles', pi, 'kpis', ki, 'metric'), `metric "${k.metric}" is not in this scorecard's metrics`));
             if (!scorecardBands.has(k.bands))
               out.push(issue('CFG_REF_BANDS', at('profiles', pi, 'kpis', ki, 'bands'), `band mapping "${k.bands}" is not in this scorecard's bands`));
-          }),
-        );
+          });
+        });
         if (!scales.has(c.workEthics.scale))
           out.push(issue('CFG_REF_SCALE', at('workEthics', 'scale'), `scale "${c.workEthics.scale}" is not in scales`));
         break;
@@ -237,12 +241,24 @@ export function checkProgrammeRules(p: Programme, ctx: ValidationContext): Confi
           out.push(issue('CFG_FEEDBACK_ROUNDS', at('rounds'), `a 360 runs ${FEEDBACK_ROUNDS_PER_YEAR} rounds a year, one before each of ${RATING_MOMENTS.join(' and ')} (D26)`));
         break;
       }
-      case 'kpi_scorecard':
+      case 'kpi_scorecard': {
         c.metrics.forEach((m, mi) => {
           if (m.kind === 'imported' && decimalUnits(m.range.min) > decimalUnits(m.range.max))
             out.push(issue('CFG_RANGE_ORDER', at('metrics', mi, 'range'), `min ${m.range.min} is above max ${m.range.max}`));
         });
-        c.bands.forEach((b, bi) => checkBands(b, at('bands', bi), out));
+        c.bands.forEach((b, bi) => {
+          checkBands(b, at('bands', bi), out);
+          b.bands.forEach((band, i) => {
+            if (!onWeeklyRange(band.point))
+              out.push(issue('CFG_WEEKLY_POINTS', at('bands', bi, 'bands', i, 'point'), `point ${band.point} of "${b.key}" is outside the weekly score's 1 to ${COMPANY_SCALE_POINTS}`));
+          });
+        });
+        // The work-ethics rating is a KPI point when a profile weights it (M7, 08 §5.6).
+        const si = p.scales.findIndex((s) => s.key === c.workEthics.scale);
+        p.scales[si]?.points.forEach((pt, i) => {
+          if (!onWeeklyRange(pt.value))
+            out.push(issue('CFG_WEEKLY_POINTS', ['scales', si, 'points', i, 'value'], `work-ethics point ${pt.value} is outside the weekly score's 1 to ${COMPANY_SCALE_POINTS}`));
+        });
         c.profiles.forEach((pr, pi) => {
           if (!pr.kpis) return;
           const sum = pr.kpis.reduce((total, k) => total + k.weight, 0);
@@ -254,6 +270,7 @@ export function checkProgrammeRules(p: Programme, ctx: ValidationContext): Confi
           });
         });
         break;
+      }
       case 'company_rating': {
         const keys = c.moments.map((m) => m.key);
         if (keys.length !== RATING_MOMENTS.length || !RATING_MOMENTS.every((m) => keys.includes(m)))
@@ -327,6 +344,11 @@ const BAND_INPUT_RANGE: Record<BandMapping['input'], { min: number; max: number 
   potential_sum: { min: 4 * 10_000, max: 12 * 10_000 },
   company_rating: { min: 10_000, max: COMPANY_SCALE_POINTS * 10_000 },
 };
+
+/** A weekly KPI point: 1 to 5, the range that lets the suggestion land on the company scale (04 §4.3, D4). */
+function onWeeklyRange(point: number): boolean {
+  return Number.isInteger(point) && point >= 1 && point <= COMPANY_SCALE_POINTS;
+}
 
 /** BR-41: lower bounds inclusive and strictly ascending, starting at the input's minimum, none past its maximum. */
 function checkBands(mapping: BandMapping, path: ConfigPath, out: ConfigIssue[]): void {
