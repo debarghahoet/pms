@@ -29,5 +29,7 @@ export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, useSkeleton } from './Sk
 export type { SkeletonBarProps, SkeletonRegionProps } from './Skeleton/Skeleton.tsx';
 export { SummaryList } from './SummaryList/SummaryList.tsx';
 export type { SummaryItem, SummaryListProps } from './SummaryList/SummaryList.tsx';
+export { TextArea } from './TextArea/TextArea.tsx';
+export type { TextAreaProps } from './TextArea/TextArea.tsx';
 export { TextField } from './TextField/TextField.tsx';
 export type { TextFieldProps } from './TextField/TextField.tsx';
