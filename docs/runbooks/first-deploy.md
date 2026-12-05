@@ -75,7 +75,7 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
 
 - **Staging:** log in to the staging account. Run `wrangler secret put <NAME> --env staging --config apps/pms-web/wrangler.toml` for `pms-web`. For `pms-jobs`, use `apps/pms-jobs/wrangler.toml`. Then run `wrangler logout`.
 - **Staging's content key in GitHub:** the repository secret `STAGING_CONTENT_KEK_V1` holds the same value as staging's `CONTENT_KEK_V1`, so `seed-staging` can seal the synthetic records. Set both from one generated value, so it never appears on screen or in a file.
-- **Staging only: `PERSONA_ACCESS_CODE`** for `pms-web`, the access code for persona sign-in (WI-LL-55, 08 §A4.1a). Generate it like the others, at least 32 random bytes, and give it to the build team only. Never set it on production: `deploy-prod` stops if production's `pms-web` has it.
+- **Staging only: `PERSONA_ACCESS_CODE`** for `pms-web`, the access code for persona sign-in (WI-LL-55, 08 §A4.1a). Generate it like the others, at least 32 random bytes, and give it to the build team only. It must be at least 32 characters: a shorter one is served but refuses every sign-in with a 500, and `deploy-staging` now fails on it with that message. Never set it on production: `deploy-prod` stops if production's `pms-web` has it.
 - **Production:** set them in the Cloudflare dashboard, under each Worker's settings, Variables and Secrets. Do this after its first CI deploy has created the Worker.
 
 ## 5. GitHub

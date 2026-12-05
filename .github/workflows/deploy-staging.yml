@@ -101,6 +101,29 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # A wrong code must get 401, which proves PERSONA_ACCESS_CODE is set and at least 32 characters. Shorter,
+      # the routes are served but every sign-in answers 500 (http.ts `secret`); unset, they aren't served (404).
+      # A wrong code writes nothing (AZ-13). Retried briefly while the new version reaches the edge.
+      - name: Staging's persona sign-in refuses a wrong code with 401 (08 §A4.1a)
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$APP_ORIGIN/auth/persona" \
+              -H 'content-type: application/json' -H 'x-pms-request: 1' -H 'sec-fetch-site: same-origin' \
+              -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
+              --data '{"key":"tech_manager","accessCode":"deploy-probe-never-the-code","mode":"login"}')
+            [ "$status" = 401 ] && { echo "Persona sign-in is set up: a wrong code gets 401."; exit 0; }
+            sleep 5
+          done
+          case "$status" in
+            404) echo "::error::Persona sign-in isn't served: set PERSONA_ACCESS_CODE (32+ characters) on pms-web-staging. See docs/runbooks/first-deploy.md." ;;
+            500) echo "::error::Persona sign-in refuses every code: PERSONA_ACCESS_CODE is shorter than 32 characters. Set a longer one with wrangler secret put." ;;
+            *) echo "::error::The persona sign-in probe got HTTP $status, not 401." ;;
+          esac
+          exit 1
+
       - name: Smoke journey on staging
         env:
           E2E_BASE_URL: ${{ vars.APP_ORIGIN }}
