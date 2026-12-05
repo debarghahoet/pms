@@ -40,16 +40,19 @@ jobs:
       - name: The tagged commit is on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: The same commit passed ci and was deployed to staging (07 §11.5)
-        # Unverified until the first release: that a run started by workflow_run is listed under the
-        # triggering commit. If it is not, this step fails closed and the release waits.
+        # ci runs on push, so its runs are listed under the pushed commit. deploy-staging runs on
+        # workflow_run and is listed under main's latest commit instead, so it is matched by its
+        # run-name, which carries the commit it deployed and ci's conclusion.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for wf in ci.yml deploy-staging.yml; do
-            n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$wf" --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq 'length')
-            if [ "$n" -eq 0 ]; then echo "::error::No successful $wf run for $GITHUB_SHA"; exit 1; fi
-          done
+          ci=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$GITHUB_SHA" \
+            --status success --limit 1 --json databaseId --jq 'length')
+          [ "$ci" -gt 0 ] || { echo "::error::No successful ci run on push for $GITHUB_SHA"; exit 1; }
+          staged=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-staging.yml --status success --limit 200 \
+            --json displayTitle --jq "[.[] | select(.displayTitle == \"deploy-staging $GITHUB_SHA (ci success)\")] | length")
+          [ "$staged" -gt 0 ] || { echo "::error::No successful staging deploy of $GITHUB_SHA"; exit 1; }
 
   deploy:
     needs: staged

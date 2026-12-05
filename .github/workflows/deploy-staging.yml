@@ -10,6 +10,9 @@
 # variables CLOUDFLARE_ACCOUNT_ID and APP_ORIGIN. Set-up: docs/runbooks/first-deploy.md.
 # Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: deploy-staging
+# Names the run after the commit it deploys. A workflow_run run is listed under the default branch's
+# latest commit, which may differ, so deploy-prod's gate matches this title instead.
+run-name: deploy-staging ${{ github.event.workflow_run.head_sha }} (ci ${{ github.event.workflow_run.conclusion }})
 
 on:
   workflow_run:
