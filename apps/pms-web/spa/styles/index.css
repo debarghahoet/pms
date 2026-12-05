@@ -1,0 +1,46 @@
+/* The cascade layers, declared once and first (11 §13.1). main.tsx imports this file before any component. */
+@layer reset, tokens, base, components;
+
+/* The generated files, unchanged, inside the tokens layer. */
+@import url("@pms/ui/tokens.css") layer(tokens);
+@import url("@pms/ui/fonts.css") layer(tokens);
+
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  /* No margins on text blocks: a heading's margin collapsed through <main> and moved it (11 §11.1). Spacing comes from gap. */
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p {
+    margin: 0;
+  }
+}
+
+@layer base {
+  html {
+    /* The scrollbar's gutter is reserved whether or not the page overflows (11 §11.14, LS-7). */
+    scrollbar-gutter: stable;
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    font-family: var(--text-body-family);
+    font-size: var(--text-body);
+    font-weight: var(--text-body-weight);
+    line-height: var(--text-body-lh);
+    letter-spacing: var(--text-body-tracking);
+  }
+
+  /* The focus ring, on every focusable element and never removed (09 §10.2, 11 §7.1). Components refine it in their layer. */
+  :focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}

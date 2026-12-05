@@ -6,12 +6,13 @@ import { layoutShiftScore, readShifts } from './support/layout-shift';
 const strictCsp = ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"];
 
 test('smoke: the app, its health check, the API fallback and deep links', { tag: '@smoke' }, async ({ page, request }) => {
-  await test.step('/ renders the SPA with the strict CSP header', async () => {
+  await test.step('/ renders the SPA with the strict CSP header, and a signed-out visit goes to SCR-01', async () => {
     const res = await page.goto('/');
     expect(res?.status()).toBe(200);
     const csp = res?.headers()['content-security-policy'] ?? '';
     for (const directive of strictCsp) expect(csp).toContain(directive);
-    await expect(page.getByRole('heading', { level: 1, name: 'Performance' })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('return') === '/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   });
 
   await test.step('/healthz returns 200 JSON, never cached', async () => {
@@ -29,13 +30,14 @@ test('smoke: the app, its health check, the API fallback and deep links', { tag:
     expect(await res.json()).toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String), requestId: res.headers()['x-request-id'] } });
   });
 
-  await test.step('a deep link falls back to the SPA', async () => {
+  await test.step('a deep link falls back to the SPA, and signing in keeps where it was going', async () => {
     const res = await page.goto('/team/abc');
     expect(res?.status()).toBe(200);
     expect(res?.headers()['content-type']).toMatch(/^text\/html/);
     expect(res?.headers()['content-security-policy'] ?? '').toContain("default-src 'self'");
     await expect(page.locator('#root')).toBeAttached();
-    await expect(page.getByRole('heading', { level: 1, name: 'Performance' })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('return') === '/team/abc');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   });
 
   await test.step('CLS is 0.000 across the journey', async () => {

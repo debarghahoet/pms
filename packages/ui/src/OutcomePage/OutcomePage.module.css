@@ -1,0 +1,29 @@
+/* CMP-71 OutcomePage: page title, one or two sentences, one or two actions, at reading measure (12 §3.4). */
+@layer components {
+  .root {
+    display: grid;
+    justify-items: start;                                     /* actions keep their own width */
+    gap: var(--space-6);                                      /* the message, then its actions */
+    max-inline-size: var(--layout-measure);
+  }
+
+  .message {
+    display: grid;
+    gap: var(--space-2);                                      /* title to its sentences */
+  }
+
+  .title {
+    font-family: var(--text-page-title-family);
+    font-size: var(--text-page-title);
+    font-weight: var(--text-page-title-weight);
+    line-height: var(--text-page-title-lh);
+    letter-spacing: var(--text-page-title-tracking);
+    overflow-wrap: anywhere;                                  /* a long word wraps, never truncates (1.4.12) */
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;                                          /* two actions stack at 320 px instead of overflowing */
+    gap: var(--space-2);
+  }
+}
