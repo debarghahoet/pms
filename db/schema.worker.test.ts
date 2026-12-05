@@ -22,6 +22,11 @@ describe('db/migrations on an empty D1', () => {
     expect(diffSchema(expected, await actualSchema())).toEqual([]);
   });
 
+  it("hold 08 §A1.10's counts: 81 tables, 46 version triggers, 30 rule triggers, 108 named indexes", () => {
+    // A re-snapshot can't silently change the totals: a table or index 08 doesn't list fails here first.
+    expect(expected.counts).toMatchObject({ tables: 81, versionTriggers: 46, ruleTriggers: 30, namedIndexes: 108 });
+  });
+
   it('hold one statement between breakpoints, so the files split without parsing SQL', () => {
     for (const m of MIGRATIONS) {
       for (const q of m.queries) {
