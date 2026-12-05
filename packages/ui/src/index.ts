@@ -4,6 +4,7 @@ export { BANNER_LIMIT, BANNER_ORDER, Banner, BannerStack, NOTICE_ORDER, Notice, 
 export type { BannerKind, BannerProps, DataAttributes, NoticeKind, NoticeProps } from './Banner/Banner.tsx';
 export { Button } from './Button/Button.tsx';
 export type { ButtonProps } from './Button/Button.tsx';
+export { cx } from './cx.ts';
 export { DataStamp } from './DataStamp/DataStamp.tsx';
 export type { DataStampProps, StampPart } from './DataStamp/DataStamp.tsx';
 export { DateInput } from './DateInput/DateInput.tsx';

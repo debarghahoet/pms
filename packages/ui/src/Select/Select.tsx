@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
 import {
   Select as AriaSelect, type SelectProps as AriaSelectProps, Button, Collection, Header, type Key, ListBox, ListBoxItem,
   type ListBoxItemProps, ListBoxSection, SelectValue,
@@ -19,6 +19,8 @@ export type SelectProps<T extends object> = Omit<AriaSelectProps<T>,
   /** md by default; sm only inside table rows (12 §3.0.1). Both are 44 below 600 px. */
   size?: 'sm' | 'md';
   className?: string;
+  /** The trigger, the field's one focusable element: for focusing it from code, as TextField's `ref` is its input. */
+  ref?: Ref<HTMLButtonElement>;
 };
 
 /**
@@ -28,7 +30,7 @@ export type SelectProps<T extends object> = Omit<AriaSelectProps<T>,
  * stacks at --z-popover and pushes nothing. Errors come from the caller, as TextField's do.
  */
 export function Select<T extends object>(props: SelectProps<T>): ReactElement {
-  const { label, description, errorMessage, items, children, size = 'md', className, ...rest } = props;
+  const { label, description, errorMessage, items, children, size = 'md', className, ref, ...rest } = props;
   return (
     <AriaSelect
       {...rest}
@@ -39,7 +41,7 @@ export function Select<T extends object>(props: SelectProps<T>): ReactElement {
     >
       <FieldLabel label={label} />
       <FieldDescription description={description} />
-      <Button className={cx(styles.trigger)} data-size={size}>
+      <Button {...(ref ? { ref } : {})} className={cx(styles.trigger)} data-size={size}>
         <SelectValue className={cx(styles.value)} />
         <Icon name="chevron" direction="down" className={cx(styles.chevron)} />
       </Button>
