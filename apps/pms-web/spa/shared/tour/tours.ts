@@ -78,25 +78,43 @@ const manager: readonly HostStep[] = [
   { id: 'insights', route: '/insights', target: at('insights', '/insights', 'views', 'list'), ...TOUR.manager.insights },
 ];
 
+/**
+ * The admins' tour is ONE tour with one offer, whatever else an admin is: the essentials of the others in seven steps (the most a tour runs
+ * to, docs/design/dashboard-ux-analysis.md rule 31), not three offers one after another. Their home page first, the admin steps in the
+ * order an admin meets them (people, departments, a review cycle, calibration, viewing as someone), and where to find the tour again.
+ * An admin who also has reports can take the managers' tour from the person menu; it is not offered on top of this one.
+ */
 const admin: readonly HostStep[] = [
+  everyone[0]!, // home
   { id: 'add-person', route: '/people', target: atAdmin('people', '/people', 'primary'), ...TOUR.admin.addPerson },
-  { id: 'bulk', route: '/people?view=admin', target: atAdmin('people', '/people', 'bulk', 'primary'), ...TOUR.admin.bulk },
   { id: 'departments', route: '/people', target: atAdmin('people', '/people', 'views', 'list'), ...TOUR.admin.departments },
   { id: 'cycle', route: '/reviews?tab=cycles', target: atAdmin('reviews', '/reviews', 'primary'), ...TOUR.admin.cycle },
-  // Calibration and the grade scale are tabs of Reviews: each step opens its tab and points at what the tab lists.
+  // Calibration and the grade scale are tabs of Reviews: the step opens the tab and points at what it lists.
   { id: 'calibration', route: '/reviews?tab=calibration', target: atAdmin('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.calibration },
-  { id: 'settings', route: '/reviews?tab=grades', target: atAdmin('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.settings },
   { id: 'view-as', route: '/people?view=admin', target: atAdmin('people', '/people', 'viewas', 'views', 'list'), ...TOUR.admin.viewAs },
+  everyone[6]!, // again
 ];
 
-/** In the order they are offered: the first for everyone, then managers', then admins'. */
+/** The first for everyone, the managers', and the admins' one tour (version 2: it was three separate ones before). */
 export const TOURS: Readonly<Record<TourId, TourDef>> = {
   everyone: { id: 'everyone', prefKey: 'tour.everyone', version: 1, capability: null, steps: everyone },
   manager: { id: 'manager', prefKey: 'tour.manager', version: 1, capability: 'workspace.manager', steps: manager },
-  admin: { id: 'admin', prefKey: 'tour.admin', version: 1, capability: 'workspace.admin', steps: admin },
+  admin: { id: 'admin', prefKey: 'tour.admin', version: 2, capability: 'workspace.admin', steps: admin },
 };
 
-/** The tours a person may take, in the order they are offered. */
+/**
+ * The tours a person may take from the person menu, in order. An admin's first tour is the combined one; the managers' tour is theirs too
+ * when they have reports. Everyone else: the first tour, then the managers' for a manager.
+ */
 export function toursFor(capabilities: readonly Capability[]): readonly TourDef[] {
-  return TOUR_IDS.map((id) => TOURS[id]).filter((tour) => tour.capability === null || capabilities.includes(tour.capability));
+  const manager = capabilities.includes('workspace.manager') ? [TOURS.manager] : [];
+  return capabilities.includes('workspace.admin') ? [TOURS.admin, ...manager] : [TOURS.everyone, ...manager];
+}
+
+/**
+ * The tours offered on their own, in the order they are offered, each once: an employee's tour; a manager's two, one after the other; and for
+ * an admin the ONE combined tour, never several offers.
+ */
+export function offeredFor(capabilities: readonly Capability[]): readonly TourDef[] {
+  return capabilities.includes('workspace.admin') ? [TOURS.admin] : toursFor(capabilities);
 }

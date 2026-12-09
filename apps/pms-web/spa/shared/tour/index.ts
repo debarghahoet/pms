@@ -4,4 +4,4 @@ export { isViewingAs } from '../viewAs/session.ts';
 export { nextToOffer } from './offer.ts';
 export { TourHost, type TourHostProps } from './TourHost.tsx';
 export { startTour, type TourChoice, useTour } from './store.ts';
-export { TOUR_IDS, TOURS, type TourDef, type TourId, toursFor } from './tours.ts';
+export { offeredFor, TOUR_IDS, TOURS, type TourDef, type TourId, toursFor } from './tours.ts';

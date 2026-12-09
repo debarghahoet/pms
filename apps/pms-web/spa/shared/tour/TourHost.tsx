@@ -3,7 +3,8 @@
 // cycle. The offer's dialog is ./TourOffer.tsx and the rule for what to offer next is ./offer.ts.
 //
 // What it does. Once the person's preferences have been read it decides, once a page load, whether to offer a tour:
-// the first one they have no record for, provided every tour before it was finished. The offer is a small dialog
+// the first one they have no record for, provided every tour before it was finished. An employee is offered one tour,
+// a manager two (one after the other), and an admin ONE combined tour, never several (checklist O-27). The offer is a small dialog
 // (Start the tour, Not now); nothing starts unasked. A tour that ends, by Done or by any other way, is recorded with
 // its version, so it is offered once; a person who finishes one is offered the next they have not seen. Any tour can be
 // started again at any time with `startTour`. Nothing is offered or started while an admin is viewing as someone,
@@ -20,7 +21,7 @@ import { nextToOffer, type Records } from './offer.ts';
 import { recordOf, saveRecord, type TourRecord, tourPrefsQuery } from './prefs.ts';
 import { publishTours, retractTours } from './store.ts';
 import { TourOffer } from './TourOffer.tsx';
-import { TOURS, type TourDef, type TourId, toursFor } from './tours.ts';
+import { offeredFor, TOURS, type TourDef, type TourId, toursFor } from './tours.ts';
 
 export interface TourHostProps {
   api: ApiClient;
@@ -40,6 +41,8 @@ export function TourHost({ api, session, suppressed = false }: TourHostProps): R
   const { pathname } = useLocation();
   const quiet = suppressed || isViewingAs(session) || NO_TOUR_PATH.test(pathname);
   const tours = useMemo(() => (quiet ? [] : toursFor(session.capabilities)), [quiet, session.capabilities]);
+  // those offered on their own: an admin has ONE (the combined tour), where the menu may list the managers' tour as well
+  const offered = useMemo(() => (quiet ? [] : offeredFor(session.capabilities)), [quiet, session.capabilities]);
   const ids = useMemo(() => tours.map((tour) => tour.id), [tours]);
 
   const prefs = useQuery({ ...tourPrefsQuery(api), enabled: !quiet });
@@ -107,10 +110,10 @@ export function TourHost({ api, session, suppressed = false }: TourHostProps): R
       const now = phaseRef.current;
       if (now.kind !== 'run') return;
       const after = remember(TOURS[now.id], outcome);
-      const next = outcome === 'finished' ? nextToOffer(tours, after) : null;
+      const next = outcome === 'finished' ? nextToOffer(offered, after) : null;
       setPhase(next === null ? IDLE : { kind: 'offer', id: next.id });
     },
-    [remember, tours],
+    [remember, offered],
   );
 
   const turnDown = useCallback((): void => {
@@ -124,9 +127,9 @@ export function TourHost({ api, session, suppressed = false }: TourHostProps): R
   useEffect(() => {
     if (quiet || decided.current || prefs.data === undefined || phase.kind !== 'idle') return;
     decided.current = true;
-    const next = nextToOffer(tours, records);
+    const next = nextToOffer(offered, records);
     if (next !== null) setPhase({ kind: 'offer', id: next.id });
-  }, [quiet, prefs.data, phase.kind, tours, records]);
+  }, [quiet, prefs.data, phase.kind, offered, records]);
 
   // an admin begins viewing as someone, or the person leaves for sign-in: whatever is showing goes, unrecorded
   useEffect(() => {

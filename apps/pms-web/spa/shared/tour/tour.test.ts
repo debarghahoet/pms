@@ -18,7 +18,7 @@ import { TOUR } from './copy.ts';
 import { nextToOffer } from './offer.ts';
 import { isViewingAs } from '../viewAs/session.ts';
 import { startTour, useTour } from './store.ts';
-import { TOUR_IDS, TOURS, toursFor } from './tours.ts';
+import { TOURS, offeredFor, toursFor } from './tours.ts';
 
 // the landmarks each stand-in page marks, as the areas do
 const PAGES = {
@@ -196,22 +196,38 @@ describe('offering a tour', () => {
     expect(screen.queryAllByRole('alert').map((a) => a.textContent)).toEqual(['']); // the notice bar's empty region, saying nothing
   });
 
-  it('offers a tour again only when its version has moved on, and in the order everyone, managers, admins', () => {
+  it('offers a tour again only when its version has moved on', () => {
     const next = { ...TOURS.everyone, version: 2 };
     expect(nextToOffer([next], { everyone: { version: 1, outcome: 'finished' } })?.id).toBe('everyone');
     expect(nextToOffer([TOURS.everyone], { everyone: { version: 1, outcome: 'finished' } })).toBeNull();
-    const all = toursFor(['workspace.manager', 'workspace.admin']);
-    expect(all.map((t) => t.id)).toEqual([...TOUR_IDS]);
-    expect(nextToOffer(all, {})?.id).toBe('everyone');
-    expect(nextToOffer(all, { everyone: { version: 1, outcome: 'finished' } })?.id).toBe('manager');
-    expect(nextToOffer(all, { everyone: { version: 1, outcome: 'finished' }, manager: { version: 1, outcome: 'finished' } })?.id).toBe('admin');
-    expect(nextToOffer(all, { everyone: { version: 1, outcome: 'dismissed' } })).toBeNull();
+    expect(nextToOffer([TOURS.everyone, TOURS.manager], { everyone: { version: 1, outcome: 'dismissed' } })).toBeNull();
   });
 
-  it('earns the manager and admin tours by capability alone', () => {
+  it('offers an employee one tour, a manager two one after the other, and an admin ONE combined tour, never several', () => {
+    expect(offeredFor(EVERYONE).map((t) => t.id)).toEqual(['everyone']);
+    const managers = offeredFor(MANAGER);
+    expect(managers.map((t) => t.id)).toEqual(['everyone', 'manager']);
+    expect(nextToOffer(managers, {})?.id).toBe('everyone');
+    expect(nextToOffer(managers, { everyone: { version: 1, outcome: 'finished' } })?.id).toBe('manager');
+    // an admin, with or without reports: the one tour, and nothing after it
+    for (const caps of [ADMIN, [...MANAGER, ...ADMIN]]) {
+      const admins = offeredFor(caps);
+      expect(admins.map((t) => t.id)).toEqual(['admin']);
+      expect(nextToOffer(admins, {})?.id).toBe('admin');
+      expect(nextToOffer(admins, { admin: { version: TOURS.admin.version, outcome: 'finished' } })).toBeNull();
+    }
+  });
+
+  it('earns the manager and admin tours by capability alone; the menu lists them all, the admin\'s combined one first', () => {
     expect(toursFor(EVERYONE).map((t) => t.id)).toEqual(['everyone']);
     expect(toursFor(MANAGER).map((t) => t.id)).toEqual(['everyone', 'manager']);
-    expect(toursFor(ADMIN).map((t) => t.id)).toEqual(['everyone', 'admin']);
+    expect(toursFor(ADMIN).map((t) => t.id)).toEqual(['admin']);
+    expect(toursFor([...MANAGER, ...ADMIN]).map((t) => t.id)).toEqual(['admin', 'manager']);
+  });
+
+  it('offers the admins\' combined tour again once, to an admin who saw the old, separate admin tour (the version moved on)', () => {
+    expect(TOURS.admin.version).toBe(2);
+    expect(nextToOffer([TOURS.admin], { admin: { version: 1, outcome: 'finished' } })?.id).toBe('admin');
   });
 });
 
@@ -282,8 +298,8 @@ describe('running the tour', () => {
     }
   });
 
-  it('is offered the next tour the person has not seen when one finishes', async () => {
-    const run = await open({ capabilities: [...MANAGER, ...ADMIN] });
+  it('is offered the next tour the person has not seen when one finishes (a manager\'s second)', async () => {
+    const run = await open({ capabilities: MANAGER });
     await offerDialog(TOUR.offer.everyone.title);
     press('Start the tour');
     await card();
@@ -294,11 +310,46 @@ describe('running the tour', () => {
     await offerDialog(TOUR.offer.manager.title);
     press('Not now');
     await waitFor(() => expect(run.writes().at(-1)).toEqual({ key: 'tour.manager', value: { version: 1, outcome: 'dismissed' } }));
-    noTour(); // the admins' tour waits for another day: the person turned one down
+    noTour(); // nothing else: the person turned one down
   });
 
-  it('runs the managers\' and the admins\' tours through their own pages', async () => {
-    const run = await open({ capabilities: [...MANAGER, ...ADMIN], prefs: () => ({ prefs: { 'tour.everyone': { version: 1, outcome: 'finished' }, 'tour.manager': { version: 1, outcome: 'dismissed' } } }) });
+  it('gives an admin one offer and one tour of seven steps across the areas, and no second offer after it, even with reports', async () => {
+    const run = await open({ capabilities: [...MANAGER, ...ADMIN] });
+    await offerDialog(TOUR.offer.admin.title);
+    press('Start the tour');
+    await card();
+    const seen: string[] = [];
+    for (let step = 1; step <= 7; step += 1) {
+      await waitFor(() => expect(stepText()).toContain(`Step ${step} of 7`));
+      seen.push(`${run.path()}:${screen.getByRole('heading', { level: 2 }).textContent}`);
+      press(step === 7 ? 'Done' : 'Next');
+    }
+    expect(seen).toEqual([
+      '/home:Your home page',
+      '/people:Add people',
+      '/people:Departments',
+      '/reviews:Start a review cycle',
+      '/reviews:Calibration',
+      '/people:View as someone',
+      '/people:Find this tour again',
+    ]);
+    await waitFor(() => expect(run.writes()).toEqual([{ key: 'tour.admin', value: { version: 2, outcome: 'finished' } }]));
+    await waitFor(noTour); // not the managers' tour, and not the employee's: that was the one offer
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    noTour();
+    expect(run.writes()).toHaveLength(1);
+  });
+
+  it('offers each role a tour on a first sign-in: employee, manager and admin', async () => {
+    for (const [caps, title] of [[EVERYONE, TOUR.offer.everyone.title], [MANAGER, TOUR.offer.everyone.title], [ADMIN, TOUR.offer.admin.title]] as const) {
+      await open({ capabilities: caps });
+      expect(await offerDialog(title)).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('runs the managers\' tour, and the admins\' combined tour, through their own pages', async () => {
+    const run = await open({ capabilities: [...MANAGER, ...ADMIN], prefs: () => ({ prefs: { 'tour.admin': { version: 2, outcome: 'dismissed' } } }) });
     await waitFor(() => expect(screen.getByRole('button', { name: TOUR.menu.manager })).toBeTruthy());
     press(TOUR.menu.manager);
     await card();
@@ -310,8 +361,8 @@ describe('running the tour', () => {
     }
     expect(managers).toEqual(['/goals', '/goals', '/targets', '/reviews', '/insights']);
     await waitFor(() => expect(run.writes().at(-1)).toEqual({ key: 'tour.manager', value: { version: 1, outcome: 'finished' } }));
-    await offerDialog(TOUR.offer.admin.title); // the admins' is next, as the person has finished the managers'
-    press('Start the tour');
+    await waitFor(noTour); // the admins' tour is not offered on top of it: it is in the menu
+    pressEntry(TOUR.menu.admin);
     await card();
     const admins: string[] = [];
     for (let step = 1; step <= 7; step += 1) {
@@ -319,7 +370,7 @@ describe('running the tour', () => {
       admins.push(run.path());
       press(step === 7 ? 'Done' : 'Next');
     }
-    expect(admins).toEqual(['/people', '/people', '/people', '/reviews', '/reviews', '/reviews', '/people']);
+    expect(admins).toEqual(['/home', '/people', '/people', '/reviews', '/reviews', '/people', '/people']);
   });
 
   it('points every step of every tour at something on the page it belongs to, on a wide screen', async () => {
