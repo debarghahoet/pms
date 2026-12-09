@@ -36,33 +36,8 @@
     display: grid;
     padding: var(--space-1);
   }
-  .input {
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-block-size: var(--size-control-sm);
-    margin: 0;
-    padding-block: var(--size-control-sm-padding-block);
-    padding-inline: var(--space-3);
-    border: var(--size-border) solid var(--color-border-control);
-    border-radius: var(--radius-control);
-    corner-shape: var(--corner-shape);
-    background-color: var(--color-bg-canvas);
-    color: var(--color-text);
-    font-family: var(--text-control-family);
-    font-size: var(--text-control);
-    font-weight: var(--text-control-weight);
-    line-height: var(--text-control-lh);
-    letter-spacing: var(--text-control-tracking);
-    appearance: none;
-    outline: var(--size-focus-ring) solid transparent;
-    outline-offset: calc(-1 * var(--size-focus-ring));
-  }
-  .input::placeholder {
-    color: var(--color-text-faint);
-    opacity: 1;
-  }
-  .input[data-focused] {
-    outline-color: var(--color-focus-ring);
+  .search > [data-component="search-field"] {
+    inline-size: 100%;                                        /* in the popover the field takes the list's width */
   }
   /* the list is as tall as its content up to 40% of the screen, then scrolls in the kit's ScrollArea */
   .scroll {

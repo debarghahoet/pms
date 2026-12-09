@@ -1,12 +1,13 @@
 import { type ReactElement, useId, useMemo } from 'react';
 import {
-  Autocomplete, Header, Input, Menu as AriaMenu, MenuItem, MenuSection, MenuTrigger, SearchField, Text, VisuallyHidden, useFilter,
+  Autocomplete, Header, Menu as AriaMenu, MenuItem, MenuSection, MenuTrigger, Text, VisuallyHidden, useFilter,
 } from 'react-aria-components';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { Popover } from '../Popover/Popover.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
+import { SearchField } from '../SearchField/SearchField.tsx';
 import styles from './PeriodPicker.module.css';
 
 /** One period of a series with no end (a quarter, a month, a year, a review cycle). */
@@ -106,9 +107,9 @@ export function PeriodPicker(props: PeriodPickerProps): ReactElement {
         <Popover placement="bottom" className={cx(styles.popover)}>
           <div className={cx(styles.panel)}>
             <Autocomplete filter={contains}>
-              <SearchField aria-label={labels.search} autoFocus className={cx(styles.search)}>
-                <Input placeholder={labels.search} className={cx(styles.input)} />
-              </SearchField>
+              <div className={cx(styles.search)}>
+                <SearchField label={labels.search} autoFocus />
+              </div>
               <ScrollArea aria-label={props['aria-label']} className={cx(styles.scroll)}>
                 <AriaMenu
                   className={cx(styles.menu)}

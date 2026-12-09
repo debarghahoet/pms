@@ -1,0 +1,82 @@
+/* SearchField: one control high (the text input's equation: 20 + 2 × 7 + 2 = 36; 44 below 600 px), the glyph 12 in, the input filling the rest,
+   the clear button at the end in a 24 square (the WCAG minimum), always in its box and shown by visibility so typing moves nothing. */
+@layer components {
+  .root {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    inline-size: calc(var(--space-16) * 4);                   /* 256 in a toolbar, beside the filters in one row; it shrinks, and a popover stretches it to its own width */
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--size-control-md);
+    border: var(--size-border) solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+  }
+  .root[data-focus-within] {
+    border-color: var(--color-accent);
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .glyph {
+    flex: none;
+    margin-inline-start: var(--space-3);
+    color: var(--color-text-muted);
+  }
+  .input {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: calc(var(--size-control-md) - 2 * var(--size-border));
+    margin: 0;
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    appearance: none;
+    outline: var(--size-focus-ring) solid transparent;      /* the field's own ring (data-focus-within) is the focus mark */
+  }
+  .input::placeholder {
+    color: var(--color-text-muted);                           /* the label while empty: it must read (4.5:1), unlike a hint */
+    opacity: 1;
+  }
+  .input::-webkit-search-cancel-button {
+    display: none;                                            /* the browser's own clear mark: ours is the button */
+  }
+  .clear {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--size-chip);
+    min-block-size: var(--size-chip);
+    margin-inline-end: var(--space-2);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    cursor: default;
+  }
+  .clear[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  .clear[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .root[data-empty] .clear {
+    visibility: hidden;                                       /* nothing to clear: the button keeps its room and leaves the tab order */
+  }
+}

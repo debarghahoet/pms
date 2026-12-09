@@ -5,12 +5,13 @@
 // element that holds the long text (one line that fades, or wrapping that never truncates, always with `min-inline-size: 0`). The browser
 // measurement of the same cases, at 1440 and 360 wide, is the gallery in areas/_kit (its overflow audit is in the lane's screenshots).
 import '../src/testing/documentInstanceof.ts';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BarList } from './BarList/BarList.tsx';
 import { Card } from './Card/Card.tsx';
 import { DataTable, type DataTableColumn } from './DataTable/DataTable.tsx';
+import { FilterSelect } from './FilterSelect/FilterSelect.tsx';
 import { KpiStrip, KpiStripItem } from './KpiStrip/KpiStrip.tsx';
 import { SummaryRow } from './SummaryRow/SummaryRow.tsx';
 import { moduleCss } from './testing/moduleCss.ts';
@@ -119,5 +120,36 @@ describe('stress: BarList and SummaryRow with long labels', () => {
     expect(last(source, '.label,\n  .value')).toMatch(/white-space:\s*nowrap;/);
     expect(last(source, '.column')).toMatch(/min-inline-size:\s*0;/);
     expect(last(source, '.list')).toMatch(/minmax\(0, 1fr\)/);
+  });
+});
+
+describe('stress: FilterSelect with 200 options of 60-character names', () => {
+  const options = Array.from({ length: 200 }, (_, i) => ({ id: `d${i}`, name: `${String(i + 1).padStart(3, '0')} ${SIXTY}`.slice(0, 60) }));
+  const labels = { search: 'Search departments', noMatches: 'No departments match' };
+
+  it('opens with every option in a searchable list, without lag, and the trigger stays one box whatever is chosen', async () => {
+    expect(options.every((o) => o.name.length === 60)).toBe(true);
+    render(h(FilterSelect, { label: 'Department', allLabel: 'All', options, value: 'd199', onChange: () => undefined, labels }));
+    const trigger = screen.getByRole('button', { name: /^Department:/ });
+    expect(trigger.getAttribute('aria-label')).toBe(`Department: ${options[199]?.name}`); // the whole name is the control's name
+    const started = performance.now();
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(201); // All, then 200
+    expect(screen.getByRole('searchbox', { name: 'Search departments' })).toBeTruthy();
+    expect(performance.now() - started).toBeLessThan(3000); // 200 rows open at once; happy-dom is the slow case
+    const search = screen.getByRole('searchbox', { name: 'Search departments' });
+    const typed = performance.now();
+    act(() => fireEvent.change(search, { target: { value: '150' } }));
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitemradio').length).toBeGreaterThan(0);
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitemradio').length).toBeLessThan(10);
+    expect(performance.now() - typed).toBeLessThan(2000);
+    const source = await moduleCss(new URL('./FilterSelect/FilterSelect.module.css', import.meta.url));
+    expect(last(source, '.words')).toMatch(/overflow:\s*hidden;/);
+    expect(last(source, '.text')).toMatch(/white-space:\s*nowrap;/);
+    expect(last(source, '.trigger')).toMatch(/max-inline-size:\s*calc\(var\(--space-16\) \* 4\);/); // 256, however long the name
+    expect(last(source, '.scroll')).toMatch(/max-block-size:\s*40svh;/); // the list scrolls in the ScrollArea; it never grows past the screen
   });
 });

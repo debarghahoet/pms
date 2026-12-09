@@ -1,0 +1,109 @@
+/* FilterSelect: a trigger of one fixed box (min 144, max 256; a long choice fades out at its edge) over a popover (radius 10, inset 4, items 6)
+   holding an optional search row and the list in the kit's ScrollArea, as tall as its content up to 40% of the screen. Ladder: 4 between
+   items, 8 inside one. A tick is always drawn and shown by visibility, so choosing moves nothing. */
+@layer components {
+  .root {
+    display: inline-flex;
+    flex: none;
+    min-inline-size: 0;
+  }
+  .trigger {
+    grid-template-columns: minmax(0, 1fr);                    /* the one cell is the box's width, never its words': a long choice cannot widen the trigger */
+    min-inline-size: calc(var(--space-12) * 3);               /* 144 */
+    max-inline-size: calc(var(--space-16) * 4);               /* 256 */
+  }
+  .trigger > span {
+    justify-content: space-between;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .words {
+    display: block;
+    flex: 1 1 auto;                                           /* fills the room before the caret, so only a choice that reaches the edge fades */
+    min-inline-size: 0;
+    padding-inline-end: var(--space-4);                       /* the room the fade lands on: a choice that fits ends before it and is not faded */
+    text-align: start;
+    overflow: hidden;
+    white-space: nowrap;                                      /* one line; a long choice fades out at its edge and is whole in the button's name */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
+  }
+  .popover {
+    min-inline-size: calc(var(--space-16) * 3);               /* 192 */
+    max-inline-size: calc(100vw - 2 * var(--space-4));
+  }
+  .panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .panel:not([data-searchable]) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .search {
+    display: grid;
+    padding: var(--space-1);
+  }
+  .search > [data-component="search-field"] {
+    inline-size: 100%;                                        /* in the popover the field takes the list's width */
+  }
+  .scroll {
+    max-block-size: 40svh;
+  }
+  .menu {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .item {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-block-size: var(--size-control-md);
+    padding-inline: var(--space-3);
+    border: var(--size-border) solid transparent;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    cursor: default;
+  }
+  .item[data-focused] {
+    background-color: var(--color-bg-hover);
+  }
+  .item[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  .item[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+  .text {
+    flex: 1 1 auto;                                           /* fills the room before the tick, so only a name that reaches it fades */
+    min-inline-size: 0;
+    padding-inline-end: var(--space-4);                       /* the room the fade lands on, so a name that fits is not faded */
+    overflow: hidden;
+    white-space: nowrap;                                      /* one line to an option, so every row is the same height whatever the name */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
+  }
+  .tick {
+    flex: none;
+    visibility: hidden;
+  }
+  .item[data-selected] .tick {
+    visibility: visible;
+  }
+  .empty {
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+  }
+}
