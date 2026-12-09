@@ -7,7 +7,7 @@ import { googleSignIn, newSessionId, sessionIdHash, UNKNOWN_IP_PREFIX, uaHash } 
 import { uuid } from '@pms/platform/ids';
 import { Budget, REQUEST_LIMITS } from '@pms/platform/quota';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { WsPeopleAdded, WsPeopleAdminDetail, WsPeopleDepartments, WsPeopleDirectory, WsPeoplePerson, WsPeopleRoster, WsPeopleWritten } from '@pms/contracts/api';
+import type { WsPeopleAdded, WsPeopleAdminDetail, WsPeopleLookedUp, WsPeopleTestEmail, WsPeopleDepartments, WsPeopleDirectory, WsPeoplePerson, WsPeopleRoster, WsPeopleWritten } from '@pms/contracts/api';
 import { managerChain, managerOf, type WsContext, allReports } from '../core/index.ts';
 import { addPerson, call, createTestOrg, ctxFor, NOW, rows, type TestOrg, TODAY } from '../core/testkit.ts';
 import { INVITATION_SUBJECT } from './invitation.ts';
@@ -132,16 +132,83 @@ describe('the main flow, on a migrations-only database', () => {
   });
 });
 
+describe('the test email', () => {
+  const adminEmail = async (): Promise<string> => String((await rows<{ work_email: string }>('SELECT work_email FROM person WHERE id = ?1', org.admin.id))[0]?.work_email);
+  const failing = (step: string, code: number | null): MailSender => ({
+    send: async () => false,
+    deliver: async () => ({ ok: false, step, code }),
+  });
+
+  it('sends the invitation to the admin\'s own address, and says it was sent', async () => {
+    mail.sent.length = 0;
+    mail.accept = true;
+    const result = await call<WsPeopleTestEmail>(withMail, 'API-313', await as(org.admin));
+    expect(result).toEqual({ result: 'sent', step: null, code: null });
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]?.to).toBe(await adminEmail());
+    expect(mail.sent[0]?.html).toContain('Accept invitation');
+    expect(mail.sent[0]?.text).toContain('HR Admin A invited you to join.');
+  });
+
+  it('says the mail settings are missing when there is no sender', async () => {
+    expect(await call<WsPeopleTestEmail>(bare, 'API-313', await as(org.admin))).toEqual({ result: 'not_configured', step: null, code: null });
+  });
+
+  it('gives the server\'s reply code and the step when the send fails, and just a failure when there is none', async () => {
+    const refused = peopleEndpointsWith({ mailer: () => failing('auth', 535) });
+    expect(await call<WsPeopleTestEmail>(refused, 'API-313', await as(org.admin))).toEqual({ result: 'failed', step: 'auth', code: 535 });
+    const silent = peopleEndpointsWith({ mailer: () => failing('hello', null) });
+    expect(await call<WsPeopleTestEmail>(silent, 'API-313', await as(org.admin))).toEqual({ result: 'failed', step: 'hello', code: null });
+    mail.accept = false; // a sender that can only say yes or no
+    expect(await call<WsPeopleTestEmail>(withMail, 'API-313', await as(org.admin))).toEqual({ result: 'failed', step: 'send', code: null });
+    mail.accept = true;
+  });
+
+  it('is for an admin only', async () => {
+    mail.sent.length = 0;
+    await expect(call(withMail, 'API-313', await as(org.reportB1))).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(call(withMail, 'API-313', await as(org.managerA))).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(mail.sent).toHaveLength(0);
+  });
+});
+
+describe('looking up the managers a file names', () => {
+  it('says which addresses belong to people who can be a manager: any case, not people who have left, not strangers', async () => {
+    const here = await add('Lookup Manager A');
+    const left = await add('Lookup Manager B');
+    await call(bare, 'API-308', await as(org.admin), { params: { id: left.personId } });
+    const asked = [here.email.toUpperCase(), left.email, 'nobody.at.all@synthetic.example', here.email];
+    const result = await call<WsPeopleLookedUp>(bare, 'API-314', await as(org.admin), { body: { emails: asked } });
+    expect(result).toEqual({ found: [here.email] });
+  });
+
+  it('is for an admin only, and takes a file\'s worth at most', async () => {
+    await expect(call(bare, 'API-314', await as(org.managerA), { body: { emails: ['a@synthetic.example'] } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const many = Array.from({ length: 500 }, (_, i) => `lookup.person.${i}@synthetic.example`);
+    expect((await call<WsPeopleLookedUp>(bare, 'API-314', await as(org.admin), { body: { emails: many } })).found).toEqual([]);
+    await expect(call(bare, 'API-314', await as(org.admin), { body: { emails: [...many, 'one.more@synthetic.example'] } })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+});
+
 describe('invitations', () => {
-  it('sends a short message with no personal content when a sender is configured, and marks a failure without failing the add', async () => {
+  it('sends the invitation, naming who invited and nothing else about the person, when a sender is configured, and marks a failure without failing the add', async () => {
     mail.sent.length = 0;
     mail.accept = true;
     const sent = await add('Sales Member A', {}, withMail);
     expect(sent.invitation).toMatchObject({ sendState: 'sent', lastSentAt: NOW });
     expect(mail.sent).toHaveLength(1);
-    expect(mail.sent[0]).toMatchObject({ to: sent.email, subject: INVITATION_SUBJECT });
-    expect(mail.sent[0]?.text).toBe('You have been invited to the performance workspace. Sign in with your work Google account at https://app.synthetic.example.');
-    expect(mail.sent[0]?.text).not.toContain('Sales Member A');
+    expect(mail.sent[0]).toMatchObject({ to: sent.email, subject: INVITATION_SUBJECT, date: NOW });
+    expect(mail.sent[0]?.text).toBe(
+      [
+        "You're invited to the performance workspace",
+        'HR Admin A invited you to join. Use it for your goals, 1:1s, feedback and reviews, all in one place.',
+        'Accept invitation: https://app.synthetic.example/sign-in?return=%2Fhome',
+        'Sign in with your work Google account.',
+        "You're getting this email because HR Admin A added you to the performance workspace. You don't need to reply.",
+      ].join('\n\n'),
+    );
+    expect(mail.sent[0]?.html).toContain('href="https://app.synthetic.example/sign-in?return=%2Fhome"');
+    for (const part of [mail.sent[0]?.text, mail.sent[0]?.html]) expect(part).not.toContain('Sales Member A');
 
     mail.accept = false;
     const failed = await add('Sales Member B', {}, withMail);
@@ -153,6 +220,17 @@ describe('invitations', () => {
     const again = await call<{ invitation: WsPeopleAdded['invitation'] }>(withMail, 'API-310', await as(org.admin), { params: { id: failed.personId } });
     expect(again.invitation).toMatchObject({ sendState: 'sent', lastSentAt: NOW, invitedAt: failed.invitation.invitedAt });
     expect(mail.sent).toHaveLength(3);
+  });
+
+  it('names the organisation in the subject and the headline when ORG_NAME is set', async () => {
+    mail.sent.length = 0;
+    mail.accept = true;
+    await add('Sales Member A2', {}, withMail); // the default wording first
+    expect(mail.sent[0]?.subject).toBe("You're invited to the performance workspace");
+    const email = 'sales.member.a3@synthetic.example';
+    await call<WsPeopleAdded>(withMail, 'API-305', await as(org.admin, { ORG_NAME: 'Synthetic Works' }), { body: { workEmail: email, displayName: 'Sales Member A3' } });
+    expect(mail.sent[1]?.subject).toBe("You're invited to the Synthetic Works performance workspace");
+    expect(mail.sent[1]?.html).toContain("You&#39;re invited to the Synthetic Works performance workspace");
   });
 
   it('marks "not configured" without a sender, and a person who signed in needs no invitation', async () => {

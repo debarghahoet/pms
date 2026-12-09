@@ -32,9 +32,36 @@ export type Refusal = keyof typeof REFUSALS;
 
 export const refusalText = (refusal: string): string | null => (refusal in REFUSALS ? REFUSALS[refusal as Refusal] : null);
 
-/** The invitation as a person reads it. The server's message says the same, so Copy invitation matches what is mailed. */
+/**
+ * The invitation as a person reads it: the sentences the email says (modules/workspace/people/invitationEmail.ts), without
+ * the line that names who invited, since whoever copies it is the one sending it.
+ */
 export const invitationMessage = (origin: string): string =>
-  `You have been invited to the performance workspace. Sign in with your work Google account at ${origin === '' ? 'the address you were given' : origin}.`;
+  [
+    "You're invited to the performance workspace",
+    'Use it for your goals, 1:1s, feedback and reviews, all in one place.',
+    origin === '' ? 'Sign in at the address you were given.' : `Accept invitation: ${origin.replace(/\/+$/, '')}/sign-in?return=%2Fhome`,
+    'Sign in with your work Google account.',
+  ].join('\n\n');
+
+/**
+ * What a failed test email says, in plain words: the mail server's reply code and the step it came at. The server's own
+ * words are never shown, since they can repeat an address.
+ */
+export function testEmailFailure(step: string | null, code: number | null): string {
+  const reply = code === null ? '' : ` (reply ${code})`;
+  // the mail API's steps carry an HTTP status, not a mail server's reply
+  if (step === 'token' || step === 'send' || step === 'network') return "The email couldn't be sent. Check the mail settings.";
+  // a 4xx is the server asking to try again, whatever the step (at sign-in it is usually a limit on tries)
+  if (code !== null && code >= 400 && code < 500) return `The mail server could not take the message just now${reply}. Try again in a few minutes.`;
+  if (code !== null && (code === 530 || code === 534 || code === 535 || (step === 'auth' && code >= 500))) return `The mail server refused the sign-in${reply}. Check the username and password.`;
+  if (code !== null && code >= 500) return `The mail server rejected the message${reply}. Check the sender address and your own address.`;
+  if (step === 'starttls') return "The mail server didn't offer a secure connection. Check the port.";
+  if (step === 'auth') return "The mail server doesn't offer a sign-in method this app can use.";
+  if (step === 'connect') return "The mail server couldn't be reached. Check the host and port.";
+  if (step !== null) return "The mail server didn't answer in time. Try again in a few minutes.";
+  return "The email couldn't be sent.";
+}
 
 /** Words joined by a middle dot, for a second line; the empty ones are left out. */
 const dotted = (parts: readonly (string | null | undefined)[]): string => parts.filter((part) => part !== null && part !== undefined && part !== '').join(' · ');
@@ -117,6 +144,15 @@ export const PEOPLE = {
     sentOn: (date: string): string => `Invitation sent ${date}`,
     invitation: { not_configured: "Not sent: email isn't set up", sent: 'Invitation sent', failed: 'Invitation not sent: it failed' },
     invitationNone: 'No invitation on record',
+    testEmail: {
+      action: 'Send a test email',
+      sending: 'Sending…',
+      sent: 'Test email sent to you',
+      sentHelp: 'Check your inbox. It is the same message people get.',
+      notConfigured: "Email isn't set up, so nothing was sent",
+      notConfiguredHelp: 'Ask whoever manages the deployment to add the mail settings.',
+      failed: "The test email wasn't sent",
+    },
   },
 
   actions: {
@@ -286,6 +322,14 @@ export const PEOPLE = {
       ok: 'Ready',
       truncated: (max: number): string => `Only the first ${max} lines are used.`,
       fixHint: 'Fix the lines marked below in your file, then change the file. Lines that are ready can still be added.',
+      checking: 'Checking…',
+      managersHint: (n: number): string =>
+        `${n === 1 ? '1 line names a manager' : `${formatCount(n)} lines name a manager`} who isn't in the file or the people list. Fix the file, or add ${n === 1 ? 'that person' : 'those people'} without a manager.`,
+    },
+    managerFindings: {
+      unknown: "Manager isn't in the file or the people list",
+      fileLine: (line: number): string => `Manager is on line ${line}, which needs fixing`,
+      without: 'Will be added without a manager',
     },
     problems: {
       email: 'Not a work email address',
@@ -315,6 +359,7 @@ export const PEOPLE = {
       limited: 'Not added: too many requests, even after waiting',
       stoppedNote: "The run stopped because the service couldn't be reached. People already added stay added, so check the lines marked not added and run them again.",
       managerWorking: 'Setting the manager…',
+      managerLeft: 'Added without a manager',
       managerSet: 'Manager set',
       managerMissing: 'Manager not found',
       managerFailed: 'Manager could not be set',

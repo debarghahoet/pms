@@ -7,6 +7,8 @@ import {
   type WsPeopleAdded,
   type WsPeopleDepartmentAdd,
   type WsPeopleInvited,
+  type WsPeopleLookedUp,
+  type WsPeopleTestEmail,
   type WsPeopleUpdate,
   type WsPeopleWritten,
 } from '@pms/contracts/api';
@@ -30,6 +32,10 @@ export const addPersonRequest = (api: ApiClient, body: WsPeopleAdd, idempotencyK
 /** Changes a person (API-306). */
 export const updatePersonRequest = (api: ApiClient, id: string, body: WsPeopleUpdate, idempotencyKey: string): Promise<WsPeopleWritten> =>
   api.request(WS_PEOPLE_ENDPOINTS['API-306'], { params: { id }, body, idempotencyKey }).then((answer) => answer.data);
+
+/** Which of these work addresses belong to people who can be a manager (API-314): one request for a whole file. */
+export const lookUpPeopleRequest = (api: ApiClient, emails: readonly string[], idempotencyKey: string): Promise<WsPeopleLookedUp> =>
+  api.request(WS_PEOPLE_ENDPOINTS['API-314'], { body: { emails: [...emails] }, idempotencyKey }).then((answer) => answer.data);
 
 // ---------------------------------------------------------------------------------------------------------------
 // A person
@@ -68,6 +74,10 @@ export const useReactivate = <P extends Person>(onDone?: Done<WsPeopleWritten, P
     (api, person: P, idempotencyKey) => api.request(WS_PEOPLE_ENDPOINTS['API-309'], { params: { id: person.id }, idempotencyKey }).then((answer) => answer.data),
     options(onDone),
   );
+
+/** Sends the invitation to the admin's own address as a test (API-313). It changes nothing a screen reads. */
+export const useSendTestEmail = (onDone?: Done<WsPeopleTestEmail, void>): UseMutationResult<WsPeopleTestEmail, Error, void> =>
+  useWrite((api, _none: void, idempotencyKey) => api.request(WS_PEOPLE_ENDPOINTS['API-313'], { idempotencyKey }).then((answer) => answer.data), onDone === undefined ? {} : { onDone });
 
 // ---------------------------------------------------------------------------------------------------------------
 // A department

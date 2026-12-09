@@ -27,7 +27,8 @@ export interface BulkRun {
   halted: boolean;
   /** How many people the run added. */
   added: number;
-  start: (lines: readonly CsvPerson[]) => Promise<void>;
+  /** `withoutManager` holds the numbers of the lines to add with no manager: their manager is not in the file or the people list. */
+  start: (lines: readonly CsvPerson[], withoutManager?: ReadonlySet<number>) => Promise<void>;
 }
 
 const isReady = (line: CsvPerson): boolean => line.problems.length === 0;
@@ -53,7 +54,7 @@ export function useBulkRun(onRunning: (running: boolean) => void, onFinished: (a
   }, [onRunning]);
 
   const start = useCallback(
-    async (lines: readonly CsvPerson[]): Promise<void> => {
+    async (lines: readonly CsvPerson[], withoutManager: ReadonlySet<number> = new Set()): Promise<void> => {
       const setResult = (index: number, result: LineResult): void => {
         if (alive.current) setResults((current) => current.map((existing, at) => (at === index ? result : existing)));
       };
@@ -66,7 +67,8 @@ export function useBulkRun(onRunning: (running: boolean) => void, onFinished: (a
       onRunning(true);
       setHalted(false);
       setResults(lines.map((line) => (isReady(line) ? { kind: 'waiting' } : { kind: 'skipped' })));
-      setProgress({ done: 0, total: ready.length + ready.filter((line) => line.managerEmail !== '').length });
+      const managed = (line: CsvPerson): boolean => line.managerEmail !== '' && !withoutManager.has(line.line);
+      setProgress({ done: 0, total: ready.length + ready.filter(managed).length });
       const ids = new Map<number, string>();
       let stopped = false;
 
@@ -89,7 +91,7 @@ export function useBulkRun(onRunning: (running: boolean) => void, onFinished: (a
           const key = newIdempotencyKey();
           const made = await paced(() => addPersonRequest(api, body, key));
           ids.set(index, made.personId);
-          setResult(index, { kind: 'added', manager: line.managerEmail === '' ? 'none' : 'working' });
+          setResult(index, { kind: 'added', manager: line.managerEmail === '' ? 'none' : managed(line) ? 'working' : 'left' });
         } catch (error) {
           if (unreachable(error)) {
             stopped = true;
@@ -102,7 +104,7 @@ export function useBulkRun(onRunning: (running: boolean) => void, onFinished: (a
 
       // 2. The managers, by work email: each is somewhere in the database by now, whatever order the file named them in.
       for (const [index, line] of lines.entries()) {
-        if (!isReady(line) || line.managerEmail === '' || !alive.current) continue;
+        if (!isReady(line) || !managed(line) || !alive.current) continue;
         const id = ids.get(index);
         if (id === undefined) {
           tick(); // not added, so no manager to set

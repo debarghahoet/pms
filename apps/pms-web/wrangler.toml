@@ -48,6 +48,8 @@ KEK_CURRENT = "1"                          # which CONTENT_KEK_V<n> wraps new da
 OIDC_CLIENT_ID = "<set by deploy-prod from OIDC_CLIENT_ID>"
 # Secrets (wrangler secret put; never in files): CONTENT_KEK_V1, OIDC_CLIENT_SECRET, COOKIE_KEY, SESSION_PEPPER,
 # BOOTSTRAP_ADMIN_EMAIL (the first admin's work address; kept as a secret so no address is in the repository).
+# Invitation email (docs/runbooks/email.md), also secrets: SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM and,
+# optionally, ORG_NAME.
 
 # Staging. 06 TM-28 asks for a separate Cloudflare account; today staging and production share one, with separate
 # Workers, databases and secrets.

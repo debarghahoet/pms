@@ -10,7 +10,7 @@ import { PAGE_STATES } from '../../shared/copy.ts';
 import { openApp } from '../../testing/app.ts';
 import { apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { BULK_REQUESTS_PER_MINUTE, BULK_RETRY_WAIT_MS } from './bulk/pacing.ts';
-import { invitationMessage, PEOPLE, refusalText } from './copy.ts';
+import { invitationMessage, PEOPLE, refusalText, testEmailFailure } from './copy.ts';
 import { ADMIN, adminRow, AT, DEPARTMENTS, departmentsOf, directoryOf, main, open, PEOPLE_CARDS, posts, press, reads, ROSTER, rosterOf, TECH, usePeopleTestSetup } from './fixtures.ts';
 
 usePeopleTestSetup();
@@ -384,7 +384,7 @@ describe('People: the admin table', () => {
     await chooseForInvited(PEOPLE.actions.copy);
     expect((await screen.findAllByText(PEOPLE.actions.copied)).length).toBeGreaterThan(0);
     expect(writeText).toHaveBeenCalledWith(invitationMessage(window.location.origin));
-    expect(String(writeText.mock.calls[0]?.[0])).toContain('You have been invited to the performance workspace.');
+    expect(String(writeText.mock.calls[0]?.[0])).toContain("You're invited to the performance workspace");
 
     // where the clipboard refuses, the message is shown, ready to select
     writeText.mockRejectedValueOnce(new Error('refused'));
@@ -424,7 +424,48 @@ describe('People: the admin table', () => {
     const add = screen.getByRole('button', { name: PEOPLE.admin.add });
     expect(add.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByRole('button', { name: PEOPLE.admin.addMany }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: PEOPLE.admin.testEmail.action }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.queryByRole('button', { name: /View as/ })).toBeNull();
+  });
+});
+
+describe('People: the test email', () => {
+  const setup = (answer: { result: 'sent' | 'not_configured' | 'failed'; step: string | null; code: number | null }) =>
+    signedIn(ADMIN, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf(), ...rosterOf(ROSTER), ...on(WS_PEOPLE_ENDPOINTS['API-313'], () => answer) });
+
+  it('sends one and says it went', async () => {
+    const worker = setup({ result: 'sent', step: null, code: null });
+    await open('/people?view=admin', worker);
+    await press(PEOPLE.admin.testEmail.action);
+    expect((await screen.findAllByText(PEOPLE.admin.testEmail.sent)).length).toBeGreaterThan(0);
+    expect(posts(worker, '/api/v1/people/test-email')).toHaveLength(1);
+  });
+
+  it('says when email is not set up, with no code', async () => {
+    await open('/people?view=admin', setup({ result: 'not_configured', step: null, code: null }));
+    await press(PEOPLE.admin.testEmail.action);
+    expect((await screen.findAllByText(PEOPLE.admin.testEmail.notConfigured)).length).toBeGreaterThan(0);
+  });
+
+  it("gives the server's reply code in plain words when it refuses", async () => {
+    await open('/people?view=admin', setup({ result: 'failed', step: 'auth', code: 535 }));
+    await press(PEOPLE.admin.testEmail.action);
+    expect((await screen.findAllByText(PEOPLE.admin.testEmail.failed)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(testEmailFailure('auth', 535))).length).toBeGreaterThan(0);
+    expect(testEmailFailure('auth', 535)).toBe('The mail server refused the sign-in (reply 535). Check the username and password.');
+  });
+
+  it('words each kind of failure, and never shows what the server said', () => {
+    expect(testEmailFailure('recipient', 550)).toBe('The mail server rejected the message (reply 550). Check the sender address and your own address.');
+    expect(testEmailFailure('auth', 454)).toBe('The mail server could not take the message just now (reply 454). Try again in a few minutes.');
+    expect(testEmailFailure('auth', 554)).toBe('The mail server refused the sign-in (reply 554). Check the username and password.');
+    expect(testEmailFailure('connect', 421)).toBe('The mail server could not take the message just now (reply 421). Try again in a few minutes.');
+    expect(testEmailFailure('connect', null)).toBe("The mail server couldn't be reached. Check the host and port.");
+    expect(testEmailFailure('starttls', null)).toBe("The mail server didn't offer a secure connection. Check the port.");
+    expect(testEmailFailure('hello', null)).toBe("The mail server didn't answer in time. Try again in a few minutes.");
+    expect(testEmailFailure('send', 403)).toBe("The email couldn't be sent. Check the mail settings.");
+    expect(testEmailFailure('deadline', null)).toBe("The mail server didn't answer in time. Try again in a few minutes.");
+    expect(testEmailFailure(null, null)).toBe("The email couldn't be sent.");
   });
 });
 
@@ -480,6 +521,84 @@ describe('People: adding several from a file', () => {
     expect((await screen.findAllByText(PEOPLE.bulk.finishedToast(2))).length).toBeGreaterThan(0);
     // the page is read again once, at the end
     expect(reads(worker, '/api/v1/people/roster')).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('People: adding several, the managers a file names', () => {
+  const MANAGERS = [
+    'Work email,Name,Designation,Department,Manager work email',
+    'tech.engineer.g1@synthetic.example,Tech Engineer G1,,,tech.manager.g@synthetic.example',
+    'tech.engineer.g2@synthetic.example,Tech Engineer G2,,,Tech.Manager.Elsewhere@synthetic.example',
+    'tech.engineer.g3@synthetic.example,Tech Engineer G3,,,tech.manager.typo@synthetic.example',
+    'tech.manager.g@synthetic.example,Tech Manager G,,,',
+    'tech.engineer.g4@synthetic.example,,,,tech.engineer.g4@synthetic.example',
+  ].join('\n');
+
+  it('flags, per line, a manager who is neither in the file nor in the people list, and adds that line without one', async () => {
+    const order: string[] = [];
+    const asked: string[][] = [];
+    const worker = signedIn(ADMIN, {
+      ...directoryOf(PEOPLE_CARDS),
+      ...departmentsOf(),
+      ...rosterOf(ROSTER),
+      // one request for every manager the file does not hold itself; only one of the two exists
+      ...on(WS_PEOPLE_ENDPOINTS['API-314'], ({ body }) => {
+        asked.push([...body.emails]);
+        return { found: ['tech.manager.elsewhere@synthetic.example'] };
+      }),
+      ...on(WS_PEOPLE_ENDPOINTS['API-305'], ({ body }) => {
+        order.push(`add ${body.workEmail}`);
+        return { personId: fakeId(order.length + 60), invitation: { sendState: 'not_configured' as const, invitedAt: AT, lastSentAt: null } };
+      }),
+      ...on(WS_PEOPLE_ENDPOINTS['API-306'], ({ params, body }) => {
+        order.push(`manager ${params.id} ${body.managerEmail}`);
+        return { person: adminRow(41, 'Tech Engineer G') };
+      }),
+    });
+    await open('/people?view=admin&add=many', worker);
+    const drawer = await screen.findByRole('dialog', { name: PEOPLE.bulk.title });
+    act(() => fireEvent.change(within(drawer).getByLabelText(PEOPLE.bulk.pasteLabel, { exact: false }), { target: { value: MANAGERS } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: PEOPLE.bulk.check })));
+
+    // four lines are ready and one needs fixing; one line names a manager nobody knows
+    expect(await within(drawer).findByText(PEOPLE.bulk.preview.summary(4, 1))).toBeTruthy();
+    expect(asked).toEqual([['tech.manager.elsewhere@synthetic.example', 'tech.manager.typo@synthetic.example']]);
+    expect(within(drawer).getAllByText(PEOPLE.bulk.managerFindings.unknown)).toHaveLength(1);
+    expect(within(drawer).getAllByText(PEOPLE.bulk.managerFindings.without)).toHaveLength(1);
+    expect(within(drawer).getByText(PEOPLE.bulk.preview.managersHint(1))).toBeTruthy();
+    expect(order).toEqual([]); // still nothing sent
+
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: PEOPLE.bulk.start(4) })));
+    expect(await within(drawer).findByText(PEOPLE.bulk.result.summary(4, 0, 0))).toBeTruthy();
+    // the unknown manager is not tried; the others are set after everyone is added
+    expect(order.filter((entry) => entry.startsWith('manager'))).toEqual([
+      `manager ${fakeId(61)} tech.manager.g@synthetic.example`,
+      `manager ${fakeId(62)} tech.manager.elsewhere@synthetic.example`,
+    ]);
+    expect(within(drawer).getByText(PEOPLE.bulk.result.managerLeft)).toBeTruthy();
+    expect(within(drawer).getByRole('progressbar').getAttribute('aria-valuetext')).toBe(PEOPLE.bulk.running.progress(6, 6));
+  });
+
+  const PROBLEM = ['Work email,Name,Designation,Department,Manager work email', 'tech.engineer.h1@synthetic.example,Tech Engineer H1,,,tech.manager.h@synthetic.example', 'tech.manager.h@synthetic.example,,,,'].join('\n');
+
+  it('names the line of a manager whose own line has a problem', async () => {
+    const worker = signedIn(ADMIN, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf(), ...rosterOf(ROSTER), ...on(WS_PEOPLE_ENDPOINTS['API-314'], () => ({ found: [] })) });
+    await open('/people?view=admin&add=many', worker);
+    const drawer = await screen.findByRole('dialog', { name: PEOPLE.bulk.title });
+    act(() => fireEvent.change(within(drawer).getByLabelText(PEOPLE.bulk.pasteLabel, { exact: false }), { target: { value: PROBLEM } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: PEOPLE.bulk.check })));
+    expect(await within(drawer).findByText(PEOPLE.bulk.managerFindings.fileLine(3))).toBeTruthy();
+  });
+
+  it('claims nothing about the people list when the server could not be asked', async () => {
+    const worker = signedIn(ADMIN, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf(), ...rosterOf(ROSTER), ...on(WS_PEOPLE_ENDPOINTS['API-314'], () => apiError('INTERNAL', 500)) });
+    await open('/people?view=admin&add=many', worker);
+    const drawer = await screen.findByRole('dialog', { name: PEOPLE.bulk.title });
+    act(() => fireEvent.change(within(drawer).getByLabelText(PEOPLE.bulk.pasteLabel, { exact: false }), { target: { value: PROBLEM } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: PEOPLE.bulk.check })));
+    expect(await within(drawer).findByText(PEOPLE.bulk.preview.summary(1, 1))).toBeTruthy();
+    expect(within(drawer).queryByText(PEOPLE.bulk.managerFindings.fileLine(3))).toBeNull();
+    expect(within(drawer).queryByText(PEOPLE.bulk.managerFindings.unknown)).toBeNull();
   });
 });
 

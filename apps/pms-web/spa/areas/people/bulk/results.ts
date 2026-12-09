@@ -9,7 +9,7 @@ export type LineResult =
   | { readonly kind: 'waiting' }
   | { readonly kind: 'working' }
   | { readonly kind: 'skipped' }
-  | { readonly kind: 'added'; readonly manager: 'none' | 'working' | 'set' | 'missing' | 'failed' }
+  | { readonly kind: 'added'; readonly manager: 'none' | 'left' | 'working' | 'set' | 'missing' | 'failed' }
   | { readonly kind: 'exists' }
   | { readonly kind: 'failed'; readonly reason: string };
 

@@ -3,10 +3,14 @@
 import type { WsPeopleDepartment } from '@pms/contracts/api';
 import { toast } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
+import { newIdempotencyKey } from '../../../apiClient.ts';
+import { useWorkspace } from '../../../shared/workspace.ts';
 import { PEOPLE } from '../copy.ts';
+import { lookUpPeopleRequest } from '../mutations.ts';
 import { CheckStep } from './CheckStep.tsx';
 import { type CsvPerson, readPeople } from './csv.ts';
 import { FileStep } from './FileStep.tsx';
+import { type ManagerFinding, managerFindings, managersToLookUp } from './managers.ts';
 import { RunStep } from './RunStep.tsx';
 import { useBulkRun } from './useBulkRun.ts';
 
@@ -24,7 +28,11 @@ export interface BulkBodyProps {
 }
 
 export function BulkBody({ departments, onRunning }: BulkBodyProps): ReactNode {
+  const { api } = useWorkspace();
   const [stage, setStage] = useState<Stage>('file');
+  const [checking, setChecking] = useState(false);
+  /** The lines whose manager is not in the file or the people list, by line number. */
+  const [findings, setFindings] = useState<ReadonlyMap<number, ManagerFinding>>(new Map());
   // after the first step, a step replaces the button that was pressed, so focus goes to the step's heading
   const [moved, setMoved] = useState(false);
   const [text, setText] = useState('');
@@ -36,24 +44,39 @@ export function BulkBody({ departments, onRunning }: BulkBodyProps): ReactNode {
     setMoved(true);
     setStage(next);
   };
-  const check = (source: string): void => {
+  const check = async (source: string): Promise<void> => {
     const read = readPeople(source, departments);
+    // One request asks about every manager the file does not hold itself. If it cannot be made, the preview claims nothing
+    // about the people list, and the run still says "Manager not found" for any line the server could not place.
+    const wanted = managersToLookUp(read.people);
+    let existing: ReadonlySet<string> | null = new Set();
+    if (wanted.length > 0) {
+      setChecking(true);
+      try {
+        existing = new Set((await lookUpPeopleRequest(api, wanted, newIdempotencyKey())).found);
+      } catch {
+        existing = null;
+      }
+      setChecking(false);
+    }
     setLines(read.people);
     setTruncated(read.truncated);
+    setFindings(managerFindings(read.people, existing));
     go('check');
   };
   const ready = lines.filter((line) => line.problems.length === 0);
 
-  if (stage === 'file') return <FileStep text={text} onText={setText} onCheck={check} focusTitle={moved} />;
+  if (stage === 'file') return <FileStep text={text} onText={setText} onCheck={check} checking={checking} focusTitle={moved} />;
   if (stage === 'check') {
     return (
       <CheckStep
         lines={lines}
         truncated={truncated}
+        findings={findings}
         onBack={() => go('file')}
         onStart={() => {
           go('run');
-          void run.start(lines);
+          void run.start(lines, new Set(findings.keys()));
         }}
         focusTitle={moved}
       />
