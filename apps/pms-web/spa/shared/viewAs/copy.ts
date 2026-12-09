@@ -9,10 +9,10 @@ export const VIEW_AS = {
   /** Home, where the app reloads as the viewed person. */
   startPath: '/home',
   banner: {
-    /** "Viewing as Tech Engineer A, view only. You can't change anything." Also the reason a disabled control gives (VIEW_ONLY_REASON_ID); the screens' tests read "view only" in it. */
-    viewing: (name: string) => `Viewing as ${name}, view only. You can't change anything.`,
-    /** Who is really signed in: the admin, named. */
-    signedInAs: (name: string) => `You are signed in as ${name}.`,
+    /** "Viewing as Tech Engineer A · view only": each thing said once ("view only" already means nothing can be changed). Also the reason a disabled control gives (VIEW_ONLY_REASON_ID); the screens' tests read "view only" in it. */
+    viewing: (name: string) => `Viewing as ${name} · view only`,
+    /** Between the words and the time left. */
+    separator: ' · ',
     timeLeft: (minutes: number) => `${minutes} min left`,
     exit: 'Stop viewing',
     /** The button's accessible name: it starts with the visible words, and says whose viewing ends, for a list of buttons read out of context. */
@@ -28,7 +28,7 @@ export const VIEW_AS = {
   dialog: {
     title: (name: string) => `View as ${name}`,
     description: (minutes: number) =>
-      `You'll see the app as they do, for ${minutes} minutes. It's view only: you can't change anything, and their private one-on-one notes and 360 answers stay hidden. Your reason is recorded.`,
+      `You'll see the app as they do, for ${minutes} minutes. It's view only: you can't change anything, and their private 1:1 notes and 360 answers stay hidden. Your reason is recorded.`,
     reason: 'Reason',
     reasonHelp: 'Say why you need to see this, in 5 to 300 characters.',
     reasonTooShort: 'Write at least 5 characters.',

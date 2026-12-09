@@ -83,10 +83,10 @@ describe('the bar', () => {
   it('says who is viewed as whom, plainly view only, with the time left and a Stop viewing button, once', async () => {
     await openProbe(viewingSession());
     const bar = document.querySelector('[data-view-as]');
-    expect(bar?.textContent).toContain(`Viewing as ${TARGET.displayName}, view only. You can't change anything.`);
+    expect(bar?.textContent).toContain(`Viewing as ${TARGET.displayName} · view only · 30 min left`);
     expect(screen.getAllByText(/view only/i)).toHaveLength(1); // not again in a chip or a second line
     expect(bar?.textContent).toContain('Stop viewing');
-    expect(bar?.textContent).toContain(`You are signed in as ${ADMIN_NAME}.`);
+    expect(bar?.textContent).not.toContain(ADMIN_NAME); // the admin's own name is not repeated: the bar says each thing once
     expect(bar?.textContent).toContain('30 min left');
     expect(bar?.getAttribute('data-kind')).toBe('acting-for');
     expect(screen.getByRole('button', { name: VIEW_AS.banner.exitAs(TARGET.displayName) })).toBeTruthy();
