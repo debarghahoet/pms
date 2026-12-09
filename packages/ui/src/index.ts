@@ -22,6 +22,8 @@ export type { ErrorSummaryProps, FormError } from './ErrorSummary/ErrorSummary.t
 export type { FieldProps } from './Field/Field.tsx';
 export { SAVE_EVERY_MS, SAVE_STATUS } from './FormShell/autosave.ts';
 export { FormShell } from './FormShell/FormShell.tsx';
+export { FormSteps } from './FormSteps/FormSteps.tsx';
+export type { FormStep, FormStepsLabels, FormStepsProps } from './FormSteps/FormSteps.tsx';
 export { formText } from './FormShell/formText.ts';
 export type { FormShellHandle, FormShellProps } from './FormShell/FormShell.tsx';
 export { ICON_NAMES, Icon } from './Icon/Icon.tsx';
