@@ -3,7 +3,7 @@
 // The tiles only read and link to the goals behind them; they choose nothing. Where a view has no weekly history (the alignment
 // tree) there is no chart.
 import type { WsOkrList, WsOkrStatus } from '@pms/contracts/api';
-import { AreaChart, type AreaSeries, Card, ChartLegend, Delta, KpiStrip, cx } from '@pms/ui';
+import { AreaChart, type AreaSeries, Card, ChartLegend, KpiStrip, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { averageTone, countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
@@ -47,13 +47,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
         tone={averageTone(summary?.averageProgress, elapsed)}
         unit={GOALS.units.percent}
         loading={loading}
-        helper={
-          previous === null || previous === undefined || previous.total === 0 || summary === null ? (
-            GOALS.tiles.noEarlier
-          ) : (
-            <Delta value={summary.averageProgress - previous.averageProgress} unit={GOALS.tiles.pts} period={GOALS.tiles.vsLast} />
-          )
-        }
+        {...(previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noEarlier } : { delta: { value: summary.averageProgress - previous.averageProgress, unit: GOALS.tiles.pts, period: GOALS.tiles.vsLast } })}
         {...link(goalsWith(undefined), GOALS.tiles.showAll)}
       />
       <Kpi label={GOALS.tiles.onTrack} value={summary?.onTrack ?? 0} unit={GOALS.tiles.ofTotal(total)} tone={countTone('on_track', summary?.onTrack)} loading={loading} helper="" {...link(goalsWith('on_track'), GOALS.tiles.showOnTrack)} />

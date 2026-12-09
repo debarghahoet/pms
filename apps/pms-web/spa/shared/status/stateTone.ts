@@ -11,7 +11,6 @@ import type {
   WS_OBJECTIVE_APPROVAL_STATE,
   WS_OBJECTIVE_STATE,
   WS_PEOPLE_STATE,
-  WS_PERFORMANCE_BAND,
   WS_PROGRESS_STATUS,
   WS_REVIEW_CYCLE_STATE,
   WS_REVIEW_NEXT,
@@ -46,8 +45,12 @@ export const STATE_TONE = {
   reviewStep: { submitted: 'good', open: 'attention', waiting: 'progress', missed: 'problem' } satisfies Tones<'submitted' | 'open' | 'waiting' | 'missed'>,
   /** What a review asks of the person who opens it next. */
   reviewNext: { write_self: 'attention', acknowledge: 'attention', wait: 'progress', done: 'good' } satisfies Tones<Of<typeof WS_REVIEW_NEXT>>,
-  /** The performance band of a grade (the 9-box's zones: good, steady, attention). */
-  gradeBand: { high: 'good', medium: 'attention', low: 'problem' } satisfies Tones<Of<typeof WS_PERFORMANCE_BAND>>,
+  /**
+   * A grade by its place in the scale, best first, which an admin can edit (so the colour follows the place, not a name): the best
+   * ones are good, the middle one is in progress (meeting what the role asks is not a problem), the next is a point of attention,
+   * and the last is a problem. With five grades: Outstanding and Exceeds are green, Meets is sky, Partially meets is amber, Needs improvement is red.
+   */
+  grade: { top: 'good', upper: 'good', middle: 'progress', lower: 'attention', bottom: 'problem' } satisfies Tones<'top' | 'upper' | 'middle' | 'lower' | 'bottom'>,
   /** A shared check-in. */
   checkin: { submitted: 'good' } satisfies Tones<'submitted'>,
   /** A step of the getting-started list. */

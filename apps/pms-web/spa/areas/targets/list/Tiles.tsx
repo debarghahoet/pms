@@ -1,5 +1,5 @@
 // The four figures above a list. `figures` is null while loading, and the tiles keep their boxes.
-import { Delta, KpiStrip } from '@pms/ui';
+import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { averageTone, countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
@@ -28,7 +28,7 @@ export function Tiles({ figures, search }: { figures: Headline | null; search: T
         unit={TARGETS.tiles.percentUnit}
         tone={none || figures === null ? undefined : averageTone(average, figures.averageElapsed)}
         loading={loading}
-        helper={none ? TARGETS.tiles.noTargets : <Delta value={average - elapsed} unit={TARGETS.tiles.points} period={TARGETS.tiles.vsPace(elapsed)} />}
+        {...(none ? { helper: TARGETS.tiles.noTargets } : { delta: { value: average - elapsed, unit: TARGETS.tiles.points, period: TARGETS.tiles.vsPace(elapsed) } })}
         href={none ? undefined : targetsHref(search, { pace: undefined, target: undefined, do: undefined })}
         linkText={TARGETS.tiles.showAll}
       />

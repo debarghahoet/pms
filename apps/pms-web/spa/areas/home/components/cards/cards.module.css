@@ -159,4 +159,9 @@
   .teamFacts .fact {
     align-content: space-between;
   }
+
+  /* a figure of a summary row that opens its records is the ink of the figures beside it: only its focus ring says it is a link */
+  .factLink[data-variant] {
+    color: var(--color-text);
+  }
 }

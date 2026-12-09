@@ -21,6 +21,7 @@ export function UpNextCard({ data, today, viewOnly }: UpNextCardProps): ReactNod
   const empty = data.upcoming.length === 0;
   // while viewing as someone nothing can be scheduled, so the empty card has no button
   if (empty) return <HomeEmptyCard icon="calendar" heading={U.title} message={U.empty.title} {...(viewOnly ? {} : { action: { href: '/one-on-ones?schedule=new', label: U.empty.action } })} />;
+  // no action items, no link: "0 action items" would be a link to an empty list
   return (
     <Card
       as="section"
@@ -30,14 +31,16 @@ export function UpNextCard({ data, today, viewOnly }: UpNextCardProps): ReactNod
       icon="calendar"
       heading={U.title}
       more={{ label: U.more, items: [{ id: 'open', label: U.open, href: '/one-on-ones' }] }}
-      {...(empty
+      {...(data.openActions === 0 && data.overdueActions === 0
         ? {}
         : {
             footer: (
               <span className={styles.foot}>
-                <Link variant="standalone" href="/one-on-ones?tab=actions">
-                  {U.actions(data.openActions)}
-                </Link>
+                {data.openActions === 0 ? null : (
+                  <Link variant="standalone" href="/one-on-ones?tab=actions">
+                    {U.actions(data.openActions)}
+                  </Link>
+                )}
                 {data.overdueActions > 0 ? (
                   <StateChip kind="meeting" state="action_overdue">
                     {U.overdue(data.overdueActions)}

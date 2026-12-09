@@ -25,7 +25,7 @@ export const GOALS = {
     download: 'Download CSV',
     level: 'Level',
     file: (view: string, period: string): string => `goals-${view}-${period}.csv`,
-    weight: (total: number): string => `Weight assigned: ${total} of 100`,
+    weight: (total: number): string => `Weight of individual goals assigned: ${total} of 100`,
   },
   levels: { company: 'Company', department: 'Department', individual: 'Individual' },
   statuses: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },

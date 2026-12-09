@@ -26,6 +26,8 @@ export interface Paged<T> {
   readonly rows: readonly T[];
   /** The foot: nothing for a list that fits one page, so a short list has no pager. */
   readonly foot: ReactNode;
+  /** The bare pager, for a card's own footer; null for a list that fits one page. */
+  readonly pager: ReactNode;
 }
 
 /** `rows` in pages of `size`. `key` names the list (its filters): a new key starts again at the first page. */
@@ -34,13 +36,6 @@ export function usePaged<T>(rows: readonly T[], size: number, key: string, words
   useEffect(() => setStart(0), [key]);
   const last = Math.max(0, Math.floor((rows.length - 1) / size) * size);
   const from = Math.min(start, last);
-  return {
-    rows: rows.slice(from, from + size),
-    foot:
-      rows.length <= size ? null : (
-        <div className={styles.foot}>
-          <Pager start={from} pageSize={size} total={rows.length} onChange={setStart} labels={words} />
-        </div>
-      ),
-  };
+  const pager = rows.length <= size ? null : <Pager start={from} pageSize={size} total={rows.length} onChange={setStart} labels={words} />;
+  return { rows: rows.slice(from, from + size), foot: pager === null ? null : <div className={styles.foot}>{pager}</div>, pager };
 }

@@ -1,6 +1,6 @@
 // What the reviews screens work out from the API's answers: the page's query string, which tabs a person has, the dates a
 // new cycle starts from, and small helpers for grades and due dates. Pure, so it is tested alone.
-import type { WsGrade, WsReviewBand, WsReviewCycleBrief, WsReviewMineItem, WsReviewState } from '@pms/contracts/api';
+import type { WsGrade, WsReviewCycleBrief, WsReviewMineItem, WsReviewState } from '@pms/contracts/api';
 import { daysBetween } from '../../format.ts';
 import { REVIEWS } from './copy.ts';
 
@@ -126,7 +126,15 @@ export const daysLeft = (due: string, today: string): number => daysBetween(toda
 
 // --- grades ----------------------------------------------------------------------------------------------------------------
 
-export const bandOf = (scale: readonly WsGrade[], key: string | null): WsReviewBand | null => scale.find((grade) => grade.key === key)?.band ?? null;
+/** A grade's place in the scale, for its colour: the top two, the middle, the one above the last, and the last (`grade` in the state map). */
+export type GradeTier = 'top' | 'upper' | 'middle' | 'lower' | 'bottom';
+export function tierOf(scale: readonly WsGrade[], key: string | null): GradeTier | null {
+  const index = scale.findIndex((grade) => grade.key === key);
+  if (index < 0) return null;
+  if (scale.length < 2) return 'upper';
+  const place = index / (scale.length - 1);
+  return index === scale.length - 1 ? 'bottom' : place <= 0.25 ? (index === 0 ? 'top' : 'upper') : place < 0.7 ? 'middle' : 'lower';
+}
 export const labelOf = (scale: readonly WsGrade[], key: string | null): string | null => scale.find((grade) => grade.key === key)?.label ?? key;
 
 /** The cycle's stage as the number of steps done: draft 0 to closed 5, for a progress bar. */

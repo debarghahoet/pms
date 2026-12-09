@@ -2,10 +2,9 @@
 // grows, so they are never a row of chips), and at the start the one filter the screen has. The picker keeps its width whatever
 // the number of cycles or the length of their names, and is there with one cycle (its arrows rest) so the row never changes.
 import type { WsReviewCycleBrief } from '@pms/contracts/api';
-import { cx, PeriodPicker, Toolbar } from '@pms/ui';
+import { PeriodPicker, Toolbar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { REVIEWS } from '../copy.ts';
-import styles from './cycleToolbar.module.css';
 
 export interface CycleToolbarProps {
   /** Names the row. */
@@ -22,7 +21,6 @@ export function CycleToolbar({ label, cycles, value, onChange, start }: CycleToo
   const ordered = [...cycles].sort((a, b) => a.periodFrom.localeCompare(b.periodFrom) || a.id.localeCompare(b.id));
   return (
     <Toolbar
-      className={cx(styles.row)}
       aria-label={label}
       {...(start === undefined ? {} : { start })}
       end={

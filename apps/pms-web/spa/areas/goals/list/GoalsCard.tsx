@@ -5,6 +5,7 @@ import type { WsOkrContext, WsOkrLevel, WsOkrList, WsOkrObjectiveSummary } from 
 import { Card, Link } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { DashRow } from '../../_kit/dash.tsx';
+import { usePaged } from '../../_kit/paging.tsx';
 import { downloadCsv } from '../../_kit/csv.ts';
 import { formatDate } from '../../../format.ts';
 import { GOALS, type GoalsView } from '../copy.ts';
@@ -31,17 +32,22 @@ function csvRows(items: readonly WsOkrObjectiveSummary[]): (string | number)[][]
   ];
 }
 
+/** Rows to a page: four of two lines fit the card under its header, so the goals are counted at its foot ("1–4 of 6") and never scrolled out of sight. */
+export const GOALS_PAGE = 4;
+
 export function GoalsCard({ view, data, search, context, onCreate }: GoalsCardProps): ReactNode {
   const weight = view === 'mine' ? data.summary.weightTotal : null;
+  // the table pages; the alignment tree is one hierarchy and scrolls inside the card
+  const paged = usePaged(data.items, view === 'alignment' ? Math.max(1, data.items.length) : GOALS_PAGE, `${view}|${data.periodKey}|${search.status ?? ''}`);
   if (data.items.length === 0) {
     return (
-      <DashRow height="panel" columns="1" tour="goals.list">
+      <DashRow height="chart" columns="1" tour="goals.list">
         <EmptyGoals view={view} heading={T.heading[view]} period={data.periodKey} search={search} context={context} filteredOut={search.status !== undefined && data.summary.total > 0} onCreate={onCreate} />
       </DashRow>
     );
   }
   return (
-    <DashRow height="panel" columns="1" tour="goals.list">
+    <DashRow height="chart" columns="1" tour="goals.list">
       <Card
         as="section"
         fixed
@@ -49,21 +55,26 @@ export function GoalsCard({ view, data, search, context, onCreate }: GoalsCardPr
         icon="goal"
         heading={T.heading[view]}
         more={{ label: T.more, items: [{ id: 'csv', label: T.download, onAction: () => downloadCsv(T.file(view, data.periodKey), csvRows(data.items)) }] }}
-        {...(weight === null
+        {...(weight === null && paged.pager === null
           ? {}
           : {
               footer: (
                 <>
-                  <span>{T.weight(weight)}</span>
-                  <Link variant="standalone" href={goalsHref(search, { view: 'drafts', status: undefined, objective: undefined, new: undefined, parent: undefined })}>
-                    {GOALS.tiles.reviewDrafts}
-                  </Link>
+                  {weight === null ? null : (
+                    <span className={styles.footNote}>
+                      <span>{T.weight(weight)}</span>
+                      <Link variant="standalone" href={goalsHref(search, { view: 'drafts', status: undefined, objective: undefined, new: undefined, parent: undefined })}>
+                        {GOALS.tiles.reviewDrafts}
+                      </Link>
+                    </span>
+                  )}
+                  {paged.pager}
                 </>
               ),
             })}
       >
         <div className={styles.listBody}>
-          <GoalsList view={view} items={data.items} search={search} truncated={data.truncated} />
+          <GoalsList view={view} items={paged.rows} search={search} truncated={data.truncated} />
         </div>
       </Card>
     </DashRow>

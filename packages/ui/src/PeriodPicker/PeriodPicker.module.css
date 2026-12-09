@@ -9,16 +9,27 @@
     flex: none;
     min-inline-size: 0;
   }
-  /* one width whatever the period is called or how many there are: a long name is clipped, and the full name is in the button's name */
+  /* the trigger fits its label between 128 and 192, and a longer name fades out at the edge (it is whole in the tooltip and in the button's
+     name): the box never depends on the number of periods, and a review cycle's name fits where a quarter's would have sat alone */
   .trigger {
-    inline-size: calc(var(--space-16) * 2);                   /* 128 */
+    inline-size: fit-content;
+    min-inline-size: calc(var(--space-16) * 2);               /* 128 */
+    max-inline-size: calc(var(--space-16) * 3);               /* 192 */
     justify-content: center;
+    grid-template-columns: minmax(0, 1fr);                    /* the button's one cell takes the box, not its words */
+  }
+  .trigger > span {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
   .label {
     display: block;
+    flex: 1 1 auto;
     min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
     font-variant-numeric: var(--font-numeric);
   }
 

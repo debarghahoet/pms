@@ -73,4 +73,13 @@
     gap: var(--space-4);
     min-inline-size: 0;
   }
+
+  /* the card's foot note: the weight assigned and the way to the drafts, 12 apart, on one line that wraps on a phone */
+  .footNote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-inline-size: 0;
+  }
 }

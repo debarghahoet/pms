@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { GradeTag } from '../components/chips.tsx';
 import { Muted } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
-import { bandOf, labelOf } from '../model.ts';
+import { tierOf, labelOf } from '../model.ts';
 import styles from './calibration.module.css';
 
 const T = REVIEWS.calibration.table;
@@ -47,14 +47,14 @@ export function CalibrationTable({ rows, scale, hrefOf, sort, onSort, empty }: C
       width: '14%',
       sortable: true,
       title: (row) => (row.own ? T.held : (labelOf(scale, row.proposedGrade) ?? REVIEWS.noGrade)),
-      cell: (row) => (row.own ? <Muted>{T.held}</Muted> : <GradeTag label={labelOf(scale, row.proposedGrade)} band={bandOf(scale, row.proposedGrade)} />),
+      cell: (row) => (row.own ? <Muted>{T.held}</Muted> : <GradeTag label={labelOf(scale, row.proposedGrade)} tier={tierOf(scale, row.proposedGrade)} />),
     },
     {
       id: 'final',
       header: T.columns.final,
       width: '14%',
       title: (row) => (row.own ? '' : (labelOf(scale, row.finalGrade) ?? T.noGradeYet)),
-      cell: (row) => (row.own ? null : row.finalGrade === null ? <Muted>{T.noGradeYet}</Muted> : <GradeTag label={labelOf(scale, row.finalGrade)} band={bandOf(scale, row.finalGrade)} />),
+      cell: (row) => (row.own ? null : row.finalGrade === null ? <Muted>{T.noGradeYet}</Muted> : <GradeTag label={labelOf(scale, row.finalGrade)} tier={tierOf(scale, row.finalGrade)} />),
     },
   ];
   return <DataTable flush truncate caption={REVIEWS.calibration.caption} columns={columns} rows={rows} rowKey={(row) => row.id} rowHref={(row) => hrefOf(row.id)} sort={sort} onSort={onSort} empty={empty} />;

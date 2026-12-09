@@ -264,6 +264,7 @@ export const REVIEWS = {
     tiles: {
       label: 'Calibration figures',
       inCycle: 'In the cycle',
+      inCycleInfo: 'Everyone in the cycle except you: your own review is not counted or listed here, and another admin sets its grade.',
       graded: 'Graded',
       proposed: 'Proposed',
       published: 'Published',
@@ -423,10 +424,14 @@ export const REVIEWS = {
   },
 
   review: {
-    progress: {
-      label: 'Progress of this form',
-      done: (done: number, total: number): string => `${done} of ${total} parts done`,
-      next: (label: string): string => `Next: ${label}`,
+    /** The parts of a review form, shown one at a time. */
+    steps: {
+      label: 'Parts of this form',
+      position: (current: number, total: number): string => `Part ${current} of ${total}`,
+      previous: 'Previous',
+      next: 'Next',
+      first: 'This is the first part',
+      done: 'done',
     },
     title: 'Review',
     own: (cycle: string) => `My review: ${cycle}`,
@@ -457,6 +462,8 @@ export const REVIEWS = {
       submit: 'Send self review',
       submitting: 'Sending…',
       hint: 'Your draft saves as you type.',
+      part: (n: number): string => `Question ${n}`,
+      gradePart: 'Your grade',
       suggested: 'The grade you suggest for yourself',
       suggestedHelp: 'A suggestion only. Your manager and the admins decide the final grade.',
       optional: 'Optional',
@@ -470,6 +477,7 @@ export const REVIEWS = {
     },
     manager: {
       heading: 'Manager’s assessment',
+      parts: { comments: 'Assessment', grade: 'Grade', potential: 'Potential', promotion: 'Promotion' },
       note: 'Write how the period went, then propose a grade and a potential. Admins settle the final grade.',
       submit: 'Submit assessment',
       submitting: 'Submitting…',
@@ -518,17 +526,19 @@ export const REVIEWS = {
       },
     },
     context: {
-      heading: 'For the period',
-      goals: { heading: 'Goal progress', average: 'Average progress', none: 'No goals recorded in this period.', weight: (percent: number) => `${percent}% of goals`, keyResults: (n: number) => plural(n, 'key result', 'key results') },
-      targets: { heading: 'Target achievement', none: 'No targets set in this period.', of: (target: string) => `of ${target}`, noEntries: 'No entries yet' },
+      heading: 'This period',
+      noneYet: 'None yet',
+      averageValue: (percent: number): string => `${percent}% average`,
+      count: (n: number): string => plural(n, 'grade', 'grades'),
+      goals: { heading: 'Goal progress', average: 'Average progress', weight: (percent: number) => `${percent}% of goals`, keyResults: (n: number) => plural(n, 'key result', 'key results') },
+      targets: { heading: 'Target achievement', averageValue: (percent: number): string => `${percent}% average`, of: (target: string) => `of ${target}`, noEntries: 'No entries yet' },
       feedback: {
         heading: '360 feedback',
-        none: 'No released 360 feedback in this period.',
         summary: (responses: number, requests: number) => `${plural(responses, 'response', 'responses')} across ${plural(requests, 'request', 'requests')}`,
         average: 'Average rating',
         outOf: 'out of 5',
       },
-      history: { heading: 'Earlier grades', none: 'No published grades from earlier cycles.' },
+      history: { heading: 'Earlier grades' },
       status: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },
     },
     ratings: ['Very low', 'Low', 'Fair', 'High', 'Very high'],

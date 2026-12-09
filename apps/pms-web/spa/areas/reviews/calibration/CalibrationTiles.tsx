@@ -32,7 +32,7 @@ export function CalibrationTiles({ calibration }: CalibrationTilesProps): ReactN
   const total = counts.cycle;
   return (
     <KpiStrip aria-label={T.label}>
-      <Kpi label={T.inCycle} value={counts.cycle} unit={T.people} tone={countTone('neutral', counts.cycle)} helper="" />
+      <Kpi label={T.inCycle} info={T.inCycleInfo} value={counts.cycle} unit={T.people} tone={countTone('neutral', counts.cycle)} helper="" />
       <Kpi label={T.graded} value={counts.graded} unit={T.ofPeople(total)} tone={countTone('neutral', counts.graded)} helper="" />
       <Kpi label={T.proposed} value={counts.proposed} unit={T.ofPeople(total)} tone={countTone('neutral', counts.proposed)} helper="" />
       <Kpi label={T.published} value={counts.published} unit={T.ofPeople(total)} tone={countTone('on_track', counts.published)} helper="" />

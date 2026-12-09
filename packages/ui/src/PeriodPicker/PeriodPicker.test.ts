@@ -108,9 +108,11 @@ describe('PeriodPicker', () => {
     expect(screen.getByRole('button', { name: 'Next period' }).getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('stays one width and one box whatever the period is called or how many there are', async () => {
+  it('fits its label between 128 and 192, and never depends on how many periods there are', async () => {
     const css = await moduleCss(new URL('./PeriodPicker.module.css', import.meta.url));
-    expect(declarations(css, '.trigger').join()).toMatch(/inline-size:\s*calc\(var\(--space-16\) \* 2\)/);
+    expect(declarations(css, '.trigger').join()).toMatch(/min-inline-size:\s*calc\(var\(--space-16\) \* 2\)/);
+    expect(declarations(css, '.trigger').join()).toMatch(/max-inline-size:\s*calc\(var\(--space-16\) \* 3\)/);
+    expect(declarations(css, '.trigger').join()).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)/);
     expect(declarations(css, '.label').join()).toMatch(/overflow:\s*hidden/);
     expect(declarations(css, '.scroll').join()).toMatch(/max-block-size:\s*40svh/);
     // the chosen tick is always drawn and toggled by visibility: choosing moves nothing

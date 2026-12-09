@@ -1,7 +1,7 @@
 // Reviews while its read loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300 ms. The
 // page's own header and tabs, then the boxes of the tab's content (figures, a table or cards) with bars where the data's
 // words will be, in the same boxes. Imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Card, DataTable, KpiStrip, SkeletonBar } from '@pms/ui';
+import { Card, DataTable, KpiStrip, SkeletonBar, SummaryRow } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, Section, SkeletonCards } from '../../shared/layout.tsx';
@@ -21,6 +21,7 @@ import reviewStyles from './review/review.module.css';
 const reviewsApi = getRouteApi('/signed-in/reviews');
 
 const NO_CELL = () => null;
+const SUMMARY_IDS = ['person', 'manager', 'period', 'selfDue', 'managerDue'] as const;
 
 /** Lines of text-height bars where a card's words will be, hidden from a screen reader. */
 function SkeletonLines({ lines }: { lines: readonly `${number}%`[] }): ReactNode {
@@ -118,8 +119,8 @@ export function ReviewsPending(): ReactNode {
 }
 
 /**
- * One review while it loads: its header with the back link and a chip-high status row, the summary card and the self
- * review's section on one side, and the period's four cards, stacked, on the other: each with the heading it will have.
+ * One review while it loads: its header with the back link and a chip-high status row, the summary row and the self
+ * review's section on one side, and the period's one card on the other: each with the heading it will have.
  */
 export function ReviewPending(): ReactNode {
   const R = REVIEWS.review;
@@ -127,16 +128,13 @@ export function ReviewPending(): ReactNode {
     <Page title={R.title} back={{ href: '/reviews', label: R.back }} status={<ChipRow />} busy>
       <div className={reviewStyles.layout}>
         <Stack gap="section">
-          <HeadedCard heading={R.summary.heading} lines={['50%', '40%', '60%', '35%', '35%']} />
+          <SummaryRow aria-label={R.summary.heading} columns={SUMMARY_IDS.map((id) => ({ id, label: R.summary[id], value: <SkeletonBar width="60%" /> }))} />
           <Section title={R.self.heading}>
             <SkeletonLines lines={['70%', '55%']} />
           </Section>
         </Stack>
         <Stack as="aside" aria-label={R.context.heading} gap="section">
-          <HeadedCard heading={R.context.goals.heading} lines={['70%', '50%']} />
-          <HeadedCard heading={R.context.targets.heading} lines={['60%']} />
-          <HeadedCard heading={R.context.feedback.heading} lines={['65%']} />
-          <HeadedCard heading={R.context.history.heading} lines={['55%']} />
+          <HeadedCard heading={R.context.heading} lines={['70%', '50%', '65%', '55%']} />
         </Stack>
       </div>
     </Page>

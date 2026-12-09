@@ -7,7 +7,7 @@ import { formatDateTime } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
 import { Muted, Note, Stack } from '../../components/layout.tsx';
 import { REVIEWS } from '../../copy.ts';
-import { bandOf, labelOf } from '../../model.ts';
+import { tierOf, labelOf } from '../../model.ts';
 
 const S = REVIEWS.review.self;
 
@@ -24,7 +24,7 @@ export function SelfView({ detail }: { detail: WsReviewDetail }): ReactNode {
       <Muted as="p">{self.submittedAt === null ? S.draftNote : S.sentOn(formatDateTime(self.submittedAt))}</Muted>
       <SummaryList
         emptyValue={REVIEWS.none}
-        items={[...items, { id: 'suggested', term: S.suggested, value: <GradeChip label={labelOf(cycle.gradeScale, self.suggestedGrade)} band={bandOf(cycle.gradeScale, self.suggestedGrade)} /> }]}
+        items={[...items, { id: 'suggested', term: S.suggested, value: <GradeChip label={labelOf(cycle.gradeScale, self.suggestedGrade)} tier={tierOf(cycle.gradeScale, self.suggestedGrade)} /> }]}
       />
     </Stack>
   );

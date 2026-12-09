@@ -27,6 +27,8 @@ afterEach(() => {
 
 const ADMIN: Partial<Session> = { capabilities: ['workspace.admin'] };
 const MANAGER: Partial<Session> = { capabilities: ['workspace.manager'] };
+/** Next, in a review form shown one part at a time. */
+const next = () => act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.steps.next })));
 const click = (element: HTMLElement) => act(() => fireEvent.click(element));
 const press = (name: string) => click(screen.getByRole('button', { name }));
 
@@ -128,8 +130,10 @@ describe('Reviews: required fields said in words', () => {
   it("marks the self review's required question, its optional one and the grade", async () => {
     await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail())));
     expect(description(screen.getByLabelText(/What are you most proud/))).toContain(REVIEWS.required);
+    await next();
     expect(description(screen.getByLabelText(/Where do you want to grow/))).toContain(REVIEWS.review.self.optional);
     expect(description(screen.getByLabelText(/Where do you want to grow/))).not.toContain(REVIEWS.required);
+    await next();
     expect(screen.getByRole('radiogroup', { name: REVIEWS.review.self.suggested }).getAttribute('aria-required')).toBe('true');
     expect(description(screen.getByRole('radiogroup', { name: REVIEWS.review.self.suggested }))).toContain(REVIEWS.required);
   });
@@ -143,8 +147,9 @@ describe('Reviews: required fields said in words', () => {
     const managerView = detail({ viewer: { self: false, manager: true, recordedManager: true, admin: false }, can: { writeSelf: false, writeManager: true, calibrate: false, acknowledge: false }, cycle: { ...detail().cycle, ...brief(2, 'manager_review') } });
     await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => managerView)));
     for (const name of [REVIEWS.review.manager.comments, REVIEWS.review.manager.grade, REVIEWS.review.manager.potential]) {
-      const field = screen.queryByLabelText(name) ?? screen.getByRole('radiogroup', { name });
+      const field = screen.queryByRole('radiogroup', { name }) ?? screen.getByLabelText(name);
       expect(description(field), name).toContain(REVIEWS.required);
+      if (name !== REVIEWS.review.manager.potential) await next(); // one part at a time
     }
   });
 

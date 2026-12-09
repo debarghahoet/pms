@@ -59,7 +59,9 @@ export function CalibrationTab(): ReactNode {
   const started = cycles.items.filter((c) => c.state !== 'draft');
   const canPublish = cycle.state === 'calibration';
   const graded = calibration.rows.filter((row) => !row.own && row.finalGrade !== null).length;
-  const rows = search.show === 'todo' ? calibration.rows.filter((row) => row.finalGrade === null && !row.own) : calibration.rows;
+  // the table lists the people the tiles count: the admin's own review is held back from both (the first tile says so)
+  const listed = calibration.rows.filter((row) => !row.own);
+  const rows = search.show === 'todo' ? listed.filter((row) => row.finalGrade === null) : listed;
   const personHref = (id: string): string => reviewsHref(search, { tab: 'calibration', cycle: cycle.id, person: id });
 
   const action = canPublish ? (
