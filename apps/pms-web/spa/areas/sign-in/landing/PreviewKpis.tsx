@@ -16,7 +16,7 @@ export function PreviewKpis(): ReactNode {
   return (
     <ul className={styles.kpis} role="list">
       {PREVIEW.kpis.map((kpi) => (
-        <li key={kpi.label} className={styles.tile} data-tone={kpi.tone}>
+        <li key={kpi.label} className={styles.kpi} data-tone={kpi.tone}>
           <span className={styles.label}>{kpi.label}</span>
           <span className={styles.value}>
             {kpi.value}

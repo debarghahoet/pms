@@ -70,25 +70,7 @@
     gap: var(--space-4);                                      /* header to body */
   }
 
-  .cardHeader {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    min-inline-size: 0;
-  }
 
-  /* the card header's icon: a 32 square in the accent's tint, holding a 16 glyph */
-  .tile {
-    display: grid;
-    flex: none;
-    place-items: center;
-    min-inline-size: var(--size-control-sm);
-    min-block-size: var(--size-control-sm);
-    border-radius: var(--radius-8);
-    corner-shape: var(--corner-shape);
-    background-color: var(--color-accent-subtle-bg);
-    color: var(--color-accent);
-  }
 
   .cardTitle {
     margin: 0;

@@ -31,12 +31,12 @@ Five checks before anything ships:
 | Rule | Check |
 |---|---|
 | 1.1 One family, Manrope, set only through the type tokens. | lint |
-| 1.2 Weight 400 everywhere. 500 only for a KPI tile's value and the current navigation item. Nothing heavier, and headings are never bold. | lint, test |
+| 1.2 Weight 400 everywhere. 500 only for a KPI tile's value. Nothing heavier, and headings are never bold. The current navigation item is shown by its tint and bar, not by weight, because a weight change would shift the label's width. | lint, test |
 | 1.3 Sizes come from this scale only. 16 is for long text people read, such as feedback and notes. 18 and 24 are not used on screens. | lint |
 | 1.4 Three inks: `--color-text` for values and titles; `--color-text-muted` for labels, meta lines and secondary text; `--color-text-faint` for axis ticks, placeholders and disabled text. A label is never darker than the value it labels. | review |
 | 1.5 A list row uses at most two sizes and two inks. A card uses at most three sizes. | review |
 | 1.6 Numbers use tabular figures. A unit (%, pts, ₹) is smaller and sits on the number's baseline. It is muted, unless the value carries a status colour (see the status numbers rule in section 4); then it takes the same colour. | test |
-| 1.7 Titles, table headers, chips and buttons stay on one line. Overflow ends in an ellipsis, and the full text is shown in a tooltip. | test |
+| 1.7 Titles, table headers, chips and buttons stay on one line. Overflow fades out at the edge, and the full text is still available as the element's accessible name (and its link or button text for screen readers). | test |
 
 | Size | Token | Used for |
 |---|---|---|

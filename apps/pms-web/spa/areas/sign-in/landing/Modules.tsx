@@ -1,9 +1,9 @@
-import { Icon } from '@pms/ui';
+import { Card } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { MODULES, MODULES_SECTION } from './copy.ts';
 import styles from './sections.module.css';
 
-/** Six equal cards, one for each part of the product: a header tile, a title and one line. */
+/** Six equal cards, one for each part of the product: the kit's Card with its header tile, a title and one line. */
 export function Modules(): ReactNode {
   return (
     <section className={styles.section} aria-labelledby="landing-modules">
@@ -12,15 +12,9 @@ export function Modules(): ReactNode {
       </h2>
       <ul className={styles.modules} role="list">
         {MODULES.map((module) => (
-          <li key={module.title} className={styles.card}>
-            <div className={styles.cardHeader}>
-              <span className={styles.tile} aria-hidden="true">
-                <Icon name={module.icon} size="sm" />
-              </span>
-              <h3 className={styles.cardTitle}>{module.title}</h3>
-            </div>
+          <Card key={module.title} as="li" icon={module.icon} heading={module.title} headingLevel={3}>
             <p className={styles.text}>{module.text}</p>
-          </li>
+          </Card>
         ))}
       </ul>
     </section>

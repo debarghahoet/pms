@@ -34,7 +34,7 @@
     list-style: none;
   }
 
-  .tile,
+  .kpi,
   .card {
     box-sizing: border-box;
     min-inline-size: 0;
@@ -45,7 +45,7 @@
     background-color: var(--color-bg-canvas);
   }
 
-  .tile {
+  .kpi {
     display: flex;
     flex-direction: column;
     justify-content: space-between;                           /* label at the top, change at the bottom, the value between */
@@ -64,13 +64,13 @@
   .value {
     font-family: var(--text-kpi-family, var(--text-figure-family));
     font-size: var(--text-kpi, var(--text-figure));
-    font-weight: var(--font-weight-medium);                   /* a KPI tile's value: the one place 500 is allowed */
+    font-weight: var(--text-kpi-weight);                      /* a KPI tile's value: the one place 500 is allowed */
     line-height: var(--text-kpi-lh, var(--text-figure-lh));
     letter-spacing: var(--text-kpi-tracking, var(--text-figure-tracking));
     font-variant-numeric: var(--font-numeric);
     color: var(--color-text);
   }
-  .tile[data-tone="good"] .value {
+  .kpi[data-tone="good"] .value {
     color: var(--color-success-text);                         /* a status number carries its status colour, unit too */
   }
 
@@ -106,7 +106,7 @@
     letter-spacing: var(--text-chip-tracking);
     font-variant-numeric: var(--font-numeric);
   }
-  .tile[data-tone="good"] .chip {
+  .kpi[data-tone="good"] .chip {
     background-color: var(--color-success-bg);
     color: var(--color-success-text);
   }
