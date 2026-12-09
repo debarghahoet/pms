@@ -48,6 +48,7 @@ describe('Reviews: its own chunk', () => {
     // the pages and the tabs are loaded with `import()`, which the walk does not follow: nothing else may pull them in
     expect([...seen].map(rel).sort()).toEqual([
       'columns.ts',
+      'components/CycleToolbar.tsx',
       'components/ReviewsFrame.tsx',
       'components/layout.tsx',
       'copy.ts',

@@ -6,6 +6,7 @@ import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { Popover } from '../Popover/Popover.tsx';
+import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { SearchField } from '../SearchField/SearchField.tsx';
 import styles from './PeriodPicker.module.css';
@@ -35,6 +36,9 @@ export interface PeriodPickerLabels {
 }
 
 const SHORTCUT = 'current:';
+
+/** A name this long or shorter fits the trigger whole; a longer one fades at its edge and has its tooltip. */
+const TOOLTIP_FROM = 14;
 
 const LABELS: PeriodPickerLabels = {
   previous: 'Previous period',
@@ -100,10 +104,12 @@ export function PeriodPicker(props: PeriodPickerProps): ReactElement {
         <Icon name="chevron" direction="left" />
       </Button>
       <MenuTrigger>
-        <Button variant="secondary" size="md" className={cx(styles.trigger)} aria-label={`${props['aria-label']}: ${label}`}>
-          <span className={cx(styles.label)}>{label}</span>
-          <Icon name="chevron" direction="down" />
-        </Button>
+        <Tooltip content={label} placement="bottom" disabled={label.length <= TOOLTIP_FROM}>
+          <Button variant="secondary" size="md" className={cx(styles.trigger)} aria-label={`${props['aria-label']}: ${label}`}>
+            <span className={cx(styles.label)}>{label}</span>
+            <Icon name="chevron" direction="down" />
+          </Button>
+        </Tooltip>
         <Popover placement="bottom" className={cx(styles.popover)}>
           <div className={cx(styles.panel)}>
             <Autocomplete filter={contains}>

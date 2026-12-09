@@ -50,8 +50,8 @@ export function DistributionCard({ calibration, picked }: { calibration: WsRevie
         <ChartLegend
           className={cx(styles.legend)}
           items={[
-            { label: D.people, tone: 'primary' },
-            { label: D.expectedLegend, tone: 'muted', shape: 'dash' },
+            { label: D.people, tone: 'primary', total: String(values.reduce((sum, v) => sum + v, 0)) },
+            { label: D.expectedLegend, tone: 'muted', shape: 'dash', total: String(rows.reduce((sum, row) => sum + (row.expected ?? 0), 0)) },
           ]}
         />
         <ColumnChart

@@ -149,7 +149,7 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 |---|---|---|
 | Moving between sections of a page (My goals, Drafts, Team, Department, Company, Alignment) | `Tabs`, page variant: text tabs in a top bar | A fixed set chosen at build time, at most 7. Tabs that don't fit the width go into a "More" menu. |
 | Switching how the same data is shown (line or bar; list or board) | `SegmentedControl` | Two to four fixed options, icons or one word each. Never data-driven. |
-| Choosing a period from a series with no end (quarters, months, years, review cycles) | `PeriodPicker`: previous and next arrows around the current label ("‹ Q4 2026 ›"), which opens a menu. The menu lists periods grouped by year, newest first, has a "Current" shortcut and type-to-search. | Fixed width, whatever the number of periods. Never a row of segments. |
+| Choosing a period from a series with no end (quarters, months, years, review cycles) | `PeriodPicker`: previous and next arrows around the current label ("‹ Q4 2026 ›"), which opens a menu. The menu lists periods grouped by year, newest first, has a "Current" shortcut and type-to-search. | Its width fits the label between 128 and 192, whatever the number of periods; a longer name fades out, and is whole in a tooltip and in the button's name. Never a row of segments. |
 | Filtering a list (status, owner, type, department) | `FilterSelect`: a compact select, with its label inside ("Status: All"). The list starts with "All", ticks the current choice and scrolls in the ScrollArea. One component for short and long sets: from nine options it adds a type-ahead search field at the top (`searchable`, automatic), so 60 departments need no other control. Arrow keys move, Enter chooses, Escape closes. | At most three in a toolbar; more go behind "Filters". Any number of options, in one fixed-width trigger whose long choice fades out. Picking one *item* (a person) stays a `ComboBox`: a filter is a choice among a few kinds, not a record. |
 | Searching a list by text | `SearchField`: one control high, the label inside as the empty field's words ("Search names and emails") with a search glyph and a clear button; its accessible name is the label. It never has a label line above it. | One per toolbar, with the filters in the toolbar's end slot, in one row. The caller debounces what it reads; the field shows what is typed at once. |
 | Picking one item from data (a person, department, goal or parent goal) | `ComboBox` with search | Any number of items, loaded in pages. |
@@ -198,6 +198,7 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
   | Feedback reviewer | Declined | | Pending | Submitted | | |
   | Review cycle | Draft, Closed | Self review, Manager review | Calibration | Published | | |
   | A person's review | | Awaiting self review, Awaiting manager | In calibration | Published, Acknowledged | Your action needed | Overdue |
+  | A grade, by its place in the scale (best first) | | Meets (the middle grade) | | Outstanding, Exceeds (the top two) | Partially meets (the one above the last) | Needs improvement (the last) |
   | Person | Deactivated | | Invited | Active | | |
   | Invitation email | Not set up | | | Sent | | Failed |
 
@@ -231,9 +232,9 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 
 The Targets page before this standard broke rules 2, 3.4, 3.6, 4, 5.3, 5.4 and 5.5, and the Goals KPI strip broke 4 and 5.3. The changes:
 
-- **Header and toolbar.** One "Add entry" button in the header opens a picker of targets. My targets / Team targets is a segmented control at the left of the toolbar; Period and Status are compact selects at the right, with their labels inside the controls. The stacked "Show" and "Status" labels, the divider and the "Show breakdown" link go. The breakdown becomes an expanding row under the KPI strip.
+- **Header and toolbar.** One "Add entry" button in the header opens a picker of targets. My targets / Team targets is a segmented control at the left of the toolbar. At the right are two compact selects with their labels inside ("Show: Active", "Status: All targets") and, last, the quarter as a `PeriodPicker`, as on Goals. The stacked "Show" and "Status" labels, the divider and the "Show breakdown" link go, and so does the breakdown row altogether: the KPI strip already says how many targets are on track, behind and due, so a second row would say the same fact twice (rule 5.3). Long lists page (8 cards or 10 rows), so the page never grows with the number of targets.
 - **KPI strip.** The kit's KPI tiles, four of them, each with one value and one line: average achievement with its delta against pace, then on track, behind pace and entry due, each as "3 of 4". The "% of targets" lines go (rule 5.3). The underline bar goes.
-- **Target cards.** The period is said once, in the toolbar (rule 5.4); a card shows a period only when it differs. Each card has:
+- **Target cards.** The period is said once, in the toolbar's picker (rule 5.4); a card shows a period only when it is not that quarter. Each card has:
   - a title and one status chip on the first line;
   - the value "11.6 of 20" with achievement at the right;
   - one bar, with a pace tick, in place of the Achievement and Time gone bars;

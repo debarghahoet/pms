@@ -19,7 +19,7 @@ export function Standing({ target, trend }: { target: WsTarget; trend?: ReactNod
           <span className={styles.of}>{targetWords(target)}</span>
         </span>
         <span className={styles.end}>
-          {trend}
+          {trend === undefined ? null : <span className={styles.trend}>{trend}</span>}
           <span className={styles.percent}>{formatPercent(target.achievementPercent)}</span>
         </span>
       </div>
@@ -44,7 +44,7 @@ export function StandingSkeleton({ trend }: { trend?: ReactNode }): ReactNode {
         <span className={styles.value}>
           <SkeletonBar width="40%" />
         </span>
-        <span className={styles.end}>{trend}</span>
+        <span className={styles.end}>{trend === undefined ? null : <span className={styles.trend}>{trend}</span>}</span>
       </div>
       <ProgressBar label={TARGETS.card.achievement} hideLabel hideValue value={0} valueText="" />
     </div>

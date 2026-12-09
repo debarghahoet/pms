@@ -5,6 +5,7 @@ import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
 import { Button, DataTable, toast } from '@pms/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PageEmpty, Section } from '../../../shared/layout.tsx';
+import { usePaged } from '../../_kit/paging.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { useWrite } from '../../../shared/write.ts';
 import { GoalCell, PersonCell } from '../components/cells.tsx';
@@ -29,7 +30,10 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
       toast.success(GOALS.approvals.approved, { description: GOALS.approvals.approvedBody });
     },
   });
-  const shown = items.filter((item) => !gone.has(item.id));
+  const waiting = items.filter((item) => !gone.has(item.id));
+  // ten to a page, so a long wait never lengthens the page
+  const paged = usePaged(waiting, 10, 'approvals');
+  const shown = paged.rows;
 
   // the row that takes focus once the one that had it has left (null: none is waiting)
   const box = useRef<HTMLDivElement>(null);
@@ -47,11 +51,12 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
     submitted: (goal) => <Figure>{updatedOn(goal.updatedAt)}</Figure>,
     actions: (goal) => (
       <span className={styles.rowActions}>
-        <Button size="sm" aria-label={GOALS.approvals.returnLabel(goal.title)} onPress={() => setReturning(goal)} {...viewOnlyProps(viewOnly)}>
+        <Button size="sm" variant="quiet" aria-label={GOALS.approvals.returnLabel(goal.title)} onPress={() => setReturning(goal)} {...viewOnlyProps(viewOnly)}>
           {GOALS.approvals.returnIt}
         </Button>
         <Button
           size="sm"
+          variant="quiet"
           aria-label={GOALS.approvals.approveLabel(goal.title)}
           data-focus-row={goal.id}
           onPress={() => {
@@ -67,7 +72,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
     ),
   };
   return (
-    <Section title={GOALS.approvals.title} note={GOALS.approvals.note}>
+    <Section title={GOALS.approvals.title}>
       <div ref={box} className={styles.approvals}>
         <Refusal error={approve.error} />
         <DataTable
@@ -82,6 +87,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
             </PageEmpty>
           }
         />
+        {paged.foot}
       </div>
       {returning === null ? null : (
         <ReturnDialog

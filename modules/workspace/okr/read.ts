@@ -33,7 +33,7 @@ import {
   maySelfDecide,
 } from './data.ts';
 import { keyResultProgress, parsePeriod, periodOf, shiftPeriod, wholePercent } from './progress.ts';
-import { type WeeklyKeyResult, type WeeklyUpdate, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
+import { settleLastWeek, type WeeklyKeyResult, type WeeklyUpdate, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
 
 const LIST_LIMIT = 500;
 type WeeklyGoalStatus = 'on_track' | 'at_risk' | 'off_track';
@@ -124,7 +124,12 @@ function figures(items: readonly WsOkrObjectiveSummary[]): { total: number; aver
 }
 
 /** The quarter chart's series from the three weekly reads; empty where the view has none. */
-function weeklyOf(rows: readonly (readonly WsRow[] | undefined)[] | undefined, period: { from: string; to: string } | null, today: string): WsOkrWeekly {
+function weeklyOf(
+  rows: readonly (readonly WsRow[] | undefined)[] | undefined,
+  period: { from: string; to: string } | null,
+  today: string,
+  listed: readonly { status: string; progress: number }[],
+): WsOkrWeekly {
   const empty: WsOkrWeekly = { weeks: [], all: [], onTrack: [], atRisk: [], offTrack: [], waiting: [] };
   if (rows === undefined || period === null) return empty;
   const weeks = weeksOf(period, today);
@@ -142,7 +147,7 @@ function weeklyOf(rows: readonly (readonly WsRow[] | undefined)[] | undefined, p
   }
   const all = [...goals.values()];
   const waiting = (rows[2] ?? []).map((r) => ({ submittedAt: String(r.submitted_at), decidedAt: r.decided_at === null ? null : String(r.decided_at) }));
-  return {
+  const series = {
     weeks,
     all: weeklyProgress(all, krs, updates, weeks),
     onTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'on_track'),
@@ -150,6 +155,8 @@ function weeklyOf(rows: readonly (readonly WsRow[] | undefined)[] | undefined, p
     offTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'off_track'),
     waiting: waitingByWeek(waiting, weeks),
   };
+  settleLastWeek(series, weeks, today, listed);
+  return series;
 }
 
 export const readEndpoints: readonly WsRoute[] = [
@@ -198,7 +205,7 @@ export const readEndpoints: readonly WsRoute[] = [
         weightTotal: weightRows === undefined ? null : Number(weightRows[0]?.total ?? 0),
       },
       previous,
-      weekly: weeklyOf(weeklyRows, parsePeriod(periodKey), ctx.today),
+      weekly: weeklyOf(weeklyRows, parsePeriod(periodKey), ctx.today, all),
     };
   }),
 

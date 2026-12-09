@@ -8,7 +8,6 @@ import {
   WS_OBJECTIVE_APPROVAL_STATE,
   WS_OBJECTIVE_STATE,
   WS_PEOPLE_STATE,
-  WS_PERFORMANCE_BAND,
   WS_PROGRESS_STATUS,
   WS_REVIEW_CYCLE_STATE,
   WS_REVIEW_NEXT,
@@ -38,7 +37,6 @@ const ENUMS: Readonly<Partial<Record<StateKind, readonly string[]>>> = {
   feedbackReviewer: WS_FEEDBACK_REVIEWER_STATE,
   reviewCycle: WS_REVIEW_CYCLE_STATE,
   reviewNext: WS_REVIEW_NEXT,
-  gradeBand: WS_PERFORMANCE_BAND,
   person: WS_PEOPLE_STATE,
   invitation: WS_INVITATION_SEND_STATE,
 };

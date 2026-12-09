@@ -196,6 +196,29 @@ describe('Home: the data', () => {
     expect(hrefOf(H.feedback.viewReceived, feedback)).toBe('/feedback');
   });
 
+  it('says there is no earlier quarter, with no change chip, when nothing of the person was in it, even if the server counted from zero', async () => {
+    const first: WsHome = {
+      ...BUSY,
+      goals: { ...BUSY.goals, previousTotal: 0, progressChange: 57 },
+      targets: { ...BUSY.targets, previousTotal: 0, achievementChange: 14 },
+    };
+    await openHome(signedIn({}, dashboard(() => first)));
+    for (const name of [H.kpis.progress, H.kpis.achievement]) {
+      const tile = screen.getByRole('group', { name });
+      expect(tile.textContent).toContain(H.period.noEarlier.quarter);
+      expect(tile.querySelector('[data-component="delta"]')).toBeNull();
+    }
+    // the counts have an earlier quarter of their own to compare with
+    expect(screen.getByRole('group', { name: H.kpis.held }).querySelector('[data-component="delta"]')).not.toBeNull();
+  });
+
+  it('colours the two averages by the share of the quarter gone and leaves the counts in the neutral ink', async () => {
+    await openHome(signedIn({}, dashboard(() => BUSY)));
+    expect(screen.getByRole('group', { name: H.kpis.progress }).getAttribute('data-tone')).not.toBeNull();
+    expect(screen.getByRole('group', { name: H.kpis.held }).getAttribute('data-tone')).toBeNull();
+    expect(screen.getByRole('group', { name: H.kpis.feedback }).getAttribute('data-tone')).toBeNull();
+  });
+
   it('draws the progress chart, mine against the company, as a line or as columns, named and summarised in words', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
     const card = section(H.progress.title);
@@ -240,13 +263,13 @@ describe('Home: the data', () => {
 
   it("shows a manager's team, goals waiting for them and a way into Insights, and no one else's", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
-    const team = section(H.team.title);
+    const team = section(H.team.lookFirst);
     expect(within(team).getByText('Tech Engineer B')).toBeTruthy();
     expect(hrefOf('Tech Engineer B', team)).toBe(`/people?person=${fakeId(2)}`); // a compact table: the row is the link
     expect(within(team).getByRole('button', { name: H.team.more })).toBeTruthy(); // Insights is in the card's menu
-    expect(hrefOf(H.linkName(H.team.approvals, '2'), team)).toBe('/goals?view=team');
+    expect(hrefOf(H.linkName(H.team.approvals, '2'), screen.getByRole('group', { name: H.team.figures }))).toBe('/goals?view=team');
     expect(within(section(H.attention.title)).getByLabelText(/2 goals are waiting for your approval/)).toBeTruthy();
-    expect(screen.queryByRole('region', { name: H.setup.title })).toBeNull();
+    expect(screen.queryByRole('group', { name: H.setup.title })).toBeNull();
     expect(screen.getByRole('group', { name: H.kpis.progress })).toBeTruthy();
   });
 
@@ -277,7 +300,7 @@ describe('Home: the empty workspace', () => {
       expect(within(card).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual([action]);
     }
     // the figures say there is no earlier period, in words
-    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.period.noEarlier);
+    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.period.noEarlier.quarter);
 
     await press(H.cycle.empty.action);
     await waitFor(() => expect(router.state.location.pathname).toBe('/reviews'));
@@ -313,7 +336,7 @@ describe('Home: the empty workspace', () => {
     expect(within(start).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([H.gettingStarted.audience.everyone, H.gettingStarted.audience.admin]);
     fireEvent.click(within(start).getByRole('tab', { name: H.gettingStarted.audience.admin }));
     expect(within(start).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/people?add=one', '/people?dept=new', '/goals?new=company', '/reviews?tab=cycles&new=1']);
-    expect(within(section(H.setup.title)).getByText(H.setup.cannotInvite)).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: H.setup.title })).getByText(H.setup.cannotInvite)).toBeTruthy();
   });
 
   it('shows progress as "2 of 5" and hides the list once every step is done', async () => {
@@ -470,12 +493,12 @@ describe('Home: accessibility', () => {
 
   it("names a count that is a link by what it counts, in the manager's and the admin's blocks", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
-    const team = section(H.team.title);
+    const team = screen.getByRole('group', { name: H.team.figures });
     expect(within(team).getByRole('link', { name: H.linkName(H.team.approvals, '2') }).getAttribute('href')).toBe('/goals?view=team');
     expect(within(team).getByRole('link', { name: H.linkName(H.team.behind, '1') }).getAttribute('href')).toBe('/targets?view=team&pace=behind');
     cleanup();
     await openHome(signedIn({}, dashboard(() => ADMIN_NEW)));
-    const setup = section(H.setup.title);
+    const setup = screen.getByRole('group', { name: H.setup.title });
     expect(within(setup).getByRole('link', { name: H.linkName(H.setup.people, '1') }).getAttribute('href')).toBe('/people?view=admin');
     expect(within(setup).getByRole('link', { name: H.linkName(H.setup.cycle, H.setup.cycleNone) })).toBeTruthy();
   });
@@ -528,5 +551,39 @@ describe('Home: accessibility', () => {
     expect(hide.getAttribute('aria-describedby')).toContain(VIEW_ONLY_REASON_ID);
     await press_(H.gettingStarted.hide);
     expect(worker.requests.some((request) => request.url?.includes('/home/checklist'))).toBe(false);
+  });
+});
+
+describe('Home: a lot of data, and none', () => {
+  const LONG = 'A name that runs on and on to the sixty character limit ok';
+  const BIG: WsHome = {
+    ...MANAGER,
+    attention: Array.from({ length: 12 }, (_, n) => ({ kind: 'feedback_to_give' as const, id: fakeId(300 + n), title: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}`, detail: LONG, dueOn: '2026-12-12', count: 1 })),
+    goals: { ...MANAGER.goals, averageProgress: 100, progressChange: 100 },
+    team: {
+      reports: 500,
+      averageProgress: 48,
+      goalsAtRisk: 9_999_999,
+      targetsBehind: 9_999_999,
+      approvalsWaiting: 9_999_999,
+      assessmentsWaiting: 9_999_999,
+      people: Array.from({ length: 4 }, (_, n) => ({ person: { id: fakeId(400 + n), displayName: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}` }, goals: 200, averageProgress: 30, targetsBehind: 9_999_999 })),
+    },
+  };
+
+  it('keeps every row of the list at its height: at most the card holds, the rest behind "View all", long titles whole to a screen reader', async () => {
+    await openHome(signedIn({ capabilities: ['workspace.manager'] }, dashboard(() => BIG)));
+    const attention = section(H.attention.title);
+    expect(within(attention).getAllByRole('listitem').length).toBeLessThanOrEqual(7);
+    expect(within(attention).getByText(H.attention.viewAll(12))).toBeTruthy();
+    expect(within(attention).getAllByRole('link')[0]?.getAttribute('aria-label')).toContain(LONG.slice(0, 55));
+    // the strip keeps its four tiles and the team block its four rows, whatever the numbers
+    expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
+    expect(within(section(H.team.lookFirst)).getAllByRole('row').length).toBeLessThanOrEqual(5);
+  });
+
+  it('has the same four tiles when there is nothing at all', async () => {
+    await openHome(signedIn({}, dashboard(() => EMPTY)));
+    expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
   });
 });

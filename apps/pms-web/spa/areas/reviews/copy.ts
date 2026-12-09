@@ -42,6 +42,21 @@ export const REVIEWS = {
   overdue: (date: string) => `Overdue since ${date}`,
   noDue: 'No due date',
 
+  /** The review cycle picker, on the Team and Calibration screens. */
+  cyclePicker: {
+    label: 'Review cycle',
+    words: {
+      previous: 'Previous cycle',
+      next: 'Next cycle',
+      earliest: 'This is the earliest cycle',
+      latest: 'This is the latest cycle',
+      current: (label: string): string => `Latest (${label})`,
+      search: 'Search cycles',
+      noMatches: 'No matches',
+      none: 'No cycles',
+    },
+  },
+
   mine: {
     heading: 'Your reviews',
     note: 'Each cycle you are part of, newest first.',
@@ -249,6 +264,7 @@ export const REVIEWS = {
     tiles: {
       label: 'Calibration figures',
       inCycle: 'In the cycle',
+      inCycleInfo: 'Everyone in the cycle except you: your own review is not counted or listed here, and another admin sets its grade.',
       graded: 'Graded',
       proposed: 'Proposed',
       published: 'Published',
@@ -344,7 +360,7 @@ export const REVIEWS = {
       goals: 'Goals',
       goalsNone: 'No goals in this period.',
       targets: 'Targets',
-      form: 'Final grade',
+      form: 'Set the final result',
       finalGrade: 'Final grade',
       finalPotential: 'Final potential',
       note: 'Calibration note',
@@ -367,13 +383,19 @@ export const REVIEWS = {
   },
 
   grades: {
-    heading: 'Grade scale',
-    note: 'New cycles copy this scale. Changing it never changes a cycle that has already been made.',
+    heading: 'Grades, best first',
     save: 'Save grade scale',
     saving: 'Saving…',
     saved: 'Grade scale saved',
     savedNext: 'New cycles use it.',
     add: 'Add a grade',
+    title: 'Grade',
+    done: 'Done',
+    place: (place: number, total: number): string => `Place ${place} of ${total}, best first`,
+    caption: 'Grades, best first',
+    columns: { grade: 'Grade', meaning: 'What it means', band: 'Performance band', share: 'Expected share' },
+    noShare: '–',
+    needsAttention: 'Open this grade to fix it.',
     remove: 'Remove',
     up: 'Move up',
     down: 'Move down',
@@ -386,9 +408,8 @@ export const REVIEWS = {
     added: (place: number) => `Grade ${place} added`,
     fields: { label: 'Name', description: 'What it means', band: 'Performance band', share: 'Expected share (%)' },
     bandHelp: 'Where this grade sits when performance is set against potential.',
-    shareHelp: 'The share of people this grade is expected for. Leave every share empty, or make them add to 100.',
+    shareHelp: 'New cycles copy this scale; a cycle already made keeps its own. A share is the part of the people a grade is expected for: leave every share empty, or make them add to 100.',
     gradeN: (n: number) => `Grade ${n}`,
-    best: 'Best first',
     total: (sum: number) => `Expected shares add up to ${sum}%`,
     totalNone: 'No expected shares set',
     errors: {
@@ -403,10 +424,14 @@ export const REVIEWS = {
   },
 
   review: {
-    progress: {
-      label: 'Progress of this form',
-      done: (done: number, total: number): string => `${done} of ${total} parts done`,
-      next: (label: string): string => `Next: ${label}`,
+    /** The parts of a review form, shown one at a time. */
+    steps: {
+      label: 'Parts of this form',
+      position: (current: number, total: number): string => `Part ${current} of ${total}`,
+      previous: 'Previous',
+      next: 'Next',
+      first: 'This is the first part',
+      done: 'done',
     },
     title: 'Review',
     own: (cycle: string) => `My review: ${cycle}`,
@@ -437,6 +462,8 @@ export const REVIEWS = {
       submit: 'Send self review',
       submitting: 'Sending…',
       hint: 'Your draft saves as you type.',
+      part: (n: number): string => `Question ${n}`,
+      gradePart: 'Your grade',
       suggested: 'The grade you suggest for yourself',
       suggestedHelp: 'A suggestion only. Your manager and the admins decide the final grade.',
       optional: 'Optional',
@@ -450,6 +477,7 @@ export const REVIEWS = {
     },
     manager: {
       heading: 'Manager’s assessment',
+      parts: { comments: 'Assessment', grade: 'Grade', potential: 'Potential', promotion: 'Promotion' },
       note: 'Write how the period went, then propose a grade and a potential. Admins settle the final grade.',
       submit: 'Submit assessment',
       submitting: 'Submitting…',
@@ -498,17 +526,19 @@ export const REVIEWS = {
       },
     },
     context: {
-      heading: 'For the period',
-      goals: { heading: 'Goal progress', average: 'Average progress', none: 'No goals recorded in this period.', weight: (percent: number) => `${percent}% of goals`, keyResults: (n: number) => plural(n, 'key result', 'key results') },
-      targets: { heading: 'Target achievement', none: 'No targets set in this period.', of: (target: string) => `of ${target}`, noEntries: 'No entries yet' },
+      heading: 'This period',
+      noneYet: 'None yet',
+      averageValue: (percent: number): string => `${percent}% average`,
+      count: (n: number): string => plural(n, 'grade', 'grades'),
+      goals: { heading: 'Goal progress', average: 'Average progress', weight: (percent: number) => `${percent}% of goals`, keyResults: (n: number) => plural(n, 'key result', 'key results') },
+      targets: { heading: 'Target achievement', averageValue: (percent: number): string => `${percent}% average`, of: (target: string) => `of ${target}`, noEntries: 'No entries yet' },
       feedback: {
         heading: '360 feedback',
-        none: 'No released 360 feedback in this period.',
         summary: (responses: number, requests: number) => `${plural(responses, 'response', 'responses')} across ${plural(requests, 'request', 'requests')}`,
         average: 'Average rating',
         outOf: 'out of 5',
       },
-      history: { heading: 'Earlier grades', none: 'No published grades from earlier cycles.' },
+      history: { heading: 'Earlier grades' },
       status: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },
     },
     ratings: ['Very low', 'Low', 'Fair', 'High', 'Very high'],

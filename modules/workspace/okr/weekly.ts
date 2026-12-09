@@ -80,3 +80,24 @@ export function waitingByWeek(goals: readonly { readonly submittedAt: string; re
     return goals.filter((g) => g.submittedAt <= end && (g.decidedAt === null || g.decidedAt > end)).length;
   });
 }
+
+/**
+ * The chart's last point is today, and today is what the figures above the chart say: the mean progress of the listed goals as they stand,
+ * rolled up (a department's or company's goal takes its progress from the goals aligned to it, and has no key results of its own for the
+ * weekly arithmetic to read). So the last week of each series is the listed goals' own mean, as the figures are, and the weeks before it
+ * stay what the key results' history says. Nothing changes where the quarter is over (its last week is its last day, not today).
+ */
+export function settleLastWeek(
+  series: { readonly all: (number | null)[]; readonly onTrack: (number | null)[]; readonly atRisk: (number | null)[]; readonly offTrack: (number | null)[] },
+  weeks: readonly string[],
+  today: string,
+  goals: readonly { readonly status: string; readonly progress: number }[],
+): void {
+  const last = weeks.length - 1;
+  if (last < 0 || weeks[last] !== today) return;
+  const mean = (picked: readonly { readonly progress: number }[]): number | null => (picked.length === 0 ? null : Math.round(picked.reduce((sum, g) => sum + g.progress, 0) / picked.length));
+  series.all[last] = mean(goals);
+  series.onTrack[last] = mean(goals.filter((g) => g.status === 'on_track'));
+  series.atRisk[last] = mean(goals.filter((g) => g.status === 'at_risk'));
+  series.offTrack[last] = mean(goals.filter((g) => g.status === 'off_track'));
+}

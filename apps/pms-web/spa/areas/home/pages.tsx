@@ -20,7 +20,7 @@ import { ReviewCycleCard } from './components/panels/ReviewCycleCard.tsx';
 import { TargetsMonthCard } from './components/panels/TargetsMonthCard.tsx';
 import { UpNextCard } from './components/panels/UpNextCard.tsx';
 import { SetupCard } from './components/cards/SetupCard.tsx';
-import { TeamCard } from './components/cards/TeamCard.tsx';
+import { TeamCard, TeamFacts } from './components/cards/TeamCard.tsx';
 import { HOME_PAGE } from './copy.ts';
 import { attentionRows, firstName, primaryOf } from './model.ts';
 import { periodOf } from './route.ts';
@@ -88,12 +88,13 @@ export function HomePage(): ReactNode {
           <UpNextCard data={data.oneOnOnes} today={data.today} viewOnly={viewOnly} />
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
-        {data.team === null && data.setup === null ? null : (
-          <DashRow height={data.team === null ? 'kpi' : 'panel'} columns={data.team !== null && data.setup !== null ? '1-1' : '1'}>
-            {data.team === null ? null : <TeamCard data={data.team} />}
-            {data.setup === null ? null : <SetupCard data={data.setup} />}
+        {data.team === null ? null : <TeamFacts data={data.team} />}
+        {data.team === null || data.team.people.length === 0 ? null : (
+          <DashRow height="panel" columns="1">
+            <TeamCard data={data.team} />
           </DashRow>
         )}
+        {data.setup === null ? null : <SetupCard data={data.setup} />}
       </Dash>
     </Page>
   );

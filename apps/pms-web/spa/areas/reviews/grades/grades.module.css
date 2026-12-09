@@ -1,4 +1,4 @@
-/* A grade's card in the scale: its fields in two columns from 600 px, name and description across both. Tokens only. */
+/* A grade's drawer: its fields in one column, 16 apart. The table's cells wrap to one line and end in an ellipsis. Tokens only. */
 @layer components {
   .fields {
     display: grid;
@@ -6,14 +6,8 @@
     min-inline-size: 0;
   }
 
-  @media (min-width: 600px) {
-    .fields {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: end;                                       /* the band's select and the share's input sit on one line, whatever the help above each */
-    }
-
-    .span {
-      grid-column: 1 / -1;
-    }
+  /* a cell that holds a refusal: the words in the danger ink, so a row that cannot be saved is found without opening each */
+  .refusal {
+    color: var(--color-danger-text);
   }
 }

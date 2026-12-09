@@ -1,7 +1,7 @@
 // The goals chart's arithmetic: the weeks of a quarter, the mean progress at each week's end from the update history, and the
 // approvals waiting by week. No database.
 import { describe, expect, it } from 'vitest';
-import { waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
+import { settleLastWeek, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
 
 const Q4 = { from: '2026-10-01', to: '2026-12-31' };
 
@@ -55,5 +55,32 @@ describe('waitingByWeek', () => {
       { submittedAt: '2026-10-12T04:00:00.000Z', decidedAt: null },
     ];
     expect(waitingByWeek(sent, ['2026-10-08', '2026-10-15', '2026-10-25'])).toEqual([1, 2, 1]);
+  });
+});
+
+describe('settleLastWeek', () => {
+  const series = () => ({ all: [10, 20, 30] as (number | null)[], onTrack: [10, 20, 30] as (number | null)[], atRisk: [null, 5, 8] as (number | null)[], offTrack: [null, null, null] as (number | null)[] });
+  const goals = [
+    { status: 'on_track', progress: 80 },
+    { status: 'on_track', progress: 60 },
+    { status: 'at_risk', progress: 40 },
+  ];
+
+  it('makes the last week, when it is today, the mean of the listed goals as they stand, in every series', () => {
+    const s = series();
+    settleLastWeek(s, ['2026-12-01', '2026-12-08', '2026-12-10'], '2026-12-10', goals);
+    expect(s.all).toEqual([10, 20, 60]); // (80 + 60 + 40) / 3, as the figures above the chart say
+    expect(s.onTrack).toEqual([10, 20, 70]);
+    expect(s.atRisk).toEqual([null, 5, 40]);
+    expect(s.offTrack).toEqual([null, null, null]); // none off track: no point, as before
+  });
+
+  it('leaves a quarter that is over, or a chart with no weeks, as the key results say', () => {
+    const over = series();
+    settleLastWeek(over, ['2026-12-01', '2026-12-08', '2026-12-31'], '2027-01-05', goals);
+    expect(over.all).toEqual([10, 20, 30]);
+    const none = series();
+    settleLastWeek(none, [], '2026-12-10', goals);
+    expect(none.all).toEqual([10, 20, 30]);
   });
 });

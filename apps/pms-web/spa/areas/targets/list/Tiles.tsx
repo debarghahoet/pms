@@ -1,7 +1,7 @@
 // The four figures above a list. `figures` is null while loading, and the tiles keep their boxes.
-import { Delta, KpiStrip } from '@pms/ui';
+import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { averageTone } from '../../../shared/status/kpiTone.ts';
+import { averageTone, countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { TARGETS } from '../copy.ts';
 import { targetsHref, type TargetsPaceFilter, type TargetsSearch } from '../model.ts';
@@ -18,7 +18,6 @@ export function Tiles({ figures, search }: { figures: Headline | null; search: T
   const total = figures?.total ?? 0;
   const none = total === 0 && !loading;
   const link = (pace: TargetsPaceFilter, linkText: string): Link => (none ? {} : { href: targetsHref(search, { pace, target: undefined, do: undefined }), linkText });
-  const tone = (n: number | undefined, active: 'positive' | 'warning'): 'positive' | 'warning' | 'neutral' => (n !== undefined && n > 0 ? active : 'neutral');
   const average = figures?.averageAchievement ?? 0;
   const elapsed = figures?.averageElapsed ?? 0;
   return (
@@ -29,17 +28,17 @@ export function Tiles({ figures, search }: { figures: Headline | null; search: T
         unit={TARGETS.tiles.percentUnit}
         tone={none || figures === null ? undefined : averageTone(average, figures.averageElapsed)}
         loading={loading}
-        helper={none ? TARGETS.tiles.noTargets : <Delta value={average - elapsed} unit={TARGETS.tiles.points} period={TARGETS.tiles.vsPace(elapsed)} />}
+        {...(none ? { helper: TARGETS.tiles.noTargets } : { delta: { value: average - elapsed, unit: TARGETS.tiles.points, period: TARGETS.tiles.vsPace(elapsed) } })}
         href={none ? undefined : targetsHref(search, { pace: undefined, target: undefined, do: undefined })}
         linkText={TARGETS.tiles.showAll}
       />
-      <Kpi label={TARGETS.tiles.onTrack} value={figures?.onTrack ?? 0} unit={TARGETS.tiles.ofTotal(total)} tone={tone(figures?.onTrack, 'positive')} helper="" loading={loading} {...link('on_track', TARGETS.tiles.showOnTrack)} />
-      <Kpi label={TARGETS.tiles.behind} value={figures?.behind ?? 0} unit={TARGETS.tiles.ofTotal(total)} tone={tone(figures?.behind, 'warning')} helper="" loading={loading} {...link('behind', TARGETS.tiles.showBehind)} />
+      <Kpi label={TARGETS.tiles.onTrack} value={figures?.onTrack ?? 0} unit={TARGETS.tiles.ofTotal(total)} tone={countTone('on_track', figures?.onTrack)} helper="" loading={loading} {...link('on_track', TARGETS.tiles.showOnTrack)} />
+      <Kpi label={TARGETS.tiles.behind} value={figures?.behind ?? 0} unit={TARGETS.tiles.ofTotal(total)} tone={countTone('behind', figures?.behind)} helper="" loading={loading} {...link('behind', TARGETS.tiles.showBehind)} />
       <Kpi
         label={TARGETS.tiles.due}
         value={figures?.due ?? 0}
         unit={TARGETS.tiles.ofTotal(total)}
-        tone={tone(figures?.due, 'warning')}
+        tone={countTone('entry_due', figures?.due)}
         helper=""
         loading={loading}
         {...link('due', TARGETS.tiles.showDue)}

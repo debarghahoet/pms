@@ -42,16 +42,16 @@ export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly, hideRe
       description={G.progress(done, steps.length)}
       actions={
         <>
-          <Button variant="quiet" aria-expanded={open} aria-controls={bodyId} onPress={() => setOpen(!open)}>
-            {open ? G.fold : G.unfold}
+          <Button variant="quiet" aria-expanded={open} aria-controls={bodyId} aria-label={open ? G.fold : G.unfold} onPress={() => setOpen(!open)}>
+            {G.stepsShort}
           </Button>
           {hasTour(shown.audience) ? (
-            <Button variant="quiet" onPress={() => onTour(shown.audience)}>
-              {G.tour}
+            <Button variant="quiet" aria-label={G.tour} onPress={() => onTour(shown.audience)}>
+              {G.tourShort}
             </Button>
           ) : null}
-          <Button variant="quiet" {...viewOnlyProps(viewOnly)} {...(hideRef === undefined ? {} : { ref: hideRef })} onPress={() => onHide(shown.audience)}>
-            {G.hide}
+          <Button variant="quiet" aria-label={G.hide} {...viewOnlyProps(viewOnly)} {...(hideRef === undefined ? {} : { ref: hideRef })} onPress={() => onHide(shown.audience)}>
+            {G.hideShort}
           </Button>
         </>
       }

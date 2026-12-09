@@ -68,24 +68,3 @@ export function emptyCopy({ team, scope, admin, manager }: Pick<ListState, 'team
   if (team) return { title: TARGETS.team.empty.title, body: admin ? TARGETS.team.empty.admin : TARGETS.team.empty.body };
   return { title: TARGETS.mine.empty.title, body: manager ? TARGETS.mine.empty.bodyForManager : TARGETS.mine.empty.body };
 }
-
-/** A period as a key: the name and the two days, so two targets share a period only when all three are the same. */
-const periodKey = (target: Pick<WsTarget, 'periodLabel' | 'periodFrom' | 'periodTo'>): string => `${target.periodLabel}|${target.periodFrom}|${target.periodTo}`;
-
-/**
- * The period most of the targets share (the first, on a tie), which the toolbar states once; null for none. A card says its
- * own period only when it differs from this one.
- */
-export function commonPeriod(targets: readonly Pick<WsTarget, 'periodLabel' | 'periodFrom' | 'periodTo'>[]): { readonly key: string; readonly label: string } | null {
-  const counts = new Map<string, { label: string; count: number }>();
-  for (const target of targets) {
-    const key = periodKey(target);
-    counts.set(key, { label: target.periodLabel, count: (counts.get(key)?.count ?? 0) + 1 });
-  }
-  let best: { key: string; label: string; count: number } | null = null;
-  for (const [key, entry] of counts) if (best === null || entry.count > best.count) best = { key, ...entry };
-  return best === null ? null : { key: best.key, label: best.label };
-}
-
-/** Whether a card has to say its period: it is not the one the toolbar states. */
-export const differsFrom = (target: Pick<WsTarget, 'periodLabel' | 'periodFrom' | 'periodTo'>, common: { readonly key: string } | null): boolean => common === null || periodKey(target) !== common.key;

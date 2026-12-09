@@ -12,7 +12,10 @@ export type TargetsMode = 'entry' | 'edit';
 /** The route's query string. A key that is not set is undefined, so a bookmark carries only what it needs. */
 export interface TargetsSearch {
   view?: TargetsView | undefined;
+  /** `archived` shows the targets that were archived; left out, the live ones. */
   scope?: WsTargetScope | undefined;
+  /** The quarter the list shows, `2026-Q4`; left out, the one under way now. */
+  period?: string | undefined;
   dept?: string | undefined;
   pace?: TargetsPaceFilter | undefined;
   /** A target's id: its details open in a drawer. */
@@ -21,15 +24,19 @@ export interface TargetsSearch {
   do?: TargetsMode | undefined;
 }
 
+/** A quarter's key: the year and the quarter, `2026-Q4`. */
+const QUARTER = /^\d{4}-Q[1-4]$/;
+
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
 
 /** Reads whatever the URL holds into the keys above; anything else is dropped. */
 export function targetsSearch(search: Record<string, unknown>): TargetsSearch {
-  const scope = search.scope === 'past' || search.scope === 'archived' ? search.scope : undefined;
+  const scope = search.scope === 'archived' ? search.scope : undefined;
   const target = text(search.target);
   return {
     view: search.view === 'team' ? 'team' : undefined,
     scope,
+    period: typeof search.period === 'string' && QUARTER.test(search.period) ? search.period : undefined,
     dept: text(search.dept),
     pace: search.pace === 'on_track' || search.pace === 'behind' || search.pace === 'due' ? search.pace : undefined,
     target,
@@ -121,3 +128,45 @@ export function targetsAccess(capabilities: readonly string[]): TargetsAccess {
   const admin = capabilities.includes('workspace.admin');
   return { admin, manager: admin || capabilities.includes('workspace.manager') };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// The quarter the list shows
+
+/** The quarter a day is in, as its key (`2026-12-10` is `2026-Q4`). */
+export const quarterOf = (date: string): string => `${date.slice(0, 4)}-Q${Math.ceil(Number(date.slice(5, 7)) / 3)}`;
+
+/** The first and last day of a quarter. */
+export function quarterBounds(key: string): { readonly from: string; readonly to: string } {
+  const year = key.slice(0, 4);
+  const q = Number(key.slice(6));
+  const first = (q - 1) * 3 + 1;
+  const last = first + 2;
+  const lastDay = last === 3 || last === 12 ? '31' : '30';
+  const month = (n: number): string => String(n).padStart(2, '0');
+  return { from: `${year}-${month(first)}-01`, to: `${year}-${month(last)}-${lastDay}` };
+}
+
+/** "Q4 2026". */
+export const quarterLabel = (key: string): string => `Q${key.slice(6)} ${key.slice(0, 4)}`;
+
+/** The quarters the picker offers, oldest first: `back` before the one `today` is in, and `ahead` after it. */
+export function quarterWindow(today: string, back = 11, ahead = 4): readonly string[] {
+  const year = Number(today.slice(0, 4));
+  const index = year * 4 + Number(quarterOf(today).slice(6)) - 1;
+  return Array.from({ length: back + ahead + 1 }, (_, n) => {
+    const i = index - back + n;
+    return `${Math.floor(i / 4)}-Q${(i % 4) + 1}`;
+  });
+}
+
+/** Whether a target's period shares a day with the quarter. */
+export const overlapsQuarter = (target: Pick<WsTarget, 'periodFrom' | 'periodTo'>, key: string): boolean => {
+  const { from, to } = quarterBounds(key);
+  return target.periodFrom <= to && target.periodTo >= from;
+};
+
+/** Whether a target's period is exactly the quarter, so the toolbar's picker already says it. */
+export const isQuarter = (target: Pick<WsTarget, 'periodFrom' | 'periodTo'>, key: string): boolean => {
+  const { from, to } = quarterBounds(key);
+  return target.periodFrom === from && target.periodTo === to;
+};

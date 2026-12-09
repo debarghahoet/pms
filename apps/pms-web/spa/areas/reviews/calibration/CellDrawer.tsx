@@ -8,7 +8,7 @@ import { useLastShown } from '../components/useLastShown.ts';
 import { GradeTag } from '../components/chips.tsx';
 import { Muted } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
-import { bandOf, labelOf, reviewsHref, type ReviewsSearch } from '../model.ts';
+import { tierOf, labelOf, reviewsHref, type ReviewsSearch } from '../model.ts';
 import { BANDS, POTENTIALS } from './PotentialGrid.tsx';
 
 const G = REVIEWS.calibration.grid;
@@ -52,7 +52,7 @@ export function CellDrawer({ cell, calibration, search, onOpenChange }: CellDraw
             { id: 'person', header: G.columns.person, width: '24%', cell: (row) => row.subject.displayName },
             { id: 'department', header: G.columns.department, width: '20%', cell: (row) => row.subject.department?.name ?? REVIEWS.none },
             { id: 'manager', header: G.columns.manager, width: '22%', cell: (row) => row.manager?.displayName ?? REVIEWS.none },
-            { id: 'grade', header: G.columns.proposed, width: '18%', cell: (row) => <GradeTag label={labelOf(scale, row.proposedGrade)} band={bandOf(scale, row.proposedGrade)} /> },
+            { id: 'grade', header: G.columns.proposed, width: '18%', cell: (row) => <GradeTag label={labelOf(scale, row.proposedGrade)} tier={tierOf(scale, row.proposedGrade)} /> },
             {
               id: 'calibrate',
               header: G.columns.calibrate,

@@ -1,0 +1,105 @@
+/* FormSteps: the step list (a row of named parts, ticked when done), the current part, and Previous and Next. Tokens only. A part's name and
+   its fields are 24 apart; the nav buttons sit 8 apart. Below 600 px the list is "Part 2 of 4". */
+@layer components {
+  .root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .nav {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .position {
+    display: none;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+  }
+
+  .list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .item {
+    min-inline-size: 0;
+    color: var(--color-text-muted);
+  }
+  .item[aria-current="step"] {
+    color: var(--color-text);
+  }
+
+  .mark {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--size-icon-md);
+    block-size: var(--size-icon-md);
+    border: var(--size-border) solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .item[aria-current="step"] .mark {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .item[data-done] .mark {
+    border-color: var(--color-success-text);
+    color: var(--color-success-text);
+  }
+  .item[data-done][aria-current="step"] .mark {
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  /* a long part name fades out at its edge, on one line */
+  .name {
+    min-inline-size: 0;
+    max-inline-size: calc(var(--space-16) * 3);
+    padding-inline-end: var(--space-4);                       /* the fade sits in this room, so a short name is whole and a long one fades */
+    margin-inline-end: calc(-1 * var(--space-4));
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+  .panel:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  @media (width < 600px) {
+    .position {
+      display: block;
+    }
+
+    .list {
+      display: none;
+    }
+  }
+}

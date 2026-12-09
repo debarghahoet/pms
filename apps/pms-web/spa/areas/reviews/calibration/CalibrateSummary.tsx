@@ -8,11 +8,11 @@ import { GradeChip } from '../components/chips.tsx';
 import { DrawerSection } from '../components/fields.tsx';
 import { Note, Stack } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
-import { bandOf, labelOf } from '../model.ts';
+import { tierOf, labelOf } from '../model.ts';
 
 const D = REVIEWS.calibration.drawer;
 
-const gradeChip = (scale: readonly WsGrade[], key: string | null): ReactNode => <GradeChip label={labelOf(scale, key)} band={bandOf(scale, key)} />;
+const gradeChip = (scale: readonly WsGrade[], key: string | null): ReactNode => <GradeChip label={labelOf(scale, key)} tier={tierOf(scale, key)} />;
 
 export function CalibrateSummary({ detail, scale }: { detail: WsReviewDetail | undefined; scale: readonly WsGrade[] }): ReactNode {
   const promotion = detail?.promotion;

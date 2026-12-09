@@ -55,7 +55,7 @@ export function ViewBody({ view, search, data, context, approvals, manager, onCr
           </Suspense>
         ) : (
           // the waiting list couldn't be read: say so in its own place, with the way to read it again, never a silent gap
-          <Section title={GOALS.approvals.title} note={GOALS.approvals.note}>
+          <Section title={GOALS.approvals.title}>
             <PageError>{GOALS.approvals.failed}</PageError>
           </Section>
         )

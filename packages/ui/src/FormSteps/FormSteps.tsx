@@ -1,0 +1,104 @@
+import { type ReactElement, type ReactNode, useEffect, useId, useRef } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { Button } from '../Button/Button.tsx';
+import { cx } from '../cx.ts';
+import { Icon } from '../Icon/Icon.tsx';
+import styles from './FormSteps.module.css';
+
+/** One part of a form shown one at a time. */
+export interface FormStep {
+  /** Its key; unique among the steps. */
+  id: string;
+  /** Its name in the step list ("Goals"). One line; a long name fades out at its edge. */
+  label: string;
+  /** Ticked in the list once the part is complete. Left out, never ticked. */
+  done?: boolean | undefined;
+  /** The part's fields. Only the current step's content is in the page. */
+  content: ReactNode;
+}
+
+export interface FormStepsLabels {
+  /** The step list's quiet words on a narrow screen: "Part 2 of 4". */
+  position: (current: number, total: number) => string;
+  /** The nav buttons. */
+  previous: string;
+  next: string;
+  /** Why Previous does nothing on the first part ("This is the first part"): its reason, never a silent disabled button. */
+  first: string;
+  /** Read after a step's name when it is complete ("done"); the tick alone is not enough. */
+  done: string;
+}
+
+export interface FormStepsProps {
+  /** Names the step list ("Parts of the review"). */
+  'aria-label': string;
+  steps: readonly FormStep[];
+  /** The step shown, from 0. The caller owns it, so it can move to a part with an error. */
+  current: number;
+  onCurrentChange: (index: number) => void;
+  labels: FormStepsLabels;
+  className?: string;
+}
+
+/**
+ * A long form as parts shown one at a time: a compact step list (each part named, the done ones ticked, the current one marked, any of them
+ * a press away), the current part's fields, and Previous and Next under them (Next is left out on the last part, where the form's own submit
+ * action, in its footer, takes over). Below 600 px the list collapses to "Part 2 of 4". It draws no footer and no form of its own: put it
+ * inside a `FormShell` (with `hideSubmit` until the last part) so autosave, the sticky footer and the leave guard stay the form's, and let the
+ * form's `validate` check the current part before it moves on. When the step changes the new part takes focus, so a keyboard or a screen
+ * reader lands on it. The parts that are not shown are not in the page, so the form keeps their values in its own state, not in the fields.
+ */
+export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange, labels, className }: FormStepsProps): ReactElement {
+  const total = steps.length;
+  const index = Math.min(Math.max(0, current), Math.max(0, total - 1));
+  const step = steps[index];
+  const panel = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  const panelId = useId();
+  const firstId = useId();
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    panel.current?.focus({ preventScroll: false });
+  }, [index]);
+  return (
+    <div className={cx(styles.root, className)} data-component="form-steps">
+      <nav aria-label={label} className={styles.nav}>
+        <p className={styles.position} aria-live="polite" data-part="position">
+          {labels.position(index + 1, total)}
+        </p>
+        <ol className={styles.list}>
+          {steps.map((item, at) => (
+            <li key={item.id} className={styles.item} data-done={item.done === true || undefined} {...(at === index ? { 'aria-current': 'step' as const } : {})}>
+              <Button variant="quiet" size="sm" type="button" aria-controls={panelId} onPress={() => onCurrentChange(at)}>
+                <span className={styles.mark} aria-hidden="true">
+                  {item.done === true ? <Icon name="check" size="sm" /> : at + 1}
+                </span>
+                <span className={styles.name}>{item.label}</span>
+                {item.done === true ? <VisuallyHidden elementType="span">{`, ${labels.done}`}</VisuallyHidden> : null}
+              </Button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div ref={panel} id={panelId} className={styles.panel} role="group" aria-label={step?.label ?? label} tabIndex={-1} data-part="panel">
+        {step?.content}
+      </div>
+      <div className={styles.actions}>
+        <VisuallyHidden elementType="span" id={firstId}>
+          {labels.first}
+        </VisuallyHidden>
+        <Button type="button" variant="secondary" onPress={() => onCurrentChange(index - 1)} {...(index === 0 ? { disabledReasonId: firstId } : {})}>
+          {labels.previous}
+        </Button>
+        {index >= total - 1 ? null : (
+          <Button type="button" variant="secondary" onPress={() => onCurrentChange(index + 1)}>
+            {labels.next}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

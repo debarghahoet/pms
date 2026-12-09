@@ -70,7 +70,7 @@ export function Meta({ children }: { children: ReactNode }): ReactNode {
 /** A figure in a list of facts that opens the records behind it: named by what it counts, not by the figure alone. */
 export function FactLink({ term, href, children }: { term: string; href: string; children: string }): ReactNode {
   return (
-    <Link variant="standalone" href={href} aria-label={HOME_PAGE.linkName(term, children)}>
+    <Link variant="standalone" href={href} className={cx(styles.factLink)} aria-label={HOME_PAGE.linkName(term, children)}>
       {children}
     </Link>
   );

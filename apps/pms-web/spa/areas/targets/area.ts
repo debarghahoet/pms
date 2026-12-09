@@ -16,8 +16,8 @@ const targetsRoute = createRoute({
   path: '/targets',
   staticData: { title: TARGETS.title },
   validateSearch: targetsSearch,
-  // The view, the scope and the department change what is read; the drawer (`target`, `do`) and the status filter do not,
-  // so opening a target leaves the list as it is.
+  // The view, the scope and the department change what is read; the quarter (narrowed in the page), the drawer (`target`, `do`) and
+  // the status filter do not, so opening a target or moving to another quarter leaves the reads as they are.
   loaderDeps: ({ search }) => ({ view: search.view, scope: search.scope, dept: search.dept }),
   loader: {
     handler: ({ context, deps }) =>

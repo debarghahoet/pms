@@ -36,4 +36,28 @@
     letter-spacing: var(--text-figure-tracking);
     font-variant-numeric: var(--font-numeric);
   }
+
+  /* a row of the "This period" card: its name and figure on one line (the detail under them), the rows 16 apart */
+  .block {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .blockHead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: var(--text-ui-lh);
+  }
+
+  .blockName {
+    overflow-wrap: anywhere;
+  }
+
+  .blockValue {
+    flex: none;
+    font-variant-numeric: var(--font-numeric);
+  }
 }

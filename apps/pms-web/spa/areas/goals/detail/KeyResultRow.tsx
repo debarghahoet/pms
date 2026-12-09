@@ -60,7 +60,7 @@ export function KeyResultRow({ kr, canEdit, onEdit, onRemove, onUpdate }: KeyRes
           {kr.lastUpdatedAt === null ? null : <Muted>{GOALS.kr.updatedOn(updatedOn(kr.lastUpdatedAt))}</Muted>}
         </span>
         {kr.canUpdate ? (
-          <Button size="sm" aria-label={GOALS.kr.updateLabel(kr.title)} data-focus-key={FOCUS_KEYS.update(kr.id)} onPress={onUpdate} {...viewOnlyProps(viewOnly)}>
+          <Button size="sm" variant="quiet" aria-label={GOALS.kr.updateLabel(kr.title)} data-focus-key={FOCUS_KEYS.update(kr.id)} onPress={onUpdate} {...viewOnlyProps(viewOnly)}>
             {GOALS.kr.update}
           </Button>
         ) : null}
