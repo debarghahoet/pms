@@ -1,9 +1,9 @@
 {
   "counts": {
-    "tables": 81,
+    "tables": 99,
     "withoutRowid": 29,
-    "indexes": 138,
-    "namedIndexes": 108,
+    "indexes": 168,
+    "namedIndexes": 138,
     "uniqueConstraintIndexes": 30,
     "triggers": 76,
     "versionTriggers": 46,
@@ -495,6 +495,114 @@
       "table": "waiver",
       "sql": "CREATE TABLE `waiver` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`component_key` text DEFAULT '*' NOT NULL,\n\t`reason_code` text NOT NULL,\n\t`note_ct` text,\n\t`source` text NOT NULL,\n\t`state` text NOT NULL,\n\t`waived_by_person_id` text,\n\t`waived_at` text NOT NULL,\n\t`reopened_by_person_id` text,\n\t`reopened_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`waived_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`reopened_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"waiver_reason_code\" CHECK(\"waiver\".\"reason_code\" IN ('leave','on_notice','joined_late','exited','transfer','below_tenure','other')),\n\tCONSTRAINT \"waiver_note_ct\" CHECK(\"waiver\".\"note_ct\" IS NULL OR \"waiver\".\"note_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"waiver_source\" CHECK(\"waiver\".\"source\" IN ('hr','system')),\n\tCONSTRAINT \"waiver_state\" CHECK(\"waiver\".\"state\" IN ('active','reopened')),\n\tCONSTRAINT \"waiver_created_at\" CHECK(\"waiver\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"waiver_updated_at\" CHECK(\"waiver\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"waiver_version\" CHECK(\"waiver\".\"version\" >= 1),\n\tCONSTRAINT \"waiver_reopened_at\" CHECK(\"waiver\".\"reopened_at\" IS NULL OR \"waiver\".\"reopened_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"waiver_waived_by\" CHECK(\"waiver\".\"source\" = 'system' OR \"waiver\".\"waived_by_person_id\" IS NOT NULL),\n\tCONSTRAINT \"waiver_other_note\" CHECK(\"waiver\".\"reason_code\" <> 'other' OR \"waiver\".\"note_ct\" IS NOT NULL)\n)",
       "withoutRowid": false
+    },
+    {
+      "name": "ws_activity",
+      "table": "ws_activity",
+      "sql": "CREATE TABLE `ws_activity` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`entity_kind` text NOT NULL,\n\t`entity_id` text NOT NULL,\n\t`actor_person_id` text NOT NULL,\n\t`action` text NOT NULL,\n\t`summary` text DEFAULT '' NOT NULL,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`actor_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_activity_entity_kind\" CHECK(\"ws_activity\".\"entity_kind\" IN ('objective','key_result','target','meeting','feedback_request','review_cycle','review','person')),\n\tCONSTRAINT \"ws_activity_created_at\" CHECK(\"ws_activity\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_activity_action\" CHECK(length(\"ws_activity\".\"action\") BETWEEN 1 AND 40),\n\tCONSTRAINT \"ws_activity_summary_len\" CHECK(length(\"ws_activity\".\"summary\") <= 300)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_comment",
+      "table": "ws_comment",
+      "sql": "CREATE TABLE `ws_comment` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`entity_kind` text NOT NULL,\n\t`entity_id` text NOT NULL,\n\t`author_person_id` text NOT NULL,\n\t`body` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`deleted_at` text,\n\tFOREIGN KEY (`author_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_comment_entity_kind\" CHECK(\"ws_comment\".\"entity_kind\" IN ('objective')),\n\tCONSTRAINT \"ws_comment_created_at\" CHECK(\"ws_comment\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_comment_deleted_at\" CHECK(\"ws_comment\".\"deleted_at\" IS NULL OR \"ws_comment\".\"deleted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_comment_body\" CHECK(length(\"ws_comment\".\"body\") BETWEEN 1 AND 2000)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_feedback_request",
+      "table": "ws_feedback_request",
+      "sql": "CREATE TABLE `ws_feedback_request` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`requested_by_person_id` text NOT NULL,\n\t`kind` text DEFAULT 'request' NOT NULL,\n\t`title` text NOT NULL,\n\t`questions_json` text NOT NULL,\n\t`due_on` text,\n\t`anonymity` text NOT NULL,\n\t`state` text DEFAULT 'open' NOT NULL,\n\t`released_at` text,\n\t`released_by_person_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`requested_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`released_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_feedback_request_kind\" CHECK(\"ws_feedback_request\".\"kind\" IN ('request','given')),\n\tCONSTRAINT \"ws_feedback_request_questions_json\" CHECK(json_valid(\"ws_feedback_request\".\"questions_json\")),\n\tCONSTRAINT \"ws_feedback_request_anonymity\" CHECK(\"ws_feedback_request\".\"anonymity\" IN ('anonymous','named')),\n\tCONSTRAINT \"ws_feedback_request_state\" CHECK(\"ws_feedback_request\".\"state\" IN ('open','closed','released')),\n\tCONSTRAINT \"ws_feedback_request_created_at\" CHECK(\"ws_feedback_request\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_feedback_request_updated_at\" CHECK(\"ws_feedback_request\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_feedback_request_due_on\" CHECK(\"ws_feedback_request\".\"due_on\" IS NULL OR date(\"ws_feedback_request\".\"due_on\") IS \"ws_feedback_request\".\"due_on\"),\n\tCONSTRAINT \"ws_feedback_request_released_at\" CHECK(\"ws_feedback_request\".\"released_at\" IS NULL OR \"ws_feedback_request\".\"released_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_feedback_request_title\" CHECK(length(\"ws_feedback_request\".\"title\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"ws_feedback_request_released\" CHECK(\"ws_feedback_request\".\"state\" <> 'released' OR \"ws_feedback_request\".\"released_at\" IS NOT NULL)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_feedback_reviewer",
+      "table": "ws_feedback_reviewer",
+      "sql": "CREATE TABLE `ws_feedback_reviewer` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`request_id` text NOT NULL,\n\t`reviewer_person_id` text NOT NULL,\n\t`relationship` text NOT NULL,\n\t`state` text DEFAULT 'pending' NOT NULL,\n\t`answers_ct` text,\n\t`decline_reason` text,\n\t`submitted_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`request_id`) REFERENCES `ws_feedback_request`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`reviewer_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_feedback_reviewer_relationship\" CHECK(\"ws_feedback_reviewer\".\"relationship\" IN ('self','manager','peer','report','other')),\n\tCONSTRAINT \"ws_feedback_reviewer_state\" CHECK(\"ws_feedback_reviewer\".\"state\" IN ('pending','submitted','declined')),\n\tCONSTRAINT \"ws_feedback_reviewer_answers_ct\" CHECK(\"ws_feedback_reviewer\".\"answers_ct\" IS NULL OR \"ws_feedback_reviewer\".\"answers_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_feedback_reviewer_created_at\" CHECK(\"ws_feedback_reviewer\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_feedback_reviewer_updated_at\" CHECK(\"ws_feedback_reviewer\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_feedback_reviewer_submitted_at\" CHECK(\"ws_feedback_reviewer\".\"submitted_at\" IS NULL OR \"ws_feedback_reviewer\".\"submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_feedback_reviewer_submitted\" CHECK(\"ws_feedback_reviewer\".\"state\" <> 'submitted' OR (\"ws_feedback_reviewer\".\"answers_ct\" IS NOT NULL AND \"ws_feedback_reviewer\".\"submitted_at\" IS NOT NULL)),\n\tCONSTRAINT \"ws_feedback_reviewer_decline_reason\" CHECK(\"ws_feedback_reviewer\".\"decline_reason\" IS NULL OR length(\"ws_feedback_reviewer\".\"decline_reason\") <= 500)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_invitation",
+      "table": "ws_invitation",
+      "sql": "CREATE TABLE `ws_invitation` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`email` text NOT NULL,\n\t`invited_by_person_id` text NOT NULL,\n\t`invited_at` text NOT NULL,\n\t`last_sent_at` text,\n\t`send_state` text NOT NULL,\n\t`accepted_at` text,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`invited_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_invitation_send_state\" CHECK(\"ws_invitation\".\"send_state\" IN ('not_configured','sent','failed')),\n\tCONSTRAINT \"ws_invitation_invited_at\" CHECK(\"ws_invitation\".\"invited_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_invitation_last_sent_at\" CHECK(\"ws_invitation\".\"last_sent_at\" IS NULL OR \"ws_invitation\".\"last_sent_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_invitation_accepted_at\" CHECK(\"ws_invitation\".\"accepted_at\" IS NULL OR \"ws_invitation\".\"accepted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_invitation_email\" CHECK(\"ws_invitation\".\"email\" = lower(\"ws_invitation\".\"email\") AND instr(\"ws_invitation\".\"email\", '@') > 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_key_result",
+      "table": "ws_key_result",
+      "sql": "CREATE TABLE `ws_key_result` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`objective_id` text NOT NULL,\n\t`title` text NOT NULL,\n\t`metric` text NOT NULL,\n\t`unit` text,\n\t`start_value` integer DEFAULT 0 NOT NULL,\n\t`target_value` integer NOT NULL,\n\t`current_value` integer DEFAULT 0 NOT NULL,\n\t`weight` integer DEFAULT 1000 NOT NULL,\n\t`owner_person_id` text NOT NULL,\n\t`due_on` text,\n\t`ordinal` integer DEFAULT 0 NOT NULL,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`objective_id`) REFERENCES `ws_objective`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`owner_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_key_result_metric\" CHECK(\"ws_key_result\".\"metric\" IN ('number','percent','currency','boolean')),\n\tCONSTRAINT \"ws_key_result_state\" CHECK(\"ws_key_result\".\"state\" IN ('active','cancelled')),\n\tCONSTRAINT \"ws_key_result_created_at\" CHECK(\"ws_key_result\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_key_result_updated_at\" CHECK(\"ws_key_result\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_key_result_due_on\" CHECK(\"ws_key_result\".\"due_on\" IS NULL OR date(\"ws_key_result\".\"due_on\") IS \"ws_key_result\".\"due_on\"),\n\tCONSTRAINT \"ws_key_result_title\" CHECK(length(\"ws_key_result\".\"title\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"ws_key_result_unit\" CHECK(\"ws_key_result\".\"unit\" IS NULL OR length(\"ws_key_result\".\"unit\") BETWEEN 1 AND 20),\n\tCONSTRAINT \"ws_key_result_weight\" CHECK(\"ws_key_result\".\"weight\" > 0)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_kr_update",
+      "table": "ws_kr_update",
+      "sql": "CREATE TABLE `ws_kr_update` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`key_result_id` text NOT NULL,\n\t`value` integer NOT NULL,\n\t`status` text NOT NULL,\n\t`note` text DEFAULT '' NOT NULL,\n\t`author_person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`key_result_id`) REFERENCES `ws_key_result`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`author_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_kr_update_status\" CHECK(\"ws_kr_update\".\"status\" IN ('on_track','at_risk','off_track')),\n\tCONSTRAINT \"ws_kr_update_created_at\" CHECK(\"ws_kr_update\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_kr_update_note_len\" CHECK(length(\"ws_kr_update\".\"note\") <= 2000)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_meeting",
+      "table": "ws_meeting",
+      "sql": "CREATE TABLE `ws_meeting` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`organizer_person_id` text NOT NULL,\n\t`participant_person_id` text NOT NULL,\n\t`scheduled_on` text NOT NULL,\n\t`start_time` text,\n\t`cadence` text DEFAULT 'none' NOT NULL,\n\t`series_id` text,\n\t`state` text DEFAULT 'scheduled' NOT NULL,\n\t`completed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`organizer_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`participant_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_meeting_cadence\" CHECK(\"ws_meeting\".\"cadence\" IN ('none','weekly','fortnightly','monthly')),\n\tCONSTRAINT \"ws_meeting_state\" CHECK(\"ws_meeting\".\"state\" IN ('scheduled','completed','cancelled')),\n\tCONSTRAINT \"ws_meeting_created_at\" CHECK(\"ws_meeting\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_meeting_updated_at\" CHECK(\"ws_meeting\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_meeting_scheduled_on\" CHECK(date(\"ws_meeting\".\"scheduled_on\") IS \"ws_meeting\".\"scheduled_on\"),\n\tCONSTRAINT \"ws_meeting_completed_at\" CHECK(\"ws_meeting\".\"completed_at\" IS NULL OR \"ws_meeting\".\"completed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_meeting_two_people\" CHECK(\"ws_meeting\".\"organizer_person_id\" <> \"ws_meeting\".\"participant_person_id\"),\n\tCONSTRAINT \"ws_meeting_start_time\" CHECK(\"ws_meeting\".\"start_time\" IS NULL OR \"ws_meeting\".\"start_time\" GLOB '[0-2][0-9]:[0-5][0-9]')\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_meeting_item",
+      "table": "ws_meeting_item",
+      "sql": "CREATE TABLE `ws_meeting_item` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`meeting_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`text_ct` text NOT NULL,\n\t`author_person_id` text NOT NULL,\n\t`owner_person_id` text,\n\t`due_on` text,\n\t`done` integer DEFAULT false NOT NULL,\n\t`ordinal` integer DEFAULT 0 NOT NULL,\n\t`carried_from_item_id` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`meeting_id`) REFERENCES `ws_meeting`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`author_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`owner_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`carried_from_item_id`) REFERENCES `ws_meeting_item`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_meeting_item_kind\" CHECK(\"ws_meeting_item\".\"kind\" IN ('talking_point','action_item')),\n\tCONSTRAINT \"ws_meeting_item_text_ct\" CHECK(\"ws_meeting_item\".\"text_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_meeting_item_done\" CHECK(\"ws_meeting_item\".\"done\" IN (0,1)),\n\tCONSTRAINT \"ws_meeting_item_created_at\" CHECK(\"ws_meeting_item\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_meeting_item_updated_at\" CHECK(\"ws_meeting_item\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_meeting_item_due_on\" CHECK(\"ws_meeting_item\".\"due_on\" IS NULL OR date(\"ws_meeting_item\".\"due_on\") IS \"ws_meeting_item\".\"due_on\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_meeting_note",
+      "table": "ws_meeting_note",
+      "sql": "CREATE TABLE `ws_meeting_note` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`meeting_id` text NOT NULL,\n\t`author_person_id` text NOT NULL,\n\t`visibility` text NOT NULL,\n\t`body_ct` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`meeting_id`) REFERENCES `ws_meeting`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`author_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_meeting_note_visibility\" CHECK(\"ws_meeting_note\".\"visibility\" IN ('shared','private')),\n\tCONSTRAINT \"ws_meeting_note_body_ct\" CHECK(\"ws_meeting_note\".\"body_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_meeting_note_created_at\" CHECK(\"ws_meeting_note\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_meeting_note_updated_at\" CHECK(\"ws_meeting_note\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_objective",
+      "table": "ws_objective",
+      "sql": "CREATE TABLE `ws_objective` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`level` text NOT NULL,\n\t`org_unit_id` text,\n\t`owner_person_id` text NOT NULL,\n\t`parent_objective_id` text,\n\t`title` text NOT NULL,\n\t`description` text DEFAULT '' NOT NULL,\n\t`period_key` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`state` text DEFAULT 'draft' NOT NULL,\n\t`status` text DEFAULT 'on_track' NOT NULL,\n\t`weight` integer DEFAULT 0 NOT NULL,\n\t`approval_state` text DEFAULT 'not_required' NOT NULL,\n\t`submitted_at` text,\n\t`decided_by_person_id` text,\n\t`decided_at` text,\n\t`decision_note` text,\n\t`created_by_person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`owner_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`parent_objective_id`) REFERENCES `ws_objective`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`decided_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_objective_level\" CHECK(\"ws_objective\".\"level\" IN ('company','department','individual')),\n\tCONSTRAINT \"ws_objective_state\" CHECK(\"ws_objective\".\"state\" IN ('draft','active','closed','cancelled')),\n\tCONSTRAINT \"ws_objective_status\" CHECK(\"ws_objective\".\"status\" IN ('on_track','at_risk','off_track')),\n\tCONSTRAINT \"ws_objective_approval_state\" CHECK(\"ws_objective\".\"approval_state\" IN ('not_required','draft','submitted','approved','returned')),\n\tCONSTRAINT \"ws_objective_created_at\" CHECK(\"ws_objective\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_objective_updated_at\" CHECK(\"ws_objective\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_objective_period_from\" CHECK(date(\"ws_objective\".\"period_from\") IS \"ws_objective\".\"period_from\"),\n\tCONSTRAINT \"ws_objective_period_to\" CHECK(date(\"ws_objective\".\"period_to\") IS \"ws_objective\".\"period_to\"),\n\tCONSTRAINT \"ws_objective_submitted_at\" CHECK(\"ws_objective\".\"submitted_at\" IS NULL OR \"ws_objective\".\"submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_objective_decided_at\" CHECK(\"ws_objective\".\"decided_at\" IS NULL OR \"ws_objective\".\"decided_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_objective_weight\" CHECK(\"ws_objective\".\"weight\" BETWEEN 0 AND 100),\n\tCONSTRAINT \"ws_objective_decision_note_len\" CHECK(\"ws_objective\".\"decision_note\" IS NULL OR length(\"ws_objective\".\"decision_note\") <= 500),\n\tCONSTRAINT \"ws_objective_title\" CHECK(length(\"ws_objective\".\"title\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"ws_objective_description_len\" CHECK(length(\"ws_objective\".\"description\") <= 4000),\n\tCONSTRAINT \"ws_objective_period_key\" CHECK(length(\"ws_objective\".\"period_key\") BETWEEN 1 AND 20),\n\tCONSTRAINT \"ws_objective_period\" CHECK(\"ws_objective\".\"period_to\" >= \"ws_objective\".\"period_from\"),\n\tCONSTRAINT \"ws_objective_department\" CHECK(\"ws_objective\".\"level\" <> 'department' OR \"ws_objective\".\"org_unit_id\" IS NOT NULL),\n\tCONSTRAINT \"ws_objective_not_own_parent\" CHECK(\"ws_objective\".\"parent_objective_id\" IS NULL OR \"ws_objective\".\"parent_objective_id\" <> \"ws_objective\".\"id\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_pref",
+      "table": "ws_pref",
+      "sql": "CREATE TABLE `ws_pref` (\n\t`person_id` text NOT NULL,\n\t`key` text NOT NULL,\n\t`value_json` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tPRIMARY KEY(`person_id`, `key`),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_pref_value_json\" CHECK(json_valid(\"ws_pref\".\"value_json\")),\n\tCONSTRAINT \"ws_pref_updated_at\" CHECK(\"ws_pref\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_pref_key\" CHECK(length(\"ws_pref\".\"key\") BETWEEN 1 AND 60)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_review",
+      "table": "ws_review",
+      "sql": "CREATE TABLE `ws_review` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`cycle_id` text NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`manager_person_id` text,\n\t`self_ct` text,\n\t`self_submitted_at` text,\n\t`manager_ct` text,\n\t`manager_submitted_at` text,\n\t`proposed_grade` text,\n\t`final_grade` text,\n\t`proposed_potential` text,\n\t`final_potential` text,\n\t`promotion_recommended` integer DEFAULT false NOT NULL,\n\t`promotion_note_ct` text,\n\t`calibration_note_ct` text,\n\t`published_at` text,\n\t`acknowledged_at` text,\n\t`ack_note_ct` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`cycle_id`) REFERENCES `ws_review_cycle`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`manager_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_review_self_ct\" CHECK(\"ws_review\".\"self_ct\" IS NULL OR \"ws_review\".\"self_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_review_manager_ct\" CHECK(\"ws_review\".\"manager_ct\" IS NULL OR \"ws_review\".\"manager_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_review_proposed_potential\" CHECK(\"ws_review\".\"proposed_potential\" IS NULL OR \"ws_review\".\"proposed_potential\" IN ('low','medium','high')),\n\tCONSTRAINT \"ws_review_final_potential\" CHECK(\"ws_review\".\"final_potential\" IS NULL OR \"ws_review\".\"final_potential\" IN ('low','medium','high')),\n\tCONSTRAINT \"ws_review_promotion_recommended\" CHECK(\"ws_review\".\"promotion_recommended\" IN (0,1)),\n\tCONSTRAINT \"ws_review_promotion_note_ct\" CHECK(\"ws_review\".\"promotion_note_ct\" IS NULL OR \"ws_review\".\"promotion_note_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_review_calibration_note_ct\" CHECK(\"ws_review\".\"calibration_note_ct\" IS NULL OR \"ws_review\".\"calibration_note_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_review_ack_note_ct\" CHECK(\"ws_review\".\"ack_note_ct\" IS NULL OR \"ws_review\".\"ack_note_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"ws_review_created_at\" CHECK(\"ws_review\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_updated_at\" CHECK(\"ws_review\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_self_submitted_at\" CHECK(\"ws_review\".\"self_submitted_at\" IS NULL OR \"ws_review\".\"self_submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_manager_submitted_at\" CHECK(\"ws_review\".\"manager_submitted_at\" IS NULL OR \"ws_review\".\"manager_submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_published_at\" CHECK(\"ws_review\".\"published_at\" IS NULL OR \"ws_review\".\"published_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_acknowledged_at\" CHECK(\"ws_review\".\"acknowledged_at\" IS NULL OR \"ws_review\".\"acknowledged_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_not_own_manager\" CHECK(\"ws_review\".\"manager_person_id\" IS NULL OR \"ws_review\".\"manager_person_id\" <> \"ws_review\".\"subject_person_id\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_review_cycle",
+      "table": "ws_review_cycle",
+      "sql": "CREATE TABLE `ws_review_cycle` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`name` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`self_due_on` text,\n\t`manager_due_on` text,\n\t`grade_scale_json` text NOT NULL,\n\t`questions_json` text NOT NULL,\n\t`state` text DEFAULT 'draft' NOT NULL,\n\t`created_by_person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`created_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_review_cycle_grade_scale_json\" CHECK(json_valid(\"ws_review_cycle\".\"grade_scale_json\")),\n\tCONSTRAINT \"ws_review_cycle_questions_json\" CHECK(json_valid(\"ws_review_cycle\".\"questions_json\")),\n\tCONSTRAINT \"ws_review_cycle_state\" CHECK(\"ws_review_cycle\".\"state\" IN ('draft','self_review','manager_review','calibration','published','closed')),\n\tCONSTRAINT \"ws_review_cycle_created_at\" CHECK(\"ws_review_cycle\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_cycle_updated_at\" CHECK(\"ws_review_cycle\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_review_cycle_period_from\" CHECK(date(\"ws_review_cycle\".\"period_from\") IS \"ws_review_cycle\".\"period_from\"),\n\tCONSTRAINT \"ws_review_cycle_period_to\" CHECK(date(\"ws_review_cycle\".\"period_to\") IS \"ws_review_cycle\".\"period_to\"),\n\tCONSTRAINT \"ws_review_cycle_self_due_on\" CHECK(\"ws_review_cycle\".\"self_due_on\" IS NULL OR date(\"ws_review_cycle\".\"self_due_on\") IS \"ws_review_cycle\".\"self_due_on\"),\n\tCONSTRAINT \"ws_review_cycle_manager_due_on\" CHECK(\"ws_review_cycle\".\"manager_due_on\" IS NULL OR date(\"ws_review_cycle\".\"manager_due_on\") IS \"ws_review_cycle\".\"manager_due_on\"),\n\tCONSTRAINT \"ws_review_cycle_name\" CHECK(length(\"ws_review_cycle\".\"name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"ws_review_cycle_period\" CHECK(\"ws_review_cycle\".\"period_to\" >= \"ws_review_cycle\".\"period_from\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_setting",
+      "table": "ws_setting",
+      "sql": "CREATE TABLE `ws_setting` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`value_json` text NOT NULL,\n\t`updated_by_person_id` text,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`updated_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_setting_value_json\" CHECK(json_valid(\"ws_setting\".\"value_json\")),\n\tCONSTRAINT \"ws_setting_updated_at\" CHECK(\"ws_setting\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_target",
+      "table": "ws_target",
+      "sql": "CREATE TABLE `ws_target` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`metric_name` text NOT NULL,\n\t`unit` text NOT NULL,\n\t`direction` text NOT NULL,\n\t`aggregation` text NOT NULL,\n\t`cadence` text NOT NULL,\n\t`period_label` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`target_value` integer NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_target_unit\" CHECK(\"ws_target\".\"unit\" IN ('number','currency','percent')),\n\tCONSTRAINT \"ws_target_direction\" CHECK(\"ws_target\".\"direction\" IN ('higher','lower')),\n\tCONSTRAINT \"ws_target_aggregation\" CHECK(\"ws_target\".\"aggregation\" IN ('sum','latest','average')),\n\tCONSTRAINT \"ws_target_cadence\" CHECK(\"ws_target\".\"cadence\" IN ('daily','weekly','monthly')),\n\tCONSTRAINT \"ws_target_state\" CHECK(\"ws_target\".\"state\" IN ('active','archived')),\n\tCONSTRAINT \"ws_target_created_at\" CHECK(\"ws_target\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_updated_at\" CHECK(\"ws_target\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_period_from\" CHECK(date(\"ws_target\".\"period_from\") IS \"ws_target\".\"period_from\"),\n\tCONSTRAINT \"ws_target_period_to\" CHECK(date(\"ws_target\".\"period_to\") IS \"ws_target\".\"period_to\"),\n\tCONSTRAINT \"ws_target_metric_name\" CHECK(length(\"ws_target\".\"metric_name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"ws_target_period_label\" CHECK(length(\"ws_target\".\"period_label\") BETWEEN 1 AND 40),\n\tCONSTRAINT \"ws_target_period\" CHECK(\"ws_target\".\"period_to\" >= \"ws_target\".\"period_from\")\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_target_entry",
+      "table": "ws_target_entry",
+      "sql": "CREATE TABLE `ws_target_entry` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`target_id` text NOT NULL,\n\t`entry_on` text NOT NULL,\n\t`value` integer NOT NULL,\n\t`note` text DEFAULT '' NOT NULL,\n\t`entered_by_person_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`target_id`) REFERENCES `ws_target`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`entered_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_target_entry_created_at\" CHECK(\"ws_target_entry\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_entry_updated_at\" CHECK(\"ws_target_entry\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_entry_entry_on\" CHECK(date(\"ws_target_entry\".\"entry_on\") IS \"ws_target_entry\".\"entry_on\"),\n\tCONSTRAINT \"ws_target_entry_note_len\" CHECK(length(\"ws_target_entry\".\"note\") <= 500)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "ws_view_as",
+      "table": "ws_view_as",
+      "sql": "CREATE TABLE `ws_view_as` (\n\t`session_id_hash` text PRIMARY KEY NOT NULL,\n\t`admin_person_id` text NOT NULL,\n\t`target_person_id` text NOT NULL,\n\t`reason` text NOT NULL,\n\t`started_at` text NOT NULL,\n\t`expires_at` text NOT NULL,\n\t`ended_at` text,\n\tFOREIGN KEY (`admin_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`target_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_view_as_started_at\" CHECK(\"ws_view_as\".\"started_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_view_as_expires_at\" CHECK(\"ws_view_as\".\"expires_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_view_as_ended_at\" CHECK(\"ws_view_as\".\"ended_at\" IS NULL OR \"ws_view_as\".\"ended_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_view_as_reason\" CHECK(length(\"ws_view_as\".\"reason\") BETWEEN 5 AND 300),\n\tCONSTRAINT \"ws_view_as_not_self\" CHECK(\"ws_view_as\".\"admin_person_id\" <> \"ws_view_as\".\"target_person_id\"),\n\tCONSTRAINT \"ws_view_as_expires\" CHECK(\"ws_view_as\".\"expires_at\" > \"ws_view_as\".\"started_at\")\n)",
+      "withoutRowid": false
     }
   ],
   "indexes": [
@@ -919,6 +1027,136 @@
       "sql": "CREATE INDEX `ix_window_open` ON `cycle_window` (`state`,`open_at`)"
     },
     {
+      "name": "ix_ws_activity_entity",
+      "table": "ws_activity",
+      "sql": "CREATE INDEX `ix_ws_activity_entity` ON `ws_activity` (`entity_kind`,`entity_id`,`created_at`)"
+    },
+    {
+      "name": "ix_ws_comment_entity",
+      "table": "ws_comment",
+      "sql": "CREATE INDEX `ix_ws_comment_entity` ON `ws_comment` (`entity_kind`,`entity_id`,`created_at`)"
+    },
+    {
+      "name": "ix_ws_feedback_request_requested_by",
+      "table": "ws_feedback_request",
+      "sql": "CREATE INDEX `ix_ws_feedback_request_requested_by` ON `ws_feedback_request` (`requested_by_person_id`,`created_at`)"
+    },
+    {
+      "name": "ix_ws_feedback_request_subject",
+      "table": "ws_feedback_request",
+      "sql": "CREATE INDEX `ix_ws_feedback_request_subject` ON `ws_feedback_request` (`subject_person_id`,`state`)"
+    },
+    {
+      "name": "ix_ws_feedback_reviewer_person",
+      "table": "ws_feedback_reviewer",
+      "sql": "CREATE INDEX `ix_ws_feedback_reviewer_person` ON `ws_feedback_reviewer` (`reviewer_person_id`,`state`)"
+    },
+    {
+      "name": "ix_ws_invitation_email",
+      "table": "ws_invitation",
+      "sql": "CREATE INDEX `ix_ws_invitation_email` ON `ws_invitation` (`email`)"
+    },
+    {
+      "name": "ix_ws_key_result_objective",
+      "table": "ws_key_result",
+      "sql": "CREATE INDEX `ix_ws_key_result_objective` ON `ws_key_result` (`objective_id`,`ordinal`)"
+    },
+    {
+      "name": "ix_ws_key_result_owner",
+      "table": "ws_key_result",
+      "sql": "CREATE INDEX `ix_ws_key_result_owner` ON `ws_key_result` (`owner_person_id`,`state`)"
+    },
+    {
+      "name": "ix_ws_kr_update_key_result",
+      "table": "ws_kr_update",
+      "sql": "CREATE INDEX `ix_ws_kr_update_key_result` ON `ws_kr_update` (`key_result_id`,`created_at`)"
+    },
+    {
+      "name": "ix_ws_meeting_item_meeting",
+      "table": "ws_meeting_item",
+      "sql": "CREATE INDEX `ix_ws_meeting_item_meeting` ON `ws_meeting_item` (`meeting_id`,`kind`,`ordinal`)"
+    },
+    {
+      "name": "ix_ws_meeting_item_owner",
+      "table": "ws_meeting_item",
+      "sql": "CREATE INDEX `ix_ws_meeting_item_owner` ON `ws_meeting_item` (`owner_person_id`,`done`)"
+    },
+    {
+      "name": "ix_ws_meeting_note_meeting",
+      "table": "ws_meeting_note",
+      "sql": "CREATE INDEX `ix_ws_meeting_note_meeting` ON `ws_meeting_note` (`meeting_id`,`visibility`,`author_person_id`)"
+    },
+    {
+      "name": "ix_ws_meeting_organizer",
+      "table": "ws_meeting",
+      "sql": "CREATE INDEX `ix_ws_meeting_organizer` ON `ws_meeting` (`organizer_person_id`,`scheduled_on`)"
+    },
+    {
+      "name": "ix_ws_meeting_participant",
+      "table": "ws_meeting",
+      "sql": "CREATE INDEX `ix_ws_meeting_participant` ON `ws_meeting` (`participant_person_id`,`scheduled_on`)"
+    },
+    {
+      "name": "ix_ws_meeting_series",
+      "table": "ws_meeting",
+      "sql": "CREATE INDEX `ix_ws_meeting_series` ON `ws_meeting` (`series_id`,`scheduled_on`)"
+    },
+    {
+      "name": "ix_ws_objective_approval",
+      "table": "ws_objective",
+      "sql": "CREATE INDEX `ix_ws_objective_approval` ON `ws_objective` (`approval_state`,`owner_person_id`)"
+    },
+    {
+      "name": "ix_ws_objective_owner",
+      "table": "ws_objective",
+      "sql": "CREATE INDEX `ix_ws_objective_owner` ON `ws_objective` (`owner_person_id`,`period_key`)"
+    },
+    {
+      "name": "ix_ws_objective_parent",
+      "table": "ws_objective",
+      "sql": "CREATE INDEX `ix_ws_objective_parent` ON `ws_objective` (`parent_objective_id`)"
+    },
+    {
+      "name": "ix_ws_objective_period",
+      "table": "ws_objective",
+      "sql": "CREATE INDEX `ix_ws_objective_period` ON `ws_objective` (`period_key`,`level`,`state`)"
+    },
+    {
+      "name": "ix_ws_objective_unit",
+      "table": "ws_objective",
+      "sql": "CREATE INDEX `ix_ws_objective_unit` ON `ws_objective` (`org_unit_id`,`period_key`)"
+    },
+    {
+      "name": "ix_ws_review_cycle_state",
+      "table": "ws_review_cycle",
+      "sql": "CREATE INDEX `ix_ws_review_cycle_state` ON `ws_review_cycle` (`state`,`period_from`)"
+    },
+    {
+      "name": "ix_ws_review_manager",
+      "table": "ws_review",
+      "sql": "CREATE INDEX `ix_ws_review_manager` ON `ws_review` (`manager_person_id`,`cycle_id`)"
+    },
+    {
+      "name": "ix_ws_review_person",
+      "table": "ws_review",
+      "sql": "CREATE INDEX `ix_ws_review_person` ON `ws_review` (`subject_person_id`,`published_at`)"
+    },
+    {
+      "name": "ix_ws_target_set_by",
+      "table": "ws_target",
+      "sql": "CREATE INDEX `ix_ws_target_set_by` ON `ws_target` (`set_by_person_id`,`state`)"
+    },
+    {
+      "name": "ix_ws_target_subject",
+      "table": "ws_target",
+      "sql": "CREATE INDEX `ix_ws_target_subject` ON `ws_target` (`subject_person_id`,`state`,`period_from`)"
+    },
+    {
+      "name": "ix_ws_view_as_admin",
+      "table": "ws_view_as",
+      "sql": "CREATE INDEX `ix_ws_view_as_admin` ON `ws_view_as` (`admin_person_id`,`started_at`)"
+    },
+    {
       "name": "uq_acknowledgement_target",
       "table": "acknowledgement",
       "sql": "CREATE UNIQUE INDEX `uq_acknowledgement_target` ON `acknowledgement` (`target_type`,`target_id`,`target_seq`)"
@@ -1187,6 +1425,26 @@
       "name": "ux_waiver_active",
       "table": "waiver",
       "sql": "CREATE UNIQUE INDEX `ux_waiver_active` ON `waiver` (`cycle_id`,`subject_person_id`,`component_key`) WHERE \"waiver\".\"state\" = 'active'"
+    },
+    {
+      "name": "ux_ws_feedback_reviewer",
+      "table": "ws_feedback_reviewer",
+      "sql": "CREATE UNIQUE INDEX `ux_ws_feedback_reviewer` ON `ws_feedback_reviewer` (`request_id`,`reviewer_person_id`)"
+    },
+    {
+      "name": "ux_ws_invitation_person",
+      "table": "ws_invitation",
+      "sql": "CREATE UNIQUE INDEX `ux_ws_invitation_person` ON `ws_invitation` (`person_id`)"
+    },
+    {
+      "name": "ux_ws_review_subject",
+      "table": "ws_review",
+      "sql": "CREATE UNIQUE INDEX `ux_ws_review_subject` ON `ws_review` (`cycle_id`,`subject_person_id`)"
+    },
+    {
+      "name": "ux_ws_target_entry_day",
+      "table": "ws_target_entry",
+      "sql": "CREATE UNIQUE INDEX `ux_ws_target_entry_day` ON `ws_target_entry` (`target_id`,`entry_on`)"
     }
   ],
   "triggers": [

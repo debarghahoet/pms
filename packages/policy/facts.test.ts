@@ -57,6 +57,7 @@ describe('capabilityFacts', () => {
     has_goal_reviewees: 0,
     in_goals: 1,
     move_waiting: 0,
+    has_checkin_work: 1,
   };
 
   it('reads a row of flags', () => {
@@ -69,6 +70,7 @@ describe('capabilityFacts', () => {
       hasGoalReviewees: false,
       inGoals: true,
       moveWaiting: false,
+      hasCheckinWork: true,
     });
     expect(capabilityQuery('me', '2026-12-04T20:00:00.000Z' as IsoInstant).params).toEqual({ p: 'me', today: '2026-12-05' });
   });

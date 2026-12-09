@@ -12,10 +12,13 @@ import { PageHeader } from '@pms/ui';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App.tsx';
 import { createQueryClient } from './queryClient.ts';
 import { AREAS, ROUTER_OPTIONS, createAppRouter } from './router.tsx';
 import type { Area } from './routing/area.ts';
 import { NotFoundPage } from './routing/outcomes.tsx';
+import { PAGE_TRANSITION } from './routing/pageTransition.tsx';
+import { navFor } from './routing/nav.ts';
 import { followRouteChanges } from './routing/routeChange.ts';
 import { cachedSession } from './routing/session.ts';
 import {
@@ -42,11 +45,26 @@ afterEach(() => {
 const sessionCalls = (calls: string[]) => calls.filter((call) => call === 'GET /api/v1/session').length;
 
 describe('router (08 §2.6, 09 §3.2)', () => {
-  it('opens / on My tasks, replacing the entry so Back never lands on the redirect', async () => {
+  it('opens / on Home, replacing the entry so Back never lands on the redirect', async () => {
     const { router, history } = await open('/');
-    expect((await heading()).textContent).toBe('My tasks');
-    expect(router.state.location.pathname).toBe('/tasks');
+    expect((await heading()).textContent).toBe('Home');
+    expect(router.state.location.pathname).toBe('/home');
     expect(history.length).toBe(1);
+  });
+
+  it('sends a signed-out visit to / to sign-in, which returns to Home', async () => {
+    const { router } = await open('/', signedOut());
+    expect(await heading('Sign in')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.search).toEqual({ return: '/home' });
+  });
+
+  it("has a route at each navigation item's place, in the navigation's order, and keeps Me and the check-ins", async () => {
+    expect(PAGES.map(pathOf)).toEqual(['/home', '/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/insights', '/people', '/tasks']);
+    expect(PAGES.map(pathOf)).toEqual(navFor(['tasks.checkins', 'workspace.manager']).map((item) => item.href));
+    const { router } = await open('/me');
+    expect((await heading()).textContent).toBe('My performance');
+    expect(Object.keys(router.routesByPath)).toContain('/check-ins/$recordId');
   });
 
   it.each(PAGES.map((route) => [pathOf(route), route.options.staticData?.title] as const))(
@@ -82,6 +100,7 @@ describe('router (08 §2.6, 09 §3.2)', () => {
       defaultPendingMinMs: 200,
       defaultPreload: false,
       scrollRestoration: false,
+      defaultViewTransition: PAGE_TRANSITION,
       defaultNotFoundComponent: NotFoundPage,
     });
   });
@@ -142,7 +161,7 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
   it('opens the public pages with no session and no read: "PMS" and no navigation (09 §3.2)', async () => {
     const worker = signedOut();
     await open('/sign-in', worker);
-    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/tasks');
+    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(sessionCalls(worker.calls)).toBe(0);
   });
@@ -205,22 +224,52 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
 });
 
 describe('the signed-in shell (CMP-64, CMP-65)', () => {
-  it('puts the skip link first and one <main> on the page, with "PMS" going to My tasks', async () => {
+  it('puts the skip link first and one <main> on the page, with "PMS" going to Home', async () => {
     await open('/me');
     const focusable = document.querySelectorAll('a[href], button');
     expect(focusable[0]?.textContent).toBe('Skip to main content');
     expect(document.querySelectorAll('main')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/tasks');
+    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
   });
 
-  it("shows the session's navigation in its fixed order and marks where the person is (09 §3.1)", async () => {
-    const { go } = await open('/tasks', signedIn({ capabilities: ['admin.people', 'team.my_team'] }));
+  // Which items a session gets, and in what order, is routing/nav.ts's to decide and its test's to check.
+  it("shows the session's navigation in nav.ts's order and marks where the person is (09 §3.1)", async () => {
+    const capabilities = ['tasks.checkins'] as const;
+    const { go } = await open('/tasks', signedIn({ capabilities: [...capabilities] }));
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Tasks', 'Me', 'Team', 'Admin']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(navFor(capabilities).map((item) => item.label));
     expect(within(nav).getByRole('link', { name: 'Tasks' }).getAttribute('aria-current')).toBe('page');
-    await go('/team/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10');
-    expect(within(nav).getByRole('link', { name: 'Team' }).getAttribute('aria-current')).toBe('true');
-    expect(within(nav).getByRole('link', { name: 'Tasks' }).getAttribute('aria-current')).toBeNull();
+    await go('/tasks/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10'); // no such page, but in the Tasks section
+    expect(within(nav).getByRole('link', { name: 'Tasks' }).getAttribute('aria-current')).toBe('true');
+    expect(within(nav).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
+  });
+
+  it('keeps the same links behind one "Menu" button for narrow windows, and following one lands like any navigation', async () => {
+    // the app whole, as main.tsx starts it: React Aria's links navigate through App's provider
+    unmountAnnouncer(); // App mounts its own
+    const { api, system } = signedIn();
+    const queryClient = createQueryClient();
+    const router = createAppRouter({ queryClient, api, system, history: createMemoryHistory({ initialEntries: ['/goals'] }) });
+    render(h(App, { router, queryClient }));
+    await heading('Goals');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const menu = within(nav).getByRole('button', { name: 'Menu' });
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      fireEvent.click(menu);
+    });
+    const links = within(await screen.findByRole('dialog', { name: 'Main menu' })).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(navFor([]).map((item) => item.label));
+    expect(links.find((link) => link.textContent === 'Goals')?.getAttribute('aria-current')).toBe('page');
+    expect(links.filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(links.find((link) => link.textContent === 'Targets') as HTMLElement);
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const h1 = await heading('Targets');
+    expect(router.state.location.pathname).toBe('/targets');
+    await waitFor(() => expect(document.activeElement).toBe(h1));
+    expect(within(nav).getByRole('link', { name: 'Targets' }).getAttribute('aria-current')).toBe('page');
   });
 
   it.each([

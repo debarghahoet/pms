@@ -21,6 +21,7 @@ import * as record from './record.ts';
 import * as reports from './reports.ts';
 import * as scoring from './scoring.ts';
 import * as workflow from './workflow.ts';
+import * as workspace from './workspace.ts';
 
 registerTables(
   platform,
@@ -42,6 +43,7 @@ registerTables(
   reports,
   goals,
   evidence,
+  workspace,
 );
 
 export { WITHOUT_ROWID } from './_table.ts';
@@ -64,3 +66,4 @@ export * from './record.ts';
 export * from './reports.ts';
 export * from './scoring.ts';
 export * from './workflow.ts';
+export * from './workspace.ts';

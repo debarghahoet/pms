@@ -1,5 +1,5 @@
 // API-004 step-up (08 §8.4, §A4.1a). A persona session goes to SCR-01's persona step-up form; a Google session to
-// Google with §8.4's claims request, in a build that serves Google's sign-in.
+// Google again, asking for a sign-in no older than 12 hours (`max_age`), in a build that serves Google's sign-in.
 import { employeeNumberOf, type IdentityProvider, type PersonaDirectory } from '@pms/access';
 import { PERSONA_STEP_UP_PATH, StepUpQuery } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';

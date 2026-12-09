@@ -17,7 +17,7 @@ import { rootRouteId, useNavigate, useRouteContext, useSearch } from '@tanstack/
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ApiError, newIdempotencyKey, type ApiClient } from '../../apiClient.ts';
 import { NotFoundPage } from '../../routing/outcomes.tsx';
-import { HOME, type RouterContext } from '../../routing/shell.tsx';
+import { type RouterContext, SITE_HOME } from '../../routing/shell.tsx';
 import { IDENTITY_PROVIDER, OUTCOME_PAGES, SIGNING_IN, SIGN_IN_PAGE, STEP_UP_TITLE } from './copy.ts';
 import styles from './personas.module.css';
 import { SignInButton, browser } from './signIn.tsx';
@@ -159,7 +159,7 @@ function PersonaForm({ mode, persona, returnTo, submitLabel }: PersonaFormProps)
         body: { key, accessCode: code, mode, returnTo },
         idempotencyKey: newIdempotencyKey(),
       });
-      browser.assign(returnTo ?? HOME); // busy until the browser leaves
+      browser.assign(returnTo ?? SITE_HOME); // busy until the browser leaves
     } catch (error) {
       setPending(false);
       const outcome = outcomeOf(error);

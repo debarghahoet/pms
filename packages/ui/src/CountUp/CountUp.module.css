@@ -1,0 +1,18 @@
+/* CountUp: the final figure sizes the box (an invisible copy in tabular numerals); the counting figure is drawn over it,
+   out of flow, so a count changes no box. It inherits the surrounding type. */
+@layer components {
+  .root {
+    position: relative;
+    display: inline-block;
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+  }
+  .size {
+    visibility: hidden;
+  }
+  .live {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+  }
+}

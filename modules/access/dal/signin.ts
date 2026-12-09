@@ -6,6 +6,7 @@ import { type AuditActor, type AuditDetails, auditInsert } from '@pms/audit';
 import { guardExists, prepare, readBatch, runBatch, type SqlParams, type Stmt } from '@pms/platform/db';
 import { AppError, isAppError } from '@pms/platform/errors';
 import { isUuid } from '@pms/platform/ids';
+import { log } from '@pms/platform/log';
 import type { Budget } from '@pms/platform/quota';
 import { addMs, type IsoInstant, istDate, nowUtc } from '@pms/platform/time';
 import { BASIS_SQL, eligibleSql, ineligibility, type Ineligible, PRIVILEGED_SQL, SYSTEM_ADMIN_SQL } from '../engine/eligibility.ts';
@@ -175,6 +176,8 @@ interface OpenOptions {
   readonly via: SessionVia;
   readonly authTimeAt: IsoInstant | null;
   readonly link?: LinkStep;
+  /** Writes that belong to this sign-in and commit with it, after the link's. */
+  readonly also?: readonly Stmt[];
   /** A Google token's `amr`, for AZ-27; the persona sign-in has none. */
   readonly amr?: readonly string[] | null;
   readonly details?: AuditDetails;
@@ -195,6 +198,7 @@ async function openSession(db: D1Database, personId: string, action: SignInActio
     guard: eligibleGuard(db, personId, ctx.now, opts.link),
     changes: [
       ...(opts.link === undefined ? [] : [opts.link.stmt]),
+      ...(opts.also ?? []),
       insertSession(
         db,
         {
@@ -320,21 +324,63 @@ function linkStep(db: D1Database, kind: 'bind' | 'touch', personId: string, sub:
   };
 }
 
+/** `person.display_name` is 1 to 120 characters. */
+const MAX_NAME = 120;
+
+/**
+ * A person added by address alone is shown by that address until they sign in: then the account's name replaces it.
+ * A name anyone has set is never touched, so this writes at most once per person.
+ */
+function nameStmt(db: D1Database, personId: string, name: string | null, now: IsoInstant): Stmt[] {
+  const clean = name?.trim().slice(0, MAX_NAME).trim() ?? '';
+  if (clean === '') return [];
+  return [
+    prepare(
+      db,
+      `UPDATE person SET display_name = :name, updated_at = :now, version = version + 1
+        WHERE id = :p AND display_name = work_email`,
+      { name: clean, now, p: personId },
+    ),
+  ];
+}
+
+/** Whether this isolate has already logged that the invitation step failed: once is enough to see it. */
+let invitationFailureLogged = false;
+
+/**
+ * The workspace's invitation, marked accepted by the sign-in it led to. Its own statement, after the session's batch
+ * has committed: the table belongs to a later migration, and a sign-in must never fail because it isn't there yet.
+ */
+async function acceptInvitation(db: D1Database, personId: string, now: IsoInstant, budget: Budget): Promise<void> {
+  try {
+    const accept = prepare(db, 'UPDATE ws_invitation SET accepted_at = :now WHERE person_id = :p AND accepted_at IS NULL', { now, p: personId });
+    await runBatch(db, { changes: [accept], audit: [], outbox: [] }, { budget });
+  } catch (e) {
+    if (invitationFailureLogged) return;
+    invitationFailureLogged = true;
+    log.failure('auth.invitation_accept_skipped', e);
+  }
+}
+
 /**
  * API-002 `login` (§8.2): the person this token is (AZ-10, AZ-12), then §8.2's batch with their link bound on a first
- * sign-in or touched on a later one. A privileged person whose `amr` lacks `mfa` is refused (AZ-27).
+ * sign-in or touched on a later one. A privileged person whose `amr` lacks `mfa` is refused (AZ-27); a token with no
+ * `amr`, which is what Google sends, is not.
  */
 export async function googleSignIn(db: D1Database, claims: IdentityClaims, ctx: SignInContext, budget: Budget): Promise<SignInResult> {
   const email = claims.email.toLowerCase();
   const [bySub, byEmail] = await readBatch(db, [prepare(db, BY_SUB, { sub: claims.sub }), prepare(db, BY_EMAIL, { email })], budget);
   const d = decide(bySub?.results[0] as Row | undefined, byEmail?.results[0] as Row | undefined, email);
   if (d.kind === 'refuse') return refuse(db, 'auth.sign_in', d, ctx, budget);
-  return openSession(db, d.personId, 'auth.sign_in', ctx, budget, {
+  const result = await openSession(db, d.personId, 'auth.sign_in', ctx, budget, {
     via: 'google',
     authTimeAt: instantOf(claims.authTime),
     link: linkStep(db, d.kind, d.personId, claims.sub, email, ctx.now),
+    also: nameStmt(db, d.personId, claims.name, ctx.now),
     amr: claims.amr,
   });
+  if (result.ok) await acceptInvitation(db, d.personId, ctx.now, budget);
+  return result;
 }
 
 /**

@@ -1,0 +1,79 @@
+/* StatTile: label 14/20, figure 24/32 at weight 500, helper 13/20. Ladder 8 inside < 16 padding.
+   Every line reserves 1lh, so the loading bars and the loaded text share one box. */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    color: var(--color-text);
+  }
+  .root[data-surface="card"] {
+    padding: var(--space-4);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+  }
+  .label {
+    min-block-size: 1lh;
+    margin: 0;
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;                                  /* long labels wrap, never truncate (1.4.12) */
+  }
+  .figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-1-5);
+    min-block-size: 1lh;                                      /* one figure line, loading or loaded */
+    margin: 0;
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-2xl-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .value {
+    min-inline-size: 2ch;                                     /* a changing figure keeps its slot */
+    overflow-wrap: anywhere;
+  }
+  .unit {
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text-muted);
+  }
+  .helper {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-block-size: 1lh;                                      /* reserved even while empty */
+    margin: 0;
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+    font-variant-numeric: var(--font-numeric);
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+  .helper > svg {
+    margin-block: var(--space-0-5);                           /* a 16 px shape centred on the 20 px line */
+  }
+  .root[data-tone="positive"] .helper {
+    color: var(--color-success-text);
+  }
+  .root[data-tone="warning"] .helper {
+    color: var(--color-warning-text);
+  }
+  .root[data-tone="danger"] .helper {
+    color: var(--color-danger-text);
+  }
+}

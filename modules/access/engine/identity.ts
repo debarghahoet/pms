@@ -1,5 +1,6 @@
 // The identity provider behind sign-in (08 §8.2, §8.4), as a port: the sign-in flow is built and tested against a
-// fake, and Google's adapter (the token exchange through platform/net and jose's JWKS check) plugs in unchanged.
+// fake, and Google's adapter (./google.ts: the token exchange through platform/net and jose's key check) plugs in.
+import type { Budget } from '@pms/platform/quota';
 
 export type AuthMode = 'login' | 'step_up';
 
@@ -18,7 +19,7 @@ export interface AuthorizationRequest {
   readonly nonce: string;
   /** The S256 PKCE challenge for the verifier sealed in `__Host-pms_auth` (§8.1). */
   readonly codeChallenge: string;
-  /** `step_up` adds §8.4's claims request for `auth_time` and `amr`. */
+  /** `step_up` asks for a sign-in no older than a privileged person's 12 hours, which also asks for `auth_time`. */
   readonly mode: AuthMode;
 }
 
@@ -34,16 +35,20 @@ export interface IdentityClaims {
   readonly nonce: string | null;
   /** Seconds since the epoch. */
   readonly iat: number;
+  /** Null when the token has none: Google sends `auth_time` only when the request carried `max_age`. */
   readonly authTime: number | null;
+  /** Null when the token has none, which is the usual case with Google. An absent claim is never an empty list. */
   readonly amr: readonly string[] | null;
+  /** The account's display name (`profile` scope), or null. Used once, for a person who has no name yet. */
+  readonly name: string | null;
 }
 
 export interface IdentityProvider {
   /** Where the browser signs in: `prompt=select_account`, the `hd` hint, PKCE S256 (§8.2); §8.4's claims for step-up. */
   authorizationUrl(req: AuthorizationRequest, cfg: IdentityConfig): string;
   /**
-   * The verified claims for an authorization code, or null when the token fails verification. Throws
-   * UPSTREAM_UNAVAILABLE when the provider can't be reached.
+   * The verified claims for an authorization code, or null when the provider refuses the code or the token fails
+   * verification. Throws UPSTREAM_UNAVAILABLE when the provider can't be reached. Its calls out count against `budget`.
    */
-  exchange(code: string, verifier: string, cfg: IdentityConfig): Promise<IdentityClaims | null>;
+  exchange(code: string, verifier: string, cfg: IdentityConfig, budget: Budget): Promise<IdentityClaims | null>;
 }

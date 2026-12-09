@@ -4,9 +4,10 @@
 // the record module's check-in sub-app, which every build serves.
 import { Hono } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
-import { personaDirectory } from '@pms/access';
+import { googleIdentity, type IdentityProvider, personaDirectory } from '@pms/access';
 import { type ContentKeys, contentKeys, importKeks } from '@pms/platform/crypto/content';
 import { AppError } from '@pms/platform/errors';
+import { log } from '@pms/platform/log';
 import { checkinRoutes } from '@pms/record';
 import {
   type AppDeps,
@@ -25,13 +26,28 @@ import {
 } from './http';
 import { PERSONAS } from '../../../db/seed/personas.ts';
 import { registerRoutes, routeKey, routeTable } from './routes';
+import { googleConfigured, googleFaults, signInOptionsRoute } from './routes/google';
 
 export type { AppDeps, Bindings } from './http';
 
-/** What the deployed Worker is built with: the seed's personas (WI-LL-07) and, until Google's adapter is wired, no
- * identity provider, so no build serves API-001 or API-002. */
-export function defaultDeps(): AppDeps {
-  return { personas: personaDirectory(PERSONAS) };
+/** Google's adapter, one per isolate: it keeps Google's signing keys between requests and between builds. */
+let google: IdentityProvider | undefined;
+
+/**
+ * What the deployed Worker is built with: the seed's personas (WI-LL-07) and, where the deploy's configuration can
+ * finish a sign-in (`googleFaults` finds nothing), Google as the identity provider, in production and on staging
+ * alike. Anywhere else the build has no provider, so it doesn't serve API-001 or API-002, and it says once which
+ * bindings are wanting, by name.
+ */
+export function defaultDeps(env: Partial<Bindings> = {}): AppDeps {
+  const personas = personaDirectory(PERSONAS);
+  const faults = googleFaults(env);
+  if (faults.length > 0) {
+    log.warn('auth.google_not_served', { wanting: faults.join(',') });
+    return { personas };
+  }
+  google ??= googleIdentity();
+  return { personas, identity: google };
 }
 
 /**
@@ -54,7 +70,7 @@ export function contentKeyCache(): (env: Partial<Bindings>) => Promise<ContentKe
 }
 
 /** The app for one configuration: its routes are fixed when it is built. */
-export function createApp(env: Partial<Bindings>, deps: AppDeps = defaultDeps()): Hono<AppEnv> {
+export function createApp(env: Partial<Bindings>, deps: AppDeps = defaultDeps(env)): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use('*', requestContext);
   // API and auth responses: nothing to render, nothing to frame, never cached (NFR-16).
@@ -72,7 +88,11 @@ export function createApp(env: Partial<Bindings>, deps: AppDeps = defaultDeps())
     await next();
     c.header('Cache-Control', 'no-store');
   });
-  registerRoutes(app, routeTable(env, deps));
+  const table = routeTable(env, deps);
+  registerRoutes(app, table);
+  // API-167, in every build: whether this one serves Google's sign-in, which SCR-01 asks before it offers the button.
+  const googleServed = ['API-001', 'API-002'].every((id) => table.some((r) => r.id === id)) && googleConfigured(env);
+  registerRoutes(app, [signInOptionsRoute(googleServed)]);
   // The check-in routes (WI-LL-15: API-010, API-012, API-014 to API-020) in every build, as a sub-app because
   // RouteDef takes only GET and POST. Each gets the API's §7.1 steps; its errors reach this app's mapper.
   const keys = contentKeyCache();
@@ -102,7 +122,8 @@ const built = new Map<string, Hono<AppEnv>>();
 
 /** This isolate's app for `env`, built on first use. */
 export function appFor(env: Bindings): Hono<AppEnv> {
-  const key = routeKey(env);
+  // routeKey names the route table; whether Google's routes are in it depends on the configuration as well.
+  const key = `${routeKey(env)}:${googleFaults(env).length === 0 ? 'google' : 'no-google'}`;
   let app = built.get(key);
   if (app === undefined) {
     app = createApp(env);

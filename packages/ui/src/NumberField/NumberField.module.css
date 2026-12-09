@@ -1,0 +1,76 @@
+/* NumberField: DESIGN.md text-input, with the unit inside the same box. Line + 2 × padding + 2 × border: 20 + 14 + 2 = 36 (sm 32; 44 below 600 px). */
+@layer components {
+  .control {
+    box-sizing: border-box;
+    display: flex;
+    align-items: stretch;
+    inline-size: 100%;                                        /* the field's width, whatever the number */
+    min-inline-size: 0;
+    min-block-size: var(--size-control-md);
+    border: var(--size-border) solid var(--color-border-control);   /* 3.30:1 or better (1.4.11) */
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    cursor: text;
+  }
+  .input {
+    box-sizing: border-box;
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: var(--space-3);
+    border: 0;
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: inherit;
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);                           /* 16 below 600 px: no zoom on focus */
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    font-variant-numeric: var(--font-numeric);                /* tabular numerals for every number (DESIGN.md) */
+    appearance: none;
+    /* the ring is the box's (below); the input's own stays, transparent, so forced-colours mode still draws one */
+    outline: var(--size-focus-ring) solid transparent;
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+  .control[data-size="sm"] {
+    min-block-size: var(--size-control-sm);
+  }
+  .control[data-size="sm"] .input {
+    padding-block: var(--size-control-sm-padding-block);
+  }
+  .input::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+  }
+
+  /* the unit: after the number, in the muted ink (text, so 4.5:1), never wrapping away from it */
+  .unit {
+    display: flex;
+    flex: none;
+    align-items: center;
+    max-inline-size: 50%;
+    padding-inline-end: var(--space-3);
+    color: var(--color-text-muted);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* on any focus, pointer too, as text-input: the border turns accent and the ring appears */
+  .control[data-focus-within] {
+    border-color: var(--color-accent);
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  /* invalid wins over focus. --color-danger-border is 1.88:1 on canvas, too faint for the only boundary (1.4.11) */
+  .control[data-invalid] {
+    border-color: var(--color-danger-text);
+  }
+}

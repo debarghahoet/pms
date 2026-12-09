@@ -23,53 +23,76 @@ const REFUSED: Readonly<Record<string, 'pre_joining' | 'no_access'>> = { pre_joi
 
 const MANAGES = ['team.my_team', 'team.changes', 'team.delegations'] as const;
 const HR_ADMIN = ['admin.programmes', 'admin.cycles', 'admin.roster', 'admin.data_quality', 'admin.people', 'admin.programme_settings', 'admin.system', 'admin.company_settings'] as const;
+/** The workspace's three, which the registry lists last: Tasks for check-in work, then admin and manager actions. */
+const TASKS = 'tasks.checkins';
+const ADMIN = 'workspace.admin';
+const MANAGER = 'workspace.manager';
 /**
  * Each persona's G1a capabilities in the registry's order, from 09 §5's "Who" over the seed's lines, units, roles and
- * cycles: a manager's team pages; a head's or skip-level's oversight; the programme owner's cycles; HR's admin pages.
+ * cycles: a manager's team pages; a head's or skip-level's oversight; the programme owner's cycles; HR's admin pages;
+ * then Tasks for whoever holds, or is the subject of, a check-in in an open cycle, and the workspace's admin and
+ * manager actions.
  */
 const CAPABILITIES_OF: Readonly<Record<string, readonly Capability[]>> = {
-  tech_engineer: ['me.goals'],
-  tech_manager: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations'],
-  tech_head: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion', 'programme.cycles'],
-  product_member: ['me.goals'],
-  product_reviewer: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations'],
-  product_head: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion', 'programme.cycles'],
+  tech_engineer: ['me.goals', TASKS],
+  tech_manager: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', TASKS, MANAGER],
+  tech_head: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion', 'programme.cycles', TASKS, MANAGER],
+  product_member: ['me.goals'], // Product has a quarterly review and no check-ins, so no Tasks
+  product_reviewer: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', MANAGER],
+  product_head: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion', 'programme.cycles', MANAGER],
   pod_member: [],
-  pod_manager: [...MANAGES],
-  marketing_head: [...MANAGES, 'oversight.completion', 'programme.cycles'],
-  marketing_checkin_member: [],
-  marketing_checkin_manager: [...MANAGES],
-  hr_admin_a: ['oversight.completion', 'programme.cycles', ...HR_ADMIN],
-  hr_admin_b: ['oversight.completion', ...HR_ADMIN],
+  pod_manager: [...MANAGES, MANAGER],
+  marketing_head: [...MANAGES, 'oversight.completion', 'programme.cycles', TASKS, MANAGER], // holds their reports' monthly check-ins
+  marketing_checkin_member: [TASKS],
+  marketing_checkin_manager: [...MANAGES, TASKS, MANAGER],
+  hr_admin_a: ['oversight.completion', 'programme.cycles', ...HR_ADMIN, ADMIN],
+  hr_admin_b: ['oversight.completion', ...HR_ADMIN, ADMIN],
   hrbp: ['oversight.completion', 'admin.programmes', 'admin.cycles', 'admin.roster', 'admin.people'],
-  hr_sponsor: [...MANAGES, 'oversight.completion'],
-  system_admin: ['me.goals', 'admin.data_quality', 'admin.people', 'admin.system'],
-  leadership_viewer: ['team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion'],
-  receiving_manager: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations'],
-  on_notice: ['me.goals'],
+  hr_sponsor: [...MANAGES, 'oversight.completion', MANAGER],
+  system_admin: ['me.goals', 'admin.data_quality', 'admin.people', 'admin.system', TASKS],
+  leadership_viewer: ['team.my_team', 'team.changes', 'team.goals', 'team.delegations', 'oversight.completion', TASKS, MANAGER],
+  receiving_manager: ['me.goals', 'team.my_team', 'team.changes', 'team.goals', 'team.delegations', TASKS, MANAGER],
+  on_notice: ['me.goals', TASKS],
 };
-/** What RoleNav shows each of them (contracts' navItemsFor). */
-const NAV_OF: Readonly<Record<string, readonly NavItem[]>> = {
-  tech_engineer: ['tasks', 'me'],
-  tech_manager: ['tasks', 'me', 'team'],
-  tech_head: ['tasks', 'me', 'team', 'oversight', 'programme'],
-  product_member: ['tasks', 'me'],
-  product_reviewer: ['tasks', 'me', 'team'],
-  product_head: ['tasks', 'me', 'team', 'oversight', 'programme'],
-  pod_member: ['tasks', 'me'],
-  pod_manager: ['tasks', 'me', 'team'],
-  marketing_head: ['tasks', 'me', 'team', 'oversight', 'programme'],
-  marketing_checkin_member: ['tasks', 'me'],
-  marketing_checkin_manager: ['tasks', 'me', 'team'],
-  hr_admin_a: ['tasks', 'me', 'oversight', 'programme', 'admin'],
-  hr_admin_b: ['tasks', 'me', 'oversight', 'admin'],
-  hrbp: ['tasks', 'me', 'oversight', 'admin'],
-  hr_sponsor: ['tasks', 'me', 'team', 'oversight'],
-  system_admin: ['tasks', 'me', 'admin'],
-  leadership_viewer: ['tasks', 'me', 'team', 'oversight'],
-  receiving_manager: ['tasks', 'me', 'team'],
-  on_notice: ['tasks', 'me'],
-};
+/**
+ * What RoleNav shows each of them (contracts' navItemsFor): the workspace for everyone; Insights, between Reviews and
+ * People, for whoever has a direct report in the seed's lines or holds hr_admin; and Tasks, last, for these.
+ */
+const WORKSPACE: readonly NavItem[] = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'people'];
+const HAS_INSIGHTS: ReadonlySet<string> = new Set([
+  // someone reports to them
+  'tech_manager',
+  'tech_head',
+  'product_reviewer',
+  'product_head',
+  'pod_manager',
+  'marketing_head',
+  'marketing_checkin_manager',
+  'hr_sponsor',
+  'leadership_viewer',
+  'receiving_manager',
+  // HR admins
+  'hr_admin_a',
+  'hr_admin_b',
+]);
+const HAS_TASKS: ReadonlySet<string> = new Set([
+  'tech_engineer',
+  'tech_manager',
+  'tech_head',
+  'marketing_head',
+  'marketing_checkin_member',
+  'marketing_checkin_manager',
+  'system_admin',
+  'leadership_viewer',
+  'receiving_manager',
+  'on_notice',
+]);
+const navOf = (key: string): readonly NavItem[] => [
+  ...WORKSPACE.slice(0, 6),
+  ...(HAS_INSIGHTS.has(key) ? (['insights'] as const) : []),
+  'people',
+  ...(HAS_TASKS.has(key) ? (['tasks'] as const) : []),
+];
 
 function signIn(key: string) {
   const init = {
@@ -104,8 +127,8 @@ describe("the seed's personas", () => {
     expect(session.roles.map((r) => r.role).sort()).toEqual([...persona.roles].sort());
     const privileged = persona.roles.some((r) => r === 'hr_admin' || r === 'system_admin');
     expect(session.idleLimitSeconds).toBe(privileged ? 900 : 1800);
-    // WI-LL-09: the policy's capabilities, so RoleNav shows each persona its own items (09 §3.1)
+    // WI-LL-09: the policy's capabilities, so RoleNav shows each persona its own items
     expect(session.capabilities).toEqual(CAPABILITIES_OF[key]);
-    expect(navItemsFor(session.capabilities)).toEqual(NAV_OF[key]);
+    expect(navItemsFor(session.capabilities)).toEqual(navOf(key));
   });
 });

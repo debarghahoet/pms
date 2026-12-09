@@ -11,9 +11,9 @@ test('smoke: the app, its health check, the API fallback and deep links', { tag:
     expect(res?.status()).toBe(200);
     const csp = res?.headers()['content-security-policy'] ?? '';
     for (const directive of strictCsp) expect(csp).toContain(directive);
-    // `/` is the home, My tasks (09 §3.2): it replaces itself with /tasks before the session check, so signing in
+    // `/` is Home, the workspace's dashboard: it replaces itself with /home before the session check, so signing in
     // returns there.
-    await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('return') === '/tasks');
+    await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('return') === '/home');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   });
 

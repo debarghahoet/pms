@@ -1,0 +1,224 @@
+// The workspace's page layout primitives (docs/dev/workspace-ui.md): a page with its header, sections, a card grid,
+// and the three states every read has besides its data: loading, failed and empty. Every workspace page is built from
+// these, so the pages line up and a page's skeleton stands in the boxes its data lands in.
+import { Card, EmptyState, InlineMessage, PageHeader, type PageHeaderProps, SKELETON_ROWS, SkeletonBar, cx } from '@pms/ui';
+import { useRouter } from '@tanstack/react-router';
+import { type ReactElement, type ReactNode, useId } from 'react';
+import { TryAgain } from '../routing/outcomes.tsx';
+import { PAGE_STATES } from './copy.ts';
+import styles from './layout.module.css';
+
+export type PageWidth = 'wide' | 'measure';
+
+export interface PageProps extends PageHeaderProps {
+  /** `wide` for dashboards and lists (the shell's content box, fluid below it); `measure` for forms and reading. */
+  width?: PageWidth;
+  /**
+   * The page is its own skeleton: its body is marked busy and shown as loading. Give it the loaded page's boxes with
+   * `SkeletonBar`s where the data's words will be.
+   */
+  busy?: boolean;
+  /** The page's sections, 32 apart. */
+  children?: ReactNode;
+}
+
+/** A page: its header (the one `<h1>`, which also names the tab), then its sections. */
+export function Page({ width = 'wide', busy = false, children, ...header }: PageProps): ReactElement {
+  return (
+    <div className={styles.page} data-width={width} data-component="page">
+      <PageHeader {...header} />
+      <div className={styles.body} {...(busy ? { 'aria-busy': true, 'data-skeleton': 'shown' } : {})}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export interface SectionProps {
+  /** The section's `<h2>`. */
+  title: string;
+  /** One muted line under the title. */
+  note?: ReactNode;
+  /** One action for the section, a Button or a Link, at the row's end. */
+  action?: ReactNode;
+  /** A guided tour's landmark on the section, such as `goals.list` (docs/dev/workspace-ui.md, "Tour landmarks"). */
+  tour?: string;
+  children?: ReactNode;
+}
+
+/** A section of a page: a heading row, a control high whether or not it has an action, then the content. */
+export function Section({ title, note, action, tour, children }: SectionProps): ReactElement {
+  const titleId = useId();
+  return (
+    <section className={styles.section} aria-labelledby={titleId} data-tour={tour}>
+      <div className={styles.sectionHead}>
+        <div className={styles.sectionWords}>
+          <h2 id={titleId} className={styles.sectionTitle}>
+            {title}
+          </h2>
+          {note ? <p className={styles.sectionNote}>{note}</p> : null}
+        </div>
+        {action ? <div className={styles.sectionAction}>{action}</div> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export interface CardGridProps {
+  /** Columns from 1024 px: 2, 3 or 4. Below it two, and below 600 px one. */
+  columns?: 2 | 3 | 4;
+  /** Small tiles: two across below 600 px too. */
+  dense?: boolean;
+  /** `list` when the cards are a list of like things: give each child as an `<li>`. */
+  as?: 'div' | 'list';
+  /** A guided tour's landmark on the grid, such as `goals.list` (docs/dev/workspace-ui.md, "Tour landmarks"). */
+  tour?: string;
+  className?: string;
+  children?: ReactNode;
+}
+
+/** A grid of cards or tiles, every column the same width, 16 apart. */
+export function CardGrid({ columns = 3, dense = false, as = 'div', tour, className, children }: CardGridProps): ReactElement {
+  const props = { className: cx(styles.grid, className), 'data-columns': columns, 'data-dense': dense ? 'true' : undefined, 'data-tour': tour };
+  // role="list": Safari drops a list's semantics when its markers are removed
+  return as === 'list' ? (
+    <ul role="list" {...props}>
+      {children}
+    </ul>
+  ) : (
+    <div {...props}>{children}</div>
+  );
+}
+
+export interface PageErrorProps {
+  /** What couldn't be read, in the page's words: "Your goals couldn't be loaded." */
+  children?: ReactNode;
+  /** `warning` when an earlier read is still on the page and may be out of date. */
+  variant?: 'error' | 'warning';
+  /** What the button runs. By default the route's loaders run again. */
+  retry?: () => Promise<unknown>;
+}
+
+/**
+ * A read that failed, in the page's place or above what an earlier read left. Why it failed is the shell's to say
+ * (the notice bar, the sign-in flow); this says only that the page has no data, and its button reads again.
+ */
+export function PageError({ children, variant = 'error', retry }: PageErrorProps): ReactElement {
+  const router = useRouter();
+  const run = retry ?? (() => router.invalidate());
+  return (
+    <InlineMessage
+      variant={variant}
+      actions={<TryAgain run={run} label={PAGE_STATES.reload} pendingLabel={PAGE_STATES.reloading} />}
+    >
+      {children ?? (variant === 'error' ? PAGE_STATES.failed : PAGE_STATES.outOfDate)}
+    </InlineMessage>
+  );
+}
+
+export interface PageEmptyProps {
+  /** What there is none of: "No objectives yet". */
+  title: string;
+  /** One or two sentences: why it is empty and what the action does. */
+  children?: ReactNode;
+  /** The one primary action, a Button or a Link; none when the person can do nothing about it. */
+  action?: ReactNode;
+  /**
+   * The block size of this many list rows, so the panel is as tall as the list's skeleton was: pass the skeleton's
+   * row count where the empty state takes a list's place.
+   */
+  reserveRows?: number;
+  /** The title's heading level: 2 in a page's body (the default), 3 inside a `Section`. */
+  level?: 2 | 3;
+}
+
+/**
+ * A page or a section with nothing in it yet: the kit's EmptyState as a panel of its own, with the one thing to do
+ * next.
+ */
+export function PageEmpty({ title, children, action, reserveRows, level = 2 }: PageEmptyProps): ReactElement {
+  return (
+    <EmptyState title={title} action={action} headingLevel={level} bordered {...(reserveRows === undefined ? {} : { reserveRows })}>
+      {children}
+    </EmptyState>
+  );
+}
+
+const BAR_WIDTHS = [
+  ['45%', '70%', '55%'],
+  ['38%', '62%', '48%'],
+  ['50%', '66%', '40%'],
+  ['42%', '58%', '52%'],
+  ['35%', '72%', '44%'],
+  ['48%', '60%', '50%'],
+] as const;
+
+/** Stand-ins for a grid of cards: `count` kit Cards of a title and two lines, in the grid the cards will use. */
+export function SkeletonCards({ count = 3, columns = 3, dense = false }: { count?: number } & Pick<CardGridProps, 'columns' | 'dense'>): ReactElement {
+  return (
+    <CardGrid columns={columns} dense={dense}>
+      {Array.from({ length: count }, (_, index) => {
+        const [title, first, second] = BAR_WIDTHS[index % BAR_WIDTHS.length] ?? BAR_WIDTHS[0];
+        return (
+          <Card key={index}>
+            <div className={styles.skeletonLines} aria-hidden="true">
+              <p className={styles.skeletonTitle}>
+                <SkeletonBar width={title} />
+              </p>
+              <p className={styles.skeletonLine}>
+                <SkeletonBar width={first} />
+              </p>
+              <p className={styles.skeletonLine}>
+                <SkeletonBar width={second} />
+              </p>
+            </div>
+          </Card>
+        );
+      })}
+    </CardGrid>
+  );
+}
+
+/** Stand-ins for a list: five rows of a title and a line (the kit's skeleton row count). */
+export function SkeletonRows({ count = SKELETON_ROWS }: { count?: number }): ReactElement {
+  return (
+    <ul className={styles.skeletonRows} role="list" aria-hidden="true">
+      {Array.from({ length: count }, (_, index) => {
+        const [title, line] = BAR_WIDTHS[index % BAR_WIDTHS.length] ?? BAR_WIDTHS[0];
+        return (
+          <li key={index} className={styles.skeletonRow}>
+            <p className={styles.skeletonTitle}>
+              <SkeletonBar width={title} />
+            </p>
+            <p className={styles.skeletonLine}>
+              <SkeletonBar width={line} />
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export interface PageSkeletonProps {
+  /** The route's title, shown at once: the same words the loaded page's `<h1>` starts with. */
+  title: string;
+  width?: PageWidth;
+  /** What the loaded page mostly is: a grid of cards, or a list. */
+  layout?: 'cards' | 'list';
+  /** With `cards`: the grid's columns, as the loaded page's. */
+  columns?: CardGridProps['columns'];
+}
+
+/**
+ * The standard `pendingComponent` for a route: the page's header, then a busy region of stand-ins. The router shows
+ * it once a load has taken 300 ms. A page whose boxes differ from these writes its own with `<Page busy>`.
+ */
+export function PageSkeleton({ title, width = 'wide', layout = 'cards', columns = 3 }: PageSkeletonProps): ReactElement {
+  return (
+    <Page title={title} width={width} busy>
+      {layout === 'cards' ? <SkeletonCards count={columns} columns={columns} /> : <SkeletonRows />}
+    </Page>
+  );
+}

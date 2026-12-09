@@ -142,8 +142,10 @@ export function fakeIdentity(): FakeIdentity {
         hd: cfg.hostedDomains[0] ?? null,
         nonce: issued.request.nonce,
         iat: Math.floor(Date.now() / 1000),
+        // As Google's tokens are: no `auth_time` without `max_age`, no `amr`, and a name only when a test gives one.
         authTime: null,
         amr: null,
+        name: null,
         ...issued.who,
       };
     },

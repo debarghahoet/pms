@@ -1,17 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { CAPABILITIES, type Capability, NAV_ITEMS, NAV_ITEMS_FOR_EVERYONE, navItemsFor } from './capabilities.ts';
+import { CAPABILITIES, type Capability, type CapabilitySpec, NAV_ITEMS, NAV_ITEMS_FOR_EVERYONE, navItemsFor } from './capabilities.ts';
 
-const entries = Object.entries(CAPABILITIES) as [Capability, (typeof CAPABILITIES)[Capability]][];
+const entries = Object.entries(CAPABILITIES) as [Capability, CapabilitySpec][];
+const EVERYONE = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'people'];
 
-describe('Capability registry (09 §3.1)', () => {
-  it('names each capability after its nav item', () => {
-    for (const [key, spec] of entries) expect(key.split('.')[0], key).toBe(spec.nav);
+describe('Capability registry', () => {
+  it("names a capability that shows a nav item after that item, but for the workspace's two, which show Insights", () => {
+    for (const [key, spec] of entries) {
+      if (spec.nav === null) continue;
+      expect(spec.nav, key).toBe(key.startsWith('workspace.') ? 'insights' : key.split('.')[0]);
+    }
   });
 
   it('gives every nav item not shown to everyone at least one capability', () => {
     for (const item of NAV_ITEMS.filter((i) => !NAV_ITEMS_FOR_EVERYONE.includes(i))) {
       expect(entries.some(([, s]) => s.nav === item), item).toBe(true);
     }
+  });
+
+  it("keeps the earlier sections' capabilities, with no nav item, and ends with the workspace's three", () => {
+    const hidden = ['me', 'team', 'ratings', 'oversight', 'programme', 'admin'];
+    for (const [key, spec] of entries) expect(spec.nav === null, key).toBe(hidden.includes(key.split('.')[0] ?? ''));
+    expect(entries.filter(([, spec]) => spec.nav !== null).map(([key, spec]) => [key, spec.nav])).toEqual([
+      ['tasks.checkins', 'tasks'],
+      ['workspace.admin', 'insights'],
+      ['workspace.manager', 'insights'],
+    ]);
+    expect(Object.keys(CAPABILITIES).slice(-3)).toEqual(['tasks.checkins', 'workspace.admin', 'workspace.manager']);
   });
 
   it("cites 09's screens and a cause for each", () => {
@@ -24,25 +39,28 @@ describe('Capability registry (09 §3.1)', () => {
 });
 
 describe('navItemsFor', () => {
-  it('shows Tasks and Me to everyone', () => {
-    expect(navItemsFor([])).toEqual(['tasks', 'me']);
-    expect(navItemsFor(['me.scorecard'])).toEqual(['tasks', 'me']);
+  it('shows the workspace to everyone, in order, and nothing else without a capability', () => {
+    expect(NAV_ITEMS).toEqual([...EVERYONE.slice(0, 6), 'insights', 'people', 'tasks']);
+    expect(NAV_ITEMS_FOR_EVERYONE).toEqual(EVERYONE);
+    expect(navItemsFor([])).toEqual(EVERYONE);
   });
 
-  it("shows 08 §A4.9's new bases: a receiving manager without reports, a programme owner's cycles", () => {
-    expect(navItemsFor(['team.changes'])).toEqual(['tasks', 'me', 'team']); // D50
-    expect(navItemsFor(['programme.cycles'])).toEqual(['tasks', 'me', 'programme']); // D25
-    expect(navItemsFor(['me.goals'])).toEqual(['tasks', 'me']); // D26
+  it('shows Insights, between Reviews and People, only to a manager or an admin', () => {
+    const withInsights = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'insights', 'people'];
+    expect(navItemsFor(['workspace.manager'])).toEqual(withInsights);
+    expect(navItemsFor(['workspace.admin'])).toEqual(withInsights);
+    expect(navItemsFor(['workspace.admin', 'workspace.manager'])).toEqual(withInsights);
+    expect(navItemsFor(['tasks.checkins'])).not.toContain('insights');
   });
 
-  it('keeps the fixed order, whatever order the capabilities come in', () => {
-    expect(navItemsFor(['admin.system', 'team.my_team', 'oversight.completion', 'team.delegations'])).toEqual([
-      'tasks',
-      'me',
-      'team',
-      'oversight',
-      'admin',
-    ]);
+  it('shows Tasks, last, only to someone with check-in work', () => {
+    expect(navItemsFor(['tasks.checkins'])).toEqual([...EVERYONE, 'tasks']);
+    expect(navItemsFor(['workspace.manager', 'tasks.checkins', 'workspace.admin'])).toEqual([...NAV_ITEMS]);
+  });
+
+  it('shows no item for the sections that have no screen, whatever the person holds', () => {
+    const old = entries.filter(([, s]) => s.nav === null).map(([k]) => k);
+    expect(navItemsFor(old)).toEqual(EVERYONE);
     expect(navItemsFor(entries.map(([k]) => k).reverse())).toEqual([...NAV_ITEMS]);
   });
 });

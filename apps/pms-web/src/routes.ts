@@ -9,6 +9,7 @@ import { googleRoutes } from './routes/google';
 import { personaRoutes } from './routes/persona';
 import { logout, session } from './routes/session';
 import { tasks } from './routes/tasks';
+import { workspaceRoutes } from './routes/workspace';
 
 export type { RouteDef } from './http';
 
@@ -34,7 +35,8 @@ function healthz(): RouteDef {
 /** The routes this build serves, in registration order. */
 export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
   const personaOn = personaEnabled(env);
-  // API-001 and API-002 come with an identity provider; the deployed build has none until Google's adapter lands.
+  // API-001 and API-002 come with an identity provider: Google's, in a deploy whose configuration can finish a
+  // sign-in (app.ts's defaultDeps). A build without one doesn't serve them.
   const google = deps.identity === undefined ? [] : googleRoutes(deps.identity);
   const googleServed = ['API-001', 'API-002'].every((id) => google.some((r) => r.id === id));
   return [
@@ -44,6 +46,8 @@ export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
     stepUpRoute(deps.personas, personaOn, deps.identity),
     session,
     tasks,
+    // The workspace (API-200 to API-359), in every build: its modules' endpoint tables through one adapter.
+    ...workspaceRoutes(),
     ...(personaOn ? personaRoutes(deps.personas, googleServed) : []),
   ];
 }

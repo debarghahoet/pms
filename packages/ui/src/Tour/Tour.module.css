@@ -1,0 +1,120 @@
+/* Tour: a spotlight and a card, both fixed to the screen so they take no part in the page's layout. The page stays
+   usable under them: the root and the spotlight let every press through, and only the card takes presses. The target's
+   box arrives as --tour-top, --tour-left, --tour-right and --tour-bottom (its distances to the screen's edges, set by
+   the component), the card's place as --tour-card-top and --tour-card-left. Below 600 px the card is a sheet at the
+   bottom edge and ignores its place. */
+@layer components {
+  .root {
+    --tour-top: 0;                                            /* each of these six is set inline by the component */
+    --tour-left: 0;
+    --tour-right: 0;
+    --tour-bottom: 0;
+    --tour-card-top: 0;
+    --tour-card-left: 0;
+
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-popover);
+    pointer-events: none;
+  }
+
+  /* the cut-out: the target's box with --space-1 around it, its corners the control's 6 plus that 4 (the popover's 10),
+     and a shadow as wide as any screen that darkens the rest of the page */
+  .spot {
+    position: fixed;
+    top: calc(var(--tour-top) - var(--space-1));
+    left: calc(var(--tour-left) - var(--space-1));
+    right: calc(var(--tour-right) - var(--space-1));
+    bottom: calc(var(--tour-bottom) - var(--space-1));
+    border-radius: var(--radius-popover);
+    corner-shape: var(--corner-shape);
+    box-shadow: 0 0 0 100vmax var(--color-scrim);
+    outline: var(--size-focus-ring) solid var(--color-accent);
+    pointer-events: none;
+  }
+
+  /* concentric with the card: padding --space-4 is wider than the card's 12 corner, so the buttons keep their own radius */
+  .card {
+    box-sizing: border-box;
+    position: fixed;
+    top: var(--tour-card-top, 0);
+    left: var(--tour-card-left, 0);
+    display: grid;
+    gap: var(--space-2);
+    inline-size: min(calc(100% - 2 * var(--space-4)), calc(var(--space-12) * 7));   /* 336 */
+    padding: var(--space-4);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    box-shadow: var(--shadow-3);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    pointer-events: auto;
+  }
+  .card:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  .progress {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-caption-lh);
+    letter-spacing: var(--text-caption-tracking);
+  }
+  .title {
+    margin: 0;
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+    overflow-wrap: anywhere;
+  }
+  .body {
+    margin: 0;
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* Skip on the left, Back and Next on the right; Next keeps the right edge whether or not Back is there */
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-block-start: var(--space-2);
+  }
+  .moves {
+    display: flex;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+
+  @media (width < 600px) {
+    .card {
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      inline-size: auto;
+      max-block-size: 90svh;
+      overflow-y: auto;
+      border-start-start-radius: var(--radius-dialog);
+      border-start-end-radius: var(--radius-dialog);
+      border-end-start-radius: var(--radius-0);
+      border-end-end-radius: var(--radius-0);
+      border-inline-width: 0;
+      border-block-end-width: 0;
+    }
+  }
+}

@@ -146,7 +146,7 @@ describe('API-164 login', () => {
     const w = await world({ member: {}, sysadmin: { role: 'system_admin' } });
     const t = nowUtc();
     await db
-      .prepare("INSERT INTO access_mode (id, mode, created_at, updated_at) VALUES (1, 'locked', ?1, ?1)")
+      .prepare("INSERT OR REPLACE INTO access_mode (id, mode, created_at, updated_at) VALUES (1, 'locked', ?1, ?1)")
       .bind(t)
       .run();
     try {

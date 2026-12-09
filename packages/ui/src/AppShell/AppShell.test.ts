@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { type ReactNode, createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Banner, Notice } from '../Banner/Banner.tsx';
@@ -80,9 +80,16 @@ describe('AppShell (CMP-64)', () => {
     expect(screen.getByRole('heading', { name: 'My tasks' }).closest('main')).toBe(mains[0]);
   });
 
-  it('links "PMS" to My tasks', () => {
+  it('links "PMS" to the home it is given', () => {
+    render(signedIn({ homeHref: '/home' }));
+    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
+  });
+
+  it("holds the navigation's narrow button in the bar, with its links out of the header until it opens", () => {
     render(signedIn());
-    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/tasks');
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('button', { name: 'Menu' }).getAttribute('aria-expanded')).toBe('false');
+    expect(within(header).getAllByRole('link').map((link) => link.textContent)).toEqual(['PMS', 'Tasks']);
   });
 
   it('has no navigation in the minimal variant, for sign-in and outcome pages', () => {

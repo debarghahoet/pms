@@ -1,0 +1,47 @@
+/* Avatar: a fixed square from the spacing scale (24, 32, 40), round, with one of four quiet tints.
+   The sizes are not control sizes, so they do not grow on touch screens. */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--space-8);
+    aspect-ratio: 1;
+    border: var(--size-border) solid var(--color-neutral-border);
+    border-radius: var(--radius-full);
+    background-color: var(--color-neutral-bg);
+    color: var(--color-neutral-text);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-xs-tracking);
+    white-space: nowrap;
+    vertical-align: middle;
+    user-select: none;
+  }
+  .root[data-size="sm"] {
+    inline-size: var(--space-6);
+  }
+  .root[data-size="lg"] {
+    inline-size: var(--space-10);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .root[data-tint="1"] {
+    border-color: var(--color-info-border);
+    background-color: var(--color-info-bg);
+    color: var(--color-info-text);
+  }
+  .root[data-tint="2"] {
+    border-color: var(--color-success-border);
+    background-color: var(--color-success-bg);
+    color: var(--color-success-text);
+  }
+  .root[data-tint="3"] {
+    border-color: var(--color-warning-border);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+  }
+}

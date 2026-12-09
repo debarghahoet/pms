@@ -1,0 +1,73 @@
+/* Donut: a square, 128 (md) or 96 (sm), from the spacing scale; the ring and the figure share one grid cell, so the figure sits
+   in the middle and takes no room of its own. The ring's stroke is 4 of 36 units. */
+@layer components {
+  .root {
+    --size: calc(var(--space-16) * 2);                        /* 128 (local) */
+    box-sizing: border-box;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--size);
+    aspect-ratio: 1;
+    max-inline-size: 100%;
+    color: var(--color-data-bar);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .root[data-size="sm"] {
+    --size: calc(var(--space-16) * 1.5);                      /* 96 (local) */
+  }
+  .root[data-tone="neutral"] {
+    color: var(--color-text-muted);
+  }
+  .root[data-tone="positive"] {
+    color: var(--color-success-text);
+  }
+  .root[data-tone="warning"] {
+    color: var(--color-warning-text);
+  }
+  .root[data-tone="danger"] {
+    color: var(--color-danger-text);
+  }
+  .ring {
+    grid-area: 1 / 1;
+    inline-size: 100%;
+    aspect-ratio: 1;
+  }
+  .track,
+  .arc {
+    fill: transparent;
+    stroke-width: 4;                                          /* the ring's own units, not px */
+  }
+  .track {
+    stroke: var(--color-data-track);
+  }
+  .arc {
+    stroke: currentColor;
+    stroke-linecap: round;
+  }
+  .middle {
+    grid-area: 1 / 1;
+    display: grid;
+    justify-items: center;
+    max-inline-size: 60%;                                     /* inside the ring's inner edge */
+    color: var(--color-text);
+    text-align: center;
+  }
+  .figure {
+    font-size: var(--text-xl);
+    line-height: var(--text-xl-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-xl-tracking);
+  }
+  .root[data-size="sm"] .figure {
+    font-size: var(--text-body);
+    line-height: var(--text-body-lh);
+  }
+  .caption {
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+    line-height: var(--text-caption-lh);
+    letter-spacing: var(--text-caption-tracking);
+    overflow-wrap: anywhere;
+  }
+}

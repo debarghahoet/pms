@@ -1,0 +1,117 @@
+/* Toast: a floating surface like the popover's (canvas, hairline, --shadow-2), with the card radius. Inset 12/16,
+   wider than nothing it hosts: its only control is the close button, which keeps its own radius. 360 wide at 600 px
+   and up, the width between the gutters below that. */
+@layer components {
+  /* the stack: fixed, so it takes no part in the page's layout; the gaps between toasts let presses through */
+  .region {
+    position: fixed;
+    inset-block-start: var(--space-3);
+    inset-inline: var(--layout-gutter);
+    z-index: var(--z-popover);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    pointer-events: none;
+  }
+  .region[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  @media (width >= 600px) {
+    .region {
+      inset-block-start: calc(var(--layout-header-height) + var(--space-3));   /* under the header */
+      inset-inline: auto var(--layout-gutter);
+      inline-size: calc(var(--space-12) * 7.5);                               /* 360 */
+    }
+  }
+
+  /* it arrives by motion.css's drop; it leaves by this transition, quicker, when the queue marks it */
+  .toast {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+    padding-inline: var(--space-4) var(--space-3);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    box-shadow: var(--shadow-2);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    pointer-events: auto;
+    transition-property: opacity, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  .toast[data-exiting] {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+    pointer-events: none;
+  }
+  .toast[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* the tone's shape, in the tone's text colour (4.5:1 on canvas) */
+  .shape {
+    color: var(--color-info-text);
+  }
+  .toast[data-tone="success"] .shape {
+    color: var(--color-success-text);
+  }
+  .toast[data-tone="error"] .shape {
+    color: var(--color-danger-text);
+  }
+
+  .words {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .title {
+    font-weight: var(--text-label-weight);
+    overflow-wrap: anywhere;                                  /* long words wrap, never truncate (1.4.12) */
+  }
+  .description {
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+  .description:empty {
+    display: none;
+  }
+
+  /* an icon button at the small control size (44 below 600 px), pulled up so its shape sits on the title's line */
+  .close {
+    box-sizing: border-box;
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: var(--size-control-sm);
+    min-block-size: var(--size-control-sm);
+    margin-block: calc(-1 * var(--space-1-5));
+    padding: 0;
+    border: var(--size-border) solid transparent;
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
+    color: var(--color-text-muted);
+  }
+  .close[data-hovered] {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+  .close[data-pressed] {
+    background-color: var(--color-bg-pressed);
+    color: var(--color-text);
+  }
+  .close[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}

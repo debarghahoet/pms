@@ -23,7 +23,7 @@ const NOW = '2026-12-05T06:00:00.000Z' as IsoInstant;
 const secs = (at: IsoInstant) => Math.floor(Date.parse(at) / 1000);
 
 function claims(more: Partial<IdentityClaims> = {}): IdentityClaims {
-  return { sub: 'sub-1', email: 'x', emailVerified: true, hd: 'example.test', nonce: 'n', iat: secs(NOW), authTime: null, amr: null, ...more };
+  return { sub: 'sub-1', email: 'x', emailVerified: true, hd: 'example.test', nonce: 'n', iat: secs(NOW), authTime: null, amr: null, name: null, ...more };
 }
 
 async function refusedKey(raw: string): Promise<string | null> {

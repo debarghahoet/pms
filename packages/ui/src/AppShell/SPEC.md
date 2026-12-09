@@ -6,8 +6,8 @@
 - Not covered by: nothing else frames a page. The router's root layout routes render it (08 §2.6).
 
 ## 2. Anatomy
-- Parts: root (`data-component="app-shell"`, `data-variant`) · skip link "Skip to main content" · `<header>` (sticky) holding a bar: "PMS" (to My tasks) · navigation slot (RoleNav) · search slot · end group (Help, person menu) · BannerStack (CMP-37), when there are banners · `<main id="main" tabindex="-1">` with a centred content box · NoticeBar (CMP-37), always, fixed at the bottom. No footer.
-- Built on: native `<a>`, `<header>`, `<main>`; React Aria `Link` for "PMS"; RoleNav; BannerStack and NoticeBar, which take the caller's `Banner` and `Notice` elements. Slots wait for GlobalSearch (CMP-66) and Menu (CMP-14: Help, person menu, the narrow navigation).
+- Parts: root (`data-component="app-shell"`, `data-variant`) · skip link "Skip to main content" · `<header>` (sticky) holding a bar: "PMS" (to the app's home, the caller's `homeHref`) · navigation slot (RoleNav) · search slot · end group (Help, person menu) · BannerStack (CMP-37), when there are banners · `<main id="main" tabindex="-1">` with a centred content box · NoticeBar (CMP-37), always, fixed at the bottom. No footer.
+- Built on: native `<a>`, `<header>`, `<main>`; React Aria `Link` for "PMS"; RoleNav; BannerStack and NoticeBar, which take the caller's `Banner` and `Notice` elements. Slots wait for GlobalSearch (CMP-66) and Menu (CMP-14: Help, person menu). The narrow navigation is RoleNav's own: below 1024 px its row gives way to one "Menu" button, so the bar holds "PMS", that button and the person menu on one row.
 - DOM order = reading order: skip link, header, banners, main, notice bar.
 
 ## 3. Tokens
@@ -52,7 +52,8 @@
 | skip link focused | Tab from the top | the link slides into view | none: fixed, out of flow | "Skip to main content, link" |
 | notice arrives or leaves | the caller's `Notice` (paused, read-only, network) | NoticeBar, rendered once, replaces its notice; `--dock-size` and `<main>`'s end padding follow | the document grows or shrinks at its end only | once, by NoticeBar's live regions: paused as an alert, the others as status |
 | notice text wraps | a narrower window | `--dock-size` follows NoticeBar's ResizeObserver | end padding only | — |
-| header items wrap | a role with every area at a narrow width | the header grows; `--header-size` follows | a floor of 56 | — |
+| header items wrap | a very long name beside the navigation | the header grows; `--header-size` follows | a floor of 56 | — |
+| navigation collapses | the window is narrower than 1024 px | RoleNav shows its "Menu" button in the row's place, by a media query alone | the same 56: decided before the first paint, never after it | — |
 | hover, focus on "PMS" | pointer, keyboard | underline; an outward ring | unchanged | link, "PMS" |
 
 ## 6. Accessibility
@@ -82,13 +83,13 @@
 - "PMS" and "Skip to main content" only. No brand name in the chrome (12 CMP-64).
 
 ## 11. Tests
-- `AppShell.test.ts`: the skip link is the first focusable element and focuses `<main>` without changing the URL; banner, navigation and exactly one main landmark holding the page; "PMS" links to My tasks; no navigation in `minimal`; DOM order skip link, header, banner stack, main, notice bar; no banner stack without banners, and the notice bar's empty live regions before any notice; one notice bar element while notices come and go; `--header-size` written on mount, followed through a resize, and removed on unmount; the measure without a ResizeObserver; type errors for navigation in `minimal` and for `signed-in` without it. From the module: the components layer; `<main>`'s end padding verbatim; the root's scroll padding; the sticky header with its 56 px equation; the skip link revealed by `transform` alone; the 1280 content box between gutters. NoticeBar's own measure and placement are Banner's tests.
+- `AppShell.test.ts`: the skip link is the first focusable element and focuses `<main>` without changing the URL; banner, navigation and exactly one main landmark holding the page; "PMS" links to the home it is given; RoleNav's "Menu" button sits in the header, closed, with none of its links in it; no navigation in `minimal`; DOM order skip link, header, banner stack, main, notice bar; no banner stack without banners, and the notice bar's empty live regions before any notice; one notice bar element while notices come and go; `--header-size` written on mount, followed through a resize, and removed on unmount; the measure without a ResizeObserver; type errors for navigation in `minimal` and for `signed-in` without it. From the module: the components layer; `<main>`'s end padding verbatim; the root's scroll padding; the sticky header with its 56 px equation; the skip link revealed by `transform` alone; the 1280 content box between gutters. NoticeBar's own measure and placement are Banner's tests.
 - In the app (`spa/router.test.ts`): one `main` on every route, signed in or not; the bootstrap before the first paint; the notice bar from the system store.
 - Journeys, probe, axe and screenshots: open, with the shell journeys (AG-12).
 
 ## 12. Inventory record
 - Status: built (`signed-in`, `minimal`, pending), gate G1a, owner role Build lead (AG-10, wave 2).
-- Slots waiting for AG-09: GlobalSearch (CMP-66), Help and the person menu (CMP-14 Menu), the narrow navigation below 600 px (D95, CMP-14). SessionDialog (CMP-56, D97) is the session flow's, in the app. The print variant waits for CMP-70.
+- Slots waiting for AG-09: GlobalSearch (CMP-66), Help and the person menu (CMP-14 Menu). The narrow navigation (D95) is built in RoleNav, at 1024 px, not 600: eight items don't fit beside "PMS" and the person menu below it. SessionDialog (CMP-56, D97) is the session flow's, in the app. The print variant waits for CMP-70.
 - `--dock-offset` (11 §11.7 rule 7) came with ActionBar: the root's end scroll padding adds it, and `<main>`'s end padding too, since the action bar is fixed at every width (AG-00's decision). `blockSize.ts` holds the same measuring hook for NoticeBar and ActionBar; the shell can import it in place of its own copy.
 - `--header-size` is new *(local)*: 11 §11.7 measures only the bar, but the sticky header hides a focused element just the same (2.4.11).
 - Not built: the header's `--shadow-1` "when scrolled" (12's proposal); the header has its hairline instead, which needs no scroll listener.

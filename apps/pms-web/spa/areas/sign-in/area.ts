@@ -19,7 +19,7 @@ const SignedOutPage = lazyPage(() => import('./pages.tsx'), 'SignedOutPage');
 const SessionEndedPage = lazyPage(() => import('./pages.tsx'), 'SessionEndedPage');
 
 /**
- * `?return=`: the page to come back to. One the contract refuses is dropped, so sign-in lands on My tasks (08 §8.2).
+ * `?return=`: the page to come back to. One the contract refuses is dropped, so sign-in lands on Home (08 §8.2).
  * A validator sets each of its keys, `undefined` when it refuses the value: the router merges the address's own
  * search under what the validator returns, so a key left out would reach the page unchecked.
  */

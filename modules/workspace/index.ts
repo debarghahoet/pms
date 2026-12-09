@@ -1,0 +1,32 @@
+// Public interface of the workspace module (docs/dev/workspace.md): goals, targets, one-on-ones, 360 feedback,
+// reviews, people, the home dashboard and insights. Other code imports only this file. pms-web's adapter
+// (apps/pms-web/src/routes/workspace.ts) serves every entry of WORKSPACE_ENDPOINTS.
+import { orgEndpoints } from './core/orgEndpoints.ts';
+import type { WsRoute } from './core/index.ts';
+import { feedbackEndpoints } from './feedback/endpoints.ts';
+import { homeEndpoints } from './home/endpoints.ts';
+import { insightsEndpoints } from './insights/endpoints.ts';
+import { meetingsEndpoints } from './meetings/endpoints.ts';
+import { okrEndpoints } from './okr/endpoints.ts';
+import { peopleEndpoints } from './people/endpoints.ts';
+import { prefsEndpoints } from './prefs/endpoints.ts';
+import { reviewsEndpoints } from './reviews/endpoints.ts';
+import { targetsEndpoints } from './targets/endpoints.ts';
+import { viewAsEndpoints } from './viewas/endpoints.ts';
+
+export type { WsActor, WsContext, WsRoute } from './core/index.ts';
+
+/** Every workspace endpoint, each module's table in turn. */
+export const WORKSPACE_ENDPOINTS: readonly WsRoute[] = [
+  ...orgEndpoints,
+  ...prefsEndpoints,
+  ...viewAsEndpoints,
+  ...okrEndpoints,
+  ...targetsEndpoints,
+  ...meetingsEndpoints,
+  ...feedbackEndpoints,
+  ...reviewsEndpoints,
+  ...peopleEndpoints,
+  ...homeEndpoints,
+  ...insightsEndpoints,
+];

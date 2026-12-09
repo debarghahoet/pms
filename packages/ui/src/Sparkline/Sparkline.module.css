@@ -1,0 +1,50 @@
+/* Sparkline: a 4:1 box, 128 wide at its natural size (the width is the only dimension; the height follows). Colour comes from
+   the tone's text colour through currentColor, so the line, the soft area and the dot always agree. */
+@layer components {
+  .root {
+    display: block;
+    flex: none;
+    inline-size: calc(var(--space-16) * 2);                   /* 128 */
+    max-inline-size: 100%;
+    aspect-ratio: 4 / 1;
+    overflow: visible;                                        /* the dot's edge is never clipped */
+    color: var(--color-data-bar);
+  }
+  .root[data-tone="neutral"] {
+    color: var(--color-text-muted);
+  }
+  .root[data-tone="positive"] {
+    color: var(--color-success-text);
+  }
+  .root[data-tone="warning"] {
+    color: var(--color-warning-text);
+  }
+  .root[data-tone="danger"] {
+    color: var(--color-danger-text);
+  }
+  .line {
+    fill: transparent;
+    stroke: currentColor;
+    stroke-width: var(--size-icon-stroke-md);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;                        /* the stroke keeps its width at any size */
+  }
+  .area {
+    fill: currentColor;
+    fill-opacity: 0.08;
+    stroke: transparent;
+  }
+  .dot {
+    fill: currentColor;
+    stroke: var(--color-bg-canvas);                           /* a canvas ring lifts the dot off the line */
+    stroke-width: var(--size-icon-stroke-sm);
+    vector-effect: non-scaling-stroke;
+  }
+  /* forced colours draw the line and the dot in the text colour already; the soft area would only muddy them */
+  @media (forced-colors: active) {
+    .area {
+      display: none;
+    }
+  }
+}

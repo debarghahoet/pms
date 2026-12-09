@@ -1,0 +1,177 @@
+/* ComboBox: the control draws as DESIGN.md's text-input with Select's chevron; options sit in the Popover at 10 − 4 = 6 (popover-menu-item). */
+@layer components {
+  /* the one bordered box: the input's line + 2 × padding + 2 × border: 20 + 14 + 2 = 36 (sm 32; 24 + 18 + 2 = 44 below 600 px) */
+  .control {
+    box-sizing: border-box;
+    display: flex;
+    align-items: stretch;
+    inline-size: 100%;                                        /* the field's width, whatever is typed or chosen */
+    min-inline-size: 0;
+    min-block-size: var(--size-control-md);
+    border: var(--size-border) solid var(--color-border-control);   /* 3.30:1 or better (1.4.11) */
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+  }
+  .input {
+    box-sizing: border-box;
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: var(--space-3) 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: inherit;
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);                           /* 16 below 600 px: no zoom on focus */
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    appearance: none;
+    /* the ring is the box's (below); the input's own stays, transparent, so forced-colours mode still draws one */
+    outline: var(--size-focus-ring) solid transparent;
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+  .control[data-size="sm"] {
+    min-block-size: var(--size-control-sm);
+  }
+  .control[data-size="sm"] .input {
+    padding-block: var(--size-control-sm-padding-block);
+  }
+  .input::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+  }
+
+  /* the chevron's cell: icon + 8 each side = 36 wide, the control's full height; never a tab stop (React Aria) */
+  .toggle {
+    box-sizing: border-box;
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: calc(var(--size-icon-md) + 2 * var(--space-2));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: var(--color-text);
+  }
+  .chevron,
+  .busy {
+    grid-area: 1 / 1;
+  }
+  .busy {
+    display: flex;                                            /* the icon is a 20 px flex item, not an inline box on the baseline */
+  }
+  .control[data-loading] .chevron,
+  .control:not([data-loading]) .busy {
+    visibility: hidden;                                       /* swapped in place: both keep their box (11 §11.12) */
+  }
+  .toggle[data-hovered] {
+    background-color: var(--color-bg-hover);
+  }
+  .toggle[data-pressed] {                                     /* React Aria keeps it pressed while the list is open */
+    background-color: var(--color-bg-pressed);
+  }
+
+  /* on any focus, pointer too, as text-input: the border turns accent and the ring appears */
+  .control[data-focus-within] {
+    border-color: var(--color-accent);
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  /* invalid wins over focus. --color-danger-border is 1.88:1 on canvas, too faint for the only boundary (1.4.11) */
+  .control[data-invalid] {
+    border-color: var(--color-danger-text);
+  }
+
+  .popover {
+    min-inline-size: var(--trigger-width);                    /* React Aria's measure of the control */
+    max-inline-size: calc(100vw - 2 * var(--space-4));       /* never wider than a narrow screen: long words wrap instead */
+  }
+  .list {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  /* an option: the control's height equation, with a transparent hairline as quiet buttons have */
+  .option {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    min-block-size: var(--size-control-md);
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: var(--space-3) var(--space-2);           /* one rung down beside the tick */
+    border: var(--size-border) solid transparent;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    cursor: default;
+  }
+  .words {
+    display: grid;
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .text,
+  .detail {
+    overflow-wrap: anywhere;                                  /* long labels wrap, never truncate */
+  }
+  .detail {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+  }
+  .tick {
+    flex: none;
+    color: var(--color-accent);                               /* a selected mark; 3:1 or better on accent-subtle-bg */
+  }
+  .option:not([data-selected]) .tick {
+    visibility: hidden;                                       /* reserved, so choosing changes no width */
+  }
+  .option[data-hovered],
+  .option[data-focused] {
+    background-color: var(--color-bg-hover);
+  }
+  .option[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  .option[data-selected] {
+    background-color: var(--color-accent-subtle-bg);
+  }
+  /* drawn 2 px inside, as Select's options: an outward ring would be clipped by the scrolling list */
+  .option[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  /* nothing to choose: one line where an option would be, so the list keeps an option's height */
+  .empty {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-control-md);
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: calc(var(--space-3) + var(--size-border));   /* lines up with the options' words */
+    color: var(--color-text-muted);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    overflow-wrap: anywhere;
+  }
+}

@@ -14,6 +14,7 @@ const NONE: CapabilityFacts = {
   hasGoalReviewees: false,
   inGoals: false,
   moveWaiting: false,
+  hasCheckinWork: false,
 };
 
 function principal(roles: readonly Role[] = [], status: Principal['status'] = 'active'): Principal {
@@ -23,20 +24,46 @@ const caps = (f: Partial<CapabilityFacts>, roles: readonly Role[] = [], status: 
   capabilitiesFor(principal(roles, status), { ...NONE, ...f });
 
 describe('capabilitiesFor', () => {
-  it('gives a person with no relationship and no role only Tasks and Me', () => {
+  const WORKSPACE = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'people'];
+
+  it('gives a person with no relationship and no role the workspace, and nothing more', () => {
     expect(caps({})).toEqual([]);
-    expect(navItemsFor(caps({}))).toEqual(['tasks', 'me']);
+    expect(navItemsFor(caps({}))).toEqual(WORKSPACE);
     expect(caps({ inGoals: true })).toEqual(['me.goals']);
+    expect(navItemsFor(caps({ inGoals: true }))).toEqual(WORKSPACE);
+  });
+
+  it('gives Tasks to someone with check-in work, and to a delegate unless on notice', () => {
+    expect(caps({ hasCheckinWork: true })).toEqual(['tasks.checkins']);
+    expect(navItemsFor(caps({ hasCheckinWork: true }))).toEqual([...WORKSPACE, 'tasks']);
+    expect(caps({ hasCheckinWork: true }, [], 'on_notice')).toEqual(['tasks.checkins']); // their own check-in still needs them
+    expect(caps({ isDelegate: true })).toContain('tasks.checkins');
+    expect(caps({ isDelegate: true }, [], 'on_notice')).not.toContain('tasks.checkins');
+  });
+
+  it("gives the workspace's manager actions to anyone with a direct report, and its admin actions to HR admins only", () => {
+    expect(caps({ hasReports: true })).toContain('workspace.manager');
+    expect(caps({ hasReviewees: true, isSkipLevel: true, isDepartmentHead: true })).not.toContain('workspace.manager');
+    expect(caps({}, ['hr_admin'])).toContain('workspace.admin');
+    for (const role of ['hrbp', 'system_admin', 'programme_owner', 'leadership_viewer', 'hr_sponsor', 'tech_lead'] as const) {
+      expect(caps({}, [role])).not.toContain('workspace.admin');
+    }
+  });
+
+  it('shows Insights, between Reviews and People, to a manager and to an HR admin, and to nobody else', () => {
+    const withInsights = [...WORKSPACE.slice(0, 6), 'insights', 'people'];
+    expect(navItemsFor(caps({ hasReports: true }))).toEqual(withInsights);
+    expect(navItemsFor(caps({}, ['hr_admin']))).toEqual(withInsights);
+    expect(navItemsFor(caps({ hasReviewees: true, isSkipLevel: true, isDepartmentHead: true, hasCheckinWork: true }, ['hrbp', 'system_admin']))).not.toContain('insights');
   });
 
   it("gives a manager their team's pages, and a receiving manager the changes page before any reports (D50)", () => {
-    expect(caps({ hasReports: true })).toEqual(['team.my_team', 'team.changes', 'team.delegations']);
+    expect(caps({ hasReports: true })).toEqual(['team.my_team', 'team.changes', 'team.delegations', 'workspace.manager']);
     expect(caps({ moveWaiting: true })).toEqual(['team.changes']);
-    expect(navItemsFor(caps({ moveWaiting: true }))).toEqual(['tasks', 'me', 'team']);
   });
 
   it("gives a delegate My team and their delegations, but not while they're on notice (H11)", () => {
-    expect(caps({ isDelegate: true })).toEqual(['team.my_team', 'team.delegations']);
+    expect(caps({ isDelegate: true })).toEqual(['team.my_team', 'team.delegations', 'tasks.checkins']);
     expect(caps({ isDelegate: true }, [], 'on_notice')).toEqual([]);
   });
 
@@ -63,6 +90,7 @@ describe('capabilitiesFor', () => {
         'admin.programme_settings',
         'admin.system',
         'admin.company_settings',
+        'workspace.admin',
       ],
     ],
     ['hrbp', ['oversight.completion', 'admin.programmes', 'admin.cycles', 'admin.roster', 'admin.people']],

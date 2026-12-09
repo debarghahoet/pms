@@ -4,28 +4,42 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createRoute, createRouter, redirect, type RouterHistory } from '@tanstack/react-router';
 import type { ApiClient, SystemStore } from './apiClient.ts';
 import { checkinsArea } from './areas/checkins/area.ts';
+import { feedbackArea } from './areas/feedback/area.ts';
+import { goalsArea } from './areas/goals/area.ts';
+import { homeArea } from './areas/home/area.ts';
+import { insightsArea } from './areas/insights/area.ts';
 import { meArea } from './areas/me/area.ts';
+import { oneOnOnesArea } from './areas/one-on-ones/area.ts';
+import { peopleArea } from './areas/people/area.ts';
+import { reviewsArea } from './areas/reviews/area.ts';
 import { signInArea } from './areas/sign-in/area.ts';
+import { targetsArea } from './areas/targets/area.ts';
 import { tasksArea } from './areas/tasks/area.ts';
 import { NotFoundPage, RouteErrorPage } from './routing/outcomes.tsx';
+import { PAGE_TRANSITION } from './routing/pageTransition.tsx';
 import { followRouteChanges } from './routing/routeChange.ts';
-import { notFoundRoute, publicLayout, rootRoute, signedInLayout } from './routing/shell.tsx';
-
-/** Every signed-in area, for RoleNav's prefetch (11 §11.4 rule 7). A lane adds its own here, and its routes below. */
-export const AREAS = [tasksArea, meArea] as const;
+import { SITE_HOME, notFoundRoute, publicLayout, rootRoute, signedInLayout } from './routing/shell.tsx';
 
 /**
- * Areas no navigation item leads to, reached from tasks, records and email links instead (09 §3.2): their chunks are
- * prefetched for everyone signed in. Their routes take ids, so they aren't in AREAS, whose pages router.test opens.
+ * Every signed-in area a navigation item leads to, in the navigation's order and under its item's id, for RoleNav's
+ * prefetch (11 §11.4 rule 7): the workspace's eight (docs/dev/workspace-ui.md), then Tasks. An area adds its routes
+ * in its own area.ts, never here.
  */
-export const LINKED_AREAS = [checkinsArea] as const;
+export const AREAS = [homeArea, goalsArea, targetsArea, oneOnOnesArea, feedbackArea, reviewsArea, insightsArea, peopleArea, tasksArea] as const;
 
-/** `/` is My tasks, the home for every role (09 §3.2). It replaces, so Back never lands on the redirect. */
+/**
+ * Areas no navigation item leads to, reached from tasks, records and links instead (09 §3.2): their chunks are
+ * prefetched for everyone signed in. Check-ins' routes take ids; Me (`/me`) lost its item to the workspace's and
+ * keeps its route.
+ */
+export const LINKED_AREAS = [checkinsArea, meArea] as const;
+
+/** `/` is Home, the workspace's dashboard, for every role. It replaces, so Back never lands on the redirect. */
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   beforeLoad: () => {
-    throw redirect({ to: '/tasks', replace: true });
+    throw redirect({ to: SITE_HOME, replace: true });
   },
 });
 
@@ -36,7 +50,20 @@ const homeRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   publicLayout.addChildren([...signInArea.routes]),
-  signedInLayout.addChildren([...tasksArea.routes, ...meArea.routes, ...checkinsArea.routes, notFoundRoute]),
+  signedInLayout.addChildren([
+    ...homeArea.routes,
+    ...goalsArea.routes,
+    ...targetsArea.routes,
+    ...oneOnOnesArea.routes,
+    ...feedbackArea.routes,
+    ...reviewsArea.routes,
+    ...insightsArea.routes,
+    ...peopleArea.routes,
+    ...tasksArea.routes,
+    ...meArea.routes,
+    ...checkinsArea.routes,
+    notFoundRoute,
+  ]),
 ]);
 
 /** 11 §11.4's timing and loading rules, set once for every route. */
@@ -45,6 +72,9 @@ export const ROUTER_OPTIONS = {
   defaultPendingMinMs: 200, // once shown, the skeleton stays long enough not to flash (library default 500)
   defaultPreload: false, // no loader on hover, focus or viewport: a read spends quota and may be audited
   scrollRestoration: false, // it keeps positions in sessionStorage (AZ-51); each swap still scrolls to the top
+  // A change of page cross-fades its content, and only that, in the browser's view transition; a change of query string
+  // alone doesn't, and a browser without view transitions swaps at once (routing/pageTransition.tsx).
+  defaultViewTransition: PAGE_TRANSITION,
   defaultErrorComponent: RouteErrorPage,
   defaultNotFoundComponent: NotFoundPage, // a loader's `notFound()`, in the route's place inside the shell (UX-16)
 } as const;

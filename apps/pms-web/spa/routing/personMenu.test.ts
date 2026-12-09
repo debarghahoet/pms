@@ -4,6 +4,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIGNED_OUT_PAGE } from '../areas/sign-in/copy.ts';
+import { TOUR } from '../shared/tour/copy.ts';
 import { heading, mountAnnouncer, openApp, unmountAnnouncer } from '../testing/app.ts';
 import { SESSION, apiError, noContent, signedIn, type Answer } from '../testing/fakeWorker.ts';
 import { PERSON_MENU } from './personMenu.tsx';
@@ -23,7 +24,7 @@ const signOut = () => act(() => fireEvent.click(screen.getByRole('menuitem', { n
 const sessionReads = (calls: string[]) => calls.filter((call) => call === 'GET /api/v1/session').length;
 
 describe('the person menu (09 §3.1)', () => {
-  it('names the person on its trigger, and lists the roles held with their end dates above Sign out', async () => {
+  it('names the person on its trigger, and lists the roles held with their end dates above the tour and Sign out', async () => {
     await openApp(
       '/tasks',
       signedIn({ roles: [{ role: 'hr_admin', validTo: null }, { role: 'programme_owner', validTo: '2027-03-31' }] }),
@@ -35,7 +36,15 @@ describe('the person menu (09 §3.1)', () => {
     // the section is labelled by its header, so the name and the roles are heard with the item
     expect(within(menu).getByRole('group').getAttribute('aria-labelledby')).toBeTruthy();
     expect(within(menu).getByRole('group', { name: `${NAME} HR admin Programme owner until Wed 31 Mar 2027` })).toBeTruthy();
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([PERSON_MENU.signOut]);
+    // the tours this person may take come first (shared/tour): everyone's, here, with no manager or admin capability
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone, PERSON_MENU.signOut]);
+  });
+
+  it('offers no tour while an admin views as someone', async () => {
+    const soon = new Date(Date.now() + 20 * 60_000).toISOString();
+    await openApp('/tasks', signedIn({ viewingAs: { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: soon } }));
+    openMenu();
+    expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([PERSON_MENU.signOut]);
   });
 
   it('shows the name alone when the person holds no role', async () => {

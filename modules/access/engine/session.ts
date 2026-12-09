@@ -24,6 +24,12 @@ const MODES: ReadonlySet<string> = new Set<string>(ACCESS_MODE.options);
 
 /** The principal of a signed-in request: 08 §6.1's, with what the session and the audit writer need. */
 export interface SessionPrincipal extends Principal {
+  /**
+   * Set while an admin views the app as this person (`ws_view_as`, API-347): then `personId`, `personRef`, `status` and
+   * `roles` above are the VIEWED person's, so every check made on the principal answers as them, and the session fields
+   * below (`via`, `privileged`, the times, the hash) are still the admin's own session's. Who is really signed in is here.
+   */
+  readonly viewAs?: ViewAs;
   /** The person's `person_ref`: the actor of every audit event this request writes (AZ-105). */
   readonly personRef: string;
   readonly via: SessionVia;
@@ -34,6 +40,15 @@ export interface SessionPrincipal extends Principal {
   /** When the server ends the session if nothing else arrives: the stored last activity plus the idle limit. */
   readonly idleEndsAt: IsoInstant;
   readonly stepUpAt: IsoInstant | null;
+}
+
+/** The admin behind a principal that is viewing as someone else. The reference is the audit actor of stop and sign-out. */
+export interface ViewAs {
+  readonly adminPersonId: string;
+  readonly adminPersonRef: string;
+  readonly adminDisplayName: string;
+  readonly startedAt: IsoInstant;
+  readonly expiresAt: IsoInstant;
 }
 
 export function idleLimitFor(privileged: boolean): IdleLimit {
@@ -163,5 +178,65 @@ export function principalOf(row: SessionRow, sessionIdHash: string, now: IsoInst
     absoluteExpiresAt: row.absoluteExpiresAt,
     idleEndsAt: addMs(touched ? now : row.lastActivityAt, row.idleLimitS * 1000),
     stepUpAt: row.stepUpAt,
+  };
+}
+
+/** The row `ws_view_as` holds for a session in force, with the viewed person's state and roles (dal/session.ts's VIEW_AS). */
+export interface ViewAsRow {
+  readonly personId: string;
+  readonly personRef: string;
+  readonly adminDisplayName: string;
+  readonly startedAt: IsoInstant;
+  readonly expiresAt: IsoInstant;
+  readonly person: PersonState;
+  readonly roles: readonly PrincipalRole[];
+}
+
+/** Checks the view-as load's row field by field, as `sessionRow` does. */
+export function viewAsRow(raw: unknown): ViewAsRow {
+  if (typeof raw !== 'object' || raw === null) throw bad();
+  const r = raw as Record<string, unknown>;
+  if (!isUuid(r.person_id) || !isUuid(r.person_ref) || typeof r.admin_name !== 'string' || typeof r.status !== 'string') throw bad();
+  return {
+    personId: r.person_id,
+    personRef: r.person_ref,
+    adminDisplayName: r.admin_name,
+    startedAt: instant(r.started_at),
+    expiresAt: instant(r.expires_at),
+    person: { status: r.status, suspended: flag(r.suspended), joinedOn: textOrNull(r.joined_on), exitedOn: textOrNull(r.exited_on) },
+    roles: parseRoles(r.roles),
+  };
+}
+
+/** Whether the admin's own grants allow viewing as someone: the hr_admin role. */
+export function mayViewAs(admin: SessionRow): boolean {
+  return admin.roles.some((g) => g.role === 'hr_admin');
+}
+
+/**
+ * The principal while an admin views as `target`: their person, reference, status and roles, none of the admin's powers
+ * and no step-up (a step-up is the admin's own). The session's fields stay the admin's session's. Null when the viewed
+ * person may not hold a session today (they left, were suspended): then nothing is swapped and the admin is themselves.
+ */
+export function viewingPrincipal(admin: SessionPrincipal, adminRow: SessionRow, target: ViewAsRow, now: IsoInstant): SessionPrincipal | null {
+  if (!mayViewAs(adminRow) || adminRow.personRef === null) return null;
+  if (Date.parse(target.expiresAt) <= Date.parse(now) || ineligibility(target.person, istDate(now)) !== null) return null;
+  const status = target.person.status;
+  if (status !== 'active' && status !== 'on_notice') return null;
+  const { stepUpUntil, ...session } = admin;
+  void stepUpUntil;
+  return {
+    ...session,
+    personId: target.personId,
+    personRef: target.personRef,
+    status,
+    roles: target.roles,
+    viewAs: {
+      adminPersonId: admin.personId,
+      adminPersonRef: admin.personRef,
+      adminDisplayName: target.adminDisplayName,
+      startedAt: target.startedAt,
+      expiresAt: target.expiresAt,
+    },
   };
 }

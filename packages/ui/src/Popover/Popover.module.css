@@ -26,6 +26,12 @@
   .root[data-entering][data-placement="top"] {
     transform: translateY(var(--space-1));
   }
+  .root[data-entering][data-placement="left"] {
+    transform: translateX(var(--space-1));
+  }
+  .root[data-entering][data-placement="right"] {
+    transform: translateX(calc(-1 * var(--space-1)));
+  }
   /* exits fade at --motion-fast with --motion-ease-exit; reduced motion sets every duration to 0 in tokens.css */
   .root[data-exiting] {
     opacity: 0;

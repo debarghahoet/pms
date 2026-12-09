@@ -1,0 +1,47 @@
+/* Tooltip: an inverted label (the text colour as its ground, the canvas as its ink: 17:1), radius 6 from the control radius, inset 6/8. Stacking (--z-popover) is set inline, over React Aria's own. */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    max-inline-size: calc(var(--space-16) * 4);               /* 256: long text wraps, it never truncates (1.4.12) */
+    padding: var(--space-1-5) var(--space-2);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-text);
+    color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-2);
+    font-family: var(--text-sm-family);
+    font-size: var(--text-sm);
+    font-weight: var(--text-sm-weight);
+    line-height: var(--text-sm-lh);
+    letter-spacing: var(--text-sm-tracking);
+    overflow-wrap: anywhere;
+    /* appears by opacity and a 4 px move from its trigger; leaves by opacity, quicker */
+    transition-property: opacity, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+  .root[data-entering] {
+    opacity: 0;
+  }
+  .root[data-entering][data-placement="top"] {
+    transform: translateY(var(--space-1));
+  }
+  .root[data-entering][data-placement="bottom"] {
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+  .root[data-entering][data-placement="left"] {
+    transform: translateX(var(--space-1));
+  }
+  .root[data-entering][data-placement="right"] {
+    transform: translateX(calc(-1 * var(--space-1)));
+  }
+  .root[data-exiting] {
+    opacity: 0;
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  @media (forced-colors: active) {
+    .root {
+      border: var(--size-border) solid currentColor;
+    }
+  }
+}

@@ -1,0 +1,81 @@
+/* Menu: items sit in the Popover at 10 − 4 = 6 (DESIGN.md popover-menu-item), as Select's options do. */
+@layer components {
+  /* inside the Button's label cell: the words, then the chevron */
+  .trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);                                    /* words to icon, as Select's trigger */
+  }
+
+  .popover {
+    min-inline-size: var(--trigger-width);                    /* React Aria's measure of the trigger */
+    max-inline-size: calc(100vw - 2 * var(--space-4));       /* never wider than a narrow screen: long words wrap instead */
+  }
+  .menu {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  /* an item: the control's height equation, with a transparent hairline as quiet buttons have */
+  .item {
+    box-sizing: border-box;
+    display: grid;
+    align-content: center;
+    min-block-size: var(--size-control-md);
+    padding-block: var(--size-control-md-padding-block);
+    padding-inline: var(--space-3);
+    border: var(--size-border) solid transparent;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    text-decoration-line: none;
+    cursor: default;
+  }
+  .text,
+  .reason {
+    overflow-wrap: anywhere;                                  /* long labels wrap, never truncate */
+  }
+  .item[data-hovered],
+  .item[data-focused] {
+    background-color: var(--color-bg-hover);
+  }
+  .item[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+
+  /* a destructive action: the danger ink (6.57:1 on canvas, 5.74:1 on danger-bg), as button-danger */
+  .item[data-tone="danger"] {
+    color: var(--color-danger-text);
+  }
+  .item[data-tone="danger"][data-hovered],
+  .item[data-tone="danger"][data-focused],
+  .item[data-tone="danger"][data-pressed] {
+    background-color: var(--color-danger-bg);
+  }
+
+  /* disabled with a reason: the label greys, the reason stays readable, and nothing answers a press, whatever its tone */
+  .item[aria-disabled="true"],
+  .item[aria-disabled="true"][data-tone="danger"] {
+    background-color: transparent;
+    color: var(--color-text-disabled);
+  }
+  .reason {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+  }
+
+  /* drawn 2 px inside, as Select's options: an outward ring would be clipped by the scrolling list */
+  .item[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+}

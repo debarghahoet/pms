@@ -1,0 +1,190 @@
+/* Drawer: a modal panel on the scrim. A bottom sheet below 600 px, a panel from the right at 600 px and wider
+   (md 480, lg 720, both from the spacing scale). Header and footer inset 16/24, body 24; the footer stays in view.
+   Its content sits at the padding, wider than any corner, so children keep their own radii (as the dialog's do). */
+@layer components {
+  /* the scrim: a fixed layer at --z-dialog; it clips the panel while it is off the edge, so no scrollbar appears */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-dialog);
+    overflow: hidden;
+    background-color: var(--color-scrim);
+    transition-property: opacity;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  .overlay[data-entering] {
+    opacity: 0;
+  }
+  .overlay[data-exiting] {
+    opacity: 0;
+    pointer-events: none;                                     /* a leaving scrim takes no press */
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+
+  /* the sheet: the full width at the bottom edge, as tall as its content up to 90% of the small viewport */
+  .modal {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    display: flex;
+    flex-direction: column;
+    max-block-size: 90svh;
+    transition-property: opacity, transform;                  /* slides and fades at --motion-slow; leaves at --motion-base */
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  .modal[data-entering] {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  .modal[data-exiting] {
+    opacity: 0;
+    transform: translateY(100%);
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+
+  .surface {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-block-size: 0;                                        /* the body scrolls, not the panel */
+    overflow: hidden;
+    border-start-start-radius: var(--radius-dialog);
+    border-start-end-radius: var(--radius-dialog);
+    outline: var(--size-border) solid transparent;           /* takes no space; forced-colours mode draws it where it drops the shadow */
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    box-shadow: var(--shadow-3);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  /* React Aria focuses the panel itself when nothing inside takes focus: the kit's ring, drawn inside the edge */
+  .surface:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  .header {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-block: var(--space-4);
+    padding-inline: var(--space-6) var(--space-4);
+    border-block-end: var(--size-border) solid var(--color-border);
+  }
+  .titles {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    padding-block: var(--space-1);                            /* the 28 px title line centred on the 36 px close button */
+  }
+  .title {
+    margin: 0;
+    font-family: var(--text-section-title-family);
+    font-size: var(--text-section-title);
+    font-weight: var(--text-section-title-weight);
+    line-height: var(--text-section-title-lh);
+    letter-spacing: var(--text-section-title-tracking);
+    overflow-wrap: anywhere;                                  /* long titles wrap, never truncate (1.4.12) */
+  }
+  .description {
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* an icon button: a square at the control size (44 below 600 px), named by aria-label */
+  .close {
+    box-sizing: border-box;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--size-control-md);
+    min-block-size: var(--size-control-md);
+    margin: 0;
+    padding: 0;
+    border: var(--size-border) solid transparent;
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    transition-property: transform;                           /* gives a little when pressed */
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+  .close[data-hovered] {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+  .close[data-pressed] {
+    background-color: var(--color-bg-pressed);
+    color: var(--color-text);
+    transform: scale(0.94);
+  }
+  .close[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* the tokens are 0 ms under reduced motion; the give on press is movement too, so it goes as well */
+  @media (prefers-reduced-motion: reduce) {
+    .close[data-pressed] {
+      transform: none;
+    }
+  }
+
+  .body {
+    display: grid;
+    flex: 1 1 auto;
+    align-content: start;
+    gap: var(--space-4);
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;                             /* the page behind never takes over the scroll */
+    padding: var(--space-6);
+  }
+  .footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;                                          /* at 390 px the buttons wrap; they never shrink their words */
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6);
+    border-block-start: var(--size-border) solid var(--color-border);
+    background-color: var(--color-bg-canvas);
+  }
+
+  /* 600 px and wider: the full height at the end edge, square corners, sliding in from that edge */
+  @media (width >= 600px) {
+    .modal {
+      inset-block: 0;
+      inset-inline: auto 0;
+      inline-size: min(100%, calc(var(--space-12) * 10));     /* md: 480 */
+      max-block-size: none;
+    }
+    .modal.lg {
+      inline-size: min(100%, calc(var(--space-12) * 15));     /* lg: 720 */
+    }
+    .modal[data-entering],
+    .modal[data-exiting] {
+      transform: translateX(100%);
+    }
+    [dir="rtl"] .modal[data-entering],
+    [dir="rtl"] .modal[data-exiting] {
+      transform: translateX(-100%);
+    }
+    .surface {
+      border-start-start-radius: var(--radius-0);
+      border-start-end-radius: var(--radius-0);
+    }
+  }
+}

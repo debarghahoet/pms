@@ -4,17 +4,17 @@ import { Link, OutcomePage } from '@pms/ui';
 import { useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { OUTCOME_ACTIONS, OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGN_IN_PAGE } from './copy.ts';
-import { SignInButton } from './signIn.tsx';
+import { ProviderSignIn, SignInButton } from './signIn.tsx';
 import { stagingSignIn } from './staging.ts';
 
-/** `/sign-in?return=`: one button, the provider's (SCR-01). */
+/** `/sign-in?return=`: one button, the provider's (SCR-01), held with its reason until the deployment serves it. */
 export function SignInPage(): ReactNode {
   const { return: returnTo } = useSearch({ from: '/public/sign-in' });
   const Staging = stagingSignIn();
   return (
     <OutcomePage
       title={SIGN_IN_PAGE.title}
-      actions={Staging ? <Staging /> : <SignInButton returnTo={returnTo}>{SIGN_IN_PAGE.action}</SignInButton>}
+      actions={Staging ? <Staging /> : <ProviderSignIn returnTo={returnTo} />}
     >
       {SIGN_IN_PAGE.body}
     </OutcomePage>

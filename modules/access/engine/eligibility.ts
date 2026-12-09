@@ -39,6 +39,10 @@ export function eligibleSql(alias: string): string {
  * their own. Every branch is an indexed lookup. A line alone isn't a basis, so people outside every programme (Sales
  * in v1) get "no access". A line is in force on [valid_from, valid_to), as in WI-LL-09's facts (08 §6.3), and a
  * dotted line gives nothing (AZ-77). A role grant's `valid_to` is its last day (AZ-02).
+ *
+ * The workspace adds one more: an open employment period. Its modules (goals, targets, one-on-ones, feedback,
+ * reviews) are keyed on the person alone and need no programme, so everyone the people admin has added, and who has
+ * not left, has something to open. A person row without a period (never provisioned) still has no basis.
  */
 export const BASIS_SQL = `(
   EXISTS (SELECT 1 FROM role_grant g WHERE g.person_id = :p AND g.state = 'active'
@@ -56,6 +60,7 @@ export const BASIS_SQL = `(
   OR EXISTS (SELECT 1 FROM break_glass_grant b WHERE b.requester_person_id = :p AND b.state = 'active')
   OR EXISTS (SELECT 1 FROM record r WHERE r.subject_person_id = :p)
   OR EXISTS (SELECT 1 FROM record r WHERE r.author_person_id = :p)
+  OR EXISTS (SELECT 1 FROM employment_period e WHERE e.person_id = :p AND e.exited_on IS NULL)
 )`;
 
 /**

@@ -13,6 +13,8 @@ export const SIGN_IN_PAGE = {
   title: 'Sign in',
   body: `Performance conversations, reviews and ratings. Sign in with your work ${IDENTITY_PROVIDER} account.`,
   action: `Sign in with ${IDENTITY_PROVIDER}`,
+  // *(proposal)* a deployment still waiting for its OAuth client: the button is held, and this says why
+  notSetUp: `${IDENTITY_PROVIDER} sign-in isn't set up here yet.`,
 } as const;
 
 /** What an outcome page offers: the sign-in again, under one of two names, or nothing to do now. */

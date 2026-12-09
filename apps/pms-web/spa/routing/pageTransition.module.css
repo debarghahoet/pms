@@ -1,0 +1,32 @@
+/* A page change's cross-fade (routing/pageTransition.tsx; the router's defaultViewTransition in router.tsx). Only the
+   page's own box takes part: the document is taken out, so the header, the navigation, banners and the notice bar
+   are never pictured and never animate. Only opacity changes, for --motion-base; nothing is pictured under reduced
+   motion. A view transition is drawn over the page and is no part of its layout, so nothing in the page moves. */
+@layer components {
+  :global(html) {
+    view-transition-name: none;
+  }
+
+  /* the one named box in the document: a name must be unique, so it is never put on a page or a skeleton */
+  .outlet {
+    view-transition-name: pms-page;
+  }
+
+  /* the box takes its new size and place at once: no sliding or stretching between two pages of different heights */
+  :global(::view-transition-group(pms-page)) {
+    animation-name: none;
+  }
+
+  /* the outgoing and incoming pictures keep the browser's fade-out and fade-in, at the kit's timing */
+  :global(::view-transition-old(pms-page)),
+  :global(::view-transition-new(pms-page)) {
+    animation-duration: var(--motion-base);
+    animation-timing-function: var(--motion-ease);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .outlet {
+      view-transition-name: none;
+    }
+  }
+}

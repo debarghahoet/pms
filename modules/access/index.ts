@@ -11,6 +11,7 @@ export {
   MAX_SESSIONS,
   type SessionPrincipal,
   type SessionVia,
+  type ViewAs,
   STEP_UP_MS,
   TOUCH_AFTER_MS,
 } from './engine/session.ts';
@@ -27,7 +28,21 @@ export {
   type SignInRefusal,
   type SignInResult,
 } from './dal/signin.ts';
+export {
+  bootstrapAdmins,
+  EMPLOYMENT_TYPES,
+  type EmploymentType,
+  ensureBootstrapAdmin,
+  normalEmail,
+  type ProvisionContext,
+  type ProvisionPersonInput,
+  type ProvisionRefusal,
+  type ProvisionResult,
+  type ProvisionRole,
+  provisionPerson,
+} from './dal/provision.ts';
 export type { AuthMode, AuthorizationRequest, IdentityClaims, IdentityConfig, IdentityProvider } from './engine/identity.ts';
+export { GOOGLE_AUTHORIZE_URL, GOOGLE_KEYS_URL, GOOGLE_TOKEN_URL, googleAuthorizationUrl, googleIdentity, type GoogleIdentityOptions } from './engine/google.ts';
 export {
   AUTH_STATE_MS,
   type AuthState,

@@ -137,7 +137,8 @@ describe('test 4a: the route table, four ways', () => {
     expect(db.uses).toEqual([]);
   });
 
-  // What src/index.ts deploys: the seed's personas, and no identity provider until Google's adapter is wired.
+  // What src/index.ts deploys: the seed's personas, and no identity provider here, since this test's configuration
+  // is not one that can finish a Google sign-in (app.ts's defaultDeps), so the build serves neither of its routes.
   it.each(['production', 'staging'] as const)('the deployed handler in %s, with the code and the client secret set', async (deploy) => {
     const db = tripwireDb();
     const env = testEnv(db, {

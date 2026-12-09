@@ -1,31 +1,33 @@
-// RoleNav's items for a session (09 §3.1, 12 CMP-65). Which items show is the server's call, through the session's
-// capabilities (LL-28); their order, labels and places are fixed here, the same for every team (UX-24).
+// RoleNav's items for a session (12 CMP-65). Which items show is the server's call, through the session's
+// capabilities (LL-28); their order, labels and places are fixed here, the same for every team (UX-24): the
+// workspace's seven for everyone, Insights for managers and admins, then Tasks for someone with check-in work.
 import { type Capability, type NavItem, navItemsFor } from '@pms/contracts/api';
 import type { RoleNavItem, RoleNavProps } from '@pms/ui';
 
-/** 09 §3.1's labels. */
+/** The items' labels. */
 export const NAV_LABELS: Readonly<Record<NavItem, string>> = {
+  home: 'Home',
+  goals: 'Goals',
+  targets: 'Targets',
+  one_on_ones: '1:1s',
+  feedback: 'Feedback',
+  reviews: 'Reviews',
+  insights: 'Insights',
+  people: 'People',
   tasks: 'Tasks',
-  me: 'Me',
-  team: 'Team',
-  ratings: 'Ratings',
-  oversight: 'Oversight',
-  programme: 'Programme',
-  admin: 'Admin',
 };
 
-/**
- * Each item's place: its section's first path segment (09 §3.2). Tasks and Me are routes today; each other item
- * shows "Page not found" until its area lands, and its lane may point it at the section's first screen then.
- */
+/** Each item's place: its area's first path segment. The site root goes to Home. */
 export const NAV_HREFS: Readonly<Record<NavItem, `/${string}`>> = {
+  home: '/home',
+  goals: '/goals',
+  targets: '/targets',
+  one_on_ones: '/one-on-ones',
+  feedback: '/feedback',
+  reviews: '/reviews',
+  insights: '/insights',
+  people: '/people',
   tasks: '/tasks',
-  me: '/me',
-  team: '/team',
-  ratings: '/ratings',
-  oversight: '/oversight',
-  programme: '/programme',
-  admin: '/admin',
 };
 
 /** The items a person sees, in the fixed order. */

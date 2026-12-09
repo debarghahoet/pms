@@ -1,0 +1,102 @@
+/* Tree: rows on the table's row equation (24 content + 2 × 7.5 padding + 1 rule = 40), one level indented 24:
+   the toggle's own column. The toggle column is in every row, so nothing moves when a row gains children. */
+@layer components {
+  .root {
+    display: grid;
+    min-inline-size: 0;
+    color: var(--color-text);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .item {
+    --tree-item-level: 1;                                     /* React Aria sets it inline on each row */
+    box-sizing: border-box;
+    padding-block: var(--size-row-regular-padding-block);
+    padding-inline: calc(var(--space-2) + (var(--tree-item-level) - 1) * var(--space-6)) var(--space-2);
+    border-block-end: var(--size-border) solid var(--color-border);
+  }
+  .item:last-child {
+    border-block-end-color: transparent;                      /* the rule keeps its pixel, so every row is 40 */
+  }
+  .item[data-href] {
+    cursor: pointer;
+  }
+  .item[data-hovered] {
+    background-color: var(--color-bg-hover);
+  }
+  .item[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  /* the ring is drawn inside the row: rows touch, and a card may clip them */
+  .item[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  /* below 600 px the trailing slot goes under the label, in the label's column */
+  .row {
+    display: grid;
+    grid-template-columns: var(--space-6) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-block-size: var(--size-chip);
+  }
+  .toggleCell {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    min-block-size: var(--size-chip);
+  }
+  .toggle {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    inline-size: var(--size-target-min);                      /* a 24 px target (2.5.8) */
+    aspect-ratio: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-4);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+  }
+  .toggle[data-hovered] {
+    background-color: var(--color-bg-pressed);
+    color: var(--color-text);
+  }
+  .toggle[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
+  }
+  .item[data-level="1"] .label {
+    font-weight: var(--font-weight-medium);
+  }
+  .trailing {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-inline-size: 0;
+  }
+  @media (width >= 600px) {
+    .row {
+      grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
+      column-gap: var(--space-3);
+    }
+    .trailing {
+      grid-column: 3;
+      justify-content: flex-end;
+    }
+  }
+  .empty {
+    min-inline-size: 0;
+  }
+}

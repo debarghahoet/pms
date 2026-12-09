@@ -1,0 +1,76 @@
+/* Timeline: a 20 px rail column with an 8 px dot per entry and a hairline between dots.
+   Ladder: 8 inside an entry < 16 between entries (the entry's own bottom padding, so the rail is unbroken). */
+@layer components {
+  .root {
+    display: grid;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-text);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .entry {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--space-5) minmax(0, 1fr);
+    column-gap: var(--space-2);
+    padding-block-end: var(--space-4);
+  }
+  .entry:last-child {
+    padding-block-end: 0;
+  }
+  /* the rail: from under this dot to the next entry's dot */
+  .entry::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--space-5) 0;
+    inset-inline-start: calc((var(--space-5) - var(--size-border)) / 2);
+    inline-size: var(--size-border);
+    background-color: var(--color-border-strong);
+  }
+  .entry:last-child::before {
+    display: none;
+  }
+  /* the dot: 8 px, centred in the 20 px column and on the title's 20 px first line */
+  .marker {
+    justify-self: center;
+    inline-size: var(--space-2);
+    aspect-ratio: 1;
+    margin-block-start: var(--space-1-5);
+    border-radius: var(--radius-full);
+    background-color: var(--color-border-control);
+  }
+  .content {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+  .title {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
+  }
+  .meta {
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+  .body {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .empty {
+    min-inline-size: 0;
+  }
+}

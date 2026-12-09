@@ -1,0 +1,73 @@
+import { type ReactElement, type ReactNode, useId } from 'react';
+import { Button as AriaButton, Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
+import { cx } from '../cx.ts';
+import { Icon } from '../Icon/Icon.tsx';
+import styles from './Drawer.module.css';
+
+export interface DrawerProps {
+  /** Names the drawer: what it shows or edits ("Reach 500 sign-ups", "Add a person"). */
+  title: string;
+  /** One or two muted sentences under the title. The drawer is described by them. */
+  description?: ReactNode;
+  /** The scrollable body: details, or a form's fields. */
+  children?: ReactNode;
+  /**
+   * The actions, which stay in view under the scrolling body: the least destructive Button first,
+   * then the action named as a verb. `slot="close"` on a Button closes the drawer.
+   */
+  footer?: ReactNode;
+  /** md: about 480 px (default); lg: about 720 px, for a form with two columns. Below 600 px both are a bottom sheet. */
+  size?: 'md' | 'lg';
+  /** Controlled, so a page can tie it to the URL. Leave both out inside a DialogTrigger, which opens and closes it. */
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+  /** A press on the scrim closes it. On by default; turn it off for a form that would lose what was typed. */
+  isDismissable?: boolean;
+  /** Escape closes it; turn that off while an action runs. */
+  isKeyboardDismissDisabled?: boolean;
+  /** The close button's name. "Close" by default. */
+  closeLabel?: string;
+  className?: string;
+}
+
+/**
+ * A modal panel over the page, for details and forms that should not cost the person their place.
+ * From the right at 600 px and wider, a bottom sheet below that. React Aria moves focus in, traps
+ * it, returns it to the opener, locks the page's scroll and hides the page from assistive tech;
+ * Escape, the close button and (unless turned off) the scrim close it. It slides and fades by
+ * transform and opacity alone, and leaves quicker than it arrives.
+ */
+export function Drawer(props: DrawerProps): ReactElement {
+  const { title, description, children, footer, size = 'md', isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', className } = props;
+  const descriptionId = useId();
+  return (
+    <ModalOverlay
+      {...(isOpen !== undefined ? { isOpen } : {})}
+      {...(onOpenChange ? { onOpenChange } : {})}
+      {...(isKeyboardDismissDisabled !== undefined ? { isKeyboardDismissDisabled } : {})}
+      isDismissable={isDismissable}
+      className={cx(styles.overlay)}
+    >
+      <Modal className={cx(styles.modal, size === 'lg' && styles.lg)}>
+        <AriaDialog
+          {...(description ? { 'aria-describedby': descriptionId } : {})}
+          className={cx(styles.surface, className)}
+          data-component="drawer"
+          data-size={size}
+        >
+          <div className={styles.header}>
+            <div className={styles.titles}>
+              <Heading slot="title" className={cx(styles.title)}>{title}</Heading>
+              {description ? <div id={descriptionId} className={styles.description}>{description}</div> : null}
+            </div>
+            <AriaButton slot="close" aria-label={closeLabel} className={cx(styles.close)}>
+              <Icon name="cross" />
+            </AriaButton>
+          </div>
+          <div className={styles.body}>{children}</div>
+          {footer ? <div className={styles.footer}>{footer}</div> : null}
+        </AriaDialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}

@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+// The workspace's page layout primitives (docs/dev/workspace-ui.md). PageError's button is exercised in the app, by
+// areas/home/pages.test.ts.
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { createElement as h } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { CardGrid, Page, PageEmpty, PageSkeleton, Section } from './layout.tsx';
+
+afterEach(() => {
+  cleanup();
+  document.title = '';
+});
+
+/** The module's source, read from disk: Vitest turns a CSS import into an empty module. */
+async function css(): Promise<string> {
+  const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+  const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+  const source = await fs.readFile(`${root}${decodeURIComponent(new URL('./layout.module.css', import.meta.url).pathname)}`, 'utf8');
+  return source.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+describe('Page', () => {
+  it('is the page header, with the one h1 that names the tab, then the body; wide unless asked for the measure', () => {
+    const { rerender } = render(h(Page, { title: 'Goals' }, h('p', null, 'A section')));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Goals');
+    expect(document.title).toBe('Goals · PMS');
+    const page = document.querySelector('[data-component="page"]');
+    expect(page?.getAttribute('data-width')).toBe('wide');
+    expect(page?.querySelector('[aria-busy]')).toBeNull();
+    rerender(h(Page, { title: 'New objective', width: 'measure' }));
+    expect(page?.getAttribute('data-width')).toBe('measure');
+  });
+
+  it('marks its body busy and shown as a skeleton when it stands in for a loading page', () => {
+    render(h(Page, { title: 'Goals', busy: true }, h('p', null, 'bars')));
+    const body = screen.getByText('bars').parentElement;
+    expect(body?.getAttribute('aria-busy')).toBe('true');
+    expect(body?.getAttribute('data-skeleton')).toBe('shown');
+    expect(screen.getByRole('heading', { level: 1 }).closest('[aria-busy]')).toBeNull(); // the title is real
+  });
+});
+
+describe('Section', () => {
+  it('is a region named by its h2, with its note and its one action', () => {
+    render(h(Section, { title: 'Objectives', note: 'This quarter', action: h('button', null, 'New objective') }, h('p', null, 'content')));
+    const region = screen.getByRole('region', { name: 'Objectives' });
+    expect(within(region).getByRole('heading', { level: 2 }).textContent).toBe('Objectives');
+    expect(within(region).getByText('This quarter')).toBeTruthy();
+    expect(within(region).getByRole('button', { name: 'New objective' })).toBeTruthy();
+    expect(within(region).getByText('content')).toBeTruthy();
+  });
+});
+
+describe('CardGrid', () => {
+  it('takes 2, 3 or 4 columns, three by default, and is a list when its cards are one', () => {
+    const { container, rerender } = render(h(CardGrid, null, h('div', null, 'a card')));
+    expect((container.firstElementChild as HTMLElement).dataset).toMatchObject({ columns: '3' });
+    expect(container.firstElementChild?.hasAttribute('data-dense')).toBe(false);
+    rerender(h(CardGrid, { columns: 4, dense: true, as: 'list' }, h('li', null, 'a tile')));
+    const list = screen.getByRole('list');
+    expect(list.dataset).toMatchObject({ columns: '4', dense: 'true' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('is one column, two from 600 px, and the asked-for count from 1024 px, in equal columns', async () => {
+    const source = await css();
+    expect(source).toMatch(/\.grid\s*{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/);
+    expect(source).toMatch(/\.grid\[data-dense="true"\]\s*{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(source).toMatch(/@media \(width >= 600px\)\s*{\s*\.grid\s*{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(source).toMatch(/@media \(width >= 1024px\)\s*{\s*\.grid\[data-columns="3"\]\s*{\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);\s*}\s*\.grid\[data-columns="4"\]\s*{\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/);
+  });
+
+  it('caps the wide page at the content box and the measure page at the reading measure', async () => {
+    const source = await css();
+    expect(source).toMatch(/\.page\[data-width="wide"\]\s*{\s*max-inline-size:\s*var\(--layout-content-max\);/);
+    expect(source).toMatch(/\.page\[data-width="measure"\]\s*{\s*max-inline-size:\s*var\(--layout-measure\);/);
+    expect(source.trim().startsWith('@layer components {')).toBe(true);
+  });
+});
+
+describe('PageEmpty', () => {
+  it("is the kit's empty state as a panel: a title at the asked-for level, a sentence and the one action", () => {
+    render(h(PageEmpty, { title: 'No objectives yet', level: 3, action: h('button', null, 'New objective') }, 'Set the first one.'));
+    const panel = document.querySelector('[data-component="empty-state"]') as HTMLElement;
+    expect(panel.hasAttribute('data-bordered')).toBe(true);
+    expect(within(panel).getByRole('heading', { level: 3 }).textContent).toBe('No objectives yet');
+    expect(within(panel).getByText('Set the first one.')).toBeTruthy();
+    expect(within(panel).getAllByRole('button')).toHaveLength(1);
+  });
+});
+
+describe('PageSkeleton', () => {
+  it("shows the route's title at once and a busy region of card or row stand-ins", () => {
+    const { rerender } = render(h(PageSkeleton, { title: 'Goals', columns: 4 }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Goals');
+    const busy = () => document.querySelector('[aria-busy="true"]');
+    expect(busy()?.getAttribute('data-skeleton')).toBe('shown');
+    expect(busy()?.querySelectorAll('[data-component="card"]')).toHaveLength(4);
+    rerender(h(PageSkeleton, { title: 'People', layout: 'list' }));
+    expect(busy()?.querySelectorAll('li')).toHaveLength(5);
+    expect(busy()?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(10);
+  });
+});

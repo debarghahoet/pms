@@ -119,14 +119,14 @@ describe('API-002 GET /auth/callback, signing in', () => {
     ]);
   });
 
-  it('touches the link on a later sign-in, lands on My tasks and keeps auth_time', async () => {
+  it('touches the link on a later sign-in, lands on Home and keeps auth_time', async () => {
     const r = rig();
     const person = await addPerson(db);
     const sub = uuid();
     await addLink(db, person.id, { state: 'active', sub });
     const authTime = nowSecs() - 600;
     const res = await roundTrip(r, { sub, email: emailOf(person.id), authTime });
-    expect(res.headers.get('location')).toBe('/tasks');
+    expect(res.headers.get('location')).toBe('/home');
     expect(await linkOf(person.id)).toMatchObject({ state: 'active', google_sub: sub, version: 2 });
     expect(await sessionOf(r, cookieOf(res) ?? '')).toMatchObject({ via: 'google', auth_time_at: isoOf(authTime) });
   });
@@ -228,10 +228,12 @@ describe('API-002 GET /auth/callback, signing in', () => {
     const admin = await addPerson(db);
     await addRole(db, admin.id, 'system_admin');
     for (const p of [member, admin]) await addLink(db, p.id);
-    await db.prepare("INSERT INTO access_mode (id, mode, created_at, updated_at) VALUES (1, 'locked', ?1, ?1)").bind('2026-01-01T00:00:00.000Z').run();
+    // The singleton may or may not be there (a later migration inserts it): either way it is locked for this test,
+    // and gone after it, which sign-in reads as normal.
+    await db.prepare("INSERT OR REPLACE INTO access_mode (id, mode, created_at, updated_at) VALUES (1, 'locked', ?1, ?1)").bind('2026-01-01T00:00:00.000Z').run();
     try {
       expectOutcome(await roundTrip(r, { sub: uuid(), email: emailOf(member.id) }), 'locked');
-      expect((await roundTrip(r, { sub: uuid(), email: emailOf(admin.id) })).headers.get('location')).toBe('/tasks');
+      expect((await roundTrip(r, { sub: uuid(), email: emailOf(admin.id) })).headers.get('location')).toBe('/home');
     } finally {
       await db.prepare('DELETE FROM access_mode WHERE id = 1').run();
     }

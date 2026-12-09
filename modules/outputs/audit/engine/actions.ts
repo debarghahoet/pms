@@ -85,6 +85,25 @@ export const AUDIT_ACTIONS = [
   'print',
   // Cases (06 §13.2)
   'case.approve',
+  // The workspace (docs/dev/workspace.md): people admin, goals, targets, one-on-ones, 360 feedback, reviews and its
+  // settings. Writes only, with the changed field names as details; content reads are not audited there yet.
+  'people.add',
+  'people.update',
+  'people.role',
+  'people.invite',
+  'objective.write',
+  'key_result.write',
+  'target.write',
+  'meeting.write',
+  'feedback.write',
+  'feedback.release',
+  'review.write',
+  'review.publish',
+  'workspace.setting',
+  // An admin viewing the workspace as another person, read-only (API-347, API-348; sign-out ends it too). The admin is
+  // the actor and the viewed person the subject; the reason is kept in ws_view_as, not in the event (AZ-103).
+  'admin.view_as_start',
+  'admin.view_as_stop',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

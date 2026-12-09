@@ -1,6 +1,6 @@
 // The route tree's frame (08 §2.6, 12 CMP-64): the root, the public layout for SCR-01 and its outcome pages, and the
 // signed-in layout, whose session bootstrap resolves before its shell paints (11 §11.4 rule 1).
-import { AppShell, Banner, RoleNav } from '@pms/ui';
+import { AppShell, Banner, RoleNav, ToastRegion } from '@pms/ui';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   Outlet,
@@ -12,9 +12,13 @@ import {
 } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ApiClient, SystemStore } from '../apiClient.ts';
+import { TourHost } from '../shared/tour/TourHost.tsx';
+// the banner's own file, not the folder's index, which reaches this shell back through the workspace hook
+import { viewAsBanner } from '../shared/viewAs/ViewAsBanner.tsx';
 import { currentNavItem, navFor } from './nav.ts';
 import { systemNotice } from './notices.tsx';
 import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
+import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { bootstrapSession } from './session.ts';
@@ -26,8 +30,11 @@ export interface RouterContext {
   system: SystemStore;
 }
 
-/** "PMS" goes to My tasks, the home for every role (09 §3.2). */
-export const HOME = '/tasks';
+/**
+ * Home, the workspace's dashboard, for every role: where "PMS" and the site root go, and where a sign-in that names
+ * no return address lands (the Worker's HOME_PATH, apps/pms-web/src/routes/google.ts, says the same).
+ */
+export const SITE_HOME = '/home';
 
 /**
  * Staging's environment banner, on every staging screen (08 §A4.1a). The flag is Vite's mode, read here at render,
@@ -46,7 +53,7 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: Outlet,
   // every unknown path matches the signed-in layout's splat route; this only guards the tree's edges
   notFoundComponent: () => (
-    <AppShell variant="minimal" homeHref={HOME} banners={environmentBanner()}>
+    <AppShell variant="minimal" homeHref={SITE_HOME} banners={environmentBanner()}>
       <NotFoundPage />
     </AppShell>
   ),
@@ -65,12 +72,14 @@ function PublicLayout(): ReactNode {
   return (
     <AppShell
       variant="minimal"
-      homeHref={HOME}
+      homeHref={SITE_HOME}
       banners={environmentBanner()}
       // before sign-in the only notice is the network's; a pause or a lock is an outcome page there (09 §4.1)
       notice={systemNotice(notice === 'network' ? notice : null, api)}
     >
-      <Outlet />
+      <PageOutlet>
+        <Outlet />
+      </PageOutlet>
     </AppShell>
   );
 }
@@ -81,10 +90,10 @@ export const signedInLayout = createRoute({
   id: 'signed-in',
   beforeLoad: async ({ context, location }) => ({ session: await bootstrapSession(context, location) }),
   // a bootstrap slower than 300 ms shows the header's frame, then the shell paints once (12 CMP-64 states)
-  pendingComponent: () => <AppShell variant="minimal" homeHref={HOME} banners={environmentBanner()} />,
+  pendingComponent: () => <AppShell variant="minimal" homeHref={SITE_HOME} banners={environmentBanner()} />,
   // no session to draw a navigation from: the outcome in the minimal frame
   errorComponent: (props: ErrorComponentProps) => (
-    <AppShell variant="minimal" homeHref={HOME} banners={environmentBanner()}>
+    <AppShell variant="minimal" homeHref={SITE_HOME} banners={environmentBanner()}>
       <RouteErrorPage error={props.error} />
     </AppShell>
   ),
@@ -135,16 +144,29 @@ function SignedInLayout(): ReactNode {
   }, [state.session, system, router, queryClient, location.href]);
 
   return (
-    <AppShell
-      variant="signed-in"
-      homeHref={HOME}
-      nav={<RoleNav items={items} current={currentNavItem(items, location.pathname)} />}
-      person={<PersonMenu api={api} session={session} />}
-      banners={environmentBanner()}
-      notice={systemNotice(state.notice, api)}
-    >
-      {state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : ended || leaving ? null : <Outlet />}
-    </AppShell>
+    <>
+      <AppShell
+        variant="signed-in"
+        homeHref={SITE_HOME}
+        nav={<RoleNav items={items} current={currentNavItem(items, location.pathname)} />}
+        person={<PersonMenu api={api} session={session} />}
+        // while an admin views as someone, the bar that says so and ends it sits under the environment's (API-347)
+        banners={
+          <>
+            {environmentBanner()}
+            {viewAsBanner(session, api)}
+          </>
+        }
+        notice={systemNotice(state.notice, api)}
+      >
+        {/* the one box a page change cross-fades (pageTransition.tsx); the header above it never animates */}
+        <PageOutlet>{state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : ended || leaving ? null : <Outlet />}</PageOutlet>
+      </AppShell>
+      {/* once per signed-in page, outside the routed content: toast() from any screen lands here, and the tours run here.
+          No tour while the PMS is in maintenance: its preferences read would answer, and any answer ends that page. */}
+      <ToastRegion />
+      {state.maintenance || ended || leaving ? null : <TourHost api={api} session={session} />}
+    </>
   );
 }
 

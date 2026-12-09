@@ -1,0 +1,45 @@
+/* StatusChip: DESIGN.md chip. Height equation: 16 line + 2 × 3 padding + 2 × 1 border = 24. Icon to word 6. */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    max-inline-size: 100%;
+    min-block-size: var(--size-chip);
+    padding: var(--size-chip-padding-block) var(--space-2);
+    border: var(--size-border) solid var(--color-neutral-border);
+    border-radius: var(--radius-chip);
+    background-color: var(--color-neutral-bg);
+    color: var(--color-neutral-text);
+    font-size: var(--text-chip);
+    line-height: var(--text-chip-lh);
+    font-weight: var(--text-chip-weight);
+    letter-spacing: var(--text-chip-tracking);
+    vertical-align: middle;
+  }
+  .text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;                                  /* a long status wraps inside the pill, never truncates */
+  }
+  .root[data-tone="info"] {
+    border-color: var(--color-info-border);
+    background-color: var(--color-info-bg);
+    color: var(--color-info-text);
+  }
+  .root[data-tone="positive"] {
+    border-color: var(--color-success-border);
+    background-color: var(--color-success-bg);
+    color: var(--color-success-text);
+  }
+  .root[data-tone="warning"] {
+    border-color: var(--color-warning-border);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+  }
+  .root[data-tone="danger"] {
+    border-color: var(--color-danger-border);
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-text);
+  }
+}

@@ -164,6 +164,7 @@ describe('capabilityQuery over the seed', () => {
       hasGoalReviewees: false,
       inGoals: true,
       moveWaiting: false,
+      hasCheckinWork: true, // the subject of Tech's monthly check-in
     });
   });
 });

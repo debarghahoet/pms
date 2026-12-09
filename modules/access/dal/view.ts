@@ -58,6 +58,12 @@ function rolesHeld(p: SessionPrincipal): Session['roles'] {
   return [...ends].map(([role, validTo]) => ({ role: role as Session['roles'][number]['role'], validTo }));
 }
 
+/**
+ * The older check-in work (My tasks, API-007) is not offered while an admin views as someone: its content rules predate
+ * view-as, so it is off in the navigation here and its routes answer NOT_FOUND (apps/pms-web/src/http.ts).
+ */
+const OFF_WHILE_VIEWING: ReadonlySet<Session['capabilities'][number]> = new Set(['tasks.checkins']);
+
 /** API-005 for a signed-in principal. */
 export async function sessionView(db: D1Database, p: SessionPrincipal, now: IsoInstant, budget: Budget): Promise<Session> {
   const caps = capabilityQuery(p.personId, now);
@@ -74,11 +80,13 @@ export async function sessionView(db: D1Database, p: SessionPrincipal, now: IsoI
     roles: rolesHeld(p),
     prefs: { firstRunSeen: typeof r.first_run_seen_at === 'string', guideSeen: guideSeen(r.guide_seen_json) },
     mode: p.mode,
+    // Who is really signed in, for the shell's banner: null for everyone not viewing as someone.
+    viewingAs: p.viewAs === undefined ? null : { displayName: p.viewAs.adminDisplayName, startedAt: p.viewAs.startedAt, expiresAt: p.viewAs.expiresAt },
     notice: notice(r.notice),
     stepUpUntil: p.stepUpUntil ?? null,
     idleLimitSeconds: p.idleLimitSeconds,
     absoluteExpiresAt: p.absoluteExpiresAt,
-    capabilities: capabilitiesFor(p, capabilityFacts(facts?.results[0])),
+    capabilities: capabilitiesFor(p, capabilityFacts(facts?.results[0])).filter((c) => p.viewAs === undefined || !OFF_WHILE_VIEWING.has(c)),
     banners: {
       actingFor: [],
       // AZ-19: on notice, a granted role is suspended; the banner says so to its holder.

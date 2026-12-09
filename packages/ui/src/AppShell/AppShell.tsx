@@ -10,7 +10,7 @@ type Variant =
   /** Every signed-in screen. */
   | {
       variant: 'signed-in';
-      /** RoleNav (CMP-65). */
+      /** RoleNav (CMP-65): its items in a row from 1024 px, one "Menu" button below it, so the bar stays one row. */
       nav: ReactNode;
       /** TODO(AG-09 CMP-66): GlobalSearch, between the navigation and Help (11 §8.2). */
       search?: ReactNode;
@@ -19,7 +19,7 @@ type Variant =
     };
 
 export type AppShellProps = Variant & {
-  /** Where "PMS" goes: My tasks (12 CMP-64). */
+  /** Where "PMS" goes: the app's home (12 CMP-64). */
   homeHref: string;
   /** TODO(AG-09 CMP-14): Help, top right on every variant: guides, "Who sees what", HR support (09 §3.1). */
   help?: ReactNode;

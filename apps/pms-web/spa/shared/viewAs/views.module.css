@@ -1,0 +1,19 @@
+/* The view-as bar (ViewAsBanner): the kit's banner, restyled so it is never mistaken for an ordinary notice. Warning
+   colours, a heavier edge, and a countdown in a box of fixed width. Same box as any banner, so nothing moves. */
+@layer components {
+  [data-component="banner"][data-view-as] {
+    border-color: var(--color-warning-border);
+    border-block-end-width: var(--space-0-5);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+    font-weight: var(--font-weight-medium);
+  }
+
+  /* "29 min left" to "1 min left": tabular figures in a box as wide as the longest, so the words don't shift */
+  .time {
+    display: inline-block;
+    min-inline-size: 11ch;
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+  }
+}

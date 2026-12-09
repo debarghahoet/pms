@@ -7,9 +7,11 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import {
   AUTH_STATE_MS,
   type AuthMode,
+  bootstrapAdmins,
   claimsRefusal,
   codeMatches,
   cookieKey,
+  ensureBootstrapAdmin,
   googleSignIn,
   googleStepUp,
   type IdentityConfig,
@@ -40,8 +42,8 @@ import {
   type Step,
 } from '../http';
 
-/** 09 §3: My tasks, where a sign-in without a return path lands. */
-export const HOME_PATH = '/tasks';
+/** Where a sign-in without a return path lands: Home, the workspace's dashboard (the SPA's SITE_HOME). */
+export const HOME_PATH = '/home';
 /** `__Host-pms_auth` (§8.1). */
 const AUTH_COOKIE = 'pms_auth';
 const CALLBACK_PATH = '/auth/callback';
@@ -49,6 +51,40 @@ const CALLBACK_PATH = '/auth/callback';
 /** Whether this deploy holds what Google's sign-in needs: its client id and client secret (§12.1). */
 export function googleConfigured(env: Partial<Bindings>): boolean {
   return present(env.OIDC_CLIENT_ID) && present(env.OIDC_CLIENT_SECRET);
+}
+
+/** §12.1's 32 random bytes as `cookieKey` reads them: base64url or standard base64, padded or not. */
+const KEY_32 = /^[A-Za-z0-9_-]{43}$/;
+function isKey32(raw: string): boolean {
+  return KEY_32.test(raw.trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+}
+
+/**
+ * What stops this deploy from serving Google's sign-in, by binding name; empty when it can. The build wires the
+ * provider only then (app.ts), so API-001 and API-002 exist exactly where a sign-in can finish: a deploy still waiting
+ * for its OAuth client, or with a secret of the wrong shape, answers them as any unknown path and SCR-01 says sign-in
+ * isn't set up. It can't tell a wrong client secret or an unregistered redirect address: only a sign-in shows those.
+ */
+export function googleFaults(env: Partial<Bindings>): string[] {
+  const faults: string[] = [];
+  if (!present(env.OIDC_CLIENT_ID)) faults.push('OIDC_CLIENT_ID');
+  if (!present(env.OIDC_CLIENT_SECRET)) faults.push('OIDC_CLIENT_SECRET');
+  if (!present(env.COOKIE_KEY) || !isKey32(env.COOKIE_KEY)) faults.push('COOKIE_KEY');
+  if (!present(env.SESSION_PEPPER) || env.SESSION_PEPPER.trim().length < 32) faults.push('SESSION_PEPPER');
+  if (typeof env.APP_ORIGIN !== 'string' || !URL.canParse(env.APP_ORIGIN)) faults.push('APP_ORIGIN');
+  if (typeof env.ALLOWED_HD !== 'string' || !env.ALLOWED_HD.split(',').some((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(d.trim()))) faults.push('ALLOWED_HD');
+  if (env.RL_SIGNIN === undefined) faults.push('RL_SIGNIN');
+  return faults;
+}
+
+/**
+ * API-167 *(proposal: the id, the path and the body; the contract belongs in contracts' auth.ts)*: what SCR-01 may
+ * offer, so it never shows a button that leads to an error page. Public and constant for a build: no session, no
+ * query, nothing about any person.
+ */
+export const SIGN_IN_OPTIONS_PATH = '/auth/options';
+export function signInOptionsRoute(google: boolean): RouteDef {
+  return { id: 'API-167', method: 'GET', path: SIGN_IN_OPTIONS_PATH, steps: [async (c) => c.json({ google })] };
 }
 
 /** The adapter's configuration from `env`. Anything missing is a deployment fault, never a quiet fallback. */
@@ -118,7 +154,7 @@ async function callback(c: AppContext, identity: IdentityProvider): Promise<Resp
   const cfg = identityConfig(c);
   let claims;
   try {
-    claims = await identity.exchange(q.data.code, st.verifier, cfg);
+    claims = await identity.exchange(q.data.code, st.verifier, cfg, c.var.budget);
   } catch (e) {
     if (!isAppError(e) || e.code !== 'UPSTREAM_UNAVAILABLE') throw e;
     return outcomePage(c, 'failed', e.reason ?? 'exchange_unavailable');
@@ -142,6 +178,11 @@ async function callback(c: AppContext, identity: IdentityProvider): Promise<Resp
   try {
     let result;
     if (asking === null) {
+      // The deploy's bootstrap admins, and nobody else, exist from their first verified sign-in: an empty database
+      // has no other way to its first person. The token's address is verified and in an allowed domain by now.
+      if (bootstrapAdmins(c.env.BOOTSTRAP_ADMIN_EMAIL).includes(claims.email.toLowerCase())) {
+        await ensureBootstrapAdmin(c.env.DB, claims, { now: c.var.now, request: ctx.origin }, c.var.budget);
+      }
       result = await googleSignIn(c.env.DB, claims, ctx, c.var.budget);
     } else {
       const p = await loadPrincipal(c.env.DB, asking, c.var.now, c.var.budget);

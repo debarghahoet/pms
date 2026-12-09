@@ -13,7 +13,7 @@ export const ReturnPath = z
   .max(512)
   .regex(/^\/(?![/\\])[^\\\s\p{Cc}]*$/u, 'a path on this site, starting with a single /');
 
-/** API-001. Without `return`, sign-in lands on My tasks. */
+/** API-001. Without `return`, sign-in lands on Home (`/home`). */
 export const LoginQuery = z.strictObject({ return: ReturnPath.optional() });
 /** API-004: as API-001, for a fresh sign-in within the session (08 §8.4). */
 export const StepUpQuery = z.strictObject({ return: ReturnPath.optional() });

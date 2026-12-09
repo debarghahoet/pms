@@ -1,0 +1,18 @@
+/* SCR-01's provider button and, under it, the reserved line that says why it is held, when it is. */
+@layer components {
+  .provider {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);                                      /* the button, then why it's held */
+  }
+
+  .reason {
+    min-block-size: var(--text-label-lh);                     /* the line is there before it has anything to say */
+    color: var(--color-text-muted);
+    font-family: var(--text-label-family);
+    font-size: var(--text-label);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-label-lh);
+    letter-spacing: var(--text-label-tracking);
+  }
+}

@@ -4,11 +4,40 @@
  * animation name it uses, so a component sets the data attribute and this file animates it.
  * Durations are --motion-* tokens; tokens.css sets them to 0 ms under reduced motion (D94), so
  * the spinner then stands still: the static indicator of 11 §11.12.
+ *
+ * The rules of everything here: only transform and opacity move, so nothing lays out again; entering
+ * eases with --motion-ease; every duration and delay is a multiple of a token, so reduced motion
+ * zeroes it; `animation-fill-mode: backwards` holds the first frame through a delay and leaves no
+ * transform behind. A screen uses the utilities by class name or by data attribute, whichever is
+ * nearer to hand: `.motion-rise` is `[data-motion="rise"]`. This layer is below `components`, so a
+ * component that declares its own transform or transition keeps it.
  */
 @layer tokens {
   @keyframes pms-spin {
     to {
       transform: rotate(1turn);
+    }
+  }
+
+  /* fades in and rises 8 px into place: cards, list rows, a region that has just loaded */
+  @keyframes pms-rise {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-2));
+    }
+  }
+
+  /* fades in and drops 8 px into place: what arrives from the top edge (a toast) */
+  @keyframes pms-drop {
+    from {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--space-2)));
+    }
+  }
+
+  @keyframes pms-fade {
+    from {
+      opacity: 0;
     }
   }
 
@@ -18,5 +47,60 @@
     animation-duration: var(--motion-spin);
     animation-timing-function: linear;
     animation-iteration-count: infinite;
+  }
+
+  /*
+   * Entrances. Each runs once, when the element is added. For a list, set `--index` to the row's
+   * position (`style={{ '--index': i }}`): each row starts 20 ms after the one before, and the
+   * delay stops growing at the sixth row, so the last row has landed 300 ms after the first began
+   * (100 ms of delay, 200 ms of motion), however long the list is.
+   */
+  .motion-rise,
+  [data-motion="rise"] {
+    animation-name: pms-rise;
+  }
+  .motion-drop,
+  [data-motion="drop"] {
+    animation-name: pms-drop;
+  }
+  .motion-fade,
+  [data-motion="fade"] {
+    animation-name: pms-fade;
+  }
+  :is(.motion-rise, .motion-drop, .motion-fade, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"]) {
+    animation-duration: var(--motion-slow);
+    animation-timing-function: var(--motion-ease);
+    animation-delay: calc(var(--motion-fast) / 6 * min(var(--index, 0), 5));
+    animation-fill-mode: backwards;
+  }
+
+  /*
+   * An interactive card's response: it lifts 1 px under a pointer that can hover, and gives a
+   * little when pressed. The transform takes no part in layout, so the neighbours stay put, and
+   * the press is answered at once: nothing waits for the transition.
+   */
+  .motion-press,
+  [data-motion="press"] {
+    transition-property: transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+  @media (hover: hover) {
+    :is(.motion-press, [data-motion="press"]):hover {
+      transform: translateY(-1px);
+    }
+  }
+  :is(.motion-press, [data-motion="press"]):active {
+    transform: scale(0.985);
+  }
+
+  /* the tokens are already 0 ms here; this also drops the lift and the give, which are movement too */
+  @media (prefers-reduced-motion: reduce) {
+    :is(.motion-rise, .motion-drop, .motion-fade, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"]) {
+      animation-name: none;
+    }
+    :is(.motion-press, [data-motion="press"]):is(:hover, :active) {
+      transform: none;
+    }
   }
 }

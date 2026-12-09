@@ -216,11 +216,11 @@ describe("SCR-01's persona picker (08 §A4.1a)", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/me'));
   });
 
-  it('lands on My tasks without a return', async () => {
+  it('lands on Home without a return', async () => {
     const assign = leaving();
     await openApp('/sign-in', staging({ 'POST /auth/persona': () => noContent() }));
     signInAs('HR administrator');
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('/tasks'));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/home'));
   });
 
   it("says a wrong code on the reserved line, not as the field's error, since only the server knows it (D97)", async () => {

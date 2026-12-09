@@ -24,6 +24,11 @@ export interface CapabilityFacts {
   readonly inGoals: boolean;
   /** A move into their team is waiting for them to accept (D50). */
   readonly moveWaiting: boolean;
+  /**
+   * Check-in work of their own (My tasks, API-007): accountable for, or the subject of, a check-in assignment in a
+   * cycle that has opened and not closed, or a shared check-in of theirs still awaiting their acknowledgement.
+   */
+  readonly hasCheckinWork: boolean;
 }
 
 const CAPABILITY_FACTS = `SELECT
@@ -38,7 +43,11 @@ const CAPABILITY_FACTS = `SELECT
            WHERE a.accountable_person_id = :p AND a.subject_person_id <> :p AND c.kind = 'goals' AND ${liveAssignment('a', 'c')}) AS has_goal_reviewees,
   EXISTS (SELECT 1 FROM cycle_participant cp JOIN cycle c ON c.id = cp.cycle_id
            WHERE cp.subject_person_id = :p AND c.kind = 'goals' AND c.state <> 'cancelled') AS in_goals,
-  EXISTS (SELECT 1 FROM team_change t WHERE t.to_manager_person_id = :p AND t.kind = 'move' AND t.state = 'requested') AS move_waiting`;
+  EXISTS (SELECT 1 FROM team_change t WHERE t.to_manager_person_id = :p AND t.kind = 'move' AND t.state = 'requested') AS move_waiting,
+  (EXISTS (SELECT 1 FROM assignment a JOIN cycle c ON c.id = a.cycle_id
+            WHERE (a.accountable_person_id = :p OR a.subject_person_id = :p) AND a.kind = 'checkin' AND ${liveAssignment('a', 'c')})
+   OR EXISTS (SELECT 1 FROM record r WHERE r.subject_person_id = :p AND r.kind = 'checkin' AND r.state = 'submitted'
+               AND r.ack_state = 'awaiting')) AS has_checkin_work`;
 
 /** The statement for person `p`'s capability facts on `now`'s IST date: `prepare(db, q.sql, q.params)`. */
 export function capabilityQuery(p: string, now: IsoInstant): FactsQuery {
@@ -57,6 +66,7 @@ export function capabilityFacts(row: unknown): CapabilityFacts {
     hasGoalReviewees: flag(r.has_goal_reviewees),
     inGoals: flag(r.in_goals),
     moveWaiting: flag(r.move_waiting),
+    hasCheckinWork: flag(r.has_checkin_work),
   };
 }
 
@@ -93,6 +103,11 @@ const RULES: Readonly<Record<G1a, Rule>> = {
   'admin.programme_settings': holds('hr_admin'), // SCR-20
   'admin.system': holds('hr_admin', 'system_admin'), // SCR-22
   'admin.company_settings': holds('hr_admin'), // 13 §5
+  // My tasks: check-in work of their own, or a delegate running someone's check-ins (AZ-65)
+  'tasks.checkins': (p, f) => f.hasCheckinWork || delegate(p, f),
+  // The workspace's screens: admin actions for HR admins, manager actions for anyone with a direct report today
+  'workspace.admin': holds('hr_admin'),
+  'workspace.manager': (_, f) => f.hasReports,
 };
 
 /** The principal's capabilities in the registry's order, each once (contracts' Session). */

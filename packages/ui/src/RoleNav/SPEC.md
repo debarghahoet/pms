@@ -6,9 +6,9 @@
 - Not covered by: Link (CMP-02) is a link in content: link colour and underline. A navigation item is ink in the label style, with a current-item mark.
 
 ## 2. Anatomy
-- Parts: `<nav aria-label="Main">` (`data-component="role-nav"`, `data-variant="primary"`) · `<ul role="list">` · one `<li>` per item · its link, with `aria-current` on the current item.
-- Built on: native `<nav>`, `<ul>`; React Aria `Link` (client-side navigation through `RouterProvider`, `data-hovered`, `data-pressed`, `data-focus-visible`).
-- DOM order = reading order = 09 §3.1's order: Tasks, Me, Team, Ratings, Oversight, Programme, Admin. The caller filters by basis and never reorders.
+- Parts: `<nav aria-label="Main">` (`data-component="role-nav"`) · `<ul role="list">` · one `<li>` per item · its link, with `aria-current` on the current item · the narrow part (`data-variant="narrow"`): a quiet "Menu" button with a chevron, and, while open, a Popover holding a dialog named "Main menu" with the same list of links.
+- Built on: native `<nav>`, `<ul>`; React Aria `Link` (client-side navigation through `RouterProvider`, `data-hovered`, `data-pressed`, `data-focus-visible`); for the narrow part, the kit's Button and Popover with React Aria's `DialogTrigger` and `Dialog`.
+- DOM order = reading order = the caller's order (the app's `navFor`). The caller filters by basis and never reorders. Both parts render the same items in the same order.
 
 ## 3. Tokens
 | Part | Property | Token |
@@ -27,7 +27,7 @@
 | Variant | When to use | Control size | Notes |
 |---|---|---|---|
 | primary | the header, on every signed-in screen | md; 44 below 600 px | built |
-| narrow | below 600 px: a "Menu" button with the same items in the same order (D95, 09 §10.5) | touch | not built: needs CMP-14 Menu (AG-09). Until then the items wrap |
+| narrow | below 1024 px: a "Menu" button that discloses the same links in the same order (D95, 09 §10.5) | md; 44 below 600 px | built. Both variants are in the document and the stylesheet shows one (`width < 1024px`), so the header is laid out once. The closed menu's links are not in the document |
 | section | a local list at the top of a section with more than one screen | — | not built: no G1a section has two screens yet *(12's proposal)* |
 
 ## 5. State matrix
@@ -41,11 +41,15 @@
 | current section | `current.at = 'section'` | as the current page | unchanged | link, its label, "current" |
 | item gained or lost | the bases change (UX-02) | the list, at the next load of the session | — | — |
 | long label | — | wraps | grows in block size only | — |
+| menu open | press "Menu", or Enter or Space on it | the Popover with the links, below the button; focus on the current link, or the first | none: the Popover is out of flow | button, "Menu", expanded; dialog, "Main menu" |
+| menu closed | Escape, a press outside, a link followed, or the window widened past 1024 px | the Popover leaves; focus returns to the button (Escape, outside press) or moves to the new page's `<h1>` (a link) | none | button, "Menu", collapsed |
+| current item in the menu | `current` | ink and a 2 px accent bar at the link's start (inset shadow) | unchanged | link, its label, "current page" or "current" |
 
 ## 6. Accessibility
 - Role and accessible name: a `navigation` landmark named "Main"; a list; links named by their labels.
 - Current item: `aria-current="page"` on its own page; `aria-current="true"` on another page of its section, so a screen reader doesn't call `/me/access` the Me page.
-- Keyboard: Tab through the links; Enter follows one. Focus: native.
+- Keyboard: Tab through the links; Enter follows one. Focus: native. Narrow: Enter or Space on "Menu" opens it and moves focus to the current link (or the first); Tab moves through the links and stays among them; Enter follows one and closes the menu; Escape closes it and returns focus to the button.
+- The button has `aria-expanded`; the open list is a dialog named "Main menu", so the links stay links (a navigation, not an application menu).
 - Target size: 36 at least; 44 below 600 px. Text spacing (1.4.12): no fixed width; the list wraps.
 - Never colour alone (1.4.1): the current item has the bar as well as ink.
 
@@ -55,6 +59,8 @@
 | Items appear | no | LS-5 | The items come from the session bootstrap, which resolves before the shell's first paint (11 §11.4 rule 1) |
 | The current item changes on a route change | no | §11.13 | Every item is already medium weight, and the bar is an inset shadow, so no box changes size |
 | Hover, pressed, focus | no | colour, fill and outline only | The lint forbids geometry in state selectors |
+| The row gives way to the button | no | a media query on the two rendered variants | Decided by width before the first paint; nothing is measured in script, so nothing changes after it |
+| The menu opens or closes | no | the kit's Popover | Out of flow, positioned from the button; the header keeps its height |
 
 ## 8. Nesting
 - Hosts rounded children? no. Is nested? yes, in AppShell's header bar, which is square and full width, so no concentric pair applies. Relay? no. Ladder: n/a.
@@ -63,15 +69,17 @@
 - What animates: nothing. Reduced motion: nothing to reduce.
 
 ## 10. Copy
-- The labels are 09 §3.1's: Tasks, Me, Team, Ratings, Oversight, Programme, Admin. The same for every team (UX-24).
+- The labels are the caller's, the same for every team (UX-24). The narrow button reads "Menu"; its list is named "Main menu" (`NAV_MENU`).
 
 ## 11. Tests
 - `RoleNav.test.ts`: the landmark and its name; the list and items in the given order with their hrefs; `aria-current` page, section (`true`) and none; navigation through React Aria's `RouterProvider` with the browser's default prevented; the label style and control height on every item; the current mark is an inset accent shadow and ink, with no size property.
+- `RoleNav.test.ts`, the narrow variant: the button closed with none of its links in the document; opened, the same links in the same order with the current one marked and focused (the first when none is current); Escape closes it and returns focus; a link navigates through `RouterProvider` and closes it; the stylesheet swaps the row for the button at `width < 1024px` and marks the current link without a size property.
 - In the app (`spa/routing/nav.test.ts`): which items show for which capabilities, and which is current for a path.
 - Journeys, probe, axe and screenshots: open, with the shell (AG-12).
 
 ## 12. Inventory record
-- Status: built (`primary`), gate G1a, owner role Build lead (AG-10, wave 2).
+- Status: built (`primary`, `narrow`), gate G1a, owner role Build lead (AG-10, wave 2).
+- Differs from 12 and D95: the narrow variant starts below 1024 px, not 600, because the workspace's eight items don't fit beside "PMS" and the person menu on a tablet; and it is a disclosure of links in a Popover, not CMP-14's Menu, so each item is still a link with `aria-current`.
 - Differs from 11 §8.2: there, the current item is "ink at weight 500 … the weight changes too". DESIGN.md (authoritative, D96) sets every navigation item in the label style, which is already 500, so the weight can't change. The non-colour mark is the 2 px bar. Both readings keep `font-weight` out of `[aria-current]`, which the lint forbids.
 - Differs from 12: `aria-current="true"` on a section's other pages, where 12 says `page` throughout.
 - Links are React Aria's `Link`, not CMP-02, whose colour and underline are for links in content.

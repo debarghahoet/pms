@@ -1,0 +1,146 @@
+/* The workspace's page layout (docs/dev/workspace-ui.md): a page, its sections, a card grid, and the page's loading,
+   error and empty states. Tokens only. The loading state uses these same boxes, so a loaded page lands where its
+   skeleton stood. */
+@layer components {
+  /* header to content: 24, as on My tasks */
+  .page {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* dashboards and lists: the shell's content box, fluid below it */
+  .page[data-width="wide"] {
+    max-inline-size: var(--layout-content-max);
+  }
+
+  /* forms and reading pages: the 640 measure */
+  .page[data-width="measure"] {
+    max-inline-size: var(--layout-measure);
+  }
+
+  /* section to section: 32 */
+  .body {
+    display: grid;
+    gap: var(--space-8);
+    min-inline-size: 0;
+  }
+
+  /* a section: its heading row, then its content, 16 apart */
+  .section {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* the row is a control high with or without an action, so an action that comes or goes moves nothing */
+  .sectionHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: var(--size-control-md);
+    min-inline-size: 0;
+  }
+
+  .sectionWords {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .sectionTitle {
+    font-family: var(--text-section-title-family);
+    font-size: var(--text-section-title);
+    font-weight: var(--text-section-title-weight);
+    line-height: var(--text-section-title-lh);
+    letter-spacing: var(--text-section-title-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .sectionNote {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .sectionAction {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* the card grid: one column, two from 600, and the asked-for count from 1024; every column the same width */
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* small tiles sit two across on a phone */
+  .grid[data-dense="true"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (width >= 600px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (width >= 1024px) {
+    .grid[data-columns="3"] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .grid[data-columns="4"] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* the standard skeleton's stand-ins: a card's lines, inside the kit's Card, and a list row's two lines */
+  .skeletonLines {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .skeletonRows {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .skeletonRow {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .skeletonTitle {
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+  }
+
+  .skeletonLine {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+}

@@ -43,6 +43,11 @@ export interface Bindings {
   COOKIE_KEY?: string;
   /** Hashed with the session id, so D1 never holds a usable id (§8.1). */
   SESSION_PEPPER?: string;
+  /**
+   * The addresses that become HR admins at their first verified sign-in, comma-separated and compared lower case:
+   * how an empty database gets its first person. A secret, because it holds real addresses. Absent means nobody.
+   */
+  BOOTSTRAP_ADMIN_EMAIL?: string;
   /** §A4.1a: staging only. With ENVIRONMENT = 'staging' it turns on the persona sign-in. */
   PERSONA_ACCESS_CODE?: string;
   /** §12.1, a var ("1"): which CONTENT_KEK_V<n> wraps new data keys. */
@@ -74,8 +79,8 @@ export interface AppDeps {
   /** §A4.1a: the seed's personas, by key, with the person each signs in as. */
   readonly personas: PersonaDirectory;
   /**
-   * §8.2's identity provider. Without one the build doesn't serve API-001 and API-002, and API-163 reports Google
-   * sign-in as unavailable.
+   * §8.2's identity provider. Without one the build doesn't serve API-001 and API-002, and API-163 and API-167 report
+   * Google sign-in as unavailable. The deployed build has Google's when its configuration is whole (app.ts).
    */
   readonly identity?: IdentityProvider;
 }
@@ -144,8 +149,12 @@ export function errorResponse(c: AppContext, err: unknown): Response {
   return c.json(toErrorBody(e, c.var.rid), e.status as 400);
 }
 
-/** A secret the route needs. A missing or short value is a deployment fault: the route refuses, it never runs without it. */
-export function secret(c: AppContext, name: 'SESSION_PEPPER' | 'COOKIE_KEY' | 'OIDC_CLIENT_SECRET' | 'PERSONA_ACCESS_CODE'): string {
+/**
+ * A secret this deploy generates (§12.1: 32 random bytes) and the route needs. A missing or short value is a deployment
+ * fault: the route refuses, it never runs without it. The OAuth client secret is not one of these: the provider issues
+ * it at a length of its own choosing, so the sign-in routes only ask that it is present.
+ */
+export function secret(c: AppContext, name: 'SESSION_PEPPER' | 'COOKIE_KEY' | 'PERSONA_ACCESS_CODE'): string {
   const value = c.env[name];
   if (typeof value !== 'string' || value.trim().length < 32) throw new AppError('INTERNAL', { reason: `secret_missing:${name}` });
   return value;
@@ -252,13 +261,42 @@ export function addressKey(c: AppContext): string {
   return `ip:${clientIp(c) ?? 'unknown'}`;
 }
 
+/**
+ * View-only (API-347): while an admin views as someone, every request that is not a GET or HEAD is refused, whatever the
+ * route, except these two: ending the viewing (API-348) and signing out (API-003). Checked once, here, where the
+ * principal is loaded, so no route and no module can forget it.
+ */
+export const VIEW_ONLY_WRITE_ROUTES: ReadonlySet<string> = new Set(['API-003', 'API-348']);
+
+/**
+ * The only routes served while viewing as someone: the session (API-005), sign-out and the workspace (API-200 to
+ * API-359). The older check-in routes (My tasks and the rest) predate view-as and answer NOT_FOUND, as if they were not
+ * there. An allow-list, so a route added later is off while viewing until someone decides it is safe.
+ */
+const VIEW_AS_ROUTES = /^API-(003|005|2\d\d|3[0-5]\d)$/;
+
+/** The refusal for a request made while viewing as someone, or null when the route is served. */
+function viewAsRefusal(c: AppContext): AppError | null {
+  const id = (c.var.route ?? '').split(' ')[0] ?? '';
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+    return VIEW_ONLY_WRITE_ROUTES.has(id) ? null : new AppError('FORBIDDEN', { reason: 'view_only', details: { guard: 'view_only' } });
+  }
+  return VIEW_AS_ROUTES.test(id) ? null : new AppError('NOT_FOUND', { reason: 'view_as_route_off' });
+}
+
 /** The session step (§7.1, §8.3): 401 without a usable session, otherwise the principal for the handler. */
 export const requireSession: Step = async (c, next) => {
   const sid = sessionCookie(c);
   if (sid === undefined) throw new AppError('UNAUTHENTICATED', { reason: 'no_session' });
   const hash = await sessionIdHash(sid, secret(c, 'SESSION_PEPPER'));
+  // The one place a principal is loaded. While an admin views as someone, it IS that person (modules/access).
   const p = await loadPrincipal(c.env.DB, hash, c.var.now, c.var.budget);
   c.set('principal', p);
+  const refusal = p.viewAs === undefined ? null : viewAsRefusal(c);
+  if (refusal !== null) {
+    if (c.req.path.startsWith(API_PREFIX)) c.header(IDLE_REMAINING_HEADER, String(idleSecondsLeft(p.idleEndsAt, Date.now())));
+    throw refusal;
+  }
   await next();
   // Set once the route has answered, errors included: a later step's failure is caught at its own step, so this
   // still runs, and the count is taken as the answer leaves.

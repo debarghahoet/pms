@@ -1,0 +1,55 @@
+/* Home's one own part: a person's row inside a kit Card, an avatar beside two lines. The skeleton (./skeleton.tsx)
+   uses the same boxes with bars for the words. */
+@layer components {
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    flex: 1 1 0;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* the muted line above a name: who this person is to the reader */
+  .relation {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+  }
+
+  .name {
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .role {
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* the chips' row is a chip high whether or not the person holds a role, so the card is one height for everyone */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-target-min);
+  }
+}

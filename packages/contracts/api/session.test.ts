@@ -64,6 +64,10 @@ describe('Session (API-005)', () => {
       with_({ capabilities: ['team.everything'] }),
       with_({ email: 'not sent' }),
       with_({ banners: { rolesPaused: 'yes' } }),
+      with_({ viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z' } }), // both times, or null
+      with_({ viewingAs: { displayName: '', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } }),
+      with_({ viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00Z', expiresAt: '2026-12-09T05:30:00.000Z' } }),
+      with_({ viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z', id: PERSON } }),
     ];
     for (const [i, s] of refused.entries()) expect(ok(s), `case ${i}`).toBe(false);
     for (const required of ['capabilities', 'via']) {
@@ -71,5 +75,12 @@ describe('Session (API-005)', () => {
       delete without[required];
       expect(ok(without), required).toBe(false);
     }
+  });
+
+  it('says who is really signed in while an admin views as someone, and reads an absent field as not viewing', () => {
+    const viewing = { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' };
+    expect(Session.parse(with_({ viewingAs: viewing })).viewingAs).toEqual(viewing);
+    expect(Session.parse(with_({ viewingAs: null })).viewingAs).toBeNull();
+    expect(Session.parse(minimal).viewingAs).toBeUndefined(); // the server always sends one of the two; a fixture may not
   });
 });

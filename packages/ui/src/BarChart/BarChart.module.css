@@ -1,0 +1,170 @@
+/* BarChart: rows of label and value over a track (as ProgressBar's), 12 between rows, 8 inside one; a stacked bar over its legend.
+   Tracks and fills move by transform only; each row keeps its box whatever the value. */
+@layer components {
+  .root {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    color: var(--color-text);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .empty {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+  .rows,
+  .legend {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name figure"
+      "track track";
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-inline-size: 0;
+  }
+  .name {
+    grid-area: name;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;                                  /* long labels wrap, never truncate (1.4.12) */
+  }
+  .figure {
+    grid-area: figure;
+    min-inline-size: 4ch;                                     /* a changing value keeps its slot */
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+    text-align: end;
+    white-space: nowrap;
+  }
+  .track {
+    grid-area: track;
+    display: grid;
+    min-block-size: var(--space-2);
+    border-radius: var(--radius-full);
+    background-color: var(--color-data-track);
+    overflow: hidden;
+  }
+  /* the fill is as wide as the track and slides in from the leading edge (as ProgressBar's), so nothing lays out */
+  .fill {
+    --bar: 0%;                                                /* set inline from the value */
+    border-radius: var(--radius-full);
+    background-color: var(--color-data-bar);
+    transform: translateX(calc(var(--bar) - 100%));
+    transition-property: transform;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  [dir="rtl"] .fill {
+    transform: translateX(calc(100% - var(--bar)));
+  }
+  @starting-style {
+    .fill {
+      transform: translateX(-100%);
+    }
+    [dir="rtl"] .fill {
+      transform: translateX(100%);
+    }
+  }
+  .row[data-tone="neutral"] .fill {
+    background-color: var(--color-text-muted);
+  }
+  .row[data-tone="positive"] .fill {
+    background-color: var(--color-success-text);
+  }
+  .row[data-tone="warning"] .fill {
+    background-color: var(--color-warning-text);
+  }
+  .row[data-tone="danger"] .fill {
+    background-color: var(--color-danger-text);
+  }
+
+  /* stacked: one track, its segments in proportion by fr, parted by a canvas hairline-wide gap */
+  .stack {
+    display: grid;
+    min-block-size: var(--space-3);
+    border-radius: var(--radius-full);
+    background-color: var(--color-data-track);
+    overflow: hidden;
+  }
+  .segments {
+    display: grid;
+    gap: var(--space-0-5);                                    /* the canvas shows between the parts: a shape cue beside the colour */
+    background-color: var(--color-bg-canvas);
+    transition-property: transform;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  @starting-style {
+    .segments {
+      transform: translateX(-100%);
+    }
+    [dir="rtl"] .segments {
+      transform: translateX(100%);
+    }
+  }
+  .segment {
+    background-color: var(--color-data-bar);
+  }
+  .segment[data-tone="neutral"],
+  .swatch[data-tone="neutral"] {
+    background-color: var(--color-text-muted);
+  }
+  .segment[data-tone="positive"],
+  .swatch[data-tone="positive"] {
+    background-color: var(--color-success-text);
+  }
+  .segment[data-tone="warning"],
+  .swatch[data-tone="warning"] {
+    background-color: var(--color-warning-text);
+  }
+  .segment[data-tone="danger"],
+  .swatch[data-tone="danger"] {
+    background-color: var(--color-danger-text);
+  }
+  .item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .item .name,
+  .item .figure {
+    grid-area: auto;                                          /* the legend has no named areas: label, figure in order */
+  }
+  .swatch {
+    inline-size: var(--size-icon-sm);
+    block-size: var(--size-icon-sm);
+    border-radius: var(--radius-4);
+    background-color: var(--color-data-bar);
+  }
+  .share {
+    color: var(--color-text-muted);
+  }
+
+  /* forced colours drop backgrounds: edge the tracks and the swatches with the text colour */
+  @media (forced-colors: active) {
+    .track,
+    .stack,
+    .swatch {
+      border: var(--size-border) solid currentColor;
+    }
+    .fill,
+    .segment {
+      forced-color-adjust: none;
+      background-color: currentColor;
+    }
+  }
+}

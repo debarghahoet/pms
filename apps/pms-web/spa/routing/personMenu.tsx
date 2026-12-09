@@ -1,5 +1,5 @@
 // The person menu in the signed-in header (09 §3.1, W-01 "[name] v"): the name, the roles held with their end dates,
-// and "Sign out" (API-003). TODO(AG-09 CMP-14): the kit's Menu, `person` variant, replaces this stand-in. It is built
+// the guided tours this person may take ("Take the tour" and the role tours, shared/tour), and "Sign out" (API-003). TODO(AG-09 CMP-14): the kit's Menu, `person` variant, replaces this stand-in. It is built
 // as CMP-14 says, on React Aria's MenuTrigger and Menu in the kit's Popover, so the swap changes no behaviour.
 import { AUTH_ENDPOINTS, type Role, type Session } from '@pms/contracts/api';
 import { Button, Icon, Popover, cx } from '@pms/ui';
@@ -8,6 +8,7 @@ import { useRouter } from '@tanstack/react-router';
 import { Fragment, type ReactNode, useState } from 'react';
 import { Header, Menu, MenuItem, MenuSection, MenuTrigger } from 'react-aria-components';
 import { type ApiClient, newIdempotencyKey } from '../apiClient.ts';
+import { useTour } from '../shared/tour/store.ts';
 import { formatDate } from '../format.ts';
 import styles from './personMenu.module.css';
 
@@ -47,6 +48,8 @@ export function PersonMenu({ api, session }: PersonMenuProps): ReactNode {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const { displayName } = session.person;
+  // empty while no tour can start (an admin viewing as someone), so no entry shows then
+  const tour = useTour();
 
   const signOut = async () => {
     setPending(true);
@@ -63,7 +66,8 @@ export function PersonMenu({ api, session }: PersonMenuProps): ReactNode {
 
   return (
     <MenuTrigger>
-      <Button variant="quiet" isPending={pending} pendingLabel={PERSON_MENU.signingOut}>
+      {/* the tours' last step points here (shared/tour/tours.ts, PERSON_MENU_BUTTON) */}
+      <Button variant="quiet" isPending={pending} pendingLabel={PERSON_MENU.signingOut} data-tour="shell.person">
         {displayName}
         <Icon name="chevron" size="sm" />
       </Button>
@@ -81,6 +85,11 @@ export function PersonMenu({ api, session }: PersonMenuProps): ReactNode {
                 </Fragment>
               ))}
             </Header>
+            {tour.tours.map((choice) => (
+              <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(styles.item)} onAction={() => tour.start(choice.id)}>
+                {choice.label}
+              </MenuItem>
+            ))}
             <MenuItem id="sign-out" className={cx(styles.item)} onAction={() => void signOut()}>
               {PERSON_MENU.signOut}
             </MenuItem>

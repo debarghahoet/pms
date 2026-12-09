@@ -41,6 +41,13 @@ export const Banners = z.strictObject({
 });
 
 /**
+ * Set while an admin views the app as the person `Session.person` names (API-347): who is really signed in, and when the
+ * viewing ends by itself. Everything else in the session is the viewed person's.
+ */
+export const ViewingAs = z.strictObject({ displayName: DisplayName, startedAt: Instant, expiresAt: Instant });
+export type ViewingAs = z.infer<typeof ViewingAs>;
+
+/**
  * API-005. 08 §7.3 lists person, roles, flags, mode, notice and `stepUpUntil`, and §A4.1a adds `via`. Added here: the
  * session's limits, which SessionDialog's warnings need (12 CMP-56; AZ-13, AZ-14), the capabilities, and the banners.
  * The work email is left out: the shell doesn't show it.
@@ -52,6 +59,11 @@ export const Session = z.strictObject({
   roles: z.array(RoleHeld).max(50),
   prefs: Prefs,
   mode: AccessMode,
+  /**
+   * `null`, or the admin behind a view-only look at someone else's workspace. The server always sends one of the two; a
+   * session without the field (an older answer, a test's fixture) reads as not viewing.
+   */
+  viewingAs: ViewingAs.nullable().optional(),
   notice: MaintenanceNotice.nullable(),
   /** The end of the 10-minute step-up window (08 §8.4), if one is open. */
   stepUpUntil: Instant.nullable(),

@@ -8,6 +8,17 @@ import { SESSION_ENDPOINTS } from './session.ts';
 import { SCORECARD_ENDPOINTS } from './scorecards.ts';
 import { TASK_ENDPOINTS } from './tasks.ts';
 import { TEAM_ENDPOINTS } from './team.ts';
+import { WS_FEEDBACK_ENDPOINTS } from './ws-feedback.ts';
+import { WS_HOME_ENDPOINTS } from './ws-home.ts';
+import { WS_INSIGHTS_ENDPOINTS } from './ws-insights.ts';
+import { WS_MEETINGS_ENDPOINTS } from './ws-meetings.ts';
+import { WS_OKR_ENDPOINTS } from './ws-okr.ts';
+import { WS_ORG_ENDPOINTS } from './ws-org.ts';
+import { WS_PEOPLE_ENDPOINTS } from './ws-people.ts';
+import { WS_PREFS_ENDPOINTS } from './ws-prefs.ts';
+import { WS_REVIEWS_ENDPOINTS } from './ws-reviews.ts';
+import { WS_TARGETS_ENDPOINTS } from './ws-targets.ts';
+import { WS_VIEWAS_ENDPOINTS } from './ws-viewas.ts';
 
 export const API_ENDPOINTS = {
   ...AUTH_ENDPOINTS,
@@ -18,5 +29,17 @@ export const API_ENDPOINTS = {
   ...CYCLE_ENDPOINTS,
   ...TEAM_ENDPOINTS,
   ...SCORECARD_ENDPOINTS,
+  // The workspace (docs/dev/workspace.md): API-200 to API-359, each module's table from its own file.
+  ...WS_OKR_ENDPOINTS,
+  ...WS_TARGETS_ENDPOINTS,
+  ...WS_MEETINGS_ENDPOINTS,
+  ...WS_FEEDBACK_ENDPOINTS,
+  ...WS_REVIEWS_ENDPOINTS,
+  ...WS_PEOPLE_ENDPOINTS,
+  ...WS_HOME_ENDPOINTS,
+  ...WS_ORG_ENDPOINTS,
+  ...WS_PREFS_ENDPOINTS,
+  ...WS_VIEWAS_ENDPOINTS,
+  ...WS_INSIGHTS_ENDPOINTS,
 } as const;
 export type ApiEndpointId = keyof typeof API_ENDPOINTS;

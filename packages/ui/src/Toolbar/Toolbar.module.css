@@ -1,0 +1,22 @@
+/* Toolbar: DESIGN.md's toolbar ladder: controls 8 apart, groups 16 apart; it sits on the page, so no padding of its own. */
+@layer components {
+  .root {
+    display: flex;
+    flex-wrap: wrap;                                          /* the end slot drops to its own line when both don't fit */
+    align-items: flex-end;                                    /* a labelled field and a button share their bottom edge */
+    justify-content: space-between;
+    gap: var(--space-4);                                      /* between the slots, in a row or wrapped */
+    min-inline-size: 0;
+  }
+  .slot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-2);                                      /* between controls, in a row or wrapped */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .slot[data-slot="end"] {
+    margin-inline-start: auto;                                /* the actions keep the end edge, alone or wrapped */
+  }
+}

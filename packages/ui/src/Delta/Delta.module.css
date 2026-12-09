@@ -1,0 +1,30 @@
+/* Delta: arrow, signed figure, period: one 20 px line, 4 between the arrow and the figure, 6 before the period. */
+@layer components {
+  .root {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-1);
+    min-block-size: 1lh;
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-label-weight);
+    letter-spacing: var(--text-help-tracking);
+    font-variant-numeric: var(--font-numeric);
+    color: var(--color-text-muted);
+  }
+  .root[data-tone="positive"] {
+    color: var(--color-success-text);
+  }
+  .root[data-tone="danger"] {
+    color: var(--color-danger-text);
+  }
+  .change {
+    white-space: nowrap;
+  }
+  .period {
+    margin-inline-start: var(--space-1-5);
+    color: var(--color-text-muted);
+    font-weight: var(--text-help-weight);
+  }
+}
