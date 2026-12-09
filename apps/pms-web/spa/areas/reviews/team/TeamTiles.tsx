@@ -3,9 +3,10 @@
 import { KpiStrip } from '@pms/ui';
 import type { WsReviewTeam } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
+import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { percentOf, reviewsHref, type ReviewsSearch } from '../model.ts';
+import { reviewsHref, type ReviewsSearch } from '../model.ts';
 
 const T = REVIEWS.team.tiles;
 
@@ -16,22 +17,16 @@ export function TeamTiles({ items, search }: { items: WsReviewTeam['items']; sea
   const written = direct.filter((item) => item.managerSubmitted).length;
   return (
     <KpiStrip>
-      <Kpi label={T.selfIn} value={selfIn} unit={T.ofPeople(items.length)} meter={{ value: percentOf(selfIn, items.length), label: T.selfIn }} helper={T.share(percentOf(selfIn, items.length))} />
+      <Kpi label={T.selfIn} value={selfIn} unit={T.ofPeople(items.length)} tone={countTone('neutral', selfIn)} helper="" />
       <Kpi
         label={T.toWrite}
         value={toWrite}
         unit={T.ofPeople(direct.length)}
-        tone={toWrite > 0 ? 'warning' : 'neutral'}
-        helper={toWrite === 0 ? T.allDone : T.waiting}
+        tone={countTone('entry_due', toWrite)}
+        helper=""
         {...(toWrite === 0 ? {} : { href: reviewsHref({ ...search, tab: 'team' }, { show: 'todo' }), linkText: T.show })}
       />
-      <Kpi
-        label={T.written}
-        value={written}
-        unit={T.ofPeople(direct.length)}
-        meter={{ value: percentOf(written, direct.length), label: T.written, tone: 'positive' }}
-        helper={T.share(percentOf(written, direct.length))}
-      />
+      <Kpi label={T.written} value={written} unit={T.ofPeople(direct.length)} tone={countTone('neutral', written)} helper="" />
     </KpiStrip>
   );
 }

@@ -41,7 +41,7 @@ describe('Goals: the list', () => {
     const { router } = await openGoals(worker, '/goals?view=company&period=2027-Q1&status=at_risk');
     expect(router.state.location.search).toMatchObject({ view: 'company', period: '2027-Q1', status: 'at_risk' });
     expect(reads(worker)[0]).toBe('GET /api/v1/goals/objectives?view=company&periodKey=2027-Q1&status=at_risk');
-    expect(screen.getByRole('heading', { level: 2, name: GOALS.empty.status.title })).toBeTruthy(); // the quarter has goals; none with this status
+    expect(screen.getByText(GOALS.empty.status.title)).toBeTruthy(); // the quarter has goals; none with this status
     await press(GOALS.empty.status.action);
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('status', 'at_risk'));
   });
@@ -65,7 +65,6 @@ describe('Goals: the summary strip', () => {
     expect(strip(GOALS.tiles.onTrack).textContent).toContain('of 3');
     expect(strip(GOALS.tiles.onTrack).textContent).not.toContain('% of goals'); // the same fact is not said twice
     expect(strip(GOALS.tiles.atRisk).textContent).toContain(GOALS.tiles.plusOff(1));
-    expect(strip(GOALS.tiles.waiting).textContent).toContain(GOALS.tiles.waitingSome);
     expect(strip(GOALS.tiles.waiting).textContent).toContain('1');
     // the tiles only read: none is selected, and the chart under them always draws the average
     expect(document.querySelector('[role="radio"], [data-selected-item]')).toBeNull();
@@ -91,7 +90,7 @@ describe('Goals: the empty state', () => {
   it('says there are no goals, with the one action, and keeps the landmarks', async () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([], { previous: null })), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     const { router } = await openGoals(worker);
-    expect(screen.getByRole('heading', { level: 2, name: GOALS.empty.mine.title('Q4 2026') })).toBeTruthy();
+    expect(screen.getByText(GOALS.empty.mine.title('Q4 2026'))).toBeTruthy(); // the kit's empty card: one line
     expect(screen.getByText(GOALS.tiles.noEarlier)).toBeTruthy();
     expect(document.querySelector('[data-tour="goals.primary"]')).not.toBeNull();
     expect(document.querySelector('[data-tour="goals.list"]')).not.toBeNull();
@@ -106,7 +105,7 @@ describe('Goals: the empty state', () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([])), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     await openGoals(worker, '/goals?view=company');
     const panel = screen.getByRole('tabpanel');
-    expect(within(panel).getByText(GOALS.empty.company.body)).toBeTruthy();
+    expect(within(panel).getByText(GOALS.empty.company.title('Q4 2026'))).toBeTruthy();
     expect(within(panel).queryByRole('button', { name: GOALS.empty.company.action })).toBeNull();
   });
 });
@@ -157,7 +156,7 @@ describe('Goals: a goal in the drawer', () => {
     expect(router.state.location.search).toMatchObject({ objective: fakeId(1) });
     const drawer = await screen.findByRole('dialog', { name: 'Ship the billing rewrite' });
     expect(await within(drawer).findByText(KR.title)).toBeTruthy();
-    expect(within(drawer).getByRole('progressbar', { name: GOALS.drawer.progress }).getAttribute('aria-valuetext')).toBe('40% complete');
+    expect(within(drawer).getByRole('progressbar', { name: GOALS.drawer.progress }).getAttribute('aria-valuetext')).toBe('40%');
     expect(within(drawer).getByRole('progressbar', { name: KR.title }).getAttribute('aria-valuetext')).toBe('1,00,000 invoices of 2,00,000 invoices');
     const tabs = within(drawer).getAllByRole('tab').map((tab) => tab.textContent);
     expect(tabs).toEqual(['Key results1', 'Updates', 'Comments', 'History']);

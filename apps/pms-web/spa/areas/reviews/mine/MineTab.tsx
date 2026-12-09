@@ -45,7 +45,7 @@ export function MineTab(): ReactNode {
           {admin ? REVIEWS.mine.empty.admin : REVIEWS.mine.empty.body}
         </PageEmpty>
       ) : (
-        <Section title={REVIEWS.mine.heading} note={REVIEWS.mine.note} tour="reviews.list">
+        <Section title={REVIEWS.mine.heading} tour="reviews.list">
           <CardGrid columns={2} as="list" className={STAGGER}>
             {items.map((item) => (
               <li key={item.id} className="motion-rise">

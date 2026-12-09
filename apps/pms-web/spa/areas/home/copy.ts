@@ -116,6 +116,10 @@ export const HOME_PAGE = {
     done: 'Done',
     tour: 'Take the tour',
     hide: 'Hide this list',
+    /** What the three buttons say on the card, short enough for a phone's width; their names for assistive technology are the full words above. */
+    stepsShort: 'Steps',
+    tourShort: 'Tour',
+    hideShort: 'Hide',
     hidden: 'Getting started is hidden.',
     show: 'Show it again',
     hiddenToast: 'Getting started hidden',
@@ -147,7 +151,8 @@ export const HOME_PAGE = {
     year: 'This year',
     /** After a change: against the window before. */
     vs: { month: 'vs last month', quarter: 'vs last quarter', year: 'vs last year' } as const satisfies Record<WsHomePeriodKey, string>,
-    noEarlier: 'No earlier period',
+    /** Where nothing of the person's was in the window before: a change against it would be against nothing. */
+    noEarlier: { month: 'No earlier month', quarter: 'No earlier quarter', year: 'No earlier year' } as const satisfies Record<WsHomePeriodKey, string>,
     points: 'points',
     /** After a change in a percentage: "+4 pts". */
     pts: 'pts',
@@ -331,6 +336,7 @@ export const HOME_PAGE = {
   },
 
   team: {
+    figures: 'Team figures',
     title: 'Your team',
     more: 'More for your team',
     note: 'The people who report to you, at any level.',
@@ -364,7 +370,7 @@ export const HOME_PAGE = {
     cycleStarted: 'Started and finished',
     cycleNone: 'Not started',
     canInvite: 'Can be sent from here',
-    cannotInvite: 'Not set up: share the sign-in link yourself',
+    cannotInvite: 'Not set up: share the link',
     managePeople: 'Manage people',
   },
 } as const;

@@ -1,26 +1,31 @@
-// The grade scale (admins): the default scale new cycles copy. Each grade has a name, what it means, its performance band
-// and an optional expected share. The scale is best first; the header's one primary action saves it. A cycle that has been
-// made keeps the scale it was made with.
+// The grade scale (admins): the default scale new cycles copy, as a compact table, best first: each grade's name, what it
+// means, its performance band and its expected share. A row opens the grade's drawer (`?grade=`), where it is edited, moved
+// and removed; "Add a grade" opens a new one. The header's one primary action saves the scale. A cycle that has been made keeps
+// the scale it was made with.
 import type { WsGrade } from '@pms/contracts/api';
-import { announce, Button, InlineMessage } from '@pms/ui';
+import { announce, Button, Card, DataTable } from '@pms/ui';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
-import { CardGrid, PageError, Section } from '../../../shared/layout.tsx';
+import { PageError } from '../../../shared/layout.tsx';
+import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { writeMessage } from '../../../shared/write.ts';
-import { ButtonRow, Muted, Stack, STAGGER } from '../components/layout.tsx';
+import { ButtonRow, Muted, Stack } from '../components/layout.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { WriteError } from '../components/fields.tsx';
 import { REVIEWS } from '../copy.ts';
-import { keyFor } from '../model.ts';
+import { keyFor, reviewsHref } from '../model.ts';
 import { useSaveGrades } from '../mutations.ts';
+import { GRADE_COLUMNS } from '../columns.ts';
 import { useReviewsTab } from '../useReviewsTab.ts';
-import { GradeCard, type GradeFocus } from './GradeCard.tsx';
+import { GradeDrawer, type GradeFocus } from './GradeDrawer.tsx';
+import styles from './grades.module.css';
 import { blankDraft, checkGrades, draftOf, type GradeDraft, type GradeErrors, GRADES_MAX, GRADES_MIN, hasErrors } from './gradeDrafts.ts';
 
 const G = REVIEWS.grades;
 
 export function GradesTab(): ReactNode {
-  const { loaded, tabs } = useReviewsTab('grades');
+  const { loaded, tabs, search } = useReviewsTab('grades');
+  const overlay = useSearchOverlay('grade');
   const viewOnly = useViewOnly();
   const [drafts, setDrafts] = useState<readonly GradeDraft[]>(() => loaded.data.gradeScale.map(draftOf));
   const [shown, setShown] = useState<GradeErrors | null>(null);
@@ -57,8 +62,7 @@ export function GradesTab(): ReactNode {
     if (gone === undefined) return;
     const next = drafts.filter((_, at) => at !== index);
     setDrafts(next);
-    const neighbour = next[index] ?? next[index - 1];
-    if (neighbour !== undefined) setFocus({ id: neighbour.id, part: 'label' });
+    overlay.close();
     announce(G.removed(nameOf(gone, index)));
   };
   const add = (): void => {
@@ -66,6 +70,7 @@ export function GradesTab(): ReactNode {
     const draft = blankDraft(serial.current);
     setDrafts([...drafts, draft]);
     setFocus({ id: draft.id, part: 'label' });
+    overlay.open(draft.id);
     announce(G.added(drafts.length + 1));
   };
 
@@ -82,6 +87,16 @@ export function GradesTab(): ReactNode {
     save.mutate({ gradeScale });
   };
 
+  const editingIndex = drafts.findIndex((draft) => draft.id === overlay.value);
+  const editing = editingIndex < 0 ? undefined : drafts[editingIndex];
+  const cells: Record<string, (draft: GradeDraft) => ReactNode> = {
+    grade: (draft) => {
+      const name = nameOf(draft, drafts.indexOf(draft));
+      return shown?.labels.get(draft.id) === undefined && shown?.descriptions.get(draft.id) === undefined ? name : <span className={styles.refusal}>{`${name}. ${G.needsAttention}`}</span>;
+    },
+    meaning: (draft) => draft.description,
+    band: (draft) => REVIEWS.band[draft.band],
+    share: (draft) => (draft.share === null ? G.noShare : `${draft.share}%`),  };
   const sum = drafts.reduce<number>((total, draft) => total + (draft.share ?? 0), 0);
   const anyShare = drafts.some((draft) => draft.share !== null);
   const action = (
@@ -93,36 +108,42 @@ export function GradesTab(): ReactNode {
   return (
     <ReviewsFrame tabs={tabs} current="grades" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
-      <Section title={G.heading} note={`${G.note} ${G.best}.`} tour="reviews.list">
+      <div data-tour="reviews.list">
         <Stack>
-          <CardGrid columns={2} as="list" className={STAGGER}>
-            {drafts.map((draft, index) => (
-              <li key={draft.id} className="motion-rise">
-                <GradeCard
-                  draft={draft}
-                  index={index}
-                  total={drafts.length}
-                  canRemove={drafts.length > GRADES_MIN}
-                  errors={{ label: shown?.labels.get(draft.id), description: shown?.descriptions.get(draft.id) }}
-                  focus={focus?.id === draft.id ? focus.part : null}
-                  onFocused={clearFocus}
-                  onChange={(patch) => change(draft.id, patch)}
-                  onMove={(by) => move(index, by)}
-                  onRemove={() => remove(index)}
-                />
-              </li>
-            ))}
-          </CardGrid>
-          <ButtonRow>
-            {drafts.length >= GRADES_MAX ? null : <Button onPress={add}>{G.add}</Button>}
-            <Muted aria-live="polite">{anyShare ? G.total(sum) : G.totalNone}</Muted>
-          </ButtonRow>
-          <InlineMessage variant="info">{G.shareHelp}</InlineMessage>
-          <WriteError message={shown?.shares} />
-          <WriteError message={shown?.count} />
-          <WriteError message={writeMessage(save.error)} />
+          <Card
+            as="section"
+            icon="chart"
+            heading={G.heading}
+            info={G.shareHelp}
+            footer={<ButtonRow>{drafts.length >= GRADES_MAX ? null : <Button variant="quiet" onPress={add}>{G.add}</Button>}<Muted aria-live="polite">{anyShare ? G.total(sum) : G.totalNone}</Muted></ButtonRow>}
+          >
+            <DataTable<GradeDraft>
+              flush
+              truncate
+              caption={G.caption}
+              density="compact"
+              rows={drafts}
+              rowKey={(draft) => draft.id}
+              rowHref={(draft) => reviewsHref(search, { tab: 'grades', grade: draft.id })}
+              columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
+            />
+          </Card>
+          <WriteError message={shown?.shares ?? shown?.count ?? writeMessage(save.error)} />
         </Stack>
-      </Section>
+      </div>
+      <GradeDrawer
+        draft={editing}
+        index={editingIndex}
+        total={drafts.length}
+        canRemove={drafts.length > GRADES_MIN}
+        errors={{ label: editing === undefined ? undefined : shown?.labels.get(editing.id), description: editing === undefined ? undefined : shown?.descriptions.get(editing.id) }}
+        focus={focus !== null && focus.id === editing?.id ? focus.part : null}
+        onFocused={clearFocus}
+        onChange={(patch) => editing !== undefined && change(editing.id, patch)}
+        onMove={(by) => move(editingIndex, by)}
+        onRemove={() => remove(editingIndex)}
+        onOpenChange={overlay.onOpenChange}
+      />
     </ReviewsFrame>
   );
 }

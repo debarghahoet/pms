@@ -67,6 +67,11 @@ export type FormShellProps<T> = Variant<T> & {
   /** "Ctrl+Enter submits" (W-03). */
   hint?: string;
   /**
+   * Leaves the primary action out of the footer, for a form shown in parts (FormSteps) until its last part: the footer keeps its save status and
+   * hint. Ctrl+Enter still submits, so `validate` and `onSubmit` must treat a part that is not the last as "go on", not as a send.
+   */
+  hideSubmit?: boolean;
+  /**
    * The id of the words saying why the form can't be sent now: paused, read-only mode, or a conflict being decided.
    * Submit stays focusable but disabled with that reason (12 §3.0.2), and nothing saves until it clears.
    */
@@ -86,7 +91,7 @@ const BUTTON_TYPES = new Set(['submit', 'button', 'reset', 'image']);
 export function FormShell<T>(props: FormShellProps<T>): ReactElement {
   const {
     variant, draft, onSave, children, visibleTo, errors, validate, onSubmit, submitLabel, pendingLabel, secondary, end,
-    hint, blockedReasonId, className, ref,
+    hint, hideSubmit = false, blockedReasonId, className, ref,
   } = props;
   const form = useRef<HTMLFormElement>(null);
   const summary = useRef<HTMLDivElement>(null);
@@ -206,15 +211,17 @@ export function FormShell<T>(props: FormShellProps<T>): ReactElement {
         {...(hint ? { hint } : {})}
         {...(end ? { end } : {})}
       >
-        <Button
-          type="submit"
-          variant="primary"
-          isPending={submitting}
-          pendingLabel={pendingLabel}
-          {...(blockedReasonId ? { disabledReasonId: blockedReasonId } : {})}
-        >
-          {submitLabel}
-        </Button>
+        {hideSubmit ? null : (
+          <Button
+            type="submit"
+            variant="primary"
+            isPending={submitting}
+            pendingLabel={pendingLabel}
+            {...(blockedReasonId ? { disabledReasonId: blockedReasonId } : {})}
+          >
+            {submitLabel}
+          </Button>
+        )}
         {secondary}
       </ActionBar>
     </form>

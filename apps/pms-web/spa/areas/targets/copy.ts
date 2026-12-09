@@ -14,11 +14,23 @@ export const TARGETS = {
   addEntry: 'Add entry',
   setTarget: 'Set target',
 
+  /** Which targets: the live ones, or those archived. The period is the picker's. */
   scope: {
-    label: 'Period',
-    current: 'Current periods',
-    past: 'Past periods',
+    label: 'Show',
+    current: 'Active',
     archived: 'Archived',
+  },
+  /** The quarter picker: "Q4 2026". */
+  period: { label: 'Quarter', name: (key: string): string => `Q${key.slice(6)} ${key.slice(0, 4)}` },
+  periodPicker: {
+    previous: 'Previous quarter',
+    next: 'Next quarter',
+    earliest: 'This is the earliest quarter',
+    latest: 'This is the latest quarter',
+    current: (label: string): string => `Current (${label})`,
+    search: 'Search quarters',
+    noMatches: 'No matches',
+    none: 'No quarters',
   },
   filters: {
     label: 'Target filters',
@@ -49,11 +61,6 @@ export const TARGETS = {
     noTargets: 'No targets yet',
   },
 
-  breakdown: {
-    title: 'Targets by pace',
-    summary: (good: number, total: number): string => `${good} of ${total} targets are ahead of pace or on it.`,
-  },
-  noTargetsShort: 'No targets yet.',
   pace: { ahead: 'Ahead', on_pace: 'On pace', behind: 'Behind', notStarted: 'Not started' },
   entryDue: 'Entry due',
   card: {

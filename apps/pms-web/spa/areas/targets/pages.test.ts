@@ -73,7 +73,7 @@ const detailOf = (t: WsTarget, more: Partial<WsTargetDetail> = {}): WsTargetDeta
   ...more,
 });
 
-const mine = (items: readonly WsTarget[]) => on(WS_TARGETS_ENDPOINTS['API-220'], () => ({ items: [...items], truncated: false }));
+const mine = (items: readonly WsTarget[]) => on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => ({ items: query.scope === 'past' ? [] : [...items], truncated: false }));
 const press = (name: string | RegExp) => act(() => fireEvent.click(screen.getByRole('button', { name })));
 /** The page's one primary action, found by the tour's landmark, since each card has an Add entry button of its own. */
 const primary = (): HTMLElement => document.querySelector<HTMLElement>('[data-tour="targets.primary"]') as HTMLElement;
@@ -131,7 +131,8 @@ describe('My targets: the data', () => {
     expect(screen.getByRole('group', { name: TARGETS.tiles.average }).textContent).toContain(TARGETS.tiles.vsPace(29));
     // one value to a tile: "1 of 2", and no share of the same fact under it
     expect(screen.getByRole('main').textContent).not.toContain('% of targets');
-    expect(screen.getByText(TARGETS.breakdown.title)).toBeTruthy();
+    // the breakdown says what the strip already says, so it is gone
+    expect(screen.queryByText('Targets by pace')).toBeNull();
   });
 
   it('filters by status from the URL, and says when nothing matches', async () => {
@@ -153,7 +154,7 @@ describe('My targets: the data', () => {
     const { go } = await openTargets(worker);
     await go('/targets?scope=archived');
     expect(await screen.findByRole('link', { name: 'Old metric' })).toBeTruthy();
-    expect(seen).toEqual(['current', 'archived']);
+    expect(seen).toEqual(['current', 'past', 'archived']); // the live ones are two reads (the quarter shown may end after or begin before today)
     // an archived target takes no entries
     expect(screen.queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
   });
@@ -168,21 +169,33 @@ describe('My targets: the toolbar and the cards\' period', () => {
     const views = within(toolbar.getByRole('radiogroup', { name: TARGETS.views.label }));
     expect(views.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([TARGETS.views.mine, TARGETS.views.team]);
     expect(views.getByRole('radio', { name: TARGETS.views.mine }).getAttribute('aria-checked')).toBe('true');
-    // the period (here the one every target shares, said once) and the status, each a chip with its label inside; no stacked labels
-    expect(toolbar.getByRole('button', { name: `${TARGETS.scope.label}: December 2026` })).toBeTruthy();
+    // what to show and the status, each a chip with its label inside, and the quarter as a picker: no stacked labels, no breakdown row
+    expect(toolbar.getByRole('button', { name: `${TARGETS.scope.label}: ${TARGETS.scope.current}` })).toBeTruthy();
     expect(toolbar.getByRole('button', { name: `${TARGETS.filters.pace}: ${TARGETS.filters.allPaces}` })).toBeTruthy();
-    expect(screen.queryByText('Show')).toBeNull();
+    expect(toolbar.getByRole('group', { name: TARGETS.period.label })).toBeTruthy();
+    expect(toolbar.getByRole('button', { name: /Q4 2026/ })).toBeTruthy();
     expect(screen.queryByText('Show breakdown')).toBeNull();
-    // the breakdown is a closed row under the figures
-    expect(document.querySelector('details')?.hasAttribute('open')).toBe(false);
+    expect(document.querySelector('details')).toBeNull();
   });
 
-  it('states the shared period once, and a card says its own only when it differs', async () => {
+  it('states the quarter once, in the picker, and a card says its own period only when it is not that quarter', async () => {
     await openTargets(signedIn({}, mine([CAMPAIGN, SPEND, OTHER])));
     const cards = list().getAllByRole('listitem').map((card) => within(card as HTMLElement));
-    expect(cards[0]?.queryByText(/December 2026/)).toBeNull();
-    expect(cards[1]?.queryByText(/December 2026/)).toBeNull();
-    expect(cards[2]?.getByText(periodWords(OTHER))).toBeTruthy();
+    // the December targets are not the quarter, so they say their own; the quarter's own target does not repeat the picker
+    expect(cards[0]?.getByText(periodWords(CAMPAIGN))).toBeTruthy();
+    expect(cards[1]?.getByText(periodWords(SPEND))).toBeTruthy();
+    expect(cards[2]?.queryByText(periodWords(OTHER))).toBeNull();
+  });
+
+  it('narrows the list to the quarter in the address, and reads nothing again for it', async () => {
+    const worker = signedIn({}, mine([CAMPAIGN, SPEND, OTHER]));
+    const { go } = await openTargets(worker, '/targets?period=2026-Q1');
+    expect(screen.getByRole('heading', { level: 2, name: TARGETS.mine.empty.title })).toBeTruthy(); // none in that quarter: no dead "Clear filters"
+    expect(screen.queryByRole('button', { name: TARGETS.noMatch.action })).toBeNull();
+    const before = reads(worker, '/api/v1/targets/mine');
+    await go('/targets?period=2026-Q4');
+    expect(await screen.findByRole('link', { name: 'Quarterly pipeline' })).toBeTruthy();
+    expect(reads(worker, '/api/v1/targets/mine')).toBe(before);
   });
 
   it('shows the last entry in the footer, in amber with its mark while an entry is due', async () => {
@@ -193,7 +206,7 @@ describe('My targets: the toolbar and the cards\' period', () => {
   });
 
   it('opens the team view from the switch', async () => {
-    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: [], truncated: false, departments: [] })) });
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : [], truncated: false, departments: [] })) });
     await openTargets(worker);
     await act(() => fireEvent.click(screen.getByRole('radio', { name: TARGETS.views.team })));
     await waitFor(() => expect(worker.calls.some((call) => call.startsWith('GET /api/v1/targets/team'))).toBe(true));
@@ -213,7 +226,7 @@ describe('My targets: the empty state', () => {
   });
 
   it('points a manager to the team view with one primary action', async () => {
-    const { router } = await openTargets(signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: [], truncated: false, departments: [] })) }));
+    const { router } = await openTargets(signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : [], truncated: false, departments: [] })) }));
     expect(screen.getByRole('radiogroup', { name: TARGETS.views.label })).toBeTruthy();
     await press(TARGETS.mine.empty.teamAction);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: 'team' }));
@@ -228,7 +241,7 @@ describe('Targets: loading and errors', () => {
     const ready = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    const worker = signedIn({}, on(WS_TARGETS_ENDPOINTS['API-220'], () => ready.then(() => ({ items: [CAMPAIGN], truncated: false }))));
+    const worker = signedIn({}, on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => ready.then(() => ({ items: query.scope === 'past' ? [] : [CAMPAIGN], truncated: false }))));
     const { router } = await openApp('/home', worker);
     act(() => {
       void router.navigate({ to: '/targets' });
@@ -248,19 +261,19 @@ describe('Targets: loading and errors', () => {
 
   it('says it has nothing to show when the read fails, and its button reads again', async () => {
     let up = false;
-    const worker = signedIn({}, on(WS_TARGETS_ENDPOINTS['API-220'], () => (up ? { items: [CAMPAIGN], truncated: false } : apiError('INTERNAL', 500))));
+    const worker = signedIn({}, on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => (up ? { items: query.scope === 'past' ? [] : [CAMPAIGN], truncated: false } : apiError('INTERNAL', 500))));
     await openTargets(worker);
     expect(screen.getByText(TARGETS.failed)).toBeTruthy();
     up = true;
     await press(PAGE_STATES.reload);
     expect(await screen.findByRole('link', { name: 'Qualified leads' })).toBeTruthy();
-    expect(reads(worker, '/api/v1/targets/mine')).toBe(2);
+    expect(reads(worker, '/api/v1/targets/mine')).toBe(4); // two reads each time: the live targets whose period has not ended, and those whose has
   });
 });
 
 describe('Team targets', () => {
   const rows = [target(20, { subject: REPORT, metricName: 'Leads generated', pace: 'behind', achievementPercent: 20, entryDue: true }), target(21, { subject: wsPerson(3, 'Report A2'), metricName: 'Spend' })];
-  const team = (departments: { id: string; name: string }[] = []) => on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments }));
+  const team = (departments: { id: string; name: string }[] = []) => on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : rows, truncated: false, departments }));
 
   it('lists each person\'s target with its achievement, status and figures, and opens one in the drawer', async () => {
     const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...team(), ...on(WS_TARGETS_ENDPOINTS['API-223'], ({ params }) => detailOf(rows.find((row) => row.id === params.id) ?? rows[0]!, { canEdit: true })) });
@@ -282,7 +295,7 @@ describe('Team targets', () => {
     expect(within(drawer).getByText('Set the target')).toBeTruthy();
     expect(within(drawer).getByRole('button', { name: TARGETS.details.edit })).toBeTruthy();
     expect(within(drawer).getByRole('button', { name: TARGETS.details.archive })).toBeTruthy();
-    expect(reads(worker, '/api/v1/targets/team')).toBe(1);
+    expect(reads(worker, '/api/v1/targets/team')).toBe(2); // the live targets are two reads
   });
 
   it('gives an admin the department filter, read from the URL', async () => {
@@ -291,12 +304,12 @@ describe('Team targets', () => {
       ...mine([]),
       ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => {
         seen.push(query.departmentId);
-        return { items: rows, truncated: false, departments: [{ id: fakeId(50), name: 'Department A' }] };
+        return { items: query.scope === 'past' ? [] : rows, truncated: false, departments: [{ id: fakeId(50), name: 'Department A' }] };
       }),
     });
     await openTargets(worker, `/targets?view=team&dept=${fakeId(50)}`);
     expect(screen.getByRole('button', { name: /Department/ })).toBeTruthy();
-    expect(seen).toEqual([fakeId(50)]);
+    expect(seen).toEqual([fakeId(50), fakeId(50)]); // the live ones are two reads
   });
 });
 
@@ -304,7 +317,7 @@ describe('Adding an entry', () => {
   it('sends the date, the value in thousandths and the note, then says so and shows the new figures', async () => {
     let items = [CAMPAIGN];
     const worker = signedIn({}, {
-      ...on(WS_TARGETS_ENDPOINTS['API-220'], () => ({ items, truncated: false })),
+      ...on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => ({ items: query.scope === 'past' ? [] : items, truncated: false })),
       ...on(WS_TARGETS_ENDPOINTS['API-227'], ({ params, body }) => {
         items = [{ ...CAMPAIGN, actualValue: 520_000, achievementPercent: 52, entryCount: 4 }];
         expect(params.id).toBe(CAMPAIGN.id);
@@ -331,7 +344,7 @@ describe('Adding an entry', () => {
   it('sends an entry of 12 as 12 000 thousandths, and the card then shows 12', async () => {
     let items = [CAMPAIGN];
     const worker = signedIn({}, {
-      ...on(WS_TARGETS_ENDPOINTS['API-220'], () => ({ items, truncated: false })),
+      ...on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => ({ items: query.scope === 'past' ? [] : items, truncated: false })),
       ...on(WS_TARGETS_ENDPOINTS['API-227'], ({ body }) => {
         expect(body.value).toBe(12_000);
         items = [{ ...CAMPAIGN, actualValue: body.value, achievementPercent: 1 }];
@@ -382,7 +395,7 @@ describe('Setting and archiving targets', () => {
   const managerWorker = (more: Record<string, ReturnType<typeof on>[string]> = {}) =>
     signedIn({ capabilities: ['workspace.manager'] }, {
       ...mine([]),
-      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : rows, truncated: false, departments: [] })),
       ...on(WS_TARGETS_ENDPOINTS['API-222'], () => ({ items: [REPORT, wsPerson(3, 'Report A2')] })),
       ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })),
       ...more,
@@ -484,7 +497,7 @@ describe('review: what the drawer and the cards offer', () => {
   const teamWorker = () =>
     signedIn({ capabilities: ['workspace.manager'] }, {
       ...mine([]),
-      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : rows, truncated: false, departments: [] })),
       ...on(WS_TARGETS_ENDPOINTS['API-223'], ({ params }) => detailOf(rows.find((row) => row.id === params.id) ?? (rows[0] as WsTarget), { canEdit: true })),
     });
   const metricField = (drawer: HTMLElement) => within(drawer).findByRole('textbox', { name: new RegExp(TARGETS.form.metric) }) as Promise<HTMLInputElement>;
@@ -546,7 +559,7 @@ describe('accessibility', () => {
   const managerWorker = () =>
     signedIn({ capabilities: ['workspace.manager'] }, {
       ...mine([]),
-      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : rows, truncated: false, departments: [] })),
       ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })),
     });
   const levelOf = (heading: HTMLElement): number => Number(heading.tagName.slice(1));
@@ -615,7 +628,7 @@ describe('accessibility', () => {
   it('says in words which fields are required, after the people step of setting a target and in the edit form', async () => {
     const worker = signedIn({ capabilities: ['workspace.manager'] }, {
       ...mine([]),
-      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : rows, truncated: false, departments: [] })),
       ...on(WS_TARGETS_ENDPOINTS['API-222'], () => ({ items: [REPORT] })),
       ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })),
     });
@@ -634,7 +647,7 @@ describe('accessibility', () => {
   });
 
   it('says in words that choosing people is required', async () => {
-    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: [], truncated: false, departments: [] })), ...on(WS_TARGETS_ENDPOINTS['API-222'], () => ({ items: [REPORT] })) });
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : [], truncated: false, departments: [] })), ...on(WS_TARGETS_ENDPOINTS['API-222'], () => ({ items: [REPORT] })) });
     await openTargets(worker, '/targets?view=team');
     await act(() => fireEvent.click(primary()));
     const drawer = await screen.findByRole('dialog', { name: TARGETS.form.createTitle });
@@ -676,7 +689,7 @@ describe('accessibility', () => {
   it("disables the drawer's writes with the one reason while an admin views as someone, and still shows the data", async () => {
     const worker = signedIn(
       { capabilities: ['workspace.manager'], viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } },
-      { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })), ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })) },
+      { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : rows, truncated: false, departments: [] })), ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })) },
     );
     await openTargets(worker, `/targets?view=team&target=${rows[0]?.id}`);
     const drawer = await screen.findByRole('dialog', { name: 'Leads generated' });
@@ -686,5 +699,30 @@ describe('accessibility', () => {
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.getAttribute('aria-describedby')).toContain(VIEW_ONLY_REASON_ID);
     }
+  });
+});
+
+describe('My targets: the quarter and the two reads', () => {
+  const ENDED = target(30, { metricName: 'September pipeline', periodLabel: 'Q3 2026', periodFrom: '2026-07-01', periodTo: '2026-09-30' });
+  const both = (current: readonly WsTarget[], past: readonly WsTarget[]) => on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => ({ items: query.scope === 'past' ? [...past] : query.scope === 'current' ? [...current] : [], truncated: false }));
+
+  it('shows a target that ended in an earlier quarter only under that quarter, and offers no entry for the quarter shown on an ended one', async () => {
+    const { go } = await openTargets(signedIn({}, both([CAMPAIGN], [ENDED])));
+    expect(screen.queryByRole('link', { name: 'September pipeline' })).toBeNull();
+    // the header's picker lists the quarter's targets only
+    await act(() => fireEvent.click(primary()));
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    expect(within(dialog).queryByText('September pipeline')).toBeNull();
+    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: TARGETS.entry.cancel })));
+    await go('/targets?period=2026-Q3');
+    expect(await screen.findByRole('link', { name: 'September pipeline' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Qualified leads' })).toBeNull();
+  });
+
+  it('offers "Clear filters" only when a filter is set', async () => {
+    const { go } = await openTargets(signedIn({}, both([CAMPAIGN], [])), '/targets?pace=behind');
+    expect(screen.getByRole('button', { name: TARGETS.noMatch.action })).toBeTruthy();
+    await go('/targets');
+    expect(screen.queryByRole('button', { name: TARGETS.noMatch.action })).toBeNull();
   });
 });

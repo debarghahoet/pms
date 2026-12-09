@@ -2,9 +2,9 @@
 // the last weeks), one-on-ones held and feedback received (columns by month). Each carries its change against the window
 // before and one line of context (UX rule 7), and opens the records it counts (rule 11).
 import type { WsHome } from '@pms/contracts/api';
-import { Delta, KpiStrip } from '@pms/ui';
+import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { averageTone, elapsedPercent } from '../../../../shared/status/kpiTone.ts';
+import { averageTone, countTone, elapsedPercent } from '../../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../../_kit/Kpi.tsx';
 import { HOME_PAGE } from '../../copy.ts';
 
@@ -29,7 +29,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.progress)}
         href="/goals?view=mine"
         linkText={H.tiles.viewGoals}
-        helper={goals.progressChange === null ? H.period.noEarlier : <Delta value={goals.progressChange} unit={H.period.pts} period={vs} />}
+        {...(goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: goals.progressChange, unit: H.period.pts, period: vs } })}
       />
       <Kpi
         label={H.kpis.achievement}
@@ -40,25 +40,27 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.achievement)}
         href="/targets"
         linkText={H.tiles.viewTargets}
-        helper={targets.achievementChange === null ? H.period.noEarlier : <Delta value={targets.achievementChange} unit={H.period.pts} period={vs} />}
+        {...(targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: targets.achievementChange, unit: H.period.pts, period: vs } })}
       />
       <Kpi
         label={H.kpis.held}
         value={oneOnOnes.held}
+        tone={countTone('neutral', oneOnOnes.held)}
         columns={oneOnOnes.heldByMonth.map((m) => m.count)}
         trendLabel={H.kpis.byMonth(H.kpis.held)}
         href="/one-on-ones"
         linkText={H.kpis.viewHeld}
-        helper={<Delta value={oneOnOnes.held - oneOnOnes.previousHeld} period={vs} />}
+        delta={{ value: oneOnOnes.held - oneOnOnes.previousHeld, period: vs }}
       />
       <Kpi
         label={H.kpis.feedback}
         value={feedback.received}
+        tone={countTone('neutral', feedback.received)}
         columns={feedback.receivedByMonth.map((m) => m.count)}
         trendLabel={H.kpis.byMonth(H.kpis.feedback)}
         href="/feedback"
         linkText={H.feedback.viewReceived}
-        helper={<Delta value={feedback.received - feedback.previousReceived} period={vs} />}
+        delta={{ value: feedback.received - feedback.previousReceived, period: vs }}
       />
     </KpiStrip>
   );

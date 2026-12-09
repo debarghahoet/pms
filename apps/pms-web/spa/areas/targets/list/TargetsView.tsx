@@ -3,15 +3,16 @@
 import type { WsTarget, WsTargetScope } from '@pms/contracts/api';
 import { InlineMessage } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { usePaged } from '../../_kit/paging.tsx';
+import { istToday } from '../../../format.ts';
 import { PageError } from '../../../shared/layout.tsx';
 import { TARGETS } from '../copy.ts';
-import type { TargetsAccess, TargetsSearch } from '../model.ts';
+import { isQuarter, overlapsQuarter, quarterOf, type TargetsAccess, type TargetsSearch } from '../model.ts';
 import type { TargetsData } from '../queries.ts';
 import { TargetFilters } from './Filters.tsx';
 import { ListEmpty } from './ListEmpty.tsx';
-import { commonPeriod, headline, matchesPace } from './listModel.ts';
+import { headline, matchesPace } from './listModel.ts';
 import styles from './list.module.css';
-import { PaceBreakdown } from './PaceBreakdown.tsx';
 import { TargetCards } from './TargetCards.tsx';
 import { TeamTable } from './TeamTable.tsx';
 import { Tiles } from './Tiles.tsx';
@@ -39,7 +40,11 @@ export interface TargetsViewProps {
 }
 
 export function TargetsView({ data, outOfDate, team, scope, search, access, viewOnly, actions }: TargetsViewProps): ReactNode {
-  const all = data.items;
+  // the quarter in the toolbar narrows the read: the targets whose period shares a day with it
+  const today = istToday();
+  const currentPeriod = quarterOf(today);
+  const period = search.period ?? currentPeriod;
+  const all = data.items.filter((target) => overlapsQuarter(target, period));
   const items = all.filter((target) => matchesPace(target, search.pace));
   const empty = (
     <ListEmpty
@@ -52,25 +57,26 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       onClearFilters={actions.clearFilters}
     />
   );
-  // the period every target shares is said once, in the toolbar; with none shared (past and archived), each card says its own
-  const common = scope === 'current' ? commonPeriod(all) : null;
+  // a team's table pages by ten rows, My targets by eight cards: the page never grows with the number of targets
+  const paged = usePaged(items, team ? 10 : 8, `${team}|${scope}|${period}|${search.pace ?? ''}|${search.dept ?? ''}`);
+  // the quarter is said once, by the picker in the toolbar; a card says its own period only when it is not that quarter
   return (
     <div className={styles.stack}>
       {outOfDate ? <PageError variant="warning" /> : null}
       <div data-tour="targets.views">
-        <TargetFilters search={search} manager={access.manager} view={team ? 'team' : 'mine'} departments={data.departments} showDepartment={team && access.admin} periodName={common?.label} />
+        <TargetFilters search={search} manager={access.manager} view={team ? 'team' : 'mine'} departments={data.departments} showDepartment={team && access.admin} period={period} currentPeriod={currentPeriod} today={today} />
       </div>
       {scope === 'current' ? <Tiles figures={headline(all)} search={search} /> : null}
-      {scope === 'current' ? <PaceBreakdown targets={all} /> : null}
       {data.truncated ? <InlineMessage variant="info">{TARGETS.truncated}</InlineMessage> : null}
       <div data-tour="targets.list">
         {team ? (
-          <TeamTable rows={items} search={search} viewOnly={viewOnly} empty={empty} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
+          <TeamTable rows={paged.rows} search={search} viewOnly={viewOnly} empty={empty} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
         ) : items.length === 0 ? (
           empty
         ) : (
-          <TargetCards targets={items} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} common={common} />
+          <TargetCards targets={paged.rows} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} isPeriod={(target) => isQuarter(target, period)} />
         )}
+        {paged.foot}
       </div>
     </div>
   );

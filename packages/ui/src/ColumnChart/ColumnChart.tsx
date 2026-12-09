@@ -41,6 +41,22 @@ const PAD = { left: 44, right: 12, top: 36, bottom: 28 } as const;
 const defaultFormat = (v: number): string => `${Math.round(v)}`;
 /** A callout is about this wide per character plus its padding, and needs this much room above a column (its height and the gap). */
 const CHAR_W = 7;
+/** The width of one character of an x label (12 px text), and the gap kept between two labels. */
+const LABEL_CHAR_W = 6.5;
+const LABEL_GAP = 6;
+
+/**
+ * The x labels as the columns' width allows (one label never touches the next): whole while they fit, cut to what fits with an ellipsis
+ * down to four characters, and below that every second, third... label only (the full names stay in the callout and the summary).
+ */
+export function fitLabels(categories: readonly string[], slot: number): (string | null)[] {
+  const room = Math.floor((slot - LABEL_GAP) / LABEL_CHAR_W);
+  const longest = Math.max(0, ...categories.map((c) => c.length));
+  if (room >= longest) return [...categories];
+  if (room >= 4) return categories.map((c) => (c.length <= room ? c : `${c.slice(0, room - 1)}…`));
+  const step = Math.ceil((longest * LABEL_CHAR_W + LABEL_GAP) / Math.max(1, slot));
+  return categories.map((c, i) => (i % step === 0 ? c : null));
+}
 const CALLOUT_PAD = 28;
 const CALLOUT_ROOM = 44;
 
@@ -157,9 +173,9 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
               <text className={styles.referenceLabel} x={plot.x + 4} y={yAt(reference.value) - 6} textAnchor="start">{reference.label}</text>
             </g>
           ) : null}
-          {categories.map((c, i) => (
-            <text key={`${c}-${i}`} className={cx(styles.xLabel, i === active && styles.xLabelOn)} x={xAt(i)} y={height - 8} textAnchor="middle">{c}</text>
-          ))}
+          {fitLabels(categories, plot.w / Math.max(1, n)).map((c, i) => (c === null ? null : (
+            <text key={`${categories[i]}-${i}`} className={cx(styles.xLabel, i === active && styles.xLabelOn)} x={xAt(i)} y={height - 8} textAnchor="middle">{c}</text>
+          )))}
           <rect className={styles.hit} x={plot.x} y={0} width={plot.w} height={height} onPointerMove={move} onPointerDown={move} />
         </svg>
         {vActive === undefined ? null : (

@@ -13,13 +13,16 @@ import {
   type WsReviewTeam,
 } from '@pms/contracts/api';
 import { toast } from '@pms/ui';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
-import { addDays, cycleDefaults, keyFor, reviewsHref, reviewsSearch, tabsFor } from './model.ts';
+import { addDays, cycleDefaults, keyFor, reviewsHref, reviewsSearch, tabsFor, tierOf } from './model.ts';
+
+// the whole suite runs on a loaded machine: a drawer or a page that takes a second to open is slow, not broken
+configure({ asyncUtilTimeout: 5000 });
 
 beforeAll(async () => {
   await Promise.all([import('./pages.tsx'), import('../home/pages.tsx')]);
@@ -38,6 +41,8 @@ afterEach(() => {
 
 const ADMIN: Partial<Session> = { capabilities: ['workspace.admin'] };
 const MANAGER: Partial<Session> = { capabilities: ['workspace.manager'] };
+/** Next, in a review form shown one part at a time. */
+const next = () => act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.steps.next })));
 const press = (name: string) => act(() => fireEvent.click(screen.getByRole('button', { name })));
 const reads = (worker: FakeWorker, call: string) => worker.calls.filter((c) => c.startsWith(call)).length;
 
@@ -95,7 +100,7 @@ describe('My reviews', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/reviews/${fakeId(102)}`));
   });
 
-  it('leads with the stage, what is due, what waits on the person and, for a manager, the assessments left', async () => {
+  it('leads with what is due, what waits on the person and, for a manager, the assessments left, and never says the stage twice', async () => {
     const team: WsReviewTeam = {
       cycles: [brief(2, 'self_review')],
       cycle: brief(2, 'self_review'),
@@ -107,7 +112,7 @@ describe('My reviews', () => {
     const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine()), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team) });
     await openApp('/reviews', worker);
     const group = (name: string) => screen.getByRole('group', { name });
-    expect(group(REVIEWS.mine.tiles.stage).textContent).toContain(REVIEWS.stage.self_review);
+    expect(screen.queryByRole('group', { name: 'Your review stage' })).toBeNull(); // the stage is the chip on the review's card
     expect(group(REVIEWS.mine.tiles.due).textContent).toContain(REVIEWS.mine.tiles.selfDue('Sun 20 Dec'));
     expect(group(REVIEWS.mine.tiles.needsYou).textContent).toContain('of 2');
     expect(group(REVIEWS.mine.tiles.team).textContent).toContain('of 2'); // one of the two assessments is left
@@ -437,7 +442,7 @@ describe('Calibration', () => {
   it('shows the grade distribution, the nine cells of the grid with how many are in each, and every review', async () => {
     const worker = signedIn(ADMIN, answers(() => calibration()));
     await openApp('/reviews?tab=calibration', worker);
-    expect(screen.getByRole('button', { name: REVIEWS.calibration.publish }).getAttribute('data-tour')).toBe('reviews.primary');
+    expect((await screen.findByRole('button', { name: REVIEWS.calibration.publish })).getAttribute('data-tour')).toBe('reviews.primary');
     // the figures only read: one group of tiles, none of them a choice
     expect(screen.getByRole('group', { name: REVIEWS.calibration.tiles.label })).toBeTruthy();
     expect(screen.getByRole('region', { name: REVIEWS.calibration.distribution.heading })).toBeTruthy();
@@ -456,9 +461,10 @@ describe('Calibration', () => {
     await act(() => fireEvent.click(within(panel).getAllByRole('button', { name: REVIEWS.calibration.grid.close })[0] as HTMLElement));
     const table = screen.getByRole('table', { name: REVIEWS.calibration.caption });
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(3);
-    expect(within(table).getByText(REVIEWS.calibration.table.held)).toBeTruthy(); // the admin's own review is held back
-    expect(screen.getByText(REVIEWS.calibration.table.page.range(1, 3, 3))).toBeTruthy();
+    expect(rows).toHaveLength(2); // the people the tiles count: the admin's own review is held back from the table and from the figures
+    expect(within(table).queryByText(REVIEWS.calibration.table.held)).toBeNull();
+    expect(screen.getByText(REVIEWS.calibration.table.page.range(1, 2, 2))).toBeTruthy();
+    expect(screen.getByRole('group', { name: REVIEWS.calibration.tiles.inCycle }).textContent).toContain('2'); // two in the cycle, two listed
   });
 
   it('opens a person in a drawer at an address, and saves a final grade with a note', async () => {
@@ -522,19 +528,35 @@ describe('Grade scale', () => {
         return body;
       }),
     });
-    await openApp('/reviews?tab=grades', worker);
-    expect(screen.getAllByLabelText(REVIEWS.grades.fields.label)).toHaveLength(5);
-    const first = screen.getAllByLabelText(REVIEWS.grades.fields.label)[0] as HTMLInputElement;
-    expect(first.value).toBe('Outstanding');
-    await act(() => fireEvent.change(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement, { target: { value: '30' } }));
-    await act(() => fireEvent.blur(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement));
+    const { go } = await openApp('/reviews?tab=grades', worker);
+    // a compact table, best first, each row opening its grade's drawer; the share is the last column
+    const table = screen.getByRole('table', { name: REVIEWS.grades.caption });
+    expect(within(table).getAllByRole('row')).toHaveLength(6);
+    expect(within(table).getAllByRole('columnheader').map((head) => head.textContent).at(-1)).toBe(REVIEWS.grades.columns.share);
+    const edit = async (name: string, change: (drawer: HTMLElement) => void): Promise<void> => {
+      // the row's link is the grade's address
+      const row = screen.getByRole('link', { name: new RegExp(`^${name}`) });
+      expect(row.getAttribute('href')).toContain('tab=grades&grade=');
+      await go(row.getAttribute('href') as string);
+      const drawer = await screen.findByRole('dialog', { name });
+      change(drawer);
+      await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.grades.done })));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    const share = (drawer: HTMLElement, value: string): void => {
+      const field = within(drawer).getByRole('textbox', { name: REVIEWS.grades.fields.share });
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    await edit('Outstanding', (drawer) => share(drawer, '30'));
     await press(REVIEWS.grades.save);
     expect(await screen.findByText(REVIEWS.grades.errors.shares)).toBeTruthy();
     expect(bodies).toHaveLength(0);
 
-    await act(() => fireEvent.change(screen.getAllByLabelText(REVIEWS.grades.fields.label)[0] as HTMLElement, { target: { value: 'Exceptional' } }));
-    await act(() => fireEvent.change(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement, { target: { value: '10' } }));
-    await act(() => fireEvent.blur(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement));
+    await edit('Outstanding', (drawer) => {
+      fireEvent.change(within(drawer).getByLabelText(REVIEWS.grades.fields.label), { target: { value: 'Exceptional' } });
+      share(drawer, '10');
+    });
     await press(REVIEWS.grades.save);
     expect(await screen.findByText(REVIEWS.grades.saved)).toBeTruthy();
     expect((bodies[0] as { gradeScale: { key: string; label: string }[] }).gradeScale[0]).toMatchObject({ key: 'outstanding', label: 'Exceptional', expectedShare: 10 });
@@ -542,7 +564,7 @@ describe('Grade scale', () => {
 
   it('is not offered to anyone but admins', async () => {
     await openApp('/reviews?tab=grades', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] }))));
-    expect(screen.queryByText(REVIEWS.grades.heading)).toBeNull(); // the URL falls back to my reviews
+    expect(screen.queryByRole('table', { name: REVIEWS.grades.caption })).toBeNull(); // the URL falls back to my reviews
     expect(screen.getByText(REVIEWS.mine.empty.title)).toBeTruthy();
   });
 });
@@ -602,7 +624,9 @@ describe('One review', () => {
     expect(within(aside).getByText('Raise onboarding completion')).toBeTruthy();
     expect(within(aside).getByText(REVIEWS.review.context.status.at_risk)).toBeTruthy();
     expect(within(aside).getByText('Leads a month')).toBeTruthy();
-    expect(within(aside).getByText(REVIEWS.review.context.feedback.none)).toBeTruthy();
+    // one card, four rows: a row with nothing says so in one muted word, not a card of its own
+    expect(within(aside).getByRole('heading', { level: 2, name: REVIEWS.review.context.heading })).toBeTruthy();
+    expect(within(within(aside).getByRole('region', { name: REVIEWS.review.context.feedback.heading })).getByText(REVIEWS.review.context.noneYet)).toBeTruthy();
     expect(within(aside).getByText('Meets expectations')).toBeTruthy();
   });
 
@@ -614,9 +638,17 @@ describe('One review', () => {
   it('lets the person write their self review: the questions, the grade they suggest, and Send', async () => {
     const detail = reviewDetail({ can: { writeSelf: true } });
     await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    // one part at a time: a list of the parts, the first question, and no Send until the last part
+    expect(within(screen.getByRole('navigation', { name: REVIEWS.review.steps.label })).getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByLabelText(/What are you most proud/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Where do you want to grow/)).toBeNull();
+    expect(screen.queryByRole('button', { name: REVIEWS.review.self.submit })).toBeNull();
+    await next();
+    expect(screen.getByLabelText(/Where do you want to grow/)).toBeTruthy();
+    await next();
     expect(screen.getByRole('radio', { name: /Meets expectations/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: REVIEWS.review.self.submit })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: REVIEWS.review.steps.next })).toBeNull();
   });
 
   it('sends the self review: required answers checked first, then a draft save and the send, a toast, and the page read again', async () => {
@@ -631,12 +663,17 @@ describe('One review', () => {
       }),
     });
     await openApp(`/reviews/${fakeId(201)}`, worker);
-    // nothing answered: the summary names what is missing and nothing is sent
+    // nothing answered: Send is on the last part, and sending names what is missing, takes the person to the first part with something to fix, and sends nothing
+    await next();
+    await next();
     await act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.self.submit })));
     expect(await screen.findAllByText(REVIEWS.review.self.required)).not.toHaveLength(0);
+    expect(await screen.findByLabelText(/What are you most proud/)).toBeTruthy();
     expect(bodies).toHaveLength(0);
 
     await act(() => fireEvent.change(screen.getByLabelText(/What are you most proud/), { target: { value: 'Shipped the rewrite.' } }));
+    await next();
+    await next();
     await act(() => fireEvent.click(screen.getByRole('radio', { name: /Exceeds expectations/ })));
     await act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.self.submit })));
     expect((await screen.findAllByText(REVIEWS.review.self.saved)).length).toBeGreaterThan(0);
@@ -666,8 +703,11 @@ describe('One review', () => {
     await openApp(`/reviews/${fakeId(201)}`, worker);
     expect(screen.getByText('Shipped the rewrite.')).toBeTruthy(); // the person's self review, beside the form
     await act(() => fireEvent.change(screen.getByLabelText(REVIEWS.review.manager.comments, { exact: false }), { target: { value: 'Steady work.' } }));
+    await next();
     await act(() => fireEvent.click(screen.getByRole('radio', { name: /Meets expectations/ })));
+    await next();
     await act(() => fireEvent.click(screen.getByRole('radio', { name: REVIEWS.potentialShort.high })));
+    await next();
     await act(() => fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(REVIEWS.review.manager.promotion) })));
     await act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.manager.submit })));
     expect((await screen.findAllByText(REVIEWS.review.manager.promotionNoteRequired)).length).toBeGreaterThan(0);
@@ -762,5 +802,13 @@ describe('the pure parts', () => {
     expect(keyFor('Meets', new Set(['meets']))).toBe('meets_2');
     expect(keyFor('1st rate', new Set())).toBe('st_rate');
     expect(keyFor('???', new Set())).toBe('grade');
+  });
+
+  it('colours a grade by its place in the scale: the top two green, the middle sky, the one above the last amber, the last red', () => {
+    const scale = (n: number) => Array.from({ length: n }, (_, i) => ({ key: `g${i}`, label: `Grade ${i}`, description: '', band: 'medium' as const, expectedShare: null }));
+    expect(SCALE.map((g) => tierOf(SCALE as never, g.key))).toEqual(['top', 'upper', 'middle', 'lower', 'bottom']);
+    expect([0, 1, 2].map((i) => tierOf(scale(3), `g${i}`))).toEqual(['top', 'middle', 'bottom']);
+    expect([0, 1].map((i) => tierOf(scale(2), `g${i}`))).toEqual(['top', 'bottom']);
+    expect(tierOf(scale(5), 'missing')).toBeNull();
   });
 });

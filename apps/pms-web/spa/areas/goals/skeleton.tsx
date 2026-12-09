@@ -34,7 +34,7 @@ export function GoalsPending(): ReactNode {
         </DashRow>
       )}
       {view === 'team' ? <ApprovalsSkeleton /> : null}
-      <DashRow height="panel" columns="1">
+      <DashRow height="chart" columns="1">
         <Card as="section" fixed icon="goal" heading={GOALS.table.heading[view]}>
           <SkeletonBar width="100%" />
         </Card>

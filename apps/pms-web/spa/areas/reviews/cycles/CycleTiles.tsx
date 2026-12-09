@@ -4,10 +4,9 @@ import { KpiStrip } from '@pms/ui';
 import type { WsReviewCycleSummary } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
 import { Section } from '../../../shared/layout.tsx';
+import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
-import { StageChip } from '../components/chips.tsx';
 import { REVIEWS } from '../copy.ts';
-import { percentOf } from '../model.ts';
 
 const T = REVIEWS.cycles.tiles;
 
@@ -19,16 +18,19 @@ export function CycleTiles({ cycle, href }: { cycle: WsReviewCycleSummary; href:
     [T.manager, counts.managerSubmitted, counts.total],
     [T.graded, counts.graded, counts.total],
   ] as const;
+  // the cycle's stage is the table's; each figure is "37 of 41" and nothing under it says the same again
   return (
-    <Section title={T.label(cycle.name)} note={<StageChip state={cycle.state} />}>
+    <Section title={T.label(cycle.name)}>
       <KpiStrip>
         {figures.map(([label, value, total]) => (
           <Kpi
             key={label}
             label={label}
             value={value}
-            {...(total === null ? {} : { unit: T.ofTotal(total), meter: { value: percentOf(value, total), label } })}
-            helper={total === null ? T.scope : T.share(percentOf(value, total))}
+            {...(total === null ? {} : { unit: T.ofTotal(total) })}
+            tone={countTone('neutral', value)}
+            helper=""
+
             href={href}
             linkText={T.open}
           />

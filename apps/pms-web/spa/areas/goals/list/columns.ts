@@ -9,14 +9,15 @@ export type Column = Omit<DataTableColumn<WsOkrObjectiveSummary>, 'cell'>;
 export function columnsFor(view: GoalsView): readonly Column[] {
   const goal: Column = { id: 'goal', header: GOALS.columns.goal, width: view === 'drafts' ? '48%' : '34%' };
   const owner: Column = { id: 'owner', header: GOALS.columns.owner, width: '16%' };
-  const progress: Column = { id: 'progress', header: GOALS.columns.progress, width: '18%' };
+  const progress: Column = { id: 'progress', header: GOALS.columns.progress, width: '18%', align: 'end' };
   const status: Column = { id: 'status', header: GOALS.columns.status, width: '12%' };
   const weight: Column = { id: 'weight', header: GOALS.columns.weight, width: '8%', align: 'end' };
   const updated: Column = { id: 'updated', header: GOALS.columns.updated, width: '12%' };
   if (view === 'drafts') return [goal, { id: 'stage', header: GOALS.columns.stage, width: '22%' }, { ...updated, width: '18%' }, { ...weight, width: '12%' }];
-  if (view === 'mine') return [goal, progress, status, updated, weight];
-  if (view === 'team') return [goal, owner, progress, status, updated, weight];
-  return [goal, owner, progress, status, updated];
+  // text, chip and date columns first; the progress meter and the weight, which compare down the column, at the right end
+  if (view === 'mine') return [goal, status, updated, progress, weight];
+  if (view === 'team') return [goal, owner, status, updated, progress, weight];
+  return [goal, owner, status, updated, progress];
 }
 
 /** The approvals list's columns: the goal, who, when, and the two buttons, whose header is hidden. */

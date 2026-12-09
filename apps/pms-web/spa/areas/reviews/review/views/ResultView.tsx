@@ -7,7 +7,7 @@ import { formatDateTime } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
 import { Muted } from '../../components/layout.tsx';
 import { REVIEWS } from '../../copy.ts';
-import { bandOf, labelOf } from '../../model.ts';
+import { tierOf, labelOf } from '../../model.ts';
 
 const R = REVIEWS.review.result;
 
@@ -23,7 +23,7 @@ export function ResultView({ detail }: { detail: WsReviewDetail }): ReactNode {
           <Muted>{REVIEWS.noGrade}</Muted>
         ) : (
           <>
-            <GradeChip label={labelOf(scale, detail.finalGrade)} band={bandOf(scale, detail.finalGrade)} />
+            <GradeChip label={labelOf(scale, detail.finalGrade)} tier={tierOf(scale, detail.finalGrade)} />
             {grade === undefined ? null : <Muted as="p">{grade.description}</Muted>}
           </>
         ),

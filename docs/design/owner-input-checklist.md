@@ -63,7 +63,7 @@ Items marked "all" apply to every screen in the release; the others apply where 
 | # | The owner's input | It matches when | Applies to |
 |---|---|---|---|
 | O-25 | Human wording, not machine-written | Copy follows voice-and-tone.md; no stiff or robotic phrasing in any screenshot | all |
-| O-26 | Targets: lower the load | Targets page as in ui-standards §8: one bar with a pace tick, period stated once, one filled button, inline filters | targets |
+| O-26 | Targets: lower the load | Targets page as in ui-standards §8: one bar with a pace tick, the quarter stated once by a PeriodPicker, no breakdown row under the KPI strip, one filled button, inline filters | targets |
 | O-27 | Tours for employees, managers and admins; admins get one merged tour | Tours run on first sign-in for each role; the admin offer is one combined tour | tour |
 | O-28 | View-as for admins | View-as works, is clearly view-only, and its banner is plain | shell |
 | O-29 | A landing page that gives an overview of the platform | Hero with a product preview, the six modules, how a quarter runs, the three roles; sign-in obvious; works at 360 | landing |

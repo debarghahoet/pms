@@ -47,19 +47,39 @@ export interface TargetsLoad extends Loaded<TargetsData> {
   readonly scope: WsTargetScope;
 }
 
-/** The route's load: the view's own list, for the scope and department in the URL. */
+/**
+ * The route's load: the view's own list, for the department in the URL. The live targets come from two reads, those whose period
+ * has not ended and those whose has, because the quarter the page shows can be any quarter and a target's period is free (it
+ * may start before the quarter and end after it); the archived ones are one read.
+ */
 export async function loadTargets(
   queryClient: QueryClient,
   api: ApiClient,
   deps: { readonly view: TargetsView; readonly scope: WsTargetScope; readonly dept: string | undefined },
 ): Promise<TargetsLoad> {
   const { view, scope } = deps;
-  if (view === 'team') {
-    const loaded = await loadQuery(queryClient, teamQuery(api, scope, deps.dept));
-    return { view, scope, data: loaded.data, outOfDate: loaded.outOfDate };
-  }
-  const loaded = await loadQuery(queryClient, mineQuery(api, scope));
-  return { view, scope, data: loaded.data === null ? null : { ...loaded.data, departments: [] }, outOfDate: loaded.outOfDate };
+  const scopes: readonly WsTargetScope[] = scope === 'archived' ? ['archived'] : ['current', 'past'];
+  const read = (one: WsTargetScope): Promise<Loaded<TargetsData>> =>
+    view === 'team'
+      ? loadQuery(queryClient, teamQuery(api, one, deps.dept))
+      : loadQuery(queryClient, mineQuery(api, one)).then((loaded) => ({ ...loaded, data: loaded.data === null ? null : { ...loaded.data, departments: [] } }));
+  const reads = await Promise.all(scopes.map(read));
+  const parts: TargetsData[] = [];
+  for (const one of reads) if (one.data !== null) parts.push(one.data);
+  const outOfDate = reads.some((one) => one.outOfDate);
+  if (parts.length < reads.length) return { view, scope, data: null, outOfDate };
+  // the two reads are each in the server's order; one list is in the same order again (a team's by person, then the newest period first)
+  const order = (a: WsTarget, b: WsTarget): number =>
+    (view === 'team' ? a.subject.displayName.localeCompare(b.subject.displayName) || a.subject.id.localeCompare(b.subject.id) : 0) ||
+    b.periodFrom.localeCompare(a.periodFrom) ||
+    a.metricName.localeCompare(b.metricName) ||
+    a.id.localeCompare(b.id);
+  const data: TargetsData = {
+    items: parts.filter((part) => part.items.length > 0).length > 1 ? parts.flatMap((part) => part.items).sort(order) : parts.flatMap((part) => part.items),
+    truncated: parts.some((part) => part.truncated),
+    departments: parts[0]?.departments ?? [],
+  };
+  return { view, scope, data, outOfDate };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

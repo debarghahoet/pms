@@ -9,7 +9,7 @@ import { AvatarStack } from './AvatarStack/AvatarStack.tsx';
 import { Callout } from './Callout/Callout.tsx';
 import { ChartTooltip } from './ChartTooltip/ChartTooltip.tsx';
 import { clampCallout, columnPath, monotonePath, niceTicks, shareOf } from './chartMath.ts';
-import { ColumnChart } from './ColumnChart/ColumnChart.tsx';
+import { ColumnChart, fitLabels } from './ColumnChart/ColumnChart.tsx';
 import { Gauge } from './Gauge/Gauge.tsx';
 import { SegmentBar } from './SegmentBar/SegmentBar.tsx';
 import { SegmentedControl } from './SegmentedControl/SegmentedControl.tsx';
@@ -46,6 +46,19 @@ describe('chart geometry', () => {
     expect(last.shift).toBe(44);
     expect(shareOf(1, 3)).toBe(33);
     expect(shareOf(1, 0)).toBe(0);
+  });
+});
+
+describe('the x labels of a column chart', () => {
+  const grades = ['Outstanding', 'Exceeds', 'Meets', 'Partially', 'Needs'];
+  it('stay whole while they fit, are cut to what fits with an ellipsis, and are thinned below four characters', () => {
+    expect(fitLabels(grades, 120)).toEqual(grades); // 120 wide each: room for 17 characters
+    expect(fitLabels(grades, 46)).toEqual(['Outst…', 'Excee…', 'Meets', 'Parti…', 'Needs']); // 6 characters fit: no label touches the next
+    const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    expect(fitLabels(months, 40)).toEqual(months);
+    const thin = fitLabels(grades, 20); // room for two characters: every other label or fewer, whole
+    expect(thin.filter((label) => label !== null).length).toBeLessThan(grades.length);
+    for (const label of thin) expect(label === null || grades.includes(label)).toBe(true);
   });
 });
 

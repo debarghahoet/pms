@@ -1,9 +1,10 @@
-// Who and when, at the top of a review: the person, their manager, the period, the two due dates and, once it may be seen,
-// the final grade.
+// Who and when, at the top of a review, as the kit's summary row: the person, their manager, the period, the two due dates and, once
+// it may be seen, the final grade. One row, so the part being written fits the screen under it.
 import type { WsReviewDetail } from '@pms/contracts/api';
-import { Card, SummaryList } from '@pms/ui';
+import { SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
+import { shortDay } from '../../_kit/dates.ts';
 import { GradeChip } from '../components/chips.tsx';
 import { REVIEWS } from '../copy.ts';
 
@@ -20,17 +21,16 @@ export function ReviewSummary({ detail, today, finalVisible }: ReviewSummaryProp
   const { cycle, subject, manager } = detail;
   const dueWords = (date: string | null): string => (date === null ? REVIEWS.noDue : formatDate(date, { today }));
   return (
-    <Card headingLevel={2} heading={R.heading}>
-      <SummaryList
-        items={[
-          { term: R.person, value: `${subject.displayName}${subject.designation ? ` · ${subject.designation}` : ''}` },
-          { term: R.manager, value: manager?.displayName ?? R.noManager },
-          { term: R.period, value: REVIEWS.period(formatDate(cycle.periodFrom, { today }), formatDate(cycle.periodTo, { today })) },
-          { term: R.selfDue, value: dueWords(detail.selfDueOn) },
-          { term: R.managerDue, value: dueWords(detail.managerDueOn) },
-          ...(finalVisible ? [{ term: R.grade, value: <GradeChip label={cycle.gradeScale.find((g) => g.key === detail.finalGrade)?.label ?? detail.finalGrade} /> }] : []),
-        ]}
-      />
-    </Card>
+    <SummaryRow
+      aria-label={R.heading}
+      columns={[
+        { id: 'person', label: R.person, value: subject.displayName },
+        { id: 'manager', label: R.manager, value: manager?.displayName ?? R.noManager },
+        { id: 'period', label: R.period, value: REVIEWS.period(shortDay(cycle.periodFrom), shortDay(cycle.periodTo)) },
+        { id: 'selfDue', label: R.selfDue, value: dueWords(detail.selfDueOn) },
+        { id: 'managerDue', label: R.managerDue, value: dueWords(detail.managerDueOn) },
+        ...(finalVisible ? [{ id: 'grade', label: R.grade, value: <GradeChip label={cycle.gradeScale.find((g) => g.key === detail.finalGrade)?.label ?? detail.finalGrade} /> }] : []),
+      ]}
+    />
   );
 }
