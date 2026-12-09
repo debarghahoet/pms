@@ -52,7 +52,7 @@ export const INSIGHTS = {
     label: 'Insight filters',
     department: 'Department',
     allDepartments: 'All',
-    departmentSearch: { search: 'Search departments', noMatches: 'No departments match' },
+    departmentSearch: { search: 'Find department', noMatches: 'No departments match' },
     /** The People tab's search: names and roles. */
     search: 'Search names and roles',
   },
@@ -86,7 +86,7 @@ export const INSIGHTS = {
     showUnaligned: 'See the people with goals that are not aligned',
     targets: 'Target achievement',
     targetsInfo: 'The average achievement of active targets whose period includes today.',
-    behind: (behind: number, count: number): string => `${short(behind)} of ${short(count)} behind`,
+    behind: (behind: number, count: number): string => (count === 0 ? `${short(behind)} behind` : `${short(behind)} of ${short(count)} behind`),
     showBehind: 'See the people with targets behind pace',
     noTargets: 'No targets yet',
     /** The unit of a share, written beside its figure. */
@@ -124,7 +124,7 @@ export const INSIGHTS = {
     chart: 'Feedback answered',
     caption: 'answered',
     none: 'No feedback asked in the last 90 days.',
-    summary: (responded: number, asked: number): string => `${responded} of ${asked} ${plural(asked, 'answer', 'answers')} back, for requests in the last 90 days`,
+    summary: (responded: number, asked: number): string => (asked === 0 ? `${responded} answers back, for requests in the last 90 days` : `${responded} of ${asked} ${plural(asked, 'answer', 'answers')} back, for requests in the last 90 days`),
     waiting: (n: number): string => (n === 0 ? 'No answers waiting' : `${n} ${plural(n, 'answer', 'answers')} still waiting`),
     more: 'More for feedback',
   },

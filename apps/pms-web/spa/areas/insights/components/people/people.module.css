@@ -19,6 +19,7 @@
   .words > span:last-child {
     display: block;
     min-inline-size: 0;
+    padding-inline-end: var(--space-6);                       /* the room the fade lands on: words that fit end before it and are not faded */
     overflow: hidden;
     white-space: nowrap;
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);

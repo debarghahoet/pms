@@ -25,8 +25,8 @@ export const EDITOR = {
   /** 09 §9.4: always shown. */
   count: (used: number, max: number) => `${used} of ${max} characters`,
   /** The step list's names for the parts that have no question of their own. */
-  concernPart: 'Concern',
   datePart: 'Date',
+  concernAndDatePart: 'Concern and date',
   stepsLabel: 'Parts of this check-in',
   carriedHeading: 'Actions carried forward',
   /** 09's "No earlier check-ins or open actions" claims what the record doesn't say, so *(proposal)*. */

@@ -66,7 +66,7 @@ function DateField({ model, values, onChange, errors, today }: CheckinFieldsProp
 
 /**
  * The check-in as parts, one shown at a time (the kit's FormSteps): each content question, then the action items, then the concern.
- * The date goes first, in the first part. An amend lists the version's items as they are, and adds none. `extra` is a last part of the
+ * The date goes last: with the concern, or in a part of its own. An amend lists the version's items as they are, and adds none. `extra` is a last part of the
  * caller's own (the amend's reason).
  */
 export function checkinParts(props: CheckinFieldsProps, extra: readonly StepPart[] = []): StepPart[] {
@@ -95,29 +95,24 @@ export function checkinParts(props: CheckinFieldsProps, extra: readonly StepPart
       ),
     });
   }
-  const concern = model.concern;
-  if (concern !== null) {
-    const content = <ConcernField {...props} />;
-    parts.push({ id: 'concern', label: EDITOR.concernPart, owns: (fieldId) => fieldId === FIELD_IDS.concernNote(concern.id), content });
-  }
-  const first = parts[0];
+  // the date is held today unless changed, so it goes last: with the concern when there is one, else in a part of its own
   const dateField = <DateField {...props} />;
   const onDate = (fieldId: string): boolean => fieldId === FIELD_IDS.date;
-  const withDate: StepPart[] =
-    first === undefined
-      ? [{ id: 'date', label: EDITOR.datePart, owns: onDate, content: dateField }]
-      : [
-          {
-            ...first,
-            owns: (fieldId) => onDate(fieldId) || first.owns(fieldId),
-            content: (
-              <>
-                {dateField}
-                {first.content}
-              </>
-            ),
-          },
-          ...parts.slice(1),
-        ];
-  return [...withDate, ...extra];
+  const concern = model.concern;
+  if (concern === null) {
+    parts.push({ id: 'date', label: EDITOR.datePart, owns: onDate, content: dateField });
+  } else {
+    parts.push({
+      id: 'concern',
+      label: EDITOR.concernAndDatePart,
+      owns: (fieldId) => onDate(fieldId) || fieldId === FIELD_IDS.concernNote(concern.id),
+      content: (
+        <>
+          <ConcernField {...props} />
+          {dateField}
+        </>
+      ),
+    });
+  }
+  return [...parts, ...extra];
 }

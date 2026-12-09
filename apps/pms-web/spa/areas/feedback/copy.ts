@@ -89,7 +89,7 @@ export const FEEDBACK = {
     released: 'Released',
     noDue: 'No due date',
     notReleased: 'Not yet',
-    responsesText: (submitted: number, invited: number): string => `${String(submitted)} of ${String(invited)}`,
+    responsesText: (submitted: number, invited: number): string => (invited === 0 ? String(submitted) : `${String(submitted)} of ${String(invited)}`),
     open: 'Open details',
     answer: 'Give feedback',
     edit: 'Edit answers',
@@ -166,7 +166,7 @@ export const FEEDBACK = {
     yourAnswer: 'Your answer',
     reviewers: 'Reviewers',
     progress: 'Responses',
-    progressText: (submitted: number, invited: number): string => `${String(submitted)} of ${String(invited)} submitted`,
+    progressText: (submitted: number, invited: number): string => (invited === 0 ? `${String(submitted)} submitted` : `${String(submitted)} of ${String(invited)} submitted`),
     declinedNote: (count: number): string => `${plural(count, 'reviewer', 'reviewers')} declined`,
     declinedReason: (reason: string): string => `Declined: ${reason}`,
     /** A reviewer's line in the drawer: their relationship, and why they declined when they did. */

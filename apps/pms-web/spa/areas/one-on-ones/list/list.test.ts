@@ -60,6 +60,7 @@ describe('One-on-ones: the list', () => {
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain(ONE_ON_ONES.tiles.nextNone);
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.completed }).textContent).toContain(ONE_ON_ONES.tiles.noEarlier);
     expect(screen.getAllByRole('button', { name: ONE_ON_ONES.schedule }).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
   });
 
   it('says it could not load, and its button reads again', async () => {

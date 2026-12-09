@@ -315,6 +315,7 @@ describe('Insights: nothing to show yet', () => {
   it('says there is nothing to measure, with one action: to add people, for an admin on their own', async () => {
     const { router } = await openInsights(signedIn(ADMIN, read(() => EMPTY)));
     expect(screen.getByText(INSIGHTS.empty.message)).toBeTruthy();
+    expect(screen.getByRole('main').textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
     // the buttons besides the department filter and the info tips: the page's one action and the empty state's
     const buttons = main().getAllByRole('button').filter((button) => !(button.textContent ?? '').startsWith(INSIGHTS.filters.department) && !(button.getAttribute('aria-label') ?? '').startsWith('About '));
     expect(buttons.map((button) => button.textContent)).toEqual([INSIGHTS.download, INSIGHTS.people.none.add]);

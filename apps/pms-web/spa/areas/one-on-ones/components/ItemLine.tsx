@@ -28,7 +28,7 @@ export function ItemLine({ text, done, live, movedOn, onTick, statusWords, meta,
         {live ? (
           <Checkbox label={text} isSelected={done} onChange={onTick} />
         ) : (
-          <span className={styles.cellRow}>
+          <span className={styles.markedRow}>
             <span className={styles.mark} role="img" aria-label={done ? statusWords.done : statusWords.open}>
               <Icon name={done ? 'check' : 'circle'} size="sm" />
             </span>

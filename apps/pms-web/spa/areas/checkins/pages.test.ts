@@ -53,12 +53,12 @@ describe('SCR-04: starting and the draft', () => {
     expect(sent(worker, 'GET', IDS.record)).toEqual([]); // the start's answer was shown: no second, audited read
     expect(header(sent(worker, 'POST', '/start')[0], 'Idempotency-Key')).toBeTruthy();
     expect(document.title).toBe('Check-in · PMS'); // no person's name in a tab title
-    expect(input('Date held (IST)').value).toBe('2027-02-24');
     expect(screen.getByText(/^Visible to: you · Engineer C · Future managers/)).toBeTruthy();
     await press(RECORD.actions); // the carried items are in their own part
     const carried = screen.getByRole('radiogroup', { name: 'Pair with QA before release' });
     expect((within(carried).getByRole('radio', { name: EDITOR.itemChoices.open }) as HTMLInputElement).checked).toBe(true); // UX-04
-    await toLast(); // and the concern in the last
+    await toLast(); // and the concern, with the date held, in the last
+    expect(input('Date held (IST)').value).toBe('2027-02-24');
     const concern = screen.getByRole('radiogroup', { name: 'Concern raised?' });
     expect((within(concern).getByRole('radio', { name: EDITOR.concernNo }) as HTMLInputElement).checked).toBe(true);
   });

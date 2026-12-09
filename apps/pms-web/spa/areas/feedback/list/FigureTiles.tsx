@@ -22,7 +22,7 @@ export function FigureTiles({ figures, manager }: FigureTilesProps): ReactNode {
       <KpiStripItem label={t.toGive} info={t.toGiveInfo} value={f?.toGive ?? 0} countUp loading={loading} helper={f ? t.dueSoon(f.dueSoon, f.toGive) : ''} />
       <KpiStripItem label={t.overdue} info={t.overdueInfo} value={f?.overdue ?? 0} countUp loading={loading} tone={countTone('overdue', f?.overdue)} helper={f ? (f.overdue > 0 ? t.overdueSome : t.overdueNone) : ''} />
       <KpiStripItem label={t.about} info={t.aboutInfo} value={f?.counts.about ?? 0} countUp loading={loading} helper={f ? t.aboutReady(f.aboutReleased, f.counts.about) : ''} />
-      {manager ? <KpiStripItem label={t.requested} info={t.requestedInfo} value={f?.responsesIn ?? 0} countUp unit={t.of(f?.invitedIn ?? 0)} loading={loading} helper={f ? t.requestedOpen(f.inProgress) : ''} /> : null}
+      {manager ? <KpiStripItem label={t.requested} info={t.requestedInfo} value={f?.responsesIn ?? 0} countUp {...((f?.invitedIn ?? 0) === 0 ? {} : { unit: t.of(f?.invitedIn ?? 0) })} loading={loading} helper={f ? t.requestedOpen(f.inProgress) : ''} /> : null}
     </KpiStrip>
   );
 }

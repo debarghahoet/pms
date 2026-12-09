@@ -13,7 +13,7 @@ export const ONE_ON_ONES = {
   tiles: {
     label: '1:1 figures',
     next: 'Next 1:1',
-    nextNone: 'None scheduled',
+    nextNone: 'None',
     today: 'Today',
     tomorrow: 'Tomorrow',
     inDays: (days: number) => `In ${days} days`,
@@ -129,7 +129,7 @@ export const ONE_ON_ONES = {
     title: 'Talking points',
     info: 'What you want to cover in this meeting. Either of you can add to it and tick off what you have covered.',
     progress: 'Covered',
-    covered: (done: number, total: number) => `${done} of ${total}`,
+    covered: (done: number, total: number) => (total === 0 ? `${done}` : `${done} of ${total}`),
     add: 'Add a talking point',
     addHelp: 'Required. What do you want to talk about?',
     addButton: 'Add talking point',

@@ -34,7 +34,7 @@ export function Tiles({ roster, departments, search, failed = false }: TilesProp
         label={words.active.label}
         info={words.active.info}
         {...count(counts?.active)}
-        {...(counts === undefined ? {} : { unit: words.of(counts.all) })}
+        {...(counts === undefined || counts.all === 0 ? {} : { unit: words.of(counts.all) })}
         loading={loading}
         helper=""
         href={link('active')}

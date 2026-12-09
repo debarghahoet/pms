@@ -65,6 +65,7 @@ describe('Feedback: the empty state', () => {
     const { router } = await openFeedback(worker);
     expect(screen.getByText(FEEDBACK.empty.give.message)).toBeTruthy();
     expect(screen.getByText(FEEDBACK.tiles.overdueNone)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
     for (const landmark of ['feedback.primary', 'feedback.views', 'feedback.list']) expect(document.querySelector(`[data-tour="${landmark}"]`), landmark).not.toBeNull();
     const panel = screen.getByRole('tabpanel');
     await act(() => fireEvent.click(within(panel).getByRole('button', { name: FEEDBACK.empty.give.action })));

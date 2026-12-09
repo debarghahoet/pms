@@ -26,8 +26,8 @@ export function ResultTiles({ data, full }: { data: WsFeedbackResults; full: boo
           ? { delta: { value: overall.average - self, period: full ? T.overallVsSelfFull : T.overallVsSelf, format: { maximumFractionDigits: 1 } }, goodDirection: 'none' as const }
           : { helper: overall === null ? T.overallNone : '' })}
       />
-      {full ? <KpiStripItem label={T.responses} info={T.responsesInfo} value={submitted} countUp unit={T.responsesOf(data.responses.length)} helper={T.responsesHelp(declined)} /> : null}
-      <KpiStripItem label={T.groups} info={T.groupsInfo} value={shownGroups.size} countUp unit={T.groupsOf(totalGroups)} />
+      {full ? <KpiStripItem label={T.responses} info={T.responsesInfo} value={submitted} countUp {...(data.responses.length === 0 ? {} : { unit: T.responsesOf(data.responses.length) })} helper={T.responsesHelp(declined)} /> : null}
+      <KpiStripItem label={T.groups} info={T.groupsInfo} value={shownGroups.size} countUp {...(totalGroups === 0 ? {} : { unit: T.groupsOf(totalGroups) })} />
     </KpiStrip>
   );
 }

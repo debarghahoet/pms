@@ -90,6 +90,7 @@ describe('People: the directory', () => {
     // one filled button, in the header: the empty state's is quiet
     expect(buttons.map((button) => button.getAttribute('data-variant'))).toEqual(['primary', 'quiet']);
     expect(document.querySelectorAll('[data-tour="people.primary"]')).toHaveLength(1);
+    expect(main().textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
     act(() => fireEvent.click(buttons[0] as HTMLElement));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ add: 'one' }));
     expect(await screen.findByRole('dialog', { name: PEOPLE.form.addTitle })).toBeTruthy();
