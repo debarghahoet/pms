@@ -92,7 +92,7 @@ export const PEOPLE = {
     departmentsLabel: 'Department actions',
     /** The directory matches names only; the admin table, which shows addresses, matches those too. */
     search: 'Search names',
-    searchAdmin: 'Search names and emails',
+    searchAdmin: 'Search name or email',
     department: 'Department',
     allDepartments: 'All',
     /** The department list's search field and its empty answer. */

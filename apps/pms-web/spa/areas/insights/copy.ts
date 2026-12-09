@@ -173,7 +173,7 @@ export const INSIGHTS = {
       aligned: 'Aligned',
       target: 'Achievement',
       lastOneOnOne: 'Last 1:1',
-      feedback: 'Given / received',
+      feedback: 'Feedback',
       review: 'Review',
     },
     sorts: {
@@ -191,6 +191,8 @@ export const INSIGHTS = {
     } as const satisfies Record<InsightsSort, string>,
     /** Feedback given and received, as the table writes it: "1 / 2". */
     feedbackPair: (given: string, received: string): string => `${given} / ${received}`,
+    /** What the pair says, in words: the cell's tooltip, since the heading is one word. */
+    feedbackTitle: (given: number, received: number): string => `Feedback given ${given.toLocaleString('en-IN')}, received ${received.toLocaleString('en-IN')}`,
     noRole: 'No designation yet',
     role: (designation: string | null, department: string | null): string => [designation, department].filter((x) => x !== null && x !== '').join(' · '),
     noReview: 'Not in the cycle',

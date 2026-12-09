@@ -13,4 +13,19 @@
     letter-spacing: var(--text-ui-tracking);
     overflow-wrap: anywhere;
   }
+
+  /* the scope line while it loads: its words, unseen, hold the loaded line's width (so the toolbar wraps as it will), with a bar over them */
+  .hold {
+    display: grid;
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .hold > * {
+    grid-area: 1 / 1;
+  }
+
+  .hidden {
+    visibility: hidden;
+  }
 }

@@ -2,13 +2,13 @@
 // The page's own header, tabs, bar and body, with bars where the data's words will be, in the same boxes (the overview's
 // parts and the table's column widths are shared with the page). It is imported by ./area.ts, so it is in the eager
 // bundle, not the chunk it stands in for: it reaches only what draws boxes, never the table's cells or the drawers.
-import { Button, SkeletonBar, Tabs } from '@pms/ui';
+import { Button, Tabs } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { Page } from '../../shared/layout.tsx';
 import { Dash } from '../_kit/dash.tsx';
-import { InsightsFilters } from './components/filters/InsightsFilters.tsx';
+import { InsightsFilters, ScopeLoading } from './components/filters/InsightsFilters.tsx';
 import { OverviewBody } from './components/overview/OverviewBody.tsx';
 import { PeopleLoading } from './components/people/PeopleLoading.tsx';
 import { INSIGHTS } from './copy.ts';
@@ -32,7 +32,7 @@ export function InsightsPending(): ReactNode {
     >
       <Tabs aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab}>
         <Dash>
-          <InsightsFilters scope={<SkeletonBar width="40%" />} departments={[]} department={undefined} {...(tab === 'people' ? { search: { text: '', onChange: () => undefined } } : {})} />
+          <InsightsFilters scope={<ScopeLoading />} departments={[]} department={undefined} {...(tab === 'people' ? { search: { text: '', onChange: () => undefined } } : {})} />
           {tab === 'people' ? <PeopleLoading /> : <OverviewBody overview={null} search={search} />}
         </Dash>
       </Tabs>

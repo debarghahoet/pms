@@ -2,7 +2,7 @@
 // People tab's search (its label inside) and the department as a compact, searchable select with its label inside. The row is the same height whatever the answer, and the skeleton draws it
 // before the departments are known. The order of the People table is chosen in its column headers, so it has no control here.
 import type { ReactNode } from 'react';
-import { FilterSelect, SearchField, Toolbar } from '@pms/ui';
+import { FilterSelect, SearchField, SkeletonBar, Toolbar } from '@pms/ui';
 import { INSIGHTS } from '../../copy.ts';
 import type { InsightsSearch } from '../../search.ts';
 import styles from './filters.module.css';
@@ -46,5 +46,17 @@ export function InsightsFilters({ scope, departments, department, search, onChan
         </>
       }
     />
+  );
+}
+
+/** The scope line's stand-in while the figures load: a bar over the words' own width, so the row holds the same boxes. */
+export function ScopeLoading(): ReactNode {
+  return (
+    <span className={styles.hold}>
+      <span className={styles.hidden} aria-hidden="true">
+        {INSIGHTS.scope(100, null)}
+      </span>
+      <SkeletonBar width="60%" />
+    </span>
   );
 }

@@ -27,4 +27,8 @@ const CELLS: Record<PeopleColumnId, (row: WsInsightsPerson) => ReactNode> = {
     row.reviewStage === null ? <Muted>{INSIGHTS.people.noReview}</Muted> : <StateChip kind="personReview" state={row.reviewStage}>{INSIGHTS.reviews.stageShort[row.reviewStage]}</StateChip>,
 };
 
-export const PEOPLE_COLUMNS: readonly DataTableColumn<WsInsightsPerson>[] = PEOPLE_COLUMN_SPECS.map((spec) => ({ ...spec, cell: CELLS[spec.id] }));
+export const PEOPLE_COLUMNS: readonly DataTableColumn<WsInsightsPerson>[] = PEOPLE_COLUMN_SPECS.map((spec) => ({
+  ...spec,
+  cell: CELLS[spec.id],
+  ...(spec.id === 'feedback' ? { title: (row: WsInsightsPerson) => INSIGHTS.people.feedbackTitle(row.feedbackGiven, row.feedbackReceived) } : {}),
+}));
