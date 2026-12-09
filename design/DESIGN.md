@@ -585,6 +585,8 @@ layout:
   row-kpi: 136px          # a row of figures: every figure card in it is this tall
   row-chart: 424px        # a row of a large chart and a list: every card in it is this tall (a list card holds 5 rows of 56 and its foot)
   row-panel: 312px        # a row of smaller panels (a gauge, columns, a short list, a grid of counts)
+  row-chart-touch: 436px  # row-chart below 600 px: a card header is a touch control high there (44, not 32), so the row grows by 12 and the body keeps its height
+  row-panel-touch: 324px  # row-panel below 600 px, for the same reason
   kpi-min: 280px          # the narrowest a KPI tile gets in a scrolling strip (more than four tiles, or a phone): the strip scrolls instead of shrinking the tile; a 7-digit value with a short unit fits at 36
   measure: 640px          # max inline size of long-form text (SCR-09 guides, released reviews)
 
@@ -817,6 +819,8 @@ media:
     text-page-title-lh: "{typography.xl.lineHeight}"
     text-page-title-tracking: "{typography.xl.letterSpacing}"
     layout-gutter: "{spacing.4}"
+    layout-row-chart: "{layout.row-chart-touch}"
+    layout-row-panel: "{layout.row-panel-touch}"
   print:
     color-border-subtle: "{colors.print-border}"
     color-text-link: "{colors.print-text}"

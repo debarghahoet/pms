@@ -358,6 +358,8 @@
   --layout-row-kpi: 136px;
   --layout-row-chart: 424px;
   --layout-row-panel: 312px;
+  --layout-row-chart-touch: 436px;
+  --layout-row-panel-touch: 324px;
   --layout-kpi-min: 280px;
   --layout-measure: 640px;
 
@@ -389,6 +391,8 @@
     --text-page-title-lh: var(--text-xl-lh);
     --text-page-title-tracking: var(--text-xl-tracking);
     --layout-gutter: var(--space-4);
+    --layout-row-chart: var(--layout-row-chart-touch);
+    --layout-row-panel: var(--layout-row-panel-touch);
   }
 }
 
