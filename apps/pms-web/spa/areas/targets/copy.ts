@@ -76,12 +76,12 @@ export const TARGETS = {
   mine: {
     empty: {
       title: 'No targets yet',
-      body: 'Targets are set by your manager. Once one is set for you, it appears here with its progress and the entries you add.',
+      body: 'Your manager sets your targets. Once one is set, it appears here with its progress and your entries.',
       bodyForManager:
-        'Targets are set by your manager. Once one is set for you, it appears here with its progress and the entries you add. You can set targets for your team. Open Team targets to start.',
+        'Your manager sets your targets. Once one is set, it appears here with its progress and your entries. You can also set targets for your team. Open Team targets to start.',
       teamAction: 'Open team targets',
       past: { title: 'No past targets', body: 'Targets whose period has ended are listed here.' },
-      archived: { title: 'No archived targets', body: 'A target that has been archived is listed here, with its entries.' },
+      archived: { title: 'No archived targets', body: 'Archived targets are listed here, with their entries.' },
     },
   },
   team: {
@@ -93,10 +93,10 @@ export const TARGETS = {
     noEntries: 'None yet',
     empty: {
       title: 'No team targets yet',
-      body: 'Set a target for the people you manage, such as leads generated or spend, and add the same one for several people at once.',
-      admin: 'Set a target for anyone in the organisation. The same target can be added for several people at once.',
+      body: 'Set targets for the people you manage, such as leads generated or ad spend. You can add the same target for several people at once.',
+      admin: 'Set a target for anyone in the organisation. You can add the same target for several people at once.',
       past: { title: 'No past team targets', body: 'Targets whose period has ended are listed here.' },
-      archived: { title: 'No archived team targets', body: 'A target that has been archived is listed here.' },
+      archived: { title: 'No archived team targets', body: 'Archived targets are listed here.' },
     },
   },
   menu: { addEntry: 'Add entry', edit: 'Edit target', archive: 'Archive target' },
@@ -176,7 +176,7 @@ export const TARGETS = {
       metric: 'Enter what is measured, up to 120 characters.',
       target: 'Enter a target above zero.',
       label: 'Name the period, up to 40 characters.',
-      dates: 'Pick the first and last day. The last day must not be earlier than the first, the period is at most 400 days, and it must still cover every entry already added.',
+      dates: "Pick the first and last day. The last day can't be before the first. The period can be at most 400 days, and it must still cover every entry already added.",
       existsEdit: 'This person already has another target with this metric and period. Change the metric or the period.',
     },
   },

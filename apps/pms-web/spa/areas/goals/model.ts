@@ -19,7 +19,7 @@ export interface GoalsSearch {
   objective?: string | undefined;
   /** The level of a goal being created in the drawer. */
   new?: WsOkrLevel | undefined;
-  /** The goal a new one is aligned under. */
+  /** The goal a new one is aligned to. */
   parent?: string | undefined;
 }
 

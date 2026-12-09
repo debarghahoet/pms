@@ -1,14 +1,16 @@
 // The people admin, for an admin: a table of everyone with their state and invitation, filters by department and state,
 // and each row's actions. Admin only, so it is its own chunk (../lazy.ts).
-import { Button } from '@pms/ui';
+import { Button, toast } from '@pms/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
+import { refusalMessage } from '../errors.ts';
+import { useSendTestEmail } from '../mutations.ts';
 import type { PersonActions } from '../actions/usePersonActions.tsx';
 import { FilterBar } from '../components/FilterBar.tsx';
 import { ViewStack } from '../components/frames.tsx';
-import { PEOPLE } from '../copy.ts';
+import { PEOPLE, testEmailFailure } from '../copy.ts';
 import { filtersOf, isFiltered, type PeopleSearch } from '../model.ts';
 import { rosterQuery } from '../queries.ts';
 import { adminColumns } from './adminColumns.tsx';
@@ -34,6 +36,19 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
   const list = usePeopleList(read, filters.page, setSearch);
   const columns = adminColumns({ actions, selfId: session.person.id, firstId: list.rows[0]?.id });
   const write = viewOnlyProps(viewOnly);
+  const test = useSendTestEmail((result) => {
+    const words = PEOPLE.admin.testEmail;
+    if (result.result === 'sent') toast.success(words.sent, { description: words.sentHelp });
+    else if (result.result === 'not_configured') toast.info(words.notConfigured, { description: words.notConfiguredHelp });
+    else toast.error(words.failed, { description: testEmailFailure(result.step, result.code), duration: 15_000 });
+  });
+  const sendTest = (): void =>
+    test.mutate(undefined, {
+      onError: (error) => {
+        const words = refusalMessage(error); // null when the shell already says it (no answer, a pause)
+        if (words !== null) toast.error(PEOPLE.admin.testEmail.failed, { description: words });
+      },
+    });
   return (
     <ViewStack>
       <FilterBar
@@ -45,9 +60,14 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
         departments={departments}
         onChange={setSearch}
         end={
-          <Button data-tour="people.bulk" {...write} onPress={onAddMany}>
-            {PEOPLE.admin.addMany}
-          </Button>
+          <>
+            <Button {...write} isPending={test.isPending} pendingLabel={PEOPLE.admin.testEmail.sending} onPress={sendTest}>
+              {PEOPLE.admin.testEmail.action}
+            </Button>
+            <Button data-tour="people.bulk" {...write} onPress={onAddMany}>
+              {PEOPLE.admin.addMany}
+            </Button>
+          </>
         }
       />
       <PeopleTable

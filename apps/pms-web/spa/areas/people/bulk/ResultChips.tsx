@@ -8,6 +8,7 @@ import type { LineResult } from './results.ts';
 const managerWords = (manager: Extract<LineResult, { kind: 'added' }>['manager']): string | null => {
   const words = PEOPLE.bulk.result;
   if (manager === 'none') return null;
+  if (manager === 'left') return words.managerLeft;
   return manager === 'working' ? words.managerWorking : manager === 'set' ? words.managerSet : manager === 'missing' ? words.managerMissing : words.managerFailed;
 };
 

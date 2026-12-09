@@ -5,7 +5,7 @@ import { Budget, REQUEST_LIMITS } from '@pms/platform/quota';
 import { createEgress } from '@pms/platform/net';
 import { describe, expect, it } from 'vitest';
 import { invitationText } from './invitation.ts';
-import { mailApiConfigFrom, mailApiSender, MAIL_EGRESS, mailSenderFrom, rfc2822 } from './mail.ts';
+import { deliverVia, mailApiConfigFrom, mailApiSender, MAIL_EGRESS, mailSenderFrom, rfc2822 } from './mail.ts';
 import { allowedDomains } from './rules.ts';
 
 const ENV = {
@@ -108,11 +108,30 @@ describe('the message', () => {
     expect(text.split('\r\n').filter((line) => line.startsWith('Bcc:'))).toEqual([]);
   });
 
-  it('says only that the person was invited and where to sign in', () => {
+  it('says that the person was invited and where to sign in, in the words of the voice guide', () => {
     expect(invitationText('https://app.synthetic.example')).toBe(
-      'You have been invited to the performance workspace. Sign in with your work Google account at https://app.synthetic.example.',
+      "You're invited to the performance workspace\n\nUse it for your goals, 1:1s, feedback and reviews, all in one place.\n\nAccept invitation: https://app.synthetic.example/sign-in?return=%2Fhome\n\nSign in with your work Google account.",
     );
-    expect(invitationText('')).toContain('the address you were given');
+    expect(invitationText('')).toContain('Sign in at the address you were given.');
+  });
+
+  it('goes out as plain text and HTML together, through the mail API, when there is HTML', async () => {
+    const net = fakeNetwork([json({ access_token: 't' }), json({ id: 'sent' })]);
+    const html = '<p>Hello</p>';
+    expect(await mailApiSender(config ?? fail(), net.egress).send({ ...message, html, date: '2026-12-10T09:30:00.000Z' })).toBe(true);
+    const { raw } = JSON.parse(String(net.seen[1]?.init.body)) as { raw: string };
+    const text = atob(raw.replaceAll('-', '+').replaceAll('_', '/'));
+    expect(text).toContain('Content-Type: multipart/alternative');
+    expect(text).toContain('Content-Type: text/html; charset="UTF-8"');
+    expect(text).toContain(`From: ${ENV.GMAIL_SENDER}`);
+    expect(text).toContain('Date: Thu, 10 Dec 2026 09:30:00 +0000');
+  });
+
+  it('says how a send failed, for the test email: the step and the status', async () => {
+    const sender = mailApiSender(config ?? fail(), fakeNetwork([json({ access_token: 't' }), json({}, 403)]).egress);
+    expect(await deliverVia(sender, message)).toEqual({ ok: false, step: 'send', code: 403 });
+    expect(await deliverVia({ send: async () => false }, message)).toEqual({ ok: false, step: 'send', code: null });
+    expect(await deliverVia({ send: async () => true }, message)).toEqual({ ok: true });
   });
 });
 

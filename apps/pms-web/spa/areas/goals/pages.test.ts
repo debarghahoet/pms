@@ -411,7 +411,7 @@ describe('Goals: alignment', () => {
     await openGoals(worker, '/goals?view=alignment');
     expect(reads(worker)[0]).toBe('GET /api/v1/goals/objectives?view=all');
     const tree = await screen.findByRole('treegrid', { name: GOALS.tree.label });
-    const rows = within(tree).getAllByRole('row');
+    const rows = await within(tree).findAllByRole('row');
     expect(rows.map((row) => row.getAttribute('aria-level'))).toEqual(['1', '2', '3']);
     expect(within(rows[0] as HTMLElement).getByText('Grow the business')).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('40');

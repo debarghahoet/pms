@@ -2,7 +2,7 @@
 // to a caller with no basis to read it (the same as for an id that names nothing), FORBIDDEN to one who may read it but
 // not do this, and CONFLICT_STATE when the state does not allow the action. Ids, owners, levels and states from the
 // body are never trusted: each is checked against the rows and the rules before anything is written.
-import { WS_OKR_ENDPOINTS } from '@pms/contracts/api';
+import { WS_OKR_ENDPOINTS, WS_OKR_LIMITS } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import {
   activity,
@@ -20,6 +20,7 @@ import {
   type Stmt,
   type WsContext,
   wsFirst,
+  wsRead,
   wsWrite,
   type WsRoute,
 } from '../core/index.ts';
@@ -36,8 +37,9 @@ import {
 } from './data.ts';
 import { keyResultProgress, parsePeriod, wholePercent } from './progress.ts';
 
-const RANK = { company: 0, department: 1, individual: 2 } as const;
 const MAX_KEY_RESULTS = 20;
+/** The most goals one goal's subtree is read for when its height is measured (a quarter holds at most this many). */
+const SUBTREE_ROWS = 5000;
 const STATUS_WORD = { on_track: 'on track', at_risk: 'at risk', off_track: 'off track' } as const;
 
 /** The objective the id names, or NOT_FOUND for one the caller has no basis to read. */
@@ -54,11 +56,56 @@ async function writable(ctx: WsContext, row: ObjectiveRow): Promise<Basis> {
   return basis;
 }
 
-/** A parent must be readable, active, in the same quarter and at a strictly higher level (which rules out a loop). */
-async function checkParent(ctx: WsContext, parentId: string, child: { level: ObjectiveRow['level']; periodKey: string }): Promise<void> {
+/**
+ * What a goal may be aligned to (its parent). The parent is any goal the caller can read that is active and in the goal's
+ * quarter, at any level and in any team; reading it is enough, writing to its team is not. Then two rules keep the chain a
+ * chain:
+ * - no loop: the goal being moved (`child.id`, null for a new one) is not the parent nor any of the parent's ancestors,
+ *   which is the same as the parent not being one of the goal's own descendants;
+ * - no deeper than `WS_OKR_LIMITS.depth` levels: the parent's depth, plus the goal, plus the goal's own subtree below it.
+ * Both walks are one bounded read over every state (a cancelled goal in the middle of a chain still counts), so a loop already
+ * in the data ends at the cap and is refused. Refusals name `parentObjectiveId`.
+ */
+async function checkParent(ctx: WsContext, parentId: string, child: { id: string | null; periodKey: string }): Promise<void> {
+  if (parentId === child.id) throw invalid(['parentObjectiveId']);
   const parent = await loadObjective(ctx, parentId);
   if (parent === null || !(await canRead(ctx, parent))) throw invalid(['parentObjectiveId']);
-  if (parent.state !== 'active' || parent.period_key !== child.periodKey || RANK[parent.level] >= RANK[child.level]) throw invalid(['parentObjectiveId']);
+  if (parent.state !== 'active' || parent.period_key !== child.periodKey) throw invalid(['parentObjectiveId']);
+  const max = WS_OKR_LIMITS.depth;
+  const stmts: Stmt[] = [
+    // the parent and everything above it, one row each: at most `max + 1` are read, one more than the chain may hold
+    prepare(
+      ctx.db,
+      `WITH RECURSIVE up (id, parent_id, depth) AS (
+         SELECT o.id, o.parent_objective_id, 1 FROM ws_objective o WHERE o.id = :parent
+         UNION ALL
+         SELECT o.id, o.parent_objective_id, up.depth + 1 FROM ws_objective o JOIN up ON o.id = up.parent_id WHERE up.depth <= :max
+       )
+       SELECT id, depth FROM up ORDER BY depth LIMIT :rows`,
+      { parent: parentId, max, rows: max + 1 },
+    ),
+  ];
+  if (child.id !== null) {
+    // the goal and its aligned goals, at any depth: only the deepest level is wanted, so the read is capped by depth and by rows
+    stmts.push(
+      prepare(
+        ctx.db,
+        `WITH RECURSIVE down (id, depth) AS (
+           SELECT :child, 1
+           UNION ALL
+           SELECT o.id, down.depth + 1 FROM ws_objective o JOIN down ON o.parent_objective_id = down.id WHERE down.depth < :max
+           LIMIT :rows
+         )
+         SELECT COALESCE(MAX(depth), 1) AS height FROM down`,
+        { child: child.id, max, rows: SUBTREE_ROWS },
+      ),
+    );
+  }
+  const [above, below] = await wsRead(ctx, stmts);
+  const chain = above ?? [];
+  if (chain.some((row) => row.id === child.id)) throw invalid(['parentObjectiveId']);
+  const height = Number(below?.[0]?.height ?? 0) + (child.id === null ? 1 : 0);
+  if (chain.length + height > max) throw invalid(['parentObjectiveId']);
 }
 
 /** An individual objective's weight may not take its owner's quarter past 100. */
@@ -146,7 +193,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     if (body.level !== 'individual' && body.weight !== undefined && body.weight !== 0) throw invalid(['weight']);
     if (body.level !== 'individual' && body.ownerPersonId !== undefined && body.ownerPersonId !== me) throw invalid(['ownerPersonId']);
     if (body.parentObjectiveId !== undefined && body.parentObjectiveId !== null) {
-      await checkParent(ctx, body.parentObjectiveId, { level: body.level, periodKey: body.periodKey });
+      await checkParent(ctx, body.parentObjectiveId, { id: null, periodKey: body.periodKey });
     }
     const weight = body.level === 'individual' ? (body.weight ?? 0) : 0;
     if (weight > 0) await checkWeight(ctx, ownerId, body.periodKey, weight, null);
@@ -210,8 +257,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     }
     if (body.parentObjectiveId !== undefined && body.parentObjectiveId !== row.parent_objective_id) {
       if (body.parentObjectiveId !== null) {
-        if (body.parentObjectiveId === row.id) throw invalid(['parentObjectiveId']);
-        await checkParent(ctx, body.parentObjectiveId, { level: row.level, periodKey: row.period_key });
+        await checkParent(ctx, body.parentObjectiveId, { id: row.id, periodKey: row.period_key });
       }
       sets.push('parent_objective_id = :parent');
       values.parent = body.parentObjectiveId;

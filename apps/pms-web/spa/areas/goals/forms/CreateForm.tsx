@@ -9,12 +9,14 @@ import { invalidFields, useWrite } from '../../../shared/write.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { MoreOptions } from '../../_kit/parts.tsx';
 import { Choice } from '../components/Choice.tsx';
+import { ParentPicker } from '../components/ParentPicker.tsx';
 import { Muted } from '../components/text.tsx';
 import { Refusal } from '../components/Refusal.tsx';
 import { GOALS } from '../copy.ts';
 import { asLevel, levelOptions, periodKeys, periodOptions } from '../options.ts';
-import { createGoal, GOAL_READS, useObjective, useParentOptions, useWeight } from '../queries.ts';
-import { allowedLevels, canSend, createBody, createErrors } from './createModel.ts';
+import { createGoal, GOAL_READS, useObjective, useWeight } from '../queries.ts';
+import { allowedLevels, canSend, createBody, createErrors, defaultUnit } from './createModel.ts';
+import { useParentOptions } from './useParentOptions.ts';
 import { FORM_ID, usePending } from './shared.ts';
 import styles from './forms.module.css';
 
@@ -37,30 +39,28 @@ export function CreateForm({ initialLevel, parentId, period: listPeriod, context
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [chosenPeriod, setPeriod] = useState(listPeriod);
-  const [unitId, setUnitId] = useState(context?.departments[0]?.id ?? '');
+  const [unitId, setUnitId] = useState(defaultUnit(context));
   const [owner, setOwner] = useState<PickedPerson | null>({ id: session.person.id, displayName: session.person.displayName });
   const [chosenParent, setParent] = useState(parentId ?? 'none');
   const [weight, setWeight] = useState<number | null>(0);
   const [tried, setTried] = useState(false);
 
-  // a goal aligned under another is in that goal's quarter, and starts at the level below it
+  // a goal aligned to another is in that goal's quarter, and a company goal starts at the level below it
   const period = parent?.periodKey ?? chosenPeriod;
   useEffect(() => {
     if (parent === null) return;
     setParent(parent.id);
-    setLevel((current) => {
-      const below = parent.level === 'company' ? (levels.includes('department') ? 'department' : 'individual') : 'individual';
-      return current === 'company' || (current === 'department' && parent.level === 'department') ? below : current;
-    });
+    // any level may be aligned to any other (a sub-team's department goal to its department's, a report's goal to their manager's)
+    setLevel((current) => (current === 'company' ? (levels.includes('department') ? 'department' : 'individual') : current));
   }, [parent?.id]);
   useEffect(() => {
-    if (unitId === '' && context !== null && context.departments[0] !== undefined) setUnitId(context.departments[0].id);
+    if (unitId === '') setUnitId(defaultUnit(context));
   }, [context, unitId]);
 
   const ownerId = level === 'individual' ? (owner?.id ?? session.person.id) : session.person.id;
   const forSomeone = level === 'individual' && ownerId !== session.person.id;
   const left = useWeight(ownerId, period, level === 'individual').data?.remaining ?? null;
-  const { options: parentOptions, loading: parentLoading } = useParentOptions(period, level, undefined, parent === null ? null : { id: parent.id, title: parent.title, level: parent.level });
+  const { choices: parentChoices, loading: parentLoading } = useParentOptions(period, level, undefined, parent === null ? null : { id: parent.id, title: parent.title, level: parent.level });
 
   const save = useWrite(createGoal, {
     invalidates: GOAL_READS,
@@ -82,7 +82,7 @@ export function CreateForm({ initialLevel, parentId, period: listPeriod, context
 
   const note = level === 'individual' ? (forSomeone ? GOALS.form.levelNote.individualFor : GOALS.form.levelNote.individual) : GOALS.form.levelNote[level];
   // an optional field with something to say opens the disclosure, so the message is never out of sight
-  const more = errors.description !== undefined || errors.weight !== undefined || errors.parent !== undefined;
+  const more = errors.description !== undefined || errors.weight !== undefined || errors.parent !== undefined || parentId !== undefined;
 
   return (
     <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
@@ -105,7 +105,7 @@ export function CreateForm({ initialLevel, parentId, period: listPeriod, context
           />
         </div>
         {level === 'company' ? null : (
-          <Choice label={GOALS.form.parent} description={parentLoading ? GOALS.form.parentLoading : GOALS.form.parentHelp} options={parentOptions} value={chosenParent} onChange={setParent} errorMessage={errors.parent} />
+          <ParentPicker choices={parentChoices} value={chosenParent} onChange={setParent} loading={parentLoading} errorMessage={errors.parent} />
         )}
         {level === 'individual' ? (
           <NumberField label={GOALS.form.weight} description={GOALS.form.weightHelp(left)} unit={GOALS.units.percent} min={0} max={100} value={weight} onChange={setWeight} {...(errors.weight === undefined ? {} : { errorMessage: errors.weight })} />

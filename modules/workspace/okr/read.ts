@@ -1,9 +1,10 @@
 // The goals module's reads: API-200 (the list, the tree and the parent picker), API-202 (one objective), API-211, 212
 // and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
-import { WS_OKR_ENDPOINTS, type WsOkrObjectiveSummary, type WsOkrWeekly } from '@pms/contracts/api';
+import { WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrObjectiveSummary, type WsOkrWeekly } from '@pms/contracts/api';
 import {
   endpoint,
   isManagerOf,
+  managerChain,
   notFound,
   prepare,
   REPORTS_OF_ME_SQL,
@@ -19,6 +20,7 @@ import {
 import {
   assignedWeight,
   canRead,
+  HEADED_UNITS_SQL,
   loadObjective,
   OBJECTIVE_COLUMNS,
   OBJECTIVE_FROM,
@@ -205,7 +207,7 @@ export const readEndpoints: readonly WsRoute[] = [
     if (row === null || !(await canRead(ctx, row))) throw notFound('objective_unknown');
     const me = ctx.actor.personId;
     const rel = await relationTo(ctx, row.owner_person_id);
-    const [universeObjectives, universeKrs, krRows, childRows, parentRows, weightRows] = await wsRead(ctx, [
+    const [universeObjectives, universeKrs, krRows, childRows, parentRows, ancestorRows, weightRows] = await wsRead(ctx, [
       ...universeStmts(ctx, row.period_key),
       prepare(
         ctx.db,
@@ -225,6 +227,17 @@ export const readEndpoints: readonly WsRoute[] = [
         { id: row.id },
       ),
       prepare(ctx.db, `SELECT p.id, p.title, p.level FROM ws_objective p WHERE p.id = :pid`, { pid: row.parent_objective_id ?? '' }),
+      // what it is aligned to, from the top: the walk goes over every state and ends at the depth limit, and only what the caller may read is named
+      prepare(
+        ctx.db,
+        `WITH RECURSIVE up (id, parent_id, depth) AS (
+           SELECT p.id, p.parent_objective_id, 1 FROM ws_objective p WHERE p.id = :pid
+           UNION ALL
+           SELECT p.id, p.parent_objective_id, up.depth + 1 FROM ws_objective p JOIN up ON p.id = up.parent_id WHERE up.depth < :max
+         )
+         SELECT o.id, o.title, o.level FROM up JOIN ws_objective o ON o.id = up.id WHERE ${READ_GATE_SQL} ORDER BY up.depth DESC LIMIT :max`,
+        { pid: row.parent_objective_id ?? '', max: WS_OKR_LIMITS.depth, me, today: ctx.today, admin: ctx.actor.isAdmin ? 1 : 0 },
+      ),
       prepare(
         ctx.db,
         `SELECT COALESCE(SUM(o.weight), 0) AS total FROM ws_objective o
@@ -238,6 +251,9 @@ export const readEndpoints: readonly WsRoute[] = [
     const mayUpdateAll = row.state === 'active' && (rel.self || rel.manager || rel.admin);
     const parent = parentRows?.[0];
     const assigned = Number(weightRows?.[0]?.total ?? 0);
+    // a goal may be cascaded from while it is active, whoever owns it and in whichever team (reading it is all aligning needs),
+    // and while the chain has room for one more level
+    const cascade = row.state === 'active' && (ancestorRows?.length ?? 0) + 1 < WS_OKR_LIMITS.depth;
     return {
       objective: {
         ...toSummary(row, universe),
@@ -271,6 +287,7 @@ export const readEndpoints: readonly WsRoute[] = [
         };
       }),
       parent: parent === undefined ? null : { id: String(parent.id), title: String(parent.title), level: String(parent.level) as 'company' | 'department' | 'individual' },
+      ancestors: (ancestorRows ?? []).map((a) => ({ id: String(a.id), title: String(a.title), level: String(a.level) as 'company' | 'department' | 'individual' })),
       children: (childRows ?? []).map((child) => toSummary(child, universe)),
       weight: row.level === 'individual' && (rel.any) ? { assigned, remaining: Math.max(0, 100 - assigned) } : null,
       can: {
@@ -284,7 +301,7 @@ export const readEndpoints: readonly WsRoute[] = [
         // a draft is withdrawn by its owner only; an approver decides on it instead
         changeState: basis !== null && (row.state === 'draft' ? row.owner_person_id === me : row.state === 'active' || row.state === 'closed'),
         addKeyResult: editable && (krRows?.length ?? 0) < 20,
-        alignChild: row.level !== 'individual' && row.state === 'active',
+        alignChild: cascade,
       },
     };
   }),
@@ -366,19 +383,21 @@ export const readEndpoints: readonly WsRoute[] = [
   endpoint(WS_OKR_ENDPOINTS['API-217'], async (ctx) => {
     const current = periodOf(ctx.today);
     const unitParams = { me: ctx.actor.personId, today: ctx.today, admin: ctx.actor.isAdmin ? 1 : 0 };
-    const [units, reports] = await wsRead(ctx, [
+    const [units, reports, home] = await wsRead(ctx, [
       prepare(
         ctx.db,
         `SELECT u.id, u.name FROM org_unit u
           WHERE u.kind = 'department' AND u.archived = 0 AND (:admin = 1
-            OR EXISTS (SELECT 1 FROM org_unit_head h WHERE h.org_unit_id = u.id AND h.head_person_id = :me
-                        AND h.valid_from <= :today AND (h.valid_to IS NULL OR h.valid_to > :today))
+            OR u.id IN ${HEADED_UNITS_SQL}
             OR u.id IN (SELECT p.department_id FROM person p WHERE p.department_id IS NOT NULL AND p.id IN ${REPORTS_OF_ME_SQL}))
           ORDER BY u.name COLLATE NOCASE, u.id LIMIT 200`,
         unitParams,
       ),
       prepare(ctx.db, `SELECT 1 AS hit WHERE EXISTS (SELECT 1 FROM ${REPORTS_OF_ME_SQL} r)`, { me: ctx.actor.personId, today: ctx.today }),
+      prepare(ctx.db, `SELECT p.department_id FROM person p WHERE p.id = :me`, { me: ctx.actor.personId }),
     ]);
+    const managerIds = await managerChain(ctx, ctx.actor.personId);
+    const homeUnit = home?.[0]?.department_id;
     const departments = (units ?? []).map((u) => ({ id: String(u.id), name: String(u.name) }));
     const periods = [-3, -2, -1, 0, 1].flatMap((by) => {
       const p = shiftPeriod(current.key, by);
@@ -389,6 +408,7 @@ export const readEndpoints: readonly WsRoute[] = [
       currentPeriodKey: current.key,
       periods,
       departments,
+      me: { departmentId: homeUnit === null || homeUnit === undefined ? null : String(homeUnit), managerIds },
       can: { company: ctx.actor.isAdmin, department: departments.length > 0, assign: ctx.actor.isAdmin || (reports?.length ?? 0) > 0 },
     };
   }),

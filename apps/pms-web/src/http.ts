@@ -57,6 +57,17 @@ export interface Bindings {
    * without it (or with a bad one) they answer INTERNAL and write nothing, and every other route works.
    */
   CONTENT_KEK_V1?: string;
+  /**
+   * Invitation email over SMTP (docs/runbooks/email.md), all secrets so no address or host is in the repository. Sending
+   * is on when the five are set: SMTP_HOST, SMTP_PORT (465 or 587), SMTP_USERNAME, SMTP_PASSWORD and MAIL_FROM
+   * ("Performance <noreply@domain>"). ORG_NAME, also a secret, is the name the email's wording uses; it is optional.
+   */
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USERNAME?: string;
+  SMTP_PASSWORD?: string;
+  MAIL_FROM?: string;
+  ORG_NAME?: string;
 }
 
 export interface Vars {

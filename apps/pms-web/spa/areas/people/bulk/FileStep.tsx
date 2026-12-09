@@ -14,12 +14,14 @@ export interface FileStepProps {
   text: string;
   onText: (text: string) => void;
   /** Reads and checks this text. */
-  onCheck: (text: string) => void;
+  onCheck: (text: string) => void | Promise<void>;
+  /** The check is waiting for the server: the button says so and cannot be pressed twice. */
+  checking: boolean;
   /** Move focus to the step's heading: the step replaced the button that was pressed. */
   focusTitle: boolean;
 }
 
-export function FileStep({ text, onText, onCheck, focusTitle }: FileStepProps): ReactNode {
+export function FileStep({ text, onText, onCheck, checking, focusTitle }: FileStepProps): ReactNode {
   const viewOnly = useViewOnly();
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -32,7 +34,7 @@ export function FileStep({ text, onText, onCheck, focusTitle }: FileStepProps): 
     try {
       const content = await file.text();
       onText(content);
-      onCheck(content);
+      await onCheck(content);
     } catch {
       setProblem(PEOPLE.bulk.fileFailed);
     }
@@ -56,7 +58,13 @@ export function FileStep({ text, onText, onCheck, focusTitle }: FileStepProps): 
       )}
       <TextArea label={PEOPLE.bulk.pasteLabel} description={PEOPLE.bulk.pastePlaceholder} value={text} onChange={onText} />
       <div className={styles.actions}>
-        <Button variant="primary" {...viewOnlyProps(viewOnly)} onPress={() => (text.trim() === '' ? setProblem(PEOPLE.bulk.checkNeed) : onCheck(text))}>
+        <Button
+          variant="primary"
+          {...viewOnlyProps(viewOnly)}
+          isPending={checking}
+          pendingLabel={PEOPLE.bulk.preview.checking}
+          onPress={() => (text.trim() === '' ? setProblem(PEOPLE.bulk.checkNeed) : void onCheck(text))}
+        >
           {PEOPLE.bulk.check}
         </Button>
         <Button slot="close">{PEOPLE.cancel}</Button>

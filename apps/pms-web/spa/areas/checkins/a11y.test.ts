@@ -110,7 +110,7 @@ describe('while an admin views as the person (view only)', () => {
 
   it('hides Amend from the author, and still says the record is locked', async () => {
     await openApp(RECORD_PATH, checkinWorker({ record: submittedRecord(), answers: viewedAs(PEOPLE.manager) }));
-    await screen.findByText(/Locked\./);
+    await screen.findByText(/It's locked\./);
     expect(screen.queryByRole('link', { name: RECORD.amend })).toBeNull();
     expect(screen.queryByText(RECORD.lockedAmend, { exact: false })).toBeNull();
   });

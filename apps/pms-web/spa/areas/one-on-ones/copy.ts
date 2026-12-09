@@ -26,7 +26,7 @@ export const ONE_ON_ONES = {
     noneOverdue: 'None overdue',
     showActions: 'Show your action items',
     completed: 'Held in the last 30 days',
-    vsEarlier: 'vs the 30 days before',
+    vsEarlier: 'Compared with the 30 days before',
     noEarlier: 'No earlier period',
     showPast: 'Show past meetings',
   },
@@ -38,7 +38,7 @@ export const ONE_ON_ONES = {
     openItems: (points: number, actions: number) => `${plural(points, 'talking point', 'talking points')}, ${plural(actions, 'action item', 'action items')}`,
     and: (a: string, b: string) => `${a} and ${b}`,
     more: 'Only the first 100 are shown.',
-    everyoneNote: 'You can see that these meetings exist, who they are between and when. What is said in them stays with the two people.',
+    everyoneNote: 'You can see that these meetings exist, who they are between and when. Only the two people can see what is said in them.',
     when: { label: 'Show', upcoming: 'Upcoming', past: 'Past' },
     filtersLabel: 'Meeting filters',
   },
@@ -49,13 +49,13 @@ export const ONE_ON_ONES = {
   empty: {
     upcoming: {
       title: 'No upcoming one-on-ones',
-      body: 'A one-on-one gives you and one other person a shared agenda, notes and action items. Schedule the first one with your manager or someone you manage.',
+      body: 'Use one-on-ones to share an agenda, notes and action items with one other person. Schedule your first with your manager or someone you manage.',
     },
     past: { title: 'No past one-on-ones yet', body: 'Meetings you complete or cancel are kept here, with their agenda and notes.' },
-    everyone: { title: 'No one-on-ones in the organisation yet', body: 'They appear here as people schedule them.' },
+    everyone: { title: 'No one-on-ones yet', body: 'They appear here as people schedule them.' },
     actions: {
       title: 'No action items',
-      body: 'Action items you and the person you meet agree on appear here, from every meeting, with who owns them and when they are due.',
+      body: 'Action items from all your meetings appear here, with who owns each one and when it is due.',
       done: 'Nothing is done yet. Tick an action item off and it appears here.',
       them: 'The other person has no action items from your meetings.',
     },
@@ -78,7 +78,7 @@ export const ONE_ON_ONES = {
 
   schedule_dialog: {
     title: 'Schedule a one-on-one',
-    description: 'Pick who you are meeting and when. Repeat it, and each meeting makes the next one when you complete it.',
+    description: "Pick who you're meeting and when. If it repeats, each meeting sets up the next one when you complete it.",
     with: 'With',
     withHelp: 'Required.',
     date: 'Date (IST)',
@@ -112,8 +112,8 @@ export const ONE_ON_ONES = {
     more: 'More',
     reschedule: 'Move meeting',
     cancel: 'Cancel meeting',
-    adminLocked: 'You can see that this meeting exists, who it is between and when. What is said in it is private to the two people.',
-    privateHidden: 'Private notes are not shown while you view as someone else.',
+    adminLocked: "You can see that this meeting exists, who it's between and when. Only the two people can see what's said in it.",
+    privateHidden: 'Private notes are hidden while you view as someone else.',
   },
 
   agenda: {
@@ -137,7 +137,7 @@ export const ONE_ON_ONES = {
 
   items: {
     actionsTitle: 'Action items',
-    actionsEmpty: { title: 'No action items yet', body: 'Write down what each of you will do next, with who owns it and when it is due.' },
+    actionsEmpty: { title: 'No action items yet', body: 'Write down what each of you will do next, who owns it and when it is due.' },
     addAction: 'Add action item',
     owner: 'Owner',
     due: 'Due date (IST)',
@@ -171,13 +171,13 @@ export const ONE_ON_ONES = {
     removeTitle: (text: string) => `Remove "${text}"?`,
     removeBody: (carried: boolean) =>
       carried
-        ? 'It is taken off this meeting, and off the earlier meetings it was carried over from, for both of you. This cannot be undone.'
-        : 'It is taken off this meeting for both of you. This cannot be undone.',
+        ? "It's removed from this meeting, and from the earlier meetings it was carried over from, for both of you. This can't be undone."
+        : "It's removed from this meeting for both of you. This can't be undone.",
     removeKeep: 'Keep it',
     removeConfirm: 'Remove',
     removing: 'Removing…',
     removed: 'Removed',
-    reorderFailed: "The order couldn't be saved. It is back as it was.",
+    reorderFailed: "The order couldn't be saved, so it's back as it was.",
     onlyAuthor: 'Only the person who added it can change its wording or remove it.',
   },
 
@@ -220,8 +220,8 @@ export const ONE_ON_ONES = {
 
   cancelDialog: {
     title: 'Cancel this one-on-one?',
-    body: 'It is marked cancelled for both of you. Its agenda and notes stay on the page.',
-    bodySeries: 'It is marked cancelled for both of you. Cancelling this one only skips it: the series carries on, and anything still open moves to the next. Cancelling this and all following ends the series.',
+    body: "It's marked cancelled for both of you. Its agenda and notes stay on the page.",
+    bodySeries: "It's marked cancelled for both of you. Cancelling only this one skips it: the series carries on, and anything still open moves to the next. Cancelling this and all following ends the series.",
     keep: 'Keep meeting',
     submit: 'Cancel meeting',
     submitting: 'Cancelling…',
@@ -234,7 +234,7 @@ export const ONE_ON_ONES = {
 
   completeDialog: {
     title: 'Complete this one-on-one?',
-    body: 'It is marked completed for both of you.',
+    body: "It's marked completed for both of you.",
     carry: (points: number, actions: number, date: string | null) =>
       `${plural(points, 'unfinished talking point', 'unfinished talking points')} and ${plural(actions, 'open action item', 'open action items')} move to the next meeting in the series${date === null ? '' : `, on ${date}`}.`,
     nothingOpen: 'Nothing is left open on it.',

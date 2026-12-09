@@ -53,7 +53,7 @@ export const STATE_TONE = {
   /** A step of the getting-started list. */
   checklist: { done: 'good' } satisfies Tones<'done'>,
   /** One line of a bulk people upload: waiting its turn, being added, skipped, added, already there, failed; and the check before it. */
-  bulkLine: { waiting: 'idle', working: 'progress', skipped: 'attention', added: 'good', exists: 'idle', failed: 'problem', ready: 'good', problem: 'problem' } satisfies Tones<'waiting' | 'working' | 'skipped' | 'added' | 'exists' | 'failed' | 'ready' | 'problem'>,
+  bulkLine: { waiting: 'idle', working: 'progress', skipped: 'attention', added: 'good', exists: 'idle', failed: 'problem', ready: 'good', problem: 'problem', flagged: 'attention' } satisfies Tones<'waiting' | 'working' | 'skipped' | 'added' | 'exists' | 'failed' | 'ready' | 'problem' | 'flagged'>,
   person: { invited: 'waiting', active: 'good', deactivated: 'idle' } satisfies Tones<Of<typeof WS_PEOPLE_STATE>>,
   invitation: { not_configured: 'idle', sent: 'good', failed: 'problem' } satisfies Tones<Of<typeof WS_INVITATION_SEND_STATE>>,
 } as const;

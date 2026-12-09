@@ -87,6 +87,6 @@ export const SESSION_ENDED_PAGE = {
  * it is the page's content. Plain words, no product or company names.
  */
 export const BRAND_PANEL = {
-  tagline: 'Goals, conversations and reviews, in one calm place.',
-  points: ['Goals that line up from the company to each person', 'Feedback that is kind and useful', 'Reviews that are clear and fair'],
+  tagline: 'Goals, conversations and reviews, in one place.',
+  points: ['Goals that link from the company to each person', 'Feedback people can act on', 'Reviews that are clear and fair'],
 } as const;

@@ -8,6 +8,30 @@
     text-align: start;
   }
 
+  /* the goals this goal is aligned to, from the top: they wrap, a chevron after each, so a long chain stays in the drawer's width */
+  .chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-0-5) var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    color: var(--color-text-muted);
+  }
+
+  /* a crumb starts where its chevron ends: the hop button's pull to the left is for a value in a summary row */
+  .link .hop[data-variant="quiet"] {
+    margin-inline-start: 0;
+  }
+
   /* the drawer: sections 24 apart, each a heading and its content */
   .drawer {
     display: grid;

@@ -41,13 +41,13 @@ export const EDITOR = {
   itemDueDescription: 'Optional.',
   removeItem: (n: number) => `Remove new action item ${n}`,
   concernHelp:
-    "Choose Yes if something must change. It's recorded as a concern raised in this conversation, and it's part of the record if a rating later falls below 3.",
+    "Choose Yes if something needs to change. It's recorded as a concern from this conversation, and it's kept on the record if a rating later falls below 3.",
   concernNo: 'No',
   concernYes: 'Yes',
   concernNote: 'What needs to change, and by when?',
   submit: (subject: string) => `Submit (${subject} will see it)`,
   submitting: 'Submitting…',
-  submitHint: 'Ctrl+Enter submits',
+  submitHint: 'Press Ctrl+Enter to submit',
   discard: 'Discard draft',
   readOnly: "The PMS is read-only for maintenance, so you can't submit now. Your draft is safe.", // *(proposal)*, from 09 §3.8
 } as const;
@@ -124,7 +124,7 @@ export const CLOSED = {
   window: { title: "This check-in's window has closed", body: 'Ask HR to reopen it if it still needs recording.' },
   other: { title: "This check-in can't be opened now", body: 'It may have been completed or moved. Check My tasks.' }, // *(proposal)*
   /** An admin viewing as the person: starting a check-in writes, and a view is read only *(proposal)*. */
-  viewOnly: { title: "A check-in can't be started while viewing", body: "You are viewing as someone else, which is view only. Starting a check-in is a change." },
+  viewOnly: { title: "A check-in can't be started while viewing", body: "You're viewing as someone else, which is view only. Starting a check-in makes a change." },
 } as const;
 
 export const RECORD = {
@@ -136,8 +136,8 @@ export const RECORD = {
   byOnBehalf: (author: string, manager: string) => `by ${author} on behalf of ${manager}`,
   version: (seq: number) => `version ${seq}`,
   /** 12 CMP-32 `locked`. */
-  locked: (at: string) => `Submitted ${at}. Locked.`,
-  lockedAmend: 'To correct it, choose Amend (a reason is needed).',
+  locked: (at: string) => `Submitted ${at}. It's locked.`,
+  lockedAmend: "To correct it, choose Amend. You'll need to give a reason.",
   amend: 'Amend',
   pointers: 'Pointers',
   actions: 'Actions',
@@ -158,7 +158,7 @@ export const SUBMITTED_CHIP = { word: 'Submitted', means: 'Submitted and locked'
 /** 09 SCR-05's acknowledgement (12 CMP-49). */
 export const ACKNOWLEDGE = {
   heading: 'Acknowledge',
-  help: "Acknowledging means you've read this. It doesn't mean you agree. You can add a note; it's kept with the check-in and shown to the same people.",
+  help: "Acknowledging means you've read this, not that you agree. You can add a note. It's kept with the check-in and shown to the same people.",
   addNote: 'Add a note (optional)',
   noteLabel: 'Your note', // *(proposal)*
   button: 'Acknowledge',

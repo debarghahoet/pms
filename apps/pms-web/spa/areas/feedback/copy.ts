@@ -128,7 +128,7 @@ export const FEEDBACK = {
     title: 'Feedback request',
     failed: "This request couldn't be loaded.",
     tryAgain: 'Try again',
-    missing: 'This request is not available. It may have been removed, or it is not one you can see.',
+    missing: "This request isn't available. It may have been removed, or you may not be able to see it.",
     about: 'About',
     requestedBy: 'Requested by',
     due: 'Due',
@@ -165,7 +165,7 @@ export const FEEDBACK = {
   },
   confirmClose: {
     title: 'Close this request?',
-    body: 'Reviewers can no longer answer or change their answers. You can still release the results afterwards.',
+    body: "Reviewers can't answer or change their answers now. You can still release the results afterwards.",
     keep: 'Keep it open',
     confirm: 'Close request',
     closing: 'Closing…',
@@ -173,7 +173,7 @@ export const FEEDBACK = {
   },
   confirmRelease: {
     title: 'Release the results?',
-    body: (name: string): string => `${name} can read the summary straight away, and the request stops taking answers. Answers still to come are lost. This cannot be undone.`,
+    body: (name: string): string => `${name} can read the summary straight away. The request stops taking answers, and answers still to come are lost. This can't be undone.`,
     bodyAnonymous: (name: string): string =>
       `${name} reads the summary straight away, without reviewers' names. Groups with fewer than 3 responses stay hidden from them. The request stops taking answers, and this cannot be undone.`,
     keep: 'Not yet',
@@ -184,7 +184,7 @@ export const FEEDBACK = {
   },
   decline: {
     title: 'Decline to answer?',
-    body: 'The managers of the person it is about, and HR admins, can see that you declined and why. The person it is about never can.',
+    body: "The managers of the person it's about, and HR admins, can see that you declined and why. The person it's about never can.",
     reason: 'Reason',
     reasonHelp: `A sentence is enough, up to ${limit(WS_FEEDBACK_REASON_MAX)} characters.`,
     reasonRequired: 'Say why you are declining, so the person who asked knows.',
@@ -296,7 +296,7 @@ export const FEEDBACK = {
       overallUnit: 'out of 5',
       overallNone: 'No ratings yet',
       overallVsSelf: 'vs your own rating',
-      overallVsSelfFull: 'vs the subject’s own rating',
+      overallVsSelfFull: 'vs their own rating',
       responses: 'Responses',
       responsesOf: (invited: number): string => `of ${String(invited)} asked`,
       responsesHelp: (declined: number): string => (declined === 0 ? 'Nobody declined' : `${plural(declined, 'reviewer', 'reviewers')} declined`),
@@ -306,7 +306,7 @@ export const FEEDBACK = {
     },
     withheld: (groups: string, min: number): string =>
       `Withheld to keep answers anonymous: ${groups}. A group's figures and comments show once at least ${String(min)} people in it have answered.`,
-    anonymousNote: 'This request is anonymous. Names are never shown to the person it is about.',
+    anonymousNote: "This request is anonymous. The person it's about never sees names.",
     summaryNote: 'You see a summary: averages and the number of ratings for each group, and comments without names.',
     fullNote: 'You see every response with the reviewer’s name. The person it is about sees only a summary.',
     ratings: { title: 'Ratings', note: 'Average out of 5 for each relationship group.' },
@@ -341,7 +341,7 @@ export const FEEDBACK = {
     back: 'Feedback',
     failed: "The default questions couldn't be loaded.",
     adminOnly: { title: 'Only admins edit the questions', body: 'Ask an HR admin if the default questions need to change.', action: 'Back to feedback' },
-    intro: 'These questions are copied into each new request. Requests already sent keep the questions they were sent with.',
+    intro: 'New requests start with these questions. Requests already sent keep the ones they were sent with.',
     question: (n: number): string => `Question ${String(n)}`,
     text: 'Question',
     textRequired: 'Write the question.',

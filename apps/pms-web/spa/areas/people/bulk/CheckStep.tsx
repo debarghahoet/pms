@@ -9,24 +9,38 @@ import { PEOPLE } from '../copy.ts';
 import styles from './bulk.module.css';
 import { CSV_MAX_LINES, type CsvPerson } from './csv.ts';
 import { LinesTable } from './LinesTable.tsx';
+import type { ManagerFinding } from './managers.ts';
 import { problemText } from './results.ts';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 export interface CheckStepProps {
   lines: readonly CsvPerson[];
   truncated: boolean;
+  /** The lines whose manager is not in the file or the people list. They stay ready, and are added without a manager. */
+  findings: ReadonlyMap<number, ManagerFinding>;
   onBack: () => void;
   onStart: () => void;
   focusTitle: boolean;
 }
 
-/** The findings of one line: "Ready", or each problem, in words with a shape. */
-function Findings({ line }: { line: CsvPerson }): ReactNode {
+/** The findings of one line: "Ready" (and what is off about its manager), or each problem, in words with a shape. */
+function Findings({ line, finding }: { line: CsvPerson; finding: ManagerFinding | undefined }): ReactNode {
   if (line.problems.length === 0) {
+    const words = PEOPLE.bulk.managerFindings;
     return (
-      <StateChip kind="bulkLine" state="ready">
-        {PEOPLE.bulk.preview.ok}
-      </StateChip>
+      <>
+        <StateChip kind="bulkLine" state="ready">
+          {PEOPLE.bulk.preview.ok}
+        </StateChip>
+        {finding === undefined ? null : (
+          <>
+            <StateChip kind="bulkLine" state="flagged">
+              {finding.kind === 'unknown' ? words.unknown : words.fileLine(finding.line)}
+            </StateChip>
+            <Muted>{words.without}</Muted>
+          </>
+        )}
+      </>
     );
   }
   return line.problems.map((problem) => (
@@ -36,7 +50,7 @@ function Findings({ line }: { line: CsvPerson }): ReactNode {
   ));
 }
 
-export function CheckStep({ lines, truncated, onBack, onStart, focusTitle }: CheckStepProps): ReactNode {
+export function CheckStep({ lines, truncated, findings, onBack, onStart, focusTitle }: CheckStepProps): ReactNode {
   const viewOnly = useViewOnly();
   const ready = lines.filter((line) => line.problems.length === 0).length;
   const bad = lines.length - ready;
@@ -48,6 +62,7 @@ export function CheckStep({ lines, truncated, onBack, onStart, focusTitle }: Che
           {lines.length === 0 ? PEOPLE.bulk.checkNeed : PEOPLE.bulk.preview.summary(ready, bad)}
         </Muted>
         {truncated ? <InlineMessage variant="warning">{PEOPLE.bulk.preview.truncated(CSV_MAX_LINES)}</InlineMessage> : null}
+        {findings.size > 0 ? <InlineMessage variant="warning">{PEOPLE.bulk.preview.managersHint(findings.size)}</InlineMessage> : null}
         {bad > 0 ? <InlineMessage variant="info">{PEOPLE.bulk.preview.fixHint}</InlineMessage> : null}
       </Block>
       <LinesTable
@@ -56,7 +71,7 @@ export function CheckStep({ lines, truncated, onBack, onStart, focusTitle }: Che
         detail={(line) => PEOPLE.bulk.preview.detail(line.workEmail, line.departmentName, line.managerEmail)}
         result={(line) => (
           <span className={styles.result}>
-            <Findings line={line} />
+            <Findings line={line} finding={findings.get(line.line)} />
           </span>
         )}
       />

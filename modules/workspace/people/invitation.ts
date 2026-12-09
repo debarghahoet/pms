@@ -1,17 +1,39 @@
-// An invitation: one `ws_invitation` row per person and, when a mail sender is configured, one short message that says
-// nothing but that the person was invited and where to sign in. The people table's "Copy invitation" composes the same
-// words in the browser, so an admin can always hand the message over some other way.
+// An invitation: one `ws_invitation` row per person and, when a mail sender is configured, one email (invitationEmail.ts)
+// that says the person was invited, by whom, and where to sign in. It holds nothing else about them: no role, no details.
+// The people table's "Copy invitation" composes the same words in the browser, so an admin can always hand the message
+// over some other way.
 import { uuid } from '@pms/platform/ids';
 import type { WsPeopleInvitation } from '@pms/contracts/api';
-import { prepare, type Stmt, type WsContext } from '../core/index.ts';
-import type { MailSender } from './mail.ts';
+import { prepare, type Stmt, type WsContext, wsFirst } from '../core/index.ts';
+import { deliverVia, type MailResult, type MailSender } from './mail.ts';
+import { invitationEmail, invitationSubject } from './invitationEmail.ts';
 
-export const INVITATION_SUBJECT = 'You have been invited to the performance workspace';
+export { invitationText } from './invitationEmail.ts';
 
-/** The whole message: no name, no role, no details of any kind. */
-export function invitationText(appOrigin: string): string {
-  const where = appOrigin === '' ? 'the address you were given' : appOrigin;
-  return `You have been invited to the performance workspace. Sign in with your work Google account at ${where}.`;
+/** The subject when the organisation has no name set. */
+export const INVITATION_SUBJECT = invitationSubject();
+
+/** The organisation's name for the email's wording: ORG_NAME when it is set, otherwise none. */
+export function orgNameFrom(env: Readonly<Record<string, unknown>>): string | null {
+  const value = env.ORG_NAME;
+  return typeof value === 'string' && value.trim() !== '' && !value.startsWith('<') ? value.trim() : null;
+}
+
+/** The signed-in admin's display name, for "X invited you". */
+async function actorName(ctx: WsContext): Promise<string | null> {
+  const row = await wsFirst<{ display_name: string }>(ctx, 'SELECT display_name FROM person WHERE id = :id', { id: ctx.actor.personId });
+  return row?.display_name ?? null;
+}
+
+/** The invitation as a message to `to`, from the signed-in admin: subject, text and HTML. */
+export async function invitationMessage(ctx: WsContext, to: string): Promise<{ to: string; subject: string; text: string; html: string; date: string }> {
+  const email = invitationEmail({ appOrigin: ctx.appOrigin, orgName: orgNameFrom(ctx.env), invitedBy: await actorName(ctx) });
+  return { to, ...email, date: ctx.now };
+}
+
+/** Sends the invitation to the admin's own address as a test, and says how it went. */
+export async function sendTestInvitation(ctx: WsContext, mailer: MailSender, to: string): Promise<MailResult> {
+  return deliverVia(mailer, await invitationMessage(ctx, to));
 }
 
 export interface Sent {
@@ -23,7 +45,7 @@ export interface Sent {
 /** Sends the invitation when a sender is configured. A failed send is a state, never an error: the person exists. */
 export async function sendInvitation(ctx: WsContext, mailer: MailSender | null, to: string): Promise<Sent> {
   if (mailer === null) return { sendState: 'not_configured', sentAt: null };
-  const accepted = await mailer.send({ to, subject: INVITATION_SUBJECT, text: invitationText(ctx.appOrigin) });
+  const accepted = await mailer.send(await invitationMessage(ctx, to));
   return accepted ? { sendState: 'sent', sentAt: ctx.now } : { sendState: 'failed', sentAt: null };
 }
 

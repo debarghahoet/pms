@@ -154,6 +154,8 @@ export const GOALS = {
   tree: {
     label: 'Goals by alignment',
     line: (level: string, owner: string): string => `${level} · Owner: ${owner}`,
+    /** The marker on a row from the fifth level down, where the indent stops growing. */
+    depth: (level: number): string => `Level ${level}`,
   },
   approvals: {
     title: 'Waiting for your approval',
@@ -209,6 +211,8 @@ export const GOALS = {
     waiting: 'This goal is waiting for approval. Its owner can change it again once it is approved or returned.',
     draftNote: 'This is a draft. Only you can see it until you submit it and it is approved.',
     tabs: { label: 'About this goal', keyResults: 'Key results', updates: 'Updates', comments: 'Comments', log: 'History' },
+    /** Names the trail of goals above this one, from the top. */
+    chain: 'Goals this one is aligned to',
     children: { title: 'Aligned goals', none: 'Nothing is aligned to this goal yet.', add: 'Add aligned goal' },
   },
   actions: {
@@ -370,10 +374,15 @@ export const GOALS = {
     owner: 'Owner',
     ownerHelp: 'Who owns the goal. A goal you set for someone is active at once.',
     parent: 'Aligns to',
-    parentHelp: 'The goal this one supports. Optional.',
+    parentHelp: 'The goal this one is aligned to, in any team. Optional. Search by goal or by owner.',
     noParent: 'Not aligned to another goal',
-    /** A goal as a choice of parent: its title and its level. */
-    parentChoice: (title: string, level: string): string => `${title} (${level})`,
+    /** A goal as a choice to align to: its title and its owner, which a search matches. */
+    parentChoice: (title: string, owner: string): string => `${title} · ${owner}`,
+    /** The line under it: which group it is in, its level, and its team. */
+    parentLine: (group: string, level: string, team: string | null): string => (team === null ? `${group} · ${level}` : `${group} · ${level} · ${team}`),
+    /** The groups the choices come in, first to last. */
+    parentGroups: { manager: 'From your manager’s goals', department: 'Your department’s goals', company: 'Company goals', other: 'Other teams' },
+    parentNone: 'No goal matches',
     parentLoading: 'Loading goals…',
     weight: 'Weight',
     weightHelp: (left: number | null): string => (left === null ? 'A whole percent of the owner’s goals in the quarter.' : `A whole percent. ${left}% is still unassigned.`),

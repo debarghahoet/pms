@@ -28,16 +28,16 @@ export const VIEW_AS = {
   dialog: {
     title: (name: string) => `View as ${name}`,
     description: (minutes: number) =>
-      `You will see the app as they do, for ${minutes} minutes. It is view only: you cannot change anything, and their private one-on-one notes and 360 answers stay hidden. Your reason is recorded.`,
+      `You'll see the app as they do, for ${minutes} minutes. It's view only: you can't change anything, and their private one-on-one notes and 360 answers stay hidden. Your reason is recorded.`,
     reason: 'Reason',
-    reasonHelp: 'Why you need to see this. 5 to 300 characters.',
+    reasonHelp: 'Say why you need to see this, in 5 to 300 characters.',
     reasonTooShort: 'Write at least 5 characters.',
     reasonTooLong: 'Keep it to 300 characters or fewer.',
     cancel: 'Cancel',
     start: 'Start viewing',
     starting: 'Starting…',
     /** The API refused: the person can no longer be viewed, or the admin's role has changed. */
-    refused: "That didn't start. Check the person is still active and you are still an admin, then try again.",
+    refused: "Viewing didn't start. Check that the person is still active and that you're still an admin, then try again.",
   },
   /** The visible reason a write control is disabled while viewing: its id is VIEW_ONLY_REASON_ID. */
   viewOnly: 'View only',

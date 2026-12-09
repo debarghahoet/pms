@@ -218,6 +218,27 @@ export type WsPeopleRole = z.infer<typeof WsPeopleRole>;
 export const WsPeopleInvited = z.strictObject({ invitation: WsPeopleInvitation });
 export type WsPeopleInvited = z.infer<typeof WsPeopleInvited>;
 
+/**
+ * API-313's answer: where a test email to the admin's own address stands. `not_configured` means no mail settings are
+ * set; `failed` carries the mail server's reply code when there was one (a number from 100 to 599), and the step it came
+ * at ('connect', 'auth', 'recipient' and so on), never the server's own words.
+ */
+export const WsPeopleTestEmail = z.strictObject({
+  result: z.enum(['sent', 'not_configured', 'failed']),
+  step: z.string().max(20).nullable(),
+  code: z.int().min(100).max(599).nullable(),
+});
+export type WsPeopleTestEmail = z.infer<typeof WsPeopleTestEmail>;
+
+/** API-314's body: work addresses to look for, as a file of people names its managers (at most one file's worth). */
+export const WS_PEOPLE_LOOKUP_MAX = 500;
+export const WsPeopleLookup = z.strictObject({ emails: z.array(Email).min(1).max(WS_PEOPLE_LOOKUP_MAX) });
+export type WsPeopleLookup = z.input<typeof WsPeopleLookup>;
+
+/** API-314's answer: which of those addresses belong to a person who can be a manager (not left, not suspended), in lower case. */
+export const WsPeopleLookedUp = z.strictObject({ found: z.array(z.string().max(WS_PEOPLE_EMAIL_MAX)).max(WS_PEOPLE_LOOKUP_MAX) });
+export type WsPeopleLookedUp = z.infer<typeof WsPeopleLookedUp>;
+
 // ---------------------------------------------------------------------------------------------------------------
 // Departments (hr_admin only)
 
@@ -265,4 +286,6 @@ export const WS_PEOPLE_ENDPOINTS = {
     body: WsPeopleDepartmentUpdate,
     response: WsPeopleDepartmentWritten,
   },
+  'API-313': { id: 'API-313', method: 'POST', path: '/api/v1/people/test-email', response: WsPeopleTestEmail },
+  'API-314': { id: 'API-314', method: 'POST', path: '/api/v1/people/lookup', body: WsPeopleLookup, response: WsPeopleLookedUp },
 } as const satisfies Record<string, WsEndpoint>;

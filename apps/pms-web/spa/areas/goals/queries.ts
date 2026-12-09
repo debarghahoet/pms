@@ -16,8 +16,7 @@ import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 import type { ApiClient } from '../../apiClient.ts';
 import { loadQuery } from '../../shared/load.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
-import { GOALS, type GoalsView } from './copy.ts';
-import type { Option } from './options.ts';
+import type { GoalsView } from './copy.ts';
 
 export interface ListParams {
   view: 'mine' | 'drafts' | 'team' | 'approvals' | 'department' | 'company' | 'all';
@@ -105,7 +104,7 @@ export async function loadGoals(
   return { list, context, approvals };
 }
 
-// --- read hooks: the drawer's reads and the parent choices ------------------------------------------------------------
+// --- read hooks: the drawer's reads ------------------------------------------------------------
 
 /** One goal in full, for the drawer; `enabled` false until a goal is named. */
 export function useObjective(id: string | undefined) {
@@ -121,19 +120,6 @@ export const useActivity = (id: string) => useQuery(activityQuery(useWorkspace()
 export function useWeight(personId: string, period: string, enabled: boolean) {
   const { api } = useWorkspace();
   return useQuery({ ...weightQuery(api, personId, period, undefined), enabled });
-}
-
-const LEVEL_RANK = { company: 0, department: 1, individual: 2 } as const;
-type Level = keyof typeof LEVEL_RANK;
-
-/** The goals a new or edited goal may align under: live, in the quarter, at a strictly higher level. */
-export function useParentOptions(period: string, level: Level, selfId: string | undefined, keep?: { id: string; title: string; level: Level } | null): { options: Option[]; loading: boolean } {
-  const { api } = useWorkspace();
-  const read = useQuery({ ...listQuery(api, { view: 'all', period }), enabled: level !== 'company' });
-  const choice = (id: string, title: string, of: Level): Option => ({ id, name: GOALS.form.parentChoice(title, GOALS.levels[of]) });
-  const found = (read.data?.items ?? []).filter((item) => item.state === 'active' && item.id !== selfId && LEVEL_RANK[item.level] < LEVEL_RANK[level]).map((item) => choice(item.id, item.title, item.level));
-  if (keep !== undefined && keep !== null && !found.some((option) => option.id === keep.id)) found.unshift(choice(keep.id, keep.title, keep.level));
-  return { options: [{ id: 'none', name: GOALS.form.noParent }, ...found], loading: read.isPending && level !== 'company' };
 }
 
 // --- writes: the senders `useWrite` runs ------------------------------------------------------------------------------

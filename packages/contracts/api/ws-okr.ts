@@ -31,7 +31,7 @@ export type WsOkrMetric = z.infer<typeof WsOkrMetric>;
 export type WsOkrApprovalState = z.infer<typeof WsOkrApprovalState>;
 
 /** Limits the tables enforce, shared by the forms. */
-export const WS_OKR_LIMITS = { title: 200, description: 4000, note: 2000, decisionNote: 500, comment: 2000, unit: 20, keyResults: 20, list: 500 } as const;
+export const WS_OKR_LIMITS = { title: 200, description: 4000, note: 2000, decisionNote: 500, comment: 2000, unit: 20, keyResults: 20, list: 500, depth: 8 } as const;
 
 const Title = z.string().trim().min(1).max(WS_OKR_LIMITS.title);
 const Description = z.string().max(WS_OKR_LIMITS.description);
@@ -47,7 +47,10 @@ export const WsOkrObjectiveSummary = z.strictObject({
   id: Id,
   level: WsOkrLevel,
   orgUnit: OrgUnitRef.nullable(),
+  /** The team it belongs to: a department goal's department, an individual goal's owner's department; null for a company goal. */
+  team: OrgUnitRef.nullable(),
   owner: PersonRef,
+  /** The goal this one is aligned to (its parent), at any level and in any team, in the same quarter. */
   parentId: Id.nullable(),
   title: z.string(),
   periodKey: WsOkrPeriodKey,
@@ -158,6 +161,8 @@ export const WsOkrObjectiveDetail = z.strictObject({
   }),
   keyResults: z.array(WsOkrKeyResult).max(WS_OKR_LIMITS.keyResults),
   parent: z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel }).nullable(),
+  /** What it is aligned to, from the top: the goal at the top of the chain first, its parent last; empty when it is not aligned. At most `WS_OKR_LIMITS.depth - 1` goals. */
+  ancestors: z.array(z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel })).max(WS_OKR_LIMITS.depth),
   children: z.array(WsOkrObjectiveSummary).max(WS_OKR_LIMITS.list),
   /** The owner's weights in this period; null above individual level, or without a basis to know them. */
   weight: z.strictObject({ assigned: z.int().min(0), remaining: Percent }).nullable(),
@@ -168,7 +173,7 @@ export const WsOkrObjectiveDetail = z.strictObject({
     decide: z.boolean(),
     changeState: z.boolean(),
     addKeyResult: z.boolean(),
-    /** Add an objective aligned under this one (company and department objectives). */
+    /** Add a goal aligned to this one: any active goal, of any level and team, with room under it in the chain of 8. */
     alignChild: z.boolean(),
   }),
 });
@@ -191,7 +196,10 @@ export const WsOkrCreateBody = z.strictObject({
   ownerPersonId: Id.optional(),
   /** Department level: which department. */
   orgUnitId: Id.optional(),
-  /** The objective this one aligns under: strictly higher level, same quarter. */
+  /**
+   * The goal this one is aligned to: readable by the caller, active, in the same quarter, at any level and in any team. It may
+   * not be this goal or one of its aligned goals, and the chain from the top may not be deeper than `WS_OKR_LIMITS.depth`.
+   */
   parentObjectiveId: Id.nullable().optional(),
   /** Individual level: a whole percent of the owner's period. */
   weight: Percent.optional(),
@@ -314,8 +322,10 @@ export const WsOkrContext = z.strictObject({
   currentPeriodKey: WsOkrPeriodKey,
   /** The quarters a filter offers: the last three, this one and the next. */
   periods: z.array(z.strictObject({ key: WsOkrPeriodKey, from: BusinessDate, to: BusinessDate })).max(8),
-  /** The departments the caller may set objectives for. */
+  /** The departments the caller may set objectives for: all for an admin, else the ones they head (and those under them) or manage people in. */
   departments: z.array(OrgUnitRef).max(200),
+  /** Where the caller sits, for the parent picker's groups: their own department, and the people above them, nearest first. */
+  me: z.strictObject({ departmentId: Id.nullable(), managerIds: z.array(Id).max(25) }),
   can: z.strictObject({
     /** Company objectives: admins. */
     company: z.boolean(),

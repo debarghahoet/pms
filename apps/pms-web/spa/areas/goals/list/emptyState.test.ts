@@ -9,6 +9,7 @@ const context = (can: Partial<WsOkrContext['can']>): WsOkrContext => ({
   currentPeriodKey: '2026-Q4',
   periods: [{ key: '2026-Q4', from: '2026-10-01', to: '2026-12-31' }],
   departments: [],
+  me: { departmentId: null, managerIds: [] },
   can: { company: false, department: false, assign: false, ...can },
 });
 

@@ -5,7 +5,9 @@
 //   that was never approved. Its owner and creator read it, and while it is submitted so do the approvers: an admin, and
 //   anyone up the owner's manager chain.
 // - Write: company, an admin; department, an admin, the head of the department, or a manager with reports in it (any
-//   depth); individual, the owner, anyone up the owner's manager chain, or an admin.
+//   depth), or anyone who heads a unit above it; individual, the owner, anyone up the owner's manager chain, or an admin.
+// - Align: a goal may be aligned to any goal the caller can read that is active and in its quarter, at any level and in
+//   any team; reading the parent is all it takes, writing to the parent's team is not.
 import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
 import {
   activePerson,
@@ -32,16 +34,21 @@ export const READ_GATE_SQL = `(NOT ${PRIVATE_SQL} OR o.owner_person_id = :me OR 
 export const OBJECTIVE_COLUMNS = `o.id, o.level, o.org_unit_id, u.name AS org_unit_name, o.owner_person_id, ow.display_name AS owner_name,
   o.parent_objective_id, o.title, o.description, o.period_key, o.period_from, o.period_to, o.state, o.status, o.weight, o.approval_state,
   o.submitted_at, o.decided_by_person_id, de.display_name AS decided_by_name, o.decided_at, o.decision_note,
-  o.created_by_person_id, cr.display_name AS created_by_name, o.created_at, o.updated_at`;
+  o.created_by_person_id, cr.display_name AS created_by_name, o.created_at, o.updated_at,
+  CASE WHEN o.level = 'company' THEN NULL ELSE COALESCE(u.id, od.id) END AS team_id,
+  CASE WHEN o.level = 'company' THEN NULL ELSE COALESCE(u.name, od.name) END AS team_name`;
 
 export const OBJECTIVE_FROM = `ws_objective o JOIN person ow ON ow.id = o.owner_person_id JOIN person cr ON cr.id = o.created_by_person_id
-  LEFT JOIN person de ON de.id = o.decided_by_person_id LEFT JOIN org_unit u ON u.id = o.org_unit_id`;
+  LEFT JOIN person de ON de.id = o.decided_by_person_id LEFT JOIN org_unit u ON u.id = o.org_unit_id
+  LEFT JOIN org_unit od ON od.id = ow.department_id`;
 
 export interface ObjectiveRow {
   readonly id: string;
   readonly level: 'company' | 'department' | 'individual';
   readonly org_unit_id: string | null;
   readonly org_unit_name: string | null;
+  readonly team_id: string | null;
+  readonly team_name: string | null;
   readonly owner_person_id: string;
   readonly owner_name: string;
   readonly parent_objective_id: string | null;
@@ -79,14 +86,30 @@ export async function canRead(ctx: WsContext, row: ObjectiveRow): Promise<boolea
   return ctx.actor.isAdmin || (await isManagerOf(ctx, ctx.actor.personId, row.owner_person_id));
 }
 
-/** Whether the caller leads `unitId` or manages people in it (any depth). Admins are checked by the caller. */
+/** How far down the units a head's reach goes; a deeper tree, or a loop, ends here. */
+const UNIT_DEPTH = 10;
+
+/**
+ * SQL: the ids of the units the caller heads today and every unit under them, as a subquery. Binds `:me` and `:today`.
+ * A person who heads a unit heads the units that sit under it too.
+ */
+export const HEADED_UNITS_SQL = `(WITH RECURSIVE headed (id, depth) AS (
+    SELECT h.org_unit_id, 0 FROM org_unit_head h
+     WHERE h.head_person_id = :me AND h.valid_from <= :today AND (h.valid_to IS NULL OR h.valid_to > :today)
+    UNION
+    SELECT o.id, headed.depth + 1 FROM org_unit o JOIN headed ON o.parent_id = headed.id WHERE headed.depth < ${UNIT_DEPTH}
+  ) SELECT id FROM headed)`;
+
+/**
+ * Whether the caller may write `unitId`'s goals: they head it or a unit above it, or they manage people in it (any
+ * depth). Their own department's goals only, never another's. Admins are checked by the caller.
+ */
 export async function canWriteDepartment(ctx: WsContext, unitId: string): Promise<boolean> {
   return (
     (await wsFirst<{ hit: number }>(
       ctx,
       `SELECT 1 AS hit FROM org_unit u WHERE u.id = :unit AND u.kind = 'department' AND (
-         EXISTS (SELECT 1 FROM org_unit_head h WHERE h.org_unit_id = u.id AND h.head_person_id = :me
-                  AND h.valid_from <= :today AND (h.valid_to IS NULL OR h.valid_to > :today))
+         u.id IN ${HEADED_UNITS_SQL}
          OR EXISTS (SELECT 1 FROM person p WHERE p.department_id = u.id AND p.id IN ${REPORTS_OF_ME_SQL}))`,
       { unit: unitId, me: ctx.actor.personId, today: ctx.today },
     )) !== null
@@ -161,7 +184,7 @@ export interface Universe {
   readonly progress: Map<string, number>;
   /** How many active key results each objective has. */
   readonly keyResults: Map<string, number>;
-  /** How many active or closed objectives are aligned under each. */
+  /** How many active or closed aligned goals each has. */
   readonly children: Map<string, number>;
 }
 
@@ -198,6 +221,7 @@ export function toSummary(row: ObjectiveRow | WsRow, universe: Universe): WsOkrO
     id: r.id,
     level: r.level,
     orgUnit: r.org_unit_id === null || r.org_unit_name === null ? null : { id: r.org_unit_id, name: r.org_unit_name },
+    team: r.team_id === null || r.team_name === null ? null : { id: r.team_id, name: r.team_name },
     owner: { id: r.owner_person_id, displayName: r.owner_name },
     parentId: r.parent_objective_id,
     title: r.title,

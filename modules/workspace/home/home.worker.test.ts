@@ -377,6 +377,8 @@ describe('an admin: the set-up, and the same dashboard as anyone', () => {
     expect((await home(org.admin, {}, configured)).setup?.canInvite).toBe(true);
     const placeholder = await org.ctx(org.admin, { env: { GMAIL_SENDER: '<set me>', GMAIL_REFRESH_TOKEN: 'token', OIDC_CLIENT_ID: 'id', OIDC_CLIENT_SECRET: 'secret' } });
     expect((await home(org.admin, {}, placeholder)).setup?.canInvite).toBe(false);
+    const smtp = await org.ctx(org.admin, { env: { SMTP_HOST: 'smtp.synthetic.example', SMTP_PORT: '465', SMTP_USERNAME: 'u', SMTP_PASSWORD: 'p', MAIL_FROM: 'Performance <noreply@synthetic.example>' } });
+    expect((await home(org.admin, {}, smtp)).setup?.canInvite).toBe(true); // SMTP alone is a sender
   });
 });
 

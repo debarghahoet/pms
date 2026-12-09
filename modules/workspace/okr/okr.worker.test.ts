@@ -84,11 +84,14 @@ describe('company and department objectives', () => {
     expect((await list(org.reportB1, 'company')).items.map((i) => i.title)).toEqual(['Grow the business']);
   });
 
-  it('refuses a parent at the same level or in another quarter', async () => {
+  it('takes a parent at the same level, and refuses one in another quarter', async () => {
     const sibling = await api<WsOkrWritten>(org.managerA, 'API-201', { body: { level: 'department', periodKey: PERIOD, title: 'Quality', orgUnitId: org.departments.a } });
-    await refused(org.managerA, 'API-201', 'VALIDATION_FAILED', { body: { level: 'department', periodKey: PERIOD, title: 'Child', orgUnitId: org.departments.a, parentObjectiveId: sibling.id } });
+    // a goal is aligned to any readable active goal of its quarter, at any level: a department goal may be aligned to another
+    const child = await api<WsOkrWritten>(org.managerA, 'API-201', { body: { level: 'department', periodKey: PERIOD, title: 'Child', orgUnitId: org.departments.a, parentObjectiveId: sibling.id } });
+    expect((await detail(org.managerA, child.id)).parent).toMatchObject({ id: sibling.id, level: 'department' });
     await refused(org.managerA, 'API-201', 'VALIDATION_FAILED', { body: { level: 'department', periodKey: '2027-Q1', title: 'Child', orgUnitId: org.departments.a, parentObjectiveId: company } });
     await refused(org.managerA, 'API-203', 'FORBIDDEN', { params: { id: company }, body: { title: 'Not mine to edit' } }); // readable, not writable
+    await api(org.managerA, 'API-206', { params: { id: child.id }, body: { state: 'cancelled' } });
     await api(org.managerA, 'API-206', { params: { id: sibling.id }, body: { state: 'cancelled' } });
     expect((await list(org.managerA, 'department')).items.map((i) => i.title)).toEqual(['Faster delivery']); // cancelled ones are not listed
   });

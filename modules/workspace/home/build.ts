@@ -42,10 +42,14 @@ const nullableText = (v: unknown): string | null => (v === null || v === undefin
 const num = (v: unknown): number => Number(v ?? 0);
 const flag = (v: unknown): boolean => num(v) === 1;
 
-/** Whether the Worker can send mail, so adding a person can send an invitation: the four values a sender needs. */
+/**
+ * Whether the Worker can send mail, so adding a person can send an invitation: the five SMTP values, or the four the mail
+ * API needs (the people module chooses SMTP first; either one means a sender exists).
+ */
 export function canSendInvitations(env: Readonly<Record<string, unknown>>): boolean {
-  const present = (value: unknown): boolean => typeof value === 'string' && value.trim() !== '' && !value.startsWith('<');
-  return ['GMAIL_SENDER', 'GMAIL_REFRESH_TOKEN', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET'].every((key) => present(env[key]));
+  const present = (value: unknown): boolean => (typeof value === 'string' || typeof value === 'number') && String(value).trim() !== '' && !String(value).startsWith('<');
+  const smtp = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'MAIL_FROM'].every((key) => present(env[key]));
+  return smtp || ['GMAIL_SENDER', 'GMAIL_REFRESH_TOKEN', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET'].every((key) => present(env[key]));
 }
 
 interface GoalRecord extends GoalFacts {

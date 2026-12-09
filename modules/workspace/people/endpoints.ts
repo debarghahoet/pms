@@ -1,4 +1,4 @@
-// The people module's endpoints (API-300 to API-312; contract packages/contracts/api/ws-people.ts).
+// The people module's endpoints (API-300 to API-314; contract packages/contracts/api/ws-people.ts).
 //
 // Open to everyone signed in: API-300 the directory, API-301 the departments' names, API-303 a person's page. Their
 // answers hold what a colleague may know (name, designation, department, manager, direct reports), for people who have
@@ -9,8 +9,10 @@
 // `peopleEndpointsWith` takes the mail sender, so the tests bring a fake; the Worker's table is built with the mail API
 // sender, which exists only when its bindings are set (mail.ts).
 import { WS_PEOPLE_ENDPOINTS } from '@pms/contracts/api';
-import { endpoint, forbidden, notFound, toPerson, type WsContext, type WsRoute, wsRead } from '../core/index.ts';
+import { activePerson, endpoint, forbidden, notFound, toPerson, type WsContext, type WsRoute, wsAll, wsFirst, wsRead } from '../core/index.ts';
+import { normalEmail } from '@pms/access';
 import { addDepartment, updateDepartment } from './departments.ts';
+import { sendTestInvitation } from './invitation.ts';
 import { type MailSender, mailSenderFrom } from './mail.ts';
 import { addPerson, deactivate, invite, reactivate, setRole, updatePerson } from './person.ts';
 import { adminRowStmt, departmentsStmt, directoryStmts, pageStmts, reportCountStmt, rosterStmts, toAdminRow, toCard, toDepartment } from './read.ts';
@@ -92,6 +94,27 @@ export function peopleEndpointsWith(deps: PeopleDeps): readonly WsRoute[] {
     endpoint(C['API-310'], (ctx, { params }) => invite(ctx, params.id, deps.mailer(ctx))),
     endpoint(C['API-311'], (ctx, { body }) => addDepartment(ctx, body)),
     endpoint(C['API-312'], (ctx, { params, body }) => updateDepartment(ctx, params.id, body)),
+    // Which of the addresses a file names as managers belong to someone who can be one: one read, so the file's preview can say.
+    endpoint(C['API-314'], async (ctx, { body }) => {
+      requireAdmin(ctx);
+      const wanted = [...new Set(body.emails.map(normalEmail))];
+      const rows = await wsAll<{ work_email: string }>(
+        ctx,
+        `SELECT p.work_email FROM person p WHERE p.work_email IN (SELECT value FROM json_each(:emails)) AND ${activePerson('p')}`,
+        { emails: JSON.stringify(wanted) },
+      );
+      return { found: rows.map((row) => row.work_email) };
+    }),
+    // A test email: the invitation, to the admin's own address, so they see what people will get and whether the mail settings work.
+    endpoint(C['API-313'], async (ctx) => {
+      requireAdmin(ctx);
+      const mailer = deps.mailer(ctx);
+      if (mailer === null) return { result: 'not_configured' as const, step: null, code: null };
+      const me = await wsFirst<{ work_email: string }>(ctx, 'SELECT work_email FROM person WHERE id = :id', { id: ctx.actor.personId });
+      if (me === null) throw notFound('person_unknown');
+      const sent = await sendTestInvitation(ctx, mailer, me.work_email);
+      return sent.ok ? { result: 'sent' as const, step: null, code: null } : { result: 'failed' as const, step: sent.step.slice(0, 20), code: sent.code };
+    }),
   ];
 }
 

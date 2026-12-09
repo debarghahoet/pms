@@ -53,4 +53,17 @@ describe('an objective’s progress', () => {
     expect([levels.get('co'), levels.get('de'), levels.get('in'), levels.get('empty')]).toEqual([40, 40, 40, 0]);
     expect(computeProgress([objective('x', 'y'), objective('y', 'x')], []).get('x')).toBe(0);
   });
+  it('rolls a 4-level chain up: company, department, a manager’s goal, a report’s goal', () => {
+    const chain = [objective('company'), objective('department', 'company'), objective('manager', 'department'), objective('report-a', 'manager'), objective('report-b', 'manager')];
+    const got = computeProgress(chain, [kr('report-a', 20), kr('report-b', 60)]);
+    expect([got.get('company'), got.get('department'), got.get('manager'), got.get('report-a'), got.get('report-b')]).toEqual([40, 40, 40, 20, 60]);
+  });
+  it('rolls up at any depth, and a manager’s own key results stand in for what is below them', () => {
+    const ids = Array.from({ length: 8 }, (_, i) => `g${i + 1}`);
+    const eight = ids.map((id, i) => objective(id, i === 0 ? null : (ids[i - 1] as string)));
+    expect(computeProgress(eight, [kr('g8', 70)]).get('g1')).toBe(70);
+    // a goal with key results of its own is measured by them, not by its aligned goals
+    expect(computeProgress(eight, [kr('g8', 70), kr('g4', 10)]).get('g1')).toBe(10);
+    expect(computeProgress(eight, [kr('g8', 70), kr('g4', 10)]).get('g5')).toBe(70);
+  });
 });
