@@ -1,15 +1,15 @@
 // The person menu in the signed-in header (09 §3.1, W-01 "[name] v"): the name, the roles held with their end dates,
-// the guided tours this person may take ("Take the tour" and the role tours, shared/tour), and "Sign out" (API-003).
+// a Help section with the guided tours this person may take ("Take the tour" and the role tours, shared/tour), and "Sign out" (API-003).
 // TODO(AG-09 CMP-14): the kit's Menu, `person` variant, replaces this stand-in. It is built as CMP-14 says, on React
 // Aria's MenuTrigger and Menu in the kit's Popover, so the swap changes no behaviour.
 import type { Session } from '@pms/contracts/api';
 import { Avatar, Icon, Popover, Tooltip, cx, useShell } from '@pms/ui';
 import { Fragment, type ReactNode } from 'react';
-import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger } from 'react-aria-components';
+import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Separator } from 'react-aria-components';
 import type { ApiClient } from '../apiClient.ts';
 import { useTour } from '../shared/tour/store.ts';
 import { formatDate } from '../format.ts';
-import { PERSON_MENU } from './copy.ts';
+import { PERSON_MENU, SHELL } from './copy.ts';
 import list from './menuList.module.css';
 import styles from './personMenu.module.css';
 import { useSignOut } from './useSignOut.ts';
@@ -96,11 +96,20 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
                 </Fragment>
               ))}
             </Header>
-            {tour.tours.map((choice) => (
-              <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
-                {choice.label}
-              </MenuItem>
-            ))}
+          </MenuSection>
+          {/* Help: the guided tours this person may take; none while no tour can start (an admin viewing as someone) */}
+          {tour.tours.length === 0 ? null : (
+            <MenuSection aria-label={SHELL.help}>
+              <Header className={cx(styles.sectionLabel)}>{SHELL.help}</Header>
+              {tour.tours.map((choice) => (
+                <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
+                  {choice.label}
+                </MenuItem>
+              ))}
+            </MenuSection>
+          )}
+          <Separator className={cx(styles.gap)} />
+          <MenuSection aria-label={PERSON_MENU.signOut}>
             <MenuItem id="sign-out" className={cx(list.item)} onAction={() => void signOut()}>
               {PERSON_MENU.signOut}
             </MenuItem>

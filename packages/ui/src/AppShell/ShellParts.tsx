@@ -1,10 +1,11 @@
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef } from 'react';
-import { Link } from 'react-aria-components';
+import { Button as AriaButton, Link } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { Icon } from '../Icon/Icon.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './AppShell.module.css';
-import { useShell } from './shell.ts';
+import { SIDEBAR_TOGGLE, useShell } from './shell.ts';
 
 /** The brand's second word, beside the "PMS" mark; not drawn in the rail. */
 const BRAND_NAME = 'Performance';
@@ -52,5 +53,24 @@ export function NavScroll({ watch, children }: { watch: unknown; children: React
     <div ref={area} className={styles.scroll}>
       <ScrollArea aria-label="Main menu">{children}</ScrollArea>
     </div>
+  );
+}
+
+/**
+ * The pin button, a compact icon button beside the product mark: "Unpin menu" while the sidebar is pinned open, "Pin menu" while it is
+ * the icon rail. Its name is its `aria-label` and its tooltip. In the rail (and while the rail is open over the page) there is no room
+ * beside the mark, so it sits under it in a 44 square like every item there, in the same place in both, so nothing moves as the rail
+ * opens. It is one element in every state, so keyboard focus survives the rail opening.
+ */
+export function PinButton({ pinned, onPress }: { pinned: boolean; onPress: () => void }): ReactElement {
+  const shell = useShell();
+  const rail = shell.collapsed || shell.overlay;
+  const label = pinned ? SIDEBAR_TOGGLE.collapse : SIDEBAR_TOGGLE.expand;
+  return (
+    <Tooltip content={label} placement={rail ? 'end' : 'bottom'}>
+      <AriaButton className={cx(styles.iconButton, styles.pin)} aria-label={label} aria-expanded={pinned} data-compact={rail ? 'true' : 'false'} onPress={onPress}>
+        <Icon name={pinned ? 'collapse' : 'expand'} />
+      </AriaButton>
+    </Tooltip>
   );
 }

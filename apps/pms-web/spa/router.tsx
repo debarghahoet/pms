@@ -1,7 +1,7 @@
 // The SPA's router (08 §2.6; 14 §1: AG-00 owns this file). Routes are declared in code, one area at a time, and
 // each area's pages are one lazy chunk (D80). The timing options are 11 §11.4's, set once for every route.
 import type { QueryClient } from '@tanstack/react-query';
-import { createRoute, createRouter, redirect, type RouterHistory } from '@tanstack/react-router';
+import { createRoute, createRouter, lazyRouteComponent, redirect, type RouterHistory } from '@tanstack/react-router';
 import type { ApiClient, SystemStore } from './apiClient.ts';
 import { checkinsArea } from './areas/checkins/area.ts';
 import { feedbackArea } from './areas/feedback/area.ts';
@@ -44,6 +44,15 @@ const homeRoute = createRoute({
 });
 
 /**
+ * The kit's gallery (`/_kit`): every card, KPI strip, bar list and summary row variant on one page, for the design review
+ * and the SVG exporter (tools/ui-export). Staging builds only; the production build drops it, and nothing links to it.
+ */
+const kitRoutes =
+  import.meta.env.MODE === 'staging'
+    ? [createRoute({ getParentRoute: () => signedInLayout, path: '/_kit', component: lazyRouteComponent(() => import('./areas/_kit/Gallery.tsx'), 'KitGallery') })]
+    : [];
+
+/**
  * Public pages need no session; every other path is under the signed-in layout, whose `beforeLoad` is the session
  * bootstrap. Its splat route is "Page not found", so an unknown path is never told apart from a real one (UX-16).
  */
@@ -62,6 +71,7 @@ const routeTree = rootRoute.addChildren([
     ...tasksArea.routes,
     ...meArea.routes,
     ...checkinsArea.routes,
+    ...kitRoutes,
     notFoundRoute,
   ]),
 ]);

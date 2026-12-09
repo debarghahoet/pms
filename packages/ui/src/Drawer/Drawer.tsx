@@ -18,8 +18,11 @@ export interface DrawerProps {
    * then the action named as a verb. `slot="close"` on a Button closes the drawer.
    */
   footer?: ReactNode;
-  /** md: about 480 px (default); lg: about 720 px, for a form with two columns. Below 600 px both are a bottom sheet. */
-  size?: 'md' | 'lg';
+  /**
+   * md: about 480 px (default); lg: about 720 px, for a form with two columns; full: the whole width less a strip of the page (a card's
+   * expanded chart or table: Card's `expand`). Below 600 px all are a bottom sheet.
+   */
+  size?: 'md' | 'lg' | 'full';
   /** Controlled, so a page can tie it to the URL. Leave both out inside a DialogTrigger, which opens and closes it. */
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
@@ -50,7 +53,7 @@ export function Drawer(props: DrawerProps): ReactElement {
       isDismissable={isDismissable}
       className={cx(styles.overlay)}
     >
-      <Modal className={cx(styles.modal, size === 'lg' && styles.lg)}>
+      <Modal className={cx(styles.modal, size === 'lg' && styles.lg, size === 'full' && styles.full)}>
         <AriaDialog
           {...(description ? { 'aria-describedby': descriptionId } : {})}
           className={cx(styles.surface, className)}

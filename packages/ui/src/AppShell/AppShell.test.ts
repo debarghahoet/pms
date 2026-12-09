@@ -7,7 +7,6 @@ import { Banner } from '../Banner/Banner.tsx';
 import { Notice } from '../Banner/Notice.tsx';
 import { RouterProvider } from 'react-aria-components';
 import { RoleNav } from '../RoleNav/RoleNav.tsx';
-import { SidebarItem } from '../RoleNav/SidebarItem.tsx';
 import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
 import { NAV_MENU, NAV_STORAGE_KEY, PANEL_CLOSE, PEEK_CLOSE_DELAY, PEEK_OPEN_DELAY, SIDEBAR_TOGGLE, useShell } from './shell.ts';
 
@@ -246,14 +245,11 @@ describe('AppShell (CMP-64)', () => {
 
   describe('the top bar', () => {
     const help = (placement: 'sidebar' | 'bar') => h('button', { type: 'button', 'data-help': placement }, 'Help');
-    it('holds its state on a wide screen, with Help and the person in the sidebar\'s foot', () => {
+    it('holds its state on a wide screen, with the person alone in the sidebar\'s foot: Help is an entry of the person menu, so it is nowhere else', () => {
       render(signedIn({ status: h('span', null, 'State'), help }));
       const header = screen.getByRole('banner');
       expect(within(header).getByText('State')).toBeTruthy();
-      expect(within(header).queryByRole('button', { name: 'Help' })).toBeNull();
-      expect(screen.getAllByRole('button', { name: 'Help' })).toHaveLength(1);
-      expect(screen.getByRole('button', { name: 'Help' }).dataset['help']).toBe('sidebar');
-      expect(screen.getByRole('button', { name: 'Help' }).closest('[data-component="sidebar"]')).not.toBeNull();
+      expect(screen.queryByRole('button', { name: 'Help' })).toBeNull();
       expect(within(header).queryByRole('button', { name: 'Person' })).toBeNull();
       expect(screen.getAllByRole('button', { name: 'Person' })).toHaveLength(1);
       expect(screen.getByRole('button', { name: 'Person' }).dataset['person']).toBe('sidebar');
@@ -304,7 +300,6 @@ describe('AppShell (CMP-64)', () => {
 
     describe('the rail holds compact squares', () => {
       const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
-      const tourItem = () => h(SidebarItem, { label: 'Take the tour', icon: 'play', onPress: () => {} });
 
       it('draws the mark alone as a link named "PMS", with a tooltip beside it, and the product word only when pinned open', async () => {
         window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
@@ -327,12 +322,12 @@ describe('AppShell (CMP-64)', () => {
       });
 
       it('makes every control in the sidebar an icon-only item with a name, and a tooltip on focus, beside it', async () => {
-        render(signedIn({ tour: tourItem() }));
+        render(signedIn());
         const controls = [...sidebar().querySelectorAll<HTMLElement>('a, button')].filter((el) => el.dataset['person'] === undefined);
-        // the mark, two links, the tour, the expand control
-        expect(controls.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['PMS', 'Tasks', 'Goals', 'Take the tour', SIDEBAR_TOGGLE.expand]);
+        // the mark, the pin button, two links
+        expect(controls.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['PMS', SIDEBAR_TOGGLE.expand, 'Tasks', 'Goals']);
         for (const el of controls) {
-          expect(el.dataset['collapsed']).toBe('true');
+          if (el.tagName === 'A' || el.dataset['compact'] === undefined) expect(el.dataset['collapsed']).toBe('true');
           if (el.tagName === 'BUTTON') expect(el.textContent).toBe('');
           await act(async () => {
             fireEvent.keyDown(document.body, { key: 'Tab' });
@@ -348,10 +343,10 @@ describe('AppShell (CMP-64)', () => {
 
       it('keeps the pinned sidebar as it was: the words are in every item, and there are no tooltips', () => {
         window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
-        render(signedIn({ tour: tourItem() }));
+        render(signedIn());
         expect(sidebar().textContent).toContain('Tasks');
-        expect(screen.getByRole('button', { name: 'Take the tour' }).textContent).toBe('Take the tour');
-        expect(screen.getByRole('button', { name: SIDEBAR_TOGGLE.collapse }).textContent).toBe(SIDEBAR_TOGGLE.collapse);
+        // the pin button is an icon beside the mark, named by its label: it draws no words of its own
+        expect(screen.getByRole('button', { name: SIDEBAR_TOGGLE.collapse }).textContent).toBe('');
         expect(screen.queryByRole('tooltip')).toBeNull();
       });
 
@@ -377,12 +372,15 @@ describe('AppShell (CMP-64)', () => {
         expect(rule(source, '.body')).toMatch(/padding-inline:\s*var\(--space-2\);/);
       });
 
-      it('gives the mark a square and the stand-ins and the tour\'s place the square\'s height in the rail, so nothing moves when the items arrive', async () => {
+      it('gives the mark and the pin button a square, and the stand-ins the square\'s height, in the rail, so nothing moves when the items arrive', async () => {
         const source = await css();
         const brand = /\.brand\[data-collapsed="true"\]\s*{([^}]*)}/.exec(source)?.[1] ?? '';
         expect(brand).toMatch(/inline-size:\s*var\(--size-control-touch\);/);
         expect(brand).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
-        expect(/\.root\[data-nav="collapsed"\] \.tourSlot,\s*\.root\[data-nav="collapsed"\] \.pendingRow\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
+        expect(/\.root\[data-nav="collapsed"\] \.pendingRow\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
+        const pin = /\.pin\[data-compact="true"\],\s*\.root\[data-nav="collapsed"\] \.pendingButton\s*{([^}]*)}/.exec(source)?.[1] ?? '';
+        expect(pin).toMatch(/min-inline-size:\s*var\(--size-control-touch\);/);
+        expect(pin).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
       });
 
       it('adds no motion in the rail: the stylesheet moves only the scrim and the panel, by opacity and transform', async () => {
@@ -450,19 +448,39 @@ describe('AppShell (CMP-64)', () => {
       expect(within(panel).queryByRole('button', { name: SIDEBAR_TOGGLE.expand })).toBeNull();
     });
 
-    it("holds the tour row's place in the foot even while there is no tour to offer, so the foot never changes height", async () => {
-      const { rerender } = render(signedIn({ tour: null }));
-      const slot = document.querySelector('[class*="tourSlot"]');
-      expect(slot).not.toBeNull();
-      rerender(signedIn({ tour: h(SidebarItem, { label: 'Take the tour', icon: 'play', onPress: () => {} }) }));
-      expect(document.querySelector('[class*="tourSlot"]')).toBe(slot); // the same box: the button arrived inside it
-      expect(within(slot as HTMLElement).getByRole('button', { name: 'Take the tour' })).toBeTruthy();
-      expect(/\.tourSlot\s*{([^}]*)}/.exec(await css())?.[1]).toMatch(/min-block-size:\s*var\(--size-control-lg\);/);
+    it('holds the pin button\'s place while the session loads, so the brand row never changes height', () => {
+      render(h(AppShell, { variant: 'pending', homeHref: '/tasks' }));
+      expect(document.querySelector('[class*="brandRow"] [class*="pendingButton"]')).not.toBeNull();
+      expect(screen.queryByRole('button', { name: SIDEBAR_TOGGLE.expand })).toBeNull();
     });
 
-    it('gives the sidebar\'s footer buttons the rail too', () => {
-      render(signedIn({ tour: h(SidebarItem, { label: 'Take the tour', icon: 'play', onPress: () => {} }) }));
-      expect(screen.getByRole('button', { name: 'Take the tour' }).dataset['collapsed']).toBe('true');
+    it('has no tour or Help row in the foot: the person block is its only content, which is what lets the sidebar fit 800 high with Admin open', () => {
+      render(signedIn());
+      const footer = document.querySelector('[class*="footer"]') as HTMLElement;
+      expect([...footer.children].map((child) => (child as HTMLElement).dataset['person'])).toEqual(['sidebar']);
+    });
+
+    it('puts the pin button in the brand row beside the mark when pinned open, as a compact icon button with a tooltip and an accessible name', async () => {
+      window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
+      render(signedIn());
+      const row = document.querySelector('[class*="brandRow"]') as HTMLElement;
+      const pin = within(row).getByRole('button', { name: SIDEBAR_TOGGLE.collapse });
+      expect(within(row).getByRole('link', { name: 'PMS' })).toBeTruthy();
+      expect(pin.dataset['compact']).toBe('false');
+      expect(pin.querySelector('svg')).not.toBeNull();
+      await act(async () => {
+        fireEvent.keyDown(document.body, { key: 'Tab' });
+        pin.focus();
+      });
+      expect((await screen.findByRole('tooltip')).textContent).toBe(SIDEBAR_TOGGLE.collapse);
+    });
+
+    it('keeps the pin button in the rail, under the mark, so a touch screen can still pin the menu', async () => {
+      render(signedIn());
+      const row = document.querySelector('[class*="brandRow"]') as HTMLElement;
+      const pin = within(row).getByRole('button', { name: SIDEBAR_TOGGLE.expand });
+      expect(pin.dataset['compact']).toBe('true');
+      expect(await css()).toMatch(/\.root\[data-nav="collapsed"\] \.brandRow\s*{[^}]*flex-direction:\s*column;/);
     });
   });
 
@@ -983,11 +1001,11 @@ describe('AppShell (CMP-64)', () => {
       // the largest menu: Performance (6 items), Insights (1), Organisation (Admin, closed: 1)
       const group = (items: number): number => heading + headingGap + items * item + (items - 1) * itemGap;
       const menu = group(6) + group(1) + group(1) + 2 * groupGap;
-      const foot = rule(shell, '.footer');
-      const person = px('--space-8') + px('--space-2') * 2;       // the user card: a 32 avatar and 8 padding each side
-      const footer = pxOf(px, prop(foot, 'padding-block-start')) + px('--size-border') + 3 * item + person + 3 * pxOf(px, prop(foot, 'gap'));
-      const total = padding + brand + gap + menu + gap + footer;
-      expect(total).toBe(717);                                                 // 24 + 40 + 12 + 436 + 12 + 193: every part was found, none read as 0
+      // the foot is the person block alone (the tour and Help are in the person menu): 8 padding each side around a name line and a role line
+      const person = px('--space-2') * 2 + px('--text-ui-lh') + px('--text-xs-lh');
+      const total = padding + brand + gap + menu + gap + person;
+      expect(total).toBe(576);                                                 // 24 + 40 + 12 + 436 + 12 + 52: every part was found, none read as 0
+      // with Admin open the menu is taller still: SidebarFit.test.ts adds that case up
       expect(total).toBeLessThanOrEqual(800);
       expect(800 - total).toBeGreaterThanOrEqual(px('--space-12'));          // and with room to spare: 48
     });

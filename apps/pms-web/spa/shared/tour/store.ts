@@ -29,7 +29,9 @@ const same = (a: TourSnapshot, b: TourSnapshot): boolean =>
 
 /** The host's: publish what it offers, and how to start one. Call it again when either changes. */
 export function publishTours(next: { readonly ids: readonly TourId[]; readonly running: TourId | null; readonly start: (id: TourId) => void }): void {
-  const incoming: TourSnapshot = { tours: next.ids.map((id) => ({ id, label: TOUR.menu[id] })), running: next.running };
+  // an admin's "Take the tour" is the combined one, so the employee tour, still there for them, has its own words
+  const admin = next.ids.includes('admin');
+  const incoming: TourSnapshot = { tours: next.ids.map((id) => ({ id, label: id === 'everyone' && admin ? TOUR.menu.everyoneForAdmin : TOUR.menu[id] })), running: next.running };
   starter = next.start;
   if (same(snapshot, incoming)) return;
   snapshot = incoming;

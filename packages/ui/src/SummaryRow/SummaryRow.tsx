@@ -1,0 +1,64 @@
+import type { ReactElement, ReactNode } from 'react';
+import { Card } from '../Card/Card.tsx';
+import { cx } from '../cx.ts';
+import { ProgressBar, type ProgressTone } from '../ProgressBar/ProgressBar.tsx';
+import { Sparkline, type SparklineTone } from '../Sparkline/Sparkline.tsx';
+import styles from './SummaryRow.module.css';
+
+export interface SummaryColumn {
+  id: string;
+  /** What the value is ("Owner", "Progress", "Last update"): 12, muted, over the value. One line; a long label fades out at its edge. */
+  label: string;
+  /** The value: short text, a person's name, a chip or a date. 15, ink. One line; long text fades out at its edge and is whole in its tooltip (give text, not a node, for that). */
+  value: ReactNode;
+  /** A thin inline bar under the value, for a share (progress): named, 0 to 100. At most one of `bar` and `trend` per column. */
+  bar?: { value: number; label: string; tone?: ProgressTone };
+  /** A sparkline under the value, for a trend (at most 96 by 24). */
+  trend?: { values: readonly number[]; label: string; tone?: SparklineTone };
+}
+
+export interface SummaryRowProps {
+  /** Up to six columns; any further ones are not drawn. */
+  columns: readonly SummaryColumn[];
+  /** Names the group for a screen reader: "Goal summary". */
+  'aria-label': string;
+  className?: string;
+}
+
+/** At most this many columns (ui-standards 4, Summary row). */
+export const SUMMARY_ROW_MAX = 6;
+
+/**
+ * One row of label-over-value columns at the top of a detail page: a goal's owner, period, progress, status and last update. A column may
+ * hold an inline bar or a sparkline under its value. It sits on the card surface, so it looks like every other card.
+ *
+ * Usage: `<SummaryRow aria-label="Goal summary" columns={[{ id: 'owner', label: 'Owner', value: 'Tech Manager A' }, { id: 'progress', label: 'Progress', value: '64%', bar: { value: 64, label: 'Progress' } }]} />`
+ */
+export function SummaryRow({ columns, 'aria-label': label, className }: SummaryRowProps): ReactElement {
+  const shown = columns.slice(0, SUMMARY_ROW_MAX);
+  return (
+    <Card {...(className === undefined ? {} : { className })}>
+      <div role="group" aria-label={label} data-component="summary-row" className={styles.root}>
+        <dl className={styles.list} data-count={shown.length}>
+          {shown.map((column) => (
+            <div key={column.id} className={styles.column}>
+              <dt className={styles.label}>{column.label}</dt>
+              <dd className={styles.value} {...(typeof column.value === 'string' ? { title: column.value } : {})}>
+                {column.value}
+              </dd>
+              {column.bar ? (
+                <dd className={styles.visual}>
+                  <ProgressBar label={column.bar.label} value={column.bar.value} hideLabel hideValue size="sm" tone={column.bar.tone ?? 'accent'} />
+                </dd>
+              ) : column.trend ? (
+                <dd className={cx(styles.visual, styles.spark)}>
+                  <Sparkline values={column.trend.values} label={column.trend.label} {...(column.trend.tone === undefined ? {} : { tone: column.trend.tone })} />
+                </dd>
+              ) : null}
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Card>
+  );
+}

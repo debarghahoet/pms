@@ -12,9 +12,9 @@ import { usePeek } from './usePeek.ts';
 
 type Variant =
   /** Sign-in and outcome pages: "PMS" and Help only (12 CMP-64). */
-  | { variant: 'minimal'; nav?: never; section?: never; status?: never; tour?: never; search?: never; person?: never }
+  | { variant: 'minimal'; nav?: never; section?: never; status?: never; search?: never; person?: never }
   /** The signed-in frame while the session loads: the sidebar's and the top bar's shape, with nothing in them yet. */
-  | { variant: 'pending'; nav?: never; section?: never; status?: never; tour?: never; search?: never; person?: never }
+  | { variant: 'pending'; nav?: never; section?: never; status?: never; search?: never; person?: never }
   /** Every signed-in screen. */
   | {
       variant: 'signed-in';
@@ -24,13 +24,12 @@ type Variant =
       section?: string;
       /** The top bar's state chip, before Help: viewing as someone. */
       status?: ReactNode;
-      /** The sidebar's "Take the tour" row (a SidebarItem), above the collapse control, so it is in the foot's first paint. */
-      tour?: ReactNode;
       /** TODO(AG-09 CMP-66): GlobalSearch, between the section's name and Help (11 §8.2). */
       search?: ReactNode;
       /**
        * The person menu, asked for once where it shows: `sidebar` (the foot of the fixed sidebar, from 1024 px) or `bar`
-       * (the avatar at the top bar's end below it). Only one of them is in the page at a time.
+       * (the avatar at the top bar's end below it). Only one of them is in the page at a time. It also holds the tour and Help,
+       * so the sidebar's foot is this one block.
        */
       person?: (placement: ShellPlacement) => ReactNode;
     };
@@ -39,8 +38,8 @@ export type AppShellProps = Variant & {
   /** Where "PMS" goes: the app's home (12 CMP-64). */
   homeHref: string;
   /**
-   * Help: the tours, and where help lives (09 §3.1). Asked for once where it shows: `sidebar` (a row at the foot of the fixed
-   * sidebar, beside the tour, from 1024 px) or `bar` (at the top bar's end: the minimal frame, and below 1024 px).
+   * Help at the top bar's end, for a frame with no person menu to hold it (the minimal frame). The signed-in frame leaves it out:
+   * the tour and Help are in the person menu (ui-standards 3.7b). Asked for once, where it shows.
    */
   help?: (placement: ShellPlacement) => ReactNode;
   /**
@@ -67,15 +66,15 @@ export const MAIN_ID = 'main';
 export const HEADER_SIZE_PROPERTY = '--header-size';
 
 /**
- * CMP-64: the page frame around every route. A dashboard: from 1024 px a fixed sidebar (the mark, the navigation in
- * groups, the tour, the collapse control, the person) beside a content column (banners, a slim sticky top bar, the one
+ * CMP-64: the page frame around every route. A dashboard: from 1024 px a fixed sidebar (the mark with its pin button, the navigation in
+ * groups, the person) beside a content column (banners, a slim sticky top bar, the one
  * `<main>` on a tinted canvas). Below 1024 px the sidebar is a panel that slides in from the start edge over a scrim,
  * opened by the top bar's Menu button. The notice bar and a form's fixed action bar span the content column only: the
  * shell writes the sidebar's width as `--layout-sidebar-size`, in CSS, from its collapsed state, so the first paint is
  * already in its final shape. The print variant waits for CMP-70 (skipped in wave 2).
  */
 export function AppShell(props: AppShellProps): ReactElement {
-  const { variant, homeHref, nav, section, status, tour, search, person, help, banners, notice, children } = props;
+  const { variant, homeHref, nav, section, status, search, person, help, banners, notice, children } = props;
   const header = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
   const framed = variant !== 'minimal';
@@ -116,8 +115,6 @@ export function AppShell(props: AppShellProps): ReactElement {
       homeHref={homeHref}
       nav={nav}
       section={section}
-      tour={tour}
-      help={help}
       person={person}
       pinned={pinned}
       onTogglePinned={toggle}

@@ -6,7 +6,10 @@ export const TOUR = {
   menu: {
     everyone: 'Take the tour',
     manager: 'Tour for managers',
-    admin: 'Tour for admins',
+    /** An admin's one tour is their "Take the tour": it holds the essentials of the others. */
+    admin: 'Take the tour',
+    /** The employee tour, for an admin, who has the combined one as "Take the tour". Never offered unasked. */
+    everyoneForAdmin: 'Tour of the basics',
   },
   /** The small dialog that offers a tour. It never starts one unasked. */
   offer: {
@@ -21,8 +24,8 @@ export const TOUR = {
       body: 'A few steps on your team’s goals, approvals, targets and Insights. You can stop at any time.',
     },
     admin: {
-      title: 'Want a tour of the admin tools?',
-      body: 'A few steps on adding people, review cycles and settings. You can stop at any time.',
+      title: 'Welcome. Want a quick tour?',
+      body: 'It takes about a minute: your home page, then adding people, departments, review cycles and viewing as someone. You can stop at any time, and find it again in the menu with your name.',
     },
   },
   everyone: {

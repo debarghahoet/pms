@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import '../testing/documentInstanceof.ts';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement as h } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { KpiStrip, KpiStripItem } from './KpiStrip.tsx';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { KPI_STRIP_LABELS, KPI_STRIP_MAX, KpiStrip, KpiStripItem } from './KpiStrip.tsx';
 
 afterEach(cleanup);
 
@@ -165,5 +166,137 @@ describe('KpiStrip', () => {
     }
     // nothing but those two elements takes a status colour: the label, helper and the unit "of 6" are not in any tone rule
     expect(source.match(/data-tone="[a-z]+"\][^{]*/g)?.every((sel) => /:is\(\.value, \.unit\[data-flush\]\)/.test(sel))).toBe(true);
+  });
+});
+
+const tiles = (count: number, extra: Record<string, unknown> = {}) =>
+  Array.from({ length: count }, (_, i) => h(KpiStripItem, { key: i, label: `Figure ${i + 1}`, value: '1234567', helper: 'vs last quarter', ...extra }));
+
+describe('KpiStrip: more than four tiles scroll sideways', () => {
+  /** happy-dom lays nothing out: the scroller's box is given a width, content and position, and `scrollBy` is recorded. */
+  function layout(state: { scrollLeft: number; scrollWidth: number; clientWidth: number }) {
+    const by = vi.fn();
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => state.scrollWidth);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => state.clientWidth);
+    vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockImplementation(() => state.scrollLeft);
+    HTMLElement.prototype.scrollBy = by as never;
+    return by;
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is the plain row of tiles up to four, and a sideways ScrollArea with a region name for five or more', () => {
+    render(h(KpiStrip, null, ...tiles(KPI_STRIP_MAX)));
+    expect(document.querySelector('[data-scrolling]')).toBeNull();
+    cleanup();
+    render(h(KpiStrip, null, ...tiles(KPI_STRIP_MAX + 3)));
+    const strip = document.querySelector('[data-component="kpi-strip"]') as HTMLElement;
+    expect(strip.hasAttribute('data-scrolling')).toBe(true);
+    expect(strip.getAttribute('aria-label')).toBe(KPI_STRIP_LABELS.region);
+    expect(strip.querySelector('[data-component="scroll-area"]')?.getAttribute('data-axis')).toBe('x');
+    expect(strip.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(7); // every tile is still there, none dropped
+  });
+
+  it('shows a next arrow while there is more beyond the end, and a previous one once scrolled; each keeps the tiles whole by moving one tile', async () => {
+    const state = { scrollLeft: 0, scrollWidth: 2200, clientWidth: 1000 };
+    const by = layout(state);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width: 280, height: 136, x: 0, y: 0, top: 0, left: 0, right: 280, bottom: 136, toJSON: () => ({}) }) as DOMRect);
+    render(h(KpiStrip, null, ...tiles(7)));
+    expect(screen.queryByRole('button', { name: KPI_STRIP_LABELS.previous })).toBeNull();
+    const next = screen.getByRole('button', { name: KPI_STRIP_LABELS.next });
+    act(() => fireEvent.click(next));
+    expect(by).toHaveBeenCalledWith(expect.objectContaining({ left: 280 }));
+    state.scrollLeft = 400;
+    await act(async () => {
+      fireEvent.scroll(document.querySelector('[data-component="scroll-area"] > div') as HTMLElement);
+    });
+    expect(screen.getByRole('button', { name: KPI_STRIP_LABELS.previous })).toBeTruthy();
+    expect(screen.getByRole('button', { name: KPI_STRIP_LABELS.next })).toBeTruthy();
+    state.scrollLeft = 1200; // the end: 1200 + 1000 = 2200
+    await act(async () => {
+      fireEvent.scroll(document.querySelector('[data-component="scroll-area"] > div') as HTMLElement);
+    });
+    expect(screen.queryByRole('button', { name: KPI_STRIP_LABELS.next })).toBeNull();
+    act(() => fireEvent.click(screen.getByRole('button', { name: KPI_STRIP_LABELS.previous })));
+    expect(by).toHaveBeenLastCalledWith(expect.objectContaining({ left: -280 }));
+  });
+
+  it('draws no arrows while every tile fits', () => {
+    layout({ scrollLeft: 0, scrollWidth: 1000, clientWidth: 1000 });
+    render(h(KpiStrip, null, ...tiles(5)));
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('is the scroller on a phone, for any number of tiles, so a 7-digit figure never has to fit a half-width tile', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width: 599.98px'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    window.matchMedia = globalThis.matchMedia;
+    render(h(KpiStrip, null, ...tiles(2)));
+    expect(document.querySelector('[data-scrolling]')).not.toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('never lets a tile shrink below the minimum width token: the track\'s columns start at --layout-kpi-min and the figure stays on one line', async () => {
+    const source = await css();
+    expect(rule(source, '.track')).toMatch(/grid-auto-columns:\s*minmax\(var\(--layout-kpi-min\), 1fr\);/);
+    expect(rule(source, '.track')).toMatch(/grid-auto-flow:\s*column;/);
+    expect(rule(source, '.value')).toMatch(/white-space:\s*nowrap;/);
+    expect(rule(source, '.figure')).toMatch(/overflow:\s*hidden;/);
+    const tokens = await moduleTokens();
+    expect(/--layout-kpi-min:\s*(\d+)px/.exec(tokens)?.[1]).toBe('280');
+  });
+
+  it('keeps the arrows in a row of their own above the tiles, covering no figure, with each one\'s room held while it is not needed', async () => {
+    const source = await css();
+    expect(source).not.toMatch(/\.arrow\s*{[^}]*position:\s*absolute/);
+    expect(rule(source, '.arrows')).toMatch(/justify-content:\s*flex-end;/);
+    expect(rule(source, '.arrowRoom')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
+    layout({ scrollLeft: 0, scrollWidth: 2200, clientWidth: 1000 });
+    render(h(KpiStrip, null, ...tiles(7)));
+    const row = document.querySelector('[class*="arrows"]') as HTMLElement;
+    expect(row.children).toHaveLength(2); // the next arrow, and the room where the previous one will be
+    expect(row.querySelector('[class*="arrowRoom"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(row.nextElementSibling?.getAttribute('data-component')).toBe('scroll-area');
+  });
+});
+
+async function moduleTokens(): Promise<string> {
+  const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+  const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+  return fs.readFile(`${root}${decodeURIComponent(new URL('../tokens.css', import.meta.url).pathname)}`, 'utf8');
+}
+
+describe('KpiStripItem: the change is coloured by meaning, and the label can carry a definition', () => {
+  const chip = (): HTMLElement => document.querySelector('[data-component="delta"]') as HTMLElement;
+  const item = (props: Record<string, unknown>) => render(h(KpiStrip, null, h(KpiStripItem, { label: 'Figure', value: 9, ...props })));
+
+  it.each([
+    ['a rise where up is good: green', { value: 4 }, 'up', 'positive'],
+    ['a fall where up is good: red', { value: -4 }, 'up', 'danger'],
+    ['a fall where down is good (overdue items): green', { value: -4 }, 'down', 'positive'],
+    ['a rise where down is good: red', { value: 4 }, 'down', 'danger'],
+    ['no change: neutral', { value: 0 }, 'up', 'neutral'],
+    ['no judgement either way: neutral', { value: 4 }, 'none', 'neutral'],
+  ] as const)('%s', (_, delta, goodDirection, tone) => {
+    item({ delta: { ...delta, unit: 'pts', period: 'vs last quarter' }, goodDirection });
+    expect(chip().dataset['tone']).toBe(tone);
+    expect(screen.getByText('vs last quarter')).toBeTruthy();
+  });
+
+  it('takes up as the good direction when none is given', () => {
+    item({ delta: { value: 3 } });
+    expect(chip().dataset['tone']).toBe('positive');
+  });
+
+  it('leaves the helper in place of a delta when there is none, and keeps the line while loading', () => {
+    item({ helper: 'No earlier quarter' });
+    expect(chip()).toBeNull();
+    expect(screen.getByText('No earlier quarter')).toBeTruthy();
+  });
+
+  it('puts an info icon after the label whose tooltip holds the definition, a button of its own above the tile\'s link', async () => {
+    item({ info: 'Goals whose progress is on pace.', href: '/goals' });
+    const button = screen.getByRole('button', { name: 'About Figure' });
+    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Goals whose progress is on pace.');
+    expect(button.closest('[class*="labelLine"]')).not.toBeNull();
+    expect(/\.info\s*{([^}]*)}/.exec(await css())?.[1]).toMatch(/z-index:\s*var\(--z-sticky\);/);
   });
 });

@@ -585,6 +585,7 @@ layout:
   row-kpi: 136px          # a row of figures: every figure card in it is this tall
   row-chart: 424px        # a row of a large chart and a list: every card in it is this tall (a list card holds 5 rows of 56 and its foot)
   row-panel: 312px        # a row of smaller panels (a gauge, columns, a short list, a grid of counts)
+  kpi-min: 280px          # the narrowest a KPI tile gets in a scrolling strip (more than four tiles, or a phone): the strip scrolls instead of shrinking the tile; a 7-digit value with a short unit fits at 36
   measure: 640px          # max inline size of long-form text (SCR-09 guides, released reviews)
 
 breakpoints:

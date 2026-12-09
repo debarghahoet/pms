@@ -19,6 +19,34 @@
     }
   }
 
+  /* more than four figures, or a phone: the figures sit in one row in a sideways ScrollArea, and a tile never gets narrower than --layout-kpi-min.
+     The room around the track (the shadow's) is padding, since the scroller clips what is outside it. Previous and next arrows are a row of
+     their own above it, at its end, so they cover no figure; each holds its room (a square) while it is not needed, so nothing moves. */
+  .scroller {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .arrows {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+  .arrowRoom {
+    display: block;
+    min-inline-size: var(--size-control-sm);
+    min-block-size: var(--size-control-sm);
+  }
+  .track {
+    box-sizing: border-box;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(var(--layout-kpi-min), 1fr);
+    gap: var(--space-grid);
+    min-inline-size: 0;
+    padding-block: var(--space-2);
+  }
+
   .item {
     container-type: inline-size;
     position: relative;
@@ -55,6 +83,19 @@
     gap: var(--space-tight);
     min-block-size: var(--size-chip);                         /* the tallest thing in it (the little columns, 24): a line or none, the row is the same height */
   }
+  /* the label and its info icon on one line: the label wraps (it never truncates), the icon keeps its box */
+  .labelLine {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .info {
+    position: relative;
+    z-index: var(--z-sticky);                                 /* above the link that covers the tile: it is a button of its own */
+    display: inline-flex;
+    flex: none;
+  }
   .label {
     position: relative;
     min-inline-size: 0;
@@ -86,6 +127,7 @@
   .figure {
     display: flex;
     align-items: baseline;                                    /* the unit shares the figure's baseline */
+    overflow: hidden;                                         /* a figure never leaves its tile: seven digits and a short unit fit the minimum width */
     block-size: 1lh;
     min-inline-size: 0;
     font-size: var(--text-4xl);
@@ -95,7 +137,7 @@
     font-variant-numeric: var(--font-numeric);
   }
   .value {
-    overflow-wrap: anywhere;
+    white-space: nowrap;                                      /* one line: the figure keeps its row */
   }
   /* a status colour takes the figure and its percent sign, nothing else in the tile ("of 6", the change and the line below stay neutral) */
   .item[data-tone="positive"] :is(.value, .unit[data-flush]) {

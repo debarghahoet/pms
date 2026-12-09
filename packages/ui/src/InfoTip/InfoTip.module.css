@@ -1,0 +1,16 @@
+/* InfoTip: the icon button after a title. It keeps its own box (a small icon button) and draws in muted ink; its tooltip is the kit's. */
+@layer components {
+  .root {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+  /* a 24 square (the WCAG 2.2 minimum target) so the icon never makes a row taller than its text: a KPI tile's label row and a card's title line.
+     The extra classes win over the button's own sizes without depending on the order the sheets load in. */
+  .root .button[data-shape="icon"][data-size="sm"] {
+    min-inline-size: var(--size-chip);
+    min-block-size: var(--size-chip);
+    padding-block: 0;
+    color: var(--color-text-muted);
+  }
+}

@@ -1,5 +1,5 @@
 /* Drawer: a modal panel on the scrim. A bottom sheet below 600 px, a panel from the right at 600 px and wider
-   (md 480, lg 720, both from the spacing scale). Header and footer inset 16/24, body 24; the footer stays in view.
+   (md 480, lg 720, full the width less 48; from the spacing scale). Header and footer inset 16/24, body 24; the footer stays in view.
    Its content sits at the padding, wider than any corner, so children keep their own radii (as the dialog's do). */
 @layer components {
   /* the scrim: a fixed layer at --z-dialog; it clips the panel while it is off the edge, so no scrollbar appears */
@@ -177,6 +177,9 @@
     }
     .modal.lg {
       inline-size: min(100%, calc(var(--space-12) * 15));     /* lg: 720 */
+    }
+    .modal.full {
+      inline-size: calc(100% - var(--space-12));              /* full: the width less a 48 strip of the page, so the scrim shows and a press on it closes the drawer */
     }
     .modal[data-entering],
     .modal[data-exiting] {

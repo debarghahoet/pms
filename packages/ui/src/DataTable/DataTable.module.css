@@ -58,10 +58,13 @@
     letter-spacing: var(--text-help-tracking);
     text-align: start;
     vertical-align: middle;
-    overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
+    overflow: hidden;
+    white-space: nowrap;                                      /* a header stays on one line and fades out at its edge (ui-standards 1.7); its words are all in the page */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
   }
   .headCell[data-align="end"] {
     text-align: end;
+    mask-image: none;
   }
 
   .cell {
