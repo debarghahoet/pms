@@ -1,15 +1,15 @@
 // One row of a meeting's talking points or action items: the item's words (a checkbox to tick it, or plain words and a
-// status chip when it cannot be ticked), what is known about it, and its menu at the end.
-import { Checkbox } from '@pms/ui';
+// state drawn as a mark when it cannot be ticked: a tick for done, an empty circle for open, never a chip on every row), what is known
+// about it, and its menu at the end.
+import { Checkbox, Icon } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { ONE_ON_ONES } from '../copy.ts';
 import styles from './components.module.css';
-import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 export interface ItemLineProps {
   text: string;
   done: boolean;
-  /** Ticking is possible: a checkbox. Otherwise the words and a chip. */
+  /** Ticking is possible: a checkbox. Otherwise the words, with the state as a mark before them. */
   live: boolean;
   /** The item has moved on to the next meeting: history here, shown as such. */
   movedOn: boolean;
@@ -29,10 +29,13 @@ export function ItemLine({ text, done, live, movedOn, onTick, statusWords, meta,
           <Checkbox label={text} isSelected={done} onChange={onTick} />
         ) : (
           <span className={styles.cellRow}>
+            <span className={styles.mark} role="img" aria-label={done ? statusWords.done : statusWords.open}>
+              <Icon name={done ? 'check' : 'circle'} size="sm" />
+            </span>
             <span className={styles.name} data-done={done}>
               {text}
             </span>
-            {movedOn ? <span className={styles.muted}>{ONE_ON_ONES.agenda.movedOn}</span> : <StateChip kind="meeting" state={done ? 'action_done' : 'action_open'}>{done ? statusWords.done : statusWords.open}</StateChip>}
+            {movedOn ? <span className={styles.muted}>{ONE_ON_ONES.agenda.movedOn}</span> : null}
           </span>
         )}
         <div className={styles.itemMeta} data-plain={!live}>

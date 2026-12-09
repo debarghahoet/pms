@@ -23,6 +23,9 @@ export const FEEDBACK = {
     newRequest: 'New request',
     give: 'Give feedback',
     settings: 'Question settings',
+    /** Below 600 px the secondary actions sit behind this menu. */
+    more: 'More',
+    viewOnly: "You're viewing as this person, so you can't give feedback.",
   },
   /** The tabs' names and the "Feedback views" label of the tab list. */
   tabs: { label: 'Feedback views', give: 'To give', about: 'About me', requested: 'Requested', given: 'Given' },

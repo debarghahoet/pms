@@ -7,7 +7,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { DashRow } from '../../../_kit/dash.tsx';
 import { INSIGHTS } from '../../copy.ts';
 import { type InsightsSearch, insightsHref } from '../../search.ts';
-import { NoneInDepartment, NoPeopleYet } from '../NoPeople.tsx';
+import { NoneInDepartment, NoPeopleYet, NoSearchMatch } from '../NoPeople.tsx';
 import { PEOPLE_COLUMNS } from './columns.tsx';
 import { columnOfSort, PEOPLE_COLUMN_SPECS, SORT_OF_COLUMN } from './columnSpecs.ts';
 
@@ -23,12 +23,15 @@ export interface PeopleTabProps {
   /** Add people: offered to an admin who has just started. Left out when nothing can be added (viewing as someone). */
   onAddPeople: (() => void) | undefined;
   onShowAllDepartments: () => void;
+  /** The search box has words in it: no rows then means "no match", not "no people". */
+  searching?: boolean;
+  onClearSearch?: () => void;
 }
 
-export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartments }: PeopleTabProps): ReactNode {
+export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartments, searching = false, onClearSearch }: PeopleTabProps): ReactNode {
   const [start, setStart] = useState(0);
   // a new order or department starts again from the first page
-  useEffect(() => setStart(0), [search.sort, search.dir, search.department]);
+  useEffect(() => setStart(0), [search.sort, search.dir, search.department, rows.length]);
   const sort = search.sort ?? 'name';
   const dir = search.dir ?? 'asc';
   const column = columnOfSort(sort);
@@ -36,7 +39,7 @@ export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartme
   if (rows.length === 0) {
     return (
       <DashRow height="chart" columns="1" tour="insights.list">
-        {search.department !== undefined ? <NoneInDepartment onShowAll={onShowAllDepartments} /> : <NoPeopleYet onAdd={onAddPeople} />}
+        {searching && onClearSearch !== undefined ? <NoSearchMatch onClear={onClearSearch} /> : search.department !== undefined ? <NoneInDepartment onShowAll={onShowAllDepartments} /> : <NoPeopleYet onAdd={onAddPeople} />}
       </DashRow>
     );
   }

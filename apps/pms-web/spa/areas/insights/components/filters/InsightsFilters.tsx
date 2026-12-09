@@ -1,9 +1,8 @@
-// The toolbar above the figures, one row: who the figures cover, said once, at the start (muted words), and the department as a
-// compact filter chip with its label inside at the end. The row is the same height whatever the answer, and the skeleton draws it
+// The toolbar above the figures, one row: who the figures cover, said once, at the start (muted words), and at the end, in one row, the
+// People tab's search (its label inside) and the department as a compact, searchable select with its label inside. The row is the same height whatever the answer, and the skeleton draws it
 // before the departments are known. The order of the People table is chosen in its column headers, so it has no control here.
 import type { ReactNode } from 'react';
-import { Toolbar } from '@pms/ui';
-import { FilterChip } from '../../../_kit/FilterChip.tsx';
+import { FilterSelect, SearchField, Toolbar } from '@pms/ui';
 import { INSIGHTS } from '../../copy.ts';
 import type { InsightsSearch } from '../../search.ts';
 import styles from './filters.module.css';
@@ -20,19 +19,32 @@ export interface InsightsFiltersProps {
   departments: readonly Option[];
   /** The chosen department, when it is one of `departments`. */
   department: string | undefined;
+  /** The People tab's search; left out on the overview, which has none. */
+  search?: { text: string; onChange: (text: string) => void };
   /** What a choice changes; left out by the skeleton, whose controls hold still. */
   onChange?: (change: Partial<InsightsSearch>) => void;
 }
 
-export function InsightsFilters({ scope, departments, department, onChange }: InsightsFiltersProps): ReactNode {
-  const choices: Option[] = [{ id: 'all', name: INSIGHTS.filters.allDepartments }, ...departments];
-  const chosen = department !== undefined && departments.some((d) => d.id === department) ? department : 'all';
-  const name = choices.find((choice) => choice.id === chosen)?.name ?? INSIGHTS.filters.allDepartments;
+export function InsightsFilters({ scope, departments, department, search, onChange }: InsightsFiltersProps): ReactNode {
+  const chosen = department !== undefined && departments.some((d) => d.id === department) ? department : undefined;
   return (
     <Toolbar
       aria-label={INSIGHTS.filters.label}
       start={<p className={styles.scope}>{scope}</p>}
-      end={<FilterChip label={INSIGHTS.filters.department} value={name} icon="building" options={choices} onChange={(id) => onChange?.({ department: id === 'all' ? undefined : id })} />}
+      end={
+        <>
+          {search === undefined ? null : <SearchField label={INSIGHTS.filters.search} value={search.text} onChange={search.onChange} />}
+          <FilterSelect
+            label={INSIGHTS.filters.department}
+            allLabel={INSIGHTS.filters.allDepartments}
+            options={departments}
+            value={chosen}
+            onChange={(id) => onChange?.({ department: id })}
+            searchable
+            labels={INSIGHTS.filters.departmentSearch}
+          />
+        </>
+      }
     />
   );
 }

@@ -18,3 +18,8 @@ export function NoneInDepartment({ onShowAll }: { onShowAll: () => void }): Reac
 export function NoPeopleYet({ onAdd }: { onAdd: (() => void) | undefined }): ReactNode {
   return <EmptyCard heading={INSIGHTS.people.cardTitle} info={INSIGHTS.people.info} icon="chart" message={INSIGHTS.people.none.addMessage} {...(onAdd === undefined ? {} : { action: { label: INSIGHTS.people.none.add, onPress: onAdd } })} />;
 }
+
+/** A search that matches no one: the way out is to clear it. */
+export function NoSearchMatch({ onClear }: { onClear: () => void }): ReactNode {
+  return <EmptyCard heading={INSIGHTS.people.cardTitle} info={INSIGHTS.people.info} icon="chart" message={INSIGHTS.people.none.noMatch} action={{ label: INSIGHTS.people.none.clear, onPress: onClear }} />;
+}

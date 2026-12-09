@@ -80,7 +80,7 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
         showState
         departments={departments}
         onChange={setSearch}
-        end={
+        actions={
           <Button data-tour="people.bulk" {...write} onPress={onAddMany}>
             {PEOPLE.admin.addMany}
           </Button>

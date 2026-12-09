@@ -1,7 +1,7 @@
 // A view's body while it loads: its toolbar, the figures where the view has them, and the table's card with a table of bars, in
 // the boxes the loaded view uses. The route's skeleton (../skeleton.tsx) and the lazy boundary around the admin views both draw
 // it, so the page never moves when either ends. It is imported by ../skeleton.tsx, so it is in the eager bundle.
-import { type DataTableColumn, Toolbar } from '@pms/ui';
+import { Button, type DataTableColumn, Toolbar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { Dash } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
@@ -40,6 +40,7 @@ export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filte
           state={filters.state}
           showState={view === 'admin'}
           departments={[]}
+          {...(view === 'admin' ? { actions: <Button isDisabled>{PEOPLE.admin.addMany}</Button> } : {})}
           onChange={() => undefined}
         />
       )}

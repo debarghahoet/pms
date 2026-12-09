@@ -95,6 +95,8 @@ export const PEOPLE = {
     searchAdmin: 'Search names and emails',
     department: 'Department',
     allDepartments: 'All',
+    /** The department list's search field and its empty answer. */
+    departmentSearch: { search: 'Search departments', noMatches: 'No departments match' },
     state: 'State',
     allStates: 'All',
     clear: 'Clear filters',

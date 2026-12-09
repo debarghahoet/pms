@@ -5,7 +5,7 @@
 // browser, so it works as it is while an admin views as someone.
 import { InlineMessage, Tabs } from '@pms/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { type ReactNode, Suspense } from 'react';
+import { type ReactNode, Suspense, useState } from 'react';
 import { Page, PageError } from '../../shared/layout.tsx';
 import { useSearchOverlay } from '../../shared/overlay.ts';
 import { useViewOnly } from '../../shared/viewAs/index.ts';
@@ -18,7 +18,7 @@ import { PeopleLoading } from './components/people/PeopleLoading.tsx';
 import { INSIGHTS, type InsightsTab } from './copy.ts';
 import { FIGURES, insightsHref, type InsightsSearch } from './search.ts';
 import { FigureDrawer, PeopleTab, PersonDrawer } from './lazy.ts';
-import { sortItems } from './sort.ts';
+import { searchItems, sortItems } from './sort.ts';
 import { INSIGHTS_TABS } from './tabs.ts';
 
 const insightsApi = getRouteApi('/signed-in/insights');
@@ -32,6 +32,8 @@ export function InsightsPage(): ReactNode {
   const figureOverlay = useSearchOverlay('figure');
   const personOverlay = useSearchOverlay('person');
   const tab: InsightsTab = search.tab ?? 'overview';
+  // the People tab's search: what is typed filters the table at once; it is not kept in the address
+  const [text, setText] = useState('');
 
   if (data === null) {
     return (
@@ -42,7 +44,9 @@ export function InsightsPage(): ReactNode {
   }
 
   const go = (change: Partial<InsightsSearch>): void => void navigate({ href: insightsHref(search, { figure: undefined, person: undefined, ...change }) });
-  const rows = sortItems(data.items, search.sort, search.dir);
+  const sorted = sortItems(data.items, search.sort, search.dir);
+  const searching = tab === 'people' && text.trim() !== '';
+  const rows = searching ? searchItems(sorted, text) : sorted;
   const department = data.departments.find((d) => d.id === data.departmentId)?.name ?? null;
   const figure = FIGURES.find((key) => key === figureOverlay.value);
   // an admin may add the first people; while viewing as someone nothing can be added, so there is nothing to offer
@@ -56,11 +60,11 @@ export function InsightsPage(): ReactNode {
       <div>
         <Tabs tour="insights.views" aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab} onSelectionChange={(key) => go({ tab: key === 'people' ? 'people' : undefined })}>
           <Dash>
-            <InsightsFilters scope={INSIGHTS.scope(data.people, department)} departments={data.departments} department={search.department} onChange={go} />
+            <InsightsFilters scope={INSIGHTS.scope(data.people, department)} departments={data.departments} department={search.department} onChange={go} {...(tab === 'people' ? { search: { text, onChange: setText } } : {})} />
             {data.truncated ? <InlineMessage variant="warning">{INSIGHTS.truncated(data.items.length, data.people)}</InlineMessage> : null}
             {tab === 'people' ? (
               <Suspense fallback={<PeopleLoading />}>
-                <PeopleTab rows={rows} search={search} onSort={go} onAddPeople={onAddPeople} onShowAllDepartments={onShowAllDepartments} />
+                <PeopleTab rows={rows} search={search} onSort={go} onAddPeople={onAddPeople} onShowAllDepartments={onShowAllDepartments} searching={searching} onClearSearch={() => setText('')} />
               </Suspense>
             ) : (
               <OverviewTab

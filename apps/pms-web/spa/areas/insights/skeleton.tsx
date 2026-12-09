@@ -32,7 +32,7 @@ export function InsightsPending(): ReactNode {
     >
       <Tabs aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab}>
         <Dash>
-          <InsightsFilters scope={<SkeletonBar width="40%" />} departments={[]} department={undefined} />
+          <InsightsFilters scope={<SkeletonBar width="40%" />} departments={[]} department={undefined} {...(tab === 'people' ? { search: { text: '', onChange: () => undefined } } : {})} />
           {tab === 'people' ? <PeopleLoading /> : <OverviewBody overview={null} search={search} />}
         </Dash>
       </Tabs>

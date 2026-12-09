@@ -30,8 +30,15 @@
     overflow-wrap: anywhere;
   }
 
-  /* an item that is done: the same words, muted (its chip says so in words) */
+  /* an item that is done: the same words, muted (its mark says so) */
   .name[data-done="true"] {
+    color: var(--color-text-muted);
+  }
+
+  /* the state of an item that cannot be ticked: a muted mark in a box of its own, so open and done rows line up */
+  .mark {
+    display: inline-flex;
+    flex: none;
     color: var(--color-text-muted);
   }
 

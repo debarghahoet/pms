@@ -51,7 +51,10 @@ export const INSIGHTS = {
   filters: {
     label: 'Insight filters',
     department: 'Department',
-    allDepartments: 'All departments',
+    allDepartments: 'All',
+    departmentSearch: { search: 'Search departments', noMatches: 'No departments match' },
+    /** The People tab's search: names and roles. */
+    search: 'Search names and roles',
   },
   /** A figure that has no value, and a share written out. */
   figures: { dash: '–', percent: (n: number): string => `${n}%` },
@@ -158,7 +161,7 @@ export const INSIGHTS = {
     info: 'Each person in view, with their goals, 1:1s, feedback and review. A column heading sorts the list.',
     more: 'More for people',
     pager: { range: (from: number, to: number, total: number): string => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },
-    none: { message: 'No one matches this department.', action: 'Show all departments', addMessage: 'No people yet. Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
+    none: { message: 'No one matches this department.', noMatch: 'No one matches that search.', clear: 'Clear search', action: 'Show all departments', addMessage: 'No people yet. Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
     noValue: 'None yet',
     never: 'Never',
     columns: {
