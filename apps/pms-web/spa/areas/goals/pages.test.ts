@@ -334,6 +334,8 @@ describe('Goals: approval from the Team tab', () => {
     await openGoals(worker, '/goals?view=team');
     expect(within(screen.getAllByRole('tablist', { name: GOALS.tabs.label })[0] as HTMLElement).getAllByRole('tab').map((tab) => tab.textContent)).toContain('Team');
     const section = screen.getByRole('region', { name: GOALS.approvals.title });
+    expect(section.getAttribute('data-component')).toBe('card'); // a table with a title is a card, as the goals list's is
+    expect(within(section).getByRole('heading', { level: 2, name: GOALS.approvals.title })).toBeTruthy();
     expect(within(section).getByText('Reduce build time')).toBeTruthy();
     expect(within(section).getByRole('button', { name: GOALS.approvals.returnLabel('Reduce build time') })).toBeTruthy();
     await act(() => fireEvent.click(within(section).getByRole('button', { name: GOALS.approvals.approveLabel('Reduce build time') })));

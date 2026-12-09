@@ -2,9 +2,9 @@
 // leaves the screen at once and comes back with its message if the server refuses; returning asks for a note in a dialog.
 // Manager-only, so it loads on its own. When a row leaves, focus moves to the next row, never back to the top of the page.
 import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
-import { Button, DataTable, toast } from '@pms/ui';
+import { Button, Card, DataTable, toast } from '@pms/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { PageEmpty, Section } from '../../../shared/layout.tsx';
+import { PageEmpty } from '../../../shared/layout.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { useWrite } from '../../../shared/write.ts';
@@ -72,10 +72,11 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
     ),
   };
   return (
-    <Section title={GOALS.approvals.title}>
+    <Card as="section" icon="clipboard" heading={GOALS.approvals.title} footer={paged.pager}>
       <div ref={box} className={styles.approvals}>
         <Refusal error={approve.error} />
         <DataTable
+          flush
           caption={GOALS.tableCaption.approvals}
           columns={APPROVAL_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
           rows={shown}
@@ -87,7 +88,6 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
             </PageEmpty>
           }
         />
-        {paged.foot}
       </div>
       {returning === null ? null : (
         <ReturnDialog
@@ -99,6 +99,6 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
           }}
         />
       )}
-    </Section>
+    </Card>
   );
 }

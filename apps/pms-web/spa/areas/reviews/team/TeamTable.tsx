@@ -38,5 +38,5 @@ export function TeamTable({ rows, state, today, empty }: TeamTableProps): ReactN
     due: (row) => (state === 'self_review' ? <DueText due={row.selfDueOn} today={today} done={row.selfSubmitted} /> : <DueText due={row.managerDueOn} today={today} done={row.managerSubmitted} />),
   };
   const columns = TEAM_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }));
-  return <DataTable caption={REVIEWS.team.caption} columns={columns} rows={rows} rowKey={(row) => row.id} rowHref={(row) => reviewHref(row.id)} empty={empty} />;
+  return <DataTable flush caption={REVIEWS.team.caption} columns={columns} rows={rows} rowKey={(row) => row.id} rowHref={(row) => reviewHref(row.id)} empty={empty} />;
 }

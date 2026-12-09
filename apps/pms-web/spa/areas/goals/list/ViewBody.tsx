@@ -1,8 +1,9 @@
 // The body of one tab, in the dashboard grid: the filters, the figures and what they show (the quarter by week), the approvals
 // waiting (Team), and the goals in a card of their own. Presentational: the page reads the data and hands it down.
 import type { WsOkrContext, WsOkrLevel, WsOkrList } from '@pms/contracts/api';
+import { Card } from '@pms/ui';
 import { type ReactNode, Suspense } from 'react';
-import { PageError, Section } from '../../../shared/layout.tsx';
+import { PageError } from '../../../shared/layout.tsx';
 import { elapsedPercent } from '../../../shared/status/kpiTone.ts';
 import { Dash } from '../../_kit/dash.tsx';
 import { GOALS, type GoalsView } from '../copy.ts';
@@ -55,9 +56,9 @@ export function ViewBody({ view, search, data, context, approvals, manager, onCr
           </Suspense>
         ) : (
           // the waiting list couldn't be read: say so in its own place, with the way to read it again, never a silent gap
-          <Section title={GOALS.approvals.title}>
+          <Card as="section" icon="clipboard" heading={GOALS.approvals.title}>
             <PageError>{GOALS.approvals.failed}</PageError>
-          </Section>
+          </Card>
         )
       ) : null}
       <GoalsCard view={view} data={data} search={search} context={context} onCreate={onCreate} />

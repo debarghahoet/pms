@@ -218,6 +218,10 @@ describe('Team reviews', () => {
     expect(tiles).toHaveLength(3);
     expect(tiles[1]).toContain(REVIEWS.team.tiles.toWrite);
     const table = screen.getByRole('table', { name: REVIEWS.team.caption });
+    const card = screen.getByRole('region', { name: REVIEWS.team.heading });
+    expect(card.getAttribute('data-component')).toBe('card');
+    expect(within(card).getByRole('heading', { level: 2, name: REVIEWS.team.heading })).toBeTruthy();
+    expect(card.contains(table) && card.closest('[data-tour="reviews.list"]') !== null).toBe(true);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => /Report [AC]\d/.exec(row.textContent ?? '')?.[0])).toEqual(['Report A1', 'Report A2', 'Report C1']);
     expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.skipLevel)).toBeTruthy();
@@ -258,6 +262,12 @@ describe('Cycles', () => {
     const { router } = await openApp('/reviews?tab=cycles', worker);
     expect(screen.getByRole('button', { name: REVIEWS.cycles.create }).getAttribute('data-tour')).toBe('reviews.primary');
     const table = screen.getByRole('table', { name: REVIEWS.cycles.caption });
+    const card = screen.getByRole('region', { name: REVIEWS.cycles.heading });
+    expect(card.getAttribute('data-component')).toBe('card'); // a table with a title is a card, as the calibration list is
+    expect(within(card).getByRole('heading', { level: 2, name: REVIEWS.cycles.heading })).toBeTruthy();
+    expect(card.contains(table)).toBe(true);
+    expect(card.closest('[data-tour="reviews.list"]')).toBeTruthy();
+    expect(screen.getByRole('group', { name: REVIEWS.cycles.tiles.label(cycles[0]?.name ?? '') })).toBeTruthy(); // the figures say which cycle they are of
     expect(within(table).getAllByRole('row')).toHaveLength(3);
     expect(within(table).getByText('5 of 8')).toBeTruthy();
     expect([...document.querySelectorAll('[data-component="kpi-strip-item"]')]).toHaveLength(4);

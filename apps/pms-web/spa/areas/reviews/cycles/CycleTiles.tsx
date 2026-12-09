@@ -1,11 +1,11 @@
 // The latest cycle's figures: people in it and how many self reviews, assessments and final grades are done. Each opens the
 // cycle's drawer.
-import { KpiStrip } from '@pms/ui';
+import { KpiStrip, Toolbar } from '@pms/ui';
 import type { WsReviewCycleSummary } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
-import { Section } from '../../../shared/layout.tsx';
 import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
+import { Muted } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
 
 const T = REVIEWS.cycles.tiles;
@@ -18,9 +18,12 @@ export function CycleTiles({ cycle, href }: { cycle: WsReviewCycleSummary; href:
     [T.manager, counts.managerSubmitted, counts.total],
     [T.graded, counts.graded, counts.total],
   ] as const;
-  // the cycle's stage is the table's; each figure is "37 of 41" and nothing under it says the same again
+  // the cycle's stage is the table's; each figure is "37 of 41" and nothing under it says the same again. The figures are of one
+  // cycle and nothing else on the tab says which (the table lists them all), so the name stays: as the row above the strip, where the
+  // other tabs say which cycle, never as a heading, since a strip is not a card.
   return (
-    <Section title={T.label(cycle.name)}>
+    <>
+      <Toolbar aria-label={T.label(cycle.name)} start={<Muted>{T.label(cycle.name)}</Muted>} />
       <KpiStrip>
         {figures.map(([label, value, total]) => (
           <Kpi
@@ -36,6 +39,6 @@ export function CycleTiles({ cycle, href }: { cycle: WsReviewCycleSummary; href:
           />
         ))}
       </KpiStrip>
-    </Section>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 // Reviews while its read loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300 ms. The
 // page's own header and tabs, then the boxes of the tab's content (figures, a table or cards) with bars where the data's
 // words will be, in the same boxes. Imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Card, DataTable, KpiStrip, SkeletonBar, SummaryRow } from '@pms/ui';
+import { Card, DataTable, KpiStrip, SkeletonBar, SummaryRow, Toolbar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, Section, SkeletonCards } from '../../shared/layout.tsx';
@@ -10,7 +10,7 @@ import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
 import { FilterChip } from '../_kit/FilterChip.tsx';
 import { CycleToolbar } from './components/CycleToolbar.tsx';
-import { ChipRow, Note, Stack } from './components/layout.tsx';
+import { ChipRow, Muted, Note, Stack } from './components/layout.tsx';
 import { ReviewsFrame } from './components/ReviewsFrame.tsx';
 import { CYCLE_COLUMNS, GRADE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
 import { REVIEWS } from './copy.ts';
@@ -61,18 +61,19 @@ export function ReviewsPending(): ReactNode {
       <>
         {cycleToolbar(REVIEWS.team.filtersLabel, <FilterChip label={REVIEWS.team.show} value={REVIEWS.team.showAll} icon="filter" options={[]} onChange={NO_CELL} />)}
         {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written])}
-        <DataTable caption={REVIEWS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+        <Card as="section" icon="users" heading={REVIEWS.team.heading}>
+          <DataTable flush caption={REVIEWS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+        </Card>
       </>
     );
   } else if (current === 'cycles') {
     body = (
       <>
-        <Section title={REVIEWS.cycles.tiles.loading} note={<SkeletonBar width="20%" />}>
-          {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded])}
-        </Section>
-        <Section title={REVIEWS.cycles.heading}>
-          <DataTable caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
-        </Section>
+        <Toolbar aria-label={REVIEWS.cycles.tiles.loading} start={<Muted>{REVIEWS.cycles.tiles.loading}</Muted>} />
+        {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded])}
+        <Card as="section" icon="cycle" heading={REVIEWS.cycles.heading}>
+          <DataTable flush caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+        </Card>
       </>
     );
   } else if (current === 'calibration') {
