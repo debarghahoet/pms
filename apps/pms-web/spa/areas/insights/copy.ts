@@ -58,7 +58,7 @@ export const INSIGHTS = {
   figures: { dash: '–', percent: (n: number): string => `${n}%` },
   attention: {
     title: 'Needs attention',
-    note: 'The things most worth a conversation, with the people behind each.',
+    note: 'What most needs a conversation, and the people behind it.',
     none: 'None',
     see: 'See people',
     /** The link's name for a screen reader: its words, then which line it is on, as six lines share the words. */
@@ -231,7 +231,7 @@ export const INSIGHTS = {
   /** One person's figures, in a drawer opened from the table. */
   person: {
     title: 'Figures for this person',
-    missing: 'This person is not in the figures any more. Choose another from the list.',
+    missing: "This person isn't in the figures any more. Choose someone else from the list.",
     goals: 'Active goals',
     goalsValue: (goals: number, onTrack: number, atRisk: number, offTrack: number): string =>
       goals === 0 ? 'None' : `${goals}: ${onTrack} on track, ${atRisk} at risk, ${offTrack} off track`,

@@ -6,7 +6,7 @@ import { formatCount } from '../../format.ts';
 const REFUSALS = {
   email_invalid: 'That is not a work email address. Check it and try again.',
   email_domain_not_allowed: 'That address is not in a domain that can sign in here.',
-  email_in_use: 'Someone with that work email already exists.',
+  email_in_use: 'Someone already has that work email. Try another.',
   name_invalid: 'Enter a name of up to 120 characters.',
   designation_invalid: 'Enter a designation of up to 120 characters.',
   joining_date_invalid: 'Enter a real joining date.',
@@ -17,7 +17,7 @@ const REFUSALS = {
   manager_below: 'That person reports to them, directly or further down. Choose someone else.',
   person_deactivated: 'This person has been deactivated.',
   person_active: 'This person is already active.',
-  person_suspended: 'This person is suspended, which is not lifted here.',
+  person_suspended: "This person is suspended. You can't lift that here.",
   deactivate_self: 'You cannot deactivate yourself.',
   last_admin: 'There must always be one admin who can sign in. Make someone else an admin first.',
   bootstrap_admin: 'This person is named as an admin in the deployment, so the role comes back at their next sign-in.',
@@ -57,7 +57,7 @@ export const PEOPLE = {
 
   tabs: { label: 'People views', directory: 'Directory', admin: 'People admin', departments: 'Departments' },
 
-  viewOnly: 'You are viewing as this person, so people cannot be changed here.',
+  viewOnly: "You're viewing as this person, so you can't change people here.",
 
   filters: {
     label: 'Directory filters',
@@ -77,7 +77,7 @@ export const PEOPLE = {
     empty: {
       title: 'No people yet',
       admin: 'Add the first person by their work email. They can sign in with their work Google account straight away.',
-      other: 'Nobody has been added yet. An admin adds people, and they appear here.',
+      other: 'Nobody has been added yet. Admins add people, and they show up here.',
     },
     noMatch: { title: 'No one matches', body: 'Try a different name, or clear the filters to see everyone.' },
   },
@@ -115,7 +115,7 @@ export const PEOPLE = {
     states: { all: 'All people', invited: 'Invited', active: 'Active', deactivated: 'Deactivated' },
     adminChip: 'Admin',
     sentOn: (date: string): string => `Invitation sent ${date}`,
-    invitation: { not_configured: 'Not sent: no mail sender is set up', sent: 'Invitation sent', failed: 'Invitation not sent: it failed' },
+    invitation: { not_configured: "Not sent: email isn't set up", sent: 'Invitation sent', failed: 'Invitation not sent: it failed' },
     invitationNone: 'No invitation on record',
   },
 
@@ -131,7 +131,7 @@ export const PEOPLE = {
     more: 'More',
     openPage: 'Open full page',
     resent: (name: string): string => `Invitation sent again to ${name}`,
-    resentNot: (name: string): string => `Invitation for ${name} was recorded, but no mail was sent`,
+    resentNot: (name: string): string => `Invitation for ${name} was recorded, but no email was sent`,
     resentFailed: (name: string): string => `The invitation for ${name} could not be sent. Try again, or copy it.`,
     copied: 'Invitation copied',
     copyFailed: "The invitation couldn't be copied. Select it below and copy it by hand.",
@@ -144,7 +144,7 @@ export const PEOPLE = {
     deactivateSelf: 'You cannot deactivate yourself.',
     deactivateConfirm: {
       title: (name: string): string => `Deactivate ${name}?`,
-      body: 'They are signed out now and cannot sign in again until you reactivate them. Their goals, feedback and reviews stay. People who report to them keep them as their manager until you change it.',
+      body: "They're signed out now and can't sign in until you reactivate them. Their goals, feedback and reviews stay. People who report to them keep them as their manager until you change it.",
       keep: 'Keep active',
       confirm: 'Deactivate',
       working: 'Deactivating…',
@@ -178,7 +178,7 @@ export const PEOPLE = {
     addHelp: 'They can sign in with their work Google account as soon as you add them.',
     editTitle: (name: string): string => `Edit ${name}`,
     workEmail: 'Work email',
-    workEmailHelp: 'Their sign-in address. It cannot be changed later.',
+    workEmailHelp: "Their sign-in address. You can't change it later.",
     workEmailLine: (email: string): string => `Work email: ${email}`,
     name: 'Name',
     designation: 'Designation',
@@ -186,7 +186,7 @@ export const PEOPLE = {
     manager: 'Manager',
     employmentType: 'Employment type',
     joinedOn: 'Joining date',
-    joinedOnHelp: 'They can sign in from this day. Left empty, it is today, and they can sign in now.',
+    joinedOnHelp: "They can sign in from this day. If you leave it empty, it's today and they can sign in now.",
     admin: 'Make this person an admin',
     adminHelp: 'Admins add and change people and departments.',
     none: 'None',
@@ -203,7 +203,7 @@ export const PEOPLE = {
     },
     added: (name: string): string => `${name} was added`,
     addedSent: 'An invitation was sent by email.',
-    addedNotSent: 'No mail sender is set up, so copy the invitation and send it yourself.',
+    addedNotSent: "Email isn't set up, so copy the invitation and send it yourself.",
     addedFailed: 'The invitation email could not be sent. Resend it, or copy the invitation.',
     saved: (name: string): string => `${name} was updated`,
     nothing: 'Nothing was changed.',
@@ -245,7 +245,7 @@ export const PEOPLE = {
       editTitle: (name: string): string => `Edit ${name}`,
       name: 'Name',
       parent: 'Sits under',
-      parentHelp: 'Leave at top level for a department that is not part of another.',
+      parentHelp: 'Leave this at top level if the department is not part of another.',
       head: 'Head',
       headHelp: 'Optional. The person who leads the department.',
       add: 'Add department',
@@ -260,7 +260,7 @@ export const PEOPLE = {
 
   bulk: {
     title: 'Add several people',
-    help: 'Upload a CSV file or paste it. Each line is one person; managers named in the same file can come in any order.',
+    help: 'Upload a CSV file or paste one in. Each line is one person. Managers in the same file can come in any order.',
     columnsHeading: 'Columns, in this order',
     columnsLine: dotted(BULK_COLUMNS),
     table: { line: 'Line', person: 'Person', result: 'Result' },
@@ -313,7 +313,7 @@ export const PEOPLE = {
       skipped: 'Not added: needs fixing',
       stopped: 'Not added: the service could not be reached',
       limited: 'Not added: too many requests, even after waiting',
-      stoppedNote: 'The service could not be reached, so the run stopped. People already added stay added. Check the lines marked not added and run them again.',
+      stoppedNote: "The run stopped because the service couldn't be reached. People already added stay added, so check the lines marked not added and run them again.",
       managerWorking: 'Setting the manager…',
       managerSet: 'Manager set',
       managerMissing: 'Manager not found',
