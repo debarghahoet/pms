@@ -75,7 +75,7 @@ export const INSIGHTS = {
   /** A tile's helper is one short line (it is the link to the people), so it stays one line in a half-width tile at 390 px. */
   tiles: {
     goals: 'Active goals',
-    goalsUnit: 'goals',
+    goalsUnit: (n: number): string => (n === 1 ? 'goal' : 'goals'),
     stale: (n: number): string => (n === 0 ? 'All updated' : `${n} not updated`),
     noGoals: 'No goals yet',
     aligned: 'Aligned to a company goal',

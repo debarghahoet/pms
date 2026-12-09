@@ -17,7 +17,7 @@ export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
         {...rise(!loading)}
         value={o?.goals.active ?? 0}
         countUp
-        unit={INSIGHTS.tiles.goalsUnit}
+        unit={INSIGHTS.tiles.goalsUnit(o?.goals.active ?? 0)}
         loading={loading}
         helper={o === null ? '' : o.goals.active === 0 ? INSIGHTS.tiles.noGoals : <SeePeople figure="goals_stale" search={search}>{INSIGHTS.tiles.stale(o.goals.stale)}</SeePeople>}
       />

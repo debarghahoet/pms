@@ -71,7 +71,7 @@ export const GOALS = {
     atRisk: 'At risk',
     offTrack: 'Off track',
     waiting: 'Waiting for approval',
-    goalsUnit: 'goals',
+    goalsUnit: (n: number): string => (n === 1 ? 'goal' : 'goals'),
     waitingFailed: "Couldn't be read",
     reviewThem: 'Review them',
     plusOff: (n: number): string => `Plus ${n} off track`,

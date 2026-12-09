@@ -68,7 +68,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
         <Kpi
           label={GOALS.tiles.waiting}
           value={waiting}
-          unit={GOALS.tiles.goalsUnit}
+          unit={GOALS.tiles.goalsUnit(waiting ?? 0)}
           tone={countTone('waiting', waiting)}
           loading={loading}
           helper={waiting === null ? GOALS.tiles.waitingFailed : ''}

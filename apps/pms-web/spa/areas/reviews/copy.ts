@@ -269,7 +269,7 @@ export const REVIEWS = {
       graded: 'Graded',
       proposed: 'Proposed',
       published: 'Published',
-      people: 'people',
+      people: (n: number): string => (n === 1 ? 'person' : 'people'),
       notPublished: 'Not published yet',
       rated: 'People with a grade',
       ofPeople: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
