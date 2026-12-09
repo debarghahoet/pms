@@ -1,0 +1,8 @@
+/* The pager under a paged list: 16 below it, the kit's Pager spreading itself across the width. Tokens only. */
+@layer components {
+  .foot {
+    display: grid;
+    margin-block-start: var(--space-4);
+    min-inline-size: 0;
+  }
+}

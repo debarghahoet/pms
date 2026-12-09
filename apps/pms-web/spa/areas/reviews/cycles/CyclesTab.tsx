@@ -3,6 +3,7 @@
 import { Button } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
+import { usePaged } from '../../_kit/paging.tsx';
 import { PageEmpty, PageError, Section } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
@@ -22,6 +23,8 @@ export function CyclesTab(): ReactNode {
   const creating = useSearchOverlay('new');
   const cycles = loaded.data.items;
   const latest = cycles.find((cycle) => cycle.state !== 'closed') ?? cycles[0];
+  // every cycle there ever was is a table of ten to a page, whatever the number
+  const paged = usePaged(cycles, 10, 'cycles', REVIEWS.calibration.table.page);
   const open = (id: string): string => reviewsHref(search, { tab: 'cycles', detail: id, new: undefined });
 
   const create = (label: string): ReactNode => (
@@ -41,7 +44,8 @@ export function CyclesTab(): ReactNode {
         <>
           <CycleTiles cycle={latest} href={open(latest.id)} />
           <Section title={REVIEWS.cycles.heading} tour="reviews.list">
-            <CyclesTable rows={cycles} today={istToday()} hrefOf={open} />
+            <CyclesTable rows={paged.rows} today={istToday()} hrefOf={open} />
+            {paged.foot}
           </Section>
         </>
       )}

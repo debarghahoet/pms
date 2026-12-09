@@ -58,7 +58,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
       />
       <Kpi label={GOALS.tiles.onTrack} value={summary?.onTrack ?? 0} unit={GOALS.tiles.ofTotal(total)} tone={countTone('on_track', summary?.onTrack)} loading={loading} helper="" {...link(goalsWith('on_track'), GOALS.tiles.showOnTrack)} />
       <Kpi
-                label={GOALS.tiles.atRisk}
+        label={GOALS.tiles.atRisk}
         value={summary?.atRisk ?? 0}
         unit={GOALS.tiles.ofTotal(total)}
         tone={countTone('at_risk', summary?.atRisk)}
@@ -70,12 +70,12 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
         <Kpi label={GOALS.tiles.offTrack} value={offTrack} unit={GOALS.tiles.ofTotal(total)} tone={countTone('off_track', offTrack)} loading={loading} helper="" {...link(goalsWith('off_track'), GOALS.tiles.showOffTrack)} />
       ) : (
         <Kpi
-                    label={GOALS.tiles.waiting}
+          label={GOALS.tiles.waiting}
           value={waiting}
           unit={GOALS.tiles.goalsUnit}
           tone={countTone('waiting', waiting)}
           loading={loading}
-          helper={waiting === null ? GOALS.tiles.waitingFailed : waiting > 0 ? GOALS.tiles.waitingSome : GOALS.tiles.waitingNone}
+          helper={waiting === null ? GOALS.tiles.waitingFailed : ''}
           {...link(goalsHref(search, { view: 'team', status: undefined, objective: undefined, new: undefined, parent: undefined }), GOALS.tiles.reviewThem)}
         />
       )}

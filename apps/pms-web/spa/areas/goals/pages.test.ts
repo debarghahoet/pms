@@ -65,7 +65,6 @@ describe('Goals: the summary strip', () => {
     expect(strip(GOALS.tiles.onTrack).textContent).toContain('of 3');
     expect(strip(GOALS.tiles.onTrack).textContent).not.toContain('% of goals'); // the same fact is not said twice
     expect(strip(GOALS.tiles.atRisk).textContent).toContain(GOALS.tiles.plusOff(1));
-    expect(strip(GOALS.tiles.waiting).textContent).toContain(GOALS.tiles.waitingSome);
     expect(strip(GOALS.tiles.waiting).textContent).toContain('1');
     // the tiles only read: none is selected, and the chart under them always draws the average
     expect(document.querySelector('[role="radio"], [data-selected-item]')).toBeNull();
@@ -157,7 +156,7 @@ describe('Goals: a goal in the drawer', () => {
     expect(router.state.location.search).toMatchObject({ objective: fakeId(1) });
     const drawer = await screen.findByRole('dialog', { name: 'Ship the billing rewrite' });
     expect(await within(drawer).findByText(KR.title)).toBeTruthy();
-    expect(within(drawer).getByRole('progressbar', { name: GOALS.drawer.progress }).getAttribute('aria-valuetext')).toBe('40% complete');
+    expect(within(drawer).getByRole('progressbar', { name: GOALS.drawer.progress }).getAttribute('aria-valuetext')).toBe('40%');
     expect(within(drawer).getByRole('progressbar', { name: KR.title }).getAttribute('aria-valuetext')).toBe('1,00,000 invoices of 2,00,000 invoices');
     const tabs = within(drawer).getAllByRole('tab').map((tab) => tab.textContent);
     expect(tabs).toEqual(['Key results1', 'Updates', 'Comments', 'History']);

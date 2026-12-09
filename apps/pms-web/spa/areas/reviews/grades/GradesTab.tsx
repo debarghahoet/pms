@@ -5,7 +5,7 @@
 import type { WsGrade } from '@pms/contracts/api';
 import { announce, Button, DataTable, InlineMessage } from '@pms/ui';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
-import { PageError, Section } from '../../../shared/layout.tsx';
+import { PageError } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { writeMessage } from '../../../shared/write.ts';
@@ -109,8 +109,8 @@ export function GradesTab(): ReactNode {
   return (
     <ReviewsFrame tabs={tabs} current="grades" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
-      {/* ADOPT: Card info (the note below is a definition, which the kit's info tooltip holds) */}
-      <Section title={G.heading} note={`${G.note} ${G.best}.`} tour="reviews.list">
+      {/* ADOPT: Card info (the message at the foot is a definition, which the kit's info tooltip will hold) */}
+      <div data-tour="reviews.list">
         <Stack>
           <DataTable<GradeDraft>
             caption={G.caption}
@@ -129,7 +129,7 @@ export function GradesTab(): ReactNode {
           <WriteError message={shown?.count} />
           <WriteError message={writeMessage(save.error)} />
         </Stack>
-      </Section>
+      </div>
       <GradeDrawer
         draft={editing}
         index={editingIndex}

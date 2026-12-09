@@ -96,9 +96,9 @@ export function ReviewsPending(): ReactNode {
     );
   } else if (current === 'grades') {
     body = (
-      <Section title={REVIEWS.grades.heading} note={`${REVIEWS.grades.note} ${REVIEWS.grades.best}.`}>
+      <div>
         <DataTable caption={REVIEWS.grades.caption} density="compact" columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
-      </Section>
+      </div>
     );
   } else {
     body = (

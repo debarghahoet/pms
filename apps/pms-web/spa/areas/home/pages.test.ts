@@ -553,3 +553,37 @@ describe('Home: accessibility', () => {
     expect(worker.requests.some((request) => request.url?.includes('/home/checklist'))).toBe(false);
   });
 });
+
+describe('Home: a lot of data, and none', () => {
+  const LONG = 'A name that runs on and on to the sixty character limit ok';
+  const BIG: WsHome = {
+    ...MANAGER,
+    attention: Array.from({ length: 12 }, (_, n) => ({ kind: 'feedback_to_give' as const, id: fakeId(300 + n), title: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}`, detail: LONG, dueOn: '2026-12-12', count: 1 })),
+    goals: { ...MANAGER.goals, averageProgress: 100, progressChange: 100 },
+    team: {
+      reports: 500,
+      averageProgress: 48,
+      goalsAtRisk: 9_999_999,
+      targetsBehind: 9_999_999,
+      approvalsWaiting: 9_999_999,
+      assessmentsWaiting: 9_999_999,
+      people: Array.from({ length: 4 }, (_, n) => ({ person: { id: fakeId(400 + n), displayName: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}` }, goals: 200, averageProgress: 30, targetsBehind: 9_999_999 })),
+    },
+  };
+
+  it('keeps every row of the list at its height: at most the card holds, the rest behind "View all", long titles whole to a screen reader', async () => {
+    await openHome(signedIn({ capabilities: ['workspace.manager'] }, dashboard(() => BIG)));
+    const attention = section(H.attention.title);
+    expect(within(attention).getAllByRole('listitem').length).toBeLessThanOrEqual(7);
+    expect(within(attention).getByText(H.attention.viewAll(12))).toBeTruthy();
+    expect(within(attention).getAllByRole('link')[0]?.getAttribute('aria-label')).toContain(LONG.slice(0, 55));
+    // the strip keeps its four tiles and the team block its four rows, whatever the numbers
+    expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
+    expect(within(section(H.team.title)).getAllByRole('row').length).toBeLessThanOrEqual(5);
+  });
+
+  it('has the same four tiles when there is nothing at all', async () => {
+    await openHome(signedIn({}, dashboard(() => EMPTY)));
+    expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
+  });
+});

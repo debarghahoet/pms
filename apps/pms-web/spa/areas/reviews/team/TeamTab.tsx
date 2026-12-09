@@ -3,6 +3,7 @@
 import { Button } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
+import { usePaged } from '../../_kit/paging.tsx';
 import { PageEmpty, PageError, Section } from '../../../shared/layout.tsx';
 import { FilterChip } from '../../_kit/FilterChip.tsx';
 import { CycleToolbar } from '../components/CycleToolbar.tsx';
@@ -23,6 +24,7 @@ export function TeamTab(): ReactNode {
   const todo = all.filter((item) => item.canWrite);
   const rows = search.show === 'todo' ? todo : all;
   const next = todo[0];
+  const paged = usePaged(rows, 10, `${cycle?.id ?? ''}|${search.show ?? ''}`, REVIEWS.calibration.table.page);
 
   const action =
     next === undefined ? null : (
@@ -78,7 +80,8 @@ export function TeamTab(): ReactNode {
           />
           <TeamTiles items={all} search={search} />
           <Section title={T.heading} tour="reviews.list">
-            <TeamTable rows={rows} state={cycle.state} today={istToday()} empty={all.length > 0 ? noMatch : nothing(3)} />
+            <TeamTable rows={paged.rows} state={cycle.state} today={istToday()} empty={all.length > 0 ? noMatch : nothing(3)} />
+            {paged.foot}
           </Section>
         </>
       )}

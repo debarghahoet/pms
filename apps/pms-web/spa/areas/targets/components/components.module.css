@@ -57,6 +57,8 @@
     align-items: baseline;
     gap: 0 var(--space-2);
     min-inline-size: 0;
+    overflow: hidden;                                         /* a 7-digit figure on a narrow card fades out at its edge, never into the sparkline */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
   }
 
   .end {
@@ -73,7 +75,7 @@
     line-height: var(--text-xl-lh);
     letter-spacing: var(--text-xl-tracking);
     font-variant-numeric: var(--font-numeric);
-    overflow-wrap: anywhere;
+    white-space: nowrap;                                      /* the unit stays on the number's line */
   }
 
   .of,

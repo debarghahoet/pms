@@ -382,8 +382,6 @@ export const REVIEWS = {
   },
 
   grades: {
-    heading: 'Grade scale',
-    note: 'New cycles copy this scale. Changing it never changes a cycle that has already been made.',
     save: 'Save grade scale',
     saving: 'Saving…',
     saved: 'Grade scale saved',
@@ -408,9 +406,8 @@ export const REVIEWS = {
     added: (place: number) => `Grade ${place} added`,
     fields: { label: 'Name', description: 'What it means', band: 'Performance band', share: 'Expected share (%)' },
     bandHelp: 'Where this grade sits when performance is set against potential.',
-    shareHelp: 'The share of people this grade is expected for. Leave every share empty, or make them add to 100.',
+    shareHelp: 'New cycles copy this scale; a cycle already made keeps its own. A share is the part of the people a grade is expected for: leave every share empty, or make them add to 100.',
     gradeN: (n: number) => `Grade ${n}`,
-    best: 'Best first',
     total: (sum: number) => `Expected shares add up to ${sum}%`,
     totalNone: 'No expected shares set',
     errors: {

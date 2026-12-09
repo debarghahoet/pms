@@ -8,7 +8,7 @@ import { APPROVAL_COLUMNS } from './columns.ts';
 
 export function ApprovalsSkeleton(): ReactNode {
   return (
-    <Section title={GOALS.approvals.title} note={GOALS.approvals.note}>
+    <Section title={GOALS.approvals.title}>
       <DataTable caption={GOALS.tableCaption.approvals} columns={APPROVAL_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
     </Section>
   );

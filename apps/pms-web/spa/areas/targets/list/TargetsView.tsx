@@ -3,6 +3,7 @@
 import type { WsTarget, WsTargetScope } from '@pms/contracts/api';
 import { InlineMessage } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { usePaged } from '../../_kit/paging.tsx';
 import { istToday } from '../../../format.ts';
 import { PageError } from '../../../shared/layout.tsx';
 import { TARGETS } from '../copy.ts';
@@ -56,6 +57,8 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       onClearFilters={actions.clearFilters}
     />
   );
+  // a team's table pages by ten rows, My targets by eight cards: the page never grows with the number of targets
+  const paged = usePaged(items, team ? 10 : 8, `${team}|${scope}|${period}|${search.pace ?? ''}|${search.dept ?? ''}`);
   // the quarter is said once, by the picker in the toolbar; a card says its own period only when it is not that quarter
   return (
     <div className={styles.stack}>
@@ -67,12 +70,13 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       {data.truncated ? <InlineMessage variant="info">{TARGETS.truncated}</InlineMessage> : null}
       <div data-tour="targets.list">
         {team ? (
-          <TeamTable rows={items} search={search} viewOnly={viewOnly} empty={empty} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
+          <TeamTable rows={paged.rows} search={search} viewOnly={viewOnly} empty={empty} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
         ) : items.length === 0 ? (
           empty
         ) : (
-          <TargetCards targets={items} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} isPeriod={(target) => isQuarter(target, period)} />
+          <TargetCards targets={paged.rows} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} isPeriod={(target) => isQuarter(target, period)} />
         )}
+        {paged.foot}
       </div>
     </div>
   );

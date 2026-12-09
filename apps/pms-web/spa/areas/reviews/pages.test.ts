@@ -558,7 +558,7 @@ describe('Grade scale', () => {
 
   it('is not offered to anyone but admins', async () => {
     await openApp('/reviews?tab=grades', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] }))));
-    expect(screen.queryByText(REVIEWS.grades.heading)).toBeNull(); // the URL falls back to my reviews
+    expect(screen.queryByRole('table', { name: REVIEWS.grades.caption })).toBeNull(); // the URL falls back to my reviews
     expect(screen.getByText(REVIEWS.mine.empty.title)).toBeTruthy();
   });
 });
