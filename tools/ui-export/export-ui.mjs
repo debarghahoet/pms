@@ -1,0 +1,498 @@
+// Exports the web app's screens, components and foundations as SVG for Figma, from a running staging-mode app with synthetic data.
+//
+//   PMS_BASE_URL=http://127.0.0.1:8871 PMS_PERSONA_CODE=<access code> npm run export:ui
+//
+// Environment:
+//   PMS_BASE_URL       where the staging app runs (required); local runs only, there is no remote mode
+//   PMS_PERSONA_CODE   the staging persona access code (required); read from the environment, never written anywhere
+//   PMS_CHROME_PATH    a Chromium or headless-shell binary, if Playwright's own is not installed
+//   PMS_OUT            output folder, default ui-screens
+//   PMS_ONLY           only capture screens whose name matches this regular expression (foundations are skipped)
+//
+// One browser, one page at a time. For each screen: viewport 1440 wide, reduced motion, fonts ready, network idle, animations settled;
+// a capture-only stylesheet hides [data-staging-only]; then the page is saved as a PNG and as an SVG (tools/ui-export/serialize.js).
+import { chromium } from 'playwright';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildFoundations } from './foundations.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..', '..');
+const base = (process.env.PMS_BASE_URL ?? '').replace(/\/$/, '');
+const code = process.env.PMS_PERSONA_CODE ?? '';
+if (!base || !code) {
+  console.error('Set PMS_BASE_URL (the local staging app) and PMS_PERSONA_CODE (its persona access code).');
+  process.exit(2);
+}
+const out = resolve(root, process.env.PMS_OUT ?? 'ui-screens');
+const only = process.env.PMS_ONLY ? new RegExp(process.env.PMS_ONLY) : null;
+const serializer = join(here, 'serialize.js');
+const VIEWPORT = { width: 1440, height: 900 };
+const MAX_HEIGHT = 6000;
+const CAPTURE_CSS = '[data-staging-only]{display:none!important}html{scrollbar-width:none!important;scrollbar-gutter:auto!important}::-webkit-scrollbar{display:none!important}*{caret-color:transparent!important}';
+
+const slug = (s) =>
+  String(s)
+    .toLowerCase()
+    .replace(/\d+$/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+const log = (...a) => console.log(...a);
+
+const screensDir = join(out, 'screens');
+const pngDir = join(screensDir, 'png');
+const componentsDir = join(out, 'components');
+const foundationsDir = join(out, 'foundations');
+if (!only) for (const d of [screensDir, componentsDir, foundationsDir]) rmSync(d, { recursive: true, force: true });
+for (const d of [screensDir, pngDir, componentsDir, foundationsDir]) mkdirSync(d, { recursive: true });
+
+const browser = await chromium.launch(process.env.PMS_CHROME_PATH ? { executablePath: process.env.PMS_CHROME_PATH } : {});
+const screens = [];
+const components = new Map();
+const failures = [];
+
+// The API allows 120 requests a minute per person. Stay well under it, so no screen is captured as an error page.
+const BUDGET = 70;
+let stamps = [];
+async function headroom() {
+  for (;;) {
+    const now = Date.now();
+    stamps = stamps.filter((t) => now - t < 60_000);
+    if (stamps.length < BUDGET) return;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
+async function newPage() {
+  stamps = [];
+  const context = await browser.newContext({ viewport: VIEWPORT, reducedMotion: 'reduce', colorScheme: 'light', bypassCSP: true, deviceScaleFactor: 1 });
+  await context.addInitScript({ path: serializer });
+  const page = await context.newPage();
+  page.on('request', (r) => {
+    if (r.url().includes('/api/')) stamps.push(Date.now());
+  });
+  page.setDefaultTimeout(20_000);
+  page.setDefaultNavigationTimeout(60_000); // a busy laptop can answer slowly
+  activePage = page;
+  return { context, page };
+}
+
+/** Fonts ready, network idle, skeletons gone and animations done. */
+async function settle(page) {
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300); // the router keeps the old page up for 300 ms before it shows a skeleton
+  await page.waitForFunction(() => !document.querySelector('[data-component="skeleton"], [aria-busy="true"]'), null, { timeout: 6000 }).catch(() => {});
+  await page.evaluate(async () => {
+    for (let i = 0; i < 30; i++) {
+      const running = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity);
+      if (!running.length) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+}
+const captureCss = (page) =>
+  page.evaluate((css) => {
+    if (document.getElementById('pms-export-capture')) return;
+    const s = document.createElement('style');
+    s.id = 'pms-export-capture';
+    s.textContent = css;
+    document.head.append(s);
+  }, CAPTURE_CSS);
+
+/** The viewport height that shows the whole page: the document's, or a scrolling region's content, whichever is taller. */
+const neededHeight = (page) =>
+  page.evaluate(() => {
+    let need = Math.max(window.innerHeight, document.documentElement.scrollHeight);
+    for (const el of document.querySelectorAll('main, [data-page-outlet], div, section')) {
+      if (el.scrollHeight <= el.clientHeight + 1 || el.clientHeight < 300) continue;
+      const oy = getComputedStyle(el).overflowY;
+      if (oy === 'auto' || oy === 'scroll') need = Math.max(need, window.innerHeight + (el.scrollHeight - el.clientHeight));
+    }
+    return Math.ceil(need);
+  });
+
+async function capture(page, name) {
+  if (only && !only.test(name)) return false;
+  await headroom();
+  await settle(page);
+  if (await page.getByText("We can't reach the PMS right now").count()) throw new Error(`${name} shows the error page (rate limit or a slow server)`);
+  await captureCss(page);
+  for (let i = 0; i < 2; i++) {
+    const h = Math.min(await neededHeight(page), MAX_HEIGHT);
+    const cur = page.viewportSize()?.height ?? VIEWPORT.height;
+    if (h === cur) break;
+    await page.setViewportSize({ width: VIEWPORT.width, height: h });
+    await page.waitForTimeout(250);
+    await settle(page);
+  }
+  await page.mouse.move(0, 0).catch(() => {});
+  const svg = await page.evaluate(
+    (title) => window.pmsUiExport.serialize(document.documentElement, { name: title, bounds: { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight } }),
+    name,
+  );
+  await page.screenshot({ path: join(pngDir, `${name}.png`) });
+  writeFileSync(join(screensDir, `${name}.svg`), svg);
+  screens.push(name);
+  await harvest(page);
+  await page.setViewportSize(VIEWPORT);
+  return true;
+}
+
+/** The first instance of each component and variant on screen, saved alone and cropped to its box. */
+async function harvest(page) {
+  const inventory = await page.evaluate(() => window.pmsUiExport.inventory(document));
+  for (const item of inventory) {
+    const key = item.variant ? `${item.component}-${item.variant}` : item.component;
+    if (components.has(key)) continue;
+    const file = `${slug(item.component)}${item.variant ? `-${slug(item.variant)}` : ''}`;
+    const svg = await page.evaluate(
+      async (index) => {
+        const el = document.querySelectorAll('[data-component]')[index];
+        return el ? window.pmsUiExport.serialize(el) : null;
+      },
+      item.domIndex,
+    );
+    if (!svg) continue;
+    components.set(key, file);
+    writeFileSync(join(componentsDir, `${file}.svg`), svg);
+  }
+}
+
+let activePage = null;
+/** A named part of the run. With PMS_ONLY set, parts whose name (or whose screens' names) do not match are not run; `always` parts, such as sign-in, are. */
+async function step(name, fn, { always = false } = {}) {
+  if (only && !always && !only.test(name) && !only.test(`${name}-`)) return;
+  try {
+    await fn();
+  } catch (e) {
+    failures.push(`${name}: ${String(e.message).split('\n')[0]}`);
+    if (process.env.PMS_DEBUG && activePage) await activePage.screenshot({ path: join(out, `debug-${slug(name)}.png`) }).catch(() => {});
+    log(`  skipped ${name}: ${String(e.message).split('\n')[0]}`);
+  }
+}
+
+const go = async (page, path) => {
+  await headroom();
+  await page.goto(base + path);
+  await settle(page);
+  if (await page.getByText("We can't reach the PMS right now").count()) {
+    await new Promise((r) => setTimeout(r, 20_000)); // rate limited: wait out the window, then once more
+    stamps = [];
+    await page.goto(base + path);
+    await settle(page);
+  }
+};
+
+async function personaLabels() {
+  const res = await fetch(`${base}/auth/personas`);
+  const body = await res.json();
+  return new Map(body.items.map((p) => [p.key, p.label]));
+}
+
+async function signIn(page, label) {
+  await go(page, '/sign-in');
+  await page.locator('[data-component="select"] button').first().click();
+  await page.getByRole('option', { name: label, exact: true }).click();
+  await page.locator('input[name="accessCode"]').fill(code);
+  await page.getByRole('button', { name: 'Sign in as this persona' }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/sign-in'));
+  await settle(page);
+}
+
+const hasDialog = (page) => page.locator('[role="dialog"], [role="alertdialog"]').first().isVisible().catch(() => false);
+async function closeOverlay(page) {
+  for (let i = 0; i < 3 && (await page.locator('[role="dialog"], [role="alertdialog"], [role="menu"], [role="tooltip"]').first().isVisible().catch(() => false)); i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+  }
+}
+
+/** Opens the first link that leads to a drawer, captures it, and closes it. */
+const DRAWER_LINKS = ['person', 'detail', 'objective', 'target', 'request', 'figure', 'dept', 'edit', 'cycle'].map((k) => `main a[href*="${k}="]`).join(', ');
+async function drawerFromFirstLink(page, name) {
+  const link = page.locator(DRAWER_LINKS).first();
+  if (!(await link.count())) return;
+  await link.click({ timeout: 3000 });
+  await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 4000 });
+  await capture(page, name);
+  await closeOverlay(page);
+}
+/** Opens the first "new / add / schedule" action on the page when it opens a dialog or drawer. */
+async function actionDialog(page, name) {
+  const btn = page.locator('main button, main a').filter({ hasText: /^\s*(new|add|schedule|ask|create|invite|give)\b/i }).first();
+  if (!(await btn.count())) return;
+  await btn.click();
+  await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 4000 });
+  await capture(page, name);
+  await closeOverlay(page);
+}
+
+/** A list page: its default view, each tab, then a drawer and an action dialog from the first view. */
+async function areaPass(page, area, path) {
+  await go(page, path);
+  const tabs = await page.locator('main [role="tab"]').allTextContents();
+  const labels = tabs.map((t) => slug(t));
+  const active = await page.locator('main [role="tab"][aria-selected="true"]').first().textContent().catch(() => null);
+  await step(`${area}-${active ? slug(active) : 'default'}`, () => capture(page, `${area}-${active ? slug(active) : 'default'}`));
+  await step(`${area}-drawer`, () => drawerFromFirstLink(page, `${area}-${active ? slug(active) : 'default'}-drawer`));
+  await step(`${area}-new`, () => actionDialog(page, `${area}-new`));
+  for (let i = 0; i < labels.length; i++) {
+    if (area === 'home') break; // the period tabs only re-cut the same page
+    if (labels[i] === slug(active ?? '')) continue;
+    const name = `${area}-${labels[i]}`;
+    await step(name, async () => {
+      await go(page, path);
+      await page.locator('main [role="tab"]').nth(i).click();
+      // the old page stays up until the new one has its data, so wait for the tab to be the selected one
+      await page.waitForFunction((n) => document.querySelectorAll('main [role="tab"]')[n]?.getAttribute('aria-selected') === 'true', i);
+      await page.waitForTimeout(400);
+      await settle(page);
+      await capture(page, name);
+      await step(`${name}-drawer`, () => drawerFromFirstLink(page, `${name}-drawer`));
+    });
+  }
+}
+
+/** The first link on the current page whose address matches, as a path. */
+const firstHref = (page, pattern, nth = 0) =>
+  page.evaluate(
+    ([src, n]) => {
+      const re = new RegExp(src);
+      const hits = [...new Set([...document.querySelectorAll('a[href]')].map((x) => x.getAttribute('href') ?? '').filter((h) => re.test(h)))];
+      return hits[n] ?? null;
+    },
+    [pattern.source, nth],
+  );
+
+async function detailPage(page, from, pattern, name, nth = 0) {
+  await go(page, from);
+  await page.waitForFunction((src) => [...document.querySelectorAll('a[href]')].some((a) => new RegExp(src).test(a.getAttribute('href') ?? '')), pattern.source, { timeout: 10_000 }).catch(() => {});
+  const href = await firstHref(page, pattern, nth);
+  if (!href) throw new Error(`no link matching ${pattern} on ${from}`);
+  await go(page, href);
+  await capture(page, name);
+}
+
+/** Answers the tour's offer with "Not now", if it appears, so it does not sit over the screens that follow. */
+async function dismissOffer(page) {
+  await page.waitForTimeout(1500);
+  if (await hasDialog(page)) await page.getByRole('button', { name: 'Not now' }).click().catch(() => closeOverlay(page));
+  await closeOverlay(page);
+}
+
+/** The tour's offer (a small dialog, shown once after sign-in) and its first step, when the person has not seen it yet. */
+async function tourOverlay(page) {
+  await step('overlay-tour-offer', async () => {
+    await page.waitForTimeout(1500); // the offer opens once the person's preferences are read
+    if (await hasDialog(page)) {
+      await capture(page, 'overlay-tour-offer');
+      await page.getByRole('button', { name: /start the tour/i }).click();
+    } else {
+      // a person who has already answered the offer starts the tour from the sidebar instead
+      await page.locator('[data-tour="shell.tour"]').first().click();
+    }
+    await page.waitForTimeout(600);
+    await capture(page, 'overlay-tour-step');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await closeOverlay(page);
+  });
+}
+
+async function overlays(page) {
+  await go(page, '/home');
+  await step('overlay-tooltip', async () => {
+    const help = page.getByRole('button', { name: 'Help', exact: true }).first();
+    const tip = page.locator('[role="tooltip"]').first();
+    await help.hover();
+    const box = await help.boundingBox();
+    if (box) await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2 + 1);
+    await page.waitForTimeout(1200); // the tooltip's hover delay
+    if (!(await tip.isVisible().catch(() => false))) {
+      await page.keyboard.press('Tab'); // a keyboard focus opens it at once
+      await help.focus();
+    }
+    await tip.waitFor({ state: 'visible', timeout: 4000 });
+    await capture(page, 'overlay-tooltip');
+    await page.mouse.move(0, 0);
+  });
+  await step('overlay-menu-help', async () => {
+    await page.getByRole('button', { name: 'Help', exact: true }).first().click();
+    await page.locator('[role="menu"]').first().waitFor({ state: 'visible' });
+    await capture(page, 'overlay-menu-help');
+    await closeOverlay(page);
+  });
+  await step('overlay-menu-person', async () => {
+    await page.locator('[data-tour="shell.person"]').click();
+    await page.locator('[role="menu"]').first().waitFor({ state: 'visible' });
+    await capture(page, 'overlay-menu-person');
+    await closeOverlay(page);
+  });
+  await step('overlay-select', async () => {
+    await go(page, '/goals');
+    await page.locator('[data-component="select"] button').first().click();
+    await page.locator('[role="listbox"]').first().waitFor({ state: 'visible' });
+    await capture(page, 'overlay-select');
+    await closeOverlay(page);
+  });
+}
+
+// ------------------------------------------------------------------------------------------------------------------ run
+log(`Exporting from ${base} to ${out}`);
+const labels = await personaLabels();
+const need = (key) => labels.get(key) ?? key;
+
+// public pages, with no session
+{
+  const { context, page } = await newPage();
+  for (const [name, path] of [
+    ['sign-in-default', '/sign-in'],
+    ['sign-in-signed-out', '/signed-out'],
+    ['sign-in-session-ended', '/session-ended'],
+    ['sign-in-no-access', '/no-access?reason=no_access'],
+    ['sign-in-failed', '/no-access?reason=failed'],
+  ]) {
+    await step(name, async () => {
+      await go(page, path);
+      await capture(page, name);
+    });
+  }
+  await context.close();
+}
+
+// employee and manager: their homes
+for (const [name, key] of [
+  ['home-employee', 'tech_engineer'],
+  ['home-manager', 'tech_manager'],
+  ['home-leadership', 'leadership_viewer'],
+]) {
+  const { context, page } = await newPage();
+  await step(name, async () => {
+    await signIn(page, need(key));
+    if (name === 'home-employee') await tourOverlay(page);
+    await dismissOffer(page);
+    await go(page, '/home');
+    await capture(page, name);
+  });
+  if (name === 'home-employee') {
+    await step('employee-areas', async () => {
+      await go(page, '/goals');
+      await capture(page, 'goals-employee');
+      await go(page, '/reviews');
+      await capture(page, 'reviews-employee');
+    });
+  }
+  await context.close();
+}
+
+// admin: every area, then the overlays and details
+{
+  const { context, page } = await newPage();
+  await step('admin sign-in', async () => {
+    await signIn(page, need('hr_admin_a'));
+    await dismissOffer(page);
+  }, { always: true });
+  await overlays(page);
+  await step('home-admin', async () => {
+    await go(page, '/home');
+    await capture(page, 'home-admin');
+  });
+  for (const [area, path] of [
+    ['goals', '/goals'],
+    ['targets', '/targets'],
+    ['one-on-ones', '/one-on-ones'],
+    ['feedback', '/feedback'],
+    ['reviews', '/reviews'],
+    ['insights', '/insights'],
+    ['people', '/people'],
+  ]) {
+    await step(area, () => areaPass(page, area, path));
+  }
+  await step('tasks', async () => {
+    await go(page, '/tasks');
+    await capture(page, 'tasks-default');
+  });
+  await step('me', async () => {
+    await go(page, '/me');
+    await capture(page, 'me-default');
+  });
+  await step('feedback-settings', async () => {
+    await go(page, '/feedback/settings');
+    await capture(page, 'feedback-settings');
+  });
+  await step('outcome-not-found', async () => {
+    await go(page, '/no-such-page');
+    await capture(page, 'outcome-not-found');
+  });
+  await step('one-on-ones-meeting', () => detailPage(page, '/one-on-ones', /^\/one-on-ones\/meetings\//, 'one-on-ones-meeting'));
+  await step('feedback-respond', () => detailPage(page, '/feedback?tab=give', /^\/feedback\/respond\//, 'feedback-respond'));
+  await step('feedback-results', async () => {
+    // the results page of a request the person made: its id is in the row's link
+    await go(page, '/feedback?tab=requested');
+    const id = await page.evaluate(() => {
+      const a = document.querySelector('main a[href*="request="]');
+      const m = a && /request=([0-9a-f-]{36})/.exec(a.getAttribute('href') ?? '');
+      return m ? m[1] : null;
+    });
+    if (!id) throw new Error('no request on the Requested tab');
+    await go(page, `/feedback/results/${id}`);
+    await capture(page, 'feedback-results');
+  });
+  await step('reviews-review', () => detailPage(page, '/reviews', /^\/reviews\/[0-9a-f-]{36}$/, 'reviews-review'));
+  await step('people-person', async () => {
+    await go(page, '/people');
+    await page.locator('a[href*="person="]').first().waitFor({ state: 'attached' });
+    const href = await page.evaluate(() => {
+      const a = document.querySelector('a[href*="person="]');
+      const m = a && /person=([0-9a-f-]{36})/.exec(a.getAttribute('href') ?? '');
+      return m ? `/people/${m[1]}` : null;
+    });
+    if (!href) throw new Error('no person link');
+    await go(page, href);
+    await capture(page, 'people-person');
+  });
+  await context.close();
+}
+
+// manager: the manager-only views
+{
+  const { context, page } = await newPage();
+  await step('manager sign-in', async () => {
+    await signIn(page, need('tech_manager'));
+    await dismissOffer(page);
+  }, { always: true });
+  await step('goals-team-manager', async () => {
+    await go(page, '/goals?view=team');
+    await capture(page, 'goals-team-manager');
+  });
+  await step('reviews-team-manager', async () => {
+    await go(page, '/reviews?tab=team');
+    await capture(page, 'reviews-team-manager');
+  });
+  await step('check-in-record', () => detailPage(page, '/home', /^\/check-ins\/[0-9a-f-]{36}$/, 'check-in-record'));
+  await step('check-in-draft', () => detailPage(page, '/tasks', /^\/check-ins\/[0-9a-f-]{36}(\/edit)?$/, 'check-in-draft', 2));
+  await step('check-in-amend', async () => {
+    await go(page, '/home');
+    const href = await firstHref(page, /^\/check-ins\/[0-9a-f-]{36}$/);
+    if (!href) throw new Error('no check-in record');
+    await go(page, `${href}/amend`);
+    await capture(page, 'check-in-amend');
+  });
+  await context.close();
+}
+
+await browser.close();
+
+if (!only) {
+  const sheets = buildFoundations(join(root, 'packages', 'ui', 'src', 'tokens.css'));
+  for (const s of sheets) writeFileSync(join(foundationsDir, `${s.file}.svg`), s.svg);
+  log(`foundations: ${sheets.length} sheets`);
+}
+log(`screens: ${screens.length}, components: ${components.size}`);
+if (failures.length) {
+  log(`\n${failures.length} step(s) skipped:`);
+  for (const f of failures) log(`  ${f}`);
+}
