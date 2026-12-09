@@ -16,7 +16,7 @@
     min-inline-size: calc(var(--space-16) * 2);               /* 128 */
     max-inline-size: calc(var(--space-16) * 3);               /* 192 */
     justify-content: center;
-    grid-template-columns: minmax(0, 1fr);                    /* the button's one cell takes the box, not its words */
+    grid-template-columns: minmax(0, max-content);            /* the button's one cell is as wide as its words, down to the box */
   }
   .trigger > span {
     inline-size: 100%;
@@ -27,6 +27,8 @@
     display: block;
     flex: 1 1 auto;
     min-inline-size: 0;
+    padding-inline-end: var(--space-4);                       /* the fade sits in this room: a name that fits is whole, a longer one fades */
+    margin-inline-end: calc(-1 * var(--space-4));
     overflow: hidden;
     white-space: nowrap;
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);

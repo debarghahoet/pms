@@ -33,7 +33,7 @@ export function ManagerForm({ detail }: { detail: WsReviewDetail }): ReactNode {
           { id: 'comments', label: M.parts.comments, done: values.comments.trim() !== '', fields: [MANAGER_IDS.comments], content: (errorOf: ErrorOf) => <ManagerComments values={values} set={set} error={errorOf(MANAGER_IDS.comments)} /> },
           { id: 'grade', label: M.parts.grade, done: values.grade !== null, fields: [MANAGER_IDS.grade], content: (errorOf: ErrorOf) => <ManagerGrade scale={form.scale} values={values} set={set} error={errorOf(MANAGER_IDS.grade)} /> },
           { id: 'potential', label: M.parts.potential, done: values.potential !== null, fields: [MANAGER_IDS.potential], content: (errorOf: ErrorOf) => <ManagerPotential values={values} set={set} error={errorOf(MANAGER_IDS.potential)} /> },
-          { id: 'promotion', label: M.parts.promotion, done: !values.promote || values.note.trim() !== '', fields: [MANAGER_IDS.note], content: (errorOf: ErrorOf) => <ManagerPromotion values={values} set={set} error={errorOf(MANAGER_IDS.note)} /> },
+          { id: 'promotion', label: M.parts.promotion, done: values.promote && values.note.trim() !== '', fields: [MANAGER_IDS.note], content: (errorOf: ErrorOf) => <ManagerPromotion values={values} set={set} error={errorOf(MANAGER_IDS.note)} /> },
         ]}
         send={async () => {
           try {

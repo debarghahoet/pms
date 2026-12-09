@@ -112,7 +112,7 @@ describe('PeriodPicker', () => {
     const css = await moduleCss(new URL('./PeriodPicker.module.css', import.meta.url));
     expect(declarations(css, '.trigger').join()).toMatch(/min-inline-size:\s*calc\(var\(--space-16\) \* 2\)/);
     expect(declarations(css, '.trigger').join()).toMatch(/max-inline-size:\s*calc\(var\(--space-16\) \* 3\)/);
-    expect(declarations(css, '.trigger').join()).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)/);
+    expect(declarations(css, '.trigger').join()).toMatch(/grid-template-columns:\s*minmax\(0, max-content\)/);
     expect(declarations(css, '.label').join()).toMatch(/overflow:\s*hidden/);
     expect(declarations(css, '.scroll').join()).toMatch(/max-block-size:\s*40svh/);
     // the chosen tick is always drawn and toggled by visibility: choosing moves nothing
