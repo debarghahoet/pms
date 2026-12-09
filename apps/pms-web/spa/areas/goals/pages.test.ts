@@ -91,7 +91,7 @@ describe('Goals: the empty state', () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([], { previous: null })), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     const { router } = await openGoals(worker);
     expect(screen.getByText(GOALS.empty.mine.title('Q4 2026'))).toBeTruthy(); // the kit's empty card: one line
-    expect(screen.getByText(GOALS.tiles.noEarlier)).toBeTruthy();
+    expect(screen.getByText(GOALS.tiles.noGoals)).toBeTruthy();
     expect(document.querySelector('[data-tour="goals.primary"]')).not.toBeNull();
     expect(document.querySelector('[data-tour="goals.list"]')).not.toBeNull();
     const buttons = within(screen.getByRole('main')).getAllByRole('button', { name: GOALS.newGoal });
@@ -99,6 +99,20 @@ describe('Goals: the empty state', () => {
     await act(() => fireEvent.click(buttons[1] as HTMLElement));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ new: 'individual' }));
     expect(await screen.findByRole('dialog', { name: GOALS.form.createTitle })).toBeTruthy();
+  });
+
+  it('shows the figures of no goals as a dash and bare counts: no "0%", no "of 0", no unit and no colour (ui-standards 4)', async () => {
+    await openGoals(signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([], { previous: null })), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) }));
+    const average = screen.getByRole('group', { name: GOALS.tiles.average });
+    expect(average.querySelector('[class*="value"]')?.textContent).toBe(GOALS.tiles.noFigure);
+    expect(average.querySelector('[class*="unit"]')).toBeNull();
+    expect(average.textContent).toContain(GOALS.tiles.noGoals);
+    for (const label of [GOALS.tiles.onTrack, GOALS.tiles.atRisk, GOALS.tiles.offTrack]) expect(screen.getByRole('group', { name: label }).querySelector('[class*="unit"]')).toBeNull();
+    const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')];
+    expect(tiles.some((tile) => (tile as HTMLElement).dataset['tone'] !== undefined)).toBe(false);
+    const text = tiles.map((tile) => tile.textContent ?? '').join(' | ');
+    expect(text).not.toMatch(/(^|\D)0%/);
+    expect(text).not.toMatch(/\bof 0\b/);
   });
 
   it('says who can set company goals, with no button for a person who cannot', async () => {
@@ -320,6 +334,8 @@ describe('Goals: approval from the Team tab', () => {
     await openGoals(worker, '/goals?view=team');
     expect(within(screen.getAllByRole('tablist', { name: GOALS.tabs.label })[0] as HTMLElement).getAllByRole('tab').map((tab) => tab.textContent)).toContain('Team');
     const section = screen.getByRole('region', { name: GOALS.approvals.title });
+    expect(section.getAttribute('data-component')).toBe('card'); // a table with a title is a card, as the goals list's is
+    expect(within(section).getByRole('heading', { level: 2, name: GOALS.approvals.title })).toBeTruthy();
     expect(within(section).getByText('Reduce build time')).toBeTruthy();
     expect(within(section).getByRole('button', { name: GOALS.approvals.returnLabel('Reduce build time') })).toBeTruthy();
     await act(() => fireEvent.click(within(section).getByRole('button', { name: GOALS.approvals.approveLabel('Reduce build time') })));

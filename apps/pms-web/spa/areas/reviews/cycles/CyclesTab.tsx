@@ -1,10 +1,10 @@
 // Cycles (admins): the latest cycle's figures with how far each stage has got, every cycle in a table, the drawer for one
 // cycle (`?detail=`) and the drawer that makes a new one (`?new=1`). The header's one primary action makes a cycle.
-import { Button } from '@pms/ui';
+import { Button, Card } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
 import { usePaged } from '../../_kit/paging.tsx';
-import { PageEmpty, PageError, Section } from '../../../shared/layout.tsx';
+import { PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
@@ -43,10 +43,11 @@ export function CyclesTab(): ReactNode {
       ) : (
         <>
           <CycleTiles cycle={latest} href={open(latest.id)} />
-          <Section title={REVIEWS.cycles.heading} tour="reviews.list">
-            <CyclesTable rows={paged.rows} today={istToday()} hrefOf={open} />
-            {paged.foot}
-          </Section>
+          <div data-tour="reviews.list">
+            <Card as="section" icon="cycle" heading={REVIEWS.cycles.heading} footer={paged.pager}>
+              <CyclesTable rows={paged.rows} today={istToday()} hrefOf={open} />
+            </Card>
+          </div>
         </>
       )}
       {/* one overlay at a time: an address that asks for both opens the new-cycle drawer alone */}

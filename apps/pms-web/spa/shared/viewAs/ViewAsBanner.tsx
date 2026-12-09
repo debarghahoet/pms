@@ -83,7 +83,8 @@ export function viewAsBanner(session: Pick<Session, 'person' | 'viewingAs'>, api
         <Icon name="eye" />
       </span>
       <span className={styles.words}>
-        <span id={VIEW_ONLY_REASON_ID}>{VIEW_AS.banner.viewing(session.person.displayName)}</span> {VIEW_AS.banner.signedInAs(viewing.displayName)}{' '}
+        <span id={VIEW_ONLY_REASON_ID}>{VIEW_AS.banner.viewing(session.person.displayName)}</span>
+        {VIEW_AS.banner.separator}
         <TimeLeft expiresAt={viewing.expiresAt} />
       </span>
     </Banner>

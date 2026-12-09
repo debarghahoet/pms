@@ -12,6 +12,7 @@
     border-radius: var(--radius-full);
     background-color: var(--color-neutral-bg);
     color: var(--color-neutral-text);
+    font-family: var(--text-xs-family);                        /* set, not inherited: inside a button the browser's own face would win */
     font-size: var(--text-xs);
     line-height: var(--text-xs-lh);
     font-weight: var(--font-weight-regular);
@@ -25,6 +26,7 @@
   }
   .root[data-size="lg"] {
     inline-size: var(--space-10);
+    font-family: var(--text-ui-family);
     font-size: var(--text-ui);
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);

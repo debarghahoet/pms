@@ -299,11 +299,33 @@ describe('Home: the empty workspace', () => {
       // the card's own menu aside, its one button is the action
       expect(within(card).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual([action]);
     }
-    // the figures say there is no earlier period, in words
-    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.period.noEarlier.quarter);
+    // an average over nothing is a dash with its reason in words, not a zero (ui-standards 4)
+    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.kpis.noGoals.quarter);
+    expect(screen.getByRole('group', { name: H.kpis.achievement }).textContent).toContain(H.kpis.noTargets.quarter);
 
     await press(H.cycle.empty.action);
     await waitFor(() => expect(router.state.location.pathname).toBe('/reviews'));
+  });
+
+  it('shows a figure over nothing as a dash with no unit, no colour and no "0%" or "of 0", in the figures, the team row and the cycle card', async () => {
+    const quiet: WsHome = {
+      ...EMPTY,
+      isManager: true,
+      team: { reports: 0, averageProgress: null, goalsAtRisk: 0, targetsBehind: 0, approvalsWaiting: 0, assessmentsWaiting: 0, people: [] },
+      cycle: { cycleId: fakeId(30), name: 'Half-year review', scope: 'company', total: 0, selfDone: 0, managerDone: 0, published: 0 },
+    };
+    await openHome(signedIn({}, dashboard(() => quiet)));
+    const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')];
+    for (const label of [H.kpis.progress, H.kpis.achievement]) {
+      const tile = screen.getByRole('group', { name: label });
+      expect(tile.querySelector('[class*="value"]')?.textContent).toBe(H.noFigure);
+      expect(tile.querySelector('[class*="unit"]')).toBeNull();
+      expect(tile.dataset['tone']).toBeUndefined();
+    }
+    const text = [...tiles, document.querySelector('[data-component="summary-row"]'), section(H.cycle.title)].map((node) => node?.textContent ?? '').join(' | ');
+    expect(text).toContain(H.noFigure);
+    expect(text).not.toMatch(/(^|\D)0%/);
+    expect(text).not.toMatch(/\bof 0\b/);
   });
 
   it("offers a person with no goal one primary action, to set the first, and a getting-started list that is all to do", async () => {

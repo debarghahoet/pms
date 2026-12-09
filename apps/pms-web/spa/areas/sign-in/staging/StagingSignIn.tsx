@@ -15,10 +15,19 @@ export function StagingSignIn(): ReactNode {
   const { api } = useRouteContext({ from: rootRouteId });
   const list = useQuery(personaListQuery(api));
   const headingId = useId();
+  const heldId = useId();
+  const held = list.data?.googleSignIn === true ? null : PERSONA_COPY.googleHeld;
+  // The provider's button is the hero's, as in production, so a capture with the staging parts hidden shows the real page;
+  // why it is held on staging, and the persona picker, are staging's own and marked so.
   return (
-    <div className={styles.root} data-staging-only="">
-      <ProviderButton returnTo={returnTo} reason={list.data?.googleSignIn === true ? null : PERSONA_COPY.googleHeld} />
-      <section className={styles.personas} aria-labelledby={headingId}>
+    <div className={styles.root}>
+      <ProviderButton returnTo={returnTo} reason={held} reasonId={heldId} />
+      <section className={styles.personas} aria-labelledby={headingId} data-staging-only="">
+        {held === null ? null : (
+          <p id={heldId} className={styles.intro}>
+            {held}
+          </p>
+        )}
         <h2 id={headingId} className={styles.heading}>
           {PERSONA_COPY.heading}
         </h2>

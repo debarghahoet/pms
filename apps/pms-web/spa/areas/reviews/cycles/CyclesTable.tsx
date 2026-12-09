@@ -34,5 +34,5 @@ export function CyclesTable({ rows, today, hrefOf }: CyclesTableProps): ReactNod
     due: (row) => REVIEWS.cycles.dues(day(row.selfDueOn), day(row.managerDueOn)),
   };
   const columns = CYCLE_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }));
-  return <DataTable caption={REVIEWS.cycles.caption} columns={columns} rows={rows} rowKey={(row) => row.id} rowHref={(row) => hrefOf(row.id)} />;
+  return <DataTable flush caption={REVIEWS.cycles.caption} columns={columns} rows={rows} rowKey={(row) => row.id} rowHref={(row) => hrefOf(row.id)} />;
 }

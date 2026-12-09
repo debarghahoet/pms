@@ -33,8 +33,9 @@ export function ReviewCycleCard({ cycle, isAdmin }: { cycle: WsHome['cycle']; is
           <Gauge
             label={R.gauge}
             value={cycleCompletion(cycle)}
-            caption={R.caption}
-            summary={R.summary(cycle.name, cycleCompletion(cycle), cycle.selfDone, cycle.managerDone, cycle.total)}
+            caption={cycle.total === 0 ? R.nobody : R.caption}
+            {...(cycle.total === 0 ? { valueText: HOME_PAGE.noFigure } : {})}
+            summary={cycle.total === 0 ? R.nobodySummary(cycle.name) : R.summary(cycle.name, cycleCompletion(cycle), cycle.selfDone, cycle.managerDone, cycle.total)}
           />
           <dl className={styles.facts}>
             <div className={styles.fact}>

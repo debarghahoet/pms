@@ -5,7 +5,7 @@ export const ME = {
   title: 'My performance',
   empty: {
     title: 'Your performance is on Home',
-    body: 'Your goals, one-on-ones, feedback and reviews are summarised on Home. Each one links from there.',
+    body: 'Your goals, 1:1s, feedback and reviews are summarised on Home. Each one links from there.',
     action: 'Go to Home',
   },
 } as const;

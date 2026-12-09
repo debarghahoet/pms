@@ -20,12 +20,12 @@ export const GOALS = {
     count: (value: number): string => `${Math.round(value)}`,
   },
   table: {
-    heading: { mine: 'Goals', drafts: 'Waiting to be agreed', team: 'Team goals', department: 'Department goals', company: 'Company goals', alignment: 'Goal tree' } as const,
+    heading: { mine: 'Goals', drafts: 'Drafts', team: 'Team goals', department: 'Department goals', company: 'Company goals', alignment: 'Goal tree' } as const,
     more: 'More for the goals list',
     download: 'Download CSV',
     level: 'Level',
     file: (view: string, period: string): string => `goals-${view}-${period}.csv`,
-    weight: (total: number): string => `Weight of individual goals assigned: ${total} of 100`,
+    weight: (total: number): string => `Weight of your own goals: ${total} of 100`,
   },
   levels: { company: 'Company', department: 'Department', individual: 'Individual' },
   statuses: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },
@@ -71,12 +71,16 @@ export const GOALS = {
     atRisk: 'At risk',
     offTrack: 'Off track',
     waiting: 'Waiting for approval',
-    goalsUnit: 'goals',
+    goalsUnit: (n: number): string => (n === 1 ? 'goal' : 'goals'),
     waitingFailed: "Couldn't be read",
     reviewThem: 'Review them',
     plusOff: (n: number): string => `Plus ${n} off track`,
     weight: 'Weight assigned',
-    ofTotal: (total: number): string => `of ${total}`,
+    /** "of 6" after a count; undefined when the total is 0, because a count out of nothing shows the count alone (ui-standards 4). */
+    ofTotal: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
+    /** The figure of an average over no goals, and the line that says why. */
+    noFigure: '—',
+    noGoals: 'No goals this quarter',
     weightText: (total: number): string => `${total} of 100`,
     share: (n: number, total: number): string => (total === 0 ? 'No goals yet' : `${Math.round((n / total) * 100)}% of goals`),
     showOnTrack: 'Show goals on track',
@@ -119,7 +123,7 @@ export const GOALS = {
   empty: {
     mine: {
       title: (period: string): string => `No goals for ${period} yet`,
-      body: 'Set what you want to achieve this quarter, add key results to measure it, and align it to your department or the company.',
+      body: 'Set what you want to achieve this quarter. Add key results to measure it, and align it to your department or the company.',
     },
     drafts: {
       title: 'No drafts',
@@ -177,7 +181,7 @@ export const GOALS = {
     needNote: 'Write what should change, so the owner knows what to fix.',
     cancel: 'Cancel',
   },
-  viewOnly: 'You are viewing as someone else, so nothing here can be changed.',
+  viewOnly: "You're viewing as someone else. Nothing here can be changed.",
   /** A field over its limit: what was typed stays, and this says how far over it is. */
   tooLong: (limit: number, length: number): string => `Keep this to ${limit.toLocaleString('en-IN')} characters. It is ${(length - limit).toLocaleString('en-IN')} over.`,
   tryAgain: 'Try again',
@@ -220,7 +224,7 @@ export const GOALS = {
     submit: 'Submit for approval',
     submitting: 'Submitting…',
     submitted: 'Submitted for approval',
-    submittedBody: 'It is waiting for approval now. You will see it under My goals once it is approved.',
+    submittedBody: "It's waiting for approval. You'll see it under My goals once it's approved.",
     more: 'More',
     close: 'Close goal',
     reopen: 'Reopen goal',
@@ -275,7 +279,7 @@ export const GOALS = {
     saving: 'Saving…',
     editTitle: 'Edit key result',
     addTitle: 'Add a key result',
-    empty: { title: 'No key results yet', bodyCan: 'A key result is one measurable result that shows the goal is met. Add two or three.', body: 'The owner has not added key results yet.' },
+    empty: { title: 'No key results yet', bodyCan: 'A key result is one measurable result that shows the goal is met. Add two or three.', body: "The owner hasn't added key results yet." },
     menu: 'Actions',
     /** The menu's full name on each key result's row, so the rows' menus are told apart. Begins with `menu`. */
     menuLabel: (title: string): string => `Actions: ${title}`,

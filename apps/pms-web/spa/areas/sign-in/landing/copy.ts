@@ -7,7 +7,7 @@ export const MODULES_SECTION = { title: "What's inside" } as const;
 
 /** One card for each part of the product: a title and one line. */
 export const MODULES: readonly { icon: IconName; title: string; text: string }[] = [
-  { icon: 'goal', title: 'Goals and OKRs', text: 'Goals cascade from the company to each person.' },
+  { icon: 'goal', title: 'Goals and OKRs', text: 'Goals run from the company down to each person.' },
   { icon: 'target', title: 'Targets', text: 'Entries and pace for roles that run on numbers.' },
   { icon: 'calendar', title: '1:1s', text: 'Agendas, notes and action items in one place.' },
   { icon: 'message', title: '360 feedback', text: 'Ask peers and reports how your work lands.' },

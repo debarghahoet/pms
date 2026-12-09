@@ -18,29 +18,32 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
   const { goals, targets, oneOnOnes, feedback, period } = data;
   const vs = H.period.vs[period.key];
   const elapsed = elapsedPercent(period.from, period.to, data.today);
+  // an average over no goals (or targets) is not a zero: a dash, no unit, no colour, and the line says why (ui-standards 4)
+  const noGoals = goals.total === 0 || goals.averageProgress === null;
+  const noTargets = targets.total === 0 || targets.averageAchievement === null;
   return (
     <KpiStrip>
       <Kpi
         label={H.kpis.progress}
-        value={goals.averageProgress}
-        tone={averageTone(goals.averageProgress, elapsed)}
-        unit={H.tiles.percent}
+        value={noGoals ? HOME_PAGE.noFigure : goals.averageProgress}
+        tone={noGoals ? undefined : averageTone(goals.averageProgress, elapsed)}
+        {...(noGoals ? {} : { unit: H.tiles.percent })}
         trend={goals.trend.length >= 2 ? goals.trend : undefined}
         trendLabel={H.tiles.sparkline(H.kpis.progress)}
         href="/goals?view=mine"
         linkText={H.tiles.viewGoals}
-        {...(goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: goals.progressChange, unit: H.period.pts, period: vs } })}
+        {...(noGoals ? { helper: H.kpis.noGoals[period.key] } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: goals.progressChange, unit: H.period.pts, period: vs } })}
       />
       <Kpi
         label={H.kpis.achievement}
-        value={targets.averageAchievement}
-        tone={averageTone(targets.averageAchievement, elapsed)}
-        unit={H.tiles.percent}
+        value={noTargets ? HOME_PAGE.noFigure : targets.averageAchievement}
+        tone={noTargets ? undefined : averageTone(targets.averageAchievement, elapsed)}
+        {...(noTargets ? {} : { unit: H.tiles.percent })}
         trend={targets.trend.length >= 2 ? targets.trend : undefined}
         trendLabel={H.tiles.sparkline(H.kpis.achievement)}
         href="/targets"
         linkText={H.tiles.viewTargets}
-        {...(targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: targets.achievementChange, unit: H.period.pts, period: vs } })}
+        {...(noTargets ? { helper: H.kpis.noTargets[period.key] } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: targets.achievementChange, unit: H.period.pts, period: vs } })}
       />
       <Kpi
         label={H.kpis.held}

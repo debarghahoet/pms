@@ -1,10 +1,10 @@
 // Team reviews: the reviews of the people the person manages, directly or lower down, in one cycle. A manager writes the
 // assessment of each direct report; those above read. The figures lead, each opening the list behind it.
-import { Button } from '@pms/ui';
+import { Button, Card } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
 import { usePaged } from '../../_kit/paging.tsx';
-import { PageEmpty, PageError, Section } from '../../../shared/layout.tsx';
+import { PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { FilterChip } from '../../_kit/FilterChip.tsx';
 import { CycleToolbar } from '../components/CycleToolbar.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
@@ -38,7 +38,7 @@ export function TeamTab(): ReactNode {
       {T.noMatch.body}
     </PageEmpty>
   );
-  /** Nothing to review yet: an h2 under the page's title when it stands alone, an h3 inside the table's section. */
+  /** Nothing to review yet: an h2 under the page's title when it stands alone, an h3 inside the table's card. */
   const nothing = (level: 2 | 3): ReactNode => (
     <PageEmpty
       title={T.empty.title}
@@ -79,10 +79,11 @@ export function TeamTab(): ReactNode {
             }
           />
           <TeamTiles items={all} search={search} />
-          <Section title={T.heading} tour="reviews.list">
-            <TeamTable rows={paged.rows} state={cycle.state} today={istToday()} empty={all.length > 0 ? noMatch : nothing(3)} />
-            {paged.foot}
-          </Section>
+          <div data-tour="reviews.list">
+            <Card as="section" icon="users" heading={T.heading} footer={paged.pager}>
+              <TeamTable rows={paged.rows} state={cycle.state} today={istToday()} empty={all.length > 0 ? noMatch : nothing(3)} />
+            </Card>
+          </div>
         </>
       )}
     </ReviewsFrame>

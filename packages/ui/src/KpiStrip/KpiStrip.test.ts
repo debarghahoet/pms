@@ -292,6 +292,20 @@ describe('KpiStripItem: the change is coloured by meaning, and the label can car
     expect(screen.getByText('No earlier quarter')).toBeTruthy();
   });
 
+  it('never draws "of 0" as a unit: a count out of nothing is the count alone (a safety net; screens leave the unit out)', () => {
+    render(
+      h(KpiStrip, null,
+        h(KpiStripItem, { label: 'Nothing to count', value: '0', unit: 'of 0', helper: 'x' }),
+        h(KpiStripItem, { label: 'Something to count', value: '1', unit: 'of 4', helper: 'x' }),
+      ),
+    );
+    const none = screen.getByRole('group', { name: 'Nothing to count' });
+    expect(none.textContent).toContain('0');
+    expect(none.textContent).not.toContain('of 0');
+    expect(none.querySelector('[class*="unit"]')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Something to count' }).textContent).toContain('of 4');
+  });
+
   it('puts an info icon after the label whose tooltip holds the definition, a button of its own above the tile\'s link', async () => {
     item({ info: 'Goals whose progress is on pace.', href: '/goals' });
     const button = screen.getByRole('button', { name: 'About Figure' });
