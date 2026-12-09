@@ -34,15 +34,18 @@ export function PageHeader({ title, documentTitle, back, status, meta, stamp, ac
     <header className={styles.root} data-component="page-header">
       {back ? <Link variant="back" href={back.href}>{back.label}</Link> : null}
       <div className={styles.titleRow}>
-        <h1 className={styles.title} tabIndex={-1}>{title}</h1>
+        {/* the title and its line are one block, so on a narrow screen the actions wrap under both, never between them */}
+        <div className={styles.heading}>
+          <h1 className={styles.title} tabIndex={-1}>{title}</h1>
+          {status || meta ? (
+            <div className={styles.meta}>
+              {status}
+              {meta ? <span className={styles.metaText}>{meta}</span> : null}
+            </div>
+          ) : null}
+        </div>
         {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>
-      {status || meta ? (
-        <div className={styles.meta}>
-          {status}
-          {meta ? <span className={styles.metaText}>{meta}</span> : null}
-        </div>
-      ) : null}
       {stamp}
     </header>
   );

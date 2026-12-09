@@ -17,7 +17,7 @@ describe('PageHeader (CMP-28)', () => {
     expect(document.title).toBe('Check-in with a report · Tech growth check-ins · February 2027 · PMS');
   });
 
-  it('puts the back link first, then the title row, then status and meta, then the stamp', () => {
+  it('puts the back link first, then the title with its status and meta, then the actions, then the stamp', () => {
     render(h(PageHeader, {
       title: 'Check-in record',
       documentTitle: 'Check-in record, 12 Feb 2027',
@@ -29,7 +29,7 @@ describe('PageHeader (CMP-28)', () => {
     }));
     const header = document.querySelector('header');
     const order = [...(header?.querySelectorAll('a, h1, button, [data-testid="chip"], span, p') ?? [])].map((n) => n.textContent);
-    expect(order).toEqual(['My tasks', 'Check-in record', 'Print', 'Submitted', 'Fri 12 Feb 2027 · by a manager', 'Data as of 10:42 IST']);
+    expect(order).toEqual(['My tasks', 'Check-in record', 'Submitted', 'Fri 12 Feb 2027 · by a manager', 'Print', 'Data as of 10:42 IST']); // on a narrow screen the actions wrap under the title's line, never between
     expect(screen.getByRole('link', { name: 'My tasks' }).getAttribute('href')).toBe('/tasks');
     expect(document.title).toBe('Check-in record, 12 Feb 2027 · PMS');
   });
