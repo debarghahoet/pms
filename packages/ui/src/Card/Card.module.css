@@ -29,6 +29,7 @@
   /* the icon tile, the heading and the actions in one row: the tile and the actions are a control high, the title centred on them */
   .header {
     display: flex;
+    min-block-size: var(--size-control-sm);                   /* one control high whatever is in it, so cards in a row have their headers level */
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
@@ -52,16 +53,31 @@
     gap: var(--space-1);                                      /* the lines of one item: a title and its description */
     min-inline-size: min(100%, 16ch);                         /* the title keeps a readable measure before the actions wrap */
   }
+  /* the title and its info icon on one line: the title gives way (it fades out at its edge), the icon never does */
+  .titleLine {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .slot {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
   .heading {
+    flex: 0 1 auto;
     margin: 0;
     min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;                                      /* one line; a long title fades out at its edge and is whole in the tooltip */
-    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
     font-size: var(--text-card-title);
     line-height: var(--text-card-title-lh);
     font-weight: var(--text-card-title-weight);
     letter-spacing: var(--text-card-title-tracking);
+  }
+  .heading[data-clipped] {
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);   /* only a title that does not fit */
   }
   .description {
     margin: 0;
@@ -83,6 +99,28 @@
     display: grid;
     gap: var(--space-tight);
     min-inline-size: 0;
+  }
+  /* the expanded drawer: the content larger, then its data as a table, 24 apart (the drawer's own gap is 16 inside 24 of padding) */
+  .expanded {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+  .expandedBody {
+    min-inline-size: 0;
+  }
+  .expandedTable {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+  .expandedTitle {
+    margin: 0;
+    color: var(--color-text);
+    font-size: var(--text-card-title);
+    line-height: var(--text-card-title-lh);
+    font-weight: var(--text-card-title-weight);
+    letter-spacing: var(--text-card-title-tracking);
   }
   /* a fixed card fills the row's height; its body scrolls (a thin quiet bar), its header and footer do not */
   .root[data-fixed] {

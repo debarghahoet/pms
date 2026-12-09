@@ -1,0 +1,64 @@
+/* BarList: label, a thin bar and a right-aligned number, a list row (44) high, no rules between rows. The three columns are fixed shares of
+   the row so the bars start and end in the same place in every row: 2 : 3, and the number as wide as the widest. Ladder: row to row 0
+   (the rows are 44 high), label to bar to number 12 (items); "View all" under the list at the card body gap. */
+@layer components {
+  .root {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+  .list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) calc(var(--space-12) + var(--space-6));   /* the number column is 72, whatever the numbers: 7 digits fit, and every bar starts and ends in the same place */
+    align-items: center;
+    column-gap: var(--space-3);
+    min-block-size: var(--size-row-regular);
+    min-inline-size: 0;
+  }
+  .label {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;                                      /* one line; a long label fades out at its edge and is whole in the tooltip and the page's text */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+    color: var(--color-text);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .track {
+    display: block;
+    min-inline-size: 0;
+    min-block-size: var(--space-1-5);
+    border-radius: var(--radius-full);
+    background-color: var(--color-data-track);
+    overflow: hidden;
+  }
+  .fill {
+    display: block;
+    min-block-size: var(--space-1-5);
+    inline-size: calc(var(--share, 0) * 100%);
+    border-radius: var(--radius-full);
+    background-color: var(--color-data-bar);
+  }
+  .value {
+    color: var(--color-text);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+    font-variant-numeric: var(--font-numeric);
+    text-align: end;
+    white-space: nowrap;
+  }
+  .foot {
+    display: flex;
+    justify-content: flex-start;
+  }
+}

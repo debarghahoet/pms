@@ -13,7 +13,7 @@ describe('Icon (CMP-18)', () => {
       'dash', 'cross', 'circle-slash', 'triangle', 'eye', 'chevron', 'info', 'error', 'spinner',
       'home', 'goal', 'target', 'chart', 'calendar', 'message', 'clipboard', 'users', 'insights', 'tasks',
       'building', 'grid', 'cycle', 'settings', 'collapse', 'expand', 'help', 'menu', 'play',
-      'more', 'plus', 'arrow-up-right', 'arrow-down-left', 'download', 'filter', 'line-chart', 'user', 'clock',
+      'more', 'plus', 'arrow-up-right', 'arrow-down-left', 'download', 'filter', 'line-chart', 'user', 'clock', 'maximize',
     ]);
   });
 

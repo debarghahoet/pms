@@ -1,0 +1,64 @@
+/* SummaryRow: up to six label-over-value columns on a card. Ladder: a column's lines 4 (label to value to its bar), column to column 20 (the
+   card gap, so columns sit no closer to each other than to the card's edge). From 1024 px one row; below it three across, and two below 600 px,
+   wrapping. Every line is one line high and fades out at its edge. */
+@layer components {
+  .root {
+    min-inline-size: 0;
+  }
+  .list {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-grid);
+    margin: 0;
+    padding: 0;
+  }
+  @media (width < 1024px) {
+    .list {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (width < 600px) {
+    .list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .column {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .label,
+  .value {
+    margin: 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;                                      /* one line; a long one fades out at its edge */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+  }
+  .label {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
+  }
+  .value {
+    color: var(--color-text);
+    font-size: var(--text-md);
+    line-height: var(--text-md-lh);
+    font-weight: var(--text-md-weight);
+    letter-spacing: var(--text-md-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .visual {
+    display: grid;
+    margin: 0;
+    min-inline-size: 0;
+  }
+  .spark {
+    max-inline-size: calc(var(--space-12) * 2);               /* at most 96 wide; the sparkline keeps its 4:1 box */
+  }
+}

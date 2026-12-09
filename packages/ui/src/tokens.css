@@ -358,6 +358,7 @@
   --layout-row-kpi: 136px;
   --layout-row-chart: 424px;
   --layout-row-panel: 312px;
+  --layout-kpi-min: 280px;
   --layout-measure: 640px;
 
   /* Semantic: breakpoints (for reference and JS; media queries must use the literal values) */

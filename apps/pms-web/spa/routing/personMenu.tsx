@@ -100,7 +100,7 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
           {/* Help: the guided tours this person may take; none while no tour can start (an admin viewing as someone) */}
           {tour.tours.length === 0 ? null : (
             <MenuSection aria-label={SHELL.help}>
-              <Header className={styles.sectionLabel}>{SHELL.help}</Header>
+              <Header className={cx(styles.sectionLabel)}>{SHELL.help}</Header>
               {tour.tours.map((choice) => (
                 <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
                   {choice.label}
@@ -108,7 +108,7 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
               ))}
             </MenuSection>
           )}
-          <Separator className={styles.gap} />
+          <Separator className={cx(styles.gap)} />
           <MenuSection aria-label={PERSON_MENU.signOut}>
             <MenuItem id="sign-out" className={cx(list.item)} onAction={() => void signOut()}>
               {PERSON_MENU.signOut}
