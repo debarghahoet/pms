@@ -65,9 +65,10 @@ describe('stress: DataTable with 500 rows of 60-character cells', () => {
 describe('stress: KpiStrip with seven tiles of seven-digit values', () => {
   it('keeps all seven, scrolling sideways, each value whole and on one line in a tile that does not shrink', async () => {
     render(
-      h(KpiStrip, { 'aria-label': 'Revenue' },
-        ...Array.from({ length: 7 }, (_, i) => h(KpiStripItem, { key: i, label: `A figure with a rather long label, number ${i + 1}`, value: '12,34,567', unit: '%', delta: { value: 1234567.8, unit: 'pts', period: 'vs the same quarter last year' } })),
-      ),
+      h(KpiStrip, {
+        'aria-label': 'Revenue',
+        children: Array.from({ length: 7 }, (_, i) => h(KpiStripItem, { key: i, label: `A figure with a rather long label, number ${i + 1}`, value: '12,34,567', unit: '%', delta: { value: 1234567.8, unit: 'pts', period: 'vs the same quarter last year' } })),
+      }),
     );
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(7);
     expect(screen.getAllByText('12,34,567')).toHaveLength(7);
