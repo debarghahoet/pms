@@ -1,0 +1,17 @@
+# The Pages front (a placeholder address until the company domain is connected).
+# - Pages serves the SPA from dist/spa: static requests are free and never reach a Worker.
+# - /api/*, /auth/* and /healthz reach pms-web through a service binding (functions/), unchanged:
+#   same host, path, headers and body. pms-web has no public address of its own in production.
+# - Production deploys (branch main) bind to pms-web; preview deploys (branch staging) to pms-web-staging.
+# The deploy workflows write wrangler.toml from this file, adding `name` from the PAGES_PROJECT variable,
+# so the project's address stays out of the repository.
+pages_build_output_dir = "../../dist/spa"
+compatibility_date = "2026-11-01"
+
+[[services]]
+binding = "API"
+service = "pms-web"
+
+[[env.preview.services]]
+binding = "API"
+service = "pms-web-staging"

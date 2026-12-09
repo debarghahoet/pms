@@ -12,9 +12,10 @@
 #   the actions and the smoke journey never see it.
 # 06 TM-28 and AZ-114 ask for production in its own Cloudflare account. Today it shares staging's account,
 # with its own Workers, database and secrets, so the token and account id come from the repository.
-# Environment `production`: variables APP_ORIGIN (https://<host>) and APP_HOST (<host>, the custom domain
-# pms-web is served on). Repository variables: ALLOWED_HD and OIDC_CLIENT_ID. The host and the company's
-# domain are only ever in variables, never in the repository.
+# Environment `production`: variables APP_ORIGIN (the Pages front's address, or https://<APP_HOST>),
+# PROD_ORIGIN_SET=yes, and optionally APP_HOST (a custom domain for pms-web, once its DNS is connected).
+# Repository variables: ALLOWED_HD, OIDC_CLIENT_ID and PAGES_PROJECT. The token also needs Cloudflare Pages
+# Edit. Addresses and the company's domain are only ever in variables, never in the repository.
 # Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: deploy-prod
 
@@ -81,13 +82,19 @@ jobs:
         run: echo "WRANGLER_OUTPUT_FILE_PATH=$RUNNER_TEMP/wrangler-output.ndjson" >> "$GITHUB_ENV"
       - name: Production's own address is set (not staging's)
         # A variable missing from the `production` environment falls back to the repository's, which is staging's.
+        # APP_HOST is optional: the custom domain, once its DNS is connected. Until then the app is served by the
+        # Pages front at APP_ORIGIN.
         env:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
           APP_HOST: ${{ vars.APP_HOST }}
+          PROD_ORIGIN_SET: ${{ vars.PROD_ORIGIN_SET }}
         run: |
           set -euo pipefail
-          test -n "$APP_HOST" || { echo "::error::Set the APP_HOST variable in the production environment"; exit 1; }
-          [ "$APP_ORIGIN" = "https://$APP_HOST" ] || { echo "::error::APP_ORIGIN in the production environment must be https://<APP_HOST>"; exit 1; }
+          [ "$PROD_ORIGIN_SET" = yes ] || { echo "::error::Set PROD_ORIGIN_SET=yes in the production environment, beside its own APP_ORIGIN"; exit 1; }
+          case "$APP_ORIGIN" in https://?*) ;; *) echo "::error::APP_ORIGIN must be an https:// origin"; exit 1 ;; esac
+          if [ -n "$APP_HOST" ]; then
+            [ "$APP_ORIGIN" = "https://$APP_HOST" ] || { echo "::error::With APP_HOST set, APP_ORIGIN must be https://<APP_HOST>"; exit 1; }
+          fi
       - name: Build the SPA
         run: npm run build
       - name: The build has no persona picker and no staging banner (08 §A4.1a test 4c)
@@ -156,11 +163,13 @@ jobs:
           APP_HOST: ${{ vars.APP_HOST }}
           ALLOWED_HD: ${{ vars.ALLOWED_HD }}
           OIDC_CLIENT_ID: ${{ vars.OIDC_CLIENT_ID }}
-        run: >-
-          npx wrangler deploy --config apps/pms-web/wrangler.toml
-          --domain "$APP_HOST"
-          --var "APP_ORIGIN:$APP_ORIGIN" --var "ALLOWED_HD:$ALLOWED_HD" --var "OIDC_CLIENT_ID:$OIDC_CLIENT_ID"
-          --outdir "$RUNNER_TEMP/bundle-web" --tag "$GITHUB_REF_NAME" --message "$GITHUB_SHA"
+        run: |
+          set -euo pipefail
+          domain=()
+          if [ -n "$APP_HOST" ]; then domain=(--domain "$APP_HOST"); fi
+          npx wrangler deploy --config apps/pms-web/wrangler.toml "${domain[@]}" \
+            --var "APP_ORIGIN:$APP_ORIGIN" --var "ALLOWED_HD:$ALLOWED_HD" --var "OIDC_CLIENT_ID:$OIDC_CLIENT_ID" \
+            --outdir "$RUNNER_TEMP/bundle-web" --tag "$GITHUB_REF_NAME" --message "$GITHUB_SHA"
       - name: Deploy pms-jobs
         id: jobs
         env:
@@ -169,6 +178,19 @@ jobs:
         run: >-
           npx wrangler deploy --config apps/pms-jobs/wrangler.toml
           --outdir "$RUNNER_TEMP/bundle-jobs" --tag "$GITHUB_REF_NAME" --message "$GITHUB_SHA"
+
+      - name: Deploy the front (Pages, branch main)
+        # The front at the PAGES_PROJECT address: the SPA plus pass-through functions (deploy/pages).
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        working-directory: deploy/pages
+        run: |
+          set -euo pipefail
+          test -n "$PAGES_PROJECT" || { echo "::error::Set the PAGES_PROJECT repository variable"; exit 1; }
+          { printf 'name = "%s"\n' "$PAGES_PROJECT"; cat wrangler.template.toml; } > wrangler.toml
+          npx wrangler pages deploy --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true
 
       - name: Record the versions and bundle hashes (07 §11.5)
         run: |

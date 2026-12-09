@@ -8,8 +8,9 @@
 # - The SPA is built in staging mode, the only build with the persona picker and the staging banner
 #   (08 §A4.1a). A check confirms the build has both.
 # - Then the @smoke journey runs against staging (08 §13.5: "E2E on staging").
-# Environment `staging`: secret CLOUDFLARE_API_TOKEN (staging account: Workers Scripts Edit, D1 Edit);
-# variables CLOUDFLARE_ACCOUNT_ID and APP_ORIGIN. Set-up: docs/runbooks/first-deploy.md.
+# Environment `staging`: secret CLOUDFLARE_API_TOKEN (Workers Scripts Edit, D1 Edit, Cloudflare Pages Edit);
+# variables CLOUDFLARE_ACCOUNT_ID, APP_ORIGIN (the Pages front's staging address) and PAGES_PROJECT.
+# Set-up: docs/runbooks/first-deploy.md.
 # Off until the repository variable STAGING_DEPLOY is `on`. Set it once the token is stored; any other
 # value pauses deploys.
 # Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
@@ -93,6 +94,19 @@ jobs:
         run: >-
           npx wrangler deploy --env staging --config apps/pms-jobs/wrangler.toml
           --outdir "$RUNNER_TEMP/bundle-jobs" --message "$DEPLOY_SHA"
+
+      - name: Deploy the front (Pages, branch staging)
+        # The front at the PAGES_PROJECT address: the SPA plus pass-through functions (deploy/pages).
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        working-directory: deploy/pages
+        run: |
+          set -euo pipefail
+          test -n "$PAGES_PROJECT" || { echo "::error::Set the PAGES_PROJECT repository variable"; exit 1; }
+          { printf 'name = "%s"\n' "$PAGES_PROJECT"; cat wrangler.template.toml; } > wrangler.toml
+          npx wrangler pages deploy --branch staging --commit-hash "$DEPLOY_SHA" --commit-dirty=true
 
       - name: Record the versions and bundle hashes (07 §11.5)
         run: |
