@@ -109,7 +109,7 @@ export const WsHomeGoals = z.strictObject({
   averageProgress: Percent.nullable(),
   /** How many such goals the previous window had, for the change in the count. */
   previousTotal: Count,
-  /** Points moved since the previous window ended, for the goals that existed then; null when none did. */
+  /** This window's mean progress less the previous window's goals' mean progress when it ended; null when either had none. */
   progressChange: z.int().min(-100).max(100).nullable(),
   /** The mean progress at the end of each of the last weeks; empty unless there are at least two. */
   trend: Trend,

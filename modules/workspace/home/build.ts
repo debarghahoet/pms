@@ -247,9 +247,10 @@ export async function buildHome(ctx: WsContext, key: WsHomePeriodKey): Promise<W
   }
   const current = records.filter((g) => g.periodTo >= period.from);
   const previous = records.filter((g) => g.periodTo >= period.previousFrom && g.periodFrom <= period.previousTo);
-  const existedThen = current.filter((g) => g.createdAt <= istEndUtc(period.previousTo as IsoDate));
-  const now = meanProgress(existedThen, updates, null);
-  const then = meanProgress(existedThen, updates, period.previousTo as IsoDate);
+  // "vs last quarter" compares like with like, as the Goals page does: this window's mean progress now against the last
+  // window's goals' mean progress when that window ended (not the same goals' growth since then).
+  const now = meanProgress(current, updates, null);
+  const then = meanProgress(previous, updates, period.previousTo as IsoDate);
   const draftRows = at(AT.drafts);
   const goals: WsHome['goals'] = {
     total: current.length,
@@ -257,7 +258,7 @@ export async function buildHome(ctx: WsContext, key: WsHomePeriodKey): Promise<W
     atRisk: current.filter((g) => !g.closed && g.status === 'at_risk').length,
     offTrack: current.filter((g) => !g.closed && g.status === 'off_track').length,
     closed: current.filter((g) => g.closed).length,
-    averageProgress: meanProgress(current, updates, null),
+    averageProgress: now,
     previousTotal: previous.length,
     progressChange: now === null || then === null ? null : now - then,
     trend: asTrend(trendDates(today).map((d) => meanProgress(current, updates, d === today ? null : d))),

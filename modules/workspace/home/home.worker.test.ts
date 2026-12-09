@@ -185,7 +185,7 @@ describe('the person: what is theirs', () => {
     expect(h.isManager).toBe(false);
     expect(h.isAdmin).toBe(false);
 
-    expect(h.goals).toMatchObject({ total: 2, onTrack: 1, atRisk: 1, offTrack: 0, closed: 0, previousTotal: 1, averageProgress: 35, progressChange: 40 });
+    expect(h.goals).toMatchObject({ total: 2, onTrack: 1, atRisk: 1, offTrack: 0, closed: 0, previousTotal: 1, averageProgress: 35, progressChange: 15 }); // 35 now against last quarter's 20 when it ended
     expect(h.goals.trend.length).toBeGreaterThanOrEqual(2);
     expect(h.goals.trend.at(-1)).toBe(35);
     expect(h.goals.top.map((g) => g.title)).toEqual(['Cut onboarding time', 'Grow renewals']); // at risk first
