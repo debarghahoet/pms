@@ -147,7 +147,8 @@ export const HOME_PAGE = {
     year: 'This year',
     /** After a change: against the window before. */
     vs: { month: 'vs last month', quarter: 'vs last quarter', year: 'vs last year' } as const satisfies Record<WsHomePeriodKey, string>,
-    noEarlier: 'No earlier period',
+    /** Where nothing of the person's was in the window before: a change against it would be against nothing. */
+    noEarlier: { month: 'No earlier month', quarter: 'No earlier quarter', year: 'No earlier year' } as const satisfies Record<WsHomePeriodKey, string>,
     points: 'points',
     /** After a change in a percentage: "+4 pts". */
     pts: 'pts',

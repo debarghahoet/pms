@@ -49,7 +49,7 @@ export function TargetsPage(): ReactNode {
     archive: overlays.openArchive,
     setTarget: overlays.openCreate,
     openTeam: () => go(targetsHref({}, { view: 'team' })),
-    clearFilters: () => go(targetsHref(search, { pace: undefined, target: undefined, do: undefined })),
+    clearFilters: () => go(targetsHref(search, { pace: undefined, period: undefined, target: undefined, do: undefined })),
   };
   const setMode = (mode: TargetsMode | undefined): void => go(targetsHref(search, { do: mode }), true);
 

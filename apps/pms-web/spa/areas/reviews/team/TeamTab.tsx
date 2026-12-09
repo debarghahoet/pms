@@ -4,7 +4,8 @@ import { Button } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
 import { PageEmpty, PageError, Section } from '../../../shared/layout.tsx';
-import { FilterBar } from '../components/fields.tsx';
+import { FilterChip } from '../../_kit/FilterChip.tsx';
+import { CycleToolbar } from '../components/CycleToolbar.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { useGo } from '../components/useGo.ts';
 import { REVIEWS } from '../copy.ts';
@@ -57,25 +58,26 @@ export function TeamTab(): ReactNode {
         nothing(2)
       ) : (
         <>
-          <TeamTiles items={all} search={search} />
-          <Section title={T.heading} tour="reviews.list">
-            <FilterBar
-              label={T.filtersLabel}
-              cycle={
-                cycles.length > 1
-                  ? { label: T.cycle, items: cycles.map((c) => ({ id: c.id, name: c.name })), value: cycle.id, onChange: (id) => go(reviewsHref({ tab: 'team' }, { cycle: id })) }
-                  : undefined
-              }
-              show={{
-                label: T.show,
-                items: [
+          <CycleToolbar
+            label={T.filtersLabel}
+            cycles={cycles}
+            value={cycle.id}
+            onChange={(id) => go(reviewsHref({ tab: 'team' }, { cycle: id }))}
+            start={
+              <FilterChip
+                label={T.show}
+                value={search.show === 'todo' ? T.showTodo : T.showAll}
+                icon="filter"
+                options={[
                   { id: 'all', name: T.showAll },
                   { id: 'todo', name: T.showTodo },
-                ],
-                value: search.show ?? 'all',
-                onChange: (id) => go(reviewsHref({ ...search, tab: 'team' }, { show: id === 'todo' ? 'todo' : undefined })),
-              }}
-            />
+                ]}
+                onChange={(id) => go(reviewsHref({ ...search, tab: 'team' }, { show: id === 'todo' ? 'todo' : undefined }))}
+              />
+            }
+          />
+          <TeamTiles items={all} search={search} />
+          <Section title={T.heading} tour="reviews.list">
             <TeamTable rows={rows} state={cycle.state} today={istToday()} empty={all.length > 0 ? noMatch : nothing(3)} />
           </Section>
         </>

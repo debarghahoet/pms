@@ -23,6 +23,8 @@ export interface ReviewsSearch {
   person?: string | undefined;
   /** A grid cell, `band-potential` (`high-medium`): the people in it open in a drawer on the Calibration tab. */
   cell?: string | undefined;
+  /** A grade's place in the scale (its key, or `new-1` for one not saved yet): its drawer opens on the Grade scale tab. */
+  grade?: string | undefined;
   /** `1` opens the new-cycle drawer. */
   new?: '1' | undefined;
 }
@@ -38,6 +40,7 @@ export function reviewsSearch(search: Record<string, unknown>): ReviewsSearch {
     detail: text(search.detail),
     person: text(search.person),
     cell: /^(high|medium|low)-(high|medium|low)$/.test(text(search.cell) ?? '') ? text(search.cell) : undefined,
+    grade: text(search.grade),
     new: text(search.new) === '1' ? '1' : undefined,
   };
 }

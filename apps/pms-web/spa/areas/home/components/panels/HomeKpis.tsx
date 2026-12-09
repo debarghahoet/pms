@@ -4,7 +4,7 @@
 import type { WsHome } from '@pms/contracts/api';
 import { Delta, KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { averageTone, elapsedPercent } from '../../../../shared/status/kpiTone.ts';
+import { averageTone, countTone, elapsedPercent } from '../../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../../_kit/Kpi.tsx';
 import { HOME_PAGE } from '../../copy.ts';
 
@@ -29,7 +29,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.progress)}
         href="/goals?view=mine"
         linkText={H.tiles.viewGoals}
-        helper={goals.progressChange === null ? H.period.noEarlier : <Delta value={goals.progressChange} unit={H.period.pts} period={vs} />}
+        helper={goals.previousTotal === 0 || goals.progressChange === null ? H.period.noEarlier[period.key] : <Delta value={goals.progressChange} unit={H.period.pts} period={vs} />}
       />
       <Kpi
         label={H.kpis.achievement}
@@ -40,11 +40,12 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.achievement)}
         href="/targets"
         linkText={H.tiles.viewTargets}
-        helper={targets.achievementChange === null ? H.period.noEarlier : <Delta value={targets.achievementChange} unit={H.period.pts} period={vs} />}
+        helper={targets.previousTotal === 0 || targets.achievementChange === null ? H.period.noEarlier[period.key] : <Delta value={targets.achievementChange} unit={H.period.pts} period={vs} />}
       />
       <Kpi
         label={H.kpis.held}
         value={oneOnOnes.held}
+        tone={countTone('neutral', oneOnOnes.held)}
         columns={oneOnOnes.heldByMonth.map((m) => m.count)}
         trendLabel={H.kpis.byMonth(H.kpis.held)}
         href="/one-on-ones"
@@ -54,6 +55,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
       <Kpi
         label={H.kpis.feedback}
         value={feedback.received}
+        tone={countTone('neutral', feedback.received)}
         columns={feedback.receivedByMonth.map((m) => m.count)}
         trendLabel={H.kpis.byMonth(H.kpis.feedback)}
         href="/feedback"

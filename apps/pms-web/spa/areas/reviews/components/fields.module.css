@@ -1,4 +1,4 @@
-/* A drawer section's heading and a toolbar's selects. Tokens only. */
+/* A drawer section's heading. Tokens only. */
 @layer components {
   .heading {
     margin: 0;
@@ -7,10 +7,5 @@
     font-weight: var(--text-card-title-weight);
     line-height: var(--text-card-title-lh);
     letter-spacing: var(--text-card-title-tracking);
-  }
-
-  /* a toolbar's selects share the row, each as wide as its words need */
-  .filter {
-    min-inline-size: calc(var(--space-12) * 3);
   }
 }

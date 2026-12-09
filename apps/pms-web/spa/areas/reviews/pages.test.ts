@@ -95,7 +95,7 @@ describe('My reviews', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/reviews/${fakeId(102)}`));
   });
 
-  it('leads with the stage, what is due, what waits on the person and, for a manager, the assessments left', async () => {
+  it('leads with what is due, what waits on the person and, for a manager, the assessments left, and never says the stage twice', async () => {
     const team: WsReviewTeam = {
       cycles: [brief(2, 'self_review')],
       cycle: brief(2, 'self_review'),
@@ -107,7 +107,7 @@ describe('My reviews', () => {
     const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine()), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team) });
     await openApp('/reviews', worker);
     const group = (name: string) => screen.getByRole('group', { name });
-    expect(group(REVIEWS.mine.tiles.stage).textContent).toContain(REVIEWS.stage.self_review);
+    expect(screen.queryByRole('group', { name: 'Your review stage' })).toBeNull(); // the stage is the chip on the review's card
     expect(group(REVIEWS.mine.tiles.due).textContent).toContain(REVIEWS.mine.tiles.selfDue('Sun 20 Dec'));
     expect(group(REVIEWS.mine.tiles.needsYou).textContent).toContain('of 2');
     expect(group(REVIEWS.mine.tiles.team).textContent).toContain('of 2'); // one of the two assessments is left
@@ -522,19 +522,35 @@ describe('Grade scale', () => {
         return body;
       }),
     });
-    await openApp('/reviews?tab=grades', worker);
-    expect(screen.getAllByLabelText(REVIEWS.grades.fields.label)).toHaveLength(5);
-    const first = screen.getAllByLabelText(REVIEWS.grades.fields.label)[0] as HTMLInputElement;
-    expect(first.value).toBe('Outstanding');
-    await act(() => fireEvent.change(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement, { target: { value: '30' } }));
-    await act(() => fireEvent.blur(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement));
+    const { go } = await openApp('/reviews?tab=grades', worker);
+    // a compact table, best first, each row opening its grade's drawer; the share is the last column
+    const table = screen.getByRole('table', { name: REVIEWS.grades.caption });
+    expect(within(table).getAllByRole('row')).toHaveLength(6);
+    expect(within(table).getAllByRole('columnheader').map((head) => head.textContent).at(-1)).toBe(REVIEWS.grades.columns.share);
+    const edit = async (name: string, change: (drawer: HTMLElement) => void): Promise<void> => {
+      // the row's link is the grade's address
+      const row = screen.getByRole('link', { name: new RegExp(`^${name}`) });
+      expect(row.getAttribute('href')).toContain('tab=grades&grade=');
+      await go(row.getAttribute('href') as string);
+      const drawer = await screen.findByRole('dialog', { name });
+      change(drawer);
+      await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.grades.done })));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    const share = (drawer: HTMLElement, value: string): void => {
+      const field = within(drawer).getByRole('textbox', { name: REVIEWS.grades.fields.share });
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    await edit('Outstanding', (drawer) => share(drawer, '30'));
     await press(REVIEWS.grades.save);
     expect(await screen.findByText(REVIEWS.grades.errors.shares)).toBeTruthy();
     expect(bodies).toHaveLength(0);
 
-    await act(() => fireEvent.change(screen.getAllByLabelText(REVIEWS.grades.fields.label)[0] as HTMLElement, { target: { value: 'Exceptional' } }));
-    await act(() => fireEvent.change(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement, { target: { value: '10' } }));
-    await act(() => fireEvent.blur(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement));
+    await edit('Outstanding', (drawer) => {
+      fireEvent.change(within(drawer).getByLabelText(REVIEWS.grades.fields.label), { target: { value: 'Exceptional' } });
+      share(drawer, '10');
+    });
     await press(REVIEWS.grades.save);
     expect(await screen.findByText(REVIEWS.grades.saved)).toBeTruthy();
     expect((bodies[0] as { gradeScale: { key: string; label: string }[] }).gradeScale[0]).toMatchObject({ key: 'outstanding', label: 'Exceptional', expectedShare: 10 });

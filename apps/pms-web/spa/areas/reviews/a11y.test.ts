@@ -29,7 +29,6 @@ const ADMIN: Partial<Session> = { capabilities: ['workspace.admin'] };
 const MANAGER: Partial<Session> = { capabilities: ['workspace.manager'] };
 const click = (element: HTMLElement) => act(() => fireEvent.click(element));
 const press = (name: string) => click(screen.getByRole('button', { name }));
-const buttons = (name: string | RegExp) => screen.getAllByRole('button', { name });
 
 const SCALE = [
   { key: 'outstanding', label: 'Outstanding', description: 'Well beyond the role.', band: 'high', expectedShare: 10 },
@@ -150,55 +149,61 @@ describe('Reviews: required fields said in words', () => {
   });
 
   it('says Required under the cycle name and the grade name', async () => {
-    await openApp('/reviews?tab=grades', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
-    for (const field of screen.getAllByLabelText(REVIEWS.grades.fields.label)) expect(description(field as HTMLElement)).toContain(REVIEWS.required);
+    await openApp('/reviews?tab=grades&grade=outstanding', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
+    const drawer = await screen.findByRole('dialog', { name: 'Outstanding' });
+    for (const field of within(drawer).getAllByLabelText(REVIEWS.grades.fields.label)) expect(description(field as HTMLElement)).toContain(REVIEWS.required);
   });
 });
 
 describe('Reviews: the grade scale by keyboard and screen reader', () => {
-  const open = () => openApp('/reviews?tab=grades', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
+  const open = async (grade: string) => {
+    await openApp(`/reviews?tab=grades&grade=${grade}`, signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
+    return screen.findByRole('dialog', { name: /./ });
+  };
+  const names = () => within(screen.getByRole('table', { name: REVIEWS.grades.caption })).getAllByRole('row').slice(1).map((row) => (row.textContent ?? '').replace(/^Grade/, ''));
 
-  it("names each card's buttons for its grade, and leaves out a move that goes nowhere", async () => {
-    await open();
-    expect(screen.queryByRole('button', { name: REVIEWS.grades.upFor('Outstanding') })).toBeNull();
-    expect(screen.getByRole('button', { name: REVIEWS.grades.downFor('Outstanding') }).textContent).toBe(REVIEWS.grades.down);
-    expect(screen.queryByRole('button', { name: REVIEWS.grades.downFor('Needs improvement') })).toBeNull();
-    expect(buttons(new RegExp(`^${REVIEWS.grades.removeFor('')}`))).toHaveLength(5);
-    expect(buttons(new RegExp(`^${REVIEWS.grades.up}: `))).toHaveLength(4);
+  it("names the drawer's buttons for its grade, and leaves out a move that goes nowhere", async () => {
+    let drawer = await open('outstanding');
+    expect(within(drawer).queryByRole('button', { name: REVIEWS.grades.upFor('Outstanding') })).toBeNull();
+    expect(within(drawer).getByRole('button', { name: REVIEWS.grades.downFor('Outstanding') }).textContent).toBe(REVIEWS.grades.down);
+    expect(within(drawer).getByRole('button', { name: REVIEWS.grades.removeFor('Outstanding') })).toBeTruthy();
+    cleanup();
+    drawer = await open('needs_improvement');
+    expect(within(drawer).queryByRole('button', { name: REVIEWS.grades.downFor('Needs improvement') })).toBeNull();
+    expect(within(drawer).getByRole('button', { name: REVIEWS.grades.upFor('Needs improvement') })).toBeTruthy();
   });
 
   it('announces a move and keeps focus on the button that moved it', async () => {
-    await open();
+    await open('outstanding');
     await press(REVIEWS.grades.downFor('Outstanding'));
     await waitFor(() => expect(announced()).toContain(REVIEWS.grades.moved('Outstanding', 2, 5)));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: REVIEWS.grades.downFor('Outstanding') }));
-    const names = screen.getAllByLabelText(REVIEWS.grades.fields.label).map((field) => (field as HTMLInputElement).value);
-    expect(names.slice(0, 2)).toEqual(['Exceeds expectations', 'Outstanding']);
+    expect(names().slice(0, 2).map((row) => row.slice(0, 10))).toEqual(['Exceeds ex', 'Outstandin']);
   });
 
   it('puts focus on the opposite move when the pressed one goes because the grade reached an end', async () => {
-    await open();
+    await open('exceeds');
     await press(REVIEWS.grades.upFor('Exceeds expectations'));
     // now first: it has no "Move up", so focus lands on its "Move down"
     expect(document.activeElement).toBe(screen.getByRole('button', { name: REVIEWS.grades.downFor('Exceeds expectations') }));
   });
 
-  it('announces a removal and puts focus on the name of the grade that took its place', async () => {
-    await open();
+  it('announces a removal and closes the drawer on the table, one grade shorter', async () => {
+    await open('meets');
     await press(REVIEWS.grades.removeFor('Meets expectations'));
     await waitFor(() => expect(announced()).toContain(REVIEWS.grades.removed('Meets expectations')));
-    expect(screen.getAllByLabelText(REVIEWS.grades.fields.label)).toHaveLength(4);
-    expect(document.activeElement).toBe(screen.getAllByLabelText(REVIEWS.grades.fields.label)[2]);
-    expect((document.activeElement as HTMLInputElement).value).toBe('Partially meets expectations');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(names()).toHaveLength(4);
+    expect(names().some((row) => row.startsWith('Meets expectations'))).toBe(false);
   });
 
-  it('announces an added grade and puts focus on its name', async () => {
-    await open();
+  it('announces an added grade and opens its drawer with focus on its name', async () => {
+    await openApp('/reviews?tab=grades', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
     await press(REVIEWS.grades.add);
     await waitFor(() => expect(announced()).toContain(REVIEWS.grades.added(6)));
-    const fields = screen.getAllByLabelText(REVIEWS.grades.fields.label);
-    expect(fields).toHaveLength(6);
-    expect(document.activeElement).toBe(fields[5]);
+    const drawer = await screen.findByRole('dialog', { name: REVIEWS.grades.gradeN(6) });
+    expect(names()).toHaveLength(6);
+    await waitFor(() => expect(document.activeElement).toBe(within(drawer).getByLabelText(REVIEWS.grades.fields.label)));
   });
 });
 

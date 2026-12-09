@@ -42,6 +42,21 @@ export const REVIEWS = {
   overdue: (date: string) => `Overdue since ${date}`,
   noDue: 'No due date',
 
+  /** The review cycle picker, on the Team and Calibration screens. */
+  cyclePicker: {
+    label: 'Review cycle',
+    words: {
+      previous: 'Previous cycle',
+      next: 'Next cycle',
+      earliest: 'This is the earliest cycle',
+      latest: 'This is the latest cycle',
+      current: (label: string): string => `Latest (${label})`,
+      search: 'Search cycles',
+      noMatches: 'No matches',
+      none: 'No cycles',
+    },
+  },
+
   mine: {
     heading: 'Your reviews',
     note: 'Each cycle you are part of, newest first.',
@@ -374,6 +389,13 @@ export const REVIEWS = {
     saved: 'Grade scale saved',
     savedNext: 'New cycles use it.',
     add: 'Add a grade',
+    title: 'Grade',
+    done: 'Done',
+    place: (place: number, total: number): string => `Place ${place} of ${total}, best first`,
+    caption: 'Grades, best first',
+    columns: { grade: 'Grade', meaning: 'What it means', band: 'Performance band', share: 'Expected share' },
+    noShare: '–',
+    needsAttention: 'Open this grade to fix it.',
     remove: 'Remove',
     up: 'Move up',
     down: 'Move down',

@@ -1,14 +1,14 @@
 // Calibration (admins): every review of a cycle with its proposed and final grade, the distribution of grades against what
 // the scale expects, the grid of performance against potential, and the drawer (`?person=`) where a final grade and
 // potential are set with a note. The header's one primary action publishes the grades.
-import { Button, Icon, Toolbar, cx } from '@pms/ui';
+import { Button, Icon } from '@pms/ui';
 import { type ReactNode, useId, useState } from 'react';
-import { FilterChip } from '../../_kit/FilterChip.tsx';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { AdvanceDialog } from '../components/AdvanceDialog.tsx';
+import { CycleToolbar } from '../components/CycleToolbar.tsx';
 import { Muted } from '../components/layout.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { useGo } from '../components/useGo.ts';
@@ -22,7 +22,6 @@ import { CalibrationTiles } from './CalibrationTiles.tsx';
 import { DistributionCard } from './DistributionCard.tsx';
 import { CellDrawer } from './CellDrawer.tsx';
 import { PotentialGrid } from './PotentialGrid.tsx';
-import styles from './calibration.module.css';
 
 const C = REVIEWS.calibration;
 
@@ -71,22 +70,12 @@ export function CalibrationTab(): ReactNode {
   ) : null;
 
   const todo = search.show === 'todo';
-  const cycleChip =
-    started.length > 1 ? (
-      <FilterChip
-        label={C.cycle}
-        value={started.find((c) => c.id === cycle.id)?.name ?? cycle.name}
-        icon="calendar"
-        options={started.map((c) => ({ id: c.id, name: `${c.name} (${REVIEWS.stage[c.state]})` }))}
-        onChange={(id) => go(reviewsHref({ tab: 'calibration' }, { cycle: id }))}
-      />
-    ) : null;
   return (
     <ReviewsFrame tabs={tabs} current="calibration" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
       {graded === 0 && canPublish ? <Muted id={reasonId}>{REVIEWS.cycles.advance.nothingToPublish}</Muted> : null}
       <Dash>
-        {cycleChip === null ? null : <Toolbar className={cx(styles.toolbar)} aria-label={C.filtersLabel} end={cycleChip} />}
+        <CycleToolbar label={C.filtersLabel} cycles={started} value={cycle.id} onChange={(id) => go(reviewsHref({ tab: 'calibration' }, { cycle: id }))} />
         <CalibrationTiles calibration={calibration} />
         <DashRow height="chart" columns="1-1">
           <DistributionCard calibration={calibration} picked="cycle" />

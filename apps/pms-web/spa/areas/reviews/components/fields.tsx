@@ -1,7 +1,7 @@
 // What the forms and toolbars of several reviews screens share: a refusal beside a form, the grade and potential choices, a
 // drawer's titled section, and the two selects above a table. Each was written out two or three times before.
 import type { WsGrade, WsReviewPotential } from '@pms/contracts/api';
-import { cx, InlineMessage, Radio, RadioGroup, Select, SelectItem, Toolbar } from '@pms/ui';
+import { InlineMessage, Radio, RadioGroup } from '@pms/ui';
 import { type ReactNode, useId } from 'react';
 import { REVIEWS } from '../copy.ts';
 import styles from './fields.module.css';
@@ -101,36 +101,5 @@ export function DrawerSection({ title, note, children }: DrawerSectionProps): Re
         {children}
       </Stack>
     </section>
-  );
-}
-
-interface FilterChoice<T extends string> {
-  label: string;
-  items: readonly { id: T; name: string }[];
-  value: T;
-  onChange: (id: T) => void;
-}
-
-export interface FilterBarProps {
-  /** Names the toolbar. */
-  label: string;
-  /** The cycle choice, left out when there is only one cycle to show. */
-  cycle?: FilterChoice<string> | undefined;
-  show: FilterChoice<'all' | 'todo'>;
-}
-
-/** The selects above a team or calibration table: which cycle, and everyone or only those with something to do. */
-export function FilterBar({ label, cycle, show }: FilterBarProps): ReactNode {
-  return (
-    <Toolbar aria-label={label}>
-      {cycle === undefined ? null : (
-        <Select<{ id: string; name: string }> className={cx(styles.filter)} label={cycle.label} items={cycle.items} value={cycle.value} onChange={(key) => cycle.onChange(String(key))}>
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-      )}
-      <Select<{ id: 'all' | 'todo'; name: string }> className={cx(styles.filter)} label={show.label} items={show.items} value={show.value} onChange={(key) => show.onChange(key === 'todo' ? 'todo' : 'all')}>
-        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-      </Select>
-    </Toolbar>
   );
 }

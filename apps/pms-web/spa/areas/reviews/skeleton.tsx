@@ -8,9 +8,11 @@ import { Page, Section, SkeletonCards } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
+import { FilterChip } from '../_kit/FilterChip.tsx';
+import { CycleToolbar } from './components/CycleToolbar.tsx';
 import { ChipRow, Note, Stack } from './components/layout.tsx';
 import { ReviewsFrame } from './components/ReviewsFrame.tsx';
-import { CYCLE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
+import { CYCLE_COLUMNS, GRADE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
 import { REVIEWS } from './copy.ts';
 import { MineTiles } from './mine/MineTiles.tsx';
 import { currentTab, tabsFor } from './model.ts';
@@ -50,17 +52,13 @@ export function ReviewsPending(): ReactNode {
   const tabs = tabsFor(session.capabilities);
   const current = currentTab(search, tabs);
   const manager = session.capabilities.includes('workspace.manager') || session.capabilities.includes('workspace.admin');
-  const tiles = (labels: readonly string[]) => (
-    <KpiStrip>
-      {labels.map((label) => (
-        <Kpi key={label} label={label} value={0} helper="" loading />
-      ))}
-    </KpiStrip>
-  );
+  const tiles = (labels: readonly string[]) => <KpiStrip>{labels.map((label) => <Kpi key={label} label={label} value={0} helper="" loading />)}</KpiStrip>;
   let body: ReactNode;
+  const cycleToolbar = (label: string, start?: ReactNode) => <CycleToolbar label={label} cycles={[]} value="" onChange={NO_CELL} {...(start === undefined ? {} : { start })} />;
   if (current === 'team') {
     body = (
       <>
+        {cycleToolbar(REVIEWS.team.filtersLabel, <FilterChip label={REVIEWS.team.show} value={REVIEWS.team.showAll} icon="filter" options={[]} onChange={NO_CELL} />)}
         {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written])}
         <DataTable caption={REVIEWS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
       </>
@@ -79,6 +77,7 @@ export function ReviewsPending(): ReactNode {
   } else if (current === 'calibration') {
     body = (
       <Dash>
+        {cycleToolbar(REVIEWS.calibration.filtersLabel)}
         {tiles([REVIEWS.calibration.tiles.inCycle, REVIEWS.calibration.tiles.graded, REVIEWS.calibration.tiles.proposed, REVIEWS.calibration.tiles.published])}
         <DashRow height="chart" columns="1-1">
           <Card as="section" fixed icon="chart" heading={REVIEWS.calibration.distribution.heading}>
@@ -98,14 +97,14 @@ export function ReviewsPending(): ReactNode {
   } else if (current === 'grades') {
     body = (
       <Section title={REVIEWS.grades.heading} note={`${REVIEWS.grades.note} ${REVIEWS.grades.best}.`}>
-        <SkeletonCards count={4} columns={2} />
+        <DataTable caption={REVIEWS.grades.caption} density="compact" columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
       </Section>
     );
   } else {
     body = (
       <>
         <MineTiles items={null} team={manager ? null : undefined} today="" />
-        <Section title={REVIEWS.mine.heading} note={REVIEWS.mine.note}>
+        <Section title={REVIEWS.mine.heading}>
           <SkeletonCards count={2} columns={2} />
         </Section>
       </>

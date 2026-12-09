@@ -26,6 +26,7 @@ export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }):
   return (
     <Card as="section" fixed className="motion-rise" icon="users" heading={T.title} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>
+        {/* ADOPT: SummaryRow (these label-over-value columns are the pattern; their figures take countTone there) */}
         <ul className={styles.teamFacts} role="list">
           {facts.map((fact) => (
             <li key={fact.term} className={styles.fact}>

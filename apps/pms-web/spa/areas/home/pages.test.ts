@@ -196,6 +196,29 @@ describe('Home: the data', () => {
     expect(hrefOf(H.feedback.viewReceived, feedback)).toBe('/feedback');
   });
 
+  it('says there is no earlier quarter, with no change chip, when nothing of the person was in it, even if the server counted from zero', async () => {
+    const first: WsHome = {
+      ...BUSY,
+      goals: { ...BUSY.goals, previousTotal: 0, progressChange: 57 },
+      targets: { ...BUSY.targets, previousTotal: 0, achievementChange: 14 },
+    };
+    await openHome(signedIn({}, dashboard(() => first)));
+    for (const name of [H.kpis.progress, H.kpis.achievement]) {
+      const tile = screen.getByRole('group', { name });
+      expect(tile.textContent).toContain(H.period.noEarlier.quarter);
+      expect(tile.querySelector('[data-component="delta"]')).toBeNull();
+    }
+    // the counts have an earlier quarter of their own to compare with
+    expect(screen.getByRole('group', { name: H.kpis.held }).querySelector('[data-component="delta"]')).not.toBeNull();
+  });
+
+  it('colours the two averages by the share of the quarter gone and leaves the counts in the neutral ink', async () => {
+    await openHome(signedIn({}, dashboard(() => BUSY)));
+    expect(screen.getByRole('group', { name: H.kpis.progress }).getAttribute('data-tone')).not.toBeNull();
+    expect(screen.getByRole('group', { name: H.kpis.held }).getAttribute('data-tone')).toBeNull();
+    expect(screen.getByRole('group', { name: H.kpis.feedback }).getAttribute('data-tone')).toBeNull();
+  });
+
   it('draws the progress chart, mine against the company, as a line or as columns, named and summarised in words', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
     const card = section(H.progress.title);
@@ -277,7 +300,7 @@ describe('Home: the empty workspace', () => {
       expect(within(card).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual([action]);
     }
     // the figures say there is no earlier period, in words
-    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.period.noEarlier);
+    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.period.noEarlier.quarter);
 
     await press(H.cycle.empty.action);
     await waitFor(() => expect(router.state.location.pathname).toBe('/reviews'));

@@ -9,12 +9,12 @@ import { CardGrid, Page } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { TARGETS } from './copy.ts';
 import { TargetFilters } from './list/Filters.tsx';
-import { PaceBreakdownSkeleton } from './list/PaceBreakdownSkeleton.tsx';
 import styles from './list/list.module.css';
 import { TargetCard } from './list/TargetCard.tsx';
 import { TEAM_COLUMNS } from './list/teamColumns.ts';
 import { Tiles } from './list/Tiles.tsx';
-import { targetsAccess } from './model.ts';
+import { istToday } from '../../format.ts';
+import { quarterOf, targetsAccess } from './model.ts';
 
 const targetsApi = getRouteApi('/signed-in/targets');
 
@@ -24,14 +24,15 @@ export function TargetsPending(): ReactNode {
   const { admin, manager } = targetsAccess(session.capabilities);
   const team = manager && search.view === 'team';
   const current = (search.scope ?? 'current') === 'current';
+  const today = istToday();
+  const quarter = quarterOf(today);
   return (
     <Page title={TARGETS.title} busy>
       <div className={styles.stack}>
         <div data-tour="targets.views">
-          <TargetFilters search={search} manager={manager} view={team ? 'team' : 'mine'} departments={[]} showDepartment={team && admin} />
+          <TargetFilters search={search} manager={manager} view={team ? 'team' : 'mine'} departments={[]} showDepartment={team && admin} period={search.period ?? quarter} currentPeriod={quarter} today={today} />
         </div>
         {current ? <Tiles figures={null} search={search} /> : null}
-        {current ? <PaceBreakdownSkeleton /> : null}
         {team ? (
           <DataTable caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
         ) : (

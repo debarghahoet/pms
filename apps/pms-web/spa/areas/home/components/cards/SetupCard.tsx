@@ -22,6 +22,7 @@ export function SetupCard({ data: setup }: { data: NonNullable<WsHome['setup']> 
   ];
   return (
     <Card as="section" fixed className="motion-rise" icon="settings" heading={S.title} more={{ label: S.more, items: [{ id: 'open', label: S.managePeople, href: '/people?view=admin' }] }}>
+      {/* ADOPT: SummaryRow (these label-over-value columns are the pattern; their figures take countTone there) */}
       <ul className={styles.setupFacts} role="list">
         {facts.map((fact) => (
           <li key={fact.term} className={styles.fact}>
