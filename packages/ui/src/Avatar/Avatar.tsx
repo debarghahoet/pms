@@ -7,6 +7,8 @@ export interface AvatarProps {
   name: string;
   /** sm 24 (rows, chips), md 32 (default), lg 40 (headers). */
   size?: 'sm' | 'md' | 'lg';
+  /** `neutral`: one grey tint for every person, where the colours would only be noise (a stack of avatars). `name` (default): a tint from the name. */
+  tint?: 'name' | 'neutral';
   /**
    * An accessible name. Leave it out when the name is written beside the avatar (the usual case):
    * the avatar is then decorative and hidden from assistive tech.
@@ -35,13 +37,13 @@ export function tintOf(name: string): number {
 }
 
 /** A person's initials in a round, tinted box of a fixed size. No image, so nothing loads late. */
-export function Avatar({ name, size = 'md', label, className }: AvatarProps): ReactElement {
+export function Avatar({ name, size = 'md', tint = 'name', label, className }: AvatarProps): ReactElement {
   return (
     <span
       className={cx(styles.root, className)}
       data-component="avatar"
       data-size={size}
-      data-tint={tintOf(name)}
+      data-tint={tint === 'neutral' ? 0 : tintOf(name)}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     >
       {initialsOf(name)}

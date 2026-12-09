@@ -14,8 +14,6 @@ export const HOME_PAGE = {
     afternoon: (name: string) => `Good afternoon, ${name}.`,
     evening: (name: string) => `Good evening, ${name}.`,
   },
-  /** The line after the greeting, which says what the page is for. */
-  tagline: 'Here is what needs you, and where your work stands.',
   /** A share, whole: "62%". */
   percent: (n: number): string => `${n}%`,
   /** A figure that is a link is named with what it counts, not by the figure alone: "Goals to approve: 2". */
@@ -27,9 +25,14 @@ export const HOME_PAGE = {
   /** Dates and times in the attention list and the cards, around the date text the screens format. */
   when: {
     overdue: (days: number): string => `Overdue by ${plural(days, 'day', 'days')}`,
+    overdueSince: (date: string): string => `Overdue since ${date}`,
     dueToday: 'Due today',
-    /** "Due Fri 11 Dec · in 2 days". */
-    due: (date: string, days: number): string => `Due ${date} · in ${plural(days, 'day', 'days')}`,
+    /** "Due Fri 11 Dec". */
+    due: (date: string): string => `Due ${date}`,
+    /** The row's end: "in 2 days", "today", "3 days late". */
+    inDays: (days: number): string => `in ${plural(days, 'day', 'days')}`,
+    todayShort: 'today',
+    late: (days: number): string => `${plural(days, 'day', 'days')} late`,
     today: 'Today',
     tomorrow: 'Tomorrow',
     /** "Tomorrow at 15:30 IST". */
@@ -43,11 +46,15 @@ export const HOME_PAGE = {
     /** While an admin views as someone: nothing to write, so only a way in. */
     openGoals: 'Open goals',
   },
+  /** The header's secondary action. */
+  secondary: 'Schedule 1:1',
 
   attention: {
     title: 'Needs your attention',
     note: 'Most urgent first.',
-    showAll: (count: number): string => `Show all ${count}`,
+    more: 'More for needs your attention',
+    open: { goals: 'Open goals', reviews: 'Open reviews', oneOnOnes: 'Open 1:1s' },
+    viewAll: (count: number): string => `View all ${count}`,
     showFewer: 'Show fewer',
     empty: {
       title: 'Nothing needs you right now',
@@ -62,58 +69,37 @@ export const HOME_PAGE = {
       assessments_waiting: 'Review',
       key_result_stale: 'Goal',
       target_behind: 'Target',
-      action_items_due: 'Action item',
-      meeting_soon: 'One-on-one',
+      action_items_due: '1:1',
+      meeting_soon: '1:1',
       approvals_waiting: 'Approval',
       goal_returned: 'Goal',
       checkin: 'Check-in',
     } as const satisfies Record<WsHomeAttention['kind'] | 'checkin', string>,
+    /** What to do, said once: the person or the thing is named in the title and not again. */
     heading: (item: WsHomeAttention): string => {
       const group = item.id === null;
+      const about = item.detail ?? '';
       switch (item.kind) {
         case 'feedback_to_give':
-          return group ? `${plural(item.count, 'request is', 'requests are')} waiting for your feedback` : `Give your feedback: ${item.title ?? ''}`;
+          return group ? `${plural(item.count, 'feedback request is', 'feedback requests are')} waiting` : (item.title ?? 'Give feedback');
         case 'self_review':
           return 'Write your self review';
         case 'review_acknowledge':
-          return 'Your review is ready to read';
+          return 'Read and acknowledge your review';
         case 'assessments_waiting':
-          return `${plural(item.count, 'manager review is', 'manager reviews are')} waiting for you`;
+          return `Write ${plural(item.count, 'manager review', 'manager reviews')}`;
         case 'key_result_stale':
-          return group ? `${plural(item.count, 'key result has', 'key results have')} had no update for 14 days` : `Update the key result: ${item.title ?? ''}`;
+          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : `Update ${item.title ?? 'a key result'}`;
         case 'target_behind':
-          return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? ''} is behind pace`;
+          return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? 'A target'} is behind pace`;
         case 'action_items_due':
-          return group
-            ? `${plural(item.count, 'action item is', 'action items are')} due`
-            : `${plural(item.count, 'action item', 'action items')} due from a one-on-one`;
+          return about === '' ? `${plural(item.count, 'action item', 'action items')} due` : `${plural(item.count, 'action item', 'action items')} due with ${about}`;
         case 'meeting_soon':
-          return group ? `${plural(item.count, 'one-on-one', 'one-on-ones')} in the next 7 days` : 'One-on-one coming up';
+          return group ? `${plural(item.count, '1:1', '1:1s')} in the next 7 days` : `1:1 with ${about}`;
         case 'approvals_waiting':
           return `${plural(item.count, 'goal is', 'goals are')} waiting for your approval`;
         case 'goal_returned':
-          return group ? `${plural(item.count, 'goal was', 'goals were')} sent back to you` : `Your goal was sent back: ${item.title ?? ''}`;
-      }
-    },
-    /** The second line: a person, a goal or a cycle, when there is one. */
-    detail: (item: WsHomeAttention): string | null => {
-      if (item.id === null) return null;
-      switch (item.kind) {
-        case 'feedback_to_give':
-          return item.detail === null ? 'About you' : `About ${item.detail}`;
-        case 'self_review':
-        case 'review_acknowledge':
-        case 'assessments_waiting':
-          return item.title;
-        case 'key_result_stale':
-          return item.detail;
-        case 'target_behind':
-          return item.detail;
-        case 'action_items_due':
-        case 'meeting_soon':
-          return item.detail === null ? null : `With ${item.detail}`;
-        default:
-          return null;
+          return group ? `${plural(item.count, 'goal was', 'goals were')} sent back to you` : `Revise ${item.title ?? 'your goal'}`;
       }
     },
   },
@@ -163,6 +149,74 @@ export const HOME_PAGE = {
     vs: { month: 'vs last month', quarter: 'vs last quarter', year: 'vs last year' } as const satisfies Record<WsHomePeriodKey, string>,
     noEarlier: 'No earlier period',
     points: 'points',
+    /** After a change in a percentage: "+4 pts". */
+    pts: 'pts',
+  },
+
+  /** The four figures of Home. */
+  kpis: {
+    progress: 'Goal progress',
+    achievement: 'Target achievement',
+    held: '1:1s held',
+    feedback: 'Feedback received',
+    byMonth: (label: string): string => `${label}, by month`,
+    viewHeld: 'View your 1:1s',
+  },
+
+  /** The progress chart: mine against my team's (or the company's). */
+  progress: {
+    title: 'Goal progress over time',
+    more: 'More for goal progress',
+    open: 'Open goals',
+    chartType: 'Chart type',
+    asLine: 'Line',
+    asColumns: 'Columns',
+    mine: 'Mine',
+    compare: { team: 'My team', company: 'Company' } as const,
+    weekOf: (day: string): string => `Week ending ${day}`,
+    empty: 'No progress recorded yet.',
+  },
+
+  /** The review cycle gauge. */
+  cycle: {
+    title: 'Review cycle',
+    more: 'More for review cycle',
+    open: 'Open reviews',
+    gauge: 'Review cycle completion',
+    caption: 'of steps done',
+    self: 'Self reviews',
+    manager: 'Manager reviews',
+    of: (done: number, total: number): string => `${done} of ${total}`,
+    summary: (name: string, percent: number, self: number, manager: number, total: number): string =>
+      `${name}: ${percent}% of steps done. ${self} of ${total} self reviews and ${manager} of ${total} manager reviews are in.`,
+    empty: {
+      title: 'No review cycle yet',
+      body: 'When a review cycle starts, its progress shows here.',
+      adminBody: 'Start a cycle to open self reviews and manager reviews.',
+      action: 'Open reviews',
+      adminAction: 'Start a cycle',
+    },
+  },
+
+  /** The target achievement columns. */
+  byMonth: {
+    title: 'Achievement by month',
+    more: 'More for target achievement',
+    open: 'Open targets',
+    reference: 'Target 100%',
+    summary: (months: readonly { month: string; achievement: number | null }[]): string =>
+      `${months.map((m) => `${m.month}: ${m.achievement === null ? 'no data' : `${m.achievement}%`}`).join('; ')}. The target is 100%.`,
+    empty: { title: 'No targets yet', body: 'When a manager sets a target for you, its monthly achievement shows here.', action: 'Open targets' },
+  },
+
+  /** The next one-on-ones. */
+  upNext: {
+    title: 'Up next',
+    more: 'More for up next',
+    open: 'Open 1:1s',
+    actions: (n: number): string => plural(n, 'action item', 'action items'),
+    overdue: (n: number): string => `${n} overdue`,
+    empty: { title: 'No 1:1s booked', body: 'Book one with your manager or a report.', action: 'Schedule a 1:1' },
   },
 
   tiles: {
@@ -278,6 +332,7 @@ export const HOME_PAGE = {
 
   team: {
     title: 'Your team',
+    more: 'More for your team',
     note: 'The people who report to you, at any level.',
     insights: 'Open Insights',
     reports: 'People',
@@ -298,6 +353,7 @@ export const HOME_PAGE = {
 
   setup: {
     title: 'Workspace set-up',
+    more: 'More for workspace set-up',
     note: 'How far the workspace is set up.',
     people: 'People',
     departments: 'Departments',

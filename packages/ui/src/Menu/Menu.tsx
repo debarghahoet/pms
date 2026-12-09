@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Menu as AriaMenu, MenuItem, MenuTrigger, Text } from 'react-aria-components';
 import { Button, type ButtonProps } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
-import { Icon } from '../Icon/Icon.tsx';
+import { Icon, type IconName } from '../Icon/Icon.tsx';
 import { Popover } from '../Popover/Popover.tsx';
 import styles from './Menu.module.css';
 
@@ -42,6 +42,13 @@ export interface MenuProps {
   size?: Extract<ButtonProps['size'], 'sm' | 'md'>;
   /** Which edge of the trigger the list lines up with: start by default, end for a trigger at a row's end. */
   align?: 'start' | 'end';
+  /** A drawing before the words (a filter chip: its kind of filter). */
+  leadingIcon?: IconName;
+  /**
+   * `more`: the trigger is a round button holding three dots, named by `label` ("More for this card"), for a card's header.
+   * `button`: words and a caret (default).
+   */
+  kind?: 'button' | 'more';
   /** The trigger button's class. */
   className?: string;
 }
@@ -52,7 +59,8 @@ export interface MenuProps {
  * The trigger keeps its box whether the list is open or not, and the list is an overlay.
  */
 export function Menu(props: MenuProps): ReactElement {
-  const { label, accessibleName, items, onAction, variant = 'secondary', size = 'md', align = 'start', className } = props;
+  const { label, accessibleName, items, onAction, variant = 'secondary', size = 'md', align = 'start', leadingIcon, kind = 'button', className } = props;
+  const more = kind === 'more';
   const act = (id: string): void => {
     const item = items.find((candidate) => candidate.id === id);
     if (!item || item.disabledReason !== undefined) return;
@@ -62,15 +70,20 @@ export function Menu(props: MenuProps): ReactElement {
   return (
     <MenuTrigger>
       <Button
-        variant={variant}
-        size={size}
-        {...(accessibleName !== undefined ? { 'aria-label': accessibleName } : {})}
+        variant={more ? 'quiet' : variant}
+        size={more ? 'sm' : size}
+        {...(more ? { shape: 'icon' as const, 'aria-label': accessibleName ?? label } : accessibleName !== undefined ? { 'aria-label': accessibleName } : {})}
         {...(className !== undefined ? { className } : {})}
       >
-        <span className={styles.trigger}>
-          {label}
-          <Icon name="chevron" direction="down" />
-        </span>
+        {more ? (
+          <Icon name="more" />
+        ) : (
+          <span className={styles.trigger}>
+            {leadingIcon ? <Icon name={leadingIcon} /> : null}
+            {label}
+            <Icon name="chevron" direction="down" />
+          </span>
+        )}
       </Button>
       <Popover placement={align === 'end' ? 'bottom end' : 'bottom start'} className={cx(styles.popover)}>
         <AriaMenu className={cx(styles.menu)} data-component="menu" onAction={(key) => act(String(key))}>

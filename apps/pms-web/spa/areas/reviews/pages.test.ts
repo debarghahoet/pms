@@ -170,7 +170,8 @@ describe('My reviews', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(REVIEWS.title);
-    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(5); // three figures and two review cards
+    expect(region?.querySelectorAll('[data-component="kpi-strip"]')).toHaveLength(1); // the three figures are one strip
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2); // and two review cards
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
@@ -195,7 +196,7 @@ describe('Team reviews', () => {
     const { router } = await openApp('/reviews?tab=team', worker);
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([REVIEWS.tabs.mine, REVIEWS.tabs.team]);
     expect(screen.getByRole('tab', { selected: true }).textContent).toBe(REVIEWS.tabs.team);
-    const tiles = [...document.querySelectorAll('[data-component="stat-tile"]')].map((tile) => tile.textContent);
+    const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.textContent);
     expect(tiles).toHaveLength(3);
     expect(tiles[1]).toContain(REVIEWS.team.tiles.toWrite);
     const table = screen.getByRole('table', { name: REVIEWS.team.caption });
@@ -241,7 +242,7 @@ describe('Cycles', () => {
     const table = screen.getByRole('table', { name: REVIEWS.cycles.caption });
     expect(within(table).getAllByRole('row')).toHaveLength(3);
     expect(within(table).getByText('5 of 8')).toBeTruthy();
-    expect([...document.querySelectorAll('[data-component="stat-tile"]')]).toHaveLength(4);
+    expect([...document.querySelectorAll('[data-component="kpi-strip-item"]')]).toHaveLength(4);
     // each row, and each figure, is a real link to the cycle's drawer at its own address
     expect(within(table).getByRole('link', { name: 'Half year 2' }).getAttribute('href')).toBe(`/reviews?tab=cycles&detail=${fakeId(2)}`);
     expect(screen.getAllByRole('link', { name: new RegExp(REVIEWS.cycles.tiles.open) })[0]?.getAttribute('href')).toBe(`/reviews?tab=cycles&detail=${fakeId(2)}`);
@@ -433,29 +434,31 @@ describe('Calibration', () => {
     ...on(WS_REVIEWS_ENDPOINTS['API-290'], () => table()),
   });
 
-  it('shows the grades against what the scale expects, the grid with who is in each cell, and every review', async () => {
+  it('shows the grade distribution, the nine cells of the grid with how many are in each, and every review', async () => {
     const worker = signedIn(ADMIN, answers(() => calibration()));
     await openApp('/reviews?tab=calibration', worker);
     expect(screen.getByRole('button', { name: REVIEWS.calibration.publish }).getAttribute('data-tour')).toBe('reviews.primary');
-    const grades = screen.getByRole('table', { name: REVIEWS.calibration.distribution.caption });
-    const exceeds = within(grades).getAllByRole('row').find((row) => row.textContent?.includes('Exceeds expectations')) as HTMLElement;
-    expect(exceeds.textContent).toContain('4 (20%)'.replace('4', '0')); // two rated people: 20% of 2 rounds to 0
-    // the grid is a real table: a row header for each performance band, a column header for each potential, and each person a link in their cell
-    const grid = screen.getByRole('table', { name: REVIEWS.calibration.grid.caption });
-    expect(within(grid).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([REVIEWS.calibration.grid.performance, ...(['low', 'medium', 'high'] as const).map((p) => REVIEWS.potential[p])]);
-    expect(within(grid).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([REVIEWS.band.high, REVIEWS.band.medium, REVIEWS.band.low].map((band) => `${REVIEWS.calibration.grid.performance}${band}`));
-    const highRow = within(grid).getAllByRole('row')[1] as HTMLElement;
-    const cells = within(highRow).getAllByRole('cell');
-    expect(cells).toHaveLength(3);
-    expect(within(cells[2] as HTMLElement).getByRole('link', { name: 'Report A1' }).getAttribute('href')).toContain(`person=${fakeId(201)}`);
-    expect(within(cells[2] as HTMLElement).getByText(REVIEWS.calibration.grid.people(1))).toBeTruthy();
-    expect(within(cells[0] as HTMLElement).getByText(REVIEWS.calibration.grid.emptyCell)).toBeTruthy();
-    expect(screen.getByText(REVIEWS.calibration.grid.unplaced(1))).toBeTruthy();
+    // the figures only read: one group of tiles, none of them a choice
+    expect(screen.getByRole('group', { name: REVIEWS.calibration.tiles.label })).toBeTruthy();
+    expect(screen.getByRole('region', { name: REVIEWS.calibration.distribution.heading })).toBeTruthy();
+    // the grid: nine cells, each a button named for its cell, how many are in it and their share; no avatars and no names in the cells
+    const grid = screen.getByRole('group', { name: REVIEWS.calibration.grid.caption });
+    expect(within(grid).getAllByRole('button')).toHaveLength(9);
+    const top = within(grid).getByRole('button', { name: REVIEWS.calibration.grid.cellLabel(REVIEWS.calibration.grid.names.high.high, 1, 50) });
+    expect(within(grid).getByRole('button', { name: REVIEWS.calibration.grid.cellLabel(REVIEWS.calibration.grid.names.high.low, 0, 0) })).toBeTruthy();
+    expect(grid.textContent).not.toContain('Report A1');
+    // the legend says what the colours mean, in words
+    for (const zone of Object.values(REVIEWS.calibration.grid.zones)) expect(screen.getByText(zone)).toBeTruthy();
+    // a cell opens its people in a side panel with an address, and each person's calibration is one link away
+    await act(() => fireEvent.click(top));
+    const panel = await screen.findByRole('dialog', { name: REVIEWS.calibration.grid.panelTitle(REVIEWS.calibration.grid.names.high.high, 1) });
+    expect(within(panel).getByRole('link', { name: REVIEWS.calibration.grid.calibrate('Report A1') }).getAttribute('href')).toContain(`person=${fakeId(201)}`);
+    await act(() => fireEvent.click(within(panel).getAllByRole('button', { name: REVIEWS.calibration.grid.close })[0] as HTMLElement));
     const table = screen.getByRole('table', { name: REVIEWS.calibration.caption });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(3);
-    expect(within(rows[2] as HTMLElement).getByText(REVIEWS.calibration.table.held)).toBeTruthy(); // the admin's own review is held back
-    expect(within(rows[0] as HTMLElement).getByText(REVIEWS.calibration.table.recommended)).toBeTruthy();
+    expect(within(table).getByText(REVIEWS.calibration.table.held)).toBeTruthy(); // the admin's own review is held back
+    expect(screen.getByText(REVIEWS.calibration.table.page.range(1, 3, 3))).toBeTruthy();
   });
 
   it('opens a person in a drawer at an address, and saves a final grade with a note', async () => {

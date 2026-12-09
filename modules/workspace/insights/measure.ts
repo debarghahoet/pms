@@ -3,11 +3,11 @@
 // pace within 10 points of the share of the period gone, a level held to 100 from the first day), written here again
 // because a module reads the tables and never another module's code. Pure functions, over integers in thousandths and
 // business dates.
-import { WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
+import { WS_PACE_MARGIN, WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
 import { daysBetween, type IsoDate } from '@pms/platform/time';
 
 /** How far, in percentage points, progress may be from the share of the period gone and still be on pace. */
-export const PACE_MARGIN = 10;
+export const PACE_MARGIN = WS_PACE_MARGIN;
 
 export interface TargetFacts {
   readonly direction: 'higher' | 'lower';

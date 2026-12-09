@@ -19,14 +19,17 @@
     }
   }
 
-  /* the people to choose from: a bordered box that scrolls inside itself, so the form never grows with the list */
+  /* the people to choose from: a bordered box whose list scrolls inside it (the kit's ScrollArea), so the form never grows with the list */
   .people {
-    display: grid;
-    gap: var(--space-2);
+    display: flex;
+    flex-direction: column;
     max-block-size: 40svh;
-    overflow-y: auto;
     padding: var(--space-3);
     border: var(--size-border) solid var(--color-border);
     border-radius: var(--radius-card);
+  }
+  .list {
+    display: grid;
+    gap: var(--space-2);
   }
 }

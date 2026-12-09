@@ -1,20 +1,17 @@
 // Goals while its read loads: the route's `pendingComponent`, which the router shows once the load has taken 300 ms. The
-// page's own header, tabs, filters, figures and list, with bars where the data's words will be, in the same boxes. It is
-// imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Button, DataTable, Tabs } from '@pms/ui';
+// page's own header, tabs, toolbar, figures and cards at the dashboard's row heights, with bars where the data's words will be,
+// in the same boxes. It is imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
+import { Button, Card, SkeletonBar, Tabs } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { PAGE_STATES } from '../../shared/copy.ts';
-import { Page, SkeletonRows } from '../../shared/layout.tsx';
+import { Page } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
+import { Dash, DashRow } from '../_kit/dash.tsx';
 import { GOALS } from './copy.ts';
 import { ApprovalsSkeleton } from './list/ApprovalsSkeleton.tsx';
-import { columnsFor } from './list/columns.ts';
 import { Filters } from './list/Filters.tsx';
-import { StatusBreakdown } from './list/StatusBreakdown.tsx';
-import { Tiles } from './list/Tiles.tsx';
-import { ViewStack } from './list/ViewStack.tsx';
-import { WeightLine } from './list/WeightLine.tsx';
+import { Overview } from './list/Overview.tsx';
 import { canApprove } from './model.ts';
 import { tabsFor } from './tabs.ts';
 
@@ -26,18 +23,23 @@ export function GoalsPending(): ReactNode {
   const manager = canApprove(session.capabilities);
   const view = search.view ?? 'mine';
   const body = (
-    <ViewStack>
-      {view === 'drafts' ? null : <Tiles summary={null} previous={undefined} search={search} waiting={manager ? null : undefined} />}
-      {view === 'drafts' ? null : <StatusBreakdown summary={null} />}
-      {view === 'mine' ? <WeightLine total={null} search={search} /> : null}
+    <Dash>
       <Filters search={search} period={search.period ?? ''} periods={[]} />
-      {view === 'team' ? <ApprovalsSkeleton /> : null}
-      {view === 'alignment' ? (
-        <SkeletonRows />
-      ) : (
-        <DataTable caption={GOALS.tableCaption[view]} columns={columnsFor(view).map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
+      {view === 'drafts' ? null : <Overview summary={null} previous={undefined} weekly={null} search={search} waiting={manager ? null : undefined} chart={false} elapsed={null} />}
+      {view === 'drafts' || view === 'alignment' ? null : (
+        <DashRow height="panel" columns="1">
+          <Card as="section" fixed icon="line-chart" heading={GOALS.chart.title(GOALS.tiles.average)}>
+            <SkeletonBar width="100%" />
+          </Card>
+        </DashRow>
       )}
-    </ViewStack>
+      {view === 'team' ? <ApprovalsSkeleton /> : null}
+      <DashRow height="panel" columns="1">
+        <Card as="section" fixed icon="goal" heading={GOALS.table.heading[view]}>
+          <SkeletonBar width="100%" />
+        </Card>
+      </DashRow>
+    </Dash>
   );
   // the header keeps its primary action's box (a pending button is its loaded size), so the title row never moves
   return (

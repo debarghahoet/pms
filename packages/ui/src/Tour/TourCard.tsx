@@ -1,6 +1,7 @@
 import type { ReactElement, Ref } from 'react';
 import { Button } from '../Button/Button.tsx';
 import '../motion.css';
+import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import type { TourPlacement } from './geometry.ts';
 import styles from './Tour.module.css';
 import type { TourLabels } from './tourTypes.ts';
@@ -33,9 +34,16 @@ export function TourCard({ ref, labels, index, total, title, body, placement, on
       data-motion="rise"
       data-placement={placement}
     >
-      <p className={styles.progress}>{labels.step(index + 1, total)}</p>
-      <h2 className={styles.title}>{title}</h2>
-      <p className={styles.body}>{body}</p>
+      {/* a long step scrolls here, in the kit's ScrollArea, with Skip, Back and Next kept in view */}
+      <div className={styles.words}>
+        <ScrollArea aria-label={title}>
+          <div className={styles.text}>
+            <p className={styles.progress}>{labels.step(index + 1, total)}</p>
+            <h2 className={styles.title}>{title}</h2>
+            <p className={styles.body}>{body}</p>
+          </div>
+        </ScrollArea>
+      </div>
       <div className={styles.footer}>
         <Button variant="quiet" onPress={onSkip}>
           {labels.skip}

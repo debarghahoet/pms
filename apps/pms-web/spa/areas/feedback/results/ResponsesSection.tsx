@@ -1,6 +1,6 @@
 // Every reviewer by name, for those who may read every response: who answered, who declined and why, and each answer.
 import type { WsFeedbackResults } from '@pms/contracts/api';
-import { Card, cx, StatusChip } from '@pms/ui';
+import { Card, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDateTime } from '../../../format.ts';
 import { CardGrid, PageEmpty, Section } from '../../../shared/layout.tsx';
@@ -8,6 +8,7 @@ import { AnswerList } from '../common/AnswerList.tsx';
 import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
 import styles from './results.module.css';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 type Response = WsFeedbackResults['responses'][number];
 
@@ -40,9 +41,9 @@ export function ResponsesSection({ data }: { data: WsFeedbackResults }): ReactNo
                 headingLevel={3}
                 description={FEEDBACK.relationship[response.relationship]}
                 actions={
-                  <StatusChip tone={response.state === 'submitted' ? 'positive' : 'neutral'} icon={response.state === 'submitted' ? 'check' : 'dash'}>
+                  <StateChip kind="feedbackReviewer" state={response.state}>
                     {FEEDBACK.status.reviewer[response.state]}
-                  </StatusChip>
+                  </StateChip>
                 }
               >
                 <ResponseBody response={response} questions={data.questions} />

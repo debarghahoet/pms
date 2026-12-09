@@ -4,7 +4,9 @@
     --nest-r: var(--radius-popover);                          /* 10 (local) */
     --nest-inset: var(--space-1);                             /* 4, from the outer edge (local) */
     box-sizing: border-box;
-    overflow: auto;                                           /* React Aria caps the height to the viewport */
+    display: flex;                                            /* React Aria caps the height to the viewport: the ScrollArea inside shrinks to it */
+    flex-direction: column;
+    overflow: hidden;
     border: var(--size-border) solid var(--color-border);
     border-radius: var(--nest-r);
     corner-shape: var(--corner-shape);
@@ -16,6 +18,10 @@
     transition-property: opacity, transform;
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease);
+  }
+  .scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
   }
   .root[data-entering] {
     opacity: 0;

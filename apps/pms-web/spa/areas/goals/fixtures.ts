@@ -71,6 +71,14 @@ export const listOf = (items: WsOkrObjectiveSummary[], more: Partial<WsOkrList> 
     weightTotal: 50,
   },
   previous: { total: 2, averageProgress: 30 },
+  weekly: {
+    weeks: ['2026-11-18', '2026-11-25', '2026-12-02', '2026-12-09'],
+    all: [20, 30, 38, 45],
+    onTrack: [30, 40, 50, 60],
+    atRisk: [10, 15, 20, 25],
+    offTrack: [null, 5, 8, 10],
+    waiting: [0, 1, 1, 0],
+  },
   ...more,
 });
 

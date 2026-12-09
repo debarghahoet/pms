@@ -1,8 +1,15 @@
-/* The attention list: its card's rows. Each row is one link over the whole row; the loading row has the same boxes.
-   Tokens only. */
+/* The attention list: its card's rows, each one link over the whole row. A row is 56 high (--size-row-list), set by the list's grid, so a
+   long title never changes it: a bare 16 glyph, two lines that do not wrap (14 over 13, 20 line each), how soon, a chevron. A line that
+   is too long fades out at its edge. No lines between rows; the loading row has the same boxes. Tokens only. */
 @layer components {
+  .list {
+    min-inline-size: 0;
+    min-block-size: 100%;
+  }
+
   .rows {
     display: grid;
+    grid-auto-rows: var(--size-row-list);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -11,13 +18,7 @@
   .row {
     position: relative;
     display: grid;
-    min-block-size: calc(var(--size-row-control) + var(--space-3));
-    padding-block: var(--space-2);
-    border-block-start: var(--size-border) solid var(--color-border);
-  }
-
-  .row:first-child {
-    border-block-start: 0;
+    align-items: center;
   }
 
   /* each row enters 20 ms after the one before it (the kit's `--index`), the sixth and later together */
@@ -43,8 +44,8 @@
 
   .row .rowLink[data-variant="standalone"] {
     display: grid;
-    grid-template-columns: calc(var(--space-16) * 1.75) minmax(0, 1fr) auto var(--size-icon-md);
-    grid-template-areas: "kind words due go";
+    grid-template-columns: var(--size-icon-sm) minmax(0, 1fr) auto var(--size-icon-md);
+    align-content: center;
     align-items: center;
     gap: var(--space-3);
     min-inline-size: 0;
@@ -59,52 +60,75 @@
     inset: 0;
   }
 
-  .row:has(.rowLink[data-hovered]) {
-    background-color: var(--color-bg-subtle);
-  }
-
   .row:has(.rowLink[data-focus-visible]) {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: calc(var(--size-focus-ring) * -1);
   }
 
-  .kind {
-    grid-area: kind;
-    display: flex;
+  /* the kind as a bare 16 glyph in muted ink, level with the first line; amber when it is due soon, red when late */
+  .glyph {
+    display: grid;
+    align-self: start;
+    margin-block-start: var(--space-0-5);                     /* a 16 glyph centred on the 20 line */
+    min-inline-size: var(--size-icon-sm);
+    min-block-size: var(--size-icon-sm);
+    color: var(--color-text-muted);
+  }
+
+  .glyph[data-urgency="soon"] {
+    color: var(--color-warning-text);
+  }
+
+  .glyph[data-urgency="overdue"] {
+    color: var(--color-danger-text);
   }
 
   .words {
-    grid-area: words;
     display: grid;
-    gap: var(--space-1);
     min-inline-size: 0;
   }
 
-  .due {
-    grid-area: due;
+  .title,
+  .meta {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    /* a line that is too long fades out at its end; the link's name carries the whole text */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+  }
+
+  .title {
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+
+  .meta {
     color: var(--color-text-muted);
     font-size: var(--text-help);
     line-height: var(--text-help-lh);
     font-variant-numeric: var(--font-numeric);
-    text-align: end;
   }
 
-  .due[data-overdue="true"] {
+  /* how soon: small and muted, amber within two days, red when late */
+  .relative {
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+  }
+
+  .relative[data-urgency="soon"] {
+    color: var(--color-warning-text);
+  }
+
+  .relative[data-urgency="overdue"] {
     color: var(--color-danger-text);
   }
 
   .go {
-    grid-area: go;
     color: var(--color-text-muted);
-  }
-
-  @media (width < 600px) {
-    .row .rowLink[data-variant="standalone"] {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        "kind due"
-        "words go";
-      gap: var(--space-2) var(--space-3);
-    }
   }
 }

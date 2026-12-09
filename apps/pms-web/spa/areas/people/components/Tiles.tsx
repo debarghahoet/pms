@@ -1,6 +1,6 @@
+import { KpiStrip } from '@pms/ui';
 import type { WsPeopleDepartment, WsPeopleRoster, WsPeopleState } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
-import { CardGrid } from '../../../shared/layout.tsx';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { PEOPLE } from '../copy.ts';
 import { hrefWith, type PeopleSearch } from '../model.ts';
@@ -26,7 +26,7 @@ export function Tiles({ roster, departments, search }: TilesProps): ReactNode {
   const largest = [...(departments ?? [])].sort((a, b) => b.peopleCount - a.peopleCount)[0];
   const unit = loading ? '' : words.of(all);
   return (
-    <CardGrid columns={4} dense>
+    <KpiStrip>
       <Kpi
         label={words.active.label}
         value={counts?.active ?? 0}
@@ -65,6 +65,6 @@ export function Tiles({ roster, departments, search }: TilesProps): ReactNode {
         href={link('deactivated')}
         linkText={words.deactivated.see}
       />
-    </CardGrid>
+    </KpiStrip>
   );
 }

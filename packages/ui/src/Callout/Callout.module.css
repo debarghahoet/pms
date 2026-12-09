@@ -1,0 +1,28 @@
+/* Callout: the near-black pill (radius 8, 12 inline padding, 4 block) with a pointer 8 wide under it, centred. */
+@layer components {
+  .root {
+    position: relative;
+    display: inline-block;
+    box-sizing: border-box;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-8);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-callout-bg);
+    color: var(--color-callout-text);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--font-weight-regular);
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .pointer {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-start: 100%;
+    inline-size: var(--space-2);
+    aspect-ratio: 2 / 1;
+    background-color: var(--color-callout-bg);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+}

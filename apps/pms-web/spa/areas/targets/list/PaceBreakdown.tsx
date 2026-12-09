@@ -12,7 +12,7 @@ import { TARGETS } from '../copy.ts';
 export function PaceBreakdown({ targets }: { targets: readonly WsTarget[] }): ReactNode {
   const count = (pace: WsTarget['pace']): number => targets.filter((target) => target.pace === pace).length;
   return (
-    <MoreOptions label={TARGETS.breakdown.show}>
+    <MoreOptions label={TARGETS.breakdown.title}>
       <BarChart
         label={TARGETS.breakdown.title}
         variant="stacked"

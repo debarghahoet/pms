@@ -1,14 +1,13 @@
-// A target as a card (My targets). With `target={null}` the card is its own skeleton: the same boxes, with bars where the
-// words will be (docs/dev/workspace-ui.md, "Loading and empty states"), so ./skeleton.tsx imports it.
+// A target as a card (My targets): its name and ONE status chip, the figure with its achievement, one bar with the pace tick,
+// and a footer with the last entry and a quiet button to add one. With `target={null}` the card is its own skeleton: the same
+// boxes, with bars where the words will be (docs/dev/workspace-ui.md, "Loading and empty states"), so ./skeleton.tsx imports it.
 import type { WsTarget } from '@pms/contracts/api';
-import { Button, Card, SkeletonBar, Sparkline } from '@pms/ui';
+import { Button, Card, Icon, SkeletonBar, Sparkline } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate, istToday } from '../../../format.ts';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
-import { StatusChips } from '../components/StatusChips.tsx';
-import { StatusRow } from '../components/StatusRow.tsx';
+import { PaceChip } from '../components/StatusChips.tsx';
 import { Standing, StandingSkeleton } from '../components/Standing.tsx';
-import { Muted } from '../components/text.tsx';
 import { TARGETS } from '../copy.ts';
 import { periodWords, takesEntries } from '../model.ts';
 import styles from './list.module.css';
@@ -20,49 +19,47 @@ export interface TargetCardProps {
   href?: string;
   /** Adds an entry to this target: a dialog opened by the page. Absent while loading. */
   onAddEntry?: () => void;
+  /** The card's period differs from the one the toolbar states, so the card says its own. */
+  showPeriod?: boolean;
   viewOnly?: boolean;
 }
 
-/** One of my targets: its period, what has been achieved against the target, two bars (achievement, time gone) and its status. */
-export function TargetCard({ target, href, onAddEntry, viewOnly = false }: TargetCardProps): ReactNode {
+export function TargetCard({ target, href, onAddEntry, showPeriod = false, viewOnly = false }: TargetCardProps): ReactNode {
   if (target === null) {
     return (
-      <Card heading={<SkeletonBar width="55%" />} description={<SkeletonBar width="75%" />} footer={<span className={styles.footer}><SkeletonBar width="30%" /></span>}>
-        <div className={styles.body}>
-          <StandingSkeleton />
-          <StatusRow>
-            <SkeletonBar width="30%" />
-            <Sparkline values={[]} label={TARGETS.card.noEntries} />
-          </StatusRow>
-        </div>
+      <Card heading={<SkeletonBar width="55%" />} actions={<span className={styles.chipBar}><SkeletonBar width="100%" /></span>} {...(showPeriod ? { description: <SkeletonBar width="60%" /> } : {})} footer={<span className={styles.footer}><SkeletonBar width="30%" /></span>}>
+        <StandingSkeleton trend={<Sparkline values={[]} label={TARGETS.card.noEntries} />} />
       </Card>
     );
   }
+  const text = target.lastEntryOn === null ? TARGETS.card.noEntries : TARGETS.card.lastEntry(formatDate(target.lastEntryOn, { dense: true }));
   return (
     <Card
       variant="interactive"
       heading={target.metricName}
       href={href ?? '/targets'}
-      description={periodWords(target)}
+      actions={<PaceChip target={target} />}
+      {...(showPeriod ? { description: periodWords(target) } : {})}
       footer={
         <div className={styles.footer}>
-          <Muted>{target.lastEntryOn === null ? TARGETS.card.noEntries : TARGETS.card.lastEntry(formatDate(target.lastEntryOn, { dense: true }))}</Muted>
+          <span className={styles.last} {...(target.entryDue ? { 'data-due': '' } : {})}>
+            {target.entryDue ? (
+              <span role="img" aria-label={TARGETS.entryDue} className={styles.dueMark}>
+                <Icon name="clock" size="sm" />
+              </span>
+            ) : null}
+            {text}
+          </span>
           {onAddEntry && takesEntries(target, istToday()) ? (
-            // every card has one: the name says which target it adds to, and starts with the words on the button
-            <Button size="sm" aria-label={TARGETS.card.addEntryFor(target.metricName)} onPress={onAddEntry} {...viewOnlyProps(viewOnly)}>
-              {TARGETS.addEntry}
+            // every card has one: the name says which target it adds to, and starts with the words of the header's button
+            <Button variant="quiet" shape="icon" size="sm" aria-label={TARGETS.card.addEntryFor(target.metricName)} onPress={onAddEntry} {...viewOnlyProps(viewOnly)}>
+              <Icon name="plus" size="sm" />
             </Button>
           ) : null}
         </div>
       }
     >
-      <div className={styles.body}>
-        <Standing target={target} />
-        <StatusRow>
-          <StatusChips target={target} />
-          <Sparkline values={target.trend.map((value) => value / 1000)} label={TARGETS.card.trend(target.metricName)} tone={target.pace === 'behind' ? 'warning' : 'accent'} />
-        </StatusRow>
-      </div>
+      <Standing target={target} trend={<Sparkline values={target.trend.map((value) => value / 1000)} label={TARGETS.card.trend(target.metricName)} tone={target.pace === 'behind' ? 'warning' : 'accent'} />} />
     </Card>
   );
 }

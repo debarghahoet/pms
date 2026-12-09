@@ -48,7 +48,7 @@ describe('Home: its own chunk', () => {
     const eager = [...seen].map(rel).sort();
     // the lazy page is imported with `import()`, which the walk does not follow: nothing else may pull it in
     expect(eager.filter((file) => /^(model\.ts|components\/(cards|checklist)\/)/.test(file))).toEqual([]);
-    expect(eager).toEqual(['components/attention/AttentionItem.tsx', 'components/period/PeriodTabs.tsx', 'copy.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
+    expect(eager).toEqual(['components/attention/AttentionItem.tsx', 'components/period/PeriodControl.tsx', 'copy.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
   });
 });
 

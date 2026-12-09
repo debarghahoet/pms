@@ -1,7 +1,7 @@
 // The form in a cycle's drawer that gives chosen people more time for one stage. The new date must be later than the
 // cycle's and than each chosen person's own, as the server checks; nothing is sent when it is not.
 import { WS_REVIEW_LIMITS, type WsReviewCycleDetail } from '@pms/contracts/api';
-import { Button, Checkbox, CheckboxGroup, DateInput, Radio, RadioGroup } from '@pms/ui';
+import { Button, Checkbox, CheckboxGroup, DateInput, Radio, RadioGroup, ScrollArea } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { formatDate } from '../../../format.ts';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
@@ -68,10 +68,14 @@ export function ExtendForm({ detail, today, viewOnly }: ExtendFormProps): ReactN
       ) : null}
       <CheckboxGroup label={X.people} description={requiredHelp()} value={chosen} onChange={setChosen} isRequired {...fieldError(shown.people)}>
         <div className={styles.checks}>
-          {people.map((person) => {
-            const due = dueOf(person);
-            return <Checkbox key={person.id} value={person.id} label={X.person(person.subject.displayName, due === null ? REVIEWS.noDue : formatDate(due, { today }), kind === 'self' ? person.selfExtended : person.managerExtended)} />;
-          })}
+          <ScrollArea aria-label={X.people}>
+            <div className={styles.checkList}>
+              {people.map((person) => {
+                const due = dueOf(person);
+                return <Checkbox key={person.id} value={person.id} label={X.person(person.subject.displayName, due === null ? REVIEWS.noDue : formatDate(due, { today }), kind === 'self' ? person.selfExtended : person.managerExtended)} />;
+              })}
+            </div>
+          </ScrollArea>
         </div>
       </CheckboxGroup>
       <DateInput label={X.date} description={requiredHelp()} value={dueOn} onChange={setDueOn} isRequired {...fieldError(shown.date)} />

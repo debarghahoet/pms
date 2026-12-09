@@ -1,7 +1,6 @@
 // What the reviews screens work out from the API's answers: the page's query string, which tabs a person has, the dates a
 // new cycle starts from, and small helpers for grades and due dates. Pure, so it is tested alone.
 import type { WsGrade, WsReviewBand, WsReviewCycleBrief, WsReviewMineItem, WsReviewState } from '@pms/contracts/api';
-import type { StatusTone } from '@pms/ui';
 import { daysBetween } from '../../format.ts';
 import { REVIEWS } from './copy.ts';
 
@@ -22,6 +21,8 @@ export interface ReviewsSearch {
   detail?: string | undefined;
   /** A review's id: its calibration opens in a drawer on the Calibration tab. */
   person?: string | undefined;
+  /** A grid cell, `band-potential` (`high-medium`): the people in it open in a drawer on the Calibration tab. */
+  cell?: string | undefined;
   /** `1` opens the new-cycle drawer. */
   new?: '1' | undefined;
 }
@@ -36,6 +37,7 @@ export function reviewsSearch(search: Record<string, unknown>): ReviewsSearch {
     show: search.show === 'todo' ? 'todo' : undefined,
     detail: text(search.detail),
     person: text(search.person),
+    cell: /^(high|medium|low)-(high|medium|low)$/.test(text(search.cell) ?? '') ? text(search.cell) : undefined,
     new: text(search.new) === '1' ? '1' : undefined,
   };
 }
@@ -120,9 +122,6 @@ export const isOverdue = (due: string | null, today: string): boolean => due !==
 export const daysLeft = (due: string, today: string): number => daysBetween(today, due);
 
 // --- grades ----------------------------------------------------------------------------------------------------------------
-
-/** A band's tone: the high band reads as good news, the low band as a warning; words always come with it. */
-export const BAND_TONE: Readonly<Record<WsReviewBand, StatusTone>> = { high: 'positive', medium: 'info', low: 'warning' };
 
 export const bandOf = (scale: readonly WsGrade[], key: string | null): WsReviewBand | null => scale.find((grade) => grade.key === key)?.band ?? null;
 export const labelOf = (scale: readonly WsGrade[], key: string | null): string | null => scale.find((grade) => grade.key === key)?.label ?? key;

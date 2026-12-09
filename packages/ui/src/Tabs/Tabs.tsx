@@ -1,6 +1,9 @@
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Tabs as AriaTabs, Tab, TabList, TabPanel } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { Icon } from '../Icon/Icon.tsx';
+import { Menu } from '../Menu/Menu.tsx';
+import { useElementWidth } from '../useElementWidth.ts';
 import styles from './Tabs.module.css';
 
 /** One tab: its key, its words, and optionally a count and a link. */
@@ -34,60 +37,123 @@ export interface TabsProps {
   className?: string;
   /** A guided tour's landmark on the tab list itself (`goals.views`), so a tour points at the tabs and not at the page under them. */
   tour?: string;
+  /** The name of the menu that takes the tabs that don't fit. English by default. */
+  moreLabel?: string;
 }
 
 const COUNT = new Intl.NumberFormat('en-IN');
 
+/** The tabs that stay in the bar: all of them when they fit; otherwise as many as fit beside the "More" button, the selected one always among them. */
+export function fitTabs(sizes: readonly number[], room: number, more: number, selected: number): boolean[] {
+  const n = sizes.length;
+  const total = sizes.reduce((a, b) => a + b, 0);
+  if (room <= 0 || n === 0 || total <= room) return sizes.map(() => true);
+  const keep = sizes.map(() => false);
+  let used = more;
+  if (selected >= 0) {
+    keep[selected] = true;
+    used += sizes[selected] ?? 0;
+  }
+  for (let i = 0; i < n; i += 1) {
+    if (keep[i]) continue;
+    if (used + (sizes[i] ?? 0) > room) break;
+    keep[i] = true;
+    used += sizes[i] ?? 0;
+  }
+  return keep;
+}
+
+function TabLabel({ tab }: { tab: TabItem }): ReactElement {
+  return (
+    <>
+      <span className={styles.label}>{tab.label}</span>
+      {tab.count !== undefined ? (
+        <span className={styles.count} data-pending={tab.count === null || undefined}>
+          {tab.count === null ? null : COUNT.format(tab.count)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /**
- * A tab list and the selected tab's panel. Arrow keys move between tabs, and Tab goes on into the
- * panel. Plain tabs select as focus moves; link tabs select on Enter or Space, so the arrows don't
- * load a page each. The list scrolls sideways inside its own box when the tabs don't fit, and the
- * selected tab is brought into view by scrolling that box only, never the page.
+ * The page's sections as text tabs in a top bar (the page variant: a quiet row of words, the selected one in full ink with a bar
+ * under it), and the selected tab's panel. A fixed set chosen at build time, at most 7. Tabs that don't fit the width go into a
+ * "More" menu at the end of the bar, so the bar never scrolls and the page's width never changes; the selected tab always stays
+ * in the bar. Arrow keys move between tabs, and Tab goes on into the menu and the panel. Plain tabs select as focus moves; link
+ * tabs select on Enter or Space, so the arrows don't load a page each. To choose how a view is shown, use SegmentedControl, and for a
+ * period use PeriodPicker.
  */
 export function Tabs(props: TabsProps): ReactElement {
-  const { tabs, selectedKey, defaultSelectedKey, onSelectionChange, children, className, tour } = props;
+  const { tabs, selectedKey, defaultSelectedKey, onSelectionChange, children, className, tour, moreLabel = 'More' } = props;
   const [own, setOwn] = useState<string | undefined>(defaultSelectedKey);
   // always one of the tabs, so the tab list and the panel can't disagree about which is shown
   const wanted = selectedKey ?? own;
   const selected = tabs.some((tab) => tab.id === wanted) ? wanted : tabs[0]?.id;
   const links = tabs.some((tab) => tab.href !== undefined);
 
-  const list = useRef<HTMLDivElement | null>(null);
+  // each tab's natural width, read from a hidden copy that is always whole, so the fit is known before anything is dropped
+  const [barRef, room] = useElementWidth<HTMLDivElement>(0);
+  const measure = useRef<HTMLDivElement | null>(null);
+  const [sizes, setSizes] = useState<{ key: string; widths: number[]; more: number }>({ key: '', widths: [], more: 0 });
+  const key = tabs.map((tab) => `${tab.id}:${tab.label}:${tab.count === undefined ? '-' : tab.count === null ? '…' : COUNT.format(tab.count)}`).join('|') + moreLabel;
   useLayoutEffect(() => {
-    const box = list.current;
-    const tab = box?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!box || !tab) return;
-    const outer = box.getBoundingClientRect();
-    const inner = tab.getBoundingClientRect();
-    if (inner.left < outer.left) box.scrollLeft += inner.left - outer.left;
-    else if (inner.right > outer.right) box.scrollLeft += inner.right - outer.right;
-  }, [selected]);
+    const box = measure.current;
+    if (box === null) return;
+    const all = Array.from(box.children).map((node) => node.getBoundingClientRect().width);
+    const widths = all.slice(0, tabs.length);
+    const more = all[tabs.length] ?? 0;
+    setSizes((was) => (was.key === key && was.more === more && was.widths.join() === widths.join() ? was : { key, widths, more }));
+  }, [key, tabs.length]);
+  const known = sizes.key === key && sizes.widths.length === tabs.length && sizes.widths.every((w) => w > 0);
+  const keep = known
+    ? fitTabs(sizes.widths, room, sizes.more, tabs.findIndex((tab) => tab.id === selected))
+    : tabs.map(() => true);
+  const hidden = tabs.filter((_, i) => keep[i] === false);
 
-  const choose = (key: string): void => {
-    setOwn(key);
-    onSelectionChange?.(key);
+  const choose = (next: string): void => {
+    setOwn(next);
+    onSelectionChange?.(next);
   };
 
   return (
     <AriaTabs
       {...(selected !== undefined ? { selectedKey: selected } : {})}
-      onSelectionChange={(key) => choose(String(key))}
+      onSelectionChange={(next) => choose(String(next))}
       keyboardActivation={links ? 'manual' : 'automatic'}
       className={cx(styles.root, className)}
       data-component="tabs"
     >
-      <TabList ref={list} aria-label={props['aria-label']} className={cx(styles.list)} {...(tour === undefined ? {} : { 'data-tour': tour })}>
-        {tabs.map((tab) => (
-          <Tab key={tab.id} id={tab.id} {...(tab.href !== undefined ? { href: tab.href } : {})} className={cx(styles.tab)}>
-            <span className={styles.label}>{tab.label}</span>
-            {tab.count !== undefined ? (
-              <span className={styles.count} data-pending={tab.count === null || undefined}>
-                {tab.count === null ? null : COUNT.format(tab.count)}
-              </span>
-            ) : null}
-          </Tab>
-        ))}
-      </TabList>
+      <div ref={barRef} className={cx(styles.bar)}>
+        <TabList aria-label={props['aria-label']} className={cx(styles.list)} {...(tour === undefined ? {} : { 'data-tour': tour })}>
+          {tabs.filter((_, i) => keep[i] !== false).map((tab) => (
+            <Tab key={tab.id} id={tab.id} {...(tab.href !== undefined ? { href: tab.href } : {})} className={cx(styles.tab)}>
+              <TabLabel tab={tab} />
+            </Tab>
+          ))}
+        </TabList>
+        {hidden.length > 0 ? (
+          <Menu
+            label={moreLabel}
+            variant="quiet"
+            items={hidden.map((tab) => ({ id: tab.id, label: tab.count == null ? tab.label : `${tab.label} (${COUNT.format(tab.count)})`, ...(tab.href !== undefined ? { href: tab.href } : {}) }))}
+            onAction={choose}
+            className={cx(styles.more)}
+          />
+        ) : null}
+        {/* the same tabs and the menu's button, drawn invisibly at their natural size and left out of the page's reading and layout */}
+        <div ref={measure} className={styles.measure} aria-hidden="true">
+          {tabs.map((tab) => (
+            <span key={tab.id} className={cx(styles.tab)}>
+              <TabLabel tab={tab} />
+            </span>
+          ))}
+          <span className={cx(styles.tab)}>
+            <span className={styles.label}>{moreLabel}</span>
+            <Icon name="chevron" direction="down" />
+          </span>
+        </div>
+      </div>
       {selected !== undefined ? (
         <TabPanel id={selected} className={cx(styles.panel)}>
           {typeof children === 'function' ? children(selected) : children}

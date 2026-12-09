@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, useId } from 'react';
 import { Button as AriaButton, Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Icon } from '../Icon/Icon.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './Drawer.module.css';
@@ -67,7 +68,11 @@ export function Drawer(props: DrawerProps): ReactElement {
               </AriaButton>
             </Tooltip>
           </div>
-          <div className={styles.body}>{children}</div>
+          <div className={styles.body}>
+            <ScrollArea aria-label={title}>
+              <div className={styles.content}>{children}</div>
+            </ScrollArea>
+          </div>
           {footer ? <div className={styles.footer}>{footer}</div> : null}
         </AriaDialog>
       </Modal>

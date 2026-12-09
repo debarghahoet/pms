@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, useId } from 'react';
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import styles from './Dialog.module.css';
 
 /** Opens a kit Dialog from the Button inside it, as React Aria's own does. */
@@ -60,8 +61,15 @@ export function Dialog(props: DialogProps): ReactElement {
           data-variant={variant}
         >
           <Heading slot="title" className={cx(styles.title)}>{title}</Heading>
-          {description ? <div id={descriptionId} className={styles.description}>{description}</div> : null}
-          {children}
+          {/* a tall dialog scrolls here, in the kit's ScrollArea, with its title above and its actions below kept in view */}
+          <div className={styles.scroll}>
+            <ScrollArea aria-label={title}>
+              <div className={styles.content}>
+                {description ? <div id={descriptionId} className={styles.description}>{description}</div> : null}
+                {children}
+              </div>
+            </ScrollArea>
+          </div>
           <div className={styles.actions}>{actions}</div>
         </AriaDialog>
       </Modal>

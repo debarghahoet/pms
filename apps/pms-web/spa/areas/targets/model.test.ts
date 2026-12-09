@@ -21,6 +21,9 @@ describe('formatValue', () => {
     expect(formatValue('currency', 125_000_000)).toBe('₹1,25,000');
     expect(formatValue('currency', 12_500)).toBe('₹12.5');
     expect(formatValue('percent', 42_500)).toBe('42.5%');
+    // an entry of 12 is stored as 12 000 thousandths and shown as 12; the same number stored unscaled would show as 0.01
+    expect(formatValue('number', 12_000)).toBe('12');
+    expect(formatValue('number', 12)).toBe('0.01');
   });
 });
 

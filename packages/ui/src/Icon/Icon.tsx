@@ -11,6 +11,22 @@ const FILLED = { fill: 'currentColor', stroke: 'none' } as const;
 const SHAPES = {
   /** ○ Not started */
   circle: <circle cx="10" cy="10" r="7.5" />,
+  /** ◌ Not started or ended: a dashed circle (state family "idle") */
+  'circle-dashed': <circle cx="10" cy="10" r="7.5" strokeDasharray="3 3" />,
+  /** ⌛ Waiting on someone else (state family "waiting") */
+  hourglass: (
+    <>
+      <path d="M5.5 3h9M5.5 17h9" />
+      <path d="M6.5 3c0 3.5 1.5 5 3.5 7-2 2-3.5 3.5-3.5 7M13.5 3c0 3.5-1.5 5-3.5 7 2 2 3.5 3.5 3.5 7" />
+    </>
+  ),
+  /** ⊗ A problem: a cross in a circle (state family "problem") */
+  'cross-circle': (
+    <>
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="m7.25 7.25 5.5 5.5m0-5.5-5.5 5.5" />
+    </>
+  ),
   /** ◐ Draft: the left half filled */
   'half-circle': (
     <>
@@ -177,6 +193,15 @@ const SHAPES = {
       <path d="M2.8 12.4 4.5 9.8 7.1 11.2" />
     </>
   ),
+  /** Admin: three sliders */
+  settings: (
+    <>
+      <path d="M3.5 5.5h1.8M8.7 5.5h7.8M3.5 10h7.8M14.7 10h1.8M3.5 14.5h3.3M10.2 14.5h6.3" />
+      <circle cx="7" cy="5.5" r="1.7" />
+      <circle cx="13" cy="10" r="1.7" />
+      <circle cx="8.5" cy="14.5" r="1.7" />
+    </>
+  ),
   /** Collapse the sidebar: two chevrons pointing at its edge */
   collapse: <path d="M9.5 5.5 5 10l4.5 4.5M15 5.5 10.5 10l4.5 4.5" />,
   /** Open the sidebar again */
@@ -196,6 +221,45 @@ const SHAPES = {
     <>
       <circle cx="10" cy="10" r="7.5" />
       <path d="M8.5 7v6l4.5-3Z" />
+    </>
+  ),
+  /** A card's more menu: three dots */
+  more: (
+    <>
+      <circle cx="5" cy="10" r="1.25" {...FILLED} />
+      <circle cx="10" cy="10" r="1.25" {...FILLED} />
+      <circle cx="15" cy="10" r="1.25" {...FILLED} />
+    </>
+  ),
+  /** The primary action's mark */
+  plus: <path d="M10 4v12M4 10h12" />,
+  /** A change that went up; open a record */
+  'arrow-up-right': <path d="M6 14 14 6M7.5 6H14v6.5" />,
+  /** A change that went down */
+  'arrow-down-left': <path d="M14 6 6 14M12.5 14H6V7.5" />,
+  /** Download a file */
+  download: <path d="M10 4v8M6.5 9 10 12.5 13.5 9M4.5 15.5h11" />,
+  /** A filter: a funnel */
+  filter: <path d="M3.5 5h13L11.5 11v4.5L8.5 17V11Z" />,
+  /** A chart drawn as a line */
+  'line-chart': (
+    <>
+      <path d="M3.5 14.5 7.5 10l3 3 6-7" />
+      <path d="M13 6h3.5v3.5" />
+    </>
+  ),
+  /** One person: a head over shoulders */
+  user: (
+    <>
+      <circle cx="10" cy="7" r="3" />
+      <path d="M4.5 16.5c.6-3 3-4.5 5.5-4.5s4.9 1.5 5.5 4.5" />
+    </>
+  ),
+  /** Time: a clock face */
+  clock: (
+    <>
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M10 6v4l2.5 1.5" />
     </>
   ),
 } satisfies Record<string, ReactElement>;

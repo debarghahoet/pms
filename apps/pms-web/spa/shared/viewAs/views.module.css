@@ -6,7 +6,7 @@
     border-block-end-width: var(--space-0-5);
     background-color: var(--color-warning-bg);
     color: var(--color-warning-text);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
   }
 
   /* "29 min left" to "1 min left": tabular figures in a box as wide as the longest, so the words don't shift */

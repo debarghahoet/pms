@@ -1,7 +1,7 @@
 // The file's lines as a table: one row a line, with the line's number, the person, and a result column that is the
 // check's findings before the run and the run's results after it. A real table, so a screen reader reads each cell
 // with its column; below 600 px the rows stack as cards.
-import { DataTable, type DataTableColumn } from '@pms/ui';
+import { DataTable, type DataTableColumn, ScrollArea } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { Muted, Name, Words } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
@@ -44,7 +44,9 @@ export function LinesTable({ lines, detail, result, resultHeader }: LinesTablePr
   ];
   return (
     <div className={styles.scroll}>
-      <DataTable caption={PEOPLE.bulk.preview.caption} columns={columns} rows={entries} rowKey={({ line }) => String(line.line)} />
+      <ScrollArea aria-label={PEOPLE.bulk.preview.caption}>
+        <DataTable caption={PEOPLE.bulk.preview.caption} columns={columns} rows={entries} rowKey={({ line }) => String(line.line)} />
+      </ScrollArea>
     </div>
   );
 }

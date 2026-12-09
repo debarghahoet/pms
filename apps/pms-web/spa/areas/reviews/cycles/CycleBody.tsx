@@ -1,7 +1,7 @@
 // What a cycle's drawer shows: its stage and dates, how far each stage has got, who is in it and what each has done, and the
 // form that gives chosen people more time. The summary the list already had stands in until the cycle's own read arrives.
 import type { WsReviewCycleDetail, WsReviewCycleSummary } from '@pms/contracts/api';
-import { DataTable, InlineMessage, ProgressBar, SkeletonBar, StatusChip, SummaryList } from '@pms/ui';
+import { DataTable, InlineMessage, ProgressBar, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { StageChip } from '../components/chips.tsx';
@@ -11,6 +11,7 @@ import { PersonCell } from '../components/PersonCell.tsx';
 import { REVIEWS } from '../copy.ts';
 import { percentOf } from '../model.ts';
 import { ExtendForm } from './ExtendForm.tsx';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 const D = REVIEWS.cycles.drawer;
 
@@ -23,7 +24,7 @@ export interface CycleBodyProps {
 }
 
 const dateWords = (date: string | null, today: string): string => (date === null ? REVIEWS.noDue : formatDate(date, { today }));
-const Done = ({ done }: { done: boolean }): ReactNode => (done ? <StatusChip tone="positive">{D.done}</StatusChip> : <StatusChip>{D.waiting}</StatusChip>);
+const Done = ({ done }: { done: boolean }): ReactNode => (done ? <StateChip kind="reviewStep" state="submitted">{D.done}</StateChip> : <StateChip kind="reviewStep" state="waiting">{D.waiting}</StateChip>);
 
 export function CycleBody({ detail, summary, today, viewOnly }: CycleBodyProps): ReactNode {
   const cycle = detail?.cycle ?? summary;

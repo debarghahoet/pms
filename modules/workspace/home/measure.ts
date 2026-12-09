@@ -1,7 +1,7 @@
 // The dashboard's arithmetic, with no I/O: a key result's and a goal's progress now and at a past date, how a target
 // stands (achievement and pace, by the same rules the targets screens use, written here again because a module reads the
 // tables and never another module's code), and the weekly points of a trend. Integers in thousandths and business dates.
-import { WS_HOME_TREND_WEEKS, WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
+import { WS_PACE_MARGIN, WS_HOME_SERIES_MONTHS, WS_HOME_SERIES_WEEKS, WS_HOME_TREND_WEEKS, WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
 import { addDays, daysBetween, type IsoDate, istEndUtc } from '@pms/platform/time';
 
 const clamp = (n: number, low: number, high: number): number => (Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : low);
@@ -82,6 +82,34 @@ export function trendDates(today: IsoDate): IsoDate[] {
   return Array.from({ length: WS_HOME_TREND_WEEKS }, (_, i) => addDays(today, -7 * (WS_HOME_TREND_WEEKS - 1 - i)));
 }
 
+/** The dates of the progress chart, oldest first: today and each week before it, twelve in all. */
+export function seriesDates(today: IsoDate): IsoDate[] {
+  return Array.from({ length: WS_HOME_SERIES_WEEKS }, (_, i) => addDays(today, -7 * (WS_HOME_SERIES_WEEKS - 1 - i)));
+}
+
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/** The calendar months of the monthly counts, oldest first, ending with the month of `today` (`YYYY-MM`). */
+export function monthKeys(today: string): string[] {
+  const index = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: WS_HOME_SERIES_MONTHS }, (_, i) => {
+    const at = index - (WS_HOME_SERIES_MONTHS - 1 - i);
+    return `${Math.floor(at / 12)}-${pad2((at % 12) + 1)}`;
+  });
+}
+
+/** The first day of a month (`YYYY-MM`). */
+export const monthStart = (month: string): string => `${month}-01`;
+
+/** The last day of a month, or `today` when the month is the current one: the date a month's figure is read at. */
+export function monthReadAt(month: string, today: string): string {
+  const year = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  const last = m === 2 ? (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
+  const end = `${month}-${pad2(last)}`;
+  return end < today ? end : today;
+}
+
 /** A trend needs two points to be a line; with fewer it is empty. */
 export const asTrend = (values: readonly (number | null)[]): number[] => {
   const real = values.filter((v): v is number => v !== null);
@@ -91,7 +119,7 @@ export const asTrend = (values: readonly (number | null)[]): number[] => {
 // ---- targets -----------------------------------------------------------------------------------------------------
 
 /** How far, in percentage points, progress may be from the share of the period gone and still be on pace. */
-export const PACE_MARGIN = 10;
+export const PACE_MARGIN = WS_PACE_MARGIN;
 
 export interface TargetFacts {
   readonly id: string;

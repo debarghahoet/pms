@@ -41,11 +41,13 @@
     /* the tinted canvas the cards sit on, so the scrollbar's gutter and an overscroll match the page (AppShell) */
     background-color: var(--color-bg-subtle);
     color: var(--color-text);
-    font-family: var(--text-body-family);
-    font-size: var(--text-body);
-    font-weight: var(--text-body-weight);
-    line-height: var(--text-body-lh);
-    letter-spacing: var(--text-body-tracking);
+    /* 14/20 is the page's text; figures are tabular wherever they appear */
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    font-variant-numeric: var(--font-numeric);
   }
 
   /* The focus ring, on every focusable element and never removed (09 §10.2, 11 §7.1). Components refine it in their layer. */

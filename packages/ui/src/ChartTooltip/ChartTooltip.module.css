@@ -1,0 +1,59 @@
+/* ChartTooltip: a white card, radius 12 (the popover's), the floating shadow, a hairline. Title 13 semibold; each row a 8 dot, the
+   name and the value at the end. Padding 12; rows 4 apart (ladder 4 < 8 < 12). */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--space-1-5);
+    min-inline-size: calc(var(--space-16) * 2);               /* 128 */
+    padding: var(--space-3);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-popover);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-2);
+    color: var(--color-text);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .title {
+    margin: 0;
+    font-weight: var(--font-weight-regular);
+  }
+  .rows {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .dot {
+    flex: none;
+    inline-size: var(--space-2);
+    aspect-ratio: 1;
+    border-radius: var(--radius-full);
+    background-color: var(--color-chart-primary);
+  }
+  .dot[data-tone="secondary"] {
+    background-color: var(--color-chart-secondary);
+  }
+  .dot[data-tone="neutral"] {
+    background-color: var(--color-text-muted);
+  }
+  .name {
+    color: var(--color-text-muted);
+  }
+  .value {
+    margin-inline-start: auto;
+    padding-inline-start: var(--space-3);
+    font-weight: var(--font-weight-regular);
+    font-variant-numeric: var(--font-numeric);
+  }
+}

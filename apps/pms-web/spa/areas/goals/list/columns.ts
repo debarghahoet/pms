@@ -13,9 +13,9 @@ export function columnsFor(view: GoalsView): readonly Column[] {
   const status: Column = { id: 'status', header: GOALS.columns.status, width: '12%' };
   const weight: Column = { id: 'weight', header: GOALS.columns.weight, width: '8%', align: 'end' };
   const updated: Column = { id: 'updated', header: GOALS.columns.updated, width: '12%' };
-  if (view === 'drafts') return [goal, { id: 'stage', header: GOALS.columns.stage, width: '22%' }, { ...weight, width: '12%' }, { ...updated, width: '18%' }];
-  if (view === 'mine') return [goal, progress, status, weight, updated];
-  if (view === 'team') return [goal, owner, progress, status, weight, updated];
+  if (view === 'drafts') return [goal, { id: 'stage', header: GOALS.columns.stage, width: '22%' }, { ...updated, width: '18%' }, { ...weight, width: '12%' }];
+  if (view === 'mine') return [goal, progress, status, updated, weight];
+  if (view === 'team') return [goal, owner, progress, status, updated, weight];
   return [goal, owner, progress, status, updated];
 }
 

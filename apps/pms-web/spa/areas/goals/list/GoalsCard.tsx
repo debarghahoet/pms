@@ -1,0 +1,63 @@
+// The goals of a tab in a card of the panel row's height: its table (or the alignment tree, or the designed empty state), with the
+// header row fixed and the rows scrolling inside it. The card's menu downloads what is listed as CSV; on My goals its foot says
+// how much of the 100 weight is assigned.
+import type { WsOkrContext, WsOkrLevel, WsOkrList, WsOkrObjectiveSummary } from '@pms/contracts/api';
+import { Card, Link } from '@pms/ui';
+import type { ReactNode } from 'react';
+import { DashRow } from '../../_kit/dash.tsx';
+import { downloadCsv } from '../../_kit/csv.ts';
+import { formatDate } from '../../../format.ts';
+import { GOALS, type GoalsView } from '../copy.ts';
+import { goalsHref, type GoalsSearch } from '../model.ts';
+import { GoalsList } from './GoalsList.tsx';
+import styles from './list.module.css';
+
+export interface GoalsCardProps {
+  view: GoalsView;
+  data: WsOkrList;
+  search: GoalsSearch;
+  context: WsOkrContext | null;
+  onCreate: (level: WsOkrLevel) => void;
+}
+
+const T = GOALS.table;
+
+/** The rows of the CSV: what the table shows, one goal a row. */
+function csvRows(items: readonly WsOkrObjectiveSummary[]): (string | number)[][] {
+  return [
+    [GOALS.columns.goal, GOALS.columns.owner, T.level, GOALS.columns.progress, GOALS.columns.status, GOALS.columns.weight, GOALS.columns.updated],
+    ...items.map((goal) => [goal.title, goal.owner.displayName, GOALS.levels[goal.level], goal.progress, GOALS.statuses[goal.status], goal.weight, formatDate(goal.updatedAt.slice(0, 10))]),
+  ];
+}
+
+export function GoalsCard({ view, data, search, context, onCreate }: GoalsCardProps): ReactNode {
+  const weight = view === 'mine' ? data.summary.weightTotal : null;
+  return (
+    <DashRow height="panel" columns="1" tour="goals.list">
+      <Card
+        as="section"
+        fixed
+        className="motion-rise"
+        icon="goal"
+        heading={T.heading[view]}
+        more={{ label: T.more, items: [{ id: 'csv', label: T.download, onAction: () => downloadCsv(T.file(view, data.periodKey), csvRows(data.items)) }] }}
+        {...(weight === null
+          ? {}
+          : {
+              footer: (
+                <>
+                  <span>{T.weight(weight)}</span>
+                  <Link variant="standalone" href={goalsHref(search, { view: 'drafts', status: undefined, objective: undefined, new: undefined, parent: undefined })}>
+                    {GOALS.tiles.reviewDrafts}
+                  </Link>
+                </>
+              ),
+            })}
+      >
+        <div className={styles.listBody}>
+          <GoalsList view={view} items={data.items} summaryTotal={data.summary.total} period={data.periodKey} search={search} context={context} truncated={data.truncated} onCreate={onCreate} />
+        </div>
+      </Card>
+    </DashRow>
+  );
+}

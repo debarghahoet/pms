@@ -1,19 +1,30 @@
 // Home's chunk: the dashboard. It reads API-330 (and, beside it, the check-in tasks of API-007) in its route's loader, so
-// the page renders once, with its data, and composes named sections. Top to bottom: what needs the person (rule 1), then
-// the period's figures, the getting-started card (folded once anything is ticked) and the cards. The period is in the
-// address (rule 12). Every figure is a link to the records behind it (rule 11).
+// the page renders once, with its data, in rows of equal cards (the dashboard grid): the figures, then the progress chart beside
+// what needs the person, then the cycle, the months and what is next. The getting-started card (folded once anything is
+// ticked) and a manager's and an admin's blocks follow. The period is in the address (rule 12). Every figure is a link to the
+// records behind it (rule 11).
 import { getRouteApi } from '@tanstack/react-router';
+import { Icon, Toolbar, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { Page, PageError } from '../../shared/layout.tsx';
 import { useViewOnly } from '../../shared/viewAs/index.ts';
-import { AttentionSection } from './components/attention/AttentionSection.tsx';
+import { Dash, DashRow } from '../_kit/dash.tsx';
+import { shortDay } from '../_kit/dates.ts';
 import { GettingStartedSection } from './components/checklist/GettingStartedSection.tsx';
 import { NavButton } from './components/NavButton.tsx';
-import { PeriodPanel } from './components/period/PeriodPanel.tsx';
-import { PeriodTabs } from './components/period/PeriodTabs.tsx';
+import { PeriodControl } from './components/period/PeriodControl.tsx';
+import { AttentionCard } from './components/panels/AttentionCard.tsx';
+import { GoalProgressCard } from './components/panels/GoalProgressCard.tsx';
+import { HomeKpis } from './components/panels/HomeKpis.tsx';
+import { ReviewCycleCard } from './components/panels/ReviewCycleCard.tsx';
+import { TargetsMonthCard } from './components/panels/TargetsMonthCard.tsx';
+import { UpNextCard } from './components/panels/UpNextCard.tsx';
+import { SetupCard } from './components/cards/SetupCard.tsx';
+import { TeamCard } from './components/cards/TeamCard.tsx';
 import { HOME_PAGE } from './copy.ts';
 import { attentionRows, firstName, primaryOf } from './model.ts';
 import { periodOf } from './route.ts';
+import styles from './components/panels/panels.module.css';
 
 const homeApi = getRouteApi('/signed-in/home');
 const H = HOME_PAGE;
@@ -33,23 +44,57 @@ export function HomePage(): ReactNode {
   }
 
   const primary = primaryOf(data);
+  const creating = primary.action !== 'updateProgress' && !viewOnly;
+  const { period } = data;
   return (
     <Page
       title={H.title}
-      meta={`${H.greeting[data.greeting](firstName(data.me.displayName))} ${H.tagline}`}
+      meta={H.greeting[data.greeting](firstName(data.me.displayName))}
       actions={
-        <NavButton variant="primary" data-tour="home.primary" href={viewOnly ? '/goals' : primary.href}>
-          {viewOnly ? H.primary.openGoals : H.primary[primary.action]}
-        </NavButton>
+        <>
+          {viewOnly ? null : (
+            <NavButton href="/one-on-ones?schedule=new">
+              <Icon name="calendar" />
+              {H.secondary}
+            </NavButton>
+          )}
+          <NavButton variant="primary" data-tour="home.primary" href={viewOnly ? '/goals' : primary.href}>
+            <Icon name={creating ? 'plus' : 'line-chart'} />
+            {viewOnly ? H.primary.openGoals : H.primary[primary.action]}
+          </NavButton>
+        </>
       }
     >
       {home.outOfDate ? <PageError variant="warning" /> : null}
-      <AttentionSection rows={attentionRows(data.attention, tasks, data.today)} />
-      <div>
-        <PeriodTabs period={periodOf(search)}>
-          <PeriodPanel data={data} viewOnly={viewOnly} checklist={<GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />} />
-        </PeriodTabs>
-      </div>
+      <Dash>
+        <Toolbar
+          className={cx(styles.toolbar)}
+          aria-label={H.period.label}
+          start={
+            <span className={styles.range}>
+              {`${shortDay(period.from)} – ${shortDay(period.to)} ${period.to.slice(0, 4)}`}
+            </span>
+          }
+          end={<PeriodControl period={periodOf(search)} />}
+        />
+        <HomeKpis data={data} />
+        <DashRow height="chart" columns="2-1">
+          <GoalProgressCard series={data.goals.series} />
+          <AttentionCard rows={attentionRows(data.attention, tasks, data.today)} />
+        </DashRow>
+        <DashRow height="panel" columns="1-1-1">
+          <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} />
+          <TargetsMonthCard months={data.targets.byMonth} />
+          <UpNextCard data={data.oneOnOnes} today={data.today} viewOnly={viewOnly} />
+        </DashRow>
+        <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
+        {data.team === null && data.setup === null ? null : (
+          <DashRow height={data.team === null ? 'kpi' : 'panel'} columns={data.team !== null && data.setup !== null ? '1-1' : '1'}>
+            {data.team === null ? null : <TeamCard data={data.team} />}
+            {data.setup === null ? null : <SetupCard data={data.setup} />}
+          </DashRow>
+        )}
+      </Dash>
     </Page>
   );
 }

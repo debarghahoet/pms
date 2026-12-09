@@ -1,4 +1,5 @@
-/* StatusChip: DESIGN.md chip. Height equation: 16 line + 2 × 3 padding + 2 × 1 border = 24. Icon to word 6. */
+/* StatusChip: DESIGN.md chip, a soft tinted pill: the tint and the status ink, no visible edge (the border is transparent, so
+   the height equation holds and forced-colours mode still draws one). Height: 16 line + 2 × 3 padding + 2 × 1 border = 24. Icon to word 6. */
 @layer components {
   .root {
     box-sizing: border-box;
@@ -8,7 +9,7 @@
     max-inline-size: 100%;
     min-block-size: var(--size-chip);
     padding: var(--size-chip-padding-block) var(--space-2);
-    border: var(--size-border) solid var(--color-neutral-border);
+    border: var(--size-border) solid transparent;
     border-radius: var(--radius-chip);
     background-color: var(--color-neutral-bg);
     color: var(--color-neutral-text);
@@ -22,23 +23,23 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;                                  /* a long status wraps inside the pill, never truncates */
   }
-  .root[data-tone="info"] {
-    border-color: var(--color-info-border);
-    background-color: var(--color-info-bg);
-    color: var(--color-info-text);
+  .root[data-family="progress"] {
+    background-color: var(--color-progress-bg);
+    color: var(--color-progress-text);
   }
-  .root[data-tone="positive"] {
-    border-color: var(--color-success-border);
+  .root[data-family="waiting"] {
+    background-color: var(--color-waiting-bg);
+    color: var(--color-waiting-text);
+  }
+  .root[data-family="good"] {
     background-color: var(--color-success-bg);
     color: var(--color-success-text);
   }
-  .root[data-tone="warning"] {
-    border-color: var(--color-warning-border);
+  .root[data-family="attention"] {
     background-color: var(--color-warning-bg);
     color: var(--color-warning-text);
   }
-  .root[data-tone="danger"] {
-    border-color: var(--color-danger-border);
+  .root[data-family="problem"] {
     background-color: var(--color-danger-bg);
     color: var(--color-danger-text);
   }

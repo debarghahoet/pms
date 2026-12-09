@@ -1,5 +1,5 @@
 import { WS_TARGET_MAX_SUBJECTS, type WsTargetSubjects } from '@pms/contracts/api';
-import { Button, Checkbox, CheckboxGroup, InlineMessage, SkeletonBar, TextField } from '@pms/ui';
+import { Button, Checkbox, CheckboxGroup, InlineMessage, ScrollArea, SkeletonBar, TextField } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { Muted } from '../components/text.tsx';
 import { TARGETS } from '../copy.ts';
@@ -36,23 +36,27 @@ export function PeopleField({ people, status, onRetry, search, onSearch, value, 
         {...(errorMessage ? { errorMessage } : {})}
       >
         <div className={styles.people}>
-          {status === 'error' ? (
-            <InlineMessage variant="error" actions={<Button size="sm" onPress={onRetry}>{TARGETS.tryAgain}</Button>}>
-              {TARGETS.failed}
-            </InlineMessage>
-          ) : status === 'pending' ? (
-            <>
-              <SkeletonBar width="60%" />
-              <SkeletonBar width="45%" />
-              <SkeletonBar width="55%" />
-            </>
-          ) : people?.length === 0 ? (
-            <Muted>{TARGETS.form.noPeople}</Muted>
-          ) : shown.length === 0 ? (
-            <Muted>{TARGETS.form.noMatch}</Muted>
-          ) : (
-            shown.map((person) => <Checkbox key={person.id} value={person.id} label={person.displayName} {...(person.designation ? { description: person.designation } : {})} />)
-          )}
+          <ScrollArea aria-label={TARGETS.form.people}>
+            <div className={styles.list}>
+              {status === 'error' ? (
+                <InlineMessage variant="error" actions={<Button size="sm" onPress={onRetry}>{TARGETS.tryAgain}</Button>}>
+                  {TARGETS.failed}
+                </InlineMessage>
+              ) : status === 'pending' ? (
+                <>
+                  <SkeletonBar width="60%" />
+                  <SkeletonBar width="45%" />
+                  <SkeletonBar width="55%" />
+                </>
+              ) : people?.length === 0 ? (
+                <Muted>{TARGETS.form.noPeople}</Muted>
+              ) : shown.length === 0 ? (
+                <Muted>{TARGETS.form.noMatch}</Muted>
+              ) : (
+                shown.map((person) => <Checkbox key={person.id} value={person.id} label={person.displayName} {...(person.designation ? { description: person.designation } : {})} />)
+              )}
+            </div>
+          </ScrollArea>
         </div>
       </CheckboxGroup>
     </FormStack>

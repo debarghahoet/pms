@@ -35,8 +35,32 @@ export function TourItem(): ReactNode {
  * tour's start is a visible action; with no tour to take it says so. Hidden on a phone, where the bar holds the menu, the
  * section and the avatar; the tours are in the person menu there.
  */
-export function HelpMenu(): ReactNode {
+export function HelpMenu({ placement = 'bar' }: { placement?: 'sidebar' | 'bar' } = {}): ReactNode {
   const tour = useTour();
+  const menu = (
+    <Menu className={cx(list.menu)} aria-label={SHELL.help}>
+      {tour.tours.length === 0 ? (
+        <MenuItem id="none" isDisabled className={cx(list.item)}>
+          {SHELL.noTours}
+        </MenuItem>
+      ) : (
+        tour.tours.map((choice) => (
+          <MenuItem key={choice.id} id={choice.id} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
+            {choice.label}
+          </MenuItem>
+        ))
+      )}
+    </Menu>
+  );
+  // in the sidebar's foot it is a row like the tour's, beside it: an icon and "Help", or the icon alone in the rail
+  if (placement === 'sidebar') {
+    return (
+      <MenuTrigger>
+        <SidebarItem label={SHELL.help} icon="help" data-tour="shell.help" />
+        <Popover placement="top start">{menu}</Popover>
+      </MenuTrigger>
+    );
+  }
   return (
     <span className={styles.help}>
       <MenuTrigger>
@@ -45,21 +69,7 @@ export function HelpMenu(): ReactNode {
             <Icon name="help" />
           </Button>
         </Tooltip>
-        <Popover placement="bottom end">
-          <Menu className={cx(list.menu)} aria-label={SHELL.help}>
-            {tour.tours.length === 0 ? (
-              <MenuItem id="none" isDisabled className={cx(list.item)}>
-                {SHELL.noTours}
-              </MenuItem>
-            ) : (
-              tour.tours.map((choice) => (
-                <MenuItem key={choice.id} id={choice.id} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
-                  {choice.label}
-                </MenuItem>
-              ))
-            )}
-          </Menu>
-        </Popover>
+        <Popover placement="bottom end">{menu}</Popover>
       </MenuTrigger>
     </span>
   );
@@ -69,7 +79,7 @@ export function HelpMenu(): ReactNode {
 export function ViewingChip({ name }: { name: string }): ReactNode {
   return (
     <span className={styles.viewing} data-view-as-chip="">
-      <StatusChip tone="warning" icon="eye">
+      <StatusChip>
         {SHELL.viewing(name)}
       </StatusChip>
     </span>

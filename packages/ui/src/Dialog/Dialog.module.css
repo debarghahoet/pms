@@ -5,9 +5,8 @@
     position: fixed;
     inset: 0;
     z-index: var(--z-dialog);
-    display: flex;                                            /* the dialog centres by auto margins; a tall one scrolls from its top */
-    overflow-y: auto;
-    padding: var(--layout-gutter);
+    display: flex;                                            /* the dialog centres by auto margins; a tall one scrolls inside itself (.scroll) */
+    padding: var(--space-page);
     background-color: var(--color-scrim);
     transition-property: opacity;                             /* the scrim fades in at --motion-slow (11 §7.4) */
     transition-duration: var(--motion-slow);
@@ -46,6 +45,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);                                      /* between groups 16 (DESIGN.md dialog ladder: 6 < 16 < 24) */
+    max-block-size: 90svh;                                    /* taller than that and the body scrolls; the title and the actions stay */
     padding: var(--space-6);
     border-radius: var(--radius-dialog);
     outline: var(--size-border) solid transparent;           /* takes no space; forced-colours mode draws it where it drops the shadow (11 §7.1, §18.2) */
@@ -72,6 +72,16 @@
     line-height: var(--text-section-title-lh);
     letter-spacing: var(--text-section-title-tracking);
     overflow-wrap: anywhere;
+  }
+  .scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);                                      /* the same 16 as between the dialog's own groups */
   }
   .description {
     overflow-wrap: anywhere;

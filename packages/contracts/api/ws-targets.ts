@@ -174,3 +174,8 @@ export const WS_TARGETS_ENDPOINTS = {
   'API-226': { id: 'API-226', method: 'POST', path: '/api/v1/targets/records/:id/archive', params: WsTargetParams, body: EmptyBody, response: WsTargetSaved },
   'API-227': { id: 'API-227', method: 'POST', path: '/api/v1/targets/records/:id/entries', params: WsTargetParams, body: WsTargetEntryBody, response: WsTargetEntrySaved },
 } as const satisfies Record<string, WsEndpoint>;
+
+/** How far, in percentage points, progress may be from the share of the period gone and still be on pace. The workers and the screens share it. */
+export const WS_PACE_MARGIN = 10;
+/** How far behind the share of the period gone an average may fall before it counts as off track rather than at risk. */
+export const WS_PACE_RED_MARGIN = 25;

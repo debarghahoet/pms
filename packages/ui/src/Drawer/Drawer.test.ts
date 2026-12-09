@@ -156,6 +156,7 @@ describe('Drawer', () => {
     expect(declarations(css, '.modal').join()).toContain('transition-duration: var(--motion-slow)');
     expect(declarations(css, '.modal[data-exiting]').join()).toContain('transition-duration: var(--motion-base)');
     expect(declarations(css, '.modal[data-exiting]').join()).toContain('var(--motion-ease-exit)');
-    expect(declarations(css, '.body').join()).toContain('overflow-y: auto');
+    // the body is the kit's ScrollArea: it clips, and the ScrollArea inside scrolls
+    expect(declarations(css, '.body').join()).toContain('overflow: hidden');
   });
 });

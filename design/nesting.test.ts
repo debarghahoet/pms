@@ -52,8 +52,8 @@ const HOSTS = moduleFiles(join(repo, 'packages'))
   .filter(({ css }) => /--nest-r\s*:/.test(css));
 
 describe('nested radii (11 §6.3)', () => {
-  it('reads DESIGN.md\'s concentric pairs, including the popover\'s 10, 4 → 6', () => {
-    expect(PAIRS).toContainEqual({ name: 'popover-menu-item', outer: 10, inset: 4, inner: 6 });
+  it('reads DESIGN.md\'s concentric pairs, including the popover\'s 12, 4 → 8 (outer = inner + inset)', () => {
+    expect(PAIRS).toContainEqual({ name: 'popover-menu-item', outer: 12, inset: 4, inner: 8 });
   });
 
   it('finds the containers (Popover at least)', () => {

@@ -1,13 +1,13 @@
 // One person's figures (`?person=`), from the row the table holds. Counts, dates and statuses only.
 import type { WsInsightsPerson } from '@pms/contracts/api';
-import { EmptyState, StatusChip, SummaryList } from '@pms/ui';
+import { EmptyState, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { roleLine } from '../components/people/role.ts';
-import { STAGE_TONE } from '../components/people/stage.ts';
 import { INSIGHTS } from '../copy.ts';
 import { percentOrDash } from '../format.ts';
 import { DrawerShell } from './DrawerShell.tsx';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 export interface PersonDrawerProps {
   /** The id in the URL. */
@@ -31,7 +31,7 @@ function figuresOf(item: WsInsightsPerson): { term: string; value: ReactNode }[]
     { term: text.feedbackGiven, value: String(item.feedbackGiven) },
     {
       term: text.review,
-      value: item.reviewStage === null ? INSIGHTS.people.noReview : <StatusChip tone={STAGE_TONE[item.reviewStage]}>{INSIGHTS.reviews.stages[item.reviewStage]}</StatusChip>,
+      value: item.reviewStage === null ? INSIGHTS.people.noReview : <StateChip kind="personReview" state={item.reviewStage}>{INSIGHTS.reviews.stages[item.reviewStage]}</StateChip>,
     },
   ];
 }

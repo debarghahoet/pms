@@ -23,9 +23,10 @@
     min-inline-size: 0;
   }
 
-  /* the file's lines scroll inside their own box, so a long file never makes the drawer taller than the screen */
+  /* the file's lines scroll inside their own box (the kit's ScrollArea), so a long file never makes the drawer taller than the screen */
   .scroll {
+    display: flex;
+    flex-direction: column;
     max-block-size: 50svh;
-    overflow-y: auto;
   }
 }

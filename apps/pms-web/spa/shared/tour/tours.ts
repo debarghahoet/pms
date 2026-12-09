@@ -42,10 +42,21 @@ export const NAV_MENU_BUTTON = mark('shell.menu');
 /** The person menu's button: the sidebar's person block, or the top bar's avatar below 1024 px; the shell marks whichever is in the page. */
 export const PERSON_MENU_BUTTON = [mark('shell.person')] as const;
 
+/** The sidebar's "Admin" item: People, Departments, Review cycles, Calibration and the Grade scale are links under it, so it stands for them while they are folded away. */
+export const NAV_ADMIN = mark('shell.admin');
+
 /** An area's landmark(s), then its link in the navigation, then the "Menu" button that holds it on a narrow screen. */
 const at = (area: string, base: string, ...landmarks: readonly string[]): readonly string[] => [
   ...landmarks.map((landmark) => mark(`${area}.${landmark}`)),
   navLink(base),
+  NAV_MENU_BUTTON,
+];
+
+/** An admin step's: as `at`, and the sidebar's "Admin" item before the "Menu" button, for when the link is folded under it. */
+const atAdmin = (area: string, base: string, ...landmarks: readonly string[]): readonly string[] => [
+  ...landmarks.map((landmark) => mark(`${area}.${landmark}`)),
+  navLink(base),
+  NAV_ADMIN,
   NAV_MENU_BUTTON,
 ];
 
@@ -68,14 +79,14 @@ const manager: readonly HostStep[] = [
 ];
 
 const admin: readonly HostStep[] = [
-  { id: 'add-person', route: '/people', target: at('people', '/people', 'primary'), ...TOUR.admin.addPerson },
-  { id: 'bulk', route: '/people?view=admin', target: at('people', '/people', 'bulk', 'primary'), ...TOUR.admin.bulk },
-  { id: 'departments', route: '/people', target: at('people', '/people', 'views', 'list'), ...TOUR.admin.departments },
-  { id: 'cycle', route: '/reviews?tab=cycles', target: at('reviews', '/reviews', 'primary'), ...TOUR.admin.cycle },
+  { id: 'add-person', route: '/people', target: atAdmin('people', '/people', 'primary'), ...TOUR.admin.addPerson },
+  { id: 'bulk', route: '/people?view=admin', target: atAdmin('people', '/people', 'bulk', 'primary'), ...TOUR.admin.bulk },
+  { id: 'departments', route: '/people', target: atAdmin('people', '/people', 'views', 'list'), ...TOUR.admin.departments },
+  { id: 'cycle', route: '/reviews?tab=cycles', target: atAdmin('reviews', '/reviews', 'primary'), ...TOUR.admin.cycle },
   // Calibration and the grade scale are tabs of Reviews: each step opens its tab and points at what the tab lists.
-  { id: 'calibration', route: '/reviews?tab=calibration', target: at('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.calibration },
-  { id: 'settings', route: '/reviews?tab=grades', target: at('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.settings },
-  { id: 'view-as', route: '/people?view=admin', target: at('people', '/people', 'viewas', 'views', 'list'), ...TOUR.admin.viewAs },
+  { id: 'calibration', route: '/reviews?tab=calibration', target: atAdmin('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.calibration },
+  { id: 'settings', route: '/reviews?tab=grades', target: atAdmin('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.settings },
+  { id: 'view-as', route: '/people?view=admin', target: atAdmin('people', '/people', 'viewas', 'views', 'list'), ...TOUR.admin.viewAs },
 ];
 
 /** In the order they are offered: the first for everyone, then managers', then admins'. */

@@ -18,16 +18,19 @@ export interface SidebarBodyProps {
   /** The current section: the navigation scrolls its current item into view when it changes. */
   section: string | undefined;
   tour: ReactNode;
+  /** Help, asked for where it shows: a row of the foot, beside the tour. */
+  help: ((placement: ShellPlacement) => ReactNode) | undefined;
   person: ((placement: ShellPlacement) => ReactNode) | undefined;
-  collapsed: boolean;
-  onToggleCollapsed: () => void;
+  /** The full sidebar is pinned open; otherwise it is the icon rail. */
+  pinned: boolean;
+  onTogglePinned: () => void;
   /** Closes the panel: the brand link and the close button. */
   onClosePanel: () => void;
 }
 
-/** What the sidebar and the panel hold: the brand, the navigation, and the foot with the tour, the collapse control and the person. */
+/** What the sidebar and the panel hold: the brand, the navigation, and the foot with the tour, help, the pin control and the person. */
 export function SidebarBody(props: SidebarBodyProps): ReactElement {
-  const { placement, pending, homeHref, nav, section, tour, person, collapsed, onToggleCollapsed, onClosePanel } = props;
+  const { placement, pending, homeHref, nav, section, tour, help, person, pinned, onTogglePinned, onClosePanel } = props;
   const sidebar = placement === 'sidebar';
   return (
     <div className={styles.body}>
@@ -46,12 +49,13 @@ export function SidebarBody(props: SidebarBodyProps): ReactElement {
         <div className={styles.footer}>
           {/* the row is held whether or not a tour can start yet (the tours are known a moment after the page), so the foot never changes height */}
           {tour === undefined ? null : <div className={styles.tourSlot}>{tour}</div>}
+          {sidebar ? help?.('sidebar') : null}
           {sidebar ? (
             <SidebarItem
-              label={collapsed ? SIDEBAR_TOGGLE.expand : SIDEBAR_TOGGLE.collapse}
-              icon={collapsed ? 'expand' : 'collapse'}
-              aria-expanded={!collapsed}
-              onPress={onToggleCollapsed}
+              label={pinned ? SIDEBAR_TOGGLE.collapse : SIDEBAR_TOGGLE.expand}
+              icon={pinned ? 'collapse' : 'expand'}
+              aria-expanded={pinned}
+              onPress={onTogglePinned}
             />
           ) : null}
           {sidebar ? person?.('sidebar') : null}

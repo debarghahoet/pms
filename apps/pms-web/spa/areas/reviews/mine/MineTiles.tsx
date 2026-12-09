@@ -1,10 +1,10 @@
 // The figures above My reviews: the stage the person's review is at, when their next step is due, how many reviews wait on
 // them and, for a manager, how many assessments they still owe. Each opens what it counts; they keep their boxes while
 // loading. Imported by the skeleton, so it stays small.
+import { KpiStrip } from '@pms/ui';
 import type { WsReviewMineItem, WsReviewTeam } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
-import { CardGrid } from '../../../shared/layout.tsx';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
 import { daysLeft, needsYou, percentOf, reviewHref, reviewsHref } from '../model.ts';
@@ -27,7 +27,7 @@ export function MineTiles({ items, team, today }: MineTilesProps): ReactNode {
   const written = direct.filter((row) => row.managerSubmitted).length;
   const days = due === null ? null : daysLeft(due, today);
   return (
-    <CardGrid columns={team === undefined ? 3 : 4} dense>
+    <KpiStrip>
       <Kpi
         label={REVIEWS.mine.tiles.stage}
         value={current === undefined ? REVIEWS.mine.tiles.noReview : REVIEWS.stage[current.cycle.state]}
@@ -65,6 +65,6 @@ export function MineTiles({ items, team, today }: MineTilesProps): ReactNode {
           linkText={REVIEWS.mine.tiles.openTeam}
         />
       )}
-    </CardGrid>
+    </KpiStrip>
   );
 }

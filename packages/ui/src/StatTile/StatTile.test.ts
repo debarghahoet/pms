@@ -69,4 +69,11 @@ describe('StatTile', () => {
     rerender(h(StatTile, { label: 'Goals on track', value: '1,234', countUp: true }));
     expect(tile().querySelector('[data-component="count-up"]')).toBeNull(); // a string is shown as it is
   });
+  it('pads its card surface by --space-card, the same as a Card, and keeps its lines --space-tight apart', async () => {
+    const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+    const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+    const source = await fs.readFile(`${root}${decodeURIComponent(new URL('./StatTile.module.css', import.meta.url).pathname)}`, 'utf8');
+    expect(/\.root\[data-surface="card"\]\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/padding:\s*var\(--space-card\);/);
+    expect(/\.root\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/gap:\s*var\(--space-tight\);/);
+  });
 });

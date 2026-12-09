@@ -37,7 +37,7 @@ export function GoalCell({ goal }: { goal: WsOkrObjectiveSummary }): ReactNode {
 export function ProgressCell({ goal }: { goal: WsOkrObjectiveSummary }): ReactNode {
   return (
     <span className={styles.meter}>
-      <ProgressBar label={GOALS.progressLabel(goal.title)} value={goal.progress} hideLabel size="sm" tone={BAR_TONE[goal.status]} />
+      <ProgressBar label={GOALS.progressLabel(goal.title)} value={goal.progress} hideLabel size="md" tone={BAR_TONE[goal.status]} />
     </span>
   );
 }

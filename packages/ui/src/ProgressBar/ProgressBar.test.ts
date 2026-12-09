@@ -7,7 +7,7 @@ import { ProgressBar } from './ProgressBar.tsx';
 
 afterEach(cleanup);
 
-const fill = (bar: HTMLElement): string => bar.querySelector<HTMLElement>('span > span')?.style.getPropertyValue('--bar') ?? '';
+const fill = (bar: HTMLElement): string => bar.querySelector<HTMLElement>('span > span > span')?.style.getPropertyValue('--bar') ?? '';
 
 describe('ProgressBar', () => {
   it('is a progressbar named by its visible label, 0 to 100, with the value shown and announced', () => {
@@ -47,5 +47,15 @@ describe('ProgressBar', () => {
     const bar = screen.getByRole('progressbar');
     expect(bar.getAttribute('aria-valuenow')).toBe('100');
     expect(fill(bar)).toBe('100%');
+  });
+
+  it('draws a pace tick across the track when given one, clamped, and hidden from assistive technology', () => {
+    render(h(ProgressBar, { label: 'Achievement', value: 40, tick: 130 }));
+    const tick = document.querySelector<HTMLElement>('[data-part="tick"]');
+    expect(tick?.style.getPropertyValue('--tick')).toBe('100%');
+    expect(tick?.getAttribute('aria-hidden')).toBe('true');
+    cleanup();
+    render(h(ProgressBar, { label: 'Achievement', value: 40 }));
+    expect(document.querySelector('[data-part="tick"]')).toBeNull();
   });
 });

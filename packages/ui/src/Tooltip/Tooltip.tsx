@@ -21,6 +21,11 @@ export interface TooltipProps {
   placement?: 'top' | 'bottom' | 'start' | 'end';
   /** How long a pointer rests before it opens, in ms. 500 by default; focus opens it at once. */
   delay?: number;
+  /**
+   * Draws no tooltip while true, and keeps the trigger where it is in the tree. The sidebar's items use it when their words
+   * are showing, so an item that gains or loses its tooltip is never remounted (a focused one would lose its focus).
+   */
+  disabled?: boolean;
   className?: string;
 }
 
@@ -29,9 +34,9 @@ export interface TooltipProps {
  * own accessible name, and the full text stays in the page). It describes the trigger, opens above it,
  * and fades by opacity with a few pixels of travel. Escape closes it; it takes no focus and no room.
  */
-export function Tooltip({ content, children, focusable = false, placement = 'top', delay = 500, className }: TooltipProps): ReactElement {
+export function Tooltip({ content, children, focusable = false, placement = 'top', delay = 500, disabled = false, className }: TooltipProps): ReactElement {
   return (
-    <TooltipTrigger delay={delay} closeDelay={0}>
+    <TooltipTrigger delay={delay} closeDelay={0} isDisabled={disabled}>
       {focusable ? <Focusable>{children as ReactElement<DOMAttributes<FocusableElement>, string>}</Focusable> : children}
       <AriaTooltip placement={placement} offset={placement === 'start' || placement === 'end' ? TOOLTIP_OFFSET.beside : TOOLTIP_OFFSET.vertical} className={cx(styles.root, className)} style={STACKING} data-component="tooltip">
         {content}

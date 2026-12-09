@@ -13,10 +13,11 @@
     border-radius: var(--radius-control);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-1);                              /* a raised edge, as the reference's secondary button */
     color: var(--color-text);
     font-family: var(--text-control-family);
     font-size: var(--text-control);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
     line-height: var(--text-control-lh);
     letter-spacing: var(--text-control-tracking);
     text-align: center;
@@ -35,6 +36,13 @@
   .label,
   .busy {
     grid-area: 1 / 1;
+  }
+  /* a leading icon or a caret sits on the label's line, 8 from the words */
+  .label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
   }
   .busy {
     display: flex;                                            /* the icon is a 20 px flex item, not an inline box on the baseline */
@@ -55,6 +63,7 @@
   .root[data-variant="primary"] {
     border-color: var(--color-accent);
     background-color: var(--color-accent);
+    box-shadow: var(--shadow-glow);                           /* the one primary action carries a soft coloured glow */
     color: var(--color-on-accent);
   }
   .root[data-variant="primary"][data-hovered]:not([aria-disabled="true"]) {
@@ -67,6 +76,7 @@
   }
 
   .root[data-variant="quiet"] {
+    box-shadow: none;
     padding-inline: var(--space-3);
     border-color: transparent;                                /* a transparent hairline keeps the height equation */
     background-color: transparent;
@@ -86,6 +96,7 @@
 
   /* disabled with a reason (12 §3.0.2); a pending button keeps its variant's colours */
   .root[aria-disabled="true"]:not([data-pending]) {
+    box-shadow: none;
     border-color: var(--color-bg-disabled);
     background-color: var(--color-bg-disabled);
     color: var(--color-text-disabled);
@@ -93,6 +104,16 @@
   .root[data-variant="quiet"][aria-disabled="true"]:not([data-pending]) {
     border-color: transparent;
     background-color: transparent;
+  }
+
+  /* an icon-only button: a circle at the control's height, no horizontal padding */
+  .root[data-shape="icon"] {
+    min-inline-size: var(--size-control-sm);
+    padding-inline: 0;
+    border-radius: var(--radius-full);
+  }
+  .root[data-shape="icon"][data-size="md"] {
+    min-inline-size: var(--size-control-md);
   }
 
   .root[data-focus-visible] {

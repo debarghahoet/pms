@@ -1,29 +1,41 @@
-/* Delta: arrow, signed figure, period: one 20 px line, 4 between the arrow and the figure, 6 before the period. */
+/* Delta: a tinted pill holding the signed figure and an arrow, then the comparison in muted words, on one 24 px line. The pill
+   is the kit's chip (24 high, fully round): green for good news, red for bad, neutral for none. Ink on tint is 4.5:1 or better. */
 @layer components {
   .root {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--space-1);
-    min-block-size: 1lh;
+    gap: var(--space-0-5) var(--space-2);
+    min-block-size: var(--size-chip);
     font-size: var(--text-help);
     line-height: var(--text-help-lh);
     font-weight: var(--text-label-weight);
     letter-spacing: var(--text-help-tracking);
     font-variant-numeric: var(--font-numeric);
-    color: var(--color-text-muted);
   }
-  .root[data-tone="positive"] {
+  .pill {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--size-chip);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-chip);
+    background-color: var(--color-neutral-bg);
+    color: var(--color-neutral-text);
+  }
+  .root[data-tone="positive"] .pill {
+    background-color: var(--color-success-bg);
     color: var(--color-success-text);
   }
-  .root[data-tone="danger"] {
+  .root[data-tone="danger"] .pill {
+    background-color: var(--color-danger-bg);
     color: var(--color-danger-text);
   }
   .change {
     white-space: nowrap;
   }
   .period {
-    margin-inline-start: var(--space-1-5);
     color: var(--color-text-muted);
     font-weight: var(--text-help-weight);
   }

@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { RouterProvider } from 'react-aria-components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKELETON_DELAY_MS, SKELETON_ROWS } from '../Skeleton/Skeleton.tsx';
-import { DataTable, type DataTableColumn, type DataTableProps } from './DataTable.tsx';
+import { DataTable, type DataTableColumn, type DataTableProps, columnOrderViolations } from './DataTable.tsx';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -149,6 +149,41 @@ describe('DataTable', () => {
       fireEvent.click(screen.getByText('Tech').closest('td')!, { metaKey: true });
       fireEvent.click(screen.getByText('Marketing').closest('td')!);
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the numeric-columns-last rule', () => {
+    const text = { id: 'name' };
+    const number = { id: 'weight', align: 'end' as const };
+    const actions = { id: 'actions', align: 'end' as const, hideHeader: true };
+
+    it('accepts text columns, then numeric columns, then an actions column', () => {
+      expect(columnOrderViolations([text, { id: 'stage' }, number, { id: 'share', align: 'end' as const }, actions])).toEqual([]);
+      expect(columnOrderViolations([text, { id: 'menu', hideHeader: true }])).toEqual([]);
+      expect(columnOrderViolations([])).toEqual([]);
+    });
+
+    it('names a start-aligned column that follows a numeric one', () => {
+      expect(columnOrderViolations([text, { id: 'stage' }, number, { id: 'updated' }])).toEqual([
+        'column "updated" is start-aligned but follows the numeric column "weight": numeric columns go last',
+      ]);
+    });
+
+    it('lets a start-aligned actions column (a chevron or menu) follow, and no other', () => {
+      expect(columnOrderViolations([text, number, { id: 'more', hideHeader: true }])).toEqual([]);
+      expect(columnOrderViolations([text, number, { id: 'more' }, { id: 'later' }]).length).toBe(2);
+    });
+
+    it('fails the test that renders a table that breaks it, and right-aligns the numeric header with its values', () => {
+      const columns: DataTableColumn<{ n: string }>[] = [
+        { id: 'name', header: 'Goal', cell: (r) => r.n },
+        { id: 'weight', header: 'Weight', align: 'end', cell: () => '40%' },
+      ];
+      render(h(DataTable<{ n: string }>, { caption: 'Goals', columns, rows: [{ n: 'A' }], rowKey: (r) => r.n }));
+      expect(screen.getByRole('columnheader', { name: 'Weight' }).getAttribute('data-align')).toBe('end');
+      cleanup();
+      const bad = [columns[1]!, columns[0]!];
+      expect(() => render(h(DataTable<{ n: string }>, { caption: 'Goals', columns: bad, rows: [{ n: 'A' }], rowKey: (r) => r.n }))).toThrow(/numeric columns go last/);
     });
   });
 });

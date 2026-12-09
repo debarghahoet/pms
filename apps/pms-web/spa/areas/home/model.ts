@@ -48,11 +48,11 @@ export const STEP_HREF: Readonly<Record<WsHomeChecklistStep, string>> = {
   review_cycle: '/reviews?tab=cycles&new=1',
 };
 
-/** "Overdue by 2 days", "Due today", "Due Fri 11 Dec · in 2 days": the date first, the relative part beside it. */
+/** The date of something due: "Due Sat 12 Dec", "Due today" or "Overdue since Thu 10 Dec". */
 export function dueText(dueOn: string, today: string): string {
   const days = daysBetween(today, dueOn);
-  if (days < 0) return H.when.overdue(-days);
-  return days === 0 ? H.when.dueToday : H.when.due(formatDate(dueOn, { dense: true, today }), days);
+  if (days === 0) return H.when.dueToday;
+  return days < 0 ? H.when.overdueSince(formatDate(dueOn, { dense: true, today })) : H.when.due(formatDate(dueOn, { dense: true, today }));
 }
 
 /** When a meeting is: "Today", "Tomorrow", or the date. */
@@ -62,23 +62,41 @@ export function whenText(date: string, today: string, startTime: string | null):
   return startTime === null ? day : H.when.at(day, startTime);
 }
 
+/** How soon a date is, in a few words for the row's end, and whether it is late or near. */
+export function relativeOf(date: string, today: string): { relative: string; urgency: AttentionRow['urgency'] } {
+  const days = daysBetween(today, date);
+  if (days < 0) return { relative: H.when.late(-days), urgency: 'overdue' };
+  return { relative: days === 0 ? H.when.todayShort : H.when.inDays(days), urgency: days <= 2 ? 'soon' : null };
+}
+
 /** A check-in task from API-007 as a row, in the words and at the address the tasks page uses. */
 export function taskRow(task: Task, today: string): AttentionRow {
   const badge = dueBadge(task, today);
+  const rel = relativeOf(task.dueOn, today);
   return {
     key: `task:${task.kind}:${task.kind === 'hold_checkin' ? task.assignmentId : task.recordId}`,
     kind: 'checkin',
     href: taskHref(task),
     title: taskTitle(task, today),
-    detail: null,
-    due: badge.text,
-    overdue: badge.overdue,
+    meta: `${H.attention.kind.checkin} · ${badge.text}`,
+    relative: rel.relative,
+    urgency: badge.overdue ? 'overdue' : rel.urgency,
   };
 }
 
-const dueFor = (item: WsHomeAttention, today: string): string | null => {
-  if (item.dueOn === null || item.kind === 'target_behind') return null;
-  return item.kind === 'meeting_soon' ? whenText(item.dueOn, today, null) : dueText(item.dueOn, today);
+const rowOf = (item: WsHomeAttention, today: string): AttentionRow => {
+  const meeting = item.kind === 'meeting_soon';
+  const when = item.dueOn === null || item.kind === 'target_behind' ? null : meeting ? whenText(item.dueOn, today, null) : dueText(item.dueOn, today);
+  const rel = item.dueOn === null || item.kind === 'target_behind' ? null : relativeOf(item.dueOn, today);
+  return {
+    key: `${item.kind}:${item.id ?? 'group'}`,
+    kind: item.kind,
+    href: attentionHref(item),
+    title: H.attention.heading(item),
+    meta: when === null ? H.attention.kind[item.kind] : `${H.attention.kind[item.kind]} · ${when}`,
+    relative: rel === null || meeting ? null : rel.relative,
+    urgency: rel === null || meeting ? null : rel.urgency,
+  };
 };
 
 /** How many rows the attention list holds at most. */
@@ -89,19 +107,8 @@ export const ATTENTION_MAX = 12;
  * server gave within each group, at most {@link ATTENTION_MAX}.
  */
 export function attentionRows(items: readonly WsHomeAttention[], tasks: readonly Task[], today: string): AttentionRow[] {
-  const rows: AttentionRow[] = [
-    ...items.map((item) => ({
-      key: `${item.kind}:${item.id ?? 'group'}`,
-      kind: item.kind,
-      href: attentionHref(item),
-      title: H.attention.heading(item),
-      detail: H.attention.detail(item),
-      due: dueFor(item, today),
-      overdue: item.dueOn !== null && item.dueOn < today && item.kind !== 'meeting_soon',
-    })),
-    ...tasks.map((task) => taskRow(task, today)),
-  ];
-  return [...rows.filter((row) => row.overdue), ...rows.filter((row) => !row.overdue)].slice(0, ATTENTION_MAX);
+  const rows: AttentionRow[] = [...items.map((item) => rowOf(item, today)), ...tasks.map((task) => taskRow(task, today))];
+  return [...rows.filter((row) => row.urgency === 'overdue'), ...rows.filter((row) => row.urgency !== 'overdue')].slice(0, ATTENTION_MAX);
 }
 
 /** Whether a list is finished: every step done. */

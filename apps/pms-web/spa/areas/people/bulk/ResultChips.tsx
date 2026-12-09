@@ -1,11 +1,9 @@
-import { StatusChip } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { Muted } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './bulk.module.css';
-import { type LineResult, RESULT_TONE } from './results.ts';
-
-const ICON = { added: 'check-circle', failed: 'error', skipped: 'triangle' } as const;
+import type { LineResult } from './results.ts';
 
 const managerWords = (manager: Extract<LineResult, { kind: 'added' }>['manager']): string | null => {
   const words = PEOPLE.bulk.result;
@@ -15,13 +13,12 @@ const managerWords = (manager: Extract<LineResult, { kind: 'added' }>['manager']
 
 /** A line's result as chips: always words, with the tone and shape supporting them. */
 export function ResultChips({ result }: { result: LineResult }): ReactNode {
-  const icon = result.kind === 'added' || result.kind === 'failed' || result.kind === 'skipped' ? ICON[result.kind] : undefined;
   const note = result.kind === 'failed' ? result.reason : result.kind === 'added' ? managerWords(result.manager) : null;
   return (
     <span className={styles.result}>
-      <StatusChip tone={RESULT_TONE[result.kind]} {...(icon === undefined ? {} : { icon })}>
+      <StateChip kind="bulkLine" state={result.kind}>
         {PEOPLE.bulk.result[result.kind]}
-      </StatusChip>
+      </StateChip>
       {note === null ? null : <Muted>{note}</Muted>}
     </span>
   );

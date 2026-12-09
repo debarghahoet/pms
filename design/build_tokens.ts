@@ -333,7 +333,7 @@ function mix(a: Colour, pct: number, b: Colour): Colour {
 }
 
 // --------------------------------------------------------------------------- CSS names
-const PRIMITIVE_RE = /^(blue|gray|green|amber|red)-\d+$/;
+const PRIMITIVE_RE = /^(blue|gray|green|amber|red|mint|sky|purple)-\d+$/;
 const TYPE_FIELDS: Record<string, string> = {
   fontSize: '', lineHeight: '-lh', fontWeight: '-weight', letterSpacing: '-tracking', fontFamily: '-family', fontVariantNumeric: '-numeric',
 };
@@ -619,11 +619,11 @@ export function main(argv: readonly string[]): number {
   // "#106CF7 is never text" and the fixed brand colours
   const colours = mapAt(tree, 'colors');
   for (const k of colours.keys()) {
-    if ((k.startsWith('text') || k.endsWith('-text')) && T.get(`colors.${k}`).toUpperCase() === '#106CF7') {
-      fail('g', `colors.${k} is #106CF7, which is never a text colour`);
+    if ((k.startsWith('text') || k.endsWith('-text')) && T.get(`colors.${k}`).toUpperCase() === '#4F46E5') {
+      fail('g', `colors.${k} is #4F46E5, which is never a text colour`);
     }
   }
-  const fixed: [string, string][] = [['accent', '#106CF7'], ['focus-ring', '#106CF7'], ['on-accent', '#FFFFFF'], ['text', '#171717'], ['bg-canvas', '#FFFFFF']];
+  const fixed: [string, string][] = [['accent', '#4F46E5'], ['focus-ring', '#4F46E5'], ['on-accent', '#FFFFFF'], ['text', '#101828'], ['bg-canvas', '#FFFFFF']];
   for (const [k, v] of fixed) if (T.get(`colors.${k}`).toUpperCase() !== v) fail('g', `colors.${k} must be ${v} (11 §2)`);
 
   // ================================================================ (b) nesting
@@ -679,14 +679,14 @@ export function main(argv: readonly string[]): number {
         ? "none: the container clips (overflow), so the browser's inner radius r - border applies"
         : `--radius-${(result !== null ? radiusScale.get(result) : undefined) ?? '?'}`;
     if (mode === 'own') token = `own radius ${stripBraces(exp)} (inset >= r_outer)`;
-    if (R === 10 && ins === 4 && result === 6 && mode === 'concentric') userExample = true;
+    if (R === 12 && ins === 4 && result === 8 && mode === 'concentric') userExample = true;
     const shown = result !== null ? fmtPx(result) : '-';
     say(`  ${left(key, 24)} ${left(mode, 10)} ${right(fmtPx(R), 7)} ${right(fmtPx(ins), 6)} ${right(shown, 7)}  ${token}`);
     tables.push(`| ${key} | ${mode} | ${fmtPx(R)} | ${fmtPx(ins)} | ${shown} | ${token} |`);
   }
   tables.push('');
-  if (userExample) say("  ok: the user's example (outer 10, inset 4 -> 6) is in the table and lands on --radius-6");
-  else fail('b', "the user's example (outer 10, inset 4 -> 6) is missing");
+  if (userExample) say("  ok: the user's example (outer 12, inset 4 -> 8) is in the table and lands on --radius-8");
+  else fail('b', "the user's example (outer 12, inset 4 -> 8) is missing");
 
   // ================================================================ (c) control heights
   say('\n(c) Control heights: content (line-height, chip or control) + 2 x padding-block + borders x border = size');
@@ -754,9 +754,9 @@ export function main(argv: readonly string[]): number {
     if (x % 4 === 0 || (halfOk && x % 2 === 0)) return;
     fail('d', `${where} = ${fmtPx(x)} px is off the grid`);
   };
-  for (const [k, v] of mapAt(tree, 'spacing')) onGrid(`spacing.${k}`, v as string, k.endsWith('-5'));
+  for (const [k, v] of mapAt(tree, 'spacing')) onGrid(`spacing.${k}`, T.resolve(v as string), k.endsWith('-5'));
   for (const [k, e] of mapAt(tree, 'typography')) onGrid(`typography.${k}.lineHeight`, T.resolve(field(e, 'lineHeight')));
-  const exemptSizes: Record<string, string> = { border: 'the 1 px hairline (the one exception, 11 §4)' };
+  const exemptSizes: Record<string, string> = { border: 'the 1 px hairline (the one exception, 11 §4)', 'accent-bar': 'the 3 px marker bar of the current item (the second exception, 11 §4)' };
   const halfSizes = new Set(['focus-ring', 'focus-ring-offset']);
   for (const [k, v] of mapAt(tree, 'sizes')) onGrid(`sizes.${k}`, v as string, halfSizes.has(k), Object.hasOwn(exemptSizes, k) ? exemptSizes[k] : undefined);
   for (const [k, v] of mapAt(tree, 'layout')) onGrid(`layout.${k}`, v as string);
@@ -807,7 +807,7 @@ export function main(argv: readonly string[]): number {
   say('\n(g) Baseline conformance, derivations and primitive use');
   const baseline: [string, [string, number][]][] = [
     ['spacing', [['0', 0], ['0-5', 2], ['1', 4], ['1-5', 6], ['2', 8], ['3', 12], ['4', 16], ['5', 20], ['6', 24], ['8', 32], ['10', 40], ['12', 48], ['16', 64]]],
-    ['rounded', [['0', 0], ['2', 2], ['4', 4], ['6', 6], ['8', 8], ['10', 10], ['12', 12], ['16', 16], ['full', 9999]]],
+    ['rounded', [['0', 0], ['2', 2], ['4', 4], ['6', 6], ['8', 8], ['10', 10], ['12', 12], ['14', 14], ['16', 16], ['20', 20], ['full', 9999]]],
   ];
   for (const [g, exp] of baseline) {
     const got = new Map<string, number>();
@@ -815,13 +815,13 @@ export function main(argv: readonly string[]): number {
     const same = got.size === exp.length && exp.every(([k, v]) => got.get(k) === v);
     if (!same) fail('g', `${g} scale differs from the baseline in 11`);
   }
-  const semR: [string, number][] = [['control', 6], ['checkbox', 4], ['chip', 9999], ['card', 12], ['popover', 10], ['dialog', 16]];
+  const semR: [string, number][] = [['control', 10], ['checkbox', 4], ['chip', 9999], ['card', 16], ['popover', 12], ['dialog', 20]];
   for (const [k, v] of semR) if (px(T.get(`rounded.${k}`)) !== v) fail('g', `rounded.${k} must be ${v}`);
   for (const [k, v] of [['control-sm', 32], ['control-md', 36], ['control-lg', 40], ['control-touch', 44]] as const) {
     if (px(T.get(`sizes.${k}`)) !== v) fail('g', `sizes.${k} must be ${v}`);
   }
   const typography = mapAt(tree, 'typography');
-  const typeScale: [string, number, number][] = [['xs', 12, 16], ['sm', 13, 20], ['ui', 14, 20], ['body', 16, 24], ['lg', 18, 28], ['xl', 20, 28], ['2xl', 24, 32]];
+  const typeScale: [string, number, number][] = [['xs', 12, 16], ['sm', 13, 20], ['ui', 14, 20], ['body', 16, 24], ['lg', 18, 28], ['xl', 20, 28], ['2xl', 24, 32], ['3xl', 28, 36], ['4xl', 36, 40]];
   for (const [k, s, l] of typeScale) {
     const e = typography.get(k);
     if (e === undefined) throw new KeyError(k);
@@ -829,7 +829,7 @@ export function main(argv: readonly string[]): number {
   }
   for (const [k, e] of typography) {
     const w = T.resolve(field(e, 'fontWeight'));
-    if (w !== '400' && w !== '500') fail('g', `typography.${k}: weight must be 400 or 500 (600 needs a written reason)`);
+    if (w !== '400' && w !== '500') fail('g', `typography.${k}: weight must be 400 or 500 (one regular weight; medium for the few labels and figures that must stand out)`);
   }
   // popover above dialog: AG-00's decision of 5 Dec 2026 (11 §7.3 still lists popover 30, dialog 40)
   for (const [k, v] of [['base', '0'], ['sticky', '10'], ['banner', '20'], ['dialog', '30'], ['popover', '40'], ['skiplink', '50']]) {
@@ -839,7 +839,7 @@ export function main(argv: readonly string[]): number {
     if (T.get(`motion.${k}`) !== v) fail('g', `motion.${k} must be ${v}`);
   }
   const shadows: [string, string][] = [
-    ['shadow-0', 'none'], ['shadow-1', '0 1px 3px rgba(0, 0, 0, 0.06)'], ['shadow-2', '0 8px 24px rgba(0, 0, 0, 0.08)'], ['shadow-3', '0 16px 48px rgba(0, 0, 0, 0.12)'],
+    ['shadow-0', 'none'], ['shadow-1', '0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px -2px rgba(16, 24, 40, 0.04)'], ['shadow-2', '0 12px 32px -4px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.04)'], ['shadow-3', '0 24px 56px -8px rgba(16, 24, 40, 0.18), 0 4px 12px rgba(16, 24, 40, 0.06)'],
   ];
   for (const [k, v] of shadows) if (T.get(`elevation.${k}`) !== v) fail('g', `elevation.${k} must be ${v}`);
   if (bp.get('sm') !== 600 || bp.get('lg') !== 1024) fail('g', 'breakpoints must be 600 and 1024 (09 §10.5)');
@@ -882,7 +882,7 @@ export function main(argv: readonly string[]): number {
         const last = r.split('.').pop() as string;
         if (!PRIMITIVE_RE.test(last)) fail('g', `colors.${k}: semantic colours reference primitives, not other semantic tokens`);
         used.add(last);
-      } else if (!/^rgba\(23, 23, 23, 0?\.\d+\)$/.test(v)) {
+      } else if (!/^rgba\(16, 24, 40, 0?\.\d+\)$/.test(v)) {
         fail('g', `colors.${k}: raw value; reference a primitive (or use ink rgba for overlays)`);
       }
     }

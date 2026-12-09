@@ -13,7 +13,153 @@
     list-style: none;
   }
 
+
+  /* the toolbar: the cycle's chip at the end, on one centre line */
+  .toolbar,
+  .toolbar > div {
+    align-items: center;
+  }
+
+  /* the distribution card's body: the legend at the end of one line, then the chart */
+  .chartBody {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .legend {
+    justify-content: flex-end;
+    min-block-size: var(--space-5);
+  }
+
+  /* the grid: a column of row names and three columns of cells under two header lines; the cells are equal and fill the card's body */
+  .matrix {
+    display: grid;
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    align-items: stretch;
+    min-block-size: 100%;
+  }
+
+  .matrixRow {
+    display: contents;
+  }
+
+  .potentialTitle,
+  .performanceTitle,
+  .colHead,
+  .rowHead {
+    display: flex;
+    align-items: center;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+  }
+
+  .potentialTitle {
+    grid-column: 2 / -1;
+    justify-content: center;
+  }
+
+  .performanceTitle {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .colHead {
+    justify-content: center;
+  }
+
+  .rowHead {
+    padding-inline-end: var(--space-2);
+  }
+
+  /* a cell is a button, tinted by what it means (its zone: good, steady or attention) with a stronger edge of the same hue; an empty cell
+     keeps its zone at the lighter step. The count is the cell's main thing; its share and name are small and quiet under and beside it. */
+  .cell {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-12);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-track);
+    color: var(--color-text);
+    font: inherit;
+    text-align: start;
+    cursor: default;
+  }
+  .cell[data-zone="good"] {
+    border-color: var(--color-zone-good-border);
+    background-color: var(--color-zone-good);
+  }
+  .cell[data-zone="steady"] {
+    border-color: var(--color-zone-steady-border);
+    background-color: var(--color-zone-steady);
+  }
+  .cell[data-zone="attention"] {
+    border-color: var(--color-zone-attention-border);
+    background-color: var(--color-zone-attention);
+  }
+  .cell[data-zone="good"][data-empty] {
+    border-color: var(--color-zone-good-empty-border);
+    background-color: var(--color-zone-good-empty);
+  }
+  .cell[data-zone="steady"][data-empty] {
+    border-color: var(--color-zone-steady-empty-border);
+    background-color: var(--color-zone-steady-empty);
+  }
+  .cell[data-zone="attention"][data-empty] {
+    border-color: var(--color-zone-attention-empty-border);
+    background-color: var(--color-zone-attention-empty);
+  }
+  .cell:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  .top {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1-5);
+    min-inline-size: 0;
+  }
+
   .count {
-    font-weight: var(--font-weight-medium);
+    flex: none;
+    font-size: var(--text-3xl);
+    line-height: var(--text-3xl-lh);
+    letter-spacing: var(--text-3xl-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .cellName {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+  }
+
+  .cellShare {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  /* a person in a table cell: a small avatar and the name on one line */
+  .person {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
   }
 }

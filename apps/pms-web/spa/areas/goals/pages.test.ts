@@ -26,9 +26,10 @@ describe('Goals: the list', () => {
     expect(within(table).getByRole('link', { name: /Ship the billing rewrite/ }).getAttribute('href')).toBe('/goals?objective=' + fakeId(1));
     expect(within(table).getAllByText('50%').length).toBeGreaterThan(0);
     expect(within(table).getAllByText(GOALS.statuses.at_risk).length).toBeGreaterThan(0);
+    expect(screen.getByRole('group', { name: GOALS.tiles.label })).toBeTruthy();
     expect(screen.getByRole('group', { name: GOALS.tiles.average })).toBeTruthy();
     expect(screen.getByRole('group', { name: GOALS.tiles.atRisk }).textContent).toContain('of 2');
-    expect(screen.getByRole('progressbar', { name: GOALS.tiles.weight }).getAttribute('aria-valuetext')).toBe('50 of 100');
+    expect(screen.getByText(GOALS.table.weight(50))).toBeTruthy(); // the card's foot: how much of the 100 is assigned
     expect(document.querySelector('[data-tour="goals.primary"]')?.textContent).toBe(GOALS.newGoal);
     expect(document.querySelector('[data-tour="goals.views"]')).not.toBeNull();
     expect(document.querySelector('[data-tour="goals.list"]')).not.toBeNull();
@@ -40,7 +41,7 @@ describe('Goals: the list', () => {
     const { router } = await openGoals(worker, '/goals?view=company&period=2027-Q1&status=at_risk');
     expect(router.state.location.search).toMatchObject({ view: 'company', period: '2027-Q1', status: 'at_risk' });
     expect(reads(worker)[0]).toBe('GET /api/v1/goals/objectives?view=company&periodKey=2027-Q1&status=at_risk');
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(GOALS.empty.status.title); // the quarter has goals; none with this status
+    expect(screen.getByRole('heading', { level: 2, name: GOALS.empty.status.title })).toBeTruthy(); // the quarter has goals; none with this status
     await press(GOALS.empty.status.action);
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('status', 'at_risk'));
   });
@@ -62,24 +63,26 @@ describe('Goals: the summary strip', () => {
     expect(strip(GOALS.tiles.average).textContent).toContain('No change'); // 30% now, 30% the quarter before
     expect(strip(GOALS.tiles.average).textContent).toContain('vs last quarter');
     expect(strip(GOALS.tiles.onTrack).textContent).toContain('of 3');
-    expect(strip(GOALS.tiles.onTrack).textContent).toContain('33% of goals');
+    expect(strip(GOALS.tiles.onTrack).textContent).not.toContain('% of goals'); // the same fact is not said twice
     expect(strip(GOALS.tiles.atRisk).textContent).toContain(GOALS.tiles.plusOff(1));
     expect(strip(GOALS.tiles.waiting).textContent).toContain(GOALS.tiles.waitingSome);
     expect(strip(GOALS.tiles.waiting).textContent).toContain('1');
-    // each figure opens what it counts
-    const main = within(screen.getByRole('main'));
-    expect(main.getByRole('link', { name: GOALS.tiles.showAll }).getAttribute('href')).toBe('/goals');
-    expect(main.getByRole('link', { name: GOALS.tiles.showOnTrack }).getAttribute('href')).toBe('/goals?status=on_track');
-    expect(main.getByRole('link', { name: GOALS.tiles.showAtRisk }).getAttribute('href')).toBe('/goals?status=at_risk');
-    expect(within(screen.getByRole('main')).getByRole('link', { name: GOALS.tiles.reviewThem }).getAttribute('href')).toBe('/goals?view=team');
-    // the breakdown is behind a disclosure, so the list stays on the first screen
-    expect(screen.getByText(GOALS.breakdown.show)).toBeTruthy();
+    // the tiles only read: none is selected, and the chart under them always draws the average
+    expect(document.querySelector('[role="radio"], [data-selected-item]')).toBeNull();
+    expect(screen.getByRole('region', { name: GOALS.chart.title(GOALS.tiles.average) })).toBeTruthy();
+    // only the big value takes its colour, from its state: on track green, at risk amber, waiting purple; the average against the quarter's pace (30% at 76% gone: red)
+    const tone = (name: string): string | undefined => strip(name).dataset['tone'];
+    expect(tone(GOALS.tiles.onTrack)).toBe('positive');
+    expect(tone(GOALS.tiles.atRisk)).toBe('warning');
+    expect(tone(GOALS.tiles.waiting)).toBe('waiting');
+    expect(tone(GOALS.tiles.average)).toBe('danger');
   });
 
   it('shows the goals off track as the fourth figure for someone who approves nothing', async () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([goal(1, { status: 'off_track' })])), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     await openGoals(worker);
     expect(screen.getByRole('group', { name: GOALS.tiles.offTrack }).textContent).toContain('of 1');
+    expect(screen.getByRole('group', { name: GOALS.tiles.offTrack }).dataset['tone']).toBe('danger');
     expect(screen.queryByRole('group', { name: GOALS.tiles.waiting })).toBeNull();
   });
 });
@@ -124,8 +127,9 @@ describe('Goals: loading and errors', () => {
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(GOALS.title);
     expect(within(region as HTMLElement).getAllByRole('tab').length).toBe(5);
-    expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
-    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(5); // the four figures and the weight card keep their boxes on My goals
+    expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
+    expect(region?.querySelectorAll('[data-component="kpi-strip"]')).toHaveLength(1); // the strip of four figures is one card
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2); // the chart's card and the goals' card keep their boxes
     // the header keeps its primary action's box while loading, so the title row does not move when the page arrives
     expect(document.querySelectorAll('main [data-component="button"][data-variant="primary"]')).toHaveLength(1);
     act(() => answer());

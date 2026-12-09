@@ -1,11 +1,11 @@
 // The sidebar's items for a session (12 CMP-65). Which items show is the server's call, through the session's
 // capabilities (LL-28); their groups, order, labels, icons and places are fixed here, the same for every team (UX-24):
-// Performance (the workspace's six, then Tasks for someone with check-in work), Insights (Insights for managers and
-// admins, Calibration for admins), and for admins an Admin group of People, Departments, Review cycles and the Grade scale,
-// which are tabs of the areas, linked directly so they are not hidden behind a menu. Someone who is not an admin keeps
-// People, which the session gives everyone, in a small Organisation group of its own.
+// Performance (the workspace's six, then Tasks for someone with check-in work), Insights (for managers and admins), and
+// Organisation: People, which the session gives everyone, and for an admin one "Admin" item in its place, which holds
+// People, Departments, Review cycles, Calibration and the Grade scale (tabs of the areas, each still a link of its own).
+// That keeps an admin's main menu at 8 items (docs/design/dashboard-ux-analysis.md, rule 13).
 import { type Capability, type NavItem, navItemsFor } from '@pms/contracts/api';
-import type { IconName, RoleNavGroup, RoleNavItem, RoleNavProps } from '@pms/ui';
+import type { IconName, RoleNavGroup, RoleNavItem, RoleNavMenu, RoleNavProps } from '@pms/ui';
 
 /** The items' labels. */
 export const NAV_LABELS: Readonly<Record<NavItem, string>> = {
@@ -46,20 +46,23 @@ export const NAV_ICONS: Readonly<Record<NavItem, IconName>> = {
   tasks: 'tasks',
 };
 
-export type NavGroupId = 'performance' | 'insights' | 'organisation' | 'admin';
+export type NavGroupId = 'performance' | 'insights' | 'organisation';
 
 /** The groups, in order, with their small headings. */
 export const NAV_GROUPS: Readonly<Record<NavGroupId, string>> = {
   performance: 'Performance',
   insights: 'Insights',
   organisation: 'Organisation',
-  admin: 'Admin',
 };
-const GROUP_ORDER: readonly NavGroupId[] = ['performance', 'insights', 'organisation', 'admin'];
+const GROUP_ORDER: readonly NavGroupId[] = ['performance', 'insights', 'organisation'];
 
-/** An item and the group it sits in. */
+/** The one menu item: the admin's screens, under one "Admin" in the main menu. */
+export const ADMIN_MENU = { id: 'admin', label: 'Admin', icon: 'settings', tour: 'shell.admin' } as const satisfies Pick<RoleNavMenu, 'id' | 'label' | 'icon' | 'tour'>;
+
+/** An item and the group it sits in; `menu` names the menu it is a link of, when it is not in the main menu itself. */
 export interface NavEntry extends RoleNavItem {
   group: NavGroupId;
+  menu?: typeof ADMIN_MENU.id;
 }
 
 /**
@@ -68,15 +71,15 @@ export interface NavEntry extends RoleNavItem {
  * They are local to the navigation: the contract's items stay the nine areas the router prefetches.
  */
 const ADMIN_LINKS: readonly (NavEntry & { capability: Capability })[] = [
-  { id: 'calibration', label: 'Calibration', href: '/reviews?tab=calibration', icon: 'grid', group: 'insights', capability: 'workspace.admin' },
-  { id: 'departments', label: 'Departments', href: '/people?view=departments', icon: 'building', group: 'admin', capability: 'workspace.admin' },
-  { id: 'review_cycles', label: 'Review cycles', href: '/reviews?tab=cycles', icon: 'cycle', group: 'admin', capability: 'workspace.admin' },
-  { id: 'grade_scale', label: 'Grade scale', href: '/reviews?tab=grades', icon: 'chart', group: 'admin', capability: 'workspace.admin' },
+  { id: 'departments', label: 'Departments', href: '/people?view=departments', icon: 'building', group: 'organisation', menu: 'admin', capability: 'workspace.admin' },
+  { id: 'review_cycles', label: 'Review cycles', href: '/reviews?tab=cycles', icon: 'cycle', group: 'organisation', menu: 'admin', capability: 'workspace.admin' },
+  { id: 'calibration', label: 'Calibration', href: '/reviews?tab=calibration', icon: 'grid', group: 'organisation', menu: 'admin', capability: 'workspace.admin' },
+  { id: 'grade_scale', label: 'Grade scale', href: '/reviews?tab=grades', icon: 'chart', group: 'organisation', menu: 'admin', capability: 'workspace.admin' },
 ];
 
-function groupOf(id: NavItem, admin: boolean): NavGroupId {
+function groupOf(id: NavItem): NavGroupId {
   if (id === 'insights') return 'insights';
-  if (id === 'people') return admin ? 'admin' : 'organisation';
+  if (id === 'people') return 'organisation';
   return 'performance';
 }
 
@@ -88,7 +91,9 @@ export function navFor(capabilities: readonly Capability[]): NavEntry[] {
     label: NAV_LABELS[id],
     href: NAV_HREFS[id],
     icon: NAV_ICONS[id],
-    group: groupOf(id, admin),
+    group: groupOf(id),
+    // an admin's People is the first link of the Admin menu
+    ...(id === 'people' && admin ? { menu: ADMIN_MENU.id } : {}),
   }));
   const links: NavEntry[] = ADMIN_LINKS.filter((link) => capabilities.includes(link.capability)).map((link) => ({
     id: link.id,
@@ -96,17 +101,30 @@ export function navFor(capabilities: readonly Capability[]): NavEntry[] {
     href: link.href,
     icon: link.icon,
     group: link.group,
+    ...(link.menu === undefined ? {} : { menu: link.menu }),
   }));
   const all = [...areas, ...links];
   return GROUP_ORDER.flatMap((group) => all.filter((entry) => entry.group === group));
 }
 
-/** The sidebar's groups for a session: only those with an item. */
+/**
+ * The sidebar's groups for a session: only those with an item. The links of the Admin menu come as one item that holds
+ * them, where the first of them (People) would be, so the main menu shows "Admin" once.
+ */
 export function navGroupsFor(capabilities: readonly Capability[]): RoleNavGroup[] {
   const entries = navFor(capabilities);
-  return GROUP_ORDER.map((group) => ({ id: group, label: NAV_GROUPS[group], items: entries.filter((entry) => entry.group === group) })).filter(
-    (group) => group.items.length > 0,
-  );
+  const link = ({ id, label, href, icon }: NavEntry): RoleNavItem => ({ id, label, href, icon });
+  const itemsOf = (group: NavGroupId): RoleNavGroup['items'] => {
+    const here = entries.filter((entry) => entry.group === group);
+    const held = here.filter((entry) => entry.menu === ADMIN_MENU.id).map(link);
+    const items: RoleNavGroup['items'][number][] = [];
+    for (const entry of here) {
+      if (entry.menu === undefined) items.push(link(entry));
+      else if (entry === here.find((candidate) => candidate.menu === entry.menu)) items.push({ ...ADMIN_MENU, items: held });
+    }
+    return items;
+  };
+  return GROUP_ORDER.map((group) => ({ id: group, label: NAV_GROUPS[group], items: itemsOf(group) })).filter((group) => group.items.length > 0);
 }
 
 const pathOf = (href: string): string => href.split('?')[0] ?? href;

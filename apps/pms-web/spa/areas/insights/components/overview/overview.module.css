@@ -32,7 +32,7 @@
     min-inline-size: 4ch;
     font-family: var(--text-card-title-family);
     font-size: var(--text-card-title);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
     line-height: var(--text-card-title-lh);
     font-variant-numeric: var(--font-numeric);
     text-align: end;

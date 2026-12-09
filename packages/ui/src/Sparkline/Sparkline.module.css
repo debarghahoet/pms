@@ -14,13 +14,13 @@
     color: var(--color-text-muted);
   }
   .root[data-tone="positive"] {
-    color: var(--color-success-text);
+    color: var(--color-data-positive);
   }
   .root[data-tone="warning"] {
-    color: var(--color-warning-text);
+    color: var(--color-data-caution);
   }
   .root[data-tone="danger"] {
-    color: var(--color-danger-text);
+    color: var(--color-data-negative);
   }
   .line {
     fill: transparent;

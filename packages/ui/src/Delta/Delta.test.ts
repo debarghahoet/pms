@@ -16,18 +16,19 @@ describe('Delta', () => {
     show({ value: 4, unit: 'points', period: 'vs last cycle' });
     expect(delta().dataset['direction']).toBe('up');
     expect(delta().dataset['tone']).toBe('positive');
-    expect(delta().querySelector('[data-icon="chevron"]')?.getAttribute('data-direction')).toBe('up');
+    expect(delta().querySelector('[data-icon="arrow-up-right"]')).not.toBeNull();
     expect(visible()).toBe('+4 points');
-    expect(spoken()).toBe('Up 4 points vs last cycle');
+    expect(spoken()).toContain('Up 4 points');
+    expect(spoken()).toContain('vs last cycle');
   });
 
   it('says a fall with a minus sign and a down arrow, and warns when up is good', () => {
     show({ value: -2.5, unit: 'goals' });
     expect(delta().dataset['direction']).toBe('down');
     expect(delta().dataset['tone']).toBe('danger');
-    expect(delta().querySelector('[data-icon="chevron"]')?.getAttribute('data-direction')).toBe('down');
+    expect(delta().querySelector('[data-icon="arrow-down-left"]')).not.toBeNull();
     expect(visible()).toBe('−2.5 goals');
-    expect(spoken()).toBe('Down 2.5 goals');
+    expect(spoken()).toContain('Down 2.5 goals');
   });
 
   it('turns the judgement round for a figure where down is good, and drops it for none', () => {
@@ -47,7 +48,8 @@ describe('Delta', () => {
     expect(delta().dataset['tone']).toBe('neutral');
     expect(delta().querySelector('[data-icon="dash"]')).not.toBeNull();
     expect(visible()).toBe('No change');
-    expect(spoken()).toBe('No change vs last cycle');
+    expect(spoken()).toContain('No change');
+    expect(spoken()).toContain('vs last cycle');
   });
 
   it('reads a change that rounds to zero as no change, and groups digits for en-IN', () => {

@@ -24,14 +24,13 @@ const CELLS: Cells = {
 
 export function GoalsTable({ view, items, search }: { view: GoalsView; items: readonly WsOkrObjectiveSummary[]; search: GoalsSearch }): ReactNode {
   return (
-    <div className="motion-rise">
-      <DataTable
-        caption={GOALS.tableCaption[view]}
-        columns={columnsFor(view).map((column) => ({ ...column, cell: CELLS[column.id] ?? (() => null) }))}
-        rows={items}
-        rowKey={(goal) => goal.id}
-        rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
-      />
-    </div>
+    <DataTable
+      flush
+      caption={GOALS.tableCaption[view]}
+      columns={columnsFor(view).map((column) => ({ ...column, cell: CELLS[column.id] ?? (() => null) }))}
+      rows={items}
+      rowKey={(goal) => goal.id}
+      rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
+    />
   );
 }

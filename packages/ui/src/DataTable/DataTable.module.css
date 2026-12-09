@@ -1,16 +1,28 @@
 /* DataTable: DESIGN.md table-container, a card that clips its table (table-container-header: clip, so no nest pair).
-   Row equation: 24 content + 2 × 7.5 padding + 1 rule = 40 (compact 24 + 2 × 3.5 + 1 = 32; control 32 + 15 + 1 = 48).
+   Row equation: 24 content + 2 × 9.5 padding + 1 rule = 44 (compact 24 + 2 × 3.5 + 1 = 32; control 32 + 15 + 1 = 48).
    Cell ladder 6 < 12. Below 600 px each row is a stacked card: 8 between its lines < 12 × 16 padding. */
 @layer components {
   .root {
     --columns: 1;                                             /* set inline: how many lines a stacked row has */
     box-sizing: border-box;
     min-inline-size: 0;
-    border: var(--size-border) solid var(--color-border);
+    border: var(--size-border) solid var(--color-border-subtle);
     border-radius: var(--radius-card);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-canvas);
     overflow: hidden;                                         /* clips the header row's corners */
+  }
+  /* in a card: the card is the edge; the header row stays while the card's body scrolls under it */
+  .root[data-flush] {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    overflow: visible;
+  }
+  .root[data-flush] .headCell {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-sticky);
   }
   .table {
     inline-size: 100%;
@@ -37,13 +49,13 @@
 
   .headCell {
     padding: var(--size-row-regular-padding-block) var(--space-3);
-    border-block-end: var(--size-border) solid var(--color-border-strong);
-    background-color: var(--color-bg-subtle);
+    border-block-end: var(--size-border) solid var(--color-border);
+    background-color: var(--color-bg-canvas);
     color: var(--color-text-muted);
-    font-size: var(--text-label);
-    line-height: var(--text-label-lh);
+    font-size: var(--text-help);                              /* a quiet header: smaller and muted, over a hairline */
+    line-height: var(--text-help-lh);
     font-weight: var(--text-label-weight);
-    letter-spacing: var(--text-label-tracking);
+    letter-spacing: var(--text-help-tracking);
     text-align: start;
     vertical-align: middle;
     overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
@@ -54,7 +66,7 @@
 
   .cell {
     padding: var(--size-row-regular-padding-block) var(--space-3);
-    border-block-end: var(--size-border) solid var(--color-border);
+    border-block-end: var(--size-border) solid var(--color-border-subtle);
     font-weight: inherit;
     text-align: start;
     vertical-align: middle;
@@ -71,6 +83,52 @@
   }
   .root[data-density="compact"] .cell {
     padding-block: var(--size-row-compact-padding-block);
+  }
+
+  /* sortable headers: a button that looks like the header's own words, with a small mark that points the way it is sorted */
+  .sortButton {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: default;
+  }
+  .sortButton:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .sortMark {
+    inline-size: var(--space-2);
+    aspect-ratio: 1;
+    border-radius: var(--radius-2);
+    background-color: var(--color-border-strong);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+  .sortMark[data-direction="descending"] {
+    transform: rotate(180deg);
+  }
+  .sortMark[data-direction] {
+    background-color: var(--color-text);
+  }
+
+  /* one line to a cell: it keeps its row's height, and a long text fades out at its edge (the tooltip has all of it) */
+  .root[data-truncate] .cell {
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
+  }
+  .root[data-truncate] .cell[data-align="end"] {
+    mask-image: none;
+  }
+  .root[data-truncate] .content {
+    flex-wrap: nowrap;
+    overflow: hidden;
   }
 
   /* the content box: one chip or line high at least, so a skeleton row and a real row are the same height */
@@ -98,18 +156,12 @@
     color: inherit;
     text-decoration-line: none;
   }
-  .rowLink[data-hovered] {
-    text-decoration-line: underline;
-  }
   .rowLink[data-focus-visible] {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: var(--size-focus-ring-offset);
   }
   .row[data-link] {
     cursor: pointer;
-  }
-  .row[data-link]:hover {
-    background-color: var(--color-bg-hover);
   }
 
   /* the empty body keeps the 5 skeleton rows' height: 5 × 40 less the last row's rule */

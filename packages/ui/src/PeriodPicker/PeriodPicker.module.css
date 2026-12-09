@@ -1,0 +1,138 @@
+/* PeriodPicker: previous, the period (a fixed box, opening a menu), next, 8 apart. The menu is a Popover (radius 10, inset 4, items 6)
+   holding a search row and a scrolling list: 4 between lines, 8 inside an item. Controls change their own fill by one step on press
+   and hover (the Button's own); nothing else changes. */
+@layer components {
+  .root {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    min-inline-size: 0;
+  }
+  /* one width whatever the period is called or how many there are: a long name is clipped, and the full name is in the button's name */
+  .trigger {
+    inline-size: calc(var(--space-16) * 2);                   /* 128 */
+    justify-content: center;
+  }
+  .label {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .popover {
+    min-inline-size: calc(var(--space-16) * 3);               /* 192 */
+    max-inline-size: calc(100vw - 2 * var(--space-4));
+  }
+  .panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .search {
+    display: grid;
+    padding: var(--space-1);
+  }
+  .input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: var(--size-control-sm);
+    margin: 0;
+    padding-block: var(--size-control-sm-padding-block);
+    padding-inline: var(--space-3);
+    border: var(--size-border) solid var(--color-border-control);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    appearance: none;
+    outline: var(--size-focus-ring) solid transparent;
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+  .input::placeholder {
+    color: var(--color-text-faint);
+    opacity: 1;
+  }
+  .input[data-focused] {
+    outline-color: var(--color-focus-ring);
+  }
+  /* the list is as tall as its content up to 40% of the screen, then scrolls in the kit's ScrollArea */
+  .scroll {
+    max-block-size: 40svh;
+  }
+  .menu {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .section {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .year {
+    padding-block: var(--space-1);
+    padding-inline: var(--space-3);
+    color: var(--color-text-faint);
+    font-family: var(--text-caption-family);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .item {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-block-size: var(--size-control-md);
+    padding-inline: var(--space-3);
+    border: var(--size-border) solid transparent;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    color: var(--color-text);
+    font-family: var(--text-control-family);
+    font-size: var(--text-control);
+    font-weight: var(--text-control-weight);
+    line-height: var(--text-control-lh);
+    letter-spacing: var(--text-control-tracking);
+    font-variant-numeric: var(--font-numeric);
+    cursor: default;
+  }
+  .item[data-focused] {
+    background-color: var(--color-bg-hover);
+  }
+  .item[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  .item[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+  .item[data-shortcut] {
+    color: var(--color-accent);
+  }
+  /* the chosen period: a tick that is always drawn and shown by visibility, so choosing moves nothing */
+  .tick {
+    visibility: hidden;
+  }
+  .item[data-selected] .tick {
+    visibility: visible;
+  }
+  .empty {
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+  }
+}

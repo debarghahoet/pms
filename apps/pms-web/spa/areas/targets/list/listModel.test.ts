@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { TARGETS } from '../copy.ts';
 import { target } from '../testTarget.ts';
-import { emptyAction, emptyCopy, headerAction, headline, matchesPace } from './listModel.ts';
+import { commonPeriod, differsFrom, emptyAction, emptyCopy, headerAction, headline, matchesPace } from './listModel.ts';
 
 describe('status and figures', () => {
   it('a status filter picks on track, behind or due', () => {
@@ -58,5 +58,22 @@ describe('emptyCopy', () => {
     expect(emptyCopy({ team: true, scope: 'current', admin: false, manager: true }).body).toBe(TARGETS.team.empty.body);
     expect(emptyCopy({ team: false, scope: 'past', ...person })).toEqual(TARGETS.mine.empty.past);
     expect(emptyCopy({ team: true, scope: 'archived', admin: true, manager: true })).toEqual(TARGETS.team.empty.archived);
+  });
+});
+
+describe('the period the toolbar states', () => {
+  const dec = { periodLabel: 'December 2026', periodFrom: '2026-12-01', periodTo: '2026-12-31' };
+  const quarter = { periodLabel: 'Q4 2026', periodFrom: '2026-10-01', periodTo: '2026-12-31' };
+  it('is the one most targets share, and a card says its own only when it differs', () => {
+    const common = commonPeriod([dec, quarter, dec]);
+    expect(common?.label).toBe('December 2026');
+    expect(differsFrom(dec, common)).toBe(false);
+    expect(differsFrom(quarter, common)).toBe(true);
+  });
+  it('takes the first on a tie, treats two periods with one name but other days as different, and is none for no targets', () => {
+    expect(commonPeriod([quarter, dec])?.label).toBe('Q4 2026');
+    expect(differsFrom({ ...dec, periodTo: '2026-12-30' }, commonPeriod([dec]))).toBe(true);
+    expect(commonPeriod([])).toBeNull();
+    expect(differsFrom(dec, null)).toBe(true);
   });
 });

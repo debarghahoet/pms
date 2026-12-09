@@ -30,16 +30,30 @@ describe('the sidebar items (12 CMP-65)', () => {
     expect(labels(['tasks.checkins'])).not.toContain('Insights');
   });
 
-  it('shows an admin Calibration under Insights and an Admin group of People and the settings screens, all in the sidebar', () => {
+  it('gives an admin one Admin item, holding People and the settings screens, so the main menu has 8 items or fewer', () => {
     expect(grouped(['workspace.admin'])).toEqual([
       ['Performance', ['Home', 'Goals', 'Targets', '1:1s', 'Feedback', 'Reviews']],
-      ['Insights', ['Insights', 'Calibration']],
-      ['Admin', ['People', 'Departments', 'Review cycles', 'Grade scale']],
+      ['Insights', ['Insights']],
+      ['Organisation', ['Admin']],
     ]);
-    // a manager is not an admin: no calibration, no settings, People stays in the small group
+    const admin = navGroupsFor(['workspace.admin']).flatMap((group) => group.items).find((item) => item.id === 'admin');
+    expect(admin && 'items' in admin ? admin.items.map((item) => item.label) : null).toEqual(['People', 'Departments', 'Review cycles', 'Calibration', 'Grade scale']);
+    // the main menu: every group's items, a menu counting as the one item it is (docs/design/dashboard-ux-analysis.md, rule 13)
+    const main = (capabilities: Parameters<typeof navFor>[0]) => navGroupsFor(capabilities).reduce((count, group) => count + group.items.length, 0);
+    expect(main(['workspace.admin'])).toBeLessThanOrEqual(8);
+    // the menu holds no more choices than a menu may (rule 13)
+    expect(admin && 'items' in admin ? admin.items.length : 99).toBeLessThanOrEqual(7);
+    // a manager is not an admin: no calibration, no settings, no Admin item; People stays in the small group
     expect(labels(['workspace.manager'])).not.toContain('Calibration');
     expect(labels(['workspace.manager'])).not.toContain('Departments');
-    expect(navGroupsFor(['workspace.manager']).map((group) => group.id)).not.toContain('admin');
+    expect(grouped(['workspace.manager']).at(-1)).toEqual(['Organisation', ['People']]);
+    expect(navGroupsFor(['workspace.manager']).flatMap((group) => group.items).some((item) => item.id === 'admin')).toBe(false);
+  });
+
+  it('marks the Admin menu on its links, which keep their own ids, so the current page is found inside it', () => {
+    const admin = navFor(['workspace.admin']).filter((item) => item.menu === 'admin').map((item) => item.id);
+    expect(admin).toEqual(['people', 'departments', 'review_cycles', 'calibration', 'grade_scale']);
+    expect(currentNavItem(navFor(['workspace.admin']), '/reviews', '?tab=calibration')).toEqual({ id: 'calibration', at: 'page' });
   });
 
   it('links the admin screens to routes that exist: tabs of the reviews and people areas', () => {
@@ -54,7 +68,7 @@ describe('the sidebar items (12 CMP-65)', () => {
   it('draws an icon for every item, and names every group', () => {
     expect(ALL.every((item) => typeof item.icon === 'string' && item.icon.length > 0)).toBe(true);
     expect(Object.keys(NAV_ICONS)).toEqual([...NAV_ITEMS]);
-    expect(Object.values(NAV_GROUPS)).toEqual(['Performance', 'Insights', 'Organisation', 'Admin']);
+    expect(Object.values(NAV_GROUPS)).toEqual(['Performance', 'Insights', 'Organisation']);
     expect(new Set(ALL.map((item) => item.id)).size).toBe(ALL.length);
   });
 

@@ -22,9 +22,12 @@ export interface AttentionRow {
   readonly key: string;
   readonly kind: WsHomeAttention['kind'] | 'checkin';
   readonly href: string;
+  /** What to do, said once: "Give feedback on Tech Engineer 07". */
   readonly title: string;
-  readonly detail: string | null;
-  /** When it is due, in words; null for an item with no date. */
-  readonly due: string | null;
-  readonly overdue: boolean;
+  /** The line under it: the kind and when, "Feedback · Due Sat 12 Dec". */
+  readonly meta: string;
+  /** How soon, in a few words at the row's end ("in 2 days", "3 days late"); null for an item with no date. */
+  readonly relative: string | null;
+  /** `overdue` past its date; `soon` within two days; null otherwise. It only tints `relative`; the words say it. */
+  readonly urgency: 'overdue' | 'soon' | null;
 }

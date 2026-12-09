@@ -260,6 +260,7 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
   // Which items a session gets, and in what order, is routing/nav.ts's to decide and its test's to check.
   it("shows the session's navigation in nav.ts's order and marks where the person is (09 §3.1)", async () => {
     const capabilities = ['tasks.checkins'] as const;
+    window.localStorage.setItem('pms.nav.collapsed', '0'); // pinned open: the links carry their words
     const { go } = await open('/tasks', signedIn({ capabilities: [...capabilities] }));
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(navFor(capabilities).map((item) => item.label));
@@ -267,6 +268,7 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
     await go('/tasks/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10'); // no such page, but in the Tasks section
     expect(within(nav).getByRole('link', { name: 'Tasks' }).getAttribute('aria-current')).toBe('true');
     expect(within(nav).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
+    window.localStorage.removeItem('pms.nav.collapsed');
   });
 
   it('keeps the same links in a panel from one "Menu" button on a narrow window, and following one lands like any navigation', async () => {

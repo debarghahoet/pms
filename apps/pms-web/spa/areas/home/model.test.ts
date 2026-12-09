@@ -2,7 +2,7 @@
 // which getting-started lists show.
 import type { Task, WsHomeAttention, WsHomeChecklist } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
-import { attentionHref, attentionRows, checklistView, dueText, firstName, whenText } from './model.ts';
+import { attentionHref, attentionRows, checklistView, dueText, firstName, relativeOf, whenText } from './model.ts';
 import { homeSearch, periodOf } from './route.ts';
 
 const TODAY = '2026-12-09';
@@ -29,10 +29,13 @@ describe('where an attention item opens', () => {
 
 describe('dates in words', () => {
   it('says how late, today, or the date with how far off', () => {
-    expect(dueText('2026-12-07', TODAY)).toBe('Overdue by 2 days');
-    expect(dueText('2026-12-08', TODAY)).toBe('Overdue by 1 day');
+    expect(dueText('2026-12-07', TODAY)).toBe('Overdue since Mon 7 Dec');
+    expect(dueText('2026-12-08', TODAY)).toBe('Overdue since Tue 8 Dec');
     expect(dueText(TODAY, TODAY)).toBe('Due today');
-    expect(dueText('2026-12-12', TODAY)).toBe('Due Sat 12 Dec · in 3 days');
+    expect(dueText('2026-12-12', TODAY)).toBe('Due Sat 12 Dec');
+    expect(relativeOf('2026-12-07', TODAY)).toEqual({ relative: '2 days late', urgency: 'overdue' });
+    expect(relativeOf('2026-12-10', TODAY)).toEqual({ relative: 'in 1 day', urgency: 'soon' });
+    expect(relativeOf('2026-12-14', TODAY)).toEqual({ relative: 'in 5 days', urgency: null });
   });
 
   it('says today, tomorrow or the date, with the time in IST when there is one', () => {
@@ -63,7 +66,7 @@ describe('the attention list', () => {
       [task({}), task({ assignmentId: id(43), dueOn: '2026-12-01' })],
       TODAY,
     );
-    expect(rows.map((row) => [row.kind, row.overdue])).toEqual([
+    expect(rows.map((row) => [row.kind, row.urgency === 'overdue'])).toEqual([
       ['action_items_due', true],
       ['checkin', true],
       ['key_result_stale', false],
@@ -73,8 +76,8 @@ describe('the attention list', () => {
 
   it('never counts a meeting as overdue, and shows no date for a target that is behind', () => {
     const [meeting, target] = attentionRows([item({ kind: 'meeting_soon', dueOn: '2026-12-08' }), item({ kind: 'target_behind', dueOn: '2026-12-31' })], [], TODAY);
-    expect(meeting).toMatchObject({ overdue: false, due: expect.any(String) });
-    expect(target).toMatchObject({ overdue: false, due: null });
+    expect(meeting).toMatchObject({ urgency: null, relative: null, meta: '1:1 · Tue 8 Dec' });
+    expect(target).toMatchObject({ urgency: null, relative: null, meta: 'Target' });
   });
 
   it('holds at most twelve rows', () => {

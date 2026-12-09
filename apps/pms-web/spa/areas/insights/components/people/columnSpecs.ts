@@ -13,15 +13,15 @@ const columns = INSIGHTS.people.columns;
 
 export const PEOPLE_COLUMN_SPECS: readonly Spec[] = [
   { id: 'person', header: columns.person, width: '21%' },
+  { id: 'lastOneOnOne', header: columns.lastOneOnOne, width: '11%' },
+  { id: 'feedback', header: columns.feedback, width: '10%' },
+  { id: 'review', header: columns.review, width: '13%' },
   { id: 'goals', header: columns.goals, width: '6%', align: 'end' },
   { id: 'updated', header: columns.updated, width: '9%', align: 'end' },
   { id: 'offTrack', header: columns.offTrack, width: '7%', align: 'end' },
   { id: 'atRisk', header: columns.atRisk, width: '6%', align: 'end' },
   { id: 'aligned', header: columns.aligned, width: '8%', align: 'end' },
   { id: 'target', header: columns.target, width: '9%', align: 'end' },
-  { id: 'lastOneOnOne', header: columns.lastOneOnOne, width: '11%' },
-  { id: 'feedback', header: columns.feedback, width: '10%' },
-  { id: 'review', header: columns.review, width: '13%' },
 ];
 
 /** The same columns with empty cells: the table while it loads. */

@@ -78,7 +78,10 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
   return (
     <MenuTrigger>
       {/* the tours' last step points here (shared/tour/tours.ts, PERSON_MENU_BUTTON) */}
-      {nameless ? <Tooltip content={displayName} placement={placement === 'bar' ? 'bottom' : 'end'}>{trigger}</Tooltip> : trigger}
+      {/* always inside its tooltip, which is off while the name shows: opening the rail over the page remounts nothing */}
+      <Tooltip content={displayName} placement={placement === 'bar' ? 'bottom' : 'end'} disabled={!nameless}>
+        {trigger}
+      </Tooltip>
       <Popover placement={placement === 'bar' ? 'bottom end' : 'top start'}>
         <Menu className={cx(list.menu)}>
           <MenuSection>

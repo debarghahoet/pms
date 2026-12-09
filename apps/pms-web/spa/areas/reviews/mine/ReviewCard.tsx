@@ -1,7 +1,7 @@
 // One of the person's reviews as a card that is one link to it: the cycle, what stage it is at, what the person has to do
 // and when it is due.
 import type { WsReviewMineItem } from '@pms/contracts/api';
-import { Card, StatusChip } from '@pms/ui';
+import { Card } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate, formatDateTime } from '../../../format.ts';
 import { GradeChip, StageChip } from '../components/chips.tsx';
@@ -10,6 +10,7 @@ import { ChipRow, Muted, Note } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
 import { needsYou, reviewHref } from '../model.ts';
 import styles from './mine.module.css';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 /** What the card says in a sentence about the review's next step. */
 function nextNote(item: WsReviewMineItem, today: string): string {
@@ -31,7 +32,7 @@ export function ReviewCard({ item, today }: { item: WsReviewMineItem; today: str
       <div className={styles.cardBody}>
         <ChipRow>
           <StageChip state={item.cycle.state} />
-          {needsYou(item) ? <StatusChip tone="warning">{REVIEWS.mine.next[item.next]}</StatusChip> : null}
+          {needsYou(item) ? <StateChip kind="reviewNext" state={item.next}>{REVIEWS.mine.next[item.next]}</StateChip> : null}
           {item.finalGrade === null ? null : <GradeChip label={item.finalGrade.label} />}
         </ChipRow>
         <Note>{nextNote(item, today)}</Note>

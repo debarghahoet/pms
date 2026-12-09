@@ -1,0 +1,67 @@
+/* Gauge: a 240 by 132 box scaled to its column (the width is the only dimension), the arc and ticks in SVG, the figure over the
+   hollow, a field of dots behind it that fades towards the top. Every colour is a chart token. */
+@layer components {
+  .root {
+    position: relative;
+    display: grid;
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-16) * 4);               /* 256 */
+    margin-inline: auto;
+    aspect-ratio: 240 / 132;
+  }
+  .field {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, var(--color-chart-dot) 1px, transparent 1px);
+    background-size: var(--space-3) var(--space-3);
+    mask-image: radial-gradient(ellipse at 50% 100%, var(--color-text) 30%, transparent 72%);
+  }
+  .svg {
+    position: relative;
+    grid-area: 1 / 1;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+  .track {
+    fill: transparent;
+    stroke: var(--color-bg-track);
+    stroke-linecap: round;
+  }
+  .arc {
+    fill: transparent;
+    stroke-linecap: round;
+  }
+  .stopStart {
+    stop-color: var(--color-chart-primary);
+  }
+  .stopEnd {
+    stop-color: var(--color-chart-secondary-fill);
+  }
+  .tick {
+    stroke: var(--color-chart-hatch);
+    stroke-width: 1;
+    stroke-linecap: round;
+  }
+  .middle {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    display: grid;
+    justify-items: center;
+    gap: 0;
+    pointer-events: none;
+  }
+  .figure {
+    font-size: var(--text-4xl);
+    line-height: var(--text-4xl-lh);
+    font-weight: var(--font-weight-regular);
+    letter-spacing: var(--text-4xl-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .caption {
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+  }
+}

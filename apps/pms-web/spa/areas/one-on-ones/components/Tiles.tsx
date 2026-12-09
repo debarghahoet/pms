@@ -2,10 +2,9 @@
 // 30 days, each with its comparison and the way to the records behind it. The skeleton shares them, so the loading
 // page stands in the same boxes.
 import type { WsMeetingFigures } from '@pms/contracts/api';
-import { Delta } from '@pms/ui';
+import { Delta, KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { daysBetween } from '../../../format.ts';
-import { CardGrid } from '../../../shared/layout.tsx';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { ONE_ON_ONES } from '../copy.ts';
 import { listHref, meetingHref, otherPerson, whenOf } from '../model.ts';
@@ -34,7 +33,7 @@ export function Tiles({ figures, today, me, viewOnly = false }: TilesProps): Rea
   const overdue = figures?.overdueActionItems ?? 0;
   const nextLink = next !== null ? { href: meetingHref(next.id), linkText: ONE_ON_ONES.tiles.openNext } : viewOnly ? {} : { href: listHref({ schedule: 'new' }), linkText: ONE_ON_ONES.tiles.scheduleOne };
   return (
-    <CardGrid columns={3} dense>
+    <KpiStrip>
       <Kpi
         label={ONE_ON_ONES.tiles.next}
         value={next === null ? ONE_ON_ONES.tiles.nextNone : whenWords(next.scheduledOn, today)}
@@ -60,6 +59,6 @@ export function Tiles({ figures, today, me, viewOnly = false }: TilesProps): Rea
         href={listHref({ tab: 'past' })}
         linkText={ONE_ON_ONES.tiles.showPast}
       />
-    </CardGrid>
+    </KpiStrip>
   );
 }

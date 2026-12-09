@@ -6,7 +6,7 @@ const plural = (count: number, one: string, many: string): string => `${count} $
 
 export const TARGETS = {
   title: 'Targets',
-  tabs: { label: 'Target views', mine: 'My targets', team: 'Team targets' },
+  views: { label: 'Target views', mine: 'My targets', team: 'Team targets' },
   failed: "Targets couldn't be loaded.",
   tryAgain: 'Try again',
 
@@ -15,7 +15,7 @@ export const TARGETS = {
   setTarget: 'Set target',
 
   scope: {
-    label: 'Show',
+    label: 'Period',
     current: 'Current periods',
     past: 'Past periods',
     archived: 'Archived',
@@ -43,17 +43,13 @@ export const TARGETS = {
     showBehind: 'Show targets behind pace',
     showDue: 'Show targets due for an entry',
     showAll: 'Show all targets',
-    share: (n: number, total: number): string => `${Math.round((n / total) * 100)}% of targets`,
     points: 'points',
     percentUnit: '%',
-    vsPace: (elapsed: number): string => `vs pace (${elapsed}% of the period gone)`,
-    dueWords: 'No entry yet this period',
-    noneDue: 'Every entry is in',
+    vsPace: (elapsed: number): string => `vs ${elapsed}% pace`,
     noTargets: 'No targets yet',
   },
 
   breakdown: {
-    show: 'Show breakdown',
     title: 'Targets by pace',
     summary: (good: number, total: number): string => `${good} of ${total} targets are ahead of pace or on it.`,
   },
@@ -62,16 +58,15 @@ export const TARGETS = {
   entryDue: 'Entry due',
   card: {
     achievement: 'Achievement',
-    elapsed: 'Time gone',
-    elapsedText: (percent: number) => `${percent}% of the period`,
-    achievementText: (percent: number) => `${percent}%`,
+    /** The one bar's words for assistive technology: the achievement and where the pace tick stands. */
+    paceText: (achieved: number, elapsed: number) => `${achieved}%, pace ${elapsed}% of the period`,
+    paceEnded: (achieved: number) => `${achieved}%, period ended`,
     noEntries: 'No entries yet',
     of: (target: string) => `of ${target}`,
     trend: (metric: string) => `${metric}: recent entries`,
     lastEntry: (date: string) => `Last entry ${date}`,
     period: (label: string, from: string, to: string) => `${label} · ${from} to ${to}`,
     addEntryFor: (metric: string) => `Add entry for ${metric}`,
-    ended: 'Period ended',
   },
   direction: { higher: 'Higher is better', lower: 'Lower is better' },
   aggregation: { sum: 'Sum of entries', latest: 'Latest entry', average: 'Average of entries' },

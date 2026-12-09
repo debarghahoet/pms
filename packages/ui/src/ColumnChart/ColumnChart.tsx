@@ -1,0 +1,178 @@
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactElement, useId, useState } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { Callout } from '../Callout/Callout.tsx';
+import { clampCallout, columnPath, niceTicks } from '../chartMath.ts';
+import { cx } from '../cx.ts';
+import { useElementWidth } from '../useElementWidth.ts';
+import '../motion.css';
+import styles from './ColumnChart.module.css';
+
+export interface ColumnChartProps {
+  /** Names the chart for assistive tech and as its heading in the page ("Target achievement by month"). */
+  label: string;
+  /** The chart in plain words, read with the name. By default the current column and the reference line. */
+  summary?: string;
+  /** The x labels, one per column ("Jul"). */
+  categories: readonly string[];
+  /** The columns' full names for the callout and the summary, when the x labels are short ("Exceeds" for "Exceeds expectations"). */
+  names?: readonly string[];
+  /** One value per column; `null` is no data (a short empty stub). */
+  values: readonly (number | null)[];
+  /** The column that is the current one, solid at rest: the last by default. Hover and the keyboard move the solid one. */
+  current?: number;
+  /** A dashed line across the columns with its label ("Target 100%"). */
+  reference?: { value: number; label: string };
+  /** One dashed tick per column, level with a value of its own (the share a grade is expected for). */
+  markers?: readonly (number | null)[];
+  /** What a marker is, for the callout and the summary ("Expected"). */
+  markerLabel?: string;
+  /** A value in words ("62%"). Whole numbers by default. */
+  format?: (value: number) => string;
+  /** The top of the y scale; the next round number above the largest value (or the reference) by default. */
+  max?: number;
+  /** The chart's height in px, the x labels included. 232 by default. */
+  height?: number;
+  /** Shown instead of the chart when there is no value. */
+  emptyText?: string;
+  className?: string;
+}
+
+const PAD = { left: 44, right: 12, top: 36, bottom: 28 } as const;
+const defaultFormat = (v: number): string => `${Math.round(v)}`;
+/** A callout is about this wide per character plus its padding, and needs this much room above a column (its height and the gap). */
+const CHAR_W = 7;
+const CALLOUT_PAD = 28;
+const CALLOUT_ROOM = 44;
+
+/**
+ * Columns with rounded tops, pure SVG. Columns at rest are pale with a diagonal hatch; the current one (or the one under the
+ * pointer or the keyboard: focus the chart, then the arrow keys) is solid indigo with a dark callout above it saying its value.
+ * A dashed line can mark a target or an average, with its label. Columns grow from the baseline by scale alone.
+ */
+export function ColumnChart(props: ColumnChartProps): ReactElement {
+  const { label, summary, categories, names, values, current, reference, markers, markerLabel = 'Expected', format = defaultFormat, max, height = 232, emptyText = 'No data yet.', className } = props;
+  const uid = useId().replace(/:/g, '');
+  const [wrap, measured] = useElementWidth<HTMLDivElement>(480);
+  const n = categories.length;
+  const rest = current ?? n - 1;
+  const [hover, setHover] = useState<number | null>(null);
+  const active = hover ?? rest;
+
+  const real = values.filter((v): v is number => v !== null && Number.isFinite(v));
+  const hasData = n > 0 && real.length > 0;
+  const topValue = Math.max(1, ...real, reference?.value ?? 0, ...(markers ?? []).filter((m): m is number => m !== null));
+  const top = max ?? Math.max(...niceTicks(topValue, 4));
+  const ticks = niceTicks(top, 4).filter((t) => t <= top);
+  const width = Math.max(measured, 200);
+  const plot = { x: PAD.left, y: PAD.top, w: width - PAD.left - PAD.right, h: height - PAD.top - PAD.bottom };
+  const band = n > 0 ? plot.w / n : plot.w;
+  const barW = Math.min(44, band * 0.62);
+  const xAt = (i: number): number => plot.x + band * (i + 0.5);
+  const yAt = (v: number): number => plot.y + plot.h * (1 - Math.min(Math.max(v, 0), top) / top);
+
+  const rootProps = { className: cx(styles.root, className), 'data-component': 'column-chart' } as const;
+  if (!hasData) {
+    return (
+      <div {...rootProps} role="group" aria-label={label}>
+        <p className={styles.empty} style={{ minBlockSize: height }}>{emptyText}</p>
+      </div>
+    );
+  }
+
+  const move = (event: PointerEvent<SVGRectElement>): void => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width === 0) return;
+    setHover(Math.min(n - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * n))));
+  };
+  const key = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const next = event.key === 'ArrowRight' ? active + 1 : event.key === 'ArrowLeft' ? active - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? n - 1 : null;
+    if (event.key === 'Escape') setHover(null);
+    if (next === null) return;
+    event.preventDefault();
+    setHover(Math.min(n - 1, Math.max(0, next)));
+  };
+
+  const valueText = (i: number): string => (values[i] == null ? 'No data' : format(values[i] as number));
+  const callout = (i: number): string => {
+    const m = markers?.[i];
+    const name = names?.[i] ?? categories[i];
+    return m == null ? `${name}: ${valueText(i)}` : `${name}: ${valueText(i)} (${markerLabel.toLowerCase()} ${format(m)})`;
+  };
+  const autoSummary = `${names?.[rest] ?? categories[rest] ?? ''}: ${valueText(rest)}.${reference ? ` ${reference.label}.` : ''}`;
+  const hatch = `${uid}-hatch`;
+  const x = xAt(active);
+  const vActive = values[active];
+  // the callout stays inside the frame: it leans in at the first and last column, its pointer still on the bar
+  const place = clampCallout(x, callout(active).length * CHAR_W + CALLOUT_PAD, width);
+
+  return (
+    <div {...rootProps} role="group" aria-label={label} aria-describedby={`${uid}-d`}>
+      <VisuallyHidden elementType="span" id={`${uid}-d`}>{summary ?? autoSummary}</VisuallyHidden>
+      <div
+        ref={wrap}
+        className={styles.frame}
+        style={{ blockSize: height }}
+        tabIndex={0}
+        role="application"
+        aria-roledescription="chart"
+        aria-label={`${label}. Arrow keys move between columns.`}
+        onKeyDown={key}
+        onFocus={() => setHover((h) => h ?? rest)}
+        onBlur={() => setHover(null)}
+        onPointerLeave={() => setHover(null)}
+      >
+        <svg className={styles.svg} width={width} height={height} viewBox={`0 0 ${width} ${height}`} focusable="false" aria-hidden="true">
+          <defs>
+            <pattern id={hatch} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="7" height="7" className={styles.hatchBg} />
+              <line x1="0" y1="0" x2="0" y2="7" strokeWidth="1.5" className={styles.hatchLine} />
+            </pattern>
+          </defs>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line className={styles.grid} x1={plot.x} x2={plot.x + plot.w} y1={yAt(t)} y2={yAt(t)} />
+              <text className={styles.tick} x={plot.x - 8} y={yAt(t)} textAnchor="end" dominantBaseline="central">{format(t)}</text>
+            </g>
+          ))}
+          {values.map((v, i) => {
+            const h = v === null || !Number.isFinite(v) ? 2 : Math.max(2, plot.y + plot.h - yAt(v));
+            const on = i === active;
+            return (
+              <path
+                key={i}
+                className={cx(styles.column, on && styles.columnOn)}
+                fill={on ? undefined : `url(#${hatch})`}
+                data-motion="grow"
+                style={{ '--index': i } as CSSProperties}
+                d={columnPath(xAt(i) - barW / 2, plot.y + plot.h - h, barW, h, 8)}
+              />
+            );
+          })}
+          {markers?.map((m, i) =>
+            m == null ? null : <line key={`m${i}`} className={styles.marker} x1={xAt(i) - barW / 2 - 6} x2={xAt(i) + barW / 2 + 6} y1={yAt(m)} y2={yAt(m)} />,
+          )}
+          {reference ? (
+            <g>
+              <line className={styles.reference} x1={plot.x} x2={plot.x + plot.w} y1={yAt(reference.value)} y2={yAt(reference.value)} />
+              <text className={styles.referenceLabel} x={plot.x + 4} y={yAt(reference.value) - 6} textAnchor="start">{reference.label}</text>
+            </g>
+          ) : null}
+          {categories.map((c, i) => (
+            <text key={`${c}-${i}`} className={cx(styles.xLabel, i === active && styles.xLabelOn)} x={xAt(i)} y={height - 8} textAnchor="middle">{c}</text>
+          ))}
+          <rect className={styles.hit} x={plot.x} y={0} width={plot.w} height={height} onPointerMove={move} onPointerDown={move} />
+        </svg>
+        {vActive === undefined ? null : (
+          <div
+            className={styles.callout}
+            data-below={yAt(vActive ?? 0) < CALLOUT_ROOM ? '' : undefined}
+            style={{ '--x': `${(place.centre / width) * 100}%`, '--y': `${(yAt(vActive ?? 0) / height) * 100}%` } as CSSProperties}
+          >
+            <Callout shift={place.shift}>{callout(active)}</Callout>
+          </div>
+        )}
+      </div>
+      <VisuallyHidden elementType="span" aria-live="polite">{hover === null ? '' : callout(hover)}</VisuallyHidden>
+    </div>
+  );
+}

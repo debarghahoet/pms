@@ -17,7 +17,7 @@ def expect_err(text, why, resolve=None):
         print(f"  ok: {why}: {e}")
 expect_ok('a:\n  b: "#106CF7"   # comment with # hash\n', lambda t: t["a"]["b"] == "#106CF7")
 expect_ok("s:\n  0-5: 2px\n  2xl: 24px\n", lambda t: t["s"]["0-5"] == "2px" and t["s"]["2xl"] == "24px")
-expect_ok("f:\n  sans: \"Inter, 'Segoe UI', sans-serif\"\n", lambda t: t["f"]["sans"] == "Inter, 'Segoe UI', sans-serif")
+expect_ok("f:\n  sans: \"Manrope, 'Segoe UI', sans-serif\"\n", lambda t: t["f"]["sans"] == "Manrope, 'Segoe UI', sans-serif")
 expect_ok("f:\n  q: 'it''s'\n  e: \"say \\\"hi\\\"\"\n", lambda t: t["f"]["q"] == "it's" and t["f"]["e"] == 'say "hi"')
 expect_ok('r:\n  "0": 0px\n  u: cubic-bezier(0.2, 0, 0, 1) # easing\n', lambda t: t["r"]["0"] == "0px" and t["r"]["u"] == "cubic-bezier(0.2, 0, 0, 1)")
 expect_err("a:\n  b: 1\n  b: 2\n", "duplicate key")

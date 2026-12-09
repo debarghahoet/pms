@@ -22,9 +22,10 @@ export default {
     'declaration-property-value-disallowed-list': {
       '/.*/': [
         '/(^|[^\\w.-])(?!(0|1)px\\b)\\d*\\.?\\d+px\\b/',
-        '/var\\(--(gray|blue|green|amber|red)-/',       // primitives: semantic --color-* only (11 §13.2)
+        '/var\\(--(gray|blue|green|amber|red|mint|sky|purple)-/',       // primitives: semantic --color-* only (11 §13.2)
       ],
       'text-overflow': ['ellipsis'],                 // 1.4.12: no truncation of meaningful text
+      '/^overflow(-x|-y|-block|-inline)?$/': ['/\\b(auto|scroll|overlay)\\b/'],   // ui-standards 3.7: only the kit's ScrollArea scrolls (its own styles are the override below)
       '/^outline(-style)?$/': ['none', '0'],         // the focus ring is never removed
       'transition-property': ['/all/'],
     },
@@ -47,6 +48,8 @@ export default {
     'property-disallowed-list': ['transition', '/line-clamp$/'],   // write transition-property explicitly
     'declaration-no-important': true,
     'at-rule-disallowed-list': ['keyframes', 'font-face', 'property'], // these live only in the exempt files
+    // no hover states (ui-standards §4): cards, tiles, rows and charts look the same under the pointer; only the controls below may change on hover
+    'selector-disallowed-list': ['/:hover/', '/\\[data-hovered\\]/'],
     'selector-pseudo-class-disallowed-list': ['focus'],               // use :focus-visible or [data-focus-visible]
     // state never changes geometry (§11.13)
     'rule-selector-property-disallowed-list': {
@@ -57,6 +60,30 @@ export default {
     'media-feature-name-value-allowed-list': { '/width$/': ['600px', '1024px'] },   // 09's two breakpoints only
   },
   overrides: [
+    {
+      // the controls: one step of their own fill or ink on hover, nothing else (the geometry rule below still holds)
+      files: [
+        '**/Button/*.css', '**/Link/*.css', '**/Menu/*.css', '**/Select/*.css', '**/ComboBox/*.css', '**/Checkbox/*.css', '**/RadioGroup/*.css', '**/Tabs/*.css',
+        '**/SegmentedControl/*.css', '**/PeriodPicker/*.css', '**/Pager/*.css', '**/RoleNav/*.css', '**/AppShell/*.css', '**/Drawer/*.css', '**/Toast/*.css', '**/Tree/*.css',
+        '**/routing/personMenu.module.css', '**/routing/shellParts.module.css', '**/routing/menuList.module.css', '**/areas/_kit/kit.module.css',
+      ],
+      rules: { 'selector-disallowed-list': null },
+    },
+    {
+      // the one place a box may scroll: the kit's ScrollArea (3.7). Its rules are the base ones, less the overflow ban.
+      files: ['**/ScrollArea/*.css'],
+      rules: {
+        'declaration-property-value-disallowed-list': {
+          '/.*/': [
+            '/(^|[^\\w.-])(?!(0|1)px\\b)\\d*\\.?\\d+px\\b/',
+            '/var\\(--(gray|blue|green|amber|red|mint)-/',
+          ],
+          'text-overflow': ['ellipsis'],
+          '/^outline(-style)?$/': ['none', '0'],
+          'transition-property': ['/all/'],
+        },
+      },
+    },
     {
       files: ['**/tokens.css', '**/fonts.css', '**/motion.css'],
       rules: {

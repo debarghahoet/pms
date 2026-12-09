@@ -19,6 +19,9 @@ export const WS_HOME_STALE_DAYS = 14;
 export const WS_HOME_SOON_DAYS = 7;
 /** How many weekly points a trend holds, the newest last. */
 export const WS_HOME_TREND_WEEKS = 6;
+/** How many weekly points the progress chart holds, the newest last, and how many months the monthly counts hold. */
+export const WS_HOME_SERIES_WEEKS = 12;
+export const WS_HOME_SERIES_MONTHS = 6;
 /** The most items the attention list holds. */
 export const WS_HOME_ATTENTION_MAX = 12;
 
@@ -29,6 +32,12 @@ const Percent = z.int().min(0).max(100);
 const Achievement = z.int().min(0).max(999);
 /** A trend: weekly values, oldest first. Empty when there is no history to draw. */
 const Trend = z.array(Percent).max(WS_HOME_TREND_WEEKS);
+
+/** A weekly series for a chart: the value at each week's end, or null where nothing existed yet. */
+const Weekly = z.array(Percent.nullable()).max(WS_HOME_SERIES_WEEKS);
+/** A calendar month, `YYYY-MM`. */
+const Month = z.string().regex(/^\d{4}-\d{2}$/);
+const ByMonth = z.array(z.strictObject({ month: Month, count: Count })).max(WS_HOME_SERIES_MONTHS);
 
 /** A person as the dashboard names them. */
 export const WsHomePerson = z.strictObject({ id: Id, displayName: DisplayName });
@@ -104,6 +113,15 @@ export const WsHomeGoals = z.strictObject({
   progressChange: z.int().min(-100).max(100).nullable(),
   /** The mean progress at the end of each of the last weeks; empty unless there are at least two. */
   trend: Trend,
+  /**
+   * The progress chart: the mean progress of the person's goals at the end of each of the last 12 weeks, beside a comparison
+   * series (the mean of their team's goals for a manager, else of the company's goals); null with no comparison to draw.
+   */
+  series: z.strictObject({
+    weeks: z.array(BusinessDate).max(WS_HOME_SERIES_WEEKS),
+    mine: Weekly,
+    compare: z.strictObject({ kind: z.enum(['team', 'company']), values: Weekly }).nullable(),
+  }),
   /** Up to three: those that need a look first, then by weight. */
   top: z.array(WsHomeGoal).max(3),
   /** The person's own goals not yet agreed: drafts, and those sent back. */
@@ -137,6 +155,8 @@ export const WsHomeTargets = z.strictObject({
   previousBehind: Count.nullable(),
   achievementChange: z.int().min(-100).max(100).nullable(),
   trend: Trend,
+  /** The mean achievement at the end of each of the last 6 months (the current one as of today); null before any target existed. */
+  byMonth: z.array(z.strictObject({ month: Month, achievement: Percent.nullable() })).max(WS_HOME_SERIES_MONTHS),
   /** Up to three: behind pace first, then the lowest achievement. */
   top: z.array(WsHomeTarget).max(3),
 });
@@ -159,6 +179,8 @@ export const WsHomeOneOnOnes = z.strictObject({
   /** Action items the person owns that are not done, and those past their date. */
   openActions: Count,
   overdueActions: Count,
+  /** Completed one-on-ones in each of the last 6 months. */
+  heldByMonth: ByMonth,
 });
 export type WsHomeOneOnOnes = z.infer<typeof WsHomeOneOnOnes>;
 
@@ -178,6 +200,8 @@ export const WsHomeFeedback = z.strictObject({
   /** Feedback the person gave unasked in the window (the feedback page's Given tab). */
   given: Count.nullable(),
   previousGiven: Count.nullable(),
+  /** Feedback about the person released to them, in each of the last 6 months. */
+  receivedByMonth: ByMonth,
 });
 export type WsHomeFeedback = z.infer<typeof WsHomeFeedback>;
 
@@ -196,6 +220,21 @@ export const WsHomeReview = z.strictObject({
   grade: z.string().max(60).nullable(),
 });
 export type WsHomeReview = z.infer<typeof WsHomeReview>;
+
+/**
+ * How far the latest review cycle has got, over the reviews the person may see: all of them for an admin, their reports' and
+ * their own for a manager, their own for anyone else. Counts only: never a name, a grade or a word of a review.
+ */
+export const WsHomeCycle = z.strictObject({
+  cycleId: Id,
+  name: z.string().max(120),
+  scope: z.enum(['company', 'team', 'self']),
+  total: Count,
+  selfDone: Count,
+  managerDone: Count,
+  published: Count,
+});
+export type WsHomeCycle = z.infer<typeof WsHomeCycle>;
 
 /** A manager's block: everyone below them, at any depth. */
 export const WsHomeTeam = z.strictObject({
@@ -270,6 +309,7 @@ export const WsHome = z.strictObject({
   oneOnOnes: WsHomeOneOnOnes,
   feedback: WsHomeFeedback,
   review: WsHomeReview.nullable(),
+  cycle: WsHomeCycle.nullable(),
   team: WsHomeTeam.nullable(),
   setup: WsHomeSetup.nullable(),
   /** One list for each audience the person belongs to; none while an admin views as them. */

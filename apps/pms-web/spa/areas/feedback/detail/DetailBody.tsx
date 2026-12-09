@@ -45,7 +45,7 @@ export function DetailBody({ detail }: { detail: WsFeedbackDetail }): ReactNode 
     <div className={styles.body} data-motion="fade">
       <div className={styles.chips}>
         <RequestStateChip state={detail.state} />
-        {given ? <SharingChip shared={detail.sharedWithManager} /> : <StatusChip icon={detail.anonymity === 'anonymous' ? 'eye' : 'check'}>{FEEDBACK.status.anonymity[detail.anonymity]}</StatusChip>}
+        {given ? <SharingChip shared={detail.sharedWithManager} /> : <StatusChip>{FEEDBACK.status.anonymity[detail.anonymity]}</StatusChip>}
       </div>
       <SummaryList
         items={[

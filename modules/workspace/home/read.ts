@@ -2,10 +2,10 @@
 // budget). Each is keyed on the signed-in person, and every list is bounded. Nothing here selects a sealed column, a
 // note, an answer or a reviewer: titles, names, numbers, dates and statuses only.
 import { primaryLine } from '@pms/policy';
-import { activePerson, prepare, REPORTS_OF_ME_SQL, type Stmt, type WsContext } from '../core/index.ts';
+import { activePerson, prepare, REPORTS_OF_ME_SQL, type SqlParams, type Stmt, type WsContext } from '../core/index.ts';
 
 /** The most rows each list reads; a person with more is shown the figures of the newest. */
-export const LIMITS = { goals: 600, updates: 1500, targets: 200, entries: 4000, meetings: 20, feedback: 50, drafts: 50, stale: 50, team: 500, teamGoals: 3000, teamTargets: 2000 } as const;
+export const LIMITS = { goals: 600, updates: 1500, targets: 200, entries: 4000, meetings: 20, feedback: 50, drafts: 50, stale: 50, team: 500, teamGoals: 3000, teamTargets: 2000, seriesGoals: 2000, seriesUpdates: 3000 } as const;
 
 export interface Window {
   readonly from: string;
@@ -21,6 +21,10 @@ export interface Window {
   readonly soon: string;
   /** An update older than this instant is "not updated". */
   readonly staleBefore: string;
+  /** The first day of the progress chart's oldest week, and of the oldest month of the monthly counts. */
+  readonly seriesFrom: string;
+  readonly monthsFrom: string;
+  readonly monthsFromAt: string;
 }
 
 const GOAL_COLUMNS = `o.id, o.title, o.status, o.state, o.weight, o.created_at,
@@ -56,7 +60,38 @@ export const AT = {
   approvals: 16,
   signals: 17,
   prefs: 18,
+  mineSeriesGoals: 19,
+  mineSeriesUpdates: 20,
+  teamSeriesGoals: 21,
+  teamSeriesUpdates: 22,
+  companySeriesGoals: 23,
+  companySeriesUpdates: 24,
+  targetsMonths: 25,
+  entriesMonths: 26,
+  heldMonths: 27,
+  receivedMonths: 28,
+  cycle: 29,
 } as const;
+
+/** The goals of a scope that touch the chart's weeks (with their key results), and the updates of those key results, newest first. */
+function seriesStmts(ctx: WsContext, w: Window, scope: string, extra: SqlParams): [Stmt, Stmt] {
+  const params = { ...extra, to: ctx.today, from: w.seriesFrom };
+  const where = `${scope} AND o.state IN ('active','closed') AND o.period_from <= :to AND o.period_to >= :from`;
+  return [
+    prepare(
+      ctx.db,
+      `SELECT o.owner_person_id, ${GOAL_COLUMNS}, o.period_from, o.period_to FROM ${GOAL_FROM} WHERE ${where} ORDER BY o.id, k.id LIMIT ${LIMITS.seriesGoals}`,
+      params,
+    ),
+    prepare(
+      ctx.db,
+      `SELECT u.key_result_id, u.value, u.created_at FROM ws_kr_update u
+        WHERE u.key_result_id IN (SELECT k.id FROM ws_key_result k JOIN ws_objective o ON o.id = k.objective_id WHERE k.state = 'active' AND ${where})
+        ORDER BY u.created_at DESC LIMIT ${LIMITS.seriesUpdates}`,
+      params,
+    ),
+  ];
+}
 
 /** All of API-330's statements, in the order of `AT`. */
 export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
@@ -260,5 +295,50 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
     ),
     // AT.prefs: which getting-started lists they hid
     prepare(db, `SELECT p.key, p.value_json FROM ws_pref p WHERE p.person_id = :me AND p.key LIKE 'home.checklist.%' LIMIT 10`, { me }),
+    // AT.mineSeriesGoals to AT.companySeriesUpdates: the progress chart's three series (the person's goals, their team's and the company's)
+    ...seriesStmts(ctx, w, 'o.owner_person_id = :me', { me }),
+    ...seriesStmts(ctx, w, `o.owner_person_id IN ${REPORTS_OF_ME_SQL}`, { me, today }),
+    ...seriesStmts(ctx, w, `o.level = 'company'`, {}),
+    // AT.targetsMonths and AT.entriesMonths: their targets over the last six months, and the entries of those
+    prepare(
+      db,
+      `SELECT ${TARGET_COLUMNS}, t.state FROM ws_target t
+        WHERE t.subject_person_id = :me AND t.period_from <= :today AND t.period_to >= :monthsFrom AND (t.state = 'active' OR t.period_to < :today)
+        ORDER BY t.period_from DESC, t.metric_name, t.id LIMIT ${LIMITS.targets}`,
+      { me, today, monthsFrom: w.monthsFrom },
+    ),
+    prepare(
+      db,
+      `SELECT e.target_id, e.entry_on, e.value FROM ws_target_entry e
+        WHERE e.target_id IN (SELECT t.id FROM ws_target t WHERE t.subject_person_id = :me AND t.period_from <= :today AND t.period_to >= :monthsFrom
+                                 AND (t.state = 'active' OR t.period_to < :today))
+        ORDER BY e.target_id, e.entry_on LIMIT ${LIMITS.entries}`,
+      { me, today, monthsFrom: w.monthsFrom },
+    ),
+    // AT.heldMonths and AT.receivedMonths: one-on-ones held, and feedback released to them, by calendar month
+    prepare(
+      db,
+      `SELECT substr(m.scheduled_on, 1, 7) AS month, COUNT(*) AS n FROM ws_meeting m
+        WHERE (m.organizer_person_id = :me OR m.participant_person_id = :me) AND m.state = 'completed' AND m.scheduled_on BETWEEN :monthsFrom AND :today
+        GROUP BY month LIMIT 12`,
+      { me, today, monthsFrom: w.monthsFrom },
+    ),
+    prepare(
+      db,
+      `SELECT substr(r.released_at, 1, 7) AS month, COUNT(*) AS n FROM ws_feedback_request r
+        WHERE r.subject_person_id = :me AND r.state = 'released' AND r.released_at >= :monthsFromAt GROUP BY month LIMIT 12`,
+      { me, monthsFromAt: w.monthsFromAt },
+    ),
+    // AT.cycle: how far the latest started cycle has got, over the reviews the person may see: counts only
+    prepare(
+      db,
+      `SELECT c.id, c.name, COUNT(*) AS total, SUM(r.self_submitted_at IS NOT NULL) AS self_done,
+              SUM(r.manager_submitted_at IS NOT NULL) AS manager_done, SUM(r.published_at IS NOT NULL) AS published
+         FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id
+        WHERE c.id = (SELECT x.id FROM ws_review_cycle x WHERE x.state <> 'draft' ORDER BY x.period_from DESC, x.created_at DESC, x.id LIMIT 1)
+          AND (:admin = 1 OR r.subject_person_id = :me OR r.subject_person_id IN ${REPORTS_OF_ME_SQL})
+        GROUP BY c.id`,
+      { me, today, admin: ctx.actor.isAdmin ? 1 : 0 },
+    ),
   ];
 }

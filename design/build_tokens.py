@@ -286,7 +286,7 @@ def mix(a, pct, b):
 
 
 # --------------------------------------------------------------------------- CSS names
-PRIMITIVE_RE = re.compile(r"^(blue|gray|green|amber|red)-\d+$")
+PRIMITIVE_RE = re.compile(r"^(blue|gray|green|amber|red|mint|sky|purple)-\d+$")
 TYPE_FIELDS = {"fontSize": "", "lineHeight": "-lh", "fontWeight": "-weight",
                "letterSpacing": "-tracking", "fontFamily": "-family", "fontVariantNumeric": "-numeric"}
 
@@ -553,9 +553,9 @@ def main(argv):
     # "#106CF7 is never text" and the fixed brand colours
     colours = tree["colors"]
     for k in colours:
-        if (k.startswith("text") or k.endswith("-text")) and T.get(f"colors.{k}").upper() == "#106CF7":
-            fail("g", f"colors.{k} is #106CF7, which is never a text colour")
-    fixed = {"accent": "#106CF7", "focus-ring": "#106CF7", "on-accent": "#FFFFFF", "text": "#171717", "bg-canvas": "#FFFFFF"}
+        if (k.startswith("text") or k.endswith("-text")) and T.get(f"colors.{k}").upper() == "#4F46E5":
+            fail("g", f"colors.{k} is #4F46E5, which is never a text colour")
+    fixed = {"accent": "#4F46E5", "focus-ring": "#4F46E5", "on-accent": "#FFFFFF", "text": "#101828", "bg-canvas": "#FFFFFF"}
     for k, v in fixed.items():
         if T.get(f"colors.{k}").upper() != v:
             fail("g", f"colors.{k} must be {v} (11 §2)")
@@ -609,15 +609,15 @@ def main(argv):
         token = "none: the container clips (overflow), so the browser's inner radius r - border applies" if mode == "clip" else f"--radius-{radius_scale.get(res, '?')}"
         if mode == "own":
             token = f"own radius {exp.strip('{}')} (inset >= r_outer)"
-        if R == 10 and ins == 4 and res == 6 and mode == "concentric":
+        if R == 12 and ins == 4 and res == 8 and mode == "concentric":
             user_example = True
         say(f"  {key:<24} {mode:<10} {fmt_px(R):>7} {fmt_px(ins):>6} {fmt_px(res) if res is not None else '-':>7}  {token}")
         tables.append(f"| {key} | {mode} | {fmt_px(R)} | {fmt_px(ins)} | {fmt_px(res) if res is not None else '-'} | {token} |")
     tables.append("")
     if user_example:
-        say("  ok: the user's example (outer 10, inset 4 -> 6) is in the table and lands on --radius-6")
+        say("  ok: the user's example (outer 12, inset 4 -> 8) is in the table and lands on --radius-8")
     else:
-        fail("b", "the user's example (outer 10, inset 4 -> 6) is missing")
+        fail("b", "the user's example (outer 12, inset 4 -> 8) is missing")
 
     # ================================================================ (c) control heights
     say("\n(c) Control heights: content (line-height, chip or control) + 2 x padding-block + borders x border = size")
@@ -686,10 +686,10 @@ def main(argv):
         fail("d", f"{where} = {fmt_px(x)} px is off the grid")
 
     for k, v in tree["spacing"].items():
-        on_grid(f"spacing.{k}", v, half_ok=k.endswith("-5"))
+        on_grid(f"spacing.{k}", T.resolve(v), half_ok=k.endswith("-5"))
     for k, e in tree["typography"].items():
         on_grid(f"typography.{k}.lineHeight", T.resolve(e["lineHeight"]))
-    exempt_sizes = {"border": "the 1 px hairline (the one exception, 11 §4)"}
+    exempt_sizes = {"border": "the 1 px hairline (the one exception, 11 §4)", "accent-bar": "the 3 px marker bar of the current item (the second exception, 11 §4)"}
     half_sizes = {"focus-ring", "focus-ring-offset"}
     for k, v in tree["sizes"].items():
         on_grid(f"sizes.{k}", v, half_ok=k in half_sizes, exempt=exempt_sizes.get(k))
@@ -735,26 +735,26 @@ def main(argv):
     say("\n(g) Baseline conformance, derivations and primitive use")
     baseline = {
         "spacing": {"0": 0, "0-5": 2, "1": 4, "1-5": 6, "2": 8, "3": 12, "4": 16, "5": 20, "6": 24, "8": 32, "10": 40, "12": 48, "16": 64},
-        "rounded": {"0": 0, "2": 2, "4": 4, "6": 6, "8": 8, "10": 10, "12": 12, "16": 16, "full": 9999},
+        "rounded": {"0": 0, "2": 2, "4": 4, "6": 6, "8": 8, "10": 10, "12": 12, "14": 14, "16": 16, "20": 20, "full": 9999},
     }
     for g, exp in baseline.items():
         got = {k: px(v) for k, v in tree[g].items() if full_ref(v) is None}
         if got != {k: float(v) for k, v in exp.items()}:
             fail("g", f"{g} scale differs from the baseline in 11")
-    sem_r = {"control": 6, "checkbox": 4, "chip": 9999, "card": 12, "popover": 10, "dialog": 16}
+    sem_r = {"control": 10, "checkbox": 4, "chip": 9999, "card": 16, "popover": 12, "dialog": 20}
     for k, v in sem_r.items():
         if px(T.get(f"rounded.{k}")) != v:
             fail("g", f"rounded.{k} must be {v}")
     for k, v in {"control-sm": 32, "control-md": 36, "control-lg": 40, "control-touch": 44}.items():
         if px(T.get(f"sizes.{k}")) != v:
             fail("g", f"sizes.{k} must be {v}")
-    for k, (s, l) in {"xs": (12, 16), "sm": (13, 20), "ui": (14, 20), "body": (16, 24), "lg": (18, 28), "xl": (20, 28), "2xl": (24, 32)}.items():
+    for k, (s, l) in {"xs": (12, 16), "sm": (13, 20), "ui": (14, 20), "body": (16, 24), "lg": (18, 28), "xl": (20, 28), "2xl": (24, 32), "3xl": (28, 36), "4xl": (36, 40)}.items():
         e = tree["typography"][k]
         if (px(T.resolve(e["fontSize"])), px(T.resolve(e["lineHeight"]))) != (s, l):
             fail("g", f"typography.{k} must be {s}/{l}")
     for k, e in tree["typography"].items():
         if T.resolve(e["fontWeight"]) not in ("400", "500"):
-            fail("g", f"typography.{k}: weight must be 400 or 500 (600 needs a written reason)")
+            fail("g", f"typography.{k}: weight must be 400 or 500 (one regular weight; medium for the few labels and figures that must stand out)")
     # popover above dialog: AG-00's decision of 5 Dec 2026 (11 §7.3 still lists popover 30, dialog 40)
     for k, v in {"base": "0", "sticky": "10", "banner": "20", "dialog": "30", "popover": "40", "skiplink": "50"}.items():
         if T.get(f"z.{k}") != v:
@@ -762,7 +762,7 @@ def main(argv):
     for k, v in {"fast": "120ms", "base": "160ms", "slow": "200ms", "ease": "cubic-bezier(0.2, 0, 0, 1)", "ease-exit": "cubic-bezier(0.4, 0, 1, 1)"}.items():
         if T.get(f"motion.{k}") != v:
             fail("g", f"motion.{k} must be {v}")
-    shadows = {"shadow-0": "none", "shadow-1": "0 1px 3px rgba(0, 0, 0, 0.06)", "shadow-2": "0 8px 24px rgba(0, 0, 0, 0.08)", "shadow-3": "0 16px 48px rgba(0, 0, 0, 0.12)"}
+    shadows = {"shadow-0": "none", "shadow-1": "0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px -2px rgba(16, 24, 40, 0.04)", "shadow-2": "0 12px 32px -4px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.04)", "shadow-3": "0 24px 56px -8px rgba(16, 24, 40, 0.18), 0 4px 12px rgba(16, 24, 40, 0.06)"}
     for k, v in shadows.items():
         if T.get(f"elevation.{k}") != v:
             fail("g", f"elevation.{k} must be {v}")
@@ -807,7 +807,7 @@ def main(argv):
                 if not PRIMITIVE_RE.match(r.split(".")[-1]):
                     fail("g", f"colors.{k}: semantic colours reference primitives, not other semantic tokens")
                 used.add(r.split(".")[-1])
-            elif not re.fullmatch(r"rgba\(23, 23, 23, 0?\.\d+\)", v):
+            elif not re.fullmatch(r"rgba\(16, 24, 40, 0?\.\d+\)", v):
                 fail("g", f"colors.{k}: raw value; reference a primitive (or use ink rgba for overlays)")
     for k in colours:
         if PRIMITIVE_RE.match(k) and k not in used:

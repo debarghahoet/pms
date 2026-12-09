@@ -7,7 +7,7 @@ export const TEAM_COLUMNS = [
   { id: 'target', header: TARGETS.team.columns.target, width: '17%' },
   { id: 'achievement', header: TARGETS.team.columns.achievement, width: '12%' },
   { id: 'status', header: TARGETS.team.columns.status, width: '14%' },
-  { id: 'actual', header: TARGETS.team.columns.actual, width: '13%', align: 'end' },
   { id: 'last', header: TARGETS.team.columns.last, width: '10%' },
+  { id: 'actual', header: TARGETS.team.columns.actual, width: '13%', align: 'end' },
   { id: 'actions', header: TARGETS.team.columns.actions, width: '14%', align: 'end', hideHeader: true },
 ] as const;

@@ -81,13 +81,13 @@
     background-color: var(--color-text-muted);
   }
   .row[data-tone="positive"] .fill {
-    background-color: var(--color-success-text);
+    background-color: var(--color-data-positive);
   }
   .row[data-tone="warning"] .fill {
-    background-color: var(--color-warning-text);
+    background-color: var(--color-data-caution);
   }
   .row[data-tone="danger"] .fill {
-    background-color: var(--color-danger-text);
+    background-color: var(--color-data-negative);
   }
 
   /* stacked: one track, its segments in proportion by fr, parted by a canvas hairline-wide gap */
@@ -123,15 +123,15 @@
   }
   .segment[data-tone="positive"],
   .swatch[data-tone="positive"] {
-    background-color: var(--color-success-text);
+    background-color: var(--color-data-positive);
   }
   .segment[data-tone="warning"],
   .swatch[data-tone="warning"] {
-    background-color: var(--color-warning-text);
+    background-color: var(--color-data-caution);
   }
   .segment[data-tone="danger"],
   .swatch[data-tone="danger"] {
-    background-color: var(--color-danger-text);
+    background-color: var(--color-data-negative);
   }
   .item {
     display: grid;

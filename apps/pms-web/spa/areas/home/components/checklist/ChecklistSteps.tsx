@@ -1,11 +1,12 @@
 // The steps of one getting-started list, with how far along the person is. Presentational: given a list, it draws it.
 import type { WsHomeChecklist } from '@pms/contracts/api';
-import { Icon, Link, ProgressBar, StatusChip } from '@pms/ui';
+import { Icon, Link, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { HOME_PAGE } from '../../copy.ts';
 import { STEP_HREF } from '../../model.ts';
 import text from '../text.module.css';
 import styles from './checklist.module.css';
+import { StateChip } from '../../../../shared/status/StateChip.tsx';
 
 const G = HOME_PAGE.gettingStarted;
 
@@ -26,9 +27,9 @@ export function ChecklistSteps({ list }: { list: WsHomeChecklist }): ReactNode {
             </span>
             <span className={styles.action}>
               {step.done ? (
-                <StatusChip tone="positive" icon="check">
+                <StateChip kind="checklist" state="done">
                   {G.done}
-                </StatusChip>
+                </StateChip>
               ) : (
                 <Link variant="standalone" goTo href={STEP_HREF[step.id]}>
                   {G.step[step.id].action}

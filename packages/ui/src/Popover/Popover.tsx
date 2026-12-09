@@ -3,6 +3,7 @@ import {
   Popover as AriaPopover, type PopoverProps as AriaPopoverProps, OverlayTriggerStateContext,
 } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { STACKING } from '../stacking.ts';
 import styles from './Popover.module.css';
 
@@ -41,12 +42,20 @@ export function Popover({ className, ...props }: PopoverProps): ReactElement {
     };
   }, [isOpen]);
 
+  const { children, ...rest } = props;
   return (
     <AriaPopover
-      {...props}
+      {...rest}
       className={cx(styles.root, className)}
       style={STACKING}
       data-component="popover"
-    />
+    >
+      {(values) => (
+        // a tall list scrolls inside the popover's capped height, in the kit's ScrollArea; the list inside arrows through itself, so the box is no tab stop
+        <ScrollArea aria-label={props['aria-label'] ?? 'Options'} tabStop={false} className={cx(styles.scroll)}>
+          {typeof children === 'function' ? children(values) : children}
+        </ScrollArea>
+      )}
+    </AriaPopover>
   );
 }

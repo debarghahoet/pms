@@ -6,7 +6,7 @@ import { TARGETS } from '../copy.ts';
 /** The breakdown's disclosure while the targets load: the same closed box, with a bar where the chart will be. */
 export function PaceBreakdownSkeleton(): ReactNode {
   return (
-    <MoreOptions label={TARGETS.breakdown.show}>
+    <MoreOptions label={TARGETS.breakdown.title}>
       <SkeletonBar width="100%" />
     </MoreOptions>
   );

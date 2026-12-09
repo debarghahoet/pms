@@ -1,35 +1,40 @@
-// The three figures above calibration: people with a grade, people without a final grade and people recommended for promotion.
+// The four figures above calibration: the people in the cycle, those with a final grade, those with a grade proposed, and those
+// published. They only read: the distribution beside them counts the people in the cycle.
 import type { WsReviewCalibration } from '@pms/contracts/api';
+import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { CardGrid } from '../../../shared/layout.tsx';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { percentOf, reviewsHref, type ReviewsSearch } from '../model.ts';
 
 const T = REVIEWS.calibration.tiles;
 
+export type CalibrationPick = 'cycle' | 'graded' | 'proposed' | 'published';
+
 export interface CalibrationTilesProps {
   calibration: WsReviewCalibration;
-  search: ReviewsSearch;
-  /** The cycle is in calibration, so final grades can still be set. */
-  canPublish: boolean;
 }
 
-export function CalibrationTiles({ calibration, search, canPublish }: CalibrationTilesProps): ReactNode {
+/** The counts the figures show, from the cycle's rows: the person's own review is held back from every one of them. */
+export function calibrationCounts(calibration: WsReviewCalibration): Record<CalibrationPick, number> {
   const others = calibration.rows.filter((row) => !row.own);
-  const promotion = others.filter((row) => row.promotionRecommended).length;
-  const { rated, withoutFinal } = calibration;
+  const published = calibration.cycle.state === 'published' || calibration.cycle.state === 'closed';
+  return {
+    cycle: others.length,
+    graded: others.filter((row) => row.finalGrade !== null).length,
+    proposed: others.filter((row) => row.proposedGrade !== null).length,
+    published: published ? others.filter((row) => row.finalGrade !== null).length : 0,
+  };
+}
+
+export function CalibrationTiles({ calibration }: CalibrationTilesProps): ReactNode {
+  const counts = calibrationCounts(calibration);
+  const total = counts.cycle;
   return (
-    <CardGrid columns={3} dense>
-      <Kpi label={T.rated} value={rated} unit={T.ofPeople(others.length)} meter={{ value: percentOf(rated, others.length), label: T.rated }} helper={T.share(percentOf(rated, others.length))} />
-      <Kpi
-        label={T.withoutFinal}
-        value={withoutFinal}
-        tone={withoutFinal > 0 && canPublish ? 'warning' : 'neutral'}
-        helper={withoutFinal === 0 ? T.allSet : canPublish ? T.toSettle : T.stillToGrade(withoutFinal)}
-        {...(withoutFinal === 0 ? {} : { href: reviewsHref({ ...search, tab: 'calibration' }, { show: 'todo' }), linkText: T.show })}
-      />
-      <Kpi label={T.promotion} value={promotion} unit={T.ofPeople(others.length)} helper={T.share(percentOf(promotion, others.length))} />
-    </CardGrid>
+    <KpiStrip aria-label={T.label}>
+      <Kpi label={T.inCycle} value={counts.cycle} unit={T.people} helper={REVIEWS.stage[calibration.cycle.state]} />
+      <Kpi label={T.graded} value={counts.graded} unit={T.ofPeople(total)} helper="" />
+      <Kpi label={T.proposed} value={counts.proposed} unit={T.ofPeople(total)} helper="" />
+      <Kpi label={T.published} value={counts.published} unit={T.ofPeople(total)} helper={counts.published === 0 ? T.notPublished : ''} />
+    </KpiStrip>
   );
 }

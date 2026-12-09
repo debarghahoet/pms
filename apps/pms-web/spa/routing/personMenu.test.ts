@@ -10,7 +10,11 @@ import { heading, mountAnnouncer, openApp, unmountAnnouncer } from '../testing/a
 import { SESSION, apiError, noContent, signedIn, type Answer } from '../testing/fakeWorker.ts';
 import { PERSON_MENU } from './copy.ts';
 
-beforeEach(() => mountAnnouncer());
+beforeEach(() => {
+  mountAnnouncer();
+  // the sidebar is the icon rail unless it is pinned open ('0'); these tests read the person's block with its words
+  window.localStorage.setItem('pms.nav.collapsed', '0');
+});
 afterEach(() => {
   cleanup();
   toast.clear(); // the toast queue outlives a render

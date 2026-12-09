@@ -1,4 +1,4 @@
-/* Card: DESIGN.md card (canvas, hairline, radius 12, padding 20). Ladder 8 < 16 < 20; sm keeps the order at 8 < 12 < 16.
+/* Card: DESIGN.md card (canvas, a quiet edge and a very soft shadow, radius 16, padding --space-card 20, the same for every card). Ladder --space-1 4 (a title's lines) < --space-tight 8 < --space-group 12 (items) < --space-body 16 (header to body) < --space-card 20.
    Content sits at the padding, which is wider than the radius, so children keep their own radii (card-content: own). */
 @layer components {
   .root {
@@ -6,11 +6,11 @@
     position: relative;                                       /* the interactive card's stretched link */
     display: grid;
     align-content: start;
-    gap: var(--space-4);                                      /* between header, body and footer */
+    gap: var(--space-body);                                   /* between header, body and footer */
     min-inline-size: 0;
     margin: 0;
-    padding: var(--space-5);
-    border: var(--size-border) solid var(--color-border);
+    padding: var(--space-card);
+    border: var(--size-border) solid var(--color-border-subtle);
     border-radius: var(--radius-card);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-canvas);
@@ -22,32 +22,46 @@
     list-style: none;                                         /* as="li" */
   }
   .root[data-padding="sm"] {
-    gap: var(--space-3);
-    padding: var(--space-4);
+    gap: var(--space-body);
+    padding: var(--space-card);
   }
 
-  /* heading and description take the row; actions wrap under them when they don't fit */
+  /* the icon tile, the heading and the actions in one row: the tile and the actions are a control high, the title centred on them */
   .header {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-tight) var(--space-group);
     min-inline-size: 0;
+  }
+  .tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--size-control-sm);
+    min-block-size: var(--size-control-sm);
+    border-radius: var(--radius-10);                          /* inside the 16 card at 20: its own radius (card-content) */
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-accent-subtle-bg);
+    color: var(--color-accent);
   }
   .titles {
     flex: 1 1 0;
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);                                      /* the lines of one item: a title and its description */
     min-inline-size: min(100%, 16ch);                         /* the title keeps a readable measure before the actions wrap */
   }
   .heading {
     margin: 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;                                      /* one line; a long title fades out at its edge and is whole in the tooltip */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
     font-size: var(--text-card-title);
     line-height: var(--text-card-title-lh);
     font-weight: var(--text-card-title-weight);
     letter-spacing: var(--text-card-title-tracking);
-    overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
   }
   .description {
     margin: 0;
@@ -60,23 +74,42 @@
   }
   .actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-tight);
+    margin-inline-start: auto;
   }
   .body {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-tight);
     min-inline-size: 0;
+  }
+  /* a fixed card fills the row's height; its body scrolls (a thin quiet bar), its header and footer do not */
+  .root[data-fixed] {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  .root[data-fixed] > * {
+    flex: none;
+  }
+  /* the body fills the rest of the card; the ScrollArea in it scrolls what does not fit, with its own thumb */
+  .root[data-fixed] > .body {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1 1 0;
+    min-block-size: 0;
+    overflow: hidden;
   }
   .footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-    padding-block-start: var(--space-4);
-    border-block-start: var(--size-border) solid var(--color-border);
+    gap: var(--space-tight) var(--space-group);
+    padding-block-start: var(--space-group);                  /* space alone sets the foot apart: no rule */
     color: var(--color-text-muted);
   }
   .root[data-padding="sm"] .footer {
@@ -106,10 +139,6 @@
   .go {
     margin-block: var(--space-0-5);                           /* a 20 px shape centred on the title's 24 px line */
     color: var(--color-text-muted);
-  }
-  .root[data-variant="interactive"]:has(.link[data-hovered]) {
-    border-color: var(--color-border-strong);
-    background-color: var(--color-bg-subtle);
   }
   .root[data-variant="interactive"]:has(.link[data-pressed]) {
     background-color: var(--color-bg-hover);

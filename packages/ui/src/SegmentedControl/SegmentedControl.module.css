@@ -1,0 +1,71 @@
+/* SegmentedControl: a light track (radius 14, padding 4) holding pills. The pill is concentric with the track: 14 - 4 = 10
+   (DESIGN.md segmented-segment). Heights: 32 pill + 2 x 4 = 40 (md); 24 + 2 x 4 = 32 (sm). The chosen pill is white with a hairline
+   and a soft raised shadow; the others are muted on the track. Selecting changes colour and shadow only, never a size. */
+@layer components {
+  .track {
+    --nest-r: var(--radius-segment-track);
+    --nest-inset: var(--space-1);
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: stretch;
+    gap: var(--space-0-5);
+    max-inline-size: 100%;
+    margin: 0;
+    padding: var(--nest-inset);
+    border-radius: var(--nest-r);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-track);
+  }
+
+  .segment {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1-5);
+    min-block-size: var(--size-control-sm);
+    padding-block: 0;
+    padding-inline: var(--space-3);
+    border-width: var(--size-border);                       /* the chosen pill's hairline is drawn here, so no size changes */
+    border-style: solid;
+    border-color: transparent;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    font-family: var(--text-label-family);
+    font-size: var(--text-label);
+    font-weight: var(--text-label-weight);                  /* every option is 500: choosing one moves none */
+    line-height: var(--text-label-lh);
+    letter-spacing: var(--text-label-tracking);
+    white-space: nowrap;
+    cursor: default;
+  }
+  .track[data-size="sm"] .segment {
+    min-block-size: var(--size-chip);
+    padding-inline: var(--space-2);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+  }
+  .segment[data-icon-only] {
+    min-inline-size: var(--size-control-sm);
+    padding-inline: 0;
+  }
+  .track[data-size="sm"] .segment[data-icon-only] {
+    min-inline-size: var(--size-chip);
+  }
+  .segment[data-hovered]:not([data-selected]) {
+    color: var(--color-text);
+  }
+  .segment[data-selected] {
+    border-color: var(--color-border);
+    background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-raised);
+    color: var(--color-text);
+  }
+  .segment[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}

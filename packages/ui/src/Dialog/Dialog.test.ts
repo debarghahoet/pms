@@ -114,8 +114,11 @@ describe('Dialog (CMP-16)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Waive this check-in' });
     expect(describedBy(dialog)).toBe('Waived check-ins don\'t count as missed.');
     await focusOn(screen.getByRole('textbox', { name: 'Reason' }));
-    const order = [...dialog.children].map((n) => n.tagName.toLowerCase() + (n.getAttribute('data-component') ? `.${n.getAttribute('data-component')}` : ''));
-    expect(order).toEqual(['h2', 'div', 'div.text-field', 'div']);
+    // the title, then the body (scrolling in the kit's ScrollArea: the description, then the fields), then the actions
+    const tag = (n: Element): string => n.tagName.toLowerCase() + (n.getAttribute('data-component') ? `.${n.getAttribute('data-component')}` : '');
+    expect([...dialog.children].map(tag)).toEqual(['h2', 'div', 'div']);
+    const body = dialog.querySelector('[data-component="scroll-area"]');
+    expect([...(body?.querySelector('[class*="content"]')?.children ?? [])].map(tag)).toEqual(['div', 'div.text-field']);
   });
 
   it('opens a conflict as an alert dialog', () => {

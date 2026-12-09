@@ -76,14 +76,9 @@ export const formatActual = (target: Pick<WsTarget, 'unit' | 'actualValue'>): st
 // ---------------------------------------------------------------------------------------------------------------
 // Status
 
-export type PaceTone = 'positive' | 'info' | 'warning' | 'neutral';
-
-/** The pace as a chip: its word, its tone and the shape that goes with the word. */
-export function paceChip(pace: WsTargetPace | null): { label: string; tone: PaceTone; icon: 'check' | 'dash' | 'triangle' } {
-  if (pace === 'ahead') return { label: TARGETS.pace.ahead, tone: 'positive', icon: 'check' };
-  if (pace === 'on_pace') return { label: TARGETS.pace.on_pace, tone: 'info', icon: 'dash' };
-  if (pace === 'behind') return { label: TARGETS.pace.behind, tone: 'warning', icon: 'triangle' };
-  return { label: TARGETS.pace.notStarted, tone: 'neutral', icon: 'dash' };
+/** The pace as a chip: its word and the state it is (`not_started` before there is one). Its colour and shape are the state map's. */
+export function paceChip(pace: WsTargetPace | null): { label: string; state: WsTargetPace | 'not_started' } {
+  return pace === null ? { label: TARGETS.pace.notStarted, state: 'not_started' } : { label: TARGETS.pace[pace], state: pace };
 }
 
 /** The achievement bar's colour: the pace's, or the accent before there is one. */

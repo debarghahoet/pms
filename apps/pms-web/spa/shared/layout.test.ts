@@ -68,13 +68,24 @@ describe('CardGrid', () => {
     expect(grid).toMatch(/--count:\s*3;/);
     expect(grid).toMatch(/--column-min:\s*calc\(var\(--space-16\) \* 3\.125\);/);
     expect(grid).toMatch(
-      /grid-template-columns:\s*repeat\(auto-fill, minmax\(max\(var\(--column-min\), calc\(\(100% - \(var\(--count\) - 1\) \* var\(--space-4\)\) \/ var\(--count\)\)\), 1fr\)\);/,
+      /grid-template-columns:\s*repeat\(auto-fill, minmax\(max\(var\(--column-min\), calc\(\(100% - \(var\(--count\) - 1\) \* var\(--space-grid\)\) \/ var\(--count\)\)\), 1fr\)\);/,
     );
     expect(source).toMatch(/\.grid\[data-columns="2"\]\s*{\s*--count:\s*2;/);
     expect(source).toMatch(/\.grid\[data-columns="4"\]\s*{\s*--count:\s*4;/);
     expect(source).toMatch(/\.grid\[data-dense="true"\]\s*{\s*--column-min:\s*calc\(var\(--space-16\) \* 2\.5\);/);
     // no breakpoint: the sidebar takes a width that the viewport's does not tell
     expect(source).not.toMatch(/@media \(width/);
+  });
+
+  it('spaces everything from the one scale of roles, so the same kind of gap is the same size on every page', async () => {
+    const source = await css();
+    const gap = (selector: string) => new RegExp(`${selector.replace(/[.[\]="]/g, '\\$&')}\\s*{[^}]*?\\bgap:\\s*([^;]+);`).exec(source)?.[1];
+    expect(gap('.page')).toBe('var(--space-header)'); // the header to the body
+    expect(gap('.body')).toBe('var(--space-section)'); // section to section
+    expect(gap('.section')).toBe('var(--space-group)'); // a section's heading to its content
+    expect(/\.grid\s*{[^}]*?\bgap:\s*([^;]+);/.exec(source)?.[1]).toBe('var(--space-grid)'); // card to card
+    // no raw step of the scale is left in the primitives: every gap above is a role
+    expect(source).not.toMatch(/gap:\s*var\(--space-(4|6|8)\)/);
   });
 
   it('caps the wide page at the content box and the measure page at the reading measure', async () => {

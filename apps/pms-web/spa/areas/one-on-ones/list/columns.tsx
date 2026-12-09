@@ -1,12 +1,13 @@
 // The columns of the list's two tables, which the skeleton shares: the meetings' (mine, or an administrator's of
 // everyone) and the action items'. The skeleton takes the headers and leaves the cells empty.
 import type { WsMeetingActionRow, WsMeetingSummary } from '@pms/contracts/api';
-import { Checkbox, type DataTableColumn, Link, StatusChip } from '@pms/ui';
+import { Checkbox, type DataTableColumn, Link } from '@pms/ui';
 import { PersonCell } from '../components/PersonCell.tsx';
 import { StateChip } from '../components/StateChip.tsx';
 import cell from '../components/components.module.css';
 import { ONE_ON_ONES } from '../copy.ts';
 import { isLate, meetingHref, otherPerson, shortDate, whenOf } from '../model.ts';
+import { StateChip as Chip } from '../../../shared/status/StateChip.tsx';
 
 /** The meeting list's columns. `everyone` is an administrator's view: both people, and nothing from inside the meeting. */
 export function meetingColumns(kind: 'mine' | 'everyone', today: string, me: string): DataTableColumn<WsMeetingSummary>[] {
@@ -80,7 +81,7 @@ export function actionColumns({ today, me, viewOnly, isDone, onTick }: ActionCol
             <span className={cell.name} data-done={done}>
               {row.item.text}
             </span>
-            <StatusChip tone={done ? 'positive' : 'neutral'}>{done ? words.done : words.open}</StatusChip>
+            <Chip kind="meeting" state={done ? 'action_done' : 'action_open'}>{done ? words.done : words.open}</Chip>
           </span>
         ) : (
           <Checkbox label={row.item.text} isSelected={done} onChange={(next) => onTick(row, next)} />
@@ -102,7 +103,7 @@ export function actionColumns({ today, me, viewOnly, isDone, onTick }: ActionCol
         return (
           <span className={cell.cellRow}>
             <span className={cell.name}>{shortDate(row.item.dueOn, today)}</span>
-            {late ? <StatusChip tone="warning">{words.overdue}</StatusChip> : null}
+            {late ? <Chip kind="meeting" state="action_overdue">{words.overdue}</Chip> : null}
           </span>
         );
       },

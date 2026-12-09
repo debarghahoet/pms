@@ -20,6 +20,8 @@ export interface ProgressBarProps {
   tone?: ProgressTone;
   /** md: an 8 px track (default); sm: 4 px, for rows. */
   size?: 'sm' | 'md';
+  /** 0 to 100: where the bar should be by now (the share of the period gone). Drawn as a tick across the track; the amount stays in `valueText`. */
+  tick?: number;
   className?: string;
 }
 
@@ -28,7 +30,7 @@ export interface ProgressBarProps {
  * numerals, so a changing value moves nothing; the fill slides inside a track of fixed size, by
  * transform alone, at --motion-slow (no motion under reduced motion).
  */
-export function ProgressBar({ label, value, valueText, hideLabel = false, hideValue = false, tone = 'accent', size = 'md', className }: ProgressBarProps): ReactElement {
+export function ProgressBar({ label, value, valueText, hideLabel = false, hideValue = false, tone = 'accent', size = 'md', tick, className }: ProgressBarProps): ReactElement {
   const labelId = useId();
   const percent = clampPercent(value);
   const text = valueText ?? `${Math.round(percent)}%`;
@@ -49,8 +51,11 @@ export function ProgressBar({ label, value, valueText, hideLabel = false, hideVa
     >
       {hideLabel ? null : <span className={styles.label} id={labelId}>{label}</span>}
       {hideValue ? null : <span className={styles.value} aria-hidden="true">{text}</span>}
-      <span className={styles.track}>
-        <span className={styles.fill} style={{ '--bar': `${percent}%` } as CSSProperties} />
+      <span className={styles.rail}>
+        <span className={styles.track}>
+          <span className={styles.fill} style={{ '--bar': `${percent}%` } as CSSProperties} />
+        </span>
+        {tick === undefined ? null : <span className={styles.tick} data-part="tick" aria-hidden="true" style={{ '--tick': `${clampPercent(tick)}%` } as CSSProperties} />}
       </span>
     </div>
   );

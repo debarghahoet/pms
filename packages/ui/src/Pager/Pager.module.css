@@ -1,0 +1,20 @@
+/* Pager: the range at the start, previous and next at the end, 8 apart; it is the card footer's one line. */
+@layer components {
+  .root {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .range {
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .buttons {
+    display: inline-flex;
+    gap: var(--space-2);
+  }
+}

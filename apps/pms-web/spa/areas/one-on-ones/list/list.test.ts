@@ -251,7 +251,7 @@ describe('One-on-ones: loading', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(ONE_ON_ONES.title);
-    expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(3);
+    expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(3);
     expect(region?.querySelectorAll('[data-component="data-table"] [data-loading="true"]').length).toBeGreaterThan(0);
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));

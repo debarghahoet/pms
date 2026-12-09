@@ -27,6 +27,8 @@ export type ButtonProps = Omit<
     variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
     /** md by default; sm inside table rows; lg for the single sign-in action (11 §5.1). 44 px below 600 px. */
     size?: 'sm' | 'md' | 'lg';
+    /** `icon`: a round, icon-only button (a card's more menu); its name comes from `aria-label`. */
+    shape?: 'default' | 'icon';
     /**
      * Disables the button and names the visible text that says why: the only way to disable it
      * (12 §3.0.2). It stays focusable with `aria-disabled`, so keyboard and screen-reader users
@@ -77,7 +79,7 @@ function guard(node: HTMLButtonElement): () => void {
  * 11 §11.12 relies on stays: focus kept, presses and hover off, `aria-disabled` and `data-pending`.
  */
 export function Button(props: ButtonProps): ReactElement {
-  const { children, variant = 'secondary', size = 'md', disabledReasonId, isPending, pendingLabel, className, ref, ...rest } =
+  const { children, variant = 'secondary', size = 'md', shape = 'default', disabledReasonId, isPending, pendingLabel, className, ref, ...rest } =
     props;
   const pending = isPending === true;
   const disabled = disabledReasonId !== undefined;
@@ -118,6 +120,7 @@ export function Button(props: ButtonProps): ReactElement {
       data-component="button"
       data-variant={variant}
       data-size={size}
+      data-shape={shape}
       // React Aria writes its own data-pending last, so the attribute is added on the element it renders
       render={(dom) => <button {...dom} data-pending={pending || undefined} />}
     >

@@ -25,7 +25,10 @@ export interface TopBarProps {
   person: ((placement: ShellPlacement) => ReactNode) | undefined;
 }
 
-/** The slim sticky bar above the page: Menu on a narrow screen, the section's name, search, and the state chip, Help and person at the end. */
+/**
+ * The slim sticky bar above the page. On a narrow screen: Menu, the section's name, search, and the state chip, Help and person at the
+ * end. On a wide one it is drawn only when it has a state chip or search to hold (the shell leaves it out otherwise): Help is in the sidebar.
+ */
 export function TopBar({ ref, variant, wide, menuOpen, onOpenMenu, homeHref, section, search, status, help, person }: TopBarProps): ReactElement {
   const framed = variant !== 'minimal';
   return (
@@ -50,7 +53,7 @@ export function TopBar({ ref, variant, wide, menuOpen, onOpenMenu, homeHref, sec
             </Tooltip>
           )
         ) : null}
-        {framed ? <p className={styles.section}>{section}</p> : null}
+        {framed && !wide ? <p className={styles.section}>{section}</p> : null}
         {search}
         {help || status || person ? (
           <div className={styles.end}>

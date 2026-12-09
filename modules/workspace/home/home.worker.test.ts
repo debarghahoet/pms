@@ -199,10 +199,41 @@ describe('the person: what is theirs', () => {
     expect(h.oneOnOnes.upcoming).toEqual([{ id: ids.m1, with: { id: org.managerA.id, displayName: 'Manager A' }, scheduledOn: '2026-12-10', startTime: null }]);
 
     // given is what they gave unasked (the Given tab); the request A1 answered is not counted there
-    expect(h.feedback).toEqual({ requested: 0, previousRequested: 0, toGive: 1, received: 1, previousReceived: 0, given: 1, previousGiven: 1 });
+    expect(h.feedback).toMatchObject({ requested: 0, previousRequested: 0, toGive: 1, received: 1, previousReceived: 0, given: 1, previousGiven: 1 });
     expect(h.review).toMatchObject({ cycleName: 'Half-year review', cycleState: 'self_review', next: 'write_self', selfSubmitted: false, grade: null });
     expect(h.team).toBeNull();
     expect(h.setup).toBeNull();
+  });
+
+  it('draws the charts: twelve weeks of progress against the company, six months of achievement, one-on-ones and feedback by month, and the cycle', async () => {
+    const h = await home(org.reportA1);
+    expect(h.goals.series.weeks).toHaveLength(12);
+    expect(h.goals.series.weeks.at(-1)).toBe('2026-12-09');
+    expect(h.goals.series.mine.at(-1)).toBe(35); // where the goals stand today
+    expect(h.goals.series.mine[0]).toBe(20); // 23 Sep: the first goal had 20 since 15 Sep; the second did not exist yet
+    expect(h.goals.series.compare).toEqual({ kind: 'company', values: h.goals.series.weeks.map(() => null) }); // no company goal in this data
+    expect(h.targets.byMonth.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+    expect(h.targets.byMonth.map((m) => m.achievement)).toEqual([0, 70, 70, 0, 30, 30]);
+    expect(h.oneOnOnes.heldByMonth).toEqual([
+      { month: '2026-07', count: 0 },
+      { month: '2026-08', count: 0 },
+      { month: '2026-09', count: 1 },
+      { month: '2026-10', count: 0 },
+      { month: '2026-11', count: 1 },
+      { month: '2026-12', count: 0 },
+    ]);
+    expect(h.feedback.receivedByMonth.at(-1)).toEqual({ month: '2026-12', count: 1 });
+    expect(h.cycle).toMatchObject({ name: 'Half-year review', scope: 'self', total: 1, selfDone: 0, managerDone: 0, published: 0 });
+    expect(JSON.stringify(h)).not.toContain(SECRET);
+  });
+
+  it('compares a manager with their team, and shows an admin the whole cycle as counts', async () => {
+    const manager = await home(org.managerA);
+    expect(manager.goals.series.compare?.kind).toBe('team');
+    expect(manager.goals.series.compare?.values).toHaveLength(12);
+    expect(manager.cycle).toMatchObject({ scope: 'team', total: 2 }); // their reports A1 and A2, and not B1
+    const admin = await home(org.admin);
+    expect(admin.cycle).toMatchObject({ scope: 'company', total: 3 });
   });
 
   it('lists what needs them, the most urgent first, and groups nothing that is few', async () => {
@@ -295,7 +326,7 @@ describe('a manager: the people below them, and no one else', () => {
     expect(h.setup).toBeNull();
     expect(h.goals.total).toBe(1);
     expect(h.goals.top.map((g) => g.title)).toEqual(['Hidden B1 goal']);
-    expect(h.feedback).toEqual({ requested: 0, previousRequested: 0, toGive: 0, received: 0, previousReceived: 0, given: 0, previousGiven: 0 });
+    expect(h.feedback).toMatchObject({ requested: 0, previousRequested: 0, toGive: 0, received: 0, previousReceived: 0, given: 0, previousGiven: 0 });
     expect(h.oneOnOnes.upcoming).toEqual([]);
     const text = JSON.stringify(h);
     for (const hidden of ['Grow renewals', 'Calls made', 'Q4 peer view', 'Manager A']) expect(text).not.toContain(hidden);

@@ -15,6 +15,7 @@ import { PAGE_STATES } from '../../shared/copy.ts';
 import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { TARGETS } from './copy.ts';
+import { periodWords } from './model.ts';
 
 beforeAll(async () => {
   await import('./pages.tsx');
@@ -96,15 +97,20 @@ describe('My targets: the data', () => {
     expect(first.getByRole('link', { name: 'Qualified leads' }).getAttribute('href')).toBe(`/targets?target=${CAMPAIGN.id}`);
     expect(first.getByText('400')).toBeTruthy();
     expect(first.getByText('of 1,000')).toBeTruthy();
-    expect(first.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuetext'))).toEqual(['40%', '29% of the period']);
+    // one bar, whose tick is the pace; the achievement is written beside the figure
+    expect(first.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuetext'))).toEqual([TARGETS.card.paceText(40, 29)]);
+    expect(first.getByText('40%')).toBeTruthy();
     expect(first.getByText(TARGETS.pace.ahead)).toBeTruthy();
+    expect(first.queryByRole('img', { name: TARGETS.entryDue })).toBeNull();
     const second = within(cards[1] as HTMLElement);
     expect(second.getByText('₹2,00,000')).toBeTruthy();
     expect(second.getByText(TARGETS.pace.behind)).toBeTruthy();
-    expect(second.getByText(TARGETS.entryDue)).toBeTruthy();
-    // one primary button in the page, in the header; the tabs are for managers only
+    // an entry that is due is said in the footer (the chip is the pace alone): one chip on the card, and a mark with its name
+    expect(second.getByRole('img', { name: TARGETS.entryDue })).toBeTruthy();
+    expect(second.queryByText(TARGETS.entryDue)).toBeNull();
+    // one primary button in the page, in the header; the view switch is for managers only
     expect(screen.getAllByRole('button').filter((button) => button.getAttribute('data-variant') === 'primary')).toHaveLength(1);
-    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: TARGETS.views.label })).toBeNull();
     expect(document.querySelector('[data-tour="targets.primary"]')?.textContent).toBe(TARGETS.addEntry);
     expect(document.querySelector('[data-tour="targets.views"]')).not.toBeNull();
     expect(document.querySelector('[data-tour="targets.list"]')).not.toBeNull();
@@ -112,7 +118,7 @@ describe('My targets: the data', () => {
 
   it('leads with the figures, each with its comparison and the way to the targets behind it', async () => {
     await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
-    const tiles = [...document.querySelectorAll<HTMLElement>('[data-component="stat-tile"]')];
+    const tiles = [...document.querySelectorAll<HTMLElement>('[data-component="kpi-strip-item"]')];
     expect(tiles).toHaveLength(4);
     expect(within(tiles[1] as HTMLElement).getByText('of 2')).toBeTruthy();
     // each figure is a link to the targets it counts: on track, behind and due, and the average opens them all
@@ -123,8 +129,9 @@ describe('My targets: the data', () => {
     expect(within(screen.getByRole('main')).getByRole('link', { name: TARGETS.tiles.showAll }).getAttribute('href')).toBe('/targets');
     // the comparison: the achievement against the share of the period gone (40% and 25% achieved, 29% gone)
     expect(screen.getByRole('group', { name: TARGETS.tiles.average }).textContent).toContain(TARGETS.tiles.vsPace(29));
-    expect(screen.getByRole('group', { name: TARGETS.tiles.behind }).textContent).toContain('50% of targets');
-    expect(screen.getByText(TARGETS.breakdown.show)).toBeTruthy();
+    // one value to a tile: "1 of 2", and no share of the same fact under it
+    expect(screen.getByRole('main').textContent).not.toContain('% of targets');
+    expect(screen.getByText(TARGETS.breakdown.title)).toBeTruthy();
   });
 
   it('filters by status from the URL, and says when nothing matches', async () => {
@@ -152,6 +159,47 @@ describe('My targets: the data', () => {
   });
 });
 
+describe('My targets: the toolbar and the cards\' period', () => {
+  const OTHER = target(13, { metricName: 'Quarterly pipeline', periodLabel: 'Q4 2026', periodFrom: '2026-10-01', periodTo: '2026-12-31' });
+
+  it('puts the view switch and the filters in one row, with the labels inside the controls', async () => {
+    await openTargets(signedIn({ capabilities: ['workspace.manager'] }, mine([CAMPAIGN, SPEND])));
+    const toolbar = within(screen.getByRole('group', { name: TARGETS.filters.label }));
+    const views = within(toolbar.getByRole('radiogroup', { name: TARGETS.views.label }));
+    expect(views.getAllByRole('radio').map((radio) => radio.textContent)).toEqual([TARGETS.views.mine, TARGETS.views.team]);
+    expect(views.getByRole('radio', { name: TARGETS.views.mine }).getAttribute('aria-checked')).toBe('true');
+    // the period (here the one every target shares, said once) and the status, each a chip with its label inside; no stacked labels
+    expect(toolbar.getByRole('button', { name: `${TARGETS.scope.label}: December 2026` })).toBeTruthy();
+    expect(toolbar.getByRole('button', { name: `${TARGETS.filters.pace}: ${TARGETS.filters.allPaces}` })).toBeTruthy();
+    expect(screen.queryByText('Show')).toBeNull();
+    expect(screen.queryByText('Show breakdown')).toBeNull();
+    // the breakdown is a closed row under the figures
+    expect(document.querySelector('details')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('states the shared period once, and a card says its own only when it differs', async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN, SPEND, OTHER])));
+    const cards = list().getAllByRole('listitem').map((card) => within(card as HTMLElement));
+    expect(cards[0]?.queryByText(/December 2026/)).toBeNull();
+    expect(cards[1]?.queryByText(/December 2026/)).toBeNull();
+    expect(cards[2]?.getByText(periodWords(OTHER))).toBeTruthy();
+  });
+
+  it('shows the last entry in the footer, in amber with its mark while an entry is due', async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
+    const cards = list().getAllByRole('listitem').map((card) => within(card as HTMLElement));
+    expect(cards[0]?.getByText(TARGETS.card.lastEntry('Tue 8 Dec')).hasAttribute('data-due')).toBe(false);
+    expect(cards[1]?.getByText(TARGETS.card.lastEntry('Tue 8 Dec')).hasAttribute('data-due')).toBe(true);
+  });
+
+  it('opens the team view from the switch', async () => {
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: [], truncated: false, departments: [] })) });
+    await openTargets(worker);
+    await act(() => fireEvent.click(screen.getByRole('radio', { name: TARGETS.views.team })));
+    await waitFor(() => expect(worker.calls.some((call) => call.startsWith('GET /api/v1/targets/team'))).toBe(true));
+  });
+});
+
 describe('My targets: the empty state', () => {
   it('says there are none yet and who sets them, with nothing to press, to a person with no team', async () => {
     await openTargets(signedIn({}, mine([])));
@@ -159,14 +207,14 @@ describe('My targets: the empty state', () => {
     expect(screen.getByText(TARGETS.mine.empty.body)).toBeTruthy();
     expect(within(screen.getByRole('main')).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
     // the figures keep their place, as the skeleton drew them, and say there is nothing to open
-    expect(document.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
+    expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(screen.queryByRole('link', { name: TARGETS.tiles.showOnTrack })).toBeNull();
-    expect([...document.querySelectorAll('[data-component="stat-tile"]')].filter((tile) => tile.textContent?.includes(TARGETS.tiles.noTargets))).toHaveLength(4);
+    expect([...document.querySelectorAll('[data-component="kpi-strip-item"]')].filter((tile) => tile.textContent?.includes(TARGETS.tiles.noTargets))).toHaveLength(1);
   });
 
   it('points a manager to the team view with one primary action', async () => {
     const { router } = await openTargets(signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: [], truncated: false, departments: [] })) }));
-    expect(screen.getByRole('tablist')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: TARGETS.views.label })).toBeTruthy();
     await press(TARGETS.mine.empty.teamAction);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: 'team' }));
     expect(await screen.findByRole('heading', { level: 2, name: TARGETS.team.empty.title })).toBeTruthy();
@@ -189,8 +237,9 @@ describe('Targets: loading and errors', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TARGETS.title);
-    expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
-    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(6); // four figures and two target cards
+    expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
+    expect(region?.querySelectorAll('[data-component="kpi-strip"]')).toHaveLength(1); // the four figures are one strip
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2); // and two target cards
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
@@ -277,6 +326,29 @@ describe('Adding an entry', () => {
     expect(await screen.findByText('520')).toBeTruthy();
     const sent = worker.requests.find((request) => request.url.includes('/entries'));
     expect(sent?.body).toMatchObject({ value: 120_000, note: 'Day one' });
+  });
+
+  it('sends an entry of 12 as 12 000 thousandths, and the card then shows 12', async () => {
+    let items = [CAMPAIGN];
+    const worker = signedIn({}, {
+      ...on(WS_TARGETS_ENDPOINTS['API-220'], () => ({ items, truncated: false })),
+      ...on(WS_TARGETS_ENDPOINTS['API-227'], ({ body }) => {
+        expect(body.value).toBe(12_000);
+        items = [{ ...CAMPAIGN, actualValue: body.value, achievementPercent: 1 }];
+        return { id: fakeId(998), replaced: false };
+      }),
+    });
+    await openTargets(worker);
+    await act(() => fireEvent.click(primary()));
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    const value = within(dialog).getByRole('textbox', { name: TARGETS.entry.value });
+    act(() => value.focus());
+    act(() => fireEvent.change(value, { target: { value: '12' } }));
+    act(() => value.blur());
+    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: TARGETS.entry.save })));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: TARGETS.entry.title })).toBeNull());
+    await waitFor(() => expect(list().getByText('12')).toBeTruthy());
+    expect(worker.requests.find((request) => request.url.includes('/entries'))?.body).toMatchObject({ value: 12_000 });
   });
 
   it('asks for a value before sending anything', async () => {
@@ -459,7 +531,12 @@ describe('review: what the drawer and the cards offer', () => {
     const lastDay = target(41, { metricName: 'Ends today', periodTo: istToday(), elapsedPercent: 100 });
     await openTargets(signedIn({}, mine([lastDay])));
     const bars = list().getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuetext'));
-    expect(bars).toEqual(['40%', TARGETS.card.elapsedText(100)]);
+    expect(bars).toEqual([TARGETS.card.paceText(40, 100)]);
+    // after its last day, the bar says the period has ended
+    cleanup();
+    const over = target(42, { metricName: 'Ended', periodTo: '2026-12-08', elapsedPercent: 100 });
+    await openTargets(signedIn({}, mine([over])));
+    expect(list().getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuetext'))).toEqual([TARGETS.card.paceEnded(40)]);
   });
 });
 
@@ -478,8 +555,8 @@ describe('accessibility', () => {
     await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
     const buttons = list().getAllByRole('button', { name: /^Add entry/ });
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([TARGETS.card.addEntryFor('Qualified leads'), TARGETS.card.addEntryFor('Ad spend')]);
-    // the visible words are the start of the name (WCAG 2.5.3)
-    for (const button of buttons) expect(button.textContent).toBe(TARGETS.addEntry);
+    // a quiet icon button: no words drawn, so only the header's has the words "Add entry"
+    for (const button of buttons) expect(button.textContent).toBe('');
   });
 
   it('gives focus back to the card button that opened the entry dialog', async () => {

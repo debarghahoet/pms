@@ -1,0 +1,62 @@
+/* ChartLegend: chips 12/16 muted ink, a 8 mark before each name, 12 between chips. */
+@layer components {
+  .root {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+  }
+  .item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    white-space: nowrap;
+  }
+  .mark {
+    flex: none;
+    inline-size: var(--space-2);
+    aspect-ratio: 1;
+    border-radius: var(--radius-2);
+    background-color: var(--color-chart-primary);
+  }
+  .mark[data-shape="line"] {
+    inline-size: var(--space-4);
+    aspect-ratio: 8 / 1;
+    border-radius: var(--radius-full);
+  }
+  .mark[data-shape="dash"] {
+    inline-size: var(--space-4);
+    aspect-ratio: auto;
+    border-block-start: var(--size-border) dashed var(--color-text-muted);
+    background-color: transparent;
+    border-radius: 0;
+  }
+  .mark[data-tone="secondary"] {
+    background-color: var(--color-chart-secondary);
+  }
+  .mark[data-tone="soft"] {
+    background-color: var(--color-chart-primary-soft);
+    background-image: repeating-linear-gradient(135deg, var(--color-chart-hatch) 0 var(--size-border), transparent var(--size-border) var(--space-1));
+  }
+  .mark[data-tone="muted"] {
+    background-color: var(--color-chart-hatch);
+  }
+  .mark[data-tone="good"] {
+    border: var(--size-border) solid var(--color-zone-good-border);
+    background-color: var(--color-zone-good);
+  }
+  .mark[data-tone="steady"] {
+    border: var(--size-border) solid var(--color-zone-steady-border);
+    background-color: var(--color-zone-steady);
+  }
+  .mark[data-tone="attention"] {
+    border: var(--size-border) solid var(--color-zone-attention-border);
+    background-color: var(--color-zone-attention);
+  }
+}

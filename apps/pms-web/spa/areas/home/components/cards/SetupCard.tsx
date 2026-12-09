@@ -7,7 +7,7 @@ import { formatCount } from '../../../../format.ts';
 import { HOME_PAGE } from '../../copy.ts';
 import text from '../text.module.css';
 import styles from './cards.module.css';
-import { FactLink, SeeAll } from './parts.tsx';
+import { FactLink } from './parts.tsx';
 
 const S = HOME_PAGE.setup;
 
@@ -21,7 +21,7 @@ export function SetupCard({ data: setup }: { data: NonNullable<WsHome['setup']> 
     { term: S.invitations, value: setup.canInvite ? S.canInvite : S.cannotInvite, href: null, text: '' },
   ];
   return (
-    <Card as="section" className="motion-rise" heading={S.title} description={S.note} actions={<SeeAll href="/people?view=admin">{S.managePeople}</SeeAll>}>
+    <Card as="section" fixed className="motion-rise" icon="settings" heading={S.title} more={{ label: S.more, items: [{ id: 'open', label: S.managePeople, href: '/people?view=admin' }] }}>
       <ul className={styles.setupFacts} role="list">
         {facts.map((fact) => (
           <li key={fact.term} className={styles.fact}>

@@ -1,0 +1,118 @@
+/* ScrollArea: native scrolling in `.view` with its bar hidden; the 4 px thumb floats over the end edge, 4 px in from it, with no track,
+   and takes no width from the content. The thumb is ink at a fifth of full, shown only while the content scrolls (or the thumb is
+   dragged) and fading by opacity alone 800 ms after the scrolling stops; it never answers the pointer's hover (no hover states). Soft fades (the surface colour to nothing) show at an edge only while there is more content past it. Tokens only. */
+@layer components {
+  .root {
+    position: relative;
+    min-inline-size: 0;
+    min-block-size: 0;
+    block-size: 100%;
+    display: flex;                                            /* the view fills it by flex, so a box with only a max height (a popover) shrinks it */
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .root[data-axis="x"] {
+    block-size: auto;
+  }
+
+  .view {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;                                    /* the platform's bar is hidden: ours is drawn over it */
+  }
+  .view::-webkit-scrollbar {
+    display: none;
+  }
+  .root[data-axis="x"] .view {
+    block-size: auto;
+    overflow: auto hidden;
+  }
+  .view:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  /* the fades: drawn over the content, never in the way of a press */
+  .root::before,
+  .root::after {
+    content: "";
+    position: absolute;
+    z-index: var(--z-sticky);
+    pointer-events: none;
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease);
+  }
+  .root[data-axis="y"]::before,
+  .root[data-axis="y"]::after {
+    inset-inline: 0;
+    min-block-size: var(--space-4);
+  }
+  .root[data-axis="y"]::before {
+    inset-block-start: 0;
+    background-image: linear-gradient(var(--color-bg-canvas), transparent);
+  }
+  .root[data-axis="y"]::after {
+    inset-block-end: 0;
+    background-image: linear-gradient(transparent, var(--color-bg-canvas));
+  }
+  .root[data-axis="x"]::before,
+  .root[data-axis="x"]::after {
+    inset-block: 0;
+    inline-size: var(--space-4);
+  }
+  .root[data-axis="x"]::before {
+    inset-inline-start: 0;
+    background-image: linear-gradient(to right, var(--color-bg-canvas), transparent);
+  }
+  .root[data-axis="x"]::after {
+    inset-inline-end: 0;
+    background-image: linear-gradient(to left, var(--color-bg-canvas), transparent);
+  }
+  .root[data-start]::before,
+  .root[data-end]::after {
+    opacity: 1;
+  }
+
+  .track {
+    position: absolute;
+    z-index: var(--z-sticky);
+    pointer-events: none;
+  }
+  .root[data-axis="y"] .track {
+    inset-block: 0;
+    inset-inline-end: var(--space-1);
+    inline-size: var(--space-1);
+  }
+  .root[data-axis="x"] .track {
+    inset-inline: 0;
+    inset-block-end: var(--space-1);
+    min-block-size: var(--space-1);
+  }
+
+  .thumb {
+    pointer-events: auto;
+    touch-action: none;
+    border-radius: var(--radius-full);
+    background-color: var(--color-text);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  .root[data-axis="y"] .thumb {
+    inline-size: 100%;
+  }
+  .root[data-axis="x"] .thumb {
+    block-size: 100%;
+  }
+  .thumb[data-visible] {
+    opacity: 0.2;
+  }
+}

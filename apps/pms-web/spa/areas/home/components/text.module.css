@@ -4,7 +4,7 @@
   .title {
     font-size: var(--text-ui);
     line-height: var(--text-ui-lh);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
     letter-spacing: var(--text-ui-tracking);
     overflow-wrap: anywhere;
   }

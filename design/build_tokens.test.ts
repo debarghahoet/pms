@@ -46,19 +46,19 @@ function mutate(from: string, to: string): string {
 const CASES: [string, string, string | null][] = [
   ['the real DESIGN.md', DESIGN, null],
   ['references: a dangling reference', mutate('\n  text: "{colors.gray-900}"', '\n  text: "{colors.gray-950}"'), 'FAIL [refs]'],
-  ['(a) contrast: muted text too light', mutate('gray-600: "#5C5C5C"', 'gray-600: "#8F8F8F"'), 'FAIL [a]'],
+  ['(a) contrast: muted text too light', mutate('gray-600: "#596375"', 'gray-600: "#8F8F8F"'), 'FAIL [a]'],
   ['(b) nesting: the popover inset misses the scale', mutate('    container: "{rounded.popover}"\n    inset: "{spacing.1}"', '    container: "{rounded.popover}"\n    inset: "{spacing.1-5}"'), 'FAIL [b]'],
   ['(c) control heights: a padding that does not add up', mutate('    paddingBlock: 7px\n', '    paddingBlock: 8px\n'), 'FAIL [c]'],
   ['(d) grid: a layout value off the grid', mutate('measure: 640px', 'measure: 642px'), 'FAIL [d]'],
-  ['(e) components: a raw value', mutate('    padding: "{spacing.5}"', '    padding: "20px"'), 'FAIL [e]'],
-  ['(f) ladder: a step that does not increase', mutate('card: "{spacing.2} < {spacing.4} < {spacing.5}"', 'card: "{spacing.4} < {spacing.4} < {spacing.5}"'), 'FAIL [f]'],
+  ['(e) components: a raw value', mutate('    padding: "{spacing.card}"', '    padding: "20px"'), 'FAIL [e]'],
+  ['(f) ladder: a step that does not increase', mutate('card: "{spacing.tight} < {spacing.group} < {spacing.body} < {spacing.card}"', 'card: "{spacing.group} < {spacing.group} < {spacing.body} < {spacing.card}"'), 'FAIL [f]'],
   ['(g) baseline: a motion duration', mutate('fast: 120ms', 'fast: 150ms'), 'FAIL [g]'],
-  ['(g) derivations: a tint that is not the mix', mutate('blue-50: "#ECF3FE"', 'blue-50: "#ECF3FF"'), 'FAIL [g]'],
+  ['(g) derivations: a tint that is not the mix', mutate('blue-50: "#F1F0FD"', 'blue-50: "#F1F0FE"'), 'FAIL [g]'],
   ['(g) brand blue used as text', mutate('text-link: "{colors.blue-700}"', 'text-link: "{colors.blue-600}"'), 'FAIL [g]'],
   ['media: an override of no base token', mutate('    layout-gutter: "{spacing.6}"', '    layout-gutters: "{spacing.6}"'), 'FAIL [media]'],
   ['squircles switched on', mutate('squircle-when-supported: "off"', 'squircle-when-supported: "on"'), null],
   ['parse error: a duplicate key', mutate('  gray-0: "#FFFFFF"\n', '  gray-0: "#FFFFFF"\n  gray-0: "#FFFFFF"\n'), 'PARSE ERROR'],
-  ['parse error: a tab in the indentation', mutate('  gray-50: "#FAFAFA"', '\tgray-50: "#FAFAFA"'), 'PARSE ERROR'],
+  ['parse error: a tab in the indentation', mutate('  gray-50: "#F2F4F8"', '\tgray-50: "#F2F4F8"'), 'PARSE ERROR'],
 ];
 
 describe.skipIf(!existsSync(PY))('build_tokens.ts matches build_tokens.py byte for byte', () => {
@@ -91,7 +91,7 @@ describe('build_tokens.ts on its own', () => {
     ['a:\n  b: "#106CF7"   # comment with # hash\n', ['a', 'b'], '#106CF7'],
     ['s:\n  0-5: 2px\n  2xl: 24px\n', ['s', '0-5'], '2px'],
     ['s:\n  0-5: 2px\n  2xl: 24px\n', ['s', '2xl'], '24px'],
-    ["f:\n  sans: \"Inter, 'Segoe UI', sans-serif\"\n", ['f', 'sans'], "Inter, 'Segoe UI', sans-serif"],
+    ["f:\n  sans: \"Manrope, 'Segoe UI', sans-serif\"\n", ['f', 'sans'], "Manrope, 'Segoe UI', sans-serif"],
     ["f:\n  q: 'it''s'\n  e: \"say \\\"hi\\\"\"\n", ['f', 'q'], "it's"],
     ["f:\n  q: 'it''s'\n  e: \"say \\\"hi\\\"\"\n", ['f', 'e'], 'say "hi"'],
     ['r:\n  "0": 0px\n  u: cubic-bezier(0.2, 0, 0, 1) # easing\n', ['r', '0'], '0px'],

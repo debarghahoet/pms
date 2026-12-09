@@ -1,5 +1,5 @@
 // Targets' chunk: the page, which reads the route's data (its loader), owns what the actions do, and composes the view (My
-// targets or Team targets, in ./list), the tabs and the overlays (./overlays, a chunk of their own). Only the drawer, the
+// targets or Team targets, in ./list, with its toolbar) and the overlays (./overlays, a chunk of their own). Only the drawer, the
 // people list of the form and the dialogs read for themselves, when they open.
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -12,7 +12,6 @@ import { TARGETS } from './copy.ts';
 import { PrimaryAction } from './list/PrimaryAction.tsx';
 import { headerAction } from './list/listModel.ts';
 import { type TargetsActions, TargetsView } from './list/TargetsView.tsx';
-import { ViewTabs } from './list/ViewTabs.tsx';
 import { takesEntries, targetsAccess, targetsHref, type TargetsMode } from './model.ts';
 import { OverlayBoundary } from './overlays/OverlayBoundary.tsx';
 import { useOverlays } from './overlays/useOverlays.ts';
@@ -62,9 +61,7 @@ export function TargetsPage(): ReactNode {
 
   return (
     <Page title={TARGETS.title} actions={action === null ? null : <PrimaryAction action={action} viewOnly={viewOnly} onPress={press} />}>
-      <ViewTabs manager={access.manager} view={view}>
-        <TargetsView data={data} outOfDate={loaded.outOfDate} team={team} scope={scope} search={search} access={access} viewOnly={viewOnly} actions={actions} />
-      </ViewTabs>
+      <TargetsView data={data} outOfDate={loaded.outOfDate} team={team} scope={scope} search={search} access={access} viewOnly={viewOnly} actions={actions} />
       <OverlayBoundary
         overlays={overlays}
         targetId={details.value}

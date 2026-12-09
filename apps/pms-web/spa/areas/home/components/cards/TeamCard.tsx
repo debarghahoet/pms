@@ -1,13 +1,14 @@
 // "Your team" (managers): the counts that need a manager, each a link, and a compact table of the reports to look at
 // first, with a link to Insights for everyone else. One topic.
 import type { WsHome } from '@pms/contracts/api';
-import { Card, DataTable, StatusChip } from '@pms/ui';
+import { Card, DataTable } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatCount } from '../../../../format.ts';
 import { HOME_PAGE } from '../../copy.ts';
 import text from '../text.module.css';
 import styles from './cards.module.css';
-import { FactLink, SeeAll } from './parts.tsx';
+import { FactLink } from './parts.tsx';
+import { StateChip } from '../../../../shared/status/StateChip.tsx';
 
 const T = HOME_PAGE.team;
 
@@ -23,7 +24,7 @@ export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }):
     { term: T.assessments, value: formatCount(team.assessmentsWaiting), href: '/reviews?tab=team' },
   ];
   return (
-    <Card as="section" className="motion-rise" heading={T.title} description={T.note} actions={<SeeAll href="/insights">{T.insights}</SeeAll>}>
+    <Card as="section" fixed className="motion-rise" icon="users" heading={T.title} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>
         <ul className={styles.teamFacts} role="list">
           {facts.map((fact) => (
@@ -50,9 +51,9 @@ export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }):
                 align: 'end',
                 cell: (entry) =>
                   entry.targetsBehind > 0 ? (
-                    <StatusChip tone="warning" icon="triangle">
+                    <StateChip kind="targetPace" state="behind">
                       {entry.targetsBehind}
-                    </StatusChip>
+                    </StateChip>
                   ) : (
                     HOME_PAGE.noValue
                   ),

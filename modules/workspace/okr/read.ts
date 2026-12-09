@@ -1,6 +1,6 @@
 // The goals module's reads: API-200 (the list, the tree and the parent picker), API-202 (one objective), API-211, 212
 // and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
-import { WS_OKR_ENDPOINTS, type WsOkrObjectiveSummary } from '@pms/contracts/api';
+import { WS_OKR_ENDPOINTS, type WsOkrObjectiveSummary, type WsOkrWeekly } from '@pms/contracts/api';
 import {
   endpoint,
   isManagerOf,
@@ -11,6 +11,7 @@ import {
   type SqlParams,
   type Stmt,
   type WsContext,
+  type WsRow,
   wsAll,
   wsRead,
   type WsRoute,
@@ -30,8 +31,10 @@ import {
   maySelfDecide,
 } from './data.ts';
 import { keyResultProgress, parsePeriod, periodOf, shiftPeriod, wholePercent } from './progress.ts';
+import { type WeeklyKeyResult, type WeeklyUpdate, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
 
 const LIST_LIMIT = 500;
+type WeeklyGoalStatus = 'on_track' | 'at_risk' | 'off_track';
 type View = 'mine' | 'drafts' | 'team' | 'approvals' | 'department' | 'company' | 'all';
 
 /** What each view selects, as a WHERE term. The gate already binds `:me`, `:today` and `:admin`. */
@@ -54,7 +57,7 @@ interface Filters {
  * The statement for the objectives of `view` in a quarter that the caller may read, one more than the list holds.
  * `ownDecisions` says whether the approvals view may list the caller's own goals (see `maySelfDecide`).
  */
-function listStmt(ctx: WsContext, view: View, periodKey: string, filters: Filters, ownDecisions = false): Stmt {
+function listParts(ctx: WsContext, view: View, periodKey: string, filters: Filters, ownDecisions: boolean): { where: string; order: string; params: SqlParams } {
   const params: Record<string, string | number> = { me: ctx.actor.personId, today: ctx.today, admin: ctx.actor.isAdmin ? 1 : 0, period: periodKey, limit: LIST_LIMIT + 1 };
   let extra = view === 'approvals' && !ownDecisions ? ' AND o.owner_person_id <> :me' : '';
   if (filters.level !== undefined) {
@@ -66,13 +69,49 @@ function listStmt(ctx: WsContext, view: View, periodKey: string, filters: Filter
     params.unit = filters.orgUnitId;
   }
   const order = view === 'approvals' ? 'o.submitted_at, o.id' : `CASE o.level WHEN 'company' THEN 0 WHEN 'department' THEN 1 ELSE 2 END, o.title COLLATE NOCASE, o.id`;
-  return prepare(
-    ctx.db,
-    `SELECT ${OBJECTIVE_COLUMNS} FROM ${OBJECTIVE_FROM}
-      WHERE o.period_key = :period AND o.state <> 'cancelled' AND ${READ_GATE_SQL} AND ${VIEW_SQL[view]}${extra}
-      ORDER BY ${order} LIMIT :limit`,
-    params as SqlParams,
-  );
+  return { where: `o.period_key = :period AND o.state <> 'cancelled' AND ${READ_GATE_SQL} AND ${VIEW_SQL[view]}${extra}`, order, params: params as SqlParams };
+}
+
+function listStmt(ctx: WsContext, view: View, periodKey: string, filters: Filters, ownDecisions = false): Stmt {
+  const { where, order, params } = listParts(ctx, view, periodKey, filters, ownDecisions);
+  return prepare(ctx.db, `SELECT ${OBJECTIVE_COLUMNS} FROM ${OBJECTIVE_FROM} WHERE ${where} ORDER BY ${order} LIMIT :limit`, params);
+}
+
+/** The views whose quarter has a progress history worth drawing. */
+const HAS_WEEKLY: readonly View[] = ['mine', 'team', 'department', 'company'];
+
+/**
+ * The quarter chart's three reads: the key results of the listed goals, their updates (newest first), and the goals of the caller's
+ * team that were sent for approval (the waiting line). Bounded; one query with the rest of the list's batch.
+ */
+function weeklyStmts(ctx: WsContext, view: View, periodKey: string, filters: Filters): Stmt[] {
+  const { where, params: all } = listParts(ctx, view, periodKey, filters, false);
+  // a statement binds exactly the names it uses (an unused one is a bug), so the list's `limit` is left out
+  const params: Record<string, string | number> = { ...(all as Record<string, string | number>) };
+  delete params.limit;
+  const scope = `SELECT o.id, o.status, o.created_at FROM ${OBJECTIVE_FROM} WHERE ${where} ORDER BY o.id LIMIT ${LIST_LIMIT}`;
+  return [
+    prepare(
+      ctx.db,
+      `SELECT k.id AS kr_id, k.objective_id, k.metric, k.start_value, k.target_value, k.weight AS kr_weight, k.created_at AS kr_created, s.status, s.created_at
+         FROM ws_key_result k JOIN (${scope}) s ON s.id = k.objective_id WHERE k.state = 'active' ORDER BY k.id LIMIT 3000`,
+      params as SqlParams,
+    ),
+    prepare(
+      ctx.db,
+      `SELECT u.key_result_id, u.value, u.created_at FROM ws_kr_update u
+        WHERE u.key_result_id IN (SELECT k.id FROM ws_key_result k JOIN (${scope}) s ON s.id = k.objective_id WHERE k.state = 'active')
+        ORDER BY u.created_at DESC LIMIT 6000`,
+      params as SqlParams,
+    ),
+    prepare(
+      ctx.db,
+      `SELECT o.submitted_at, o.decided_at FROM ws_objective o
+        WHERE o.period_key = :period AND o.level = 'individual' AND o.submitted_at IS NOT NULL AND o.owner_person_id <> :me
+          AND (:admin = 1 OR o.owner_person_id IN ${REPORTS_OF_ME_SQL}) LIMIT ${LIST_LIMIT}`,
+      { me: params.me, today: params.today, admin: params.admin, period: params.period } as SqlParams,
+    ),
+  ];
 }
 
 const HAS_PREVIOUS: readonly View[] = ['mine', 'team', 'department', 'company'];
@@ -80,6 +119,35 @@ const HAS_PREVIOUS: readonly View[] = ['mine', 'team', 'department', 'company'];
 function figures(items: readonly WsOkrObjectiveSummary[]): { total: number; averageProgress: number } {
   const sum = items.reduce((total, item) => total + item.progress, 0);
   return { total: items.length, averageProgress: items.length === 0 ? 0 : wholePercent(sum / items.length) };
+}
+
+/** The quarter chart's series from the three weekly reads; empty where the view has none. */
+function weeklyOf(rows: readonly (readonly WsRow[] | undefined)[] | undefined, period: { from: string; to: string } | null, today: string): WsOkrWeekly {
+  const empty: WsOkrWeekly = { weeks: [], all: [], onTrack: [], atRisk: [], offTrack: [], waiting: [] };
+  if (rows === undefined || period === null) return empty;
+  const weeks = weeksOf(period, today);
+  const goals = new Map<string, { id: string; status: WeeklyGoalStatus; createdAt: string }>();
+  const krs: WeeklyKeyResult[] = [];
+  for (const r of rows[0] ?? []) {
+    goals.set(String(r.objective_id), { id: String(r.objective_id), status: r.status as WeeklyGoalStatus, createdAt: String(r.created_at) });
+    krs.push({ id: String(r.kr_id), objectiveId: String(r.objective_id), metric: String(r.metric), start: Number(r.start_value), target: Number(r.target_value), weight: Number(r.kr_weight), createdAt: String(r.kr_created) });
+  }
+  const updates = new Map<string, WeeklyUpdate[]>();
+  for (const r of [...(rows[1] ?? [])].reverse()) {
+    const list = updates.get(String(r.key_result_id)) ?? [];
+    list.push({ value: Number(r.value), createdAt: String(r.created_at) });
+    updates.set(String(r.key_result_id), list);
+  }
+  const all = [...goals.values()];
+  const waiting = (rows[2] ?? []).map((r) => ({ submittedAt: String(r.submitted_at), decidedAt: r.decided_at === null ? null : String(r.decided_at) }));
+  return {
+    weeks,
+    all: weeklyProgress(all, krs, updates, weeks),
+    onTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'on_track'),
+    atRisk: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'at_risk'),
+    offTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'off_track'),
+    waiting: waitingByWeek(waiting, weeks),
+  };
 }
 
 export const readEndpoints: readonly WsRoute[] = [
@@ -101,6 +169,8 @@ export const readEndpoints: readonly WsRoute[] = [
         ),
       );
     }
+    const weeklyAt = HAS_WEEKLY.includes(view) ? stmts.length : null;
+    if (weeklyAt !== null) stmts.push(...weeklyStmts(ctx, view, periodKey, filters));
     const results = await wsRead(ctx, stmts);
     const universe = toUniverse(results[0] ?? [], results[1] ?? []);
     const rows = results[2] ?? [];
@@ -111,6 +181,7 @@ export const readEndpoints: readonly WsRoute[] = [
       previous = figures((results[5] ?? []).slice(0, LIST_LIMIT).map((row) => toSummary(row, before)));
     }
     const weightRows = view === 'mine' ? results[previousKey === undefined ? 3 : 6] : undefined;
+    const weeklyRows = weeklyAt === null ? undefined : [results[weeklyAt], results[weeklyAt + 1], results[weeklyAt + 2]];
     const now = figures(all);
     return {
       periodKey,
@@ -125,6 +196,7 @@ export const readEndpoints: readonly WsRoute[] = [
         weightTotal: weightRows === undefined ? null : Number(weightRows[0]?.total ?? 0),
       },
       previous,
+      weekly: weeklyOf(weeklyRows, parsePeriod(periodKey), ctx.today),
     };
   }),
 

@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './AppShell.module.css';
 import { useShell } from './shell.ts';
@@ -13,23 +14,20 @@ const BRAND_NAME = 'Performance';
  * In the collapsed rail it is the mark alone, in a square, with the name as its tooltip.
  */
 export function Brand({ homeHref, onPress }: { homeHref: string; onPress?: (() => void) | undefined }): ReactElement {
-  const rail = useShell().collapsed;
-  const link = (
-    <Link href={homeHref} className={cx(styles.brand)} data-collapsed={rail ? 'true' : 'false'} {...(onPress ? { onPress } : {})}>
-      <span className={styles.mark}>PMS</span>
-      {rail ? null : (
-        <span className={styles.brandName} aria-hidden="true">
-          {BRAND_NAME}
-        </span>
-      )}
-    </Link>
-  );
-  return rail ? (
-    <Tooltip content="PMS" placement="end">
-      {link}
+  const shell = useShell();
+  const rail = shell.collapsed;
+  // always inside its tooltip (switched off while the words show), so opening the rail over the page remounts nothing
+  return (
+    <Tooltip content="PMS" placement="end" disabled={!rail}>
+      <Link href={homeHref} className={cx(styles.brand)} data-collapsed={rail ? 'true' : 'false'} {...(onPress ? { onPress } : {})}>
+        <span className={styles.mark}>PMS</span>
+        {rail ? null : (
+          <span className={styles.brandName} aria-hidden="true" {...(shell.overlay ? { 'data-motion': 'fade' } : {})}>
+            {BRAND_NAME}
+          </span>
+        )}
+      </Link>
     </Tooltip>
-  ) : (
-    link
   );
 }
 
@@ -52,7 +50,7 @@ export function NavScroll({ watch, children }: { watch: unknown; children: React
   }, [watch]);
   return (
     <div ref={area} className={styles.scroll}>
-      {children}
+      <ScrollArea aria-label="Main menu">{children}</ScrollArea>
     </div>
   );
 }

@@ -10,7 +10,7 @@ export interface SidebarItemProps {
   /** What it does, in words: "Take the tour". In the collapsed rail it is the tooltip and the button's `aria-label`, the button being its icon alone. */
   label: string;
   icon: IconName;
-  onPress: () => void;
+  onPress?: () => void;
   /** Set on a button that opens or closes something, such as the sidebar's own collapse control. */
   'aria-expanded'?: boolean;
   /** A guided tour's landmark. */
@@ -23,17 +23,24 @@ export interface SidebarItemProps {
  */
 export function SidebarItem({ label, icon, onPress, ...rest }: SidebarItemProps): ReactElement {
   const shell = useShell();
-  const button = (
-    <Button
-      className={cx(styles.link)}
-      onPress={onPress}
-      data-collapsed={shell.collapsed ? 'true' : 'false'}
-      {...(shell.collapsed ? { 'aria-label': label } : {})}
-      {...rest}
-    >
-      <Icon name={icon} />
-      {shell.collapsed ? null : <span className={styles.label}>{label}</span>}
-    </Button>
+  // always inside its tooltip, which is off while the words show: opening the rail over the page remounts nothing
+  return (
+    <Tooltip content={label} placement="end" disabled={!shell.collapsed}>
+      <Button
+        className={cx(styles.link)}
+        {...(onPress ? { onPress } : {})}
+        data-collapsed={shell.collapsed ? 'true' : 'false'}
+        data-compact={shell.collapsed || shell.overlay ? 'true' : 'false'}
+        {...(shell.collapsed ? { 'aria-label': label } : {})}
+        {...rest}
+      >
+        <Icon name={icon} />
+        {shell.collapsed ? null : (
+          <span className={styles.label} {...(shell.overlay ? { 'data-motion': 'fade' } : {})}>
+            {label}
+          </span>
+        )}
+      </Button>
+    </Tooltip>
   );
-  return shell.collapsed ? <Tooltip content={label} placement="end">{button}</Tooltip> : button;
 }

@@ -11,19 +11,19 @@
     inline-size: 100%;
     min-block-size: var(--size-control-lg);
     margin: 0;
-    padding-block: var(--space-1);
-    padding-inline: var(--space-1-5);
+    padding-block: var(--space-2);
+    padding-inline: var(--space-2);
     border: 0;
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-12);
     corner-shape: var(--corner-shape);
-    background-color: transparent;
+    background-color: var(--color-bg-track);                  /* the soft grey user card */
     color: var(--color-text);
     text-align: start;
     white-space: nowrap;
     cursor: default;
   }
   .block[data-hovered] {
-    background-color: var(--color-bg-hover);
+    background-color: var(--color-bg-pressed);
   }
   .block[data-pressed] {
     background-color: var(--color-bg-pressed);
@@ -64,6 +64,7 @@
     flex: none;
     color: var(--color-text-muted);
   }
+
   /* the rail: the avatar alone, centred in a 44 square */
   .block[data-collapsed="true"] {
     flex: none;

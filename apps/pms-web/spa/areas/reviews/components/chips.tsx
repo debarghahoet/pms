@@ -1,33 +1,39 @@
 // The stage and grade chips: one look for a cycle's stage and a grade on every reviews screen.
 import type { WsReviewBand, WsReviewState } from '@pms/contracts/api';
-import { type IconName, StatusChip, type StatusTone } from '@pms/ui';
+import { StatusChip } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { REVIEWS } from '../copy.ts';
-import { BAND_TONE } from '../model.ts';
 import { Muted } from './layout.tsx';
 
-const STAGE_TONE: Readonly<Record<WsReviewState, StatusTone>> = {
-  draft: 'neutral',
-  self_review: 'info',
-  manager_review: 'info',
-  calibration: 'warning',
-  published: 'positive',
-  closed: 'neutral',
-};
-
-const STAGE_ICON = { draft: 'half-circle', self_review: 'circle', manager_review: 'half-circle', calibration: 'filled-circle', published: 'check-circle', closed: 'circle-slash' } as const satisfies Record<WsReviewState, IconName>;
-
-/** A cycle's stage, always in words, with a shape that says how far along it is. */
+/** A cycle's stage, always in words, with the colour and shape of its family. */
 export function StageChip({ state }: { state: WsReviewState }): ReactNode {
   return (
-    <StatusChip tone={STAGE_TONE[state]} icon={STAGE_ICON[state]}>
+    <StateChip kind="reviewCycle" state={state}>
       {REVIEWS.stage[state]}
-    </StatusChip>
+    </StateChip>
   );
 }
 
-/** A grade by its label, toned by its performance band when the band is known. */
+function BandChip({ band, children }: { band: WsReviewBand | null | undefined; children: ReactNode }): ReactNode {
+  return band === null || band === undefined ? <StatusChip>{children}</StatusChip> : <StateChip kind="gradeBand" state={band}>{children}</StateChip>;
+}
+
+/**
+ * A grade for a table: the first word of its name ("Meets") on one line that never wraps, in the family of its performance band.
+ * The whole name is the chip's tooltip, and the word is what says it: the colour only echoes it.
+ */
+export function GradeTag({ label, band }: { label: string | null; band?: WsReviewBand | null }): ReactNode {
+  if (label === null) return <Muted>{REVIEWS.noGrade}</Muted>;
+  return (
+    <span title={label}>
+      <BandChip band={band}>{label.split(/\s+/)[0] ?? label}</BandChip>
+    </span>
+  );
+}
+
+/** A grade by its label, in the family of its performance band when the band is known. */
 export function GradeChip({ label, band }: { label: string | null; band?: WsReviewBand | null }): ReactNode {
   if (label === null) return <Muted>{REVIEWS.noGrade}</Muted>;
-  return <StatusChip tone={band === null || band === undefined ? 'neutral' : BAND_TONE[band]}>{label}</StatusChip>;
+  return <BandChip band={band}>{label}</BandChip>;
 }

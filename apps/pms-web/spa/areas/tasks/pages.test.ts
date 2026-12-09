@@ -214,7 +214,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(region?.querySelectorAll('li')).toHaveLength(5);
-    expect(region?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(20); // the group's title, two per row, and three in each of the three figures
+    expect(region?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(17); // the group's title, two per row, and two in each of the three figures (the figure and its comparison)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title); // the route's title, shown at once
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)

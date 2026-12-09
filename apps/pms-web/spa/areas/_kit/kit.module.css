@@ -1,57 +1,7 @@
-/* The few parts the areas share beyond the kit and shared/layout: a summary figure whose link covers its card, the
+/* The few parts the areas share beyond the kit and shared/layout: the
    disclosure a long form keeps its optional fields in, the step indicator of a stepped form and the outline of a long
    page. Tokens only; every box a read or a choice fills is reserved. */
 @layer components {
-  /* ---- a summary figure ---- */
-  /* the cards of a strip are one height, and the link row sits at the bottom of each, so the rows line up whether a tile
-     has a meter or a trend line or neither */
-  .kpi {
-    align-content: stretch;
-    grid-template-rows: minmax(0, 1fr);
-  }
-
-  .kpi > * {
-    display: grid;
-    min-inline-size: 0;
-  }
-
-  .kpiBody {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-inline-size: 0;
-  }
-
-  .spark {
-    display: block;
-    min-inline-size: 0;
-  }
-
-  .kpiLink {
-    display: flex;
-    align-items: center;
-    align-self: flex-start;
-    margin-block-start: auto;
-    min-block-size: var(--size-target-min);
-  }
-
-  .kpiCover::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-card);
-    corner-shape: var(--corner-shape);
-  }
-
-  .kpi:has(.kpiCover[data-hovered]) {
-    border-color: var(--color-border-strong);
-    background-color: var(--color-bg-subtle);
-  }
-
-  .kpi:has(.kpiCover[data-focus-visible]) {
-    border-color: var(--color-accent);
-  }
-
   /* ---- "More options": a native disclosure, last in its form, so opening it moves nothing above it ---- */
   .more {
     display: grid;

@@ -25,8 +25,8 @@ type Direction = 'up' | 'down' | 'flat';
 const WORD = { up: 'Up', down: 'Down', flat: 'No change' } as const satisfies Record<Direction, string>;
 
 /**
- * A change against the last period, in three redundant forms: an arrow, a sign, and words ("up 4
- * points"). Colour only adds the judgement, never the information. Its line keeps one line's height and
+ * A change against the last period as a tinted pill, in three redundant forms: an arrow (up and to the right, or down and to the
+ * left), a sign, and words ("up 4 points"). Colour only adds the judgement, never the information. Its line keeps one line's height and
  * tabular numerals, so a new figure moves nothing.
  */
 export function Delta({ value, unit, period, goodDirection = 'up', format, className }: DeltaProps): ReactElement {
@@ -42,8 +42,10 @@ export function Delta({ value, unit, period, goodDirection = 'up', format, class
   const spoken = direction === 'flat' ? WORD.flat : `${WORD[direction]} ${withUnit(size)}`;
   return (
     <span className={cx(styles.root, className)} data-component="delta" data-direction={direction} data-tone={tone}>
-      <Icon name={direction === 'flat' ? 'dash' : 'chevron'} size="sm" {...(direction === 'flat' ? {} : { direction })} />
-      <span className={styles.change} aria-hidden="true">{direction === 'flat' ? WORD.flat : `${sign}${withUnit(size)}`}</span>
+      <span className={styles.pill}>
+        <span className={styles.change} aria-hidden="true">{direction === 'flat' ? WORD.flat : `${sign}${withUnit(size)}`}</span>
+        <Icon name={direction === 'flat' ? 'dash' : direction === 'up' ? 'arrow-up-right' : 'arrow-down-left'} size="sm" />
+      </span>
       <VisuallyHidden elementType="span">{spoken}</VisuallyHidden>
       {period ? <span className={styles.period}>{period}</span> : null}
     </span>

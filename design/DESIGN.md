@@ -13,34 +13,52 @@ description: The design system for an internal, business-critical performance ma
 
 colors:
   # Primitives: brand blue. Only the steps the semantic map uses.
-  blue-50: "#ECF3FE"      # derived: 8% brand blue on white (see derivations)
-  blue-100: "#DEE8F8"     # brand homepage pale blue tint
-  blue-600: "#106CF7"     # brand blue: homepage CTA fill and icon stroke
-  blue-700: "#0B5BD6"     # brand homepage CTA hover
-  blue-800: "#0B5092"     # brand homepage theme colour
-  # Primitives: true greys (no hue)
+  blue-50: "#F1F0FD"      # derived: 8% accent on white (see derivations)
+  blue-100: "#E3E1FB"     # pale accent tint: hatched bars, the soft side of a chart
+  blue-600: "#4F46E5"     # the accent: one confident indigo, 6.29:1 with white text; the primary button, the current item, links and the primary chart series
+  blue-700: "#4338CA"     # accent hover, links
+  blue-800: "#3730A3"     # accent pressed, link hover
+  # Primitives: mint, the comparison series of a chart and nothing else
+  mint-200: "#C9F5E6"     # a pale mint fill (the second segment of a bar)
+  mint-400: "#4FD1A8"     # the end of the gauge's gradient
+  mint-500: "#22A67F"     # the comparison line: 3.08:1 on white
+  # Primitives: cool slate greys (a faint blue cast, the same family as the accent)
   gray-0: "#FFFFFF"
-  gray-50: "#FAFAFA"
-  gray-100: "#F4F4F4"
-  gray-200: "#E5E5E5"
-  gray-300: "#D4D4D4"
-  gray-400: "#A3A3A3"
-  gray-500: "#858585"
-  gray-600: "#5C5C5C"
-  gray-900: "#171717"     # ink: near-black, never pure black
+  gray-50: "#F2F4F8"      # the page canvas: a cool tint the white surfaces lift off
+  gray-100: "#EBEDF2"
+  gray-200: "#E3E6EC"
+  gray-300: "#CED3DC"
+  gray-400: "#9AA3B2"
+  gray-500: "#6B7587"
+  gray-600: "#596375"     # secondary text: quieter than ink, 4.85:1 or better on every surface it sits on
+  gray-900: "#101828"     # ink: a deep slate, never pure black
+  # Primitives: sky (state family "in progress") and purple (state family "waiting on someone else"): hues that are never the indigo accent
+  sky-50: "#E6F3FB"
+  sky-200: "#A9D0E8"
+  sky-700: "#0A5F8F"      # 6.10:1 on its tint, 6.89:1 on white
+  purple-50: "#F2ECFB"
+  purple-200: "#CDB6EA"
+  purple-700: "#6B2FB5"   # 6.73:1 on its tint, 7.78:1 on white
   # Primitives: status (text and background from 09 §11.2, measured there)
+  green-25: "#F3FAF5"     # the lightest green: an empty cell of the good zone
   green-50: "#E6F4EA"
   green-200: "#A8CCB2"
+  green-500: "#27905A"    # chart fills only (3:1 or better on the track)
   green-700: "#16702F"
+  amber-25: "#FFFAEC"     # the lightest amber
   amber-50: "#FFF4D6"
   amber-200: "#DCC696"
+  amber-500: "#B8730A"    # chart fills only
   amber-700: "#8A5A00"
+  red-25: "#FEF6F5"       # the lightest red
   red-50: "#FDECEA"
   red-200: "#E7B0AB"
+  red-500: "#D14436"      # chart fills only
   red-700: "#B42318"
   # Semantic: text
   text: "{colors.gray-900}"
   text-muted: "{colors.gray-600}"
+  text-faint: "{colors.gray-400}"        # the third ink, about 45%: decoration only (a separator, a tick), never a word anyone must read
   text-disabled: "{colors.gray-400}"
   text-link: "{colors.blue-700}"
   text-link-hover: "{colors.blue-800}"
@@ -50,8 +68,10 @@ colors:
   bg-hover: "{colors.gray-100}"
   bg-pressed: "{colors.gray-200}"
   bg-disabled: "{colors.gray-100}"
+  bg-track: "{colors.gray-100}"          # the track of a segmented control and of a group of figures: the raised option sits on it
   # Semantic: borders
   border: "{colors.gray-200}"
+  border-subtle: "{colors.gray-100}"   # the quiet edge of a card on the tinted canvas (the shadow does the lifting)
   border-strong: "{colors.gray-300}"
   border-control: "{colors.gray-500}"
   # Semantic: accent (the one chromatic colour)
@@ -74,21 +94,57 @@ colors:
   info-text: "{colors.blue-700}"
   info-bg: "{colors.blue-50}"
   info-border: "{colors.blue-100}"
+  # Semantic: state families (ui-standards, "Every state has its own colour family"): idle = neutral-*, progress = sky, waiting = purple,
+  # good = success-*, attention = warning-*, problem = danger-*. The 700 text shades are also the colour of a status number
+  progress-text: "{colors.sky-700}"
+  progress-bg: "{colors.sky-50}"
+  progress-border: "{colors.sky-200}"
+  waiting-text: "{colors.purple-700}"
+  waiting-bg: "{colors.purple-50}"
+  waiting-border: "{colors.purple-200}"
   neutral-text: "{colors.gray-900}"
   neutral-bg: "{colors.gray-100}"
   neutral-border: "{colors.gray-200}"
-  # Semantic: data display (CSS bars only; one hue, never by rating level)
+  # Semantic: data display (CSS bars and rings; neutral slate for a plain share so the accent stays rare, calm fills for a status, never by rating level)
   data-bar: "{colors.blue-600}"
   data-track: "{colors.gray-100}"
-  # Semantic: overlays, watermark and print (ink #171717 = rgb 23, 23, 23)
-  scrim: "rgba(23, 23, 23, 0.4)"
-  watermark: "rgba(23, 23, 23, 0.08)"
-  watermark-print: "rgba(23, 23, 23, 0.12)"
+  data-positive: "{colors.green-500}"
+  data-caution: "{colors.amber-500}"
+  data-negative: "{colors.red-500}"
+  # Semantic: zones of a grid (what a cell means, by colour and by its label: good is green, steady amber, attention red). A tint and a
+  # stronger edge of the same hue; an empty cell keeps its zone at the lighter step
+  zone-good: "{colors.green-50}"
+  zone-good-border: "{colors.green-200}"
+  zone-good-empty: "{colors.green-25}"
+  zone-good-empty-border: "{colors.green-50}"
+  zone-steady: "{colors.amber-50}"
+  zone-steady-border: "{colors.amber-200}"
+  zone-steady-empty: "{colors.amber-25}"
+  zone-steady-empty-border: "{colors.amber-50}"
+  zone-attention: "{colors.red-50}"
+  zone-attention-border: "{colors.red-200}"
+  zone-attention-empty: "{colors.red-25}"
+  zone-attention-empty-border: "{colors.red-50}"
+  # Semantic: charts (pure SVG; indigo leads, mint only compares, the rest is soft grey; never by colour alone)
+  chart-primary: "{colors.blue-600}"
+  chart-primary-soft: "{colors.blue-100}"
+  chart-secondary: "{colors.mint-500}"
+  chart-secondary-fill: "{colors.mint-400}"
+  chart-secondary-soft: "{colors.mint-200}"
+  chart-grid: "{colors.gray-200}"
+  chart-dot: "{colors.gray-200}"
+  chart-hatch: "{colors.gray-300}"
+  callout-bg: "{colors.gray-900}"
+  callout-text: "{colors.gray-0}"
+  # Semantic: overlays, watermark and print (ink #101828 = rgb 16, 24, 40)
+  scrim: "rgba(16, 24, 40, 0.4)"
+  watermark: "rgba(16, 24, 40, 0.08)"
+  watermark-print: "rgba(16, 24, 40, 0.12)"
   print-text: "{colors.gray-900}"
   print-border: "{colors.gray-500}"
 
 font:
-  sans: "Inter, 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif"
+  sans: "Manrope, 'Manrope Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif"
   mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
   weight-regular: "400"
   weight-medium: "500"
@@ -114,6 +170,12 @@ typography:
     fontWeight: "{font.weight-regular}"
     lineHeight: 20px
     letterSpacing: 0px
+  md:
+    fontFamily: "{font.sans}"
+    fontSize: 15px
+    fontWeight: "{font.weight-regular}"
+    lineHeight: 20px
+    letterSpacing: -0.15px
   body:
     fontFamily: "{font.sans}"
     fontSize: 16px
@@ -125,42 +187,54 @@ typography:
     fontSize: 18px
     fontWeight: "{font.weight-regular}"
     lineHeight: 28px
-    letterSpacing: 0px
+    letterSpacing: -0.18px
   xl:
     fontFamily: "{font.sans}"
     fontSize: 20px
     fontWeight: "{font.weight-regular}"
     lineHeight: 28px
-    letterSpacing: 0px
+    letterSpacing: -0.2px
   2xl:
     fontFamily: "{font.sans}"
     fontSize: 24px
     fontWeight: "{font.weight-regular}"
     lineHeight: 32px
-    letterSpacing: -0.24px
+    letterSpacing: -0.36px
+  3xl:
+    fontFamily: "{font.sans}"
+    fontSize: 28px
+    fontWeight: "{font.weight-regular}"
+    lineHeight: 36px
+    letterSpacing: -0.56px
+  4xl:
+    fontFamily: "{font.sans}"
+    fontSize: 36px
+    fontWeight: "{font.weight-regular}"
+    lineHeight: 40px
+    letterSpacing: -0.9px
   # Roles: what each piece of UI uses. Each references the scale.
   page-title:
     fontFamily: "{font.sans}"
-    fontSize: "{typography.2xl.fontSize}"
-    fontWeight: "{font.weight-medium}"
-    lineHeight: "{typography.2xl.lineHeight}"
-    letterSpacing: "{typography.2xl.letterSpacing}"
+    fontSize: "{typography.3xl.fontSize}"
+    fontWeight: "{font.weight-regular}"
+    lineHeight: "{typography.3xl.lineHeight}"
+    letterSpacing: "{typography.3xl.letterSpacing}"
   section-title:
     fontFamily: "{font.sans}"
-    fontSize: "{typography.lg.fontSize}"
-    fontWeight: "{font.weight-medium}"
-    lineHeight: "{typography.lg.lineHeight}"
-    letterSpacing: "{typography.lg.letterSpacing}"
+    fontSize: "{typography.xl.fontSize}"
+    fontWeight: "{font.weight-regular}"
+    lineHeight: "{typography.xl.lineHeight}"
+    letterSpacing: "{typography.xl.letterSpacing}"
   card-title:
     fontFamily: "{font.sans}"
-    fontSize: "{typography.body.fontSize}"
-    fontWeight: "{font.weight-medium}"
-    lineHeight: "{typography.body.lineHeight}"
-    letterSpacing: "{typography.body.letterSpacing}"
+    fontSize: "{typography.md.fontSize}"
+    fontWeight: "{font.weight-regular}"
+    lineHeight: "{typography.md.lineHeight}"
+    letterSpacing: "{typography.md.letterSpacing}"
   label:
     fontFamily: "{font.sans}"
     fontSize: "{typography.ui.fontSize}"
-    fontWeight: "{font.weight-medium}"
+    fontWeight: "{font.weight-regular}"
     lineHeight: "{typography.ui.lineHeight}"
     letterSpacing: "{typography.ui.letterSpacing}"
   control:
@@ -181,18 +255,31 @@ typography:
     fontWeight: "{font.weight-regular}"
     lineHeight: "{typography.xs.lineHeight}"
     letterSpacing: "{typography.xs.letterSpacing}"
+  overline:
+    fontFamily: "{font.sans}"
+    fontSize: "{typography.xs.fontSize}"
+    fontWeight: "{font.weight-regular}"
+    lineHeight: "{typography.xs.lineHeight}"
+    letterSpacing: 0.6px
   chip:
     fontFamily: "{font.sans}"
     fontSize: "{typography.xs.fontSize}"
-    fontWeight: "{font.weight-medium}"
+    fontWeight: "{font.weight-regular}"
     lineHeight: "{typography.xs.lineHeight}"
     letterSpacing: "{typography.xs.letterSpacing}"
   figure:
     fontFamily: "{font.sans}"
     fontSize: "{typography.xl.fontSize}"
-    fontWeight: "{font.weight-medium}"
+    fontWeight: "{font.weight-regular}"
     lineHeight: "{typography.xl.lineHeight}"
     letterSpacing: "{typography.xl.letterSpacing}"
+    fontVariantNumeric: "{font.numeric}"
+  kpi:
+    fontFamily: "{font.sans}"
+    fontSize: "{typography.4xl.fontSize}"
+    fontWeight: "{font.weight-medium}"
+    lineHeight: "{typography.4xl.lineHeight}"
+    letterSpacing: "{typography.4xl.letterSpacing}"
     fontVariantNumeric: "{font.numeric}"
   code:
     fontFamily: "{font.mono}"
@@ -209,14 +296,17 @@ rounded:
   "8": 8px
   "10": 10px
   "12": 12px
+  "14": 14px
   "16": 16px
+  "20": 20px
   full: 9999px
-  control: "{rounded.6}"
+  control: "{rounded.10}"
   checkbox: "{rounded.4}"
   chip: "{rounded.full}"
-  card: "{rounded.12}"
-  popover: "{rounded.10}"
-  dialog: "{rounded.16}"
+  segment-track: "{rounded.14}"
+  card: "{rounded.16}"
+  popover: "{rounded.12}"
+  dialog: "{rounded.20}"
 
 shape:
   corner: round           # v1 (D93)
@@ -236,6 +326,15 @@ spacing:
   "10": 40px
   "12": 48px
   "16": 64px
+  # Roles: the one scale every layout reads, so the same kind of gap is the same size everywhere.
+  tight: "{spacing.2}"       # inside a group: a label to its value, the lines of a card body
+  group: "{spacing.3}"       # between groups: a heading to its content, the blocks of a card
+  body: "{spacing.4}"        # a card's header to its body
+  grid: "{spacing.5}"        # between the cards of a grid: never less than a card's padding
+  card: "{spacing.5}"        # a card's padding: one value for every card
+  header: "{spacing.8}"      # a page header to its toolbar to its content: the same distance as between sections
+  section: "{spacing.8}"     # one section of a page to the next
+  page: "{layout.gutter}"    # a page's side padding: 32, 24 below 1024 px, 16 below 600 px
 
 sizes:
   control-sm: 32px
@@ -249,9 +348,11 @@ sizes:
   radio: 16px
   chip: 24px
   row-compact: 32px      # long admin lists: one line of text or a chip
-  row-regular: 40px      # the default table row: one line of text or a chip
+  row-regular: 44px      # the default table row: one line of text or a chip
+  row-list: 56px         # a row of a list in a card: an icon tile, a title over its meta, and a chevron: fixed, two lines that do not wrap
   row-control: 48px      # rows that hold a control (SCR-27 work ethics, SCR-33 Approve and Return)
   border: 1px             # the hairline (the one exception to the grid, 11 §4)
+  accent-bar: 3px         # the marker bar at the edge of the current item and the selected figure (the second exception to the grid)
   focus-ring: 2px
   focus-ring-offset: 2px
 
@@ -293,6 +394,13 @@ controls:
     paddingBlock: 3px
     border: "{sizes.border}"
     borders: "2"
+  # A segmented control: a track holding pills. Its padding is the nest inset (segmented-segment); the pill is a control-sm.
+  segmented:
+    height: "{sizes.control-lg}"
+    content: "{sizes.control-sm}"
+    paddingBlock: 4px
+    border: "{sizes.border}"
+    borders: "0"
   # Table rows: cells are vertical-align: middle and the row height is a minimum;
   # paddingBlock is the least clearance around the tallest content. One hairline per row.
   row-compact:
@@ -304,7 +412,7 @@ controls:
   row-regular:
     height: "{sizes.row-regular}"
     content: "{sizes.chip}"
-    paddingBlock: 7.5px
+    paddingBlock: 9.5px
     border: "{sizes.border}"
     borders: "1"
   row-control:
@@ -407,11 +515,11 @@ components:
   card:
     backgroundColor: "{colors.bg-canvas}"
     textColor: "{colors.text}"
-    borderColor: "{colors.border}"
+    borderColor: "{colors.border-subtle}"
     typography: "{typography.ui}"
     rounded: "{rounded.card}"
-    padding: "{spacing.5}"
-    shadow: "{elevation.shadow-0}"
+    padding: "{spacing.card}"
+    shadow: "{elevation.shadow-1}"
   popover:
     backgroundColor: "{colors.bg-canvas}"
     textColor: "{colors.text}"
@@ -436,20 +544,22 @@ components:
     textColor: "{colors.text}"
     headerBackgroundColor: "{colors.bg-subtle}"
     headerTypography: "{typography.label}"
-    borderColor: "{colors.border}"
+    borderColor: "{colors.border-subtle}"
     typography: "{typography.ui}"
     rounded: "{rounded.card}"
     rowMinHeight: "{sizes.row-regular}"
     rowMinHeightCompact: "{sizes.row-compact}"
     rowMinHeightWithControl: "{sizes.row-control}"
     cellPadding: "{controls.row-regular.paddingBlock} {spacing.3}"
-    shadow: "{elevation.shadow-0}"
+    shadow: "{elevation.shadow-1}"
 
 elevation:
   shadow-0: none
-  shadow-1: "0 1px 3px rgba(0, 0, 0, 0.06)"
-  shadow-2: "0 8px 24px rgba(0, 0, 0, 0.08)"
-  shadow-3: "0 16px 48px rgba(0, 0, 0, 0.12)"
+  shadow-1: "0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px -2px rgba(16, 24, 40, 0.04)"
+  shadow-2: "0 12px 32px -4px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.04)"
+  shadow-3: "0 24px 56px -8px rgba(16, 24, 40, 0.18), 0 4px 12px rgba(16, 24, 40, 0.06)"
+  shadow-raised: "0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 10px -2px rgba(16, 24, 40, 0.08)"   # the selected pill of a segmented control, the selected figure of a group
+  shadow-glow: "0 6px 16px -4px rgba(79, 70, 229, 0.5), 0 1px 2px rgba(79, 70, 229, 0.3)"   # the one primary button
 
 z:
   base: "0"
@@ -472,6 +582,9 @@ layout:
   side-panel-width: 320px # the side-panel column at 1024 px and up (09 §10.5); navigation is a top bar
   content-max: 1280px     # max inline size of the content box, gutters excluded
   gutter: 32px            # 24 px from 600 px, 16 px below 600 px (see media)
+  row-kpi: 136px          # a row of figures: every figure card in it is this tall
+  row-chart: 424px        # a row of a large chart and a list: every card in it is this tall (a list card holds 5 rows of 56 and its foot)
+  row-panel: 312px        # a row of smaller panels (a gauge, columns, a short list, a grid of counts)
   measure: 640px          # max inline size of long-form text (SCR-09 guides, released reviews)
 
 breakpoints:
@@ -487,27 +600,27 @@ nesting:
     container: "{rounded.popover}"
     inset: "{spacing.1}"
     mode: concentric
-    expect: "{rounded.6}"
+    expect: "{rounded.8}"
   card-inset-panel:
     container: "{rounded.card}"
     inset: "{spacing.1}"
     mode: concentric
-    expect: "{rounded.8}"
+    expect: "{rounded.12}"
   card-content:
     container: "{rounded.card}"
-    inset: "{spacing.5}"
+    inset: "{spacing.card}"
     mode: own
     expect: "{rounded.control}"
   segmented-segment:
-    container: "{rounded.control}"
-    inset: "{spacing.0-5}"
+    container: "{rounded.segment-track}"
+    inset: "{spacing.1}"
     mode: concentric
-    expect: "{rounded.4}"
+    expect: "{rounded.10}"
   input-inline-button:
     container: "{rounded.control}"
     inset: "{spacing.0-5}"
     mode: concentric
-    expect: "{rounded.4}"
+    expect: "{rounded.8}"
   dialog-inset-panel:
     container: "{rounded.dialog}"
     inset: "{spacing.6}"
@@ -522,7 +635,7 @@ nesting:
     container: "{rounded.control}"
     inset: "{sizes.focus-ring-offset}"
     mode: ring-out
-    expect: "{rounded.8}"
+    expect: "{rounded.12}"
   ring-checkbox:
     container: "{rounded.checkbox}"
     inset: "{sizes.focus-ring-offset}"
@@ -544,21 +657,24 @@ nesting:
     mode: ring-out
     expect: "{rounded.full}"
   ring-menu-item:
-    container: "{rounded.6}"
+    container: "{rounded.8}"
     inset: "{sizes.focus-ring-offset}"
     mode: ring-out
-    expect: "{rounded.8}"
+    expect: "{rounded.10}"
   # Later, build only if required: a multi-select PersonPicker. Its chips would be tags at inset 2, not pills.
   input-inline-chip-later:
     container: "{rounded.control}"
     inset: "{spacing.0-5}"
     mode: concentric
-    expect: "{rounded.4}"
+    expect: "{rounded.8}"
 
 ladder:
+  # Proximity: what belongs together is closer than what does not. Lines of one item 4 < inside one item 8 < items in a list or card 12 < a card's header to its body 16 < a card's padding and the gap between cards 20 < the page header, toolbar, content and sections 32.
+  proximity: "{spacing.1} < {spacing.tight} < {spacing.group} < {spacing.body} < {spacing.card} < {spacing.section}"
   # Each line must be strictly increasing: inside a group < between groups < container padding.
   page-form: "{spacing.1-5} < {spacing.4} < {spacing.6} < {spacing.8}"
-  card: "{spacing.2} < {spacing.4} < {spacing.5}"
+  card: "{spacing.tight} < {spacing.group} < {spacing.body} < {spacing.card}"
+  page: "{spacing.tight} < {spacing.group} < {spacing.card} < {spacing.section}"
   dialog: "{spacing.1-5} < {spacing.4} < {spacing.6}"
   banner: "{spacing.2} < {spacing.3}"
   table-cell: "{spacing.1-5} < {spacing.3}"
@@ -582,11 +698,36 @@ contrast_pairs:
   text-success-bg: "{colors.text} on {colors.success-bg} min 4.5"
   text-warning-bg: "{colors.text} on {colors.warning-bg} min 4.5"
   text-danger-bg: "{colors.text} on {colors.danger-bg} min 4.5"
+  text-progress-bg: "{colors.text} on {colors.progress-bg} min 4.5"
+  text-waiting-bg: "{colors.text} on {colors.waiting-bg} min 4.5"
+  progress-on-bg: "{colors.progress-text} on {colors.progress-bg} min 4.5"
+  progress-on-canvas: "{colors.progress-text} on {colors.bg-canvas} min 4.5"
+  progress-on-track: "{colors.progress-text} on {colors.bg-track} min 4.5"
+  waiting-on-bg: "{colors.waiting-text} on {colors.waiting-bg} min 4.5"
+  waiting-on-canvas: "{colors.waiting-text} on {colors.bg-canvas} min 4.5"
+  waiting-on-track: "{colors.waiting-text} on {colors.bg-track} min 4.5"
+  status-icon-progress: "{colors.progress-text} on {colors.progress-bg} min 3"
+  status-icon-waiting: "{colors.waiting-text} on {colors.waiting-bg} min 3"
+  focus-progress-bg: "{colors.focus-ring} on {colors.progress-bg} min 3"
+  focus-waiting-bg: "{colors.focus-ring} on {colors.waiting-bg} min 3"
   text-watermark: "{colors.text} on {colors.watermark} over {colors.bg-canvas} min 4.5"
   text-watermark-print: "{colors.print-text} on {colors.watermark-print} over {colors.bg-canvas} min 4.5"
   muted-canvas: "{colors.text-muted} on {colors.bg-canvas} min 4.5"
   muted-subtle: "{colors.text-muted} on {colors.bg-subtle} min 4.5"
   muted-hover: "{colors.text-muted} on {colors.bg-hover} min 4.5"
+  muted-track: "{colors.text-muted} on {colors.bg-track} min 4.5"
+  text-zone-good: "{colors.text} on {colors.zone-good} min 4.5"
+  muted-zone-good: "{colors.text-muted} on {colors.zone-good} min 4.5"
+  text-zone-steady: "{colors.text} on {colors.zone-steady} min 4.5"
+  muted-zone-steady: "{colors.text-muted} on {colors.zone-steady} min 4.5"
+  text-zone-attention: "{colors.text} on {colors.zone-attention} min 4.5"
+  muted-zone-attention: "{colors.text-muted} on {colors.zone-attention} min 4.5"
+  muted-zone-good-empty: "{colors.text-muted} on {colors.zone-good-empty} min 4.5"
+  muted-zone-steady-empty: "{colors.text-muted} on {colors.zone-steady-empty} min 4.5"
+  muted-zone-attention-empty: "{colors.text-muted} on {colors.zone-attention-empty} min 4.5"
+  text-track: "{colors.text} on {colors.bg-track} min 4.5"
+  success-on-track: "{colors.success-text} on {colors.bg-track} min 4.5"
+  danger-on-track: "{colors.danger-text} on {colors.bg-track} min 4.5"
   muted-selected: "{colors.text-muted} on {colors.accent-subtle-bg} min 4.5"
   muted-neutral-bg: "{colors.text-muted} on {colors.neutral-bg} min 4.5"
   muted-info-bg: "{colors.text-muted} on {colors.info-bg} min 4.5"
@@ -643,6 +784,9 @@ contrast_pairs:
   accent-subtle: "{colors.accent} on {colors.bg-subtle} min 3"
   accent-selected: "{colors.accent} on {colors.accent-subtle-bg} min 3"
   data-bar-track: "{colors.data-bar} on {colors.data-track} min 3"
+  data-positive-track: "{colors.data-positive} on {colors.data-track} min 3"
+  data-caution-track: "{colors.data-caution} on {colors.data-track} min 3"
+  data-negative-track: "{colors.data-negative} on {colors.data-track} min 3"
   status-icon-success: "{colors.success-text} on {colors.success-bg} min 3"
   status-icon-warning: "{colors.warning-text} on {colors.warning-bg} min 3"
   status-icon-danger: "{colors.danger-text} on {colors.danger-bg} min 3"
@@ -673,6 +817,7 @@ media:
     text-page-title-tracking: "{typography.xl.letterSpacing}"
     layout-gutter: "{spacing.4}"
   print:
+    color-border-subtle: "{colors.print-border}"
     color-text-link: "{colors.print-text}"
     color-text-link-hover: "{colors.print-text}"
     color-border: "{colors.print-border}"
@@ -697,11 +842,11 @@ Status is a word plus a shape, never colour alone (UX-09). Ratings are never col
 
 **Key characteristics:**
 - One accent, used sparingly: **one filled primary button per view**.
-- A true-grey neutral ladder from `{colors.bg-subtle}` (`#FAFAFA`) to `{colors.text}` (`#171717`).
-- One self-hosted variable sans (Inter, proposed in D90) at weights 400 and 500 only. Tabular numerals for every number.
+- A cool slate neutral ladder from `{colors.bg-subtle}` (`#F6F7F9`, the page canvas the white cards lift off) to `{colors.text}` (`#101828`).
+- One self-hosted variable sans (Manrope) at two weights only: 400 for nearly everything, headings included, and 500 for the few figures and labels that must stand out. Hierarchy is size and ink opacity, never weight. Tabular numerals for every number.
 - A 4 px grid with 2 px half-steps. Control heights 32 · 36 (default) · 40 on desktop, and 44 below 600 px.
-- Square-ish 6 px controls; pills only for chips. Radii nest concentrically.
-- Flat by default: hairlines, not shadows. Shadows only for things that float.
+- Soft 8 px controls and 12 px cards; pills only for chips. Radii nest concentrically (outer = inner + inset).
+- Cards lift off the tinted canvas by a very soft shadow and a quiet edge (`{colors.border-subtle}`); bigger shadows are for things that float. The headline figures of a page are one `KpiStrip` card, not a row of tiles.
 - Zero layout shift (the bar is CLS 0.000; see the layout-shift chapter).
 - Every rule is checkable: `build_tokens.py` fails the build if a contrast pair, a nested radius, a control height, the grid or a component reference breaks.
 
@@ -751,7 +896,7 @@ Each status has `-text`, `-bg` and `-border`. Text is at least 5.40:1 on its own
 ## Typography
 
 ### Font family
-One self-hosted variable sans, **Inter** (SIL Open Font License 1.1), proposed in D90. It loads with `font-display: optional` and a preload (11 §11.5). Next in the stack is `Inter Fallback`, a local system face with its metrics adjusted to match Inter, so nothing moves if Inter arrives late; then 09's system stack: `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif`. If D90 chooses the system stack, delete `Inter, 'Inter Fallback', ` from `{font.sans}`; nothing else changes.
+One self-hosted variable sans, **Manrope** (SIL Open Font License 1.1), vendored in `design/fonts/manrope/`. Two files, both `font-family: "Manrope"` at weights 200 to 800: the latin file (preloaded) and the latin-ext file, which holds ₹ and loads only where a character in its range is used. `font-display: swap`. Next in the stack is `Manrope Fallback`, a local system face with its size and vertical metrics adjusted to match Manrope, so the swap moves nothing; then 09's system stack: `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif`. The product uses two weights, 400 and 500, as the tokens `{font.weight-regular}` and `{font.weight-medium}`; no component sets a weight any other way. Manrope has no arrow glyphs, so a change is drawn with the kit's SVG icons.
 
 Code, IDs and case references use the system mono stack (`{font.mono}`). No mono web font.
 

@@ -1,6 +1,9 @@
-/* CMP-65 RoleNav: the sidebar's groups and items (11 §8.2). Expanded, an item is a row: an icon and a label. In the rail
-   it is a compact square, the icon alone (its name is an aria-label, its words a tooltip), so nothing in the rail is wider
-   than the rail. The sidebar's body is exactly one square wide there (the shell's rail width less its padding and edge). */
+/* CMP-65 RoleNav: the sidebar's groups and items (11 §8.2). Where the words show (pinned open, or the rail opened over the
+   page), an item is a row: an icon and a label. In the rail it is a compact square, the icon alone (its name is an aria-label,
+   its words a tooltip), so nothing in the rail is wider than the rail. The sidebar's body is exactly one square wide there
+   (the shell's rail width less its padding and edge). Rows are as tall as the squares while the rail is open over the page
+   (data-compact), so no icon moves as it opens. The words fade in by opacity through the kit's data-motion="fade" (motion.css),
+   set only while the rail is open over the page. */
 @layer components {
   .root {
     display: block;
@@ -10,7 +13,7 @@
   .groups {
     display: grid;
     grid-template-columns: minmax(0, 1fr);                    /* the column is the box's width, never its widest content */
-    gap: var(--space-4);                                      /* group to group */
+    gap: var(--space-3);                                      /* group to group: 12, the items level, so the whole menu fits 800 high */
     margin: 0;
     padding: 0;
     list-style-type: none;
@@ -28,14 +31,15 @@
   .heading {
     display: flex;
     align-items: center;
-    min-block-size: var(--space-6);
+    min-block-size: var(--space-5);
     padding-inline: var(--space-3);
     color: var(--color-text-muted);
-    font-family: var(--text-caption-family);
-    font-size: var(--text-caption);
-    font-weight: var(--font-weight-medium);
-    line-height: var(--text-caption-lh);
-    letter-spacing: var(--text-caption-tracking);
+    font-family: var(--text-overline-family);
+    font-size: var(--text-overline);
+    font-weight: var(--text-overline-weight);
+    line-height: var(--text-overline-lh);
+    letter-spacing: var(--text-overline-tracking);
+    text-transform: uppercase;                                /* a small, quiet section label */
     white-space: nowrap;
   }
 
@@ -50,6 +54,7 @@
 
   /* an item: 40 high (44 below 600 px, in tokens.css), the icon 12 in; in the rail it is the compact square below */
   .link {
+    position: relative;
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -74,6 +79,10 @@
     white-space: nowrap;
     cursor: default;
   }
+  /* the rail's height, in the rail and while it is open over the page: the icons stay where they are as the words come */
+  .link[data-compact="true"] {
+    min-block-size: var(--size-control-touch);
+  }
   .link[data-hovered] {
     background-color: var(--color-bg-hover);
     color: var(--color-text);
@@ -87,11 +96,75 @@
     min-inline-size: 0;
   }
 
-  /* the current item: a tint, ink, and a 2 px accent bar that takes no space; never colour alone (11 §8.2, §11.13) */
+  /* a menu item (Admin): its button, and the links under it while it is open */
+  .menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .disclosure {
+    display: grid;
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--color-text-muted);
+  }
+  /* the menu that holds the current page: ink and an accent icon, but no tint: the link inside it is the current item */
+  .link[data-holds-current] {
+    color: var(--color-text);
+  }
+  .link[data-holds-current] svg:first-child {
+    color: var(--color-accent);
+  }
+  /* the links under a menu hang from a thin line, each on a short connector of its own */
+  .sub {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-0-5);
+    margin: 0;
+    margin-inline-start: var(--space-5);
+    padding: 0;
+    border-inline-start: var(--size-border) solid var(--color-border);
+    list-style-type: none;
+  }
+  .sub > li {
+    position: relative;
+  }
+  .sub > li::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    inline-size: var(--space-3);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+  .link[data-nested="true"][aria-current]::before {
+    inset-inline-start: var(--space-3);
+  }
+  .link[data-nested="true"] {
+    min-block-size: var(--size-control-md);
+    padding-inline-start: var(--space-6);
+    font-weight: var(--font-weight-regular);
+  }
+
+  /* the current item: a soft accent tint, accent ink, and a 3 px accent bar at its edge that takes no space; never colour alone
+     (11 §8.2, §11.13) */
   .link[aria-current] {
     background-color: var(--color-accent-subtle-bg);
-    box-shadow: inset var(--space-0-5) 0 0 var(--color-accent);
-    color: var(--color-text);
+    color: var(--color-text-link);
+  }
+  .link::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--space-2);
+    inset-inline-start: 0;
+    inline-size: var(--size-accent-bar);
+    border-start-end-radius: var(--radius-full);
+    border-end-end-radius: var(--radius-full);
+    background-color: transparent;                            /* the bar is always there, so the current item changes only its colour */
+  }
+  .link[aria-current]::before {
+    background-color: var(--color-accent);
   }
   .link[aria-current] svg {
     color: var(--color-accent);

@@ -34,6 +34,10 @@ const SEEDED: [string, string, string][] = [
   ['a primitive colour', 'declaration-property-value-disallowed-list', rule('background: var(--blue-600);')],
   ['a primitive in a border', 'declaration-property-value-disallowed-list', rule('border: var(--size-border) solid var(--gray-200);')],
   ['truncation', 'declaration-property-value-disallowed-list', rule('text-overflow: ellipsis;')],
+  ['overflow: auto outside the ScrollArea', 'declaration-property-value-disallowed-list', rule('overflow-y: auto;')],
+  ['overflow: scroll on an axis outside the ScrollArea', 'declaration-property-value-disallowed-list', rule('overflow: hidden scroll;')],
+  ['a hover state on content', 'selector-disallowed-list', '@layer components {\n  .card:hover { background-color: var(--color-bg-hover); }\n}\n'],
+  ['a hovered attribute on content', 'selector-disallowed-list', '@layer components {\n  .row[data-hovered] { background-color: var(--color-bg-hover); }\n}\n'],
   ['a removed focus ring', 'declaration-property-value-disallowed-list', rule('outline: none;')],
   ['transition-property: all', 'declaration-property-value-disallowed-list', rule('transition-property: all;')],
   ['a non-colour token as a colour', 'declaration-property-value-allowed-list', rule('color: var(--text-body);')],
@@ -85,7 +89,7 @@ const COMPLIANT = `/* the §6.3 popover, menu item and relay; the §13.3 card; �
   .main { padding-block-end: calc(var(--dock-size, 0px) + var(--dock-offset, 0px)); }
   .label { font-size: var(--text-label); line-height: var(--text-label-lh); font-weight: var(--text-label-weight); color: var(--color-text-muted); }
   .icon { block-size: var(--size-icon-md); fill: currentColor; stroke: currentColor; }
-  .root[data-hovered] { background-color: var(--color-bg-hover); }
+  .root[data-pressed] { background-color: var(--color-bg-pressed); }
   .swap { display: inline-grid; }
   .swap > * { grid-area: 1 / 1; }
   .swap > [aria-hidden="true"] { visibility: hidden; }
@@ -104,8 +108,23 @@ describe('stylelint.config.mjs (11 §12.3)', () => {
     expect(await lint(COMPLIANT)).toEqual([]);
   });
 
+  it('lets only the ScrollArea\'s own styles scroll, and keeps its other rules', async () => {
+    const scrolls = rule('overflow: hidden auto;');
+    expect(await lint(scrolls, join(repo, 'packages/ui/src/ScrollArea/ScrollArea.module.css'))).toEqual([]);
+    expect(await lint(scrolls)).toContain('declaration-property-value-disallowed-list');
+    expect(await lint(rule('overflow: hidden; inset-block-start: 12px;'), join(repo, 'packages/ui/src/ScrollArea/ScrollArea.module.css'))).toContain('declaration-property-value-disallowed-list');
+    expect(await lint(rule('overflow: hidden; overflow-x: clip; overflow-y: visible;'))).toEqual([]);
+  });
+
+  it('lets only the control components\' own styles change on hover', async () => {
+    const hover = '@layer components {\n  .root[data-hovered] { background-color: var(--color-bg-hover); }\n}\n';
+    expect(await lint(hover, join(repo, 'packages/ui/src/Button/Button.module.css'))).toEqual([]);
+    expect(await lint(hover, join(repo, 'packages/ui/src/Card/Card.module.css'))).toContain('selector-disallowed-list');
+    expect(await lint(hover)).toContain('selector-disallowed-list');
+  });
+
   it('exempts the token, font and motion files, and only those', async () => {
-    const generated = ':root { --gray-900: #1A1A1A; --space-1: 4px; } @font-face { font-family: "Inter"; } @keyframes spin { to { transform: rotate(1turn); } }';
+    const generated = ':root { --gray-900: #1A1A1A; --space-1: 4px; } @font-face { font-family: "Manrope"; } @keyframes spin { to { transform: rotate(1turn); } }';
     for (const f of ['packages/ui/src/tokens.css', 'packages/ui/src/fonts/fonts.css', 'packages/ui/src/motion.css'])
       expect(await lint(generated, join(repo, f))).toEqual([]);
     expect(await lint(generated)).not.toEqual([]);

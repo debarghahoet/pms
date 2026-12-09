@@ -15,9 +15,12 @@
   }
 
   .checks {
+    display: flex;
+    flex-direction: column;
+    max-block-size: 50svh;
+  }
+  .checkList {
     display: grid;
     gap: var(--space-1);
-    max-block-size: 50svh;
-    overflow-y: auto;
   }
 }

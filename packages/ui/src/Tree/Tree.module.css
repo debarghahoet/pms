@@ -23,9 +23,6 @@
   .item[data-href] {
     cursor: pointer;
   }
-  .item[data-hovered] {
-    background-color: var(--color-bg-hover);
-  }
   .item[data-pressed] {
     background-color: var(--color-bg-pressed);
   }
@@ -76,7 +73,7 @@
     overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
   }
   .item[data-level="1"] .label {
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
   }
   .trailing {
     grid-column: 2;

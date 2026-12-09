@@ -1,0 +1,192 @@
+/* KpiStrip: the page's headline figures, separate white tiles side by side, 16 apart, each one row (--layout-row-kpi) high. A tile:
+   a label with an optional trend, the figure 36/40 medium, then its change and one line of context, spread top, middle and bottom
+   (space-between). It is never selected and has no hover state; only the figure and its percent sign take a status colour. */
+@layer components {
+  .root {
+    box-sizing: border-box;
+    display: grid;
+    grid-auto-flow: column;                                   /* one row, every figure the same width, whatever their number */
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-grid);
+    min-inline-size: 0;
+    margin: 0;
+  }
+  /* below 1024 px a row of four would be too narrow to read: two across, wrapping */
+  @media (width < 1024px) {
+    .root {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .item {
+    container-type: inline-size;
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;                           /* the label row pins to the top, the comparison to the bottom, the figure sits between */
+    gap: 0;
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--space-card);
+    min-block-size: var(--layout-row-kpi);
+    border-width: var(--size-border);
+    border-style: solid;
+    border-color: var(--color-border-subtle);
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-1);
+    color: var(--color-text);
+    font: inherit;
+    text-align: start;
+    cursor: default;
+  }
+  .item[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-tight);
+    min-block-size: var(--size-chip);                         /* the tallest thing in it (the little columns, 24): a line or none, the row is the same height */
+  }
+  .label {
+    position: relative;
+    min-inline-size: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-label-weight);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;                                  /* long labels wrap, never truncate (1.4.12) */
+  }
+  .chart {
+    display: grid;
+    flex: none;
+    place-items: center end;
+    inline-size: var(--space-12);
+  }
+  .chart > svg {
+    inline-size: 100%;
+  }
+  .line {
+    display: flex;
+    align-items: baseline;
+    flex: none;
+    block-size: 1lh;                                          /* one figure line, with or without a unit: the unit never grows it */
+    min-inline-size: 0;
+    font-size: var(--text-4xl);
+    line-height: var(--text-4xl-lh);
+  }
+  .figure {
+    display: flex;
+    align-items: baseline;                                    /* the unit shares the figure's baseline */
+    block-size: 1lh;
+    min-inline-size: 0;
+    font-size: var(--text-4xl);
+    line-height: var(--text-4xl-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-4xl-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .value {
+    overflow-wrap: anywhere;
+  }
+  /* a status colour takes the figure and its percent sign, nothing else in the tile ("of 6", the change and the line below stay neutral) */
+  .item[data-tone="positive"] :is(.value, .unit[data-flush]) {
+    color: var(--color-success-text);
+  }
+  .item[data-tone="warning"] :is(.value, .unit[data-flush]) {
+    color: var(--color-warning-text);
+  }
+  .item[data-tone="danger"] :is(.value, .unit[data-flush]) {
+    color: var(--color-danger-text);
+  }
+  .item[data-tone="waiting"] :is(.value, .unit[data-flush]) {
+    color: var(--color-waiting-text);
+  }
+  .unit {
+    margin-inline-start: var(--space-1-5);                    /* "12 of 40" */
+    color: var(--color-text-muted);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+  }
+  .unit[data-flush] {
+    margin-inline-start: 0;                                   /* "49%": the percent sign is part of the figure */
+    color: var(--color-text);
+    font-size: var(--text-xl);
+    line-height: var(--text-xl-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-xl-tracking);
+  }
+  .foot {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .helper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-block-size: var(--size-chip);                         /* one chip line: the comparison row is the same height in every figure */
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+  /* while loading, the bars keep a figure's and a comparison's room */
+  .item[aria-busy] .figure {
+    min-inline-size: 4ch;
+  }
+  .item[aria-busy] .helper {
+    min-inline-size: 12ch;
+  }
+
+  .columns {
+    display: block;
+    inline-size: var(--space-12);
+    aspect-ratio: 2 / 1;
+    overflow: visible;
+  }
+  .column {
+    fill: var(--color-chart-primary-soft);
+  }
+  .columnNow {
+    fill: var(--color-chart-primary);
+  }
+  .meter {                                                    /* along the bottom edge, in the padding: a figure with a meter is no taller than one without */
+    position: absolute;
+    inset-inline: var(--space-card);
+    inset-block-end: var(--space-2);
+    display: grid;
+  }
+
+  /* the whole figure is the link: nothing of it is drawn but the chevron that says so, which appears with the pointer */
+  .cover {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;                                    /* the chevron sits at the foot's end, level with the comparison, clear of the trend line */
+    justify-content: flex-end;
+    padding: var(--space-card);
+    color: var(--color-text-muted);
+    text-decoration-line: none;
+  }
+  .cover[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));        /* inside: the card clips an outward ring */
+  }
+  .go {
+    display: grid;
+    margin-block-end: var(--space-0-5);                       /* a 20 shape centred on the 24 comparison row */
+  }
+}

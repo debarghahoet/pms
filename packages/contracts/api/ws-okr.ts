@@ -94,6 +94,24 @@ export const WsOkrListSummary = z.strictObject({
   /** `mine` only: the weights of the person's objectives that count (not cancelled, drafts included). */
   weightTotal: z.int().min(0).nullable(),
 });
+/** How many weekly points the quarter chart holds at most (a quarter has 13 weeks, and a part of one). */
+export const WS_OKR_WEEKLY_MAX = 14;
+const WeeklyPercents = z.array(Percent.nullable()).max(WS_OKR_WEEKLY_MAX);
+/**
+ * The quarter by week, for the chart under the figures: at the end of each week, the mean progress of all the listed goals and
+ * of those that are on track, at risk and off track today (null where none existed yet), and how many goals were waiting for
+ * the caller's approval. Empty for the views that are not a quarter's progress (drafts, approvals, the tree).
+ */
+export const WsOkrWeekly = z.strictObject({
+  weeks: z.array(BusinessDate).max(WS_OKR_WEEKLY_MAX),
+  all: WeeklyPercents,
+  onTrack: WeeklyPercents,
+  atRisk: WeeklyPercents,
+  offTrack: WeeklyPercents,
+  waiting: z.array(z.int().min(0)).max(WS_OKR_WEEKLY_MAX),
+});
+export type WsOkrWeekly = z.infer<typeof WsOkrWeekly>;
+
 export const WsOkrList = z.strictObject({
   periodKey: WsOkrPeriodKey,
   items: z.array(WsOkrObjectiveSummary).max(WS_OKR_LIMITS.list),
@@ -102,6 +120,7 @@ export const WsOkrList = z.strictObject({
   summary: WsOkrListSummary,
   /** The same view in the quarter before, for the comparison under each figure; null for views with none. */
   previous: z.strictObject({ total: z.int().min(0), averageProgress: Percent }).nullable(),
+  weekly: WsOkrWeekly,
 });
 export type WsOkrList = z.infer<typeof WsOkrList>;
 

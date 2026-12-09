@@ -11,7 +11,6 @@ import { Block } from './Block.tsx';
 export function EntriesSection({ target, entries }: { target: WsTarget | null; entries: readonly WsTargetEntry[] }): ReactNode {
   const columns: DataTableColumn<WsTargetEntry>[] = [
     { id: 'date', header: TARGETS.details.entryDate, width: '30%', cell: (row) => formatDate(row.entryOn, { dense: true }) },
-    { id: 'value', header: TARGETS.details.entryValue, width: '30%', align: 'end', cell: (row) => (target ? formatValue(target.unit, row.value) : row.value) },
     {
       id: 'note',
       header: TARGETS.details.entryNote,
@@ -22,6 +21,7 @@ export function EntriesSection({ target, entries }: { target: WsTarget | null; e
         </Words>
       ),
     },
+    { id: 'value', header: TARGETS.details.entryValue, width: '30%', align: 'end', cell: (row) => (target ? formatValue(target.unit, row.value) : row.value) },
   ];
   return (
     <Block title={TARGETS.details.entries}>

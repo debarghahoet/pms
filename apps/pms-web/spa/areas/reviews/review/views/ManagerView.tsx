@@ -24,7 +24,7 @@ export function ManagerView({ detail }: { detail: WsReviewDetail }): ReactNode {
       value:
         promotion === null ? null : (
           <Stack gap="tight">
-            <StatusChip tone={promotion.recommended ? 'info' : 'neutral'}>{promotion.recommended ? M.recommended : M.notRecommended}</StatusChip>
+            <StatusChip>{promotion.recommended ? M.recommended : M.notRecommended}</StatusChip>
             {promotion.recommended && promotion.note !== '' ? <PlainText text={promotion.note} /> : null}
           </Stack>
         ),

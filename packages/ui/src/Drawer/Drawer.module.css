@@ -142,14 +142,18 @@
     }
   }
 
+  /* the body is the kit's ScrollArea (its own thumb, no native bar); the padding and the gaps are the content's */
   .body {
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  .content {
+    display: grid;
     align-content: start;
     gap: var(--space-4);
-    min-block-size: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;                             /* the page behind never takes over the scroll */
     padding: var(--space-6);
   }
   .footer {

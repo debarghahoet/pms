@@ -1,6 +1,6 @@
 // Step two: the check. Every line of the file is read and judged before anything is sent; the lines that are ready can be
 // added while the others wait for the file to be fixed.
-import { Button, InlineMessage, StatusChip } from '@pms/ui';
+import { Button, InlineMessage } from '@pms/ui';
 import { type ReactNode, useId } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { Block } from '../components/frames.tsx';
@@ -10,6 +10,7 @@ import styles from './bulk.module.css';
 import { CSV_MAX_LINES, type CsvPerson } from './csv.ts';
 import { LinesTable } from './LinesTable.tsx';
 import { problemText } from './results.ts';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 export interface CheckStepProps {
   lines: readonly CsvPerson[];
@@ -23,15 +24,15 @@ export interface CheckStepProps {
 function Findings({ line }: { line: CsvPerson }): ReactNode {
   if (line.problems.length === 0) {
     return (
-      <StatusChip tone="positive" icon="check-circle">
+      <StateChip kind="bulkLine" state="ready">
         {PEOPLE.bulk.preview.ok}
-      </StatusChip>
+      </StateChip>
     );
   }
   return line.problems.map((problem) => (
-    <StatusChip key={problem.kind} tone="danger" icon="error">
+    <StateChip key={problem.kind} kind="bulkLine" state="problem">
       {problemText(problem)}
-    </StatusChip>
+    </StateChip>
   ));
 }
 

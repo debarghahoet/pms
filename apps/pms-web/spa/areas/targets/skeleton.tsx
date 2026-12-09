@@ -1,5 +1,5 @@
 // Targets while its read loads: the route's `pendingComponent`, which the router shows once the load has taken 300 ms. The
-// page's own header, tabs, figures, filters and list, with bars where the data's words will be, in the same boxes. It is
+// page's own header, toolbar, figures and list, with bars where the data's words will be, in the same boxes. It is
 // imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for: it reaches only the list's parts
 // that it shares with the page, never the table, the chart, the drawer or the forms.
 import { DataTable } from '@pms/ui';
@@ -14,7 +14,6 @@ import styles from './list/list.module.css';
 import { TargetCard } from './list/TargetCard.tsx';
 import { TEAM_COLUMNS } from './list/teamColumns.ts';
 import { Tiles } from './list/Tiles.tsx';
-import { ViewTabs } from './list/ViewTabs.tsx';
 import { targetsAccess } from './model.ts';
 
 const targetsApi = getRouteApi('/signed-in/targets');
@@ -27,21 +26,21 @@ export function TargetsPending(): ReactNode {
   const current = (search.scope ?? 'current') === 'current';
   return (
     <Page title={TARGETS.title} busy>
-      <ViewTabs manager={manager} view={team ? 'team' : 'mine'}>
-        <div className={styles.stack}>
-          {current ? <Tiles figures={null} search={search} /> : null}
-          {current ? <PaceBreakdownSkeleton /> : null}
-          <TargetFilters search={search} departments={[]} showDepartment={team && admin} />
-          {team ? (
-            <DataTable caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
-          ) : (
-            <CardGrid columns={2}>
-              <TargetCard target={null} />
-              <TargetCard target={null} />
-            </CardGrid>
-          )}
+      <div className={styles.stack}>
+        <div data-tour="targets.views">
+          <TargetFilters search={search} manager={manager} view={team ? 'team' : 'mine'} departments={[]} showDepartment={team && admin} />
         </div>
-      </ViewTabs>
+        {current ? <Tiles figures={null} search={search} /> : null}
+        {current ? <PaceBreakdownSkeleton /> : null}
+        {team ? (
+          <DataTable caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
+        ) : (
+          <CardGrid columns={2}>
+            <TargetCard target={null} showPeriod={!current} />
+            <TargetCard target={null} showPeriod={!current} />
+          </CardGrid>
+        )}
+      </div>
     </Page>
   );
 }

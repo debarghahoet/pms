@@ -1,7 +1,7 @@
 // The page's headline figures, each one a link to the records it counts. A figure is a bar while the lists load, in the
 // same boxes, so nothing moves when they arrive.
+import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { CardGrid } from '../../../shared/layout.tsx';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { tabHref } from '../common/search.ts';
 import { FEEDBACK } from '../copy.ts';
@@ -18,7 +18,7 @@ export function FigureTiles({ figures, manager }: FigureTilesProps): ReactNode {
   const f = figures;
   const loading = f === null;
   return (
-    <CardGrid columns={manager ? 4 : 3} dense>
+    <KpiStrip>
       <Kpi
         label={FEEDBACK.tiles.toGive}
         value={f?.toGive ?? 0}
@@ -56,6 +56,6 @@ export function FigureTiles({ figures, manager }: FigureTilesProps): ReactNode {
           linkText={FEEDBACK.tiles.openRequested}
         />
       ) : null}
-    </CardGrid>
+    </KpiStrip>
   );
 }

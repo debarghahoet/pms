@@ -25,8 +25,11 @@ describe('an empty workspace', () => {
     expect(h.goals).toMatchObject({ total: 0, averageProgress: null, progressChange: null, trend: [], top: [], previousTotal: 0 });
     expect(h.goals.drafts).toEqual({ total: 0, returned: 0, items: [] });
     expect(h.targets).toMatchObject({ total: 0, behind: 0, averageAchievement: null, achievementChange: null, previousBehind: null, trend: [], top: [] });
-    expect(h.oneOnOnes).toEqual({ upcoming: [], held: 0, previousHeld: 0, openActions: 0, overdueActions: 0 });
-    expect(h.feedback).toEqual({ requested: 0, previousRequested: 0, toGive: 0, received: 0, previousReceived: 0, given: 0, previousGiven: 0 });
+    expect(h.oneOnOnes).toMatchObject({ upcoming: [], held: 0, previousHeld: 0, openActions: 0, overdueActions: 0 });
+    expect(h.oneOnOnes.heldByMonth.map((m) => m.count)).toEqual([0, 0, 0, 0, 0, 0]); // six months, all empty
+    expect(h.cycle).toBeNull();
+    expect(h.targets.byMonth.map((m) => m.achievement)).toEqual([null, null, null, null, null, null]);
+    expect(h.feedback).toMatchObject({ requested: 0, previousRequested: 0, toGive: 0, received: 0, previousReceived: 0, given: 0, previousGiven: 0 });
     expect(h.review).toBeNull();
     expect(h.team).toBeNull();
     expect(h.setup).toEqual({ people: 1, departments: 0, companyGoals: 0, reviewCycleStarted: false, reviewCycleActive: false, canInvite: false });

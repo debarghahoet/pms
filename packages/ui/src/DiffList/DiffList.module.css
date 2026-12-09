@@ -23,7 +23,7 @@
     overflow-wrap: anywhere;                   /* long items wrap, never truncate (1.4.12) */
   }
   .marker {
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
   }
   .meta {
     font-size: var(--text-help);

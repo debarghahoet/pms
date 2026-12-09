@@ -14,12 +14,12 @@
   }
 
   .name {
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
     overflow-wrap: anywhere;
   }
 
   .late {
     color: var(--color-danger-text);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
   }
 }

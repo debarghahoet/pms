@@ -41,6 +41,22 @@
     }
   }
 
+  /* a bar grows from its baseline: scaleY from the bottom edge (a chart's columns) */
+  @keyframes pms-grow {
+    from {
+      opacity: 0;
+      transform: scaleY(0);
+    }
+  }
+
+  /* a bar grows from its start edge: scaleX (a share bar's segments) */
+  @keyframes pms-grow-x {
+    from {
+      opacity: 0;
+      transform: scaleX(0);
+    }
+  }
+
   /* a busy Button's indicator (11 §9.1 #15, §11.12) */
   [data-motion="spin"] {
     animation-name: pms-spin;
@@ -67,7 +83,19 @@
   [data-motion="fade"] {
     animation-name: pms-fade;
   }
-  :is(.motion-rise, .motion-drop, .motion-fade, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"]) {
+  .motion-grow,
+  [data-motion="grow"] {
+    animation-name: pms-grow;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+  .motion-grow-x,
+  [data-motion="grow-x"] {
+    animation-name: pms-grow-x;
+    transform-box: fill-box;
+    transform-origin: 0 50%;
+  }
+  :is(.motion-rise, .motion-drop, .motion-fade, .motion-grow, .motion-grow-x, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"], [data-motion="grow"], [data-motion="grow-x"]) {
     animation-duration: var(--motion-slow);
     animation-timing-function: var(--motion-ease);
     animation-delay: calc(var(--motion-fast) / 6 * min(var(--index, 0), 5));
@@ -85,21 +113,16 @@
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease);
   }
-  @media (hover: hover) {
-    :is(.motion-press, [data-motion="press"]):hover {
-      transform: translateY(-1px);
-    }
-  }
   :is(.motion-press, [data-motion="press"]):active {
     transform: scale(0.985);
   }
 
   /* the tokens are already 0 ms here; this also drops the lift and the give, which are movement too */
   @media (prefers-reduced-motion: reduce) {
-    :is(.motion-rise, .motion-drop, .motion-fade, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"]) {
+    :is(.motion-rise, .motion-drop, .motion-fade, .motion-grow, .motion-grow-x, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"], [data-motion="grow"], [data-motion="grow-x"]) {
       animation-name: none;
     }
-    :is(.motion-press, [data-motion="press"]):is(:hover, :active) {
+    :is(.motion-press, [data-motion="press"]):active {
       transform: none;
     }
   }

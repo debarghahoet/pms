@@ -1,4 +1,4 @@
-// One view of the list screen: the figures, the filters and the list (cards for My targets, a table for Team targets), with
+// One view of the list screen: the toolbar, the figures and the list (cards for My targets, a table for Team targets), with
 // the one empty state both share. It draws what it is given; the page owns the data and what the actions do.
 import type { WsTarget, WsTargetScope } from '@pms/contracts/api';
 import { InlineMessage } from '@pms/ui';
@@ -9,7 +9,7 @@ import type { TargetsAccess, TargetsSearch } from '../model.ts';
 import type { TargetsData } from '../queries.ts';
 import { TargetFilters } from './Filters.tsx';
 import { ListEmpty } from './ListEmpty.tsx';
-import { headline, matchesPace } from './listModel.ts';
+import { commonPeriod, headline, matchesPace } from './listModel.ts';
 import styles from './list.module.css';
 import { PaceBreakdown } from './PaceBreakdown.tsx';
 import { TargetCards } from './TargetCards.tsx';
@@ -52,14 +52,16 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       onClearFilters={actions.clearFilters}
     />
   );
+  // the period every target shares is said once, in the toolbar; with none shared (past and archived), each card says its own
+  const common = scope === 'current' ? commonPeriod(all) : null;
   return (
     <div className={styles.stack}>
       {outOfDate ? <PageError variant="warning" /> : null}
+      <div data-tour="targets.views">
+        <TargetFilters search={search} manager={access.manager} view={team ? 'team' : 'mine'} departments={data.departments} showDepartment={team && access.admin} periodName={common?.label} />
+      </div>
       {scope === 'current' ? <Tiles figures={headline(all)} search={search} /> : null}
       {scope === 'current' ? <PaceBreakdown targets={all} /> : null}
-      <div data-tour="targets.views">
-        <TargetFilters search={search} departments={data.departments} showDepartment={team && access.admin} />
-      </div>
       {data.truncated ? <InlineMessage variant="info">{TARGETS.truncated}</InlineMessage> : null}
       <div data-tour="targets.list">
         {team ? (
@@ -67,7 +69,7 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
         ) : items.length === 0 ? (
           empty
         ) : (
-          <TargetCards targets={items} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} />
+          <TargetCards targets={items} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} common={common} />
         )}
       </div>
     </div>

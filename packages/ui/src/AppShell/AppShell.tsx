@@ -6,8 +6,9 @@ import { useBlockSizeProperty } from '../blockSize.ts';
 import { cx } from '../cx.ts';
 import styles from './AppShell.module.css';
 import { SidebarBody } from './SidebarBody.tsx';
-import { NAV_MENU, ShellContext, type ShellPlacement, type ShellState, readCollapsed, useWide, writeCollapsed } from './shell.ts';
+import { NAV_MENU, ShellContext, type ShellPlacement, type ShellState, readPinned, useWide, writePinned } from './shell.ts';
 import { TopBar } from './TopBar.tsx';
+import { usePeek } from './usePeek.ts';
 
 type Variant =
   /** Sign-in and outcome pages: "PMS" and Help only (12 CMP-64). */
@@ -37,8 +38,11 @@ type Variant =
 export type AppShellProps = Variant & {
   /** Where "PMS" goes: the app's home (12 CMP-64). */
   homeHref: string;
-  /** The top bar's Help, at its end on every variant: the tours, and where help lives (09 §3.1). */
-  help?: ReactNode;
+  /**
+   * Help: the tours, and where help lives (09 §3.1). Asked for once where it shows: `sidebar` (a row at the foot of the fixed
+   * sidebar, beside the tour, from 1024 px) or `bar` (at the top bar's end: the minimal frame, and below 1024 px).
+   */
+  help?: (placement: ShellPlacement) => ReactNode;
   /**
    * Banners across the top of the content column: `Banner` elements, or a Fragment of them (CMP-37), decided at route
    * render from the URL and the session, so they are in the page's first paint and never come or go while it is open
@@ -78,22 +82,32 @@ export function AppShell(props: AppShellProps): ReactElement {
 
   const wide = useWide();
   // read once, at the first render: the shell mounts after the session has loaded, so the first paint is the remembered shape
-  const [remembered, setRemembered] = useState(readCollapsed);
+  const [pinned, setPinned] = useState(readPinned);
   const [open, setOpen] = useState(false);
-  const collapsed = framed && wide && remembered;
+  // the icon rail is the default; pinned open is the full sidebar. Only the fixed sidebar (from 1024 px) is ever a rail.
+  const rail = framed && wide && !pinned;
+  const sidebar = useRef<HTMLDivElement>(null);
+  // hover or keyboard focus opens the rail over the page, and the page does not move (--layout-sidebar-size stays the rail's)
+  const peek = usePeek(rail && variant === 'signed-in', sidebar);
+  const peeking = rail && peek.open;
   // a window widened past the breakpoint takes the panel with it
   useEffect(() => {
     if (wide) setOpen(false);
   }, [wide]);
 
-  useBlockSizeProperty(HEADER_SIZE_PROPERTY, () => header.current, header);
+  const barless = framed && wide && !status && !search;
+  useBlockSizeProperty(HEADER_SIZE_PROPERTY, () => header.current, barless);
 
   const toggle = (): void => {
-    setRemembered(!remembered);
-    writeCollapsed(!remembered);
+    setPinned(!pinned);
+    writePinned(!pinned);
   };
-  const fixed = useMemo<ShellState>(() => ({ collapsed, panel: false, close: () => {} }), [collapsed]);
-  const panel = useMemo<ShellState>(() => ({ collapsed: false, panel: true, close: () => setOpen(false) }), []);
+  const { dismiss } = peek;
+  const fixed = useMemo<ShellState>(
+    () => ({ collapsed: rail && !peeking, overlay: peeking, panel: false, close: dismiss }),
+    [rail, peeking, dismiss],
+  );
+  const panel = useMemo<ShellState>(() => ({ collapsed: false, overlay: false, panel: true, close: () => setOpen(false) }), []);
 
   const body = (placement: 'sidebar' | 'panel'): ReactElement => (
     <SidebarBody
@@ -103,15 +117,16 @@ export function AppShell(props: AppShellProps): ReactElement {
       nav={nav}
       section={section}
       tour={tour}
+      help={help}
       person={person}
-      collapsed={collapsed}
-      onToggleCollapsed={toggle}
+      pinned={pinned}
+      onTogglePinned={toggle}
       onClosePanel={() => setOpen(false)}
     />
   );
 
   return (
-    <div className={styles.root} data-component="app-shell" data-variant={variant} data-nav={collapsed ? 'collapsed' : 'expanded'}>
+    <div className={styles.root} data-component="app-shell" data-variant={variant} data-nav={rail ? 'collapsed' : 'expanded'} data-peek={peeking ? 'true' : 'false'}>
       {/* the first stop on every page; it focuses <main> itself, so no #main lands in the URL or the history */}
       <a
         className={styles.skip}
@@ -125,13 +140,16 @@ export function AppShell(props: AppShellProps): ReactElement {
       </a>
       {framed && wide ? (
         <ShellContext value={fixed}>
-          <div className={styles.sidebar} data-component="sidebar" data-collapsed={collapsed ? 'true' : 'false'}>
+          <div ref={sidebar} className={styles.sidebar} data-component="sidebar" data-collapsed={rail ? 'true' : 'false'} data-peek={peeking ? 'true' : 'false'} {...peek.handlers}>
             {body('sidebar')}
           </div>
         </ShellContext>
       ) : null}
       <div className={styles.column}>
         <BannerStack>{banners}</BannerStack>
+        {/* on a wide screen the bar is only for what has nowhere else to go: the state chip (viewing as someone), and search; Help
+            is in the sidebar's foot and the section is the page's own header, so an empty bar costs no 56 px */}
+        {barless ? null : (
         <TopBar
           ref={header}
           variant={variant}
@@ -142,9 +160,10 @@ export function AppShell(props: AppShellProps): ReactElement {
           section={section}
           search={search}
           status={status}
-          help={help}
+          help={framed && wide ? null : help?.('bar')}
           person={person}
         />
+        )}
         <main ref={main} id={MAIN_ID} tabIndex={-1} className={styles.main}>
           <div className={styles.content}>{children}</div>
         </main>

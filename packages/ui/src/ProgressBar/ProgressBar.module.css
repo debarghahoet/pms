@@ -1,5 +1,5 @@
 /* ProgressBar: --color-data-bar on --color-data-track (DESIGN.md data-bar-track, 3:1 or better); every tone's fill
-   is a text-strength colour, so it clears 3:1 on the track too. Track 8 (md) or 4 (sm), from the spacing scale. */
+   is a calm data colour (--color-data-positive, -caution, -negative), each 3:1 or better on the track. Track 6 (md) or 4 (sm), from the spacing scale: thin and fully round. */
 @layer components {
   .root {
     display: grid;
@@ -49,13 +49,32 @@
     white-space: nowrap;
   }
   .track {
-    grid-area: track;
     display: grid;
     min-inline-size: var(--space-12);
-    min-block-size: var(--space-2);
+    min-block-size: var(--space-1-5);
     border-radius: var(--radius-full);
     background-color: var(--color-data-track);
     overflow: hidden;
+  }
+  /* the pace tick: a thin ink mark across the track at the share of the period gone, a shape and so never colour alone */
+  .rail {
+    grid-area: track;
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+  }
+  .tick {
+    --tick: 0%;                                               /* set inline from the pace */
+    position: absolute;
+    inset-block: calc(-1 * var(--space-1));
+    inset-inline-start: var(--tick);
+    inline-size: var(--space-0-5);
+    border-radius: var(--radius-full);
+    background-color: var(--color-text);
+    transform: translateX(-50%);
+  }
+  [dir="rtl"] .tick {
+    transform: translateX(50%);
   }
   .root[data-size="sm"] .track {
     min-block-size: var(--space-1);
@@ -87,13 +106,13 @@
     background-color: var(--color-text-muted);
   }
   .root[data-tone="positive"] .fill {
-    background-color: var(--color-success-text);
+    background-color: var(--color-data-positive);
   }
   .root[data-tone="warning"] .fill {
-    background-color: var(--color-warning-text);
+    background-color: var(--color-data-caution);
   }
   .root[data-tone="danger"] .fill {
-    background-color: var(--color-danger-text);
+    background-color: var(--color-data-negative);
   }
   /* forced colours drop backgrounds: draw the fill and the track's edge with system colours */
   @media (forced-colors: active) {

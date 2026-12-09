@@ -1,8 +1,8 @@
 // The three figures above the team table: self reviews in, assessments to write and assessments written. The middle one opens
 // the list of what is left to write.
+import { KpiStrip } from '@pms/ui';
 import type { WsReviewTeam } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
-import { CardGrid } from '../../../shared/layout.tsx';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
 import { percentOf, reviewsHref, type ReviewsSearch } from '../model.ts';
@@ -15,7 +15,7 @@ export function TeamTiles({ items, search }: { items: WsReviewTeam['items']; sea
   const selfIn = items.filter((item) => item.selfSubmitted).length;
   const written = direct.filter((item) => item.managerSubmitted).length;
   return (
-    <CardGrid columns={3} dense>
+    <KpiStrip>
       <Kpi label={T.selfIn} value={selfIn} unit={T.ofPeople(items.length)} meter={{ value: percentOf(selfIn, items.length), label: T.selfIn }} helper={T.share(percentOf(selfIn, items.length))} />
       <Kpi
         label={T.toWrite}
@@ -32,6 +32,6 @@ export function TeamTiles({ items, search }: { items: WsReviewTeam['items']; sea
         meter={{ value: percentOf(written, direct.length), label: T.written, tone: 'positive' }}
         helper={T.share(percentOf(written, direct.length))}
       />
-    </CardGrid>
+    </KpiStrip>
   );
 }

@@ -2,11 +2,11 @@
    error and empty states. Tokens only. The loading state uses these same boxes, so a loaded page lands where its
    skeleton stood. */
 @layer components {
-  /* header to content: 24, as on My tasks */
+  /* header to content: --space-header (24), as on My tasks */
   .page {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
+    gap: var(--space-header);
     min-inline-size: 0;
   }
 
@@ -20,18 +20,18 @@
     max-inline-size: var(--layout-measure);
   }
 
-  /* section to section: 32 */
+  /* section to section: --space-section (32) */
   .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);                    /* the one column shrinks with the page: a wide child (a row of tabs) scrolls itself */
-    gap: var(--space-8);
+    gap: var(--space-section);
     min-inline-size: 0;
   }
 
-  /* a section: its heading row, then its content, 16 apart */
+  /* a section: its heading row, then its content, --space-group (12) apart */
   .section {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-group);
     min-inline-size: 0;
   }
 
@@ -41,7 +41,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-tight) var(--space-group);
     min-block-size: var(--size-control-md);
     min-inline-size: 0;
   }
@@ -74,7 +74,7 @@
   .sectionAction {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--space-tight);
   }
 
   /*
@@ -86,8 +86,8 @@
     --count: 3;
     --column-min: calc(var(--space-16) * 3.125);              /* 200 */
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(max(var(--column-min), calc((100% - (var(--count) - 1) * var(--space-4)) / var(--count))), 1fr));
-    gap: var(--space-4);
+    grid-template-columns: repeat(auto-fill, minmax(max(var(--column-min), calc((100% - (var(--count) - 1) * var(--space-grid)) / var(--count))), 1fr));
+    gap: var(--space-grid);
     min-inline-size: 0;
     margin: 0;
     padding: 0;
@@ -110,7 +110,7 @@
   /* the standard skeleton's stand-ins: a card's lines, inside the kit's Card, and a list row's two lines */
   .skeletonLines {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-tight);
     min-inline-size: 0;
   }
 

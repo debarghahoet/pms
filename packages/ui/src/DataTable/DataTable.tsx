@@ -17,6 +17,10 @@ export interface DataTableColumn<T> {
   width?: string;
   /** Keep the header for assistive tech but do not show it (an actions column). */
   hideHeader?: boolean;
+  /** The header is a button that sorts by this column (`onSort` of the table); its state is `aria-sort`. */
+  sortable?: boolean;
+  /** The cell's whole text, shown as a tooltip when `truncate` clips it (a string cell's text by default). */
+  title?: (row: T) => string;
 }
 
 export interface DataTableProps<T> {
@@ -39,7 +43,55 @@ export interface DataTableProps<T> {
   empty?: ReactNode;
   /** regular: 40 px rows (default). compact: 32 px. control: 48 px, for rows that hold a control. */
   density?: 'regular' | 'compact' | 'control';
+  /**
+   * The table sits inside a card that already has its edge: no border, radius or shadow of its own, and the header row stays at
+   * the top of the card's scrolling body.
+   */
+  flush?: boolean;
+  /**
+   * One line to a cell, at a fixed row height: a long text fades out at its edge (the kit's lint forbids an ellipsis, which would hide
+   * meaningful text) and is whole in the cell's tooltip, so every row is the same height and the columns keep their widths.
+   */
+  truncate?: boolean;
+  /** The column the table is sorted by, and which way. */
+  sort?: { id: string; direction: 'ascending' | 'descending' };
+  /** A press on a sortable column's header. */
+  onSort?: (id: string) => void;
   className?: string;
+}
+
+/** What the order rule reads of a column. */
+export interface ColumnOrder {
+  id: string;
+  align?: 'start' | 'end' | undefined;
+  hideHeader?: boolean | undefined;
+}
+
+/**
+ * The numeric-columns-last rule (ui-standards, Table): numbers are right-aligned, and they sit at the right end of the table, after
+ * every text, chip and date column, so a right-aligned value never butts against a left-aligned neighbour. Only an actions column
+ * (`hideHeader`: its header is for assistive technology only) may follow. Returns one sentence per column that breaks it.
+ */
+export function columnOrderViolations(columns: readonly ColumnOrder[]): string[] {
+  const found: string[] = [];
+  let numeric: string | undefined;
+  for (const column of columns) {
+    if (column.hideHeader) continue;
+    if (column.align === 'end') numeric ??= column.id;
+    else if (numeric !== undefined) found.push(`column "${column.id}" is start-aligned but follows the numeric column "${numeric}": numeric columns go last`);
+  }
+  return found;
+}
+
+/** A table that breaks the rule fails the test that renders it, and logs in development; production never checks. */
+function checkColumnOrder(caption: string, columns: readonly ColumnOrder[]): void {
+  const mode = import.meta.env.MODE;
+  if (mode === 'production' || mode === 'staging') return;
+  const found = columnOrderViolations(columns);
+  if (found.length === 0) return;
+  const message = `DataTable "${caption}": ${found.join('; ')}`;
+  if (mode === 'test') throw new Error(message);
+  reportError(new Error(message)); // development: seen in the console, and the table still draws
 }
 
 const BAR_WIDTHS: readonly NonNullable<SkeletonBarProps['width']>[] = ['70%', '45%', '60%', '35%', '80%'];
@@ -60,16 +112,18 @@ function followRowLink(event: MouseEvent<HTMLTableRowElement>): void {
  * Roles are written out, because the stacked layout changes `display`, which can drop them.
  * Columns have a fixed layout, so loading, loaded and empty bodies keep the same column boxes.
  */
-export function DataTable<T>({ caption, showCaption = false, columns, rows, rowKey, rowHref, loading = false, empty, density = 'regular', className }: DataTableProps<T>): ReactElement {
+export function DataTable<T>({ caption, showCaption = false, columns, rows, rowKey, rowHref, loading = false, empty, density = 'regular', flush = false, truncate = false, sort, onSort, className }: DataTableProps<T>): ReactElement {
   const captionId = useId();
   const skeleton = useSkeleton(loading);
   const isEmpty = !loading && rows.length === 0;
+  checkColumnOrder(caption, columns);
 
-  const cellOf = (column: DataTableColumn<T>, index: number, content: ReactNode): ReactElement => {
+  const cellOf = (column: DataTableColumn<T>, index: number, content: ReactNode, tip?: string): ReactElement => {
     const shared = {
       className: styles.cell,
       'data-align': column.align ?? 'start',
       'data-header': column.hideHeader ? 'hidden' : 'shown',
+      ...(tip === undefined || !truncate ? {} : { title: tip }),
     };
     const inner = (
       <>
@@ -87,6 +141,8 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
       className={cx(styles.root, className)}
       data-component="data-table"
       data-density={density}
+      {...(flush ? { 'data-flush': '' } : {})}
+      {...(truncate ? { 'data-truncate': '' } : {})}
       {...skeleton}
       style={{ ...skeleton.style, '--columns': Math.max(1, columns.length) } as CSSProperties}
     >
@@ -103,9 +159,19 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
                 scope="col"
                 className={styles.headCell}
                 data-align={column.align ?? 'start'}
+                {...(column.sortable ? { 'aria-sort': sort?.id === column.id ? sort.direction : 'none' } : {})}
                 {...(column.width ? { style: { inlineSize: column.width } } : {})}
               >
-                {column.hideHeader ? <VisuallyHidden elementType="span">{column.header}</VisuallyHidden> : column.header}
+                {column.hideHeader ? (
+                  <VisuallyHidden elementType="span">{column.header}</VisuallyHidden>
+                ) : column.sortable ? (
+                  <button type="button" className={styles.sortButton} onClick={() => onSort?.(column.id)}>
+                    {column.header}
+                    <span className={styles.sortMark} aria-hidden="true" data-direction={sort?.id === column.id ? sort.direction : undefined} />
+                  </button>
+                ) : (
+                  column.header
+                )}
               </th>
             ))}
           </tr>
@@ -131,15 +197,20 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
                 const href = rowHref?.(row);
                 return (
                   <tr key={rowKey(row)} role="row" className={styles.row} {...(href ? { 'data-link': 'true', onClick: followRowLink } : {})}>
-                    {columns.map((column, c) =>
-                      cellOf(
+                    {columns.map((column, c) => {
+                      const shown = column.cell(row);
+                      const tip = column.title?.(row) ?? (typeof shown === 'string' ? shown : undefined);
+                      return cellOf(
                         column,
                         c,
-                        c === 0 && href
-                          ? <AriaLink href={href} className={cx(styles.rowLink)} data-row-link="true">{column.cell(row)}</AriaLink>
-                          : column.cell(row),
-                      ),
-                    )}
+                        c === 0 && href ? (
+                          <AriaLink href={href} className={cx(styles.rowLink)} data-row-link="true">{shown}</AriaLink>
+                        ) : (
+                          shown
+                        ),
+                        tip,
+                      );
+                    })}
                   </tr>
                 );
               })}

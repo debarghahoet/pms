@@ -52,7 +52,7 @@
 
   .miniLink[data-variant="standalone"] {
     color: var(--color-text);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
     text-decoration-line: none;
     min-inline-size: 0;
   }
@@ -126,10 +126,10 @@
   }
 
   .factNumber {
-    font-size: var(--text-2xl);
-    line-height: var(--text-2xl-lh);
-    font-weight: var(--font-weight-medium);
-    letter-spacing: var(--text-2xl-tracking);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--font-weight-regular);
+    letter-spacing: var(--text-ui-tracking);
     font-variant-numeric: var(--font-numeric);
   }
 

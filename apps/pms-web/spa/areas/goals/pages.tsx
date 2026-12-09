@@ -3,7 +3,7 @@
 // `?objective=` (the new-goal drawer is `?new=`). The data comes with the route (its loader), so the page renders once,
 // with it; the drawer reads the one goal it shows. The page only composes: each part is in ./list, ./detail or ./forms.
 import type { WsOkrLevel } from '@pms/contracts/api';
-import { Button, Tabs } from '@pms/ui';
+import { Button, Icon, Tabs } from '@pms/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { Page, PageError } from '../../shared/layout.tsx';
@@ -49,6 +49,7 @@ export function GoalsPage(): ReactNode {
       title={GOALS.title}
       actions={
         <Button variant="primary" data-tour="goals.primary" onPress={() => creating.open('individual')} {...viewOnlyProps(viewOnly)}>
+          <Icon name="plus" />
           {GOALS.newGoal}
         </Button>
       }

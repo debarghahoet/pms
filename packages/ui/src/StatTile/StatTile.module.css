@@ -1,17 +1,17 @@
-/* StatTile: label 14/20, figure 24/32 at weight 500, helper 13/20. Ladder 8 inside < 16 padding.
+/* StatTile: label 14/20, figure 24/32 at weight 600, helper 13/20. Ladder --space-tight 8 inside < --space-card 16 padding.
    Every line reserves 1lh, so the loading bars and the loaded text share one box. */
 @layer components {
   .root {
     box-sizing: border-box;
     display: grid;
     align-content: start;
-    gap: var(--space-2);
+    gap: var(--space-tight);
     min-inline-size: 0;
     color: var(--color-text);
   }
   .root[data-surface="card"] {
-    padding: var(--space-4);
-    border: var(--size-border) solid var(--color-border);
+    padding: var(--space-card);
+    border: var(--size-border) solid var(--color-border-subtle);
     border-radius: var(--radius-card);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-canvas);

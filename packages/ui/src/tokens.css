@@ -8,33 +8,49 @@
 
 :root {
   /* Primitives: colour */
-  --blue-50: #ECF3FE;
-  --blue-100: #DEE8F8;
-  --blue-600: #106CF7;
-  --blue-700: #0B5BD6;
-  --blue-800: #0B5092;
+  --blue-50: #F1F0FD;
+  --blue-100: #E3E1FB;
+  --blue-600: #4F46E5;
+  --blue-700: #4338CA;
+  --blue-800: #3730A3;
+  --mint-200: #C9F5E6;
+  --mint-400: #4FD1A8;
+  --mint-500: #22A67F;
   --gray-0: #FFFFFF;
-  --gray-50: #FAFAFA;
-  --gray-100: #F4F4F4;
-  --gray-200: #E5E5E5;
-  --gray-300: #D4D4D4;
-  --gray-400: #A3A3A3;
-  --gray-500: #858585;
-  --gray-600: #5C5C5C;
-  --gray-900: #171717;
+  --gray-50: #F2F4F8;
+  --gray-100: #EBEDF2;
+  --gray-200: #E3E6EC;
+  --gray-300: #CED3DC;
+  --gray-400: #9AA3B2;
+  --gray-500: #6B7587;
+  --gray-600: #596375;
+  --gray-900: #101828;
+  --sky-50: #E6F3FB;
+  --sky-200: #A9D0E8;
+  --sky-700: #0A5F8F;
+  --purple-50: #F2ECFB;
+  --purple-200: #CDB6EA;
+  --purple-700: #6B2FB5;
+  --green-25: #F3FAF5;
   --green-50: #E6F4EA;
   --green-200: #A8CCB2;
+  --green-500: #27905A;
   --green-700: #16702F;
+  --amber-25: #FFFAEC;
   --amber-50: #FFF4D6;
   --amber-200: #DCC696;
+  --amber-500: #B8730A;
   --amber-700: #8A5A00;
+  --red-25: #FEF6F5;
   --red-50: #FDECEA;
   --red-200: #E7B0AB;
+  --red-500: #D14436;
   --red-700: #B42318;
 
   /* Semantic: colour */
   --color-text: var(--gray-900);
   --color-text-muted: var(--gray-600);
+  --color-text-faint: var(--gray-400);
   --color-text-disabled: var(--gray-400);
   --color-text-link: var(--blue-700);
   --color-text-link-hover: var(--blue-800);
@@ -43,7 +59,9 @@
   --color-bg-hover: var(--gray-100);
   --color-bg-pressed: var(--gray-200);
   --color-bg-disabled: var(--gray-100);
+  --color-bg-track: var(--gray-100);
   --color-border: var(--gray-200);
+  --color-border-subtle: var(--gray-100);
   --color-border-strong: var(--gray-300);
   --color-border-control: var(--gray-500);
   --color-accent: var(--blue-600);
@@ -64,19 +82,50 @@
   --color-info-text: var(--blue-700);
   --color-info-bg: var(--blue-50);
   --color-info-border: var(--blue-100);
+  --color-progress-text: var(--sky-700);
+  --color-progress-bg: var(--sky-50);
+  --color-progress-border: var(--sky-200);
+  --color-waiting-text: var(--purple-700);
+  --color-waiting-bg: var(--purple-50);
+  --color-waiting-border: var(--purple-200);
   --color-neutral-text: var(--gray-900);
   --color-neutral-bg: var(--gray-100);
   --color-neutral-border: var(--gray-200);
   --color-data-bar: var(--blue-600);
   --color-data-track: var(--gray-100);
-  --color-scrim: rgba(23, 23, 23, 0.4);
-  --color-watermark: rgba(23, 23, 23, 0.08);
-  --color-watermark-print: rgba(23, 23, 23, 0.12);
+  --color-data-positive: var(--green-500);
+  --color-data-caution: var(--amber-500);
+  --color-data-negative: var(--red-500);
+  --color-zone-good: var(--green-50);
+  --color-zone-good-border: var(--green-200);
+  --color-zone-good-empty: var(--green-25);
+  --color-zone-good-empty-border: var(--green-50);
+  --color-zone-steady: var(--amber-50);
+  --color-zone-steady-border: var(--amber-200);
+  --color-zone-steady-empty: var(--amber-25);
+  --color-zone-steady-empty-border: var(--amber-50);
+  --color-zone-attention: var(--red-50);
+  --color-zone-attention-border: var(--red-200);
+  --color-zone-attention-empty: var(--red-25);
+  --color-zone-attention-empty-border: var(--red-50);
+  --color-chart-primary: var(--blue-600);
+  --color-chart-primary-soft: var(--blue-100);
+  --color-chart-secondary: var(--mint-500);
+  --color-chart-secondary-fill: var(--mint-400);
+  --color-chart-secondary-soft: var(--mint-200);
+  --color-chart-grid: var(--gray-200);
+  --color-chart-dot: var(--gray-200);
+  --color-chart-hatch: var(--gray-300);
+  --color-callout-bg: var(--gray-900);
+  --color-callout-text: var(--gray-0);
+  --color-scrim: rgba(16, 24, 40, 0.4);
+  --color-watermark: rgba(16, 24, 40, 0.08);
+  --color-watermark-print: rgba(16, 24, 40, 0.12);
   --color-print-text: var(--gray-900);
   --color-print-border: var(--gray-500);
 
   /* Semantic: font */
-  --font-sans: Inter, 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-sans: Manrope, 'Manrope Fallback', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
@@ -98,6 +147,11 @@
   --text-ui-weight: var(--font-weight-regular);
   --text-ui-lh: 20px;
   --text-ui-tracking: 0px;
+  --text-md-family: var(--font-sans);
+  --text-md: 15px;
+  --text-md-weight: var(--font-weight-regular);
+  --text-md-lh: 20px;
+  --text-md-tracking: -0.15px;
   --text-body-family: var(--font-sans);
   --text-body: 16px;
   --text-body-weight: var(--font-weight-regular);
@@ -107,35 +161,45 @@
   --text-lg: 18px;
   --text-lg-weight: var(--font-weight-regular);
   --text-lg-lh: 28px;
-  --text-lg-tracking: 0px;
+  --text-lg-tracking: -0.18px;
   --text-xl-family: var(--font-sans);
   --text-xl: 20px;
   --text-xl-weight: var(--font-weight-regular);
   --text-xl-lh: 28px;
-  --text-xl-tracking: 0px;
+  --text-xl-tracking: -0.2px;
   --text-2xl-family: var(--font-sans);
   --text-2xl: 24px;
   --text-2xl-weight: var(--font-weight-regular);
   --text-2xl-lh: 32px;
-  --text-2xl-tracking: -0.24px;
+  --text-2xl-tracking: -0.36px;
+  --text-3xl-family: var(--font-sans);
+  --text-3xl: 28px;
+  --text-3xl-weight: var(--font-weight-regular);
+  --text-3xl-lh: 36px;
+  --text-3xl-tracking: -0.56px;
+  --text-4xl-family: var(--font-sans);
+  --text-4xl: 36px;
+  --text-4xl-weight: var(--font-weight-regular);
+  --text-4xl-lh: 40px;
+  --text-4xl-tracking: -0.9px;
   --text-page-title-family: var(--font-sans);
-  --text-page-title: var(--text-2xl);
-  --text-page-title-weight: var(--font-weight-medium);
-  --text-page-title-lh: var(--text-2xl-lh);
-  --text-page-title-tracking: var(--text-2xl-tracking);
+  --text-page-title: var(--text-3xl);
+  --text-page-title-weight: var(--font-weight-regular);
+  --text-page-title-lh: var(--text-3xl-lh);
+  --text-page-title-tracking: var(--text-3xl-tracking);
   --text-section-title-family: var(--font-sans);
-  --text-section-title: var(--text-lg);
-  --text-section-title-weight: var(--font-weight-medium);
-  --text-section-title-lh: var(--text-lg-lh);
-  --text-section-title-tracking: var(--text-lg-tracking);
+  --text-section-title: var(--text-xl);
+  --text-section-title-weight: var(--font-weight-regular);
+  --text-section-title-lh: var(--text-xl-lh);
+  --text-section-title-tracking: var(--text-xl-tracking);
   --text-card-title-family: var(--font-sans);
-  --text-card-title: var(--text-body);
-  --text-card-title-weight: var(--font-weight-medium);
-  --text-card-title-lh: var(--text-body-lh);
-  --text-card-title-tracking: var(--text-body-tracking);
+  --text-card-title: var(--text-md);
+  --text-card-title-weight: var(--font-weight-regular);
+  --text-card-title-lh: var(--text-md-lh);
+  --text-card-title-tracking: var(--text-md-tracking);
   --text-label-family: var(--font-sans);
   --text-label: var(--text-ui);
-  --text-label-weight: var(--font-weight-medium);
+  --text-label-weight: var(--font-weight-regular);
   --text-label-lh: var(--text-ui-lh);
   --text-label-tracking: var(--text-ui-tracking);
   --text-control-family: var(--font-sans);
@@ -153,17 +217,28 @@
   --text-caption-weight: var(--font-weight-regular);
   --text-caption-lh: var(--text-xs-lh);
   --text-caption-tracking: var(--text-xs-tracking);
+  --text-overline-family: var(--font-sans);
+  --text-overline: var(--text-xs);
+  --text-overline-weight: var(--font-weight-regular);
+  --text-overline-lh: var(--text-xs-lh);
+  --text-overline-tracking: 0.6px;
   --text-chip-family: var(--font-sans);
   --text-chip: var(--text-xs);
-  --text-chip-weight: var(--font-weight-medium);
+  --text-chip-weight: var(--font-weight-regular);
   --text-chip-lh: var(--text-xs-lh);
   --text-chip-tracking: var(--text-xs-tracking);
   --text-figure-family: var(--font-sans);
   --text-figure: var(--text-xl);
-  --text-figure-weight: var(--font-weight-medium);
+  --text-figure-weight: var(--font-weight-regular);
   --text-figure-lh: var(--text-xl-lh);
   --text-figure-tracking: var(--text-xl-tracking);
   --text-figure-numeric: var(--font-numeric);
+  --text-kpi-family: var(--font-sans);
+  --text-kpi: var(--text-4xl);
+  --text-kpi-weight: var(--font-weight-medium);
+  --text-kpi-lh: var(--text-4xl-lh);
+  --text-kpi-tracking: var(--text-4xl-tracking);
+  --text-kpi-numeric: var(--font-numeric);
   --text-code-family: var(--font-mono);
   --text-code: var(--text-sm);
   --text-code-weight: var(--font-weight-regular);
@@ -184,6 +259,14 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  --space-tight: var(--space-2);
+  --space-group: var(--space-3);
+  --space-body: var(--space-4);
+  --space-grid: var(--space-5);
+  --space-card: var(--space-5);
+  --space-header: var(--space-8);
+  --space-section: var(--space-8);
+  --space-page: var(--layout-gutter);
 
   /* Semantic: radius */
   --radius-0: 0px;
@@ -193,14 +276,17 @@
   --radius-8: 8px;
   --radius-10: 10px;
   --radius-12: 12px;
+  --radius-14: 14px;
   --radius-16: 16px;
+  --radius-20: 20px;
   --radius-full: 9999px;
-  --radius-control: var(--radius-6);
+  --radius-control: var(--radius-10);
   --radius-checkbox: var(--radius-4);
   --radius-chip: var(--radius-full);
-  --radius-card: var(--radius-12);
-  --radius-popover: var(--radius-10);
-  --radius-dialog: var(--radius-16);
+  --radius-segment-track: var(--radius-14);
+  --radius-card: var(--radius-16);
+  --radius-popover: var(--radius-12);
+  --radius-dialog: var(--radius-20);
 
   /* Semantic: corner shape */
   --corner-shape: round;
@@ -217,9 +303,11 @@
   --size-radio: 16px;
   --size-chip: 24px;
   --size-row-compact: 32px;
-  --size-row-regular: 40px;
+  --size-row-regular: 44px;
+  --size-row-list: 56px;
   --size-row-control: 48px;
   --size-border: 1px;
+  --size-accent-bar: 3px;
   --size-focus-ring: 2px;
   --size-focus-ring-offset: 2px;
   --size-icon-stroke-sm: 1.5px;
@@ -231,17 +319,20 @@
   --size-control-lg-padding-block: 9px;
   --size-control-touch-padding-block: 9px;
   --size-chip-padding-block: 3px;
+  --size-segmented-padding-block: 4px;
   --size-row-compact-padding-block: 3.5px;
-  --size-row-regular-padding-block: 7.5px;
+  --size-row-regular-padding-block: 9.5px;
   --size-row-control-padding-block: 7.5px;
   --size-header-padding-block: 10px;
   --size-header-touch-padding-block: 6px;
 
   /* Semantic: shadow */
   --shadow-0: none;
-  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.08);
-  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.12);
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px -2px rgba(16, 24, 40, 0.04);
+  --shadow-2: 0 12px 32px -4px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.04);
+  --shadow-3: 0 24px 56px -8px rgba(16, 24, 40, 0.18), 0 4px 12px rgba(16, 24, 40, 0.06);
+  --shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 10px -2px rgba(16, 24, 40, 0.08);
+  --shadow-glow: 0 6px 16px -4px rgba(79, 70, 229, 0.5), 0 1px 2px rgba(79, 70, 229, 0.3);
 
   /* Semantic: z-index */
   --z-base: 0;
@@ -264,6 +355,9 @@
   --layout-side-panel-width: 320px;
   --layout-content-max: 1280px;
   --layout-gutter: 32px;
+  --layout-row-kpi: 136px;
+  --layout-row-chart: 424px;
+  --layout-row-panel: 312px;
   --layout-measure: 640px;
 
   /* Semantic: breakpoints (for reference and JS; media queries must use the literal values) */
@@ -300,6 +394,7 @@
 /* print (09 §10.5, D65) */
 @media print {
   :root {
+    --color-border-subtle: var(--color-print-border);
     --color-text-link: var(--color-print-text);
     --color-text-link-hover: var(--color-print-text);
     --color-border: var(--color-print-border);

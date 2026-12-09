@@ -61,4 +61,14 @@ describe('Card', () => {
     render(h(Card, { className: 'wide' }, 'x'));
     expect(card().classList.contains('wide')).toBe(true);
   });
+  it('takes its padding and the gaps inside it from the spacing roles (--space-card, --space-body, --space-tight), and its edge from --color-border-subtle', async () => {
+    const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+    const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+    const source = await fs.readFile(`${root}${decodeURIComponent(new URL('./Card.module.css', import.meta.url).pathname)}`, 'utf8');
+    const rootRule = /\.root\s*{([^}]*)}/.exec(source)?.[1] ?? '';
+    expect(rootRule).toMatch(/padding:\s*var\(--space-card\);/);
+    expect(rootRule).toMatch(/gap:\s*var\(--space-body\);/);
+    expect(rootRule).toMatch(/border:\s*var\(--size-border\) solid var\(--color-border-subtle\);/);
+    expect(source).not.toMatch(/padding:\s*var\(--space-5\)/);
+  });
 });

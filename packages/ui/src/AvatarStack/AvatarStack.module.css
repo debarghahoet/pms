@@ -1,0 +1,34 @@
+/* AvatarStack: avatars overlap by a quarter of their width, each ringed in white (the surface it sits on), then a "+N" chip of the
+   same size. The overlap is a negative margin from the spacing scale, so nothing is a loose number. */
+@layer components {
+  .root {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+  }
+  .avatar {
+    box-shadow: 0 0 0 var(--space-0-5) var(--color-bg-canvas);   /* the white ring */
+  }
+  .root > * + * {
+    margin-inline-start: calc(-1 * var(--space-1));
+  }
+  .more {
+    box-sizing: border-box;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--space-8);
+    aspect-ratio: 1;
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-track);
+    box-shadow: 0 0 0 var(--space-0-5) var(--color-bg-canvas);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--font-weight-regular);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .root[data-size="lg"] .more {
+    inline-size: var(--space-10);
+  }
+}

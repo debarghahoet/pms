@@ -134,7 +134,7 @@ function SignedInLayout(): ReactNode {
         // while an admin views as someone, the bar's chip says so beside the banner under it (API-347)
         status={isViewingAs(session) ? <ViewingChip name={session.person.displayName} /> : null}
         tour={<TourItem />}
-        help={<HelpMenu />}
+        help={(placement) => <HelpMenu placement={placement} />}
         person={(placement) => <PersonMenu api={api} session={session} placement={placement} />}
         // while an admin views as someone, the bar that says so and ends it sits under the environment's (API-347)
         banners={

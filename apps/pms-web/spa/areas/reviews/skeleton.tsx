@@ -1,12 +1,13 @@
 // Reviews while its read loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300 ms. The
 // page's own header and tabs, then the boxes of the tab's content (figures, a table or cards) with bars where the data's
 // words will be, in the same boxes. Imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Card, DataTable, SkeletonBar } from '@pms/ui';
+import { Card, DataTable, KpiStrip, SkeletonBar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { CardGrid, Page, Section, SkeletonCards } from '../../shared/layout.tsx';
+import { Page, Section, SkeletonCards } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
+import { Dash, DashRow } from '../_kit/dash.tsx';
 import { ChipRow, Note, Stack } from './components/layout.tsx';
 import { ReviewsFrame } from './components/ReviewsFrame.tsx';
 import { CYCLE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
@@ -49,18 +50,18 @@ export function ReviewsPending(): ReactNode {
   const tabs = tabsFor(session.capabilities);
   const current = currentTab(search, tabs);
   const manager = session.capabilities.includes('workspace.manager') || session.capabilities.includes('workspace.admin');
-  const tiles = (labels: readonly string[], columns: 3 | 4) => (
-    <CardGrid columns={columns} dense>
+  const tiles = (labels: readonly string[]) => (
+    <KpiStrip>
       {labels.map((label) => (
         <Kpi key={label} label={label} value={0} helper="" loading />
       ))}
-    </CardGrid>
+    </KpiStrip>
   );
   let body: ReactNode;
   if (current === 'team') {
     body = (
       <>
-        {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written], 3)}
+        {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written])}
         <DataTable caption={REVIEWS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
       </>
     );
@@ -68,7 +69,7 @@ export function ReviewsPending(): ReactNode {
     body = (
       <>
         <Section title={REVIEWS.cycles.tiles.loading} note={<SkeletonBar width="20%" />}>
-          {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded], 4)}
+          {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded])}
         </Section>
         <Section title={REVIEWS.cycles.heading}>
           <DataTable caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
@@ -77,10 +78,22 @@ export function ReviewsPending(): ReactNode {
     );
   } else if (current === 'calibration') {
     body = (
-      <>
-        {tiles([REVIEWS.calibration.tiles.rated, REVIEWS.calibration.tiles.withoutFinal, REVIEWS.calibration.tiles.promotion], 3)}
-        <SkeletonCards count={2} columns={2} />
-      </>
+      <Dash>
+        {tiles([REVIEWS.calibration.tiles.inCycle, REVIEWS.calibration.tiles.graded, REVIEWS.calibration.tiles.proposed, REVIEWS.calibration.tiles.published])}
+        <DashRow height="chart" columns="1-1">
+          <Card as="section" fixed icon="chart" heading={REVIEWS.calibration.distribution.heading}>
+            <SkeletonBar width="100%" />
+          </Card>
+          <Card as="section" fixed icon="grid" heading={REVIEWS.calibration.grid.heading}>
+            <SkeletonBar width="100%" />
+          </Card>
+        </DashRow>
+        <DashRow height="panel" columns="1">
+          <Card as="section" fixed icon="users" heading={REVIEWS.calibration.table.heading}>
+            <SkeletonBar width="100%" />
+          </Card>
+        </DashRow>
+      </Dash>
     );
   } else if (current === 'grades') {
     body = (

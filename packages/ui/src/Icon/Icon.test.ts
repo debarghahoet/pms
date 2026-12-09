@@ -7,12 +7,13 @@ import { ICON_NAMES, Icon } from './Icon.tsx';
 afterEach(cleanup);
 
 describe('Icon (CMP-18)', () => {
-  it('has CMP-18\'s set in 14 drawings (✓ serves Acknowledged and the tick), plus 11 §9.1\'s error for Field and spinner for Button, then the navigation\'s 18', () => {
+  it('has CMP-18\'s set in 14 drawings (✓ serves Acknowledged and the tick), plus 11 §9.1\'s error for Field and spinner for Button, then the navigation\'s 19', () => {
     expect(ICON_NAMES).toEqual([
-      'circle', 'half-circle', 'filled-circle', 'return-arrow', 'check-circle', 'filled-triangle', 'check',
+      'circle', 'circle-dashed', 'hourglass', 'cross-circle', 'half-circle', 'filled-circle', 'return-arrow', 'check-circle', 'filled-triangle', 'check',
       'dash', 'cross', 'circle-slash', 'triangle', 'eye', 'chevron', 'info', 'error', 'spinner',
       'home', 'goal', 'target', 'chart', 'calendar', 'message', 'clipboard', 'users', 'insights', 'tasks',
-      'building', 'grid', 'cycle', 'collapse', 'expand', 'help', 'menu', 'play',
+      'building', 'grid', 'cycle', 'settings', 'collapse', 'expand', 'help', 'menu', 'play',
+      'more', 'plus', 'arrow-up-right', 'arrow-down-left', 'download', 'filter', 'line-chart', 'user', 'clock',
     ]);
   });
 

@@ -31,7 +31,7 @@ const GROUPS: RoleNavGroup[] = [
 
 const current = () => screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('aria-current')]);
 const inShell = (state: Partial<ShellState>, ...children: Parameters<typeof h>[2][]) =>
-  h(ShellContext, { value: { collapsed: false, panel: false, close: () => {}, ...state } }, ...children);
+  h(ShellContext, { value: { collapsed: false, overlay: false, panel: false, close: () => {}, ...state } }, ...children);
 
 describe('RoleNav (CMP-65)', () => {
   it('is one navigation landmark named "Main", with a list per group named by its small heading, in order', () => {
@@ -224,19 +224,134 @@ describe('RoleNav (CMP-65)', () => {
       expect(link).toMatch(/min-block-size:\s*var\(--size-control-lg\)/);
     });
 
-    it('marks the current item with a tint, ink and an inset accent bar, which take no space', async () => {
+    it('marks the current item with a tint, accent ink and a 3 px accent bar at its edge, which take no space', async () => {
       source = await css();
       const marked = rule('.link[aria-current]');
-      expect(marked).toMatch(/box-shadow:\s*inset var\(--space-0-5\) 0 0 var\(--color-accent\)/);
+      expect(rule('.link[aria-current]::before')).toMatch(/background-color:\s*var\(--color-accent\)/);
+      expect(rule('.link::before')).toMatch(/inline-size:\s*var\(--size-accent-bar\)/); // always there: the current item changes only its colour
       expect(marked).toMatch(/background-color:\s*var\(--color-accent-subtle-bg\)/);
-      expect(marked).toMatch(/color:\s*var\(--color-text\)/);
+      expect(marked).toMatch(/color:\s*var\(--color-text-link\)/);
       // nothing that takes space changes with the state (the lint checks the same for every state selector)
       expect(marked).not.toMatch(/(^|[\s;])(border|padding|margin|font-weight|font-size|inline-size|block-size)/);
     });
 
-    it('has no motion of its own: the rail is a change of shape, not a fade, so nothing moves under reduced motion either', async () => {
+    it('has no motion of its own: the words fade in through the kit\'s data-motion="fade" (opacity alone, zero under reduced motion), and nothing slides', async () => {
       source = await css();
-      expect(source).not.toMatch(/transition|animation|transform|opacity/);
+      expect(source).not.toMatch(/transition|animation|(^|[^-])transform\s*:|keyframes/);
+
+    });
+  });
+
+  describe('the rail opened over the page', () => {
+    it('shows the words, draws no tooltip, and keeps every link in its place: the same element, only with its label', async () => {
+      const { rerender } = render(inShell({ collapsed: true }, h(RoleNav, { groups: GROUPS })));
+      const before = screen.getAllByRole('link');
+      rerender(inShell({ collapsed: false, overlay: true }, h(RoleNav, { groups: GROUPS })));
+      const after = screen.getAllByRole('link');
+      // nothing remounted, so a link holding keyboard focus keeps it while the words arrive
+      expect(after.every((link, index) => link === before[index])).toBe(true);
+      expect(after.map((a) => a.textContent)).toEqual(['Tasks', 'Me', 'Team']);
+      // the words come in by opacity (the kit's fade), and only now: pinned open they are simply there
+      expect(after.every((a) => a.querySelector('span')?.getAttribute('data-motion') === 'fade')).toBe(true);
+      expect(after.every((a) => !a.hasAttribute('aria-label') && a.dataset['collapsed'] === 'false' && a.dataset['compact'] === 'true')).toBe(true);
+      await act(async () => {
+        fireEvent.keyDown(document.body, { key: 'Tab' });
+        after[1]?.focus();
+      });
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    });
+
+    it('keeps the rail\'s height, so no icon moves as the words come', async () => {
+      expect(/\.link\[data-compact="true"\]\s*{([^}]*)}/.exec(await css())?.[1]).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
+    });
+
+    it('closes the overlay when a link is followed, as the panel does', async () => {
+      const close = vi.fn();
+      render(inShell({ collapsed: false, overlay: true, close }, h(RoleNav, { groups: GROUPS })));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('link', { name: 'Me' }));
+      });
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a menu item (Admin)', () => {
+    const ADMIN: RoleNavGroup[] = [
+      ...GROUPS,
+      {
+        id: 'org',
+        label: 'Organisation',
+        items: [
+          {
+            id: 'admin',
+            label: 'Admin',
+            icon: 'settings',
+            tour: 'shell.admin',
+            items: [
+              { id: 'people', label: 'People', href: '/people', icon: 'users' },
+              { id: 'departments', label: 'Departments', href: '/people?view=departments', icon: 'building' },
+            ],
+          },
+        ],
+      },
+    ];
+    const adminButton = () => screen.getByRole('button', { name: 'Admin' });
+
+    it('is one button in the list where the words show, closed until pressed: its links are not in the page, nor in the tab order', () => {
+      render(h(RoleNav, { groups: ADMIN }));
+      expect(adminButton().getAttribute('aria-expanded')).toBe('false');
+      expect(adminButton().getAttribute('data-tour')).toBe('shell.admin');
+      expect(screen.queryByRole('link', { name: 'People' })).toBeNull();
+      expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Tasks', 'Me', 'Team']);
+    });
+
+    it('opens as an expandable group of its links, with every href kept, and closes again', async () => {
+      render(h(RoleNav, { groups: ADMIN }));
+      await act(async () => {
+        fireEvent.click(adminButton());
+      });
+      expect(adminButton().getAttribute('aria-expanded')).toBe('true');
+      const list = screen.getByRole('list', { name: 'Admin' });
+      expect(within(list).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        ['People', '/people'],
+        ['Departments', '/people?view=departments'],
+      ]);
+      await act(async () => {
+        fireEvent.click(adminButton());
+      });
+      expect(screen.queryByRole('link', { name: 'People' })).toBeNull();
+    });
+
+    it('is open, and drawn as holding the current page, when the current page is one of its links', () => {
+      render(h(RoleNav, { groups: ADMIN, current: { id: 'departments', at: 'page' } }));
+      expect(adminButton().getAttribute('aria-expanded')).toBe('true');
+      expect(adminButton().getAttribute('data-holds-current')).toBe('true');
+      expect(screen.getByRole('link', { name: 'Departments' }).getAttribute('aria-current')).toBe('page');
+      expect(screen.getByRole('link', { name: 'People' }).hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('is a flyout from its icon in the rail: a button named Admin with a tooltip, and a menu of the links beside it', async () => {
+      render(inShell({ collapsed: true }, h(RoleNav, { groups: ADMIN })));
+      const button = adminButton();
+      expect(button.textContent).toBe('');
+      expect(button.hasAttribute('aria-haspopup')).toBe(true);
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      const menu = await screen.findByRole('menu', { name: 'Admin' });
+      expect(within(menu).getAllByRole('menuitem').map((item) => [item.textContent, item.getAttribute('href')])).toEqual([
+        ['People', '/people'],
+        ['Departments', '/people?view=departments'],
+      ]);
+    });
+
+    it('marks the page the flyout holds as current inside the menu', async () => {
+      render(inShell({ collapsed: true }, h(RoleNav, { groups: ADMIN, current: { id: 'people', at: 'section' } })));
+      await act(async () => {
+        fireEvent.click(adminButton());
+      });
+      const menu = await screen.findByRole('menu', { name: 'Admin' });
+      expect(within(menu).getByRole('menuitem', { name: 'People' }).getAttribute('aria-current')).toBe('page');
     });
   });
 });

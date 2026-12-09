@@ -1,4 +1,3 @@
-import type { StatusTone } from '@pms/ui';
 import { PEOPLE, refusalText } from '../copy.ts';
 import { refusalOf } from '../errors.ts';
 import type { CsvProblem } from './csv.ts';
@@ -12,15 +11,6 @@ export type LineResult =
   | { readonly kind: 'added'; readonly manager: 'none' | 'working' | 'set' | 'missing' | 'failed' }
   | { readonly kind: 'exists' }
   | { readonly kind: 'failed'; readonly reason: string };
-
-export const RESULT_TONE: Readonly<Record<LineResult['kind'], StatusTone>> = {
-  waiting: 'neutral',
-  working: 'info',
-  skipped: 'warning',
-  added: 'positive',
-  exists: 'info',
-  failed: 'danger',
-};
 
 /** A problem the check found in a line, in words. */
 export function problemText(problem: CsvProblem): string {

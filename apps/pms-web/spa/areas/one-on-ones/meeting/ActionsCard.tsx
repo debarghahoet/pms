@@ -12,6 +12,7 @@ import { WriteError } from '../components/WriteError.tsx';
 import { ONE_ON_ONES } from '../copy.ts';
 import { isLate, type Meeting, type Side, shortDate } from '../model.ts';
 import styles from './meeting.module.css';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 export interface ActionsCardProps {
   meeting: Meeting;
@@ -64,7 +65,7 @@ export function ActionsCard({ meeting, side, today, viewOnly, items, onAdd, onEd
                         <span>{words.ownedBy(item.ownerId === side.me ? ONE_ON_ONES.actions.you : side.name(item.ownerId ?? ''))}</span>
                       </span>
                       <span>{item.dueOn === null ? words.noDue : words.dueOn(shortDate(item.dueOn, today))}</span>
-                      {late ? <StatusChip tone="warning">{words.overdue}</StatusChip> : null}
+                      {late ? <StateChip kind="meeting" state="action_overdue">{words.overdue}</StateChip> : null}
                       {item.carriedOver ? <StatusChip>{ONE_ON_ONES.agenda.carried}</StatusChip> : null}
                     </>
                   }

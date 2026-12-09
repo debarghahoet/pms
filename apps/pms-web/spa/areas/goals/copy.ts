@@ -8,6 +8,25 @@ export const GOALS = {
   failed: "Your goals couldn't be loaded.",
   tabs: { label: 'Goal views', mine: 'My goals', drafts: 'Drafts', team: 'Team', department: 'Department', company: 'Company', alignment: 'Alignment' },
   filters: { label: 'Goal filters', period: 'Quarter', status: 'Status', allStatuses: 'All statuses' },
+  /** The quarter by week, under the figures. */
+  chart: {
+    title: (figure: string): string => `${figure} by week`,
+    more: 'More for the weekly chart',
+    open: 'Open alignment',
+    weekOf: (day: string): string => `Week ending ${day}`,
+    empty: 'No weekly history for this view yet.',
+    /** A value on the y axis: "60%". */
+    percent: (value: number): string => `${Math.round(value)}%`,
+    count: (value: number): string => `${Math.round(value)}`,
+  },
+  table: {
+    heading: { mine: 'My goals', drafts: 'Drafts', team: 'Team goals', department: 'Department goals', company: 'Company goals', alignment: 'Alignment' } as const,
+    more: 'More for the goals list',
+    download: 'Download CSV',
+    level: 'Level',
+    file: (view: string, period: string): string => `goals-${view}-${period}.csv`,
+    weight: (total: number): string => `Weight assigned: ${total} of 100`,
+  },
   levels: { company: 'Company', department: 'Department', individual: 'Individual' },
   statuses: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },
   /** The goal's state as a chip; a draft says where it is in approval. */
@@ -30,6 +49,17 @@ export const GOALS = {
   periodChoice: (quarter: string, months: string): string => `${quarter} (${months})`,
   /** A quarter: "Q4 2026", and its months. */
   period: (key: string): string => `Q${key.slice(6)} ${key.slice(0, 4)}`,
+  /** The quarter picker's words. */
+  periodPicker: {
+    previous: 'Previous quarter',
+    next: 'Next quarter',
+    earliest: 'This is the earliest quarter',
+    latest: 'This is the latest quarter',
+    current: (label: string): string => `Current (${label})`,
+    search: 'Search quarters',
+    noMatches: 'No matches',
+    none: 'No quarters',
+  },
   periodMonths: (key: string): string => {
     const q = Number(key.slice(6));
     const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -59,6 +89,9 @@ export const GOALS = {
     noEarlier: 'No earlier quarter',
     vsLast: 'vs last quarter',
     points: 'points',
+    pts: 'pts',
+    label: 'Goal figures',
+    allGoals: 'All goals',
     weightLeft: (left: number): string => (left === 0 ? 'Fully assigned' : `${left}% still to assign`),
   },
   breakdown: {

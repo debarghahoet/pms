@@ -16,7 +16,7 @@ describe('Feedback: the data', () => {
     await openFeedback(signedIn({ capabilities: ['workspace.manager'] }, overview(() => OVERVIEW)));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(FEEDBACK.title);
     expect(document.title).toBe('Feedback · PMS');
-    const tiles = [...document.querySelectorAll('[data-component="stat-tile"]')].map((tile) => tile.getAttribute('aria-labelledby'));
+    const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.getAttribute('aria-labelledby'));
     expect(tiles).toHaveLength(4); // a manager sees the in-progress figure too
     expect(screen.getByText(FEEDBACK.tiles.dueSoon(0))).toBeTruthy();
         // each figure opens what it counts, and the in-progress figure says how many of those asked have answered
@@ -106,7 +106,7 @@ describe('Feedback: loading and errors', () => {
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(FEEDBACK.title);
     expect(screen.getByRole('button', { name: FEEDBACK.actions.newRequest })).toBeTruthy(); // the header is the page's own
-    expect(document.querySelectorAll('main [data-component="stat-tile"]')).toHaveLength(3);
+    expect(document.querySelectorAll('main [data-component="kpi-strip-item"]')).toHaveLength(3);
     expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(5);
     expect(screen.getByRole('table').querySelectorAll('tbody [data-component="skeleton-bar"]').length).toBeGreaterThan(5);
     act(() => answer());

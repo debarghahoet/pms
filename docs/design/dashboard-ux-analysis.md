@@ -211,6 +211,24 @@ Each rule can be checked by looking at a screen or reading its code.
   the bigger gain in felt speed comes from answering every press at once and never blocking the page (rules 21
   and 22).
 
+## 6a. Field study: a large cloud platform's metrics dashboard (10 Dec)
+
+The owner shared a screenshot of a mature infrastructure dashboard: about 20 panels on one page that still reads calmly. It stays calm because a few components repeat, each with a fixed anatomy and a few variants made for one use each. What it does, and what this product takes from it:
+
+| Observation | What it does | What we take |
+|---|---|---|
+| One card anatomy everywhere | Every panel has the same header (title, an info icon for the definition, compact controls on the right, an expand button) over a plain body. The variety is inside the body: a bar chart, a line chart, a table, a ranked list, a map. | One Card with fixed header slots and body variants (ui-standards §4, "Component anatomy"). |
+| Definitions behind an info icon | No subtitles: the meaning of a metric is one hover or focus away. | Definitions go in an info tooltip next to the title, never in a subtitle line. |
+| Legends carry the numbers | "2xx 23 · 3xx 23 · 4xx 0": the legend is also the summary, so the totals are not repeated elsewhere. | Chart legends show each series' total. |
+| A compact KPI strip | Seven tiles: a label, a value, a delta and a sparkline along the bottom edge. More tiles scroll sideways behind an arrow; they never shrink. | KPI tiles keep a minimum width. More than four scroll in a ScrollArea with a next arrow. |
+| Deltas coloured by meaning | Requests up is green; CPU time up is red. The colour follows whether the change is good, not whether it went up. | Each metric declares whether up is good. Delta chips are green for a good change and red for a bad one. |
+| The same switch at three sizes, three uses | Page sections in a top bar; "Count / RPS" as a small two-option switch in a card header; "All 2xx 3xx 4xx 5xx" as a filter on a table. | Separate variants for page tabs, a card-header view switch (small) and a fixed filter set (ui-standards §4, "A separate variant for each use"). |
+| Empty cards keep their size | "No data available" is centred in a card of full height. A fixable case adds one button ("Enable in Settings"). | An empty card keeps its row height, with one muted line and at most one action. |
+| A summary row | The active deployment is one row of label-over-value columns, some with an inline bar or sparkline. | A summary row for detail-page headers: a goal's owner, period, progress, status and last update. |
+| A ranked bar list | Locations by count: label, thin bar, number on the right. | A bar list for "top N" breakdowns (by department, by team), at most five rows, then "View all". |
+| An expand button on every chart | Opens the panel bigger. | Chart and table cards may expand into a full-width drawer, with the same chart larger and its data as a table. |
+| Buttons by rank | One filled button in the header; outlined secondaries beside it; icon buttons for refresh and settings. | Unchanged: one filled button per page (ui-standards §4). |
+
 ## 7. Sources
 
 - Laws of UX, a collection of the heuristics in section 1: <https://lawsofux.com/>

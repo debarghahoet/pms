@@ -4,6 +4,7 @@ import { Checkbox, StatusChip } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { ONE_ON_ONES } from '../copy.ts';
 import styles from './components.module.css';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 export interface ItemLineProps {
   text: string;
@@ -31,7 +32,7 @@ export function ItemLine({ text, done, live, movedOn, onTick, statusWords, meta,
             <span className={styles.name} data-done={done}>
               {text}
             </span>
-            {movedOn ? <StatusChip>{ONE_ON_ONES.agenda.movedOn}</StatusChip> : <StatusChip tone={done ? 'positive' : 'neutral'}>{done ? statusWords.done : statusWords.open}</StatusChip>}
+            {movedOn ? <StatusChip>{ONE_ON_ONES.agenda.movedOn}</StatusChip> : <StateChip kind="meeting" state={done ? 'action_done' : 'action_open'}>{done ? statusWords.done : statusWords.open}</StateChip>}
           </span>
         )}
         <div className={styles.itemMeta} data-plain={!live}>

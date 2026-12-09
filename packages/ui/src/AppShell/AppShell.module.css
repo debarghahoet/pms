@@ -48,7 +48,11 @@
     transform: none;
   }
 
-  /* ---- the sidebar: fixed to the window's start edge, as tall as it ---- */
+  /* ---- the sidebar: fixed to the window's start edge, as tall as it ----
+     The icon rail opens over the page on hover or keyboard focus (data-peek): the box takes the expanded width, above the top
+     bar, with a shadow and no scrim, while --layout-sidebar-size stays the rail's, so the page beside it does not move. The
+     width changes at once and the words fade in by opacity (data-motion="fade", set by the items), so nothing but opacity
+     moves (11 §23). */
   .sidebar {
     position: fixed;
     inset-block: 0;
@@ -61,13 +65,18 @@
     background-color: var(--color-bg-canvas);
     overflow: hidden;                                         /* nothing in either state is wider than its box; this is the last guard */
   }
+  .sidebar[data-peek="true"] {
+    z-index: var(--z-dialog);                                 /* over the sticky top bar and the notice bar */
+    inline-size: calc(var(--space-16) * 4);                   /* 256, as pinned open */
+    box-shadow: var(--shadow-2);
+  }
 
   .body {
     box-sizing: border-box;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);                                      /* brand, menu and foot: 12, so the sidebar fits 800 high (ui-standards 3.7b) */
     min-inline-size: 0;
     min-block-size: 0;
     padding-block: var(--space-3);
@@ -116,7 +125,7 @@
     color: var(--color-on-accent);
     font-family: var(--text-caption-family);
     font-size: var(--text-caption);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
     line-height: var(--text-caption-lh);
     letter-spacing: var(--text-caption-tracking);
   }
@@ -130,8 +139,10 @@
     padding-inline: 0;
   }
   .root[data-nav="collapsed"] .brandRow {
-    justify-content: center;
     min-block-size: var(--size-control-touch);
+  }
+  .root[data-nav="collapsed"]:not([data-peek="true"]) .brandRow {
+    justify-content: center;
   }
 
   .brandName {
@@ -145,28 +156,12 @@
     white-space: nowrap;
   }
 
-  /* the navigation scrolls inside the sidebar when the window is short; the foot stays in view */
+  /* the navigation scrolls inside the sidebar when the window is short, in the kit's ScrollArea (its thumb and edge fades show there is
+     more); the foot stays in view */
   .scroll {
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
-    overflow-x: hidden;                                       /* never a sideways scrollbar; the content is no wider than the box */
-    overflow-y: auto;                                         /* a vertical one only when the items truly do not fit the window's height */
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    /* a hairline shadow at the edge that has more behind it (the covers move with the content, the shadows stay), so a
-       short window shows there are more items to scroll to */
-    background:
-      linear-gradient(var(--color-bg-canvas) 0 0) top / 100% var(--space-4) no-repeat local,
-      linear-gradient(var(--color-bg-canvas) 0 0) bottom / 100% var(--space-4) no-repeat local,
-      linear-gradient(var(--color-border), transparent) top / 100% var(--space-2) no-repeat scroll,
-      linear-gradient(transparent, var(--color-border)) bottom / 100% var(--space-2) no-repeat scroll;
-  }
-
-  /* in the rail a scrollbar would take width from the 44 squares and clip them: the rail still scrolls by wheel, touch
-     and keyboard, and the edge shadows above show that there is more */
-  .root[data-nav="collapsed"] .scroll {
-    scrollbar-width: none;
   }
 
   .footer {
@@ -252,7 +247,7 @@
     inset-block-start: 0;
     z-index: var(--z-sticky);
     min-block-size: var(--layout-header-height);              /* a floor: it wraps rather than clipping (11 §8.2) */
-    padding-inline: var(--layout-gutter);
+    padding-inline: var(--space-page);
     border-block-end: var(--size-border) solid var(--color-border);
     background-color: var(--color-bg-canvas);
   }
@@ -288,14 +283,14 @@
 
   .main {
     flex-grow: 1;
-    padding-inline: var(--layout-gutter);
+    padding-inline: var(--space-page);
     /* the notice bar's and a form's fixed action bar's measured sizes, so the page's end clears both; nothing above moves */
     padding-block-end: calc(var(--dock-size, 0px) + var(--dock-offset, 0px));
   }
   .content {
     max-inline-size: var(--layout-content-max);
     margin-inline: auto;
-    padding-block: var(--space-6) var(--space-8);
+    padding-block: var(--space-header) var(--space-section);
   }
 
   /*

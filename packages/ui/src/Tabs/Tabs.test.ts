@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '../testing/documentInstanceof.ts';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { type ReactElement, createElement as h } from 'react';
 import { RouterProvider } from 'react-aria-components';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { declarations, moduleCss } from '../testing/moduleCss.ts';
-import { type TabItem, Tabs, type TabsProps } from './Tabs.tsx';
+import { type TabItem, Tabs, type TabsProps, fitTabs } from './Tabs.tsx';
 
 afterEach(cleanup);
 
@@ -112,19 +113,79 @@ describe('Tabs', () => {
     });
   });
 
-  it('scrolls inside its own list and marks selection without changing a tab\'s box', async () => {
+  it('is a quiet bar of words: no scrolling, no track or pill, and selecting changes a colour and nothing else', async () => {
     const css = await moduleCss(new URL('./Tabs.module.css', import.meta.url));
-    expect(declarations(css, '.list').join()).toMatch(/overflow:\s*auto hidden/);
+    expect(css).not.toMatch(/overflow:\s*(auto|scroll)/);
+    expect(css).not.toMatch(/--nest-r|box-shadow|--color-bg-track/);
     expect(declarations(css, '.tab').join()).toMatch(/flex:\s*none/);
-    // the selected state sets a shadow and a colour only: no geometry, so selecting moves nothing
+    expect(declarations(css, '.tab').join()).toMatch(/border-block-end:\s*var\(--size-focus-ring\) solid transparent/);
+    // the selected state sets colours only: no geometry, so selecting moves nothing
     const properties = declarations(css, '.tab[data-selected]').join(';').split(';').map((d) => d.split(':')[0]?.trim()).filter(Boolean);
-    expect(properties).toEqual(['box-shadow', 'color']);
+    expect(properties).toEqual(['border-block-end-color', 'color']);
     expect(declarations(css, '.count').join()).toMatch(/min-inline-size:\s*calc\(2ch/);
+    // the measuring copy takes no room
+    expect(declarations(css, '.measure').join()).toMatch(/inline-size:\s*0/);
+    // at scale: a bar never grows past its column, whatever a tab is called
+    expect(declarations(css, '.list').join()).toMatch(/max-inline-size:\s*100%/);
+    expect(declarations(css, '.list').join()).toMatch(/overflow:\s*hidden/);
   });
 
   it('marks the tab list, not the page under it, for a guided tour', () => {
     render(sections({ tour: 'goals.views' }));
     const marked = document.querySelector('[data-tour="goals.views"]');
     expect(marked?.getAttribute('role')).toBe('tablist');
+  });
+
+  describe('when the tabs do not fit', () => {
+    it('keeps every tab where they all fit, or where the width is not known yet', () => {
+      expect(fitTabs([100, 100, 100], 400, 80, 0)).toEqual([true, true, true]);
+      expect(fitTabs([100, 100, 100], 0, 80, 0)).toEqual([true, true, true]);
+      expect(fitTabs([], 300, 80, -1)).toEqual([]);
+    });
+
+    it('keeps as many from the start as fit beside "More", and sends the rest to the menu', () => {
+      expect(fitTabs([100, 100, 100, 100], 300, 80, 0)).toEqual([true, true, false, false]);
+      expect(fitTabs([100, 100, 100, 100], 380, 80, 0)).toEqual([true, true, true, false]);
+    });
+
+    it('always keeps the selected tab in the bar, in its own place', () => {
+      expect(fitTabs([100, 100, 100, 100], 300, 80, 3)).toEqual([true, false, false, true]);
+      expect(fitTabs([100, 100, 100, 100], 380, 80, 2)).toEqual([true, true, true, false]);
+    });
+
+    it('stops at the first tab that does not fit, so the bar is never a shuffled subset', () => {
+      expect(fitTabs([100, 300, 50, 50], 300, 50, 0)).toEqual([true, false, false, false]);
+    });
+
+    it('keeps the selected tab even when it alone is wider than the room (a 60-character name), and drops the rest', () => {
+      expect(fitTabs([480, 100, 100], 300, 80, 0)).toEqual([true, false, false]);
+      expect(fitTabs([100, 100, 100, 100, 100, 100, 100], 250, 80, 6)).toEqual([false, false, false, false, false, false, true]);
+    });
+
+    it('lists the dropped tabs in a "More" menu, in order, and choosing one selects it', async () => {
+      const original = globalThis.ResizeObserver;
+      const rect = Element.prototype.getBoundingClientRect;
+      // a 7-tab bar 300 wide, each tab 100 wide (the "More" button too)
+      Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+        const own = this as HTMLElement;
+        const w = own.dataset['component'] === undefined && own.parentElement?.getAttribute('aria-hidden') === 'true' ? 100 : own.getAttribute('data-component') === 'tabs' ? 0 : own.className.includes('bar') ? 300 : 0;
+        return { width: w, height: 0, top: 0, left: 0, right: w, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      };
+      try {
+        const names = ['Mine', 'Drafts', 'Team', 'Department', 'Company', 'Alignment', 'Archive'];
+        const onSelectionChange = vi.fn();
+        render(h(Tabs, { 'aria-label': 'Goal sections', tabs: names.map((n) => ({ id: n.toLowerCase(), label: n })), onSelectionChange, children: h('p', null, 'x') }));
+        expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Mine', 'Drafts']);
+        const more = screen.getByRole('button', { name: 'More' });
+        act(() => fireEvent.click(more));
+        const menu = await screen.findByRole('menu');
+        expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Team', 'Department', 'Company', 'Alignment', 'Archive']);
+        act(() => fireEvent.click(within(menu).getByRole('menuitem', { name: 'Company' })));
+        expect(onSelectionChange).toHaveBeenCalledWith('company');
+      } finally {
+        Element.prototype.getBoundingClientRect = rect;
+        globalThis.ResizeObserver = original;
+      }
+    });
   });
 });

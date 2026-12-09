@@ -17,6 +17,10 @@ import { sectionToShow } from './titles.ts';
 
 const STORAGE_KEY = 'pms.nav.collapsed';
 
+/** Pinned open: the full sidebar, with the words. Nothing stored is the icon rail. */
+const PINNED = '0';
+const pin = () => window.localStorage.setItem(STORAGE_KEY, PINNED);
+
 beforeEach(() => {
   mountAnnouncer();
   window.localStorage.clear();
@@ -30,42 +34,61 @@ afterEach(() => {
 });
 
 const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
-const topbar = () => screen.getAllByRole('banner')[0] as HTMLElement;
+/** The shell's own top bar: a direct child of the content column. On a wide screen it exists only for a state chip or search. */
+const topbar = () => document.querySelector<HTMLElement>('[data-component="app-shell"] > div > header');
 const links = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
 
 describe("the sidebar's navigation (09 §3.1)", () => {
+  beforeEach(pin); // the words show, so the links are read by name
+
   it('groups the links under small headings, in the order nav.ts decides, from the session alone', async () => {
     await openApp('/home', signedIn({ capabilities: ['workspace.admin'] }));
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const expected = navGroupsFor(['workspace.admin']);
     const lists = within(nav).getAllByRole('list', { name: /.+/ });
-    expect(lists).toHaveLength(expected.length);
+    // the Admin menu's own list of links is a list of the nav too, named by its button
+    const groups = lists.filter((list) => list.getAttribute('aria-labelledby') !== null);
+    expect(groups).toHaveLength(expected.length);
     expected.forEach((group, index) => {
-      const list = lists[index] as HTMLElement;
+      const list = groups[index] as HTMLElement;
       expect(document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(group.label);
-      expect(within(list).getAllByRole('link').map((link) => link.textContent)).toEqual(group.items.map((item) => item.label));
+      // a menu is one button in its group, and its links are in the page while it is open
+      expect(within(list).queryAllByRole('link').map((link) => link.textContent).concat(within(list).queryAllByRole('button').map((b) => b.textContent))).toEqual(
+        expect.arrayContaining(group.items.filter((item) => !('items' in item)).map((item) => item.label)),
+      );
     });
   });
 
-  it("shows an admin's settings screens in the sidebar, as direct links, and keeps them from everyone else", async () => {
+  it("shows an admin's settings screens under one Admin item, as links that keep their routes, and keeps them from everyone else", async () => {
     await openApp('/home', signedIn({ capabilities: ['workspace.admin'] }));
+    // the main menu: 8 items, the Admin menu among them, closed
+    expect(links().map((link) => link.textContent)).toEqual(['Home', 'Goals', 'Targets', '1:1s', 'Feedback', 'Reviews', 'Insights']);
+    const admin = within(sidebar()).getByRole('button', { name: 'Admin' });
+    expect(admin.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      fireEvent.click(admin);
+    });
     const href = (name: string) => within(sidebar()).getByRole('link', { name }).getAttribute('href');
-    expect(href('Calibration')).toBe('/reviews?tab=calibration');
+    expect(href('People')).toBe('/people');
     expect(href('Departments')).toBe('/people?view=departments');
     expect(href('Review cycles')).toBe('/reviews?tab=cycles');
+    expect(href('Calibration')).toBe('/reviews?tab=calibration');
+    expect(href('Grade scale')).toBe('/reviews?tab=grades');
     cleanup();
     await openApp('/home', signedIn());
+    expect(within(sidebar()).queryByRole('button', { name: 'Admin' })).toBeNull();
     expect(within(sidebar()).queryByRole('link', { name: 'Calibration' })).toBeNull();
     expect(within(sidebar()).queryByRole('link', { name: 'Departments' })).toBeNull();
     expect(links().map((link) => link.textContent)).toEqual(['Home', 'Goals', 'Targets', '1:1s', 'Feedback', 'Reviews', 'People']);
   });
 
-  it('marks one item as the current one, the tab an address names where an area has several', async () => {
+  it('marks one item as the current one, the tab an address names where an area has several, and opens the Admin menu that holds it', async () => {
     const { go } = await openApp('/home', signedIn({ capabilities: ['workspace.admin'] }));
     const current = () => links().filter((link) => link.hasAttribute('aria-current')).map((link) => link.textContent);
     expect(current()).toEqual(['Home']);
     await go('/reviews?tab=calibration');
     expect(current()).toEqual(['Calibration']);
+    expect(within(sidebar()).getByRole('button', { name: 'Admin' }).getAttribute('aria-expanded')).toBe('true');
     await go('/reviews');
     expect(current()).toEqual(['Reviews']);
     await go('/people?view=departments');
@@ -80,6 +103,9 @@ describe("the sidebar's navigation (09 §3.1)", () => {
     render(h(App, { router, queryClient }));
     await heading('Home');
     await act(async () => {
+      fireEvent.click(within(sidebar()).getByRole('button', { name: 'Admin' }));
+    });
+    await act(async () => {
       fireEvent.click(within(sidebar()).getByRole('link', { name: 'Calibration' }));
     });
     await waitFor(() => expect(router.state.location.pathname).toBe('/reviews'));
@@ -87,18 +113,18 @@ describe("the sidebar's navigation (09 §3.1)", () => {
     await waitFor(() => expect(links().filter((link) => link.hasAttribute('aria-current')).map((link) => link.textContent)).toEqual(['Calibration']));
   });
 
-  it("names a page outside every section by its own title in the top bar", async () => {
+  it("draws no top bar for a page outside every section: its own heading is the page's name", async () => {
     await openApp('/me', signedIn());
     // the page's own heading says it; the top bar never says the same word twice
-    expect(within(topbar()).queryByText('My performance')).toBeNull();
+    expect(topbar()).toBeNull(); // no bar on a wide screen: the sidebar marks the section, and the page says its own name
     expect(links().filter((link) => link.hasAttribute('aria-current'))).toHaveLength(0);
   });
 
-  it("names the section in the top bar, and follows the person from page to page", async () => {
+  it("has no top bar on any page of a wide screen: the section is the sidebar's current item and the page's own heading", async () => {
     const { go } = await openApp('/goals', signedIn());
-    expect(within(topbar()).queryByText('Goals')).toBeNull(); // the heading under it is "Goals"
+    expect(topbar()).toBeNull();
     await go('/targets');
-    expect(within(topbar()).queryByText('Targets')).toBeNull();
+    expect(topbar()).toBeNull();
   });
 
   it('names the section only when it adds something to the page heading', () => {
@@ -108,36 +134,41 @@ describe("the sidebar's navigation (09 §3.1)", () => {
     expect(sectionToShow('Goals', undefined)).toBe('Goals');
   });
 
-  it('has the mark and the foot in the sidebar and nowhere else: the tour, the collapse control and the person', async () => {
+  it('has the mark and the foot in the sidebar and nowhere else: the tour, the pin control and the person', async () => {
     await openApp('/home', signedIn());
     expect(within(sidebar()).getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
-    expect(within(sidebar()).getByRole('button', { name: 'Collapse menu' })).toBeTruthy();
+    expect(within(sidebar()).getByRole('button', { name: 'Unpin menu' })).toBeTruthy();
     // the person's block is the only one: the top bar's avatar is for narrow screens
     expect(screen.getAllByRole('button', { name: SESSION.person.displayName })).toHaveLength(1);
     expect(within(sidebar()).getByRole('button', { name: SESSION.person.displayName })).toBeTruthy();
-    expect(within(topbar()).queryByRole('button', { name: /Menu$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Menu$/ })).toBeNull();
   });
 });
 
-describe('the remembered rail', () => {
-  it('starts in the rail when the last visit left it there, and lays the words out in the rail too', async () => {
-    window.localStorage.setItem(STORAGE_KEY, '1');
-    await openApp('/home', signedIn());
-    expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-nav')).toBe('collapsed');
+describe('the icon rail and the pin', () => {
+  const nav = () => document.querySelector('[data-component="app-shell"]')?.getAttribute('data-nav');
+
+  it('is the icon rail by default, with every link named and the Admin item one icon', async () => {
+    await openApp('/home', signedIn({ capabilities: ['workspace.admin'] }));
+    expect(nav()).toBe('collapsed');
     expect(screen.getByRole('navigation', { name: 'Main' }).getAttribute('data-collapsed')).toBe('true');
-    expect(within(sidebar()).getByRole('button', { name: 'Expand menu' })).toBeTruthy();
+    expect(within(sidebar()).getByRole('button', { name: 'Pin menu open' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy(); // every link keeps its name
+    expect(within(sidebar()).getByRole('button', { name: 'Admin' }).getAttribute('data-tour')).toBe('shell.admin');
   });
 
-  it('keeps the choice across pages and visits: collapse, move, open the app afresh', async () => {
+  it('keeps the choice across pages and visits: pin, move, open the app afresh; and unpinning forgets it', async () => {
     const { go } = await openApp('/home', signedIn());
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Collapse menu' })));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pin menu open' })));
     await go('/goals');
-    expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-nav')).toBe('collapsed');
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBe('1');
+    expect(nav()).toBe('expanded');
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(PINNED);
     cleanup();
     await openApp('/targets', signedIn());
-    expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-nav')).toBe('collapsed');
+    expect(nav()).toBe('expanded');
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Unpin menu' })));
+    expect(nav()).toBe('collapsed');
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 });
 
@@ -168,7 +199,7 @@ describe('the person menu in the collapsed rail', () => {
 describe('Help, the tour and the view-as chip', () => {
   it('opens Help to the tours this person may take, and starts the one chosen', async () => {
     await openApp('/home', signedIn());
-    const help = within(topbar()).getByRole('button', { name: SHELL.help });
+    const help = within(sidebar()).getByRole('button', { name: SHELL.help }); // a row of the sidebar's foot, beside the tour
     expect(help.getAttribute('aria-haspopup')).toBe('true');
     act(() => fireEvent.click(help));
     const menu = await screen.findByRole('menu', { name: SHELL.help });
@@ -185,7 +216,7 @@ describe('Help, the tour and the view-as chip', () => {
   it('says so, in the menu, when no tour can start', async () => {
     const soon = new Date(Date.now() + 20 * 60_000).toISOString();
     await openApp('/home', signedIn({ viewingAs: { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: soon } }));
-    act(() => fireEvent.click(within(topbar()).getByRole('button', { name: SHELL.help })));
+    act(() => fireEvent.click(within(sidebar()).getByRole('button', { name: SHELL.help })));
     const menu = await screen.findByRole('menu', { name: SHELL.help });
     expect(within(menu).getByRole('menuitem', { name: SHELL.noTours }).getAttribute('aria-disabled')).toBe('true');
     expect(within(sidebar()).queryByRole('button', { name: SHELL.tour })).toBeNull();
@@ -194,7 +225,7 @@ describe('Help, the tour and the view-as chip', () => {
   it('shows a view-only chip in the top bar while an admin views as someone, and none otherwise', async () => {
     const soon = new Date(Date.now() + 20 * 60_000).toISOString();
     await openApp('/home', signedIn({ viewingAs: { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: soon } }));
-    const chip = within(topbar()).getByText(/\(view only\)/);
+    const chip = within(topbar() as HTMLElement).getByText(/\(view only\)/); // the one thing the wide bar still holds
     expect(chip.closest('[data-view-as-chip]')).not.toBeNull();
     await waitFor(() => expect(document.querySelector('[data-view-as]')).not.toBeNull()); // the banner is still the bar that says who and offers Exit
     cleanup();

@@ -101,15 +101,10 @@ describe('Goals: components', () => {
 
 /** What the first screen's code is made of: the route's facts, the words, the queries, and the skeleton with the parts it draws. */
 const EAGER = [
-  'components/Choice.tsx',
-  'components/text.tsx',
   'copy.ts',
   'list/ApprovalsSkeleton.tsx',
   'list/Filters.tsx',
-  'list/StatusBreakdown.tsx',
-  'list/Tiles.tsx',
-  'list/ViewStack.tsx',
-  'list/WeightLine.tsx',
+  'list/Overview.tsx',
   'list/columns.ts',
   'model.ts',
   'options.ts',

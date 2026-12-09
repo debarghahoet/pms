@@ -1,8 +1,9 @@
 // The latest cycle's figures: people in it and how many self reviews, assessments and final grades are done. Each opens the
 // cycle's drawer.
+import { KpiStrip } from '@pms/ui';
 import type { WsReviewCycleSummary } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
-import { CardGrid, Section } from '../../../shared/layout.tsx';
+import { Section } from '../../../shared/layout.tsx';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { StageChip } from '../components/chips.tsx';
 import { REVIEWS } from '../copy.ts';
@@ -20,7 +21,7 @@ export function CycleTiles({ cycle, href }: { cycle: WsReviewCycleSummary; href:
   ] as const;
   return (
     <Section title={T.label(cycle.name)} note={<StageChip state={cycle.state} />}>
-      <CardGrid columns={4} dense>
+      <KpiStrip>
         {figures.map(([label, value, total]) => (
           <Kpi
             key={label}
@@ -32,7 +33,7 @@ export function CycleTiles({ cycle, href }: { cycle: WsReviewCycleSummary; href:
             linkText={T.open}
           />
         ))}
-      </CardGrid>
+      </KpiStrip>
     </Section>
   );
 }

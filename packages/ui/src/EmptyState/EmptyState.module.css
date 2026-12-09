@@ -14,7 +14,7 @@
     text-align: center;
   }
   .root[data-bordered] {
-    border: var(--size-border) solid var(--color-border);
+    border: var(--size-border) solid var(--color-border-subtle);
     border-radius: var(--radius-card);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-canvas);

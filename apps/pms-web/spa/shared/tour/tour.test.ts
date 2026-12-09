@@ -334,9 +334,26 @@ describe('running the tour', () => {
       }
     }
     // a link in the navigation is found by its href, in the real RoleNav
-    for (const href of ['/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/people']) {
+    for (const href of ['/goals', '/targets', '/one-on-ones', '/feedback', '/reviews']) {
       expect(document.querySelector(`nav[aria-label="Main"] a[href="${href}"]`), href).not.toBeNull();
     }
+    // People is a link under the sidebar's Admin item: in the icon rail the item stands for it
+    expect(document.querySelector('nav[aria-label="Main"] a[href="/people"]')).toBeNull();
+    expect(document.querySelector('nav[aria-label="Main"] [data-tour="shell.admin"]')).not.toBeNull();
+  });
+
+  it('keeps the sidebar\'s Admin item as the admin steps\' fallback, and finds People itself once the sidebar is pinned open on an admin page', async () => {
+    // every step of the admin tour that points at a sidebar link also names the Admin item
+    for (const step of TOURS.admin.steps) {
+      const targets = [step.target].flat();
+      if (targets.some((target) => target.includes('a[href="/people"]') || target.includes('a[href="/reviews"]'))) expect(targets, step.id).toContain('[data-tour="shell.admin"]');
+    }
+    window.localStorage.setItem('pms.nav.collapsed', '0');
+    const run = await open({ capabilities: [...MANAGER, ...ADMIN] });
+    await offerDialog(TOUR.offer.everyone.title);
+    await act(() => run.router.navigate({ href: '/people?view=departments' }));
+    await waitFor(() => expect(document.querySelector('nav[aria-label="Main"] a[href="/people"]')).not.toBeNull());
+    window.localStorage.clear();
   });
 });
 
