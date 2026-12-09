@@ -116,6 +116,7 @@ Rules:
 - A KPI strip of more than four tiles scrolls sideways in a ScrollArea with a next arrow; tiles never shrink below their minimum width (`--layout-kpi-min`, 280). The arrows sit in a row above the tiles and never cover a figure. **test**
 - Below 600 wide every KPI strip scrolls sideways, one tile at a time, rather than stacking or squeezing. **test**
 - A figure over nothing is not a zero. An average, rate or share of no items reads "—", with no unit and no colour, and its line says why ("No goals this quarter"). A count out of a total of zero shows the count alone, never "of 0". "0%" and "0 of 0" never appear. **test**
+- A unit agrees with its number: "1 goal", "1 person", "2 goals". A unit word is never a fixed plural string; copy gives it as a function of the count. **review**
 - Chart and table cards may expand into a full-width drawer, with the chart larger and its data as a table. **review**
 
 ### Other kinds
