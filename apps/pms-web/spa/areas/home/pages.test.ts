@@ -163,15 +163,13 @@ describe('Home: the data', () => {
       `/one-on-ones/meetings/${fakeId(10)}`,
       `/feedback/respond/${fakeId(11)}`,
       `/goals?objective=${fakeId(12)}`,
-      '/targets?pace=behind',
-    ]);
+    ]); // three rows first; "Show all" has the rest
     expect(items[0]?.textContent).toContain('2 action items due from a one-on-one');
     expect(items[0]?.textContent).toContain('With Tech Manager A');
     expect(items[0]?.textContent).toContain('Overdue by 1 day');
     expect(items[1]?.textContent).toContain('Give your feedback: Q4 peer view');
     expect(items[1]?.textContent).toContain('About Tech Engineer B');
     expect(items[1]?.textContent).toContain('Due Sat 12 Dec · in 3 days');
-    expect(items[3]?.textContent).toContain('4 targets are behind pace');
   });
 
   it('shows the figures with their changes against the last period, and every figure opens its records', async () => {
@@ -225,24 +223,26 @@ describe('Home: the data', () => {
     expect(hrefOf('Half-year review', review)).toBe(`/reviews/${fakeId(31)}`);
 
     const counters = section(H.feedback.title);
-    expect(['To give', 'Requested by you', 'Received', 'Given'].map((name) => within(counters).getByRole('group', { name }).textContent)).toEqual([
+    // each counter is a list item: its figure, the link that names it ("Given: 4"), and how it moved
+    const counter = (label: string, value: string): HTMLElement => within(counters).getByRole('link', { name: H.linkName(label, value) }).closest('li') as HTMLElement;
+    expect([counter('To give', '2'), counter('Requested by you', '1'), counter('Received', '3'), counter('Given', '4')].map((item) => item.textContent)).toEqual([
       expect.stringContaining('2'),
       expect.stringContaining('1'),
       expect.stringContaining('3'),
       expect.stringContaining('4'),
     ]);
-    expect(hrefOf(H.feedback.viewToGive, within(counters).getByRole('group', { name: 'To give' }).parentElement)).toBe('/feedback?tab=give');
+    expect(hrefOf(H.linkName('To give', '2'), counters)).toBe('/feedback?tab=give');
     // each counter of the period carries its change against the last one (rule 7), never a bare number
-    expect(within(counters).getByRole('group', { name: 'Received' }).textContent).toContain(H.period.vs.quarter);
-    expect(within(counters).getByRole('group', { name: 'Given' }).textContent).toContain(H.period.vs.quarter);
+    expect(counter('Received', '3').textContent).toContain(H.period.vs.quarter);
+    expect(counter('Given', '4').textContent).toContain(H.period.vs.quarter);
     // someone who manages nobody has no Requested tab: their requests are about themself, under About me
-    expect(hrefOf(H.feedback.viewRequested, within(counters).getByRole('group', { name: 'Requested by you' }).parentElement)).toBe('/feedback?tab=about');
+    expect(hrefOf(H.linkName('Requested by you', '1'), counters)).toBe('/feedback?tab=about');
   });
 
   it("puts the person's check-in tasks in the same list, from the existing My tasks read", async () => {
     await openHome(signedIn({}, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) }));
-    // four rows show first, so the figures stay on the first screen; the button shows the rest
-    expect(within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem')).toHaveLength(4);
+    // three rows show first, so the figures stay on the first screen; the button shows the rest
+    expect(within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem')).toHaveLength(3);
     act(() => fireEvent.click(within(section(H.attention.title)).getByRole('button', { name: H.attention.showAll(5) })));
     const items = within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem');
     const task = items.at(-1);
@@ -255,20 +255,19 @@ describe('Home: the data', () => {
     act(() => fireEvent.click(within(section(H.attention.title)).getByRole('button', { name: /^Show all/ })));
     const team = section(H.team.title);
     expect(within(team).getByText('Tech Engineer B')).toBeTruthy();
-    expect(within(team).getByText(H.team.behindChip(1))).toBeTruthy();
+    expect(hrefOf('Tech Engineer B', team)).toBe(`/people?person=${fakeId(2)}`); // a compact table: the row is the link
     expect(hrefOf(H.team.insights, team)).toBe('/insights');
     expect(hrefOf(H.linkName(H.team.approvals, '2'), team)).toBe('/goals?view=team');
     expect(screen.getByText(H.attention.title)).toBeTruthy();
     expect(within(section(H.attention.title)).getByText('2 goals are waiting for your approval')).toBeTruthy();
     expect(screen.queryByRole('region', { name: H.setup.title })).toBeNull();
-    const counters = section(H.feedback.title);
-    expect(hrefOf(H.feedback.viewRequested, within(counters).getByRole('group', { name: 'Requested by you' }).parentElement)).toBe('/feedback?tab=requested');
+    expect(hrefOf(H.linkName('Requested by you', '1'), section(H.feedback.title))).toBe('/feedback?tab=requested');
   });
 
   it('marks the three tour landmarks', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
     expect(document.querySelector('[data-tour="home.primary"]')?.textContent).toBe(H.primary.updateProgress);
-    expect(document.querySelector('[data-tour="home.views"]')?.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(document.querySelector('[data-tour="home.views"]')?.getAttribute('role')).toBe('tablist'); // the tabs, not the page under them
     expect(document.querySelector('[data-tour="home.list"]')?.textContent).toContain(H.attention.title);
   });
 });
@@ -333,7 +332,12 @@ describe('Home: the empty workspace', () => {
 
   it('shows progress as "2 of 5" and hides the list once every step is done', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
-    expect(within(section(H.gettingStarted.title)).getByRole('progressbar').getAttribute('aria-valuetext')).toBe(H.gettingStarted.progress(2, 5));
+    // something is ticked, so the steps are folded: the card says how far it is, and "Show steps" opens them
+    const start = section(H.gettingStarted.title);
+    expect(within(start).getByText(H.gettingStarted.progress(2, 5))).toBeTruthy();
+    expect(within(start).queryByRole('progressbar')).toBeNull();
+    act(() => fireEvent.click(within(start).getByRole('button', { name: H.gettingStarted.unfold })));
+    expect(within(start).getByRole('progressbar').getAttribute('aria-valuetext')).toBe(H.gettingStarted.progress(2, 5));
     cleanup();
     const all = { ...BUSY, checklists: [list('everyone', WS_HOME_CHECKLIST_STEPS.everyone)] };
     await openHome(signedIn({}, dashboard(() => all)));
@@ -381,7 +385,7 @@ describe('Home: loading and errors', () => {
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(H.title); // the route's title, at once
     expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.attention.title, H.goals.title, H.targets.title, H.oneOnOnes.title, H.review.title, H.feedback.title]);
-    expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(8);
+    expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
     expect(region?.querySelectorAll('[role="tab"]')).toHaveLength(3);
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)
@@ -463,7 +467,7 @@ describe('Home: view-only', () => {
     await openHome(signedIn(VIEWING, dashboard(() => hiddenGiven)));
     expect(screen.queryByRole('region', { name: H.gettingStarted.title })).toBeNull();
     expect(document.querySelector('[data-tour="home.primary"]')?.textContent).toBe(H.primary.openGoals);
-    expect(screen.getByRole('group', { name: H.feedback.given }).textContent).toContain(H.feedback.hidden);
+    expect(within(section(H.feedback.title)).getByRole('link', { name: H.linkName(H.feedback.given, H.noValue) }).closest('li')?.textContent).toContain(H.feedback.hidden);
     const empty = section(H.goals.title);
     expect(within(empty).getByRole('button', { name: H.goals.empty.action }).getAttribute('aria-disabled')).toBe('true');
   });
@@ -481,7 +485,6 @@ describe('Home: accessibility', () => {
     for (const [card, heading] of [
       [H.goals.title, H.goals.topTitle],
       [H.oneOnOnes.title, H.oneOnOnes.upNext],
-      [H.team.title, H.team.lookFirst],
     ] as const) {
       expect(within(section(card)).getByRole('heading', { level: 3, name: heading })).toBeTruthy();
     }
@@ -489,11 +492,12 @@ describe('Home: accessibility', () => {
 
   it('gives each of the four feedback figures a link named for the list it opens', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
+    // the card's own link first, then one link for each counter, each named by the list and the figure
     const names = within(section(H.feedback.title))
       .getAllByRole('link')
-      .map((link) => link.textContent);
-    expect(names).toEqual([H.feedback.viewRequested, H.feedback.viewToGive, H.feedback.viewReceived, H.feedback.viewGiven]);
-    expect(new Set(names).size).toBe(4);
+      .map((link) => link.getAttribute('aria-label'));
+    expect(names).toEqual([H.feedback.all, H.linkName(H.feedback.requested, '1'), H.linkName(H.feedback.toGive, '2'), H.linkName(H.feedback.received, '3'), H.linkName(H.feedback.given, '4')]);
+    expect(new Set(names).size).toBe(5);
   });
 
   it("names a count that is a link by what it counts, in the manager's and the admin's blocks", async () => {

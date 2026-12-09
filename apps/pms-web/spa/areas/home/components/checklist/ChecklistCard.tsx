@@ -1,8 +1,10 @@
-// The getting-started card: the list (or a tab per audience), with the tour and "Hide this list". Presentational: the
-// lists, what the actions do and the view-only state are given. Never a modal and never forced.
+// The getting-started card: a compact header (how far the person is, the tour, "Hide this list") over the steps, which
+// are open while nothing is ticked and folded away once something is, so the page is not given over to a list that has
+// started to be done. The steps are a list (or a tab per audience). Presentational: the lists, what the actions do and
+// the view-only state are given. Never a modal and never forced.
 import type { WsHomeChecklist, WsHomeChecklistAudience } from '@pms/contracts/api';
 import { Button, Card, Tabs } from '@pms/ui';
-import { type ReactNode, type Ref, useState } from 'react';
+import { type ReactNode, type Ref, useId, useState } from 'react';
 import { HOME_PAGE } from '../../copy.ts';
 import { viewOnlyProps } from '../../../../shared/viewAs/index.ts';
 import { ChecklistSteps } from './ChecklistSteps.tsx';
@@ -24,16 +26,25 @@ export interface ChecklistCardProps {
 
 export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly, hideRef }: ChecklistCardProps): ReactNode {
   const [picked, setPicked] = useState<WsHomeChecklistAudience>(lists[0]?.audience ?? 'everyone');
+  const steps = lists.flatMap((list) => list.steps);
+  const done = steps.filter((step) => step.done).length;
+  // open for a first visit, folded once anything is ticked; the person's own press decides after that
+  const [open, setOpen] = useState(done === 0);
+  const bodyId = useId();
   const shown = lists.find((list) => list.audience === picked) ?? lists[0];
   if (shown === undefined) return null;
   return (
     <Card
       as="section"
+      padding="sm"
       className="motion-rise"
       heading={G.title}
-      description={G.note}
+      description={G.progress(done, steps.length)}
       actions={
         <>
+          <Button variant="quiet" aria-expanded={open} aria-controls={bodyId} onPress={() => setOpen(!open)}>
+            {open ? G.fold : G.unfold}
+          </Button>
           {hasTour(shown.audience) ? (
             <Button variant="quiet" onPress={() => onTour(shown.audience)}>
               {G.tour}
@@ -45,18 +56,22 @@ export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly, hideRe
         </>
       }
     >
-      {lists.length === 1 ? (
-        <ChecklistSteps list={shown} />
-      ) : (
-        <Tabs
-          aria-label={G.tabsLabel}
-          tabs={lists.map((list) => ({ id: list.audience, label: G.audience[list.audience] }))}
-          selectedKey={shown.audience}
-          onSelectionChange={(key) => setPicked(key as WsHomeChecklistAudience)}
-        >
-          <ChecklistSteps list={shown} />
-        </Tabs>
-      )}
+      {open ? (
+        <div id={bodyId}>
+          {lists.length === 1 ? (
+            <ChecklistSteps list={shown} />
+          ) : (
+            <Tabs
+              aria-label={G.tabsLabel}
+              tabs={lists.map((list) => ({ id: list.audience, label: G.audience[list.audience] }))}
+              selectedKey={shown.audience}
+              onSelectionChange={(key) => setPicked(key as WsHomeChecklistAudience)}
+            >
+              <ChecklistSteps list={shown} />
+            </Tabs>
+          )}
+        </div>
+      ) : null}
     </Card>
   );
 }

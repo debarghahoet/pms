@@ -1,6 +1,8 @@
 /* Toast: a floating surface like the popover's (canvas, hairline, --shadow-2), with the card radius. Inset 12/16,
    wider than nothing it hosts: its only control is the close button, which keeps its own radius. 360 wide at 600 px
-   and up, the width between the gutters below that. */
+   and up, the width between the gutters below that. From 600 px it sits at the bottom end, above the notice bar and a
+   form's action bar (--dock-size, --dock-offset), so it never covers a page header's actions or a panel's header;
+   below that it sits across the top. */
 @layer components {
   /* the stack: fixed, so it takes no part in the page's layout; the gaps between toasts let presses through */
   .region {
@@ -19,7 +21,7 @@
   }
   @media (width >= 600px) {
     .region {
-      inset-block-start: calc(var(--layout-header-height) + var(--space-3));   /* under the header */
+      inset-block: auto calc(var(--dock-size, 0px) + var(--dock-offset, 0px) + var(--space-3));   /* above the docks */
       inset-inline: auto var(--layout-gutter);
       inline-size: calc(var(--space-12) * 7.5);                               /* 360 */
     }
@@ -52,8 +54,13 @@
   }
   .toast[data-exiting] {
     opacity: 0;
-    transform: translateY(calc(-1 * var(--space-1)));
+    transform: translateY(var(--space-1));                    /* back down to the bottom edge it came from */
     pointer-events: none;
+  }
+  @media (width < 600px) {
+    .toast[data-exiting] {
+      transform: translateY(calc(-1 * var(--space-1)));       /* back up to the top edge */
+    }
   }
   .toast[data-focus-visible] {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);

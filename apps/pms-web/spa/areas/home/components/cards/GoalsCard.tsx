@@ -27,6 +27,7 @@ export function GoalsCard({ data: goals, period, viewOnly }: GoalsCardProps): Re
     <Card as="section" className="motion-rise" heading={H.goals.title} actions={<SeeAll href="/goals?view=mine">{H.goals.all}</SeeAll>}>
       {empty ? (
         <EmptyState
+          size="compact"
           title={H.goals.empty.title}
           action={
             <NavButton href="/goals?new=individual" {...viewOnlyProps(viewOnly)}>
@@ -50,12 +51,13 @@ export function GoalsCard({ data: goals, period, viewOnly }: GoalsCardProps): Re
               variant="stacked"
               label={H.goals.chartLabel}
               emptyText={H.goals.empty.title}
-              data={[
+              // only the statuses that have a goal: a legend of four rows, three of them zero, is height for nothing
+              data={([
                 { label: H.goals.status.on_track, value: goals.onTrack, tone: 'positive' },
                 { label: H.goals.status.at_risk, value: goals.atRisk, tone: 'warning' },
                 { label: H.goals.status.off_track, value: goals.offTrack, tone: 'danger' },
                 { label: H.goals.status.closed, value: goals.closed, tone: 'neutral' },
-              ]}
+              ] as const).filter((part) => part.value > 0)}
               summary={H.goals.chartSummary(goals)}
             />
           </div>
@@ -67,7 +69,7 @@ export function GoalsCard({ data: goals, period, viewOnly }: GoalsCardProps): Re
             <>
               <SubHeading>{H.goals.topTitle}</SubHeading>
               <MiniList>
-                {goals.top.map((goal) => (
+                {goals.top.slice(0, 2).map((goal) => (
                   <MiniRow
                     key={goal.id}
                     href={`/goals?objective=${goal.id}`}

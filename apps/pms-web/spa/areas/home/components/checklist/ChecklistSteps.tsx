@@ -13,7 +13,7 @@ export function ChecklistSteps({ list }: { list: WsHomeChecklist }): ReactNode {
   const done = list.steps.filter((step) => step.done).length;
   return (
     <div className={styles.body}>
-      <ProgressBar label={G.progressLabel} value={(done * 100) / list.steps.length} valueText={G.progress(done, list.steps.length)} />
+      <ProgressBar label={G.progressLabel} value={(done * 100) / list.steps.length} valueText={G.progress(done, list.steps.length)} hideLabel hideValue size="sm" />
       <ul className={styles.steps} role="list">
         {list.steps.map((step) => (
           <li key={step.id} className={styles.step}>

@@ -54,8 +54,8 @@ export function InsightsPage(): ReactNode {
   return (
     <Page title={INSIGHTS.title} actions={<DownloadButton rows={rows} />}>
       {outOfDate ? <PageError variant="warning" /> : null}
-      <div data-tour="insights.views">
-        <Tabs aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab} onSelectionChange={(key) => go({ tab: key === 'people' ? 'people' : undefined })}>
+      <div>
+        <Tabs tour="insights.views" aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab} onSelectionChange={(key) => go({ tab: key === 'people' ? 'people' : undefined })}>
           <Stack tour="insights.list">
             <ScopeBar scope={INSIGHTS.scope(data.people, department)}>
               <InsightsFilters tab={tab} departments={data.departments} department={search.department} sort={search.sort} dir={search.dir} onChange={go} />

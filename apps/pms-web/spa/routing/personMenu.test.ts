@@ -43,11 +43,20 @@ describe('the person menu (09 §3.1)', () => {
   });
 
   it('shows the avatar, the name and the main role in the sidebar block, and the name stays the button\'s name', async () => {
-    await openApp('/tasks', signedIn({ roles: [{ role: 'hr_admin', validTo: null }, { role: 'programme_owner', validTo: null }] }));
+    await openApp('/tasks', signedIn({ roles: [{ role: 'hr_admin', validTo: null }, { role: 'programme_owner', validTo: null }], capabilities: ['workspace.admin'] }));
     expect(trigger().textContent).toContain(NAME);
-    expect(trigger().textContent).toContain('HR admin');
-    expect(trigger().textContent).not.toContain('Programme owner'); // the main role only; the menu lists them all
+    expect(trigger().textContent).toContain(PERSON_MENU.admin); // an admin says Admin; the menu lists the roles held
+    expect(trigger().textContent).not.toContain('Programme owner');
     expect(trigger().querySelector('[data-component="avatar"]')).not.toBeNull();
+  });
+
+  it('says Manager under the name of anyone with reports, and Admin for an admin even when they have reports too', async () => {
+    await openApp('/tasks', signedIn({ capabilities: ['workspace.manager'] }));
+    expect(trigger().textContent).toContain(PERSON_MENU.manager);
+    cleanup();
+    await openApp('/tasks', signedIn({ capabilities: ['workspace.manager', 'workspace.admin'] }));
+    expect(trigger().textContent).toContain(PERSON_MENU.admin);
+    expect(trigger().textContent).not.toContain(PERSON_MENU.manager);
   });
 
   it('says "Team member" under the name of someone who holds no role', async () => {

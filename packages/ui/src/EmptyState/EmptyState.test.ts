@@ -39,4 +39,12 @@ describe('EmptyState', () => {
     render(h(EmptyState, { title: 'Nothing here', reserveRows: Number.NaN }));
     expect(root().style.getPropertyValue('--empty-rows')).toBe('');
   });
+
+  it('is centred by default and a row of words and action when compact', () => {
+    render(h(EmptyState, { title: 'No goals', action: h('button', null, 'Add') }));
+    expect(root().getAttribute('data-size')).toBeNull();
+    cleanup();
+    render(h(EmptyState, { title: 'No goals', size: 'compact', action: h('button', null, 'Add') }));
+    expect(root().getAttribute('data-size')).toBe('compact');
+  });
 });

@@ -89,7 +89,8 @@ describe('My reviews', () => {
     const primary = screen.getByRole('button', { name: REVIEWS.mine.writeSelf });
     expect(primary.getAttribute('data-tour')).toBe('reviews.primary');
     expect(document.querySelector('[data-tour="reviews.list"]')).not.toBeNull();
-    expect(document.querySelector('[data-tour="reviews.views"]')).not.toBeNull();
+    // the views landmark is the tab list itself: someone with only their own reviews has no tabs, and the tour falls back to the list
+    expect(document.querySelector('[data-tour="reviews.views"]')).toBeNull();
     await act(() => fireEvent.click(primary));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/reviews/${fakeId(102)}`));
   });

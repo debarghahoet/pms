@@ -27,6 +27,18 @@
     border-block-start: 0;
   }
 
+  /* two columns where there is room, so five steps are three rows */
+  @media (width >= 1024px) {
+    .steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-8);
+    }
+
+    .step:nth-child(2) {
+      border-block-start: 0;
+    }
+  }
+
   .tick {
     display: grid;
     place-items: center;

@@ -54,16 +54,15 @@ export function GoalsPage(): ReactNode {
       }
     >
       {list.outOfDate || context.outOfDate || approvals?.outOfDate === true ? <PageError variant="warning" /> : null}
-      <div data-tour="goals.views">
-        <Tabs
-          aria-label={GOALS.tabs.label}
-          tabs={tabsFor(manager || view === 'team')}
-          selectedKey={view}
-          onSelectionChange={(key) => void navigate({ href: goalsHref(search, { view: key as GoalsView, objective: undefined, new: undefined, parent: undefined }) })}
-        >
-          <ViewBody view={view} search={search} data={data} context={context.data} approvals={approvals?.data} manager={manager} onCreate={creating.open} />
-        </Tabs>
-      </div>
+      <Tabs
+        tour="goals.views"
+        aria-label={GOALS.tabs.label}
+        tabs={tabsFor(manager || view === 'team')}
+        selectedKey={view}
+        onSelectionChange={(key) => void navigate({ href: goalsHref(search, { view: key as GoalsView, objective: undefined, new: undefined, parent: undefined }) })}
+      >
+        <ViewBody view={view} search={search} data={data} context={context.data} approvals={approvals?.data} manager={manager} onCreate={creating.open} />
+      </Tabs>
       <Suspense fallback={null}>
         <ObjectiveDrawer
           id={newLevel === undefined ? details.value : undefined}

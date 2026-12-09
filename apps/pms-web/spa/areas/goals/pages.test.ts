@@ -156,7 +156,7 @@ describe('Goals: a goal in the drawer', () => {
     expect(within(drawer).getByRole('progressbar', { name: GOALS.drawer.progress }).getAttribute('aria-valuetext')).toBe('40% complete');
     expect(within(drawer).getByRole('progressbar', { name: KR.title }).getAttribute('aria-valuetext')).toBe('1,00,000 invoices of 2,00,000 invoices');
     const tabs = within(drawer).getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Key results1', 'Updates', 'Comments', 'Change log']);
+    expect(tabs).toEqual(['Key results1', 'Updates', 'Comments', 'History']);
     await act(() => fireEvent.click(within(drawer).getByRole('tab', { name: GOALS.drawer.tabs.log })));
     expect(await within(drawer).findByText(GOALS.log.empty.title)).toBeTruthy();
   });

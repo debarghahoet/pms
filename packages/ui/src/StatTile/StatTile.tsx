@@ -60,7 +60,7 @@ export function StatTile({ label, value, countUp = false, unit, helper, trend, t
             <span className={styles.value}>
               {countUp && typeof value === 'number' ? <CountUp value={value} {...(typeof countUp === 'object' ? { format: countUp } : {})} /> : value}
             </span>
-            {unit ? <span className={styles.unit}>{unit}</span> : null}
+            {unit ? <span className={styles.unit} {...(unit.startsWith('%') ? { 'data-flush': '' } : {})}>{unit}</span> : null}
           </>
         )}
       </p>

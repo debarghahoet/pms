@@ -37,7 +37,10 @@ export const PERSON_MENU = {
   } satisfies Record<Role, string>,
   /** A role that ends: "Programme owner until Wed 31 Mar 2027", the date its grant ends (09 §3.1). */
   until: (role: string, date: string) => `${role} until ${date}`,
-  /** The line under the name on the sidebar's block for someone who holds no role grant. */
+  /** The line under the name on the sidebar's block: Admin for an admin, Manager for anyone with reports, else the main role. */
+  admin: 'Admin',
+  manager: 'Manager',
+  /** ... and for someone who holds no role grant and has no reports. */
   noRole: 'Team member',
   /** A sign-out the API refused (a failure the notice bar does not already say). */
   signOutFailed: "You couldn't be signed out. Try again.",

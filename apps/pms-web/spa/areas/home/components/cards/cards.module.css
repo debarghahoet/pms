@@ -13,7 +13,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-5);
-    min-block-size: calc(var(--space-16) * 2.5);
     min-inline-size: 0;
   }
 
@@ -24,14 +23,13 @@
     }
   }
 
-  /* a short list inside a card: each row a link of a title, a chip and a bar; three rows' room is always kept */
+  /* a short list inside a card: each row a link of a title, a chip and a bar */
   .mini {
     display: grid;
     gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
-    min-block-size: calc(var(--size-row-control) * 3 + var(--space-6));
     align-content: start;
   }
 
@@ -101,5 +99,87 @@
     align-items: center;
     gap: var(--space-1) var(--space-3);
     min-block-size: var(--size-target-min);
+  }
+
+  /* four counters: the figure, the link that names it, and how it moved; two by two unless the card is wide */
+  .facts4 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* four across only where the card is wide (600 to 1023 px, one card to a row); inside the row of three it is two by two */
+  @media (600px <= width < 1024px) {
+    .facts4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .fact {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .factNumber {
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-2xl-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  /* the team's reports: a table inside the card, its own rows 32 high */
+  .teamFacts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (width >= 600px) {
+    .teamFacts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (width >= 1024px) {
+    .teamFacts {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  /* the set-up's five counts in a row from 900 px, two or three across below */
+  .setupFacts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (width >= 600px) {
+    .setupFacts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (width >= 1024px) {
+    .setupFacts {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
+  /* a label that wraps in one fact must not lift its figure above the others: the figure sits at the foot of the row */
+  .teamFacts .fact,
+  .setupFacts .fact {
+    align-content: space-between;
   }
 }

@@ -27,7 +27,7 @@ export function CycleTiles({ cycle, href }: { cycle: WsReviewCycleSummary; href:
             label={label}
             value={value}
             {...(total === null ? {} : { unit: T.ofTotal(total), meter: { value: percentOf(value, total), label } })}
-            helper={total === null ? T.people : T.share(percentOf(value, total))}
+            helper={total === null ? T.scope : T.share(percentOf(value, total))}
             href={href}
             linkText={T.open}
           />

@@ -1,6 +1,6 @@
 // Home's chunk: the dashboard. It reads API-330 (and, beside it, the check-in tasks of API-007) in its route's loader, so
-// the page renders once, with its data, and composes named sections. Top to bottom: what needs the person (rule 1), the
-// getting-started list while it has something to teach, then the period's figures and cards. The period is in the
+// the page renders once, with its data, and composes named sections. Top to bottom: what needs the person (rule 1), then
+// the period's figures, the getting-started card (folded once anything is ticked) and the cards. The period is in the
 // address (rule 12). Every figure is a link to the records behind it (rule 11).
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -45,10 +45,9 @@ export function HomePage(): ReactNode {
     >
       {home.outOfDate ? <PageError variant="warning" /> : null}
       <AttentionSection rows={attentionRows(data.attention, tasks, data.today)} />
-      <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
-      <div data-tour="home.views">
+      <div>
         <PeriodTabs period={periodOf(search)}>
-          <PeriodPanel data={data} viewOnly={viewOnly} />
+          <PeriodPanel data={data} viewOnly={viewOnly} checklist={<GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />} />
         </PeriodTabs>
       </div>
     </Page>

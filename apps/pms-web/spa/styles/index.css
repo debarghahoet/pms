@@ -26,6 +26,15 @@
 }
 
 @layer base {
+  /*
+   * What React Aria's usePress would inject as a <style> tag (touch-action on a pressable, so a touch press is not a
+   * double-tap zoom). The Content Security Policy's style-src 'self' blocks an injected tag, so the rule is here, in
+   * the served stylesheet: the same declaration, the same attribute the library sets on every pressable.
+   */
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
   html {
     /* The scrollbar's gutter is reserved whether or not the page overflows (11 §11.14, LS-7). */
     scrollbar-gutter: stable;

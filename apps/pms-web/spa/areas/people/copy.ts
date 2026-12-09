@@ -301,8 +301,9 @@ export const PEOPLE = {
     running: {
       heading: 'Adding people',
       doneHeading: 'Finished',
-      progress: (done: number, total: number): string => `${done} of ${total}`,
-      progressLabel: 'People added so far',
+      /** Each person added, and each manager set, is a step: five steps can be three people. */
+      progress: (done: number, total: number): string => `${done} of ${total} steps`,
+      progressLabel: 'Progress',
       waiting: 'Pausing for a moment to stay within the request limit.',
     },
     result: {

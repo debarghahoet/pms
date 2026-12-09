@@ -45,7 +45,7 @@ export function HomePending(): ReactNode {
       <Section title={H.attention.title} note={H.attention.note}>
         <Card padding="sm">
           <ul className={attention.rows} role="list">
-            {[0, 1, 2, 3].map((index) => (
+            {[0, 1].map((index) => (
               <AttentionItemSkeleton key={index} />
             ))}
           </ul>
@@ -67,14 +67,7 @@ export function HomePending(): ReactNode {
             <CardSkeleton heading={H.oneOnOnes.title} size="short" />
             <CardSkeleton heading={H.review.title} size="short" />
           </div>
-          <Section title={H.feedback.title} note={H.feedback.note}>
-            <CardGrid columns={4} dense>
-              <FigureSkeleton label={H.feedback.requested} />
-              <FigureSkeleton label={H.feedback.toGive} />
-              <FigureSkeleton label={H.feedback.received} />
-              <FigureSkeleton label={H.feedback.given} />
-            </CardGrid>
-          </Section>
+          <CardSkeleton heading={H.feedback.title} size="short" />
         </div>
       </PeriodTabs>
     </Page>

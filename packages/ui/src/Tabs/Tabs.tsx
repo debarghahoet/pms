@@ -32,6 +32,8 @@ export interface TabsProps {
    */
   children: ReactNode | ((selectedKey: string) => ReactNode);
   className?: string;
+  /** A guided tour's landmark on the tab list itself (`goals.views`), so a tour points at the tabs and not at the page under them. */
+  tour?: string;
 }
 
 const COUNT = new Intl.NumberFormat('en-IN');
@@ -43,7 +45,7 @@ const COUNT = new Intl.NumberFormat('en-IN');
  * selected tab is brought into view by scrolling that box only, never the page.
  */
 export function Tabs(props: TabsProps): ReactElement {
-  const { tabs, selectedKey, defaultSelectedKey, onSelectionChange, children, className } = props;
+  const { tabs, selectedKey, defaultSelectedKey, onSelectionChange, children, className, tour } = props;
   const [own, setOwn] = useState<string | undefined>(defaultSelectedKey);
   // always one of the tabs, so the tab list and the panel can't disagree about which is shown
   const wanted = selectedKey ?? own;
@@ -74,7 +76,7 @@ export function Tabs(props: TabsProps): ReactElement {
       className={cx(styles.root, className)}
       data-component="tabs"
     >
-      <TabList ref={list} aria-label={props['aria-label']} className={cx(styles.list)}>
+      <TabList ref={list} aria-label={props['aria-label']} className={cx(styles.list)} {...(tour === undefined ? {} : { 'data-tour': tour })}>
         {tabs.map((tab) => (
           <Tab key={tab.id} id={tab.id} {...(tab.href !== undefined ? { href: tab.href } : {})} className={cx(styles.tab)}>
             <span className={styles.label}>{tab.label}</span>

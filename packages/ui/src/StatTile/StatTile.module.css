@@ -30,7 +30,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 var(--space-1-5);
+    column-gap: 0;                                            /* the unit's own margin is the space: none for %, one step for words */
     min-block-size: 1lh;                                      /* one figure line, loading or loaded */
     margin: 0;
     font-size: var(--text-2xl);
@@ -40,15 +40,18 @@
     font-variant-numeric: var(--font-numeric);
   }
   .value {
-    min-inline-size: 2ch;                                     /* a changing figure keeps its slot */
-    overflow-wrap: anywhere;
+    overflow-wrap: anywhere;                                  /* the unit sits right after the figure; a count-up sizes its own box */
   }
   .unit {
+    margin-inline-start: var(--space-1-5);                    /* "12 of 40" */
     font-size: var(--text-ui);
     line-height: var(--text-ui-lh);
     font-weight: var(--text-ui-weight);
     letter-spacing: var(--text-ui-tracking);
     color: var(--color-text-muted);
+  }
+  .unit[data-flush] {
+    margin-inline-start: 0;                                   /* "0%": a percent sign is part of the figure */
   }
   .helper {
     display: flex;

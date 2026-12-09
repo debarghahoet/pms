@@ -5,7 +5,7 @@
 import type { WsPerson } from '@pms/contracts/api';
 import { ComboBox, type ComboBoxItem, type ComboBoxProps } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PERSON_PICKER } from './copy.ts';
 import { personSearchQuery, SEARCH_TEXT_MAX } from './personSearch.ts';
 import { useWorkspace } from './workspace.ts';
@@ -50,8 +50,24 @@ export function PersonPicker(props: PersonPickerProps): ReactNode {
   const { label, value, onChange, excludeIds, placeholder = PERSON_PICKER.placeholder, ...field } = props;
   const { api } = useWorkspace();
   const [used, setUsed] = useState(false); // nothing is read for a picker nobody touches
-  const [text, setText] = useState('');
+  const [text, setText] = useState(value?.displayName ?? '');
   const [term, setTerm] = useState('');
+
+  // A form may choose someone for the person once it has read who (the one-on-one's default is the manager): the box
+  // then starts again showing that name, which the library does not write for a choice made from outside. A choice made
+  // in the field is the library's own, and is left alone.
+  const chosenId = value?.id;
+  const chosenName = value?.displayName;
+  const fromField = useRef(false);
+  const [seed, setSeed] = useState(0);
+  useEffect(() => {
+    if (fromField.current) {
+      fromField.current = false;
+      return;
+    }
+    if (chosenName !== undefined && text === '') setSeed((n) => n + 1);
+    // only a change of the chosen person is looked at; the text is what it was then
+  }, [chosenId]);
 
   // The text that names the choice is not a search: choosing writes the name into the input, and the list a person
   // reopens then is the one they chose from.
@@ -75,6 +91,8 @@ export function PersonPicker(props: PersonPickerProps): ReactNode {
   return (
     <ComboBox
       {...field}
+      key={seed}
+      {...(chosenName === undefined ? {} : { defaultInputValue: chosenName })}
       label={label}
       placeholder={placeholder}
       items={items}
@@ -82,7 +100,10 @@ export function PersonPicker(props: PersonPickerProps): ReactNode {
       selectedKey={value?.id ?? null}
       onSelectionChange={(id) => {
         if (id === null) onChange(null);
-        else if (id !== value?.id) onChange({ id, displayName: items.find((item) => item.id === id)?.label ?? '' });
+        else if (id !== value?.id) {
+          fromField.current = true;
+          onChange({ id, displayName: items.find((item) => item.id === id)?.label ?? '' });
+        }
       }}
       onInputChange={(next) => {
         setUsed(true);

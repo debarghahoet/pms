@@ -22,9 +22,10 @@ export interface OneOnOnesCardProps {
 export function OneOnOnesCard({ data: meetings, period, today, viewOnly }: OneOnOnesCardProps): ReactNode {
   const empty = meetings.upcoming.length === 0 && meetings.held === 0 && meetings.previousHeld === 0 && meetings.openActions === 0;
   return (
-    <Card as="section" className="motion-rise" heading={H.oneOnOnes.title} actions={<SeeAll href="/one-on-ones">{H.oneOnOnes.all}</SeeAll>}>
+    <Card as="section" className="motion-rise" heading={H.oneOnOnes.title} actions={<SeeAll href="/one-on-ones" label={H.oneOnOnes.all}>{H.seeAll}</SeeAll>}>
       {empty ? (
         <EmptyState
+          size="compact"
           title={H.oneOnOnes.empty.title}
           action={
             <NavButton href="/one-on-ones?schedule=new" {...viewOnlyProps(viewOnly)}>
@@ -38,7 +39,7 @@ export function OneOnOnesCard({ data: meetings, period, today, viewOnly }: OneOn
         <div className={styles.cardBody}>
           <SubHeading>{H.oneOnOnes.upNext}</SubHeading>
           <MiniList>
-            {meetings.upcoming.map((meeting) => (
+            {meetings.upcoming.slice(0, 2).map((meeting) => (
               <PersonRow key={meeting.id} name={meeting.with.displayName} href={`/one-on-ones/meetings/${meeting.id}`} linkText={H.oneOnOnes.with(meeting.with.displayName)}>
                 <Meta>{whenText(meeting.scheduledOn, today, meeting.startTime)}</Meta>
               </PersonRow>

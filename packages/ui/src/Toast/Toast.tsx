@@ -32,6 +32,10 @@ interface Content {
   description?: string;
 }
 
+/** Below this width toasts come from the top edge; from it, from the bottom (Toast.module.css). */
+const FROM_TOP_QUERY = '(width < 600px)';
+const arrivesFromTop = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(FROM_TOP_QUERY).matches;
+
 // never colour alone: each tone has its own shape beside the words
 const SHAPE = { success: 'check-circle', info: 'info', error: 'error' } as const satisfies Record<ToastTone, IconName>;
 
@@ -96,8 +100,8 @@ export interface ToastRegionProps {
 }
 
 /**
- * Where toasts show: mount it once, in the shell. Top right under the header at 600 px and wider,
- * across the top below that (the bottom edge belongs to the action bar and the notice bar). It
+ * Where toasts show: mount it once, in the shell. Bottom right, above the notice bar and a form's action bar, at
+ * 600 px and wider (so never over a page header's actions or a panel's header); across the top below that. It
  * renders nothing while there are no toasts. React Aria makes it a landmark (F6 reaches it), keeps
  * it usable over a modal, pauses every timer while the pointer or focus is inside, and puts focus
  * back when a focused toast leaves.
@@ -112,7 +116,7 @@ export function ToastRegion({ label = 'Notifications', className }: ToastRegionP
           data-component="toast"
           data-tone={item.content.tone}
           data-key={item.key}
-          data-motion="drop"
+          data-motion={arrivesFromTop() ? 'drop' : 'rise'}
         >
           <Icon name={SHAPE[item.content.tone]} className={cx(styles.shape)} />
           <div className={styles.words}>

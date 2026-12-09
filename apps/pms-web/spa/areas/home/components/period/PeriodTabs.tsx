@@ -16,6 +16,7 @@ export function PeriodTabs({ period, children }: { period: WsHomePeriodKey; chil
   useEffect(() => setWanted(null), [period]);
   return (
     <Tabs
+      tour="home.views"
       aria-label={HOME_PAGE.period.label}
       tabs={TABS}
       selectedKey={wanted ?? period}

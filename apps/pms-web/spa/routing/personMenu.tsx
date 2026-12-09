@@ -41,7 +41,14 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
   const tour = useTour();
 
   const main = session.roles[0];
-  const roleLine = main ? PERSON_MENU.roles[main.role] : PERSON_MENU.noRole;
+  // what the person is to the workspace first: an admin, or a manager (anyone with reports); a role grant, then, names the rest
+  const roleLine = session.capabilities.includes('workspace.admin')
+    ? PERSON_MENU.admin
+    : session.capabilities.includes('workspace.manager')
+      ? PERSON_MENU.manager
+      : main
+        ? PERSON_MENU.roles[main.role]
+        : PERSON_MENU.noRole;
   const collapsed = placement === 'sidebar' && shell.collapsed;
   // the avatar alone, in the rail or in the top bar, has no visible words: its name is a tooltip as well as its label
   const nameless = placement === 'bar' || collapsed;

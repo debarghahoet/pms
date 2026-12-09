@@ -6,16 +6,19 @@ import { HOME_PAGE } from '../../copy.ts';
 import text from '../text.module.css';
 import styles from './cards.module.css';
 
-/** A card's link to everything behind it: at the heading's end. */
-export function SeeAll({ href, children }: { href: string; children: ReactNode }): ReactNode {
+/**
+ * A card's link to everything behind it: at the heading's end. `label` is its full name when the words shown are short
+ * (so a card that is narrow keeps the link on the heading's row), for assistive technology and for a tooltip-free page.
+ */
+export function SeeAll({ href, children, label }: { href: string; children: ReactNode; label?: string }): ReactNode {
   return (
-    <Link variant="standalone" goTo href={href}>
+    <Link variant="standalone" goTo href={href} {...(label === undefined ? {} : { 'aria-label': label })}>
       {children}
     </Link>
   );
 }
 
-/** A short list inside a card; room for three rows is always kept. */
+/** A short list inside a card. */
 export function MiniList({ children }: { children: ReactNode }): ReactNode {
   return (
     <ul className={styles.mini} role="list">

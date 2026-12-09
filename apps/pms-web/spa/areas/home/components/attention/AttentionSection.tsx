@@ -12,7 +12,7 @@ import styles from './attention.module.css';
 const A = HOME_PAGE.attention;
 
 /** How many rows show before "Show all": the figures below them stay on the first screen. */
-export const ATTENTION_FIRST = 4;
+export const ATTENTION_FIRST = 3;
 
 export function AttentionSection({ rows }: { rows: readonly AttentionRow[] }): ReactNode {
   const [showAll, setShowAll] = useState(false);
@@ -34,7 +34,7 @@ export function AttentionSection({ rows }: { rows: readonly AttentionRow[] }): R
         : {})}
     >
       {rows.length === 0 ? (
-        <PageEmpty level={3} title={A.empty.title} reserveRows={4} action={<NavButton href="/goals?view=mine">{A.empty.action}</NavButton>}>
+        <PageEmpty level={3} size="compact" title={A.empty.title} action={<NavButton href="/goals?view=mine">{A.empty.action}</NavButton>}>
           {A.empty.body}
         </PageEmpty>
       ) : (

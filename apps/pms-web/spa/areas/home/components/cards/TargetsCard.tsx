@@ -21,7 +21,7 @@ export function TargetsCard({ data: targets, period }: TargetsCardProps): ReactN
   return (
     <Card as="section" className="motion-rise" heading={H.targets.title} actions={<SeeAll href="/targets">{H.targets.all}</SeeAll>}>
       {targets.total === 0 ? (
-        <EmptyState title={H.targets.empty.title} action={<NavButton href="/targets">{H.targets.empty.action}</NavButton>}>
+        <EmptyState size="compact" title={H.targets.empty.title} action={<NavButton href="/targets">{H.targets.empty.action}</NavButton>}>
           {H.targets.empty.body}
         </EmptyState>
       ) : (

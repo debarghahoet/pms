@@ -6,7 +6,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    min-block-size: calc((var(--size-row-control) + var(--space-3)) * 4);
   }
 
   .row {

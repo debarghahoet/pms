@@ -24,7 +24,7 @@ export function HeadlineFigures({ goals, targets, period }: HeadlineFiguresProps
         label={H.tiles.progress}
         value={goals.averageProgress}
         unit={H.tiles.percent}
-        trend={goals.trend}
+        trend={goals.trend.length >= 2 ? goals.trend : undefined}
         trendLabel={H.tiles.sparkline(H.tiles.progress)}
         href="/goals?view=mine"
         linkText={H.tiles.viewGoals}
@@ -43,7 +43,7 @@ export function HeadlineFigures({ goals, targets, period }: HeadlineFiguresProps
         label={H.tiles.achievement}
         value={targets.averageAchievement}
         unit={H.tiles.percent}
-        trend={targets.trend}
+        trend={targets.trend.length >= 2 ? targets.trend : undefined}
         trendLabel={H.tiles.sparkline(H.tiles.achievement)}
         href="/targets"
         linkText={H.tiles.viewTargets}

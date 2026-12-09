@@ -69,13 +69,13 @@ const manager: readonly HostStep[] = [
 
 const admin: readonly HostStep[] = [
   { id: 'add-person', route: '/people', target: at('people', '/people', 'primary'), ...TOUR.admin.addPerson },
-  { id: 'bulk', route: '/people', target: at('people', '/people', 'bulk', 'primary'), ...TOUR.admin.bulk },
+  { id: 'bulk', route: '/people?view=admin', target: at('people', '/people', 'bulk', 'primary'), ...TOUR.admin.bulk },
   { id: 'departments', route: '/people', target: at('people', '/people', 'views', 'list'), ...TOUR.admin.departments },
-  { id: 'cycle', route: '/reviews', target: at('reviews', '/reviews', 'primary'), ...TOUR.admin.cycle },
+  { id: 'cycle', route: '/reviews?tab=cycles', target: at('reviews', '/reviews', 'primary'), ...TOUR.admin.cycle },
   // Calibration and the grade scale are tabs of Reviews: each step opens its tab and points at what the tab lists.
-  { id: 'calibration', route: '/reviews?tab=calibration', target: at('reviews', '/reviews', 'list', 'views'), ...TOUR.admin.calibration },
-  { id: 'settings', route: '/reviews?tab=grades', target: at('reviews', '/reviews', 'list', 'views'), ...TOUR.admin.settings },
-  { id: 'view-as', route: '/people', target: at('people', '/people', 'viewas', 'list'), ...TOUR.admin.viewAs },
+  { id: 'calibration', route: '/reviews?tab=calibration', target: at('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.calibration },
+  { id: 'settings', route: '/reviews?tab=grades', target: at('reviews', '/reviews', 'views', 'list'), ...TOUR.admin.settings },
+  { id: 'view-as', route: '/people?view=admin', target: at('people', '/people', 'viewas', 'views', 'list'), ...TOUR.admin.viewAs },
 ];
 
 /** In the order they are offered: the first for everyone, then managers', then admins'. */

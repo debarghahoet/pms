@@ -131,6 +131,7 @@ export const REVIEWS = {
       label: (name: string) => `Latest cycle: ${name}`,
       loading: 'Latest cycle',
       people: 'People in the cycle',
+      scope: 'Everyone in scope',
       self: 'Self reviews in',
       manager: 'Assessments in',
       graded: 'Final grades set',

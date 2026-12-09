@@ -22,6 +22,8 @@ export const HOME_PAGE = {
   linkName: (term: string, value: string): string => `${term}: ${value}`,
   /** Shown for a figure with nothing to average yet. */
   noValue: '–',
+  /** The short words of a link at the end of a narrow card's heading; its full name is the card's own `all` text. */
+  seeAll: 'See all',
   /** Dates and times in the attention list and the cards, around the date text the screens format. */
   when: {
     overdue: (days: number): string => `Overdue by ${plural(days, 'day', 'days')}`,
@@ -119,6 +121,8 @@ export const HOME_PAGE = {
   gettingStarted: {
     title: 'Getting started',
     note: 'First steps, ticked off as you do them.',
+    fold: 'Hide steps',
+    unfold: 'Show steps',
     tabsLabel: 'Getting started lists',
     audience: { everyone: 'For you', manager: 'As a manager', admin: 'As an admin' } as const satisfies Record<WsHomeChecklistAudience, string>,
     progress: (done: number, total: number) => `${done} of ${total} done`,
@@ -193,7 +197,7 @@ export const HOME_PAGE = {
       returned > 0 ? `${plural(total, 'draft', 'drafts')}, ${returned} sent back` : plural(total, 'draft', 'drafts'),
     empty: {
       title: 'No goals in this period',
-      body: 'Goals say what you want to achieve, with key results to measure it. Set one and it shows up here with its progress.',
+      body: 'Set a goal with key results, and its progress shows up here.',
       action: 'Set a goal',
     },
   },
@@ -206,7 +210,7 @@ export const HOME_PAGE = {
     count: (n: number) => plural(n, 'target', 'targets'),
     empty: {
       title: 'No targets in this period',
-      body: 'A manager sets a target for a number you work towards, such as calls made. It shows up here once it is set.',
+      body: 'A manager sets a target for a number you work towards. It shows up here.',
       action: 'Open targets',
     },
   },
@@ -221,7 +225,7 @@ export const HOME_PAGE = {
     actions: (n: number) => plural(n, 'action item', 'action items'),
     empty: {
       title: 'No one-on-ones booked',
-      body: 'Regular conversations with your manager or someone you manage, with an agenda and action items. Book one and it shows up here.',
+      body: 'Book one with your manager or a report. It shows up here.',
       action: 'Schedule a one-on-one',
     },
   },
@@ -256,7 +260,8 @@ export const HOME_PAGE = {
 
   feedback: {
     title: '360 feedback',
-    note: 'Counted for the period you picked, except what is waiting for you. Given is feedback you gave without being asked.',
+    all: 'All feedback',
+    note: 'This period, except what is waiting for you.',
     requested: 'Requested by you',
     toGive: 'To give',
     received: 'Received',
@@ -283,6 +288,9 @@ export const HOME_PAGE = {
     approvals: 'Goals to approve',
     assessments: 'Manager reviews to write',
     lookFirst: 'Look at these first',
+    person: 'Person',
+    progressShort: 'Goal progress',
+    behindShort: 'Targets behind',
     behindChip: (n: number) => `${plural(n, 'target', 'targets')} behind`,
     noGoals: 'No goals yet',
     emptyAvg: 'No goals yet',

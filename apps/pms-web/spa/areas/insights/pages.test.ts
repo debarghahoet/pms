@@ -152,7 +152,7 @@ describe('Insights: the overview', () => {
     await openInsights(signedIn(MANAGER, read(() => OVERVIEW)));
     const primary = document.querySelector('[data-tour="insights.primary"]');
     expect(primary?.textContent).toBe(INSIGHTS.download);
-    expect(document.querySelector('[data-tour="insights.views"] [role="tablist"]')).toBeTruthy();
+    expect(document.querySelector('[data-tour="insights.views"][role="tablist"]')).toBeTruthy();
     expect(document.querySelector('[data-tour="insights.list"]')).toBeTruthy();
   });
 

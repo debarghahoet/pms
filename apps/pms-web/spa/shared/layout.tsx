@@ -138,15 +138,17 @@ export interface PageEmptyProps {
   reserveRows?: number;
   /** The title's heading level: 2 in a page's body (the default), 3 inside a `Section`. */
   level?: 2 | 3;
+  /** `compact`: the words and the action in one row, for a panel on a dashboard (the kit's EmptyState `size`). */
+  size?: 'regular' | 'compact';
 }
 
 /**
  * A page or a section with nothing in it yet: the kit's EmptyState as a panel of its own, with the one thing to do
  * next.
  */
-export function PageEmpty({ title, children, action, reserveRows, level = 2 }: PageEmptyProps): ReactElement {
+export function PageEmpty({ title, children, action, reserveRows, level = 2, size = 'regular' }: PageEmptyProps): ReactElement {
   return (
-    <EmptyState title={title} action={action} headingLevel={level} bordered {...(reserveRows === undefined ? {} : { reserveRows })}>
+    <EmptyState title={title} action={action} headingLevel={level} bordered size={size} {...(reserveRows === undefined ? {} : { reserveRows })}>
       {children}
     </EmptyState>
   );

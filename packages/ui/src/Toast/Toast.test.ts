@@ -142,12 +142,13 @@ describe('Toast', () => {
     document.documentElement.style.removeProperty('--motion-fast');
   });
 
-  it('is placed under the header on wide screens and at the top on narrow ones, by transform and opacity only', async () => {
+  it('is placed at the bottom end, above the docks, on wide screens and at the top on narrow ones, by transform and opacity only', async () => {
     const css = await moduleCss(new URL('./Toast.module.css', import.meta.url));
     expect(declarations(css, '.region').join()).toContain('position: fixed');
     expect(declarations(css, '.region').join()).toContain('inset-block-start: var(--space-3)');
-    expect(css).toContain('inset-block-start: calc(var(--layout-header-height) + var(--space-3))');
-    expect(declarations(css, '.region').join()).not.toContain('inset-block-end');
+    // from 600 px: above the notice bar and a form's action bar, never over a page header's actions or a panel's header
+    expect(css).toContain('inset-block: auto calc(var(--dock-size, 0px) + var(--dock-offset, 0px) + var(--space-3))');
+    expect(css).not.toContain('--layout-header-height');
     expect(css.match(/transition-property:\s*([^;]+);/g)?.every((d) => /:\s*(opacity|transform)(, (opacity|transform))?;/.test(d))).toBe(true);
     expect(css.match(/transition-duration:\s*([^;]+);/g)?.every((d) => d.includes('var(--motion-'))).toBe(true);
   });

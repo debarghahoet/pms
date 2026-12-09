@@ -50,8 +50,9 @@ export function OneOnOnesPage(): ReactNode {
       {outOfDate ? <PageError variant="warning" /> : null}
       <div className={styles.stack}>
         <Tiles figures={data.figures} today={today} me={me} viewOnly={viewOnly} />
-        <div data-tour="one-on-ones.views">
+        <div>
           <Tabs
+            tour="one-on-ones.views"
             aria-label={ONE_ON_ONES.tabs.label}
             selectedKey={tab}
             tabs={[

@@ -20,9 +20,10 @@ export interface ReviewCardProps {
 
 export function ReviewCard({ data: review, isAdmin, today, viewOnly }: ReviewCardProps): ReactNode {
   return (
-    <Card as="section" className="motion-rise" heading={H.review.title} actions={<SeeAll href="/reviews">{H.review.open}</SeeAll>}>
+    <Card as="section" className="motion-rise" heading={H.review.title} actions={<SeeAll href="/reviews" label={H.review.open}>{H.seeAll}</SeeAll>}>
       {review === null ? (
         <EmptyState
+          size="compact"
           title={H.review.empty.title}
           action={
             isAdmin ? (

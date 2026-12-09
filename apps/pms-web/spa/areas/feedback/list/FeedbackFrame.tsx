@@ -33,11 +33,9 @@ export function FeedbackFrame({ figures, notice, panel, children }: FeedbackFram
     <Page title={FEEDBACK.title} actions={<HeaderActions />} busy={figures === null}>
       {notice}
       <FigureTiles figures={figures} manager={manager} />
-      <div data-tour="feedback.views">
-        <Tabs aria-label={FEEDBACK.tabs.label} tabs={tabs} selectedKey={selected}>
-          {() => <div data-tour="feedback.list">{panel(selected)}</div>}
-        </Tabs>
-      </div>
+      <Tabs tour="feedback.views" aria-label={FEEDBACK.tabs.label} tabs={tabs} selectedKey={selected}>
+        {() => <div data-tour="feedback.list">{panel(selected)}</div>}
+      </Tabs>
       {children}
     </Page>
   );

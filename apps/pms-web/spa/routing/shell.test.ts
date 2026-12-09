@@ -13,6 +13,7 @@ import { heading, mountAnnouncer, openApp, unmountAnnouncer } from '../testing/a
 import { SESSION, signedIn } from '../testing/fakeWorker.ts';
 import { navGroupsFor } from './nav.ts';
 import { SHELL } from './copy.ts';
+import { sectionToShow } from './titles.ts';
 
 const STORAGE_KEY = 'pms.nav.collapsed';
 
@@ -88,15 +89,23 @@ describe("the sidebar's navigation (09 §3.1)", () => {
 
   it("names a page outside every section by its own title in the top bar", async () => {
     await openApp('/me', signedIn());
-    expect(within(topbar()).getByText('My performance')).toBeTruthy();
+    // the page's own heading says it; the top bar never says the same word twice
+    expect(within(topbar()).queryByText('My performance')).toBeNull();
     expect(links().filter((link) => link.hasAttribute('aria-current'))).toHaveLength(0);
   });
 
   it("names the section in the top bar, and follows the person from page to page", async () => {
     const { go } = await openApp('/goals', signedIn());
-    expect(within(topbar()).getByText('Goals')).toBeTruthy();
+    expect(within(topbar()).queryByText('Goals')).toBeNull(); // the heading under it is "Goals"
     await go('/targets');
-    expect(within(topbar()).getByText('Targets')).toBeTruthy();
+    expect(within(topbar()).queryByText('Targets')).toBeNull();
+  });
+
+  it('names the section only when it adds something to the page heading', () => {
+    expect(sectionToShow('Goals', 'Goals')).toBeUndefined();
+    expect(sectionToShow('1:1s', 'One-on-ones')).toBeUndefined(); // the same page under its short name
+    expect(sectionToShow('Calibration', 'Reviews')).toBe('Calibration'); // a tab that is its own item
+    expect(sectionToShow('Goals', undefined)).toBe('Goals');
   });
 
   it('has the mark and the foot in the sidebar and nowhere else: the tour, the collapse control and the person', async () => {

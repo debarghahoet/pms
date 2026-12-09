@@ -121,4 +121,10 @@ describe('Tabs', () => {
     expect(properties).toEqual(['box-shadow', 'color']);
     expect(declarations(css, '.count').join()).toMatch(/min-inline-size:\s*calc\(2ch/);
   });
+
+  it('marks the tab list, not the page under it, for a guided tour', () => {
+    render(sections({ tour: 'goals.views' }));
+    const marked = document.querySelector('[data-tour="goals.views"]');
+    expect(marked?.getAttribute('role')).toBe('tablist');
+  });
 });

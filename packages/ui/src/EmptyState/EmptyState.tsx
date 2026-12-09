@@ -20,11 +20,16 @@ export interface EmptyStateProps {
   reserveRows?: number;
   /** A hairline card around it, for an empty area that stands alone. Off inside a Card or a DataTable. */
   bordered?: boolean;
+  /**
+   * regular (default): centred, for an area that is empty on its own. compact: the words on the start side and the action
+   * at the end, in one row from 600 px (stacked below), for a card on a dashboard that has nothing in it yet.
+   */
+  size?: 'regular' | 'compact';
   className?: string;
 }
 
 /** The designed empty state of a list or a panel: a title, a sentence, one clear primary action. */
-export function EmptyState({ title, children, action, secondaryAction, headingLevel = 3, reserveRows, bordered = false, className }: EmptyStateProps): ReactElement {
+export function EmptyState({ title, children, action, secondaryAction, headingLevel = 3, reserveRows, bordered = false, size = 'regular', className }: EmptyStateProps): ReactElement {
   const Heading = `h${headingLevel}` as const;
   const rows = reserveRows !== undefined && Number.isFinite(reserveRows) ? Math.max(0, Math.floor(reserveRows)) : 0;
   return (
@@ -32,6 +37,7 @@ export function EmptyState({ title, children, action, secondaryAction, headingLe
       className={cx(styles.root, className)}
       data-component="empty-state"
       data-bordered={bordered || undefined}
+      data-size={size === 'compact' ? 'compact' : undefined}
       {...(rows > 0 ? { style: { '--empty-rows': rows } as CSSProperties } : {})}
     >
       <div className={styles.message}>

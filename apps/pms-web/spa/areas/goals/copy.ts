@@ -175,7 +175,7 @@ export const GOALS = {
     returnedNote: (who: string, note: string): string => `${who} returned this goal: ${note}`,
     waiting: 'This goal is waiting for approval. Its owner can change it again once it is approved or returned.',
     draftNote: 'This is a draft. Only you can see it until you submit it and it is approved.',
-    tabs: { label: 'About this goal', keyResults: 'Key results', updates: 'Updates', comments: 'Comments', log: 'Change log' },
+    tabs: { label: 'About this goal', keyResults: 'Key results', updates: 'Updates', comments: 'Comments', log: 'History' },
     children: { title: 'Aligned goals', none: 'Nothing is aligned to this goal yet.', add: 'Add aligned goal' },
   },
   actions: {

@@ -49,8 +49,9 @@ export function PeopleViews(props: PeopleViewsProps): ReactNode {
   const router = useRouter();
   if (!props.admin) return <ViewBody {...props} />;
   return (
-    <div data-tour="people.views">
+    <div>
       <Tabs
+        tour="people.views"
         aria-label={PEOPLE.tabs.label}
         selectedKey={props.view}
         onSelectionChange={(key) =>

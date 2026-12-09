@@ -3,13 +3,23 @@
 @layer components {
   .panel {
     display: grid;
-    gap: var(--space-8);
+    gap: var(--space-6);
     min-inline-size: 0;
   }
 
   .pair {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    align-items: start;                                       /* each card is as tall as its own content */
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* three topics across from 1024 px (one-on-ones, the review, 360 feedback); one column below, as the pairs */
+  .trio {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
     gap: var(--space-4);
     min-inline-size: 0;
   }
@@ -18,18 +28,22 @@
     .pair {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .trio {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
-  /* a loading card's body, with bars at its top: 12 rows of 40 for the big cards, 8 for the small ones */
+  /* a loading card's body, with bars at its top: 6 rows of 40 for the big cards, 4 for the small ones */
   .skeletonBlock {
     display: grid;
     align-content: start;
     gap: var(--space-2);
     min-inline-size: 0;
-    min-block-size: calc(var(--size-row-regular) * 8);
+    min-block-size: calc(var(--size-row-regular) * 4);
   }
 
   .skeletonBlock[data-size="tall"] {
-    min-block-size: calc(var(--size-row-regular) * 12);
+    min-block-size: calc(var(--size-row-regular) * 6);
   }
 }
