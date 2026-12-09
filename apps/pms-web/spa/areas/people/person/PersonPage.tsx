@@ -44,7 +44,7 @@ export function PersonPage(): ReactNode {
       {outOfDate ? <PageError variant="warning" /> : null}
       <Card>
         {/* the page's title is the <h1>, so the headings inside are <h2> */}
-        <PersonBody data={data} admin={admin ? (row ?? null) : undefined} hrefOf={(target) => `/people/${target}`} headingLevel={2} />
+        <PersonBody data={data} admin={admin ? (row ?? null) : undefined} hrefOf={(target) => `/people/${target}`} headingLevel={2} showState={false} />
       </Card>
       {actions.dialogs}
     </Page>

@@ -2,6 +2,9 @@
 // goal's title, a note, an answer or a review's text. A person is never named in this file.
 import type { WsInsightsReviewStage } from '@pms/contracts/api';
 
+/** A count for a short line: in full up to 99,999, then short ("12L"). */
+const short = (n: number): string => n.toLocaleString('en-IN', n >= 100_000 ? { notation: 'compact', maximumFractionDigits: 1 } : {});
+
 const plural = (n: number, one: string, many: string): string => `${n === 1 ? one : many}`;
 
 export type InsightsTab = 'overview' | 'people';
@@ -49,20 +52,14 @@ export const INSIGHTS = {
     label: 'Insight filters',
     department: 'Department',
     allDepartments: 'All departments',
-    sortBy: 'Sort by',
-    order: 'Order',
-    ascending: 'Ascending',
-    descending: 'Descending',
   },
   /** A figure that has no value, and a share written out. */
   figures: { dash: '–', percent: (n: number): string => `${n}%` },
   attention: {
     title: 'Needs attention',
-    note: 'What most needs a conversation, and the people behind it.',
-    none: 'None',
-    see: 'See people',
-    /** The link's name for a screen reader: its words, then which line it is on, as six lines share the words. */
-    seeLabel: (line: string): string => `See people: ${line}`,
+    more: 'More for needs attention',
+    /** A row's link name: what it counts, how many, and where it goes. */
+    rowName: (line: string, n: number): string => `${line}: ${n}. See the people.`,
     rows: {
       goals_stale: 'Goals not updated in 14 days',
       goals_awaiting_approval: 'Goals waiting for approval',
@@ -72,42 +69,44 @@ export const INSIGHTS = {
       feedback_pending: 'Feedback answers still waiting',
     },
   },
-  /** A tile's helper is one short line (it is the link to the people), so it stays one line in a half-width tile at 390 px. */
+  /** A tile's helper is one short line, so it stays one line in a half-width tile at 360 px. */
   tiles: {
+    label: 'Insight figures',
     goals: 'Active goals',
-    goalsUnit: 'goals',
-    stale: (n: number): string => (n === 0 ? 'All updated' : `${n} not updated`),
+    stale: (n: number): string => (n === 0 ? 'All updated' : `${short(n)} not updated`),
     noGoals: 'No goals yet',
     aligned: 'Aligned to a company goal',
-    unaligned: (n: number): string => (n === 0 ? 'All aligned' : `${n} not aligned`),
+    unaligned: (n: number): string => (n === 0 ? 'All aligned' : `${short(n)} unaligned`),
+    showUnaligned: 'See the people with goals that are not aligned',
     targets: 'Target achievement',
-    behind: (behind: number, count: number): string => `${behind} of ${count} behind`,
+    behind: (behind: number, count: number): string => `${short(behind)} of ${short(count)} behind`,
+    showBehind: 'See the people with targets behind pace',
     noTargets: 'No targets yet',
     /** The unit of a share, written beside its figure. */
     percent: '%',
-    meetings: 'One-on-ones held',
-    meetingsUnit: 'in 30 days',
+    meetings: 'One-on-ones in 30 days',
     vsBefore: 'vs prior',
     noMeetings: 'None in 30 days',
+    showHeld: 'See who held a one-on-one',
+    showNone: 'See who had no one-on-one',
+  },
+  /** The weekly chart: goal updates and one-on-ones held, side by side over the last 8 weeks. */
+  activity: {
+    title: 'Activity each week',
+    chart: 'Goal updates and one-on-ones held each week, last 8 weeks',
+    goals: 'Goal updates',
+    meetings: 'One-on-ones held',
+    week: (end: string): string => `Week to ${end}`,
+    empty: 'No goal updates or one-on-ones in the last 8 weeks.',
+    more: 'More for activity each week',
   },
   goals: {
     title: 'Goals by status',
     chart: 'Active goals by status',
     empty: 'No active goals yet.',
-    trend: 'Goal updates each week',
-    trendLabel: 'Goal updates each week, last 8 weeks',
-    trendNone: 'No goal updates in the last 8 weeks',
+    more: 'More for goals by status',
     statuses: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },
-    see: { goals_on_track: 'On track', goals_at_risk: 'At risk', goals_off_track: 'Off track' },
-    seeLabel: 'See the people with goals that are',
-  },
-  oneOnOnes: {
-    title: 'One-on-ones',
-    trend: 'One-on-ones held each week',
-    trendLabel: 'One-on-ones held each week, last 8 weeks',
-    trendNone: 'No one-on-ones held in the last 8 weeks',
-    without: (n: number): string => (n === 0 ? 'Everyone had a one-on-one in 30 days' : `${n} ${plural(n, 'person', 'people')} without one in 30 days`),
-    held: 'See who held one',
+    see: { goals_on_track: 'People with goals on track', goals_at_risk: 'People with goals at risk', goals_off_track: 'People with goals off track' },
   },
   feedback: {
     title: 'Feedback',
@@ -116,19 +115,16 @@ export const INSIGHTS = {
     none: 'No feedback asked in the last 90 days.',
     summary: (responded: number, asked: number): string => `${responded} of ${asked} ${plural(asked, 'answer', 'answers')} back, for requests in the last 90 days`,
     waiting: (n: number): string => (n === 0 ? 'No answers waiting' : `${n} ${plural(n, 'answer', 'answers')} still waiting`),
+    more: 'More for feedback',
   },
   reviews: {
     title: 'Reviews',
-    chart: 'Manager reviews submitted',
-    caption: 'manager reviews in',
-    noCycle: 'No review cycle is running. When one starts, its progress shows here.',
-    cycle: (name: string, state: string): string => `${name}, ${state}`,
-    states: {
-      self_review: 'self review',
-      manager_review: 'manager review',
-      calibration: 'calibration',
-      published: 'published',
-    } as Readonly<Record<string, string>>,
+    chart: 'People at each stage of the review',
+    noCycle: 'No review cycle is running.',
+    noCycleBody: 'When one starts, its progress shows here.',
+    more: 'More for reviews',
+    cycleName: (name: string): string => name,
+    cycleStates: { draft: 'Draft', self_review: 'Self review', manager_review: 'Manager review', calibration: 'Calibration', published: 'Published', closed: 'Closed' } as const,
     stages: {
       awaiting_self: 'Waiting for the self review',
       awaiting_manager: 'Waiting for the manager review',
@@ -143,7 +139,6 @@ export const INSIGHTS = {
       published: 'Published',
       acknowledged: 'Acknowledged',
     } as const satisfies Record<WsInsightsReviewStage, string>,
-    share: (n: number, total: number): string => `${n} of ${total}`,
   },
   empty: {
     title: 'Nothing to measure yet',
@@ -152,19 +147,22 @@ export const INSIGHTS = {
   },
   people: {
     caption: 'Insights by person',
+    cardTitle: 'People',
+    more: 'More for people',
+    pager: { range: (from: number, to: number, total: number): string => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },
     none: { title: 'No one to show', body: 'No one matches this department.', action: 'Show all departments', addTitle: 'No people yet', addBody: 'Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
     noValue: 'None yet',
     never: 'Never',
     columns: {
       person: 'Person',
       goals: 'Goals',
-      updated: 'Updated in 14 days',
+      updated: 'Updated',
       offTrack: 'Off track',
       atRisk: 'At risk',
       aligned: 'Aligned',
-      target: 'Target achievement',
-      lastOneOnOne: 'Last one-on-one',
-      feedback: 'Feedback given and received',
+      target: 'Achievement',
+      lastOneOnOne: 'Last 1:1',
+      feedback: 'Given / received',
       review: 'Review',
     },
     sorts: {

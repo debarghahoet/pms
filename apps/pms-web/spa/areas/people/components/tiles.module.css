@@ -1,0 +1,12 @@
+/* A tile's one line of context, which names a department: it stays one line, whatever the name's length, and fades out at its edge so
+   a long name never makes the tile taller. The whole text is in the tile's link name. */
+@layer components {
+  .oneLine {
+    display: block;
+    inline-size: 0;                                           /* no width of its own, so the text never widens the tile */
+    min-inline-size: calc(100% - var(--space-6));             /* the rest is the tile's chevron's */
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+  }
+}

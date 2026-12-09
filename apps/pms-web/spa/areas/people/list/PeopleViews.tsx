@@ -23,47 +23,46 @@ export interface PeopleViewsProps {
   onAdd: () => void;
   onAddMany: () => void;
   onAddDepartment: () => void;
-  onEditDepartment: (id: string) => void;
+  /** An admin's figures, shown in the directory and the people admin; none for anyone else. */
+  tiles?: ReactNode;
 }
 
 /** The body of the view the address names. */
-function ViewBody({ admin, view, search, departments, setSearch, personHref, actions, onAdd, onAddMany, onAddDepartment, onEditDepartment }: PeopleViewsProps): ReactNode {
+function ViewBody({ admin, view, search, departments, setSearch, personHref, actions, onAdd, onAddMany, onAddDepartment, tiles }: PeopleViewsProps): ReactNode {
   if (admin && view === 'admin') {
     return (
-      <Suspense fallback={<ListSkeleton view="admin" filters={filtersOf(search, true)} />}>
-        <AdminView search={search} departments={departments} setSearch={setSearch} personHref={personHref} actions={actions} onAdd={onAdd} onAddMany={onAddMany} />
+      <Suspense fallback={<ListSkeleton view="admin" filters={filtersOf(search, true)} tiles={tiles} />}>
+        <AdminView search={search} departments={departments} setSearch={setSearch} personHref={personHref} actions={actions} onAdd={onAdd} onAddMany={onAddMany} tiles={tiles} />
       </Suspense>
     );
   }
   if (admin && view === 'departments') {
     return (
       <Suspense fallback={<ListSkeleton view="departments" filters={filtersOf({}, false)} />}>
-        <DepartmentsView departments={departments} peopleHref={(id) => hrefWith({}, { department: id })} onAdd={onAddDepartment} onEdit={onEditDepartment} />
+        <DepartmentsView departments={departments} peopleHref={(id) => hrefWith({}, { department: id })} onAdd={onAddDepartment} editHref={(id) => hrefWith({ view: 'departments' }, { dept: id })} />
       </Suspense>
     );
   }
-  return <DirectoryView search={search} departments={departments} setSearch={setSearch} personHref={personHref} admin={admin} onAdd={onAdd} />;
+  return <DirectoryView search={search} departments={departments} setSearch={setSearch} personHref={personHref} admin={admin} onAdd={onAdd} tiles={tiles} />;
 }
 
 export function PeopleViews(props: PeopleViewsProps): ReactNode {
   const router = useRouter();
   if (!props.admin) return <ViewBody {...props} />;
   return (
-    <div>
-      <Tabs
-        tour="people.views"
-        aria-label={PEOPLE.tabs.label}
-        selectedKey={props.view}
-        onSelectionChange={(key) =>
-          void router.navigate({
-            to: '.',
-            search: (prev: Record<string, unknown>): Record<string, unknown> => ({ ...prev, view: key === 'directory' ? undefined : key, q: undefined, department: undefined, state: undefined, page: undefined }),
-          })
-        }
-        tabs={VIEW_TABS}
-      >
-        <ViewBody {...props} />
-      </Tabs>
-    </div>
+    <Tabs
+      tour="people.views"
+      aria-label={PEOPLE.tabs.label}
+      selectedKey={props.view}
+      onSelectionChange={(key) =>
+        void router.navigate({
+          to: '.',
+          search: (prev: Record<string, unknown>): Record<string, unknown> => ({ ...prev, view: key === 'directory' ? undefined : key, q: undefined, department: undefined, state: undefined, page: undefined }),
+        })
+      }
+      tabs={VIEW_TABS}
+    >
+      <ViewBody {...props} />
+    </Tabs>
   );
 }

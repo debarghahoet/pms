@@ -1,14 +1,13 @@
 import type { WsInsightsOverview, WsInsightsReviewStage } from '@pms/contracts/api';
-import { Card, Donut, ProgressBar, SkeletonBar } from '@pms/ui';
+import { BarChart, Card, EmptyState } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { StateChip } from '../../../../shared/status/StateChip.tsx';
 import { INSIGHTS, type InsightsFigure } from '../../copy.ts';
-import { percentOrDash } from '../../format.ts';
-import { Muted } from '../Muted.tsx';
+import { insightsHref } from '../../search.ts';
 import { Ghost } from './Ghost.tsx';
-import { rise } from './motion.ts';
-import styles from './overview.module.css';
 import type { OverviewProps } from './props.ts';
-import { SeePeople } from './SeePeople.tsx';
+
+const R = INSIGHTS.reviews;
 
 const STAGES: readonly { stage: WsInsightsReviewStage; figure: InsightsFigure; count: (r: WsInsightsOverview['reviews']) => number }[] = [
   { stage: 'awaiting_self', figure: 'review_awaiting_self', count: (r) => r.awaitingSelf },
@@ -18,51 +17,37 @@ const STAGES: readonly { stage: WsInsightsReviewStage; figure: InsightsFigure; c
   { stage: 'acknowledged', figure: 'review_acknowledged', count: (r) => r.acknowledged },
 ];
 
-/** The current cycle: manager reviews in as a ring, and the people at each stage as bars, each a link to who they are. */
+type CycleState = keyof typeof R.cycleStates;
+const isCycleState = (state: string): state is CycleState => Object.hasOwn(R.cycleStates, state);
+
+/** The current cycle: its name as the card's title and its state as the one chip, then the people at each stage as a bar list. */
 export function ReviewsCard({ overview, search }: OverviewProps): ReactNode {
   const r = overview?.reviews;
   const cycle = r?.cycle ?? null;
-  const total = r?.total ?? 0;
+  const state = cycle === null || !isCycleState(cycle.state) ? null : cycle.state;
+  // ADOPT: BarList (the kit's) in place of the bar chart's rows
   return (
     <Card
-      heading={INSIGHTS.reviews.title}
-      headingLevel={2}
-      {...rise(overview !== null)}
-      description={r === undefined ? <SkeletonBar width="50%" /> : cycle === null ? INSIGHTS.reviews.noCycle : INSIGHTS.reviews.cycle(cycle.name, INSIGHTS.reviews.states[cycle.state] ?? cycle.state)}
+      as="section"
+      fixed
+      className="motion-rise"
+      icon="clipboard"
+      heading={cycle === null ? R.title : R.cycleName(cycle.name)}
+      {...(state === null ? {} : { actions: <StateChip kind="reviewCycle" state={state}>{R.cycleStates[state]}</StateChip> })}
+      more={{ label: R.more, items: STAGES.map(({ stage, figure }) => ({ id: figure, label: R.stages[stage], href: insightsHref(search, { figure, person: undefined }) })) }}
     >
-      <div className={styles.cardBody}>
-        <div className={styles.ring}>
-          <Ghost ready={r !== undefined}>
-            <Donut label={INSIGHTS.reviews.chart} value={r?.managerDonePercent ?? 0} valueText={percentOrDash(r?.managerDonePercent ?? null)} caption={INSIGHTS.reviews.caption} size="sm" tone="accent" />
-          </Ghost>
-        </div>
-        <ul className={styles.rows}>
-          {STAGES.map(({ stage, figure, count }) => {
-            const n = r === undefined ? 0 : count(r);
-            return (
-              <li key={stage} className={styles.stage}>
-                {r === undefined ? (
-                  <SkeletonBar width="50%" />
-                ) : n > 0 ? (
-                  <SeePeople figure={figure} search={search}>
-                    {INSIGHTS.reviews.stages[stage]}
-                  </SeePeople>
-                ) : (
-                  <Muted>{INSIGHTS.reviews.stages[stage]}</Muted>
-                )}
-                <ProgressBar
-                  label={INSIGHTS.reviews.stages[stage]}
-                  hideLabel
-                  size="sm"
-                  value={total === 0 ? 0 : (n * 100) / total}
-                  valueText={INSIGHTS.reviews.share(n, total)}
-                  tone={stage === 'published' || stage === 'acknowledged' ? 'positive' : 'accent'}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {r !== undefined && cycle === null ? (
+        <EmptyState size="compact" headingLevel={3} title={R.noCycle}>
+          {R.noCycleBody}
+        </EmptyState>
+      ) : (
+        <Ghost ready={r !== undefined}>
+          <BarChart
+            label={R.chart}
+            data={STAGES.map(({ stage, count, figure }) => ({ label: R.stages[stage], value: r === undefined ? 0 : count(r), tone: figure === 'review_published' || figure === 'review_acknowledged' ? ('positive' as const) : ('accent' as const) }))}
+          />
+        </Ghost>
+      )}
     </Card>
   );
 }

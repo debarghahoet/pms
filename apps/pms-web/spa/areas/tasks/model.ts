@@ -1,7 +1,8 @@
 // My tasks' model (09 SCR-02, §3.4; UX-07, UX-08): API-007's list, which comes earliest due first, in SCR-02's urgency
 // groups, and the words around each task. Its link, name and due badge are in ../../shared/tasks.ts, which Home uses too.
 import type { Task } from '@pms/contracts/api';
-import { daysBetween, formatPeriod } from '../../format.ts';
+import { daysBetween, formatDate, formatPeriod } from '../../format.ts';
+import { dueBadge, taskHref, taskTitle } from '../../shared/tasks.ts';
 import { TASKS } from './copy.ts';
 import { GROUP_ORDER, type GroupKey } from './route.ts';
 
@@ -11,6 +12,9 @@ import { GROUP_ORDER, type GroupKey } from './route.ts';
  * allows *(proposal)*.
  */
 export const THIS_WEEK_DAYS = 7;
+
+/** A task due within this many days is amber; one past its date is red (as on Home's list). */
+export const SOON_DAYS = 2;
 
 export interface TaskGroup {
   key: GroupKey;
@@ -41,7 +45,60 @@ export function taskContext(task: Task): string[] {
   return [task.programme.title, formatPeriod(task.cycle.periodKey), ...delegated];
 }
 
+/** What every task of a list of more than one has in common (the programme, the month): said once, in the card's foot, and left off each row. */
+export function sharedContext(tasks: readonly Task[]): string[] {
+  if (tasks.length < 2) return [];
+  const [first, ...rest] = tasks.map(taskContext);
+  return (first ?? []).filter((part) => rest.every((parts) => parts.includes(part)));
+}
+
 /** Each task's key in the list. */
 export function taskKey(task: Task): string {
   return task.kind === 'hold_checkin' ? `hold:${task.assignmentId}` : `acknowledge:${task.recordId}`;
+}
+
+export type Urgency = 'soon' | 'overdue';
+
+/** One row of the list, worked out from the task: its words, how soon, and the whole sentence a screen reader gets with the link. */
+export interface TaskRowData {
+  key: string;
+  href: string;
+  title: string;
+  /** Under the title: what differs from row to row, then the due date. */
+  meta: string;
+  /** At the row's end: "In 2 days", "19 days overdue". */
+  relative: string;
+  urgency: Urgency | undefined;
+  /** The row's glyph: a draft is half drawn, a check-in to acknowledge is ticked. */
+  glyph: 'circle' | 'half-circle' | 'check-circle';
+  /** Its name for a screen reader: "Not started", "Draft", "To acknowledge". */
+  glyphLabel: string;
+  /** The link's description: its state, its context and its due sentence, in full. */
+  description: string;
+  /** A check-in not started: a write the PMS may refuse (read-only, view-only). */
+  starts: boolean;
+}
+
+const SEPARATOR = ' · ';
+
+export function rowOf(task: Task, today: string, shared: readonly string[]): TaskRowData {
+  const days = daysBetween(today, task.dueOn);
+  const date = formatDate(task.dueOn, { dense: true, today });
+  const own = taskContext(task).filter((part) => !shared.includes(part));
+  const state = task.kind === 'hold_checkin' ? task.state : 'acknowledge';
+  const glyph = state === 'pending' ? 'circle' : state === 'in_progress' ? 'half-circle' : 'check-circle';
+  const glyphLabel = TASKS.row.glyph[state];
+  const urgency: Urgency | undefined = days < 0 ? 'overdue' : days <= SOON_DAYS ? 'soon' : undefined;
+  return {
+    key: taskKey(task),
+    href: taskHref(task),
+    title: taskTitle(task, today),
+    meta: [...(state === 'in_progress' ? [glyphLabel] : []), ...own, days < 0 ? TASKS.row.wasDueOn(date) : TASKS.row.dueOn(date)].join(SEPARATOR),
+    relative: days < 0 ? TASKS.row.lateBy(-days) : days === 0 ? TASKS.row.today : TASKS.row.inDays(days),
+    urgency,
+    glyph,
+    glyphLabel,
+    description: [...(state === 'acknowledge' ? [] : [glyphLabel]), ...taskContext(task), dueBadge(task, today).text].join(SEPARATOR),
+    starts: task.kind === 'hold_checkin' && task.recordId === null,
+  };
 }

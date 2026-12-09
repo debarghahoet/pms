@@ -64,8 +64,8 @@ const described = (element: Element) =>
     .split(' ')
     .map((id) => document.getElementById(id)?.textContent)
     .join(' ');
-/** The list under a group's h2. */
-const group = (name: string) => screen.getByRole('heading', { level: 2, name }).nextElementSibling as HTMLElement;
+/** The one card of open tasks. */
+const card = () => screen.getByRole('region', { name: TASKS.card.heading });
 /** The levels of the page's headings, in reading order. */
 const headingLevels = () => [...document.querySelectorAll('main h1, main h2, main h3, main h4')].map((node) => Number(node.tagName.slice(1)));
 const press = (name: string) => act(() => fireEvent.click(screen.getByRole('button', { name })));
@@ -98,49 +98,62 @@ async function openTasks(worker: FakeWorker, path = '/tasks') {
 }
 
 describe('SCR-02: the list', () => {
-  it('groups the tasks by urgency, each group an h2 over its list, and each task one link described by its line', async () => {
+  it('lists the open tasks, most urgent first, in one card, each task one link described by its line', async () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] });
     await openTasks(worker);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title);
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual(['Overdue', 'Due this week', 'Later']);
+    const rows = within(card()).getAllByRole('link');
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(['Acknowledge your check-in of Fri 29 Jan', HOLD, TASKS.hold('Engineer F')]);
 
-    const overdue = within(group('Overdue')).getByRole('link', { name: 'Acknowledge your check-in of Fri 29 Jan' });
+    const overdue = rows[0] as HTMLElement;
     expect(overdue.getAttribute('href')).toBe(`/check-ins/${OVERDUE_ACKNOWLEDGEMENT.recordId}`);
     expect(described(overdue)).toBe('Tech growth check-ins · Overdue by 19 days (was due Fri 5 Feb)');
-    expect(overdue.closest('li')?.querySelector('[data-component="icon"]')).toBeTruthy(); // △ beside the words
+    expect(overdue.textContent).toContain('19 days overdue');
+    expect(overdue.querySelector('[data-component="icon"]')).toBeTruthy(); // a bare glyph beside the words
 
-    const hold = within(group('Due this week')).getByRole('link', { name: HOLD });
+    const hold = rows[1] as HTMLElement;
     expect(hold.getAttribute('href')).toBe(`/check-ins/${IDS.assignment}/edit`);
     expect(described(hold)).toBe('Not started · Tech growth check-ins · February 2027 · Due Fri 26 Feb · in 2 days');
 
-    const delegated = within(group('Later')).getByRole('link', { name: TASKS.hold('Engineer F') });
-    expect(described(delegated)).toBe(
-      'Not started · Tech growth check-ins · March 2027 · for Department head E · Due Wed 31 Mar · in 35 days',
-    );
-    expect(screen.getAllByRole('link', { name: /^(Hold|Acknowledge)/ })).toHaveLength(3);
+    const delegated = rows[2] as HTMLElement;
+    expect(described(delegated)).toBe('Not started · Tech growth check-ins · March 2027 · for Department head E · Due Wed 31 Mar · in 35 days');
     expect(reads(worker)).toBe(1);
   });
 
-  it('leads with how many are overdue, due this week and later, each with a line saying what it means', async () => {
+  it('says once what every row shares, in the card foot, and leaves it off the rows', async () => {
+    await openTasks(checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] }));
+    expect(within(card()).getByText(TASKS.card.sharedFoot('Tech growth check-ins'))).toBeTruthy();
+    const first = within(card()).getAllByRole('link')[0] as HTMLElement;
+    expect(first.textContent).not.toContain('Tech growth check-ins');
+    expect(first.textContent).toContain('Was due Fri 5 Feb');
+  });
+
+  it('leads with how many are overdue, due this week and later, each with a line saying what it means, and no link', async () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] });
     await openTasks(worker);
     const figure = (label: string) => screen.getByRole('group', { name: label }).textContent ?? '';
     expect(figure(TASKS.tiles.overdue)).toContain(TASKS.tiles.overdueSome);
     expect(figure(TASKS.tiles.thisWeek)).toContain(TASKS.tiles.ofOpen(3));
     expect(figure(TASKS.tiles.later)).toContain(TASKS.tiles.laterHelp);
-    // each figure opens its group, in the address
-    const main = within(screen.getByRole('main'));
-    expect(main.getByRole('link', { name: TASKS.tiles.showOverdue }).getAttribute('href')).toBe('/tasks?due=overdue');
-    expect(main.getByRole('link', { name: TASKS.tiles.showThisWeek }).getAttribute('href')).toBe('/tasks?due=thisWeek');
-    expect(main.getByRole('link', { name: TASKS.tiles.showLater }).getAttribute('href')).toBe('/tasks?due=later');
+    expect(within(screen.getByRole('group', { name: TASKS.tiles.label })).queryAllByRole('link')).toHaveLength(0); // the filter chooses, not the tiles
   });
 
-  it('shows one group alone when the address asks for it, with the way back to all of them', async () => {
+  it('colours the figures by what they count: overdue red, due this week amber, later and zero neutral', async () => {
+    await openTasks(checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] }));
+    const tone = (label: string) => screen.getByRole('group', { name: label }).getAttribute('data-tone');
+    expect(tone(TASKS.tiles.overdue)).toBe('danger');
+    expect(tone(TASKS.tiles.thisWeek)).toBe('warning');
+    expect(tone(TASKS.tiles.later)).toBeNull();
+  });
+
+  it('shows one group alone when the filter asks for it, kept in the address', async () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] });
     await openTasks(worker, '/tasks?due=overdue');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual(['Overdue']);
-    expect(screen.getByRole('link', { name: TASKS.tiles.showAll }).getAttribute('href')).toBe('/tasks');
-    expect(reads(worker)).toBe(1);
+    expect(within(card()).getAllByRole('link').map((row) => row.getAttribute('aria-label'))).toEqual(['Acknowledge your check-in of Fri 29 Jan']);
+    expect(screen.getByRole('radio', { name: TASKS.filters.overdue }).getAttribute('aria-checked')).toBe('true');
+    await act(() => fireEvent.click(screen.getByRole('radio', { name: TASKS.filters.all })));
+    await waitFor(() => expect(within(card()).getAllByRole('link')).toHaveLength(3));
+    expect(reads(worker)).toBeGreaterThanOrEqual(1);
   });
 
   it('opens a draft in progress at its record, marked as a draft', async () => {
@@ -148,26 +161,27 @@ describe('SCR-02: the list', () => {
     const hold = link(HOLD);
     expect(hold.getAttribute('href')).toBe(RECORD_PATH);
     expect(described(hold)).toMatch(/^Draft · /);
+    expect(hold.textContent).toContain(TASKS.row.glyph.in_progress); // a draft is the one row that says its state in words
   });
 
   it('says there is nothing to do, with no list, when API-007 sends none', async () => {
     await openTasks(signedIn());
     expect(screen.getByText(TASKS.empty)).toBeTruthy();
-    // the empty state is the page's first section: its heading is the h2, so the outline goes from h1 to h2 with no level missing
-    expect(headingLevels()).toEqual([1, 2]);
-    expect(within(screen.getByRole('main')).queryByRole('list')).toBeNull();
+    // the card's heading is the h2 and the empty state its h3, so the outline has no level missing
+    expect(headingLevels()).toEqual([1, 2, 3]);
+    expect(within(card()).queryByRole('list')).toBeNull();
   });
 
-  it('keeps the outline whole when a figure opens a group that has nothing in it: h1, then the empty state as an h2', async () => {
+  it('keeps the card, and says so, when the filter opens a group that has nothing in it', async () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [] });
     await openTasks(worker, '/tasks?due=overdue');
-    expect(headingLevels()).toEqual([1, 2]);
-    expect(screen.getByRole('heading', { level: 2, name: TASKS.tiles.nothingHere })).toBeTruthy();
+    expect(headingLevels()).toEqual([1, 2, 3]);
+    expect(screen.getByRole('heading', { level: 3, name: TASKS.tiles.nothingHere })).toBeTruthy();
   });
 
-  it('has an h1, then one h2 per group, with no heading level missing', async () => {
+  it('has an h1, then the card as an h2, with no heading level missing', async () => {
     await openTasks(checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] }));
-    expect(headingLevels()).toEqual([1, 2, 2, 2]);
+    expect(headingLevels()).toEqual([1, 2]);
   });
 
   it("offers no link to a check-in not started in read-only mode, which can't start it; a draft still opens", async () => {
@@ -177,7 +191,7 @@ describe('SCR-02: the list', () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [draft], answers: { 'GET /api/v1/session': () => json(session) } });
     await openTasks(worker);
     expect(screen.queryByRole('link', { name: HOLD })).toBeNull();
-    expect(screen.getByText(HOLD)).toBeTruthy();
+    expect(screen.getByRole('group', { name: HOLD })).toBeTruthy();
     expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/check-ins/${draftId}`);
   });
 });
@@ -192,7 +206,7 @@ describe('SCR-02: while an admin views as the person (view only)', () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [draft], answers: { 'GET /api/v1/session': () => json(session) } });
     await openTasks(worker);
     expect(screen.queryByRole('link', { name: HOLD })).toBeNull();
-    const held = screen.getByText(HOLD);
+    const held = screen.getByRole('group', { name: HOLD });
     expect(described(held)).toContain('Not started');
     expect(described(held)).toContain('view only');
     expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/check-ins/${draftId}`);
@@ -214,7 +228,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(region?.querySelectorAll('li')).toHaveLength(5);
-    expect(region?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(17); // the group's title, two per row, and two in each of the three figures (the figure and its comparison)
+    expect(region?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(16); // two per row, and two in each of the three figures (the figure and its comparison)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title); // the route's title, shown at once
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)
@@ -329,7 +343,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
   it('the employee opens it from their list and acknowledges it; back on My tasks, it has gone', async () => {
     const worker = checkinWorker({ viewer: PEOPLE.subject, record: submittedRecord() });
     const { go } = await openTasks(worker);
-    const acknowledge = within(group('Due this week')).getByRole('link', { name: 'Acknowledge your check-in of Wed 24 Feb' });
+    const acknowledge = within(card()).getByRole('link', { name: 'Acknowledge your check-in of Wed 24 Feb' });
     expect(described(acknowledge)).toBe('Tech growth check-ins · Due Wed 3 Mar · in 7 days');
     expect(await go(acknowledge.getAttribute('href') ?? '')).toBeTruthy();
     await press(ACKNOWLEDGE.button);

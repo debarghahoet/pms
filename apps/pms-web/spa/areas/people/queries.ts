@@ -1,7 +1,7 @@
 // The people area's reads. Every key starts with `people`, so a write that changes a person invalidates them all at
 // once (`invalidates: PEOPLE_READS`). The page's loader reads the departments (every screen needs their names); the
 // directory, the admin table and a person are read where they are shown, with the filters in their keys.
-import { WS_PEOPLE_ENDPOINTS, WS_PEOPLE_PAGE_DEFAULT, type WsPeopleState } from '@pms/contracts/api';
+import { WS_PEOPLE_ENDPOINTS, type WsPeopleState } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
 import { loadQuery } from '../../shared/load.ts';
@@ -10,7 +10,7 @@ import { loadQuery } from '../../shared/load.ts';
 export const PEOPLE_READS = [['people'], ['org']] as const;
 
 /** The rows a page of the directory and of the admin table holds. */
-export const PAGE_SIZE = WS_PEOPLE_PAGE_DEFAULT;
+export const PAGE_SIZE = 25;
 
 export interface ListFilters {
   /** The search text, trimmed; '' for none. */

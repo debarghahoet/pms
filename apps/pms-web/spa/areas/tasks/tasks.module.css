@@ -1,97 +1,132 @@
-/* My tasks (09 SCR-02, W-01, W-02): the page header, then the task list, one bottom-anchored region (12 LS-2). Nothing
-   sits below the region, so its skeleton, its groups and its messages never move anything. The skeleton
-   (./skeleton.tsx) uses these boxes too (11 §11.6 rule 1). */
+/* My tasks (09 SCR-02, W-01, W-02): the page header, the filter, the figures and the open tasks in one card of the chart row's height.
+   A row is 56 high (--size-row-list), set by the list's grid, so a long title never changes it: a bare 16 glyph, two lines that do not
+   wrap (14 over 13, 20 line each), how soon, no lines between rows. A line that is too long fades out at its edge. The skeleton
+   (./skeleton.tsx) uses these boxes too (11 §11.6 rule 1). Tokens only. */
 @layer components {
-  /* the region: a message, then the groups, 32 apart (11 rule S4: page section to page section, W-01) */
-  .list {
+  .rows {
     display: grid;
-    gap: var(--space-8);
-    min-inline-size: 0;
-  }
-
-  /* a group: its h2, then its list (12 CMP-33) */
-  .group {
-    display: grid;
-    gap: var(--space-2);
-    min-inline-size: 0;
-  }
-
-  .groupTitle {
-    margin: 0;
-    font-family: var(--text-section-title-family);
-    font-size: var(--text-section-title);
-    font-weight: var(--text-section-title-weight);
-    line-height: var(--text-section-title-lh);
-    letter-spacing: var(--text-section-title-tracking);
-  }
-
-  /* 12 between tasks (12 CMP-47) */
-  .items {
-    display: grid;
-    gap: 0;
+    grid-auto-rows: var(--size-row-list);
     margin: 0;
     padding: 0;
     list-style: none;
+    min-inline-size: 0;
   }
 
-  .task {
+  .row {
+    position: relative;
     display: grid;
-    gap: var(--space-1);
-    min-inline-size: 0;
-    padding-block: var(--space-2);
-    border-block-start: var(--size-border) solid var(--color-border);
-  }
-
-  .task:first-child {
-    border-block-start: 0;
-  }
-
-  /* the task's line: the standalone link's target, 24 (44 on touch), so a skeleton bar sits in the same box */
-  .title {
-    display: flex;
     align-items: center;
-    min-block-size: var(--size-target-min);
     min-inline-size: 0;
-    font-family: var(--text-ui-family);
+  }
+
+  /* each row enters 20 ms after the one before it (the kit's `--index`), the sixth and later together */
+  .row:nth-child(2) {
+    --index: 1;
+  }
+  .row:nth-child(3) {
+    --index: 2;
+  }
+  .row:nth-child(4) {
+    --index: 3;
+  }
+  .row:nth-child(5) {
+    --index: 4;
+  }
+  .row:nth-child(n + 6) {
+    --index: 5;
+  }
+
+  .row .rowLink,
+  .row .rowLink[data-variant="standalone"] {
+    display: grid;
+    grid-template-columns: var(--size-icon-sm) minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    color: var(--color-text);
+    text-decoration-line: none;
+  }
+
+  /* the whole row is the link */
+  a.rowLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .row:has(a.rowLink[data-focus-visible]) {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(var(--size-focus-ring) * -1);
+  }
+
+  /* where the task stands as a bare 16 glyph in muted ink, level with the first line; amber when due soon, red when late */
+  .glyph {
+    display: grid;
+    align-self: start;
+    margin-block-start: var(--space-0-5);                     /* a 16 glyph centred on the 20 line */
+    min-inline-size: var(--size-icon-sm);
+    min-block-size: var(--size-icon-sm);
+    color: var(--color-text-muted);
+  }
+  .glyph[data-urgency="soon"] {
+    color: var(--color-warning-text);
+  }
+  .glyph[data-urgency="overdue"] {
+    color: var(--color-danger-text);
+  }
+
+  .words {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .title,
+  .meta {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    /* a line that is too long fades out at its end; the link's name and description carry the whole text */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+  }
+
+  .title {
     font-size: var(--text-ui);
-    font-weight: var(--text-ui-weight);
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);
-    overflow-wrap: anywhere;
-  }
-  @media (pointer: coarse) {
-    .title {
-      min-block-size: var(--size-control-touch);
-    }
   }
 
-  /* the line under it: status, programme, month, "for [manager]", then the due badge; it wraps, never cut */
   .meta {
-    margin: 0;
     color: var(--color-text-muted);
-    font-family: var(--text-help-family);
     font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
     line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
-    overflow-wrap: anywhere;
-  }
-
-  /* a shape beside its word, 6 apart (11 rule S4, 16 px icon); CMP-34's chip and CMP-35's △ */
-  .status,
-  .due {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1-5);
-    vertical-align: top;
-  }
-
-  .due {
     font-variant-numeric: var(--font-numeric);
   }
 
-  /* overdue: warning text with △, never a red page (09 §3.7; 12 CMP-35) */
-  .overdue {
+  /* how soon: small and muted, amber within two days, red when late */
+  .relative {
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+  }
+  .relative[data-urgency="soon"] {
     color: var(--color-warning-text);
+  }
+  .relative[data-urgency="overdue"] {
+    color: var(--color-danger-text);
+  }
+
+  /* the card's foot: what every row shares, said once, in muted words */
+  .shared {
+    display: block;
+    flex: 1 1 auto;
+    color: var(--color-text-muted);
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
   }
 }

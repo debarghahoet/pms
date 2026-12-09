@@ -107,14 +107,14 @@ async function openInsights(worker: FakeWorker, path = '/insights') {
 }
 
 describe('Insights: the overview', () => {
-  it('leads with what needs attention, then the figures, each with the people behind it one press away', async () => {
+  it('leads with the figures, then the week and what needs attention, each with the people behind it one press away', async () => {
     const worker = signedIn(MANAGER, read(() => OVERVIEW));
     await openInsights(worker);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(INSIGHTS.title);
     expect(document.title).toBe('Insights · PMS');
-    // the first section is what needs attention, as the UX rules ask
+    // the chart row: the week's activity, then what needs attention; the panel row: goals, feedback and reviews
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent);
-    expect(headings[0]).toBe(INSIGHTS.attention.title);
+    expect(headings).toEqual([INSIGHTS.activity.title, INSIGHTS.attention.title, INSIGHTS.goals.title, INSIGHTS.feedback.title, 'Second half 2026']); // the reviews card is titled by its cycle
     const attention = screen.getByRole('region', { name: INSIGHTS.attention.title });
     const lines = within(attention).getAllByRole('listitem');
     // a count animates up from 0 (its final figure is read from the start), so each line is checked for its label, its figure and its link
@@ -130,21 +130,27 @@ describe('Insights: the overview', () => {
     lines.forEach((line, index) => {
       const [label, count] = expected[index] as [string, string];
       expect(line.textContent?.startsWith(`${label}${count}`), label).toBe(true);
-      // six lines share the words "See people", so each link's name says which line it opens
-      expect(within(line).getByRole('link', { name: INSIGHTS.attention.seeLabel(label) }).textContent).toBe(INSIGHTS.attention.see);
+      // the whole row is the link: its name says what it counts, how many, and where it goes
+      expect(within(line).getByRole('link', { name: INSIGHTS.attention.rowName(label, Number(count)) })).toBeTruthy();
     });
-    // four tiles, each with a comparison that is the link to its people
+    // four tiles; a figure with people behind it is the link to them, and its line adds a fact the value does not say
     for (const label of [INSIGHTS.tiles.goals, INSIGHTS.tiles.aligned, INSIGHTS.tiles.targets, INSIGHTS.tiles.meetings]) {
       expect(main().getByRole('group', { name: label })).toBeTruthy();
     }
-    expect(main().getByRole('link', { name: INSIGHTS.tiles.stale(1) }).getAttribute('href')).toBe('/insights?figure=goals_stale');
-    expect(main().getByRole('link', { name: INSIGHTS.tiles.behind(1, 2) }).getAttribute('href')).toBe('/insights?figure=targets_behind');
-    expect(main().getByRole('link', { name: /Up 1/ }).getAttribute('href')).toBe('/insights?figure=meetings_held');
-    // the charts say their figures in words
+    const strip = within(screen.getByRole('group', { name: INSIGHTS.tiles.label }));
+    expect(strip.getByText(INSIGHTS.tiles.stale(1))).toBeTruthy();
+    expect(strip.getByRole('link', { name: INSIGHTS.tiles.showUnaligned }).getAttribute('href')).toBe('/insights?figure=goals_unaligned');
+    expect(strip.getByRole('link', { name: INSIGHTS.tiles.showBehind }).getAttribute('href')).toBe('/insights?figure=targets_behind');
+    expect(strip.getByRole('link', { name: INSIGHTS.tiles.showHeld }).getAttribute('href')).toBe('/insights?figure=meetings_held');
+    // the charts say their figures in words, and the legend carries the totals
+    expect(main().getByRole('group', { name: INSIGHTS.activity.chart })).toBeTruthy();
+    expect(screen.getByText(`${INSIGHTS.activity.goals} 9`)).toBeTruthy();
+    expect(screen.getByText(`${INSIGHTS.activity.meetings} 3`)).toBeTruthy();
     expect(main().getByRole('group', { name: INSIGHTS.goals.chart })).toBeTruthy();
     expect(main().getByRole('img', { name: INSIGHTS.feedback.chart })).toBeTruthy();
-    expect(main().getByRole('img', { name: INSIGHTS.reviews.chart })).toBeTruthy();
-    expect(screen.getByText(INSIGHTS.reviews.cycle('Second half 2026', 'manager review'))).toBeTruthy();
+    expect(main().getByRole('group', { name: INSIGHTS.reviews.chart })).toBeTruthy();
+    // the cycle's state is the card's one chip, its name the foot
+    expect(within(screen.getByRole('region', { name: INSIGHTS.reviews.cycleName('Second half 2026') })).getByText(INSIGHTS.reviews.cycleStates.manager_review)).toBeTruthy();
     expect(reads(worker)).toBe(1);
   });
 
@@ -154,6 +160,15 @@ describe('Insights: the overview', () => {
     expect(primary?.textContent).toBe(INSIGHTS.download);
     expect(document.querySelector('[data-tour="insights.views"][role="tablist"]')).toBeTruthy();
     expect(document.querySelector('[data-tour="insights.list"]')).toBeTruthy();
+  });
+
+  it('gives a count of none no link and the muted words of a row with nothing behind it, and no figure a colour of its own', async () => {
+    await openInsights(signedIn(MANAGER, read(() => ({ ...OVERVIEW, goals: { ...OVERVIEW.goals, stale: 0 } }))));
+    const row = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByText(INSIGHTS.attention.rows.goals_stale).closest('li') as HTMLElement;
+    expect(within(row).queryByRole('link')).toBeNull();
+    expect(row.textContent).toBe(`${INSIGHTS.attention.rows.goals_stale}0`);
+    // none of the four figures counts something good or bad on its own, so none is coloured
+    expect(document.querySelectorAll('[data-component="kpi-strip-item"][data-tone]')).toHaveLength(0);
   });
 
   it("opens the people behind a figure in a drawer by its address, over the page, and Back is its Close", async () => {
@@ -174,7 +189,7 @@ describe('Insights: the overview', () => {
     const worker = signedIn(MANAGER, read(() => OVERVIEW));
     const { router } = await openInsights(worker);
     // the app's React Aria router provider turns a link press into this navigation (the fake app mounts without it)
-    const link = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByRole('link', { name: INSIGHTS.attention.seeLabel(INSIGHTS.attention.rows.meetings_none) });
+    const link = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByRole('link', { name: INSIGHTS.attention.rowName(INSIGHTS.attention.rows.meetings_none, 2) });
     expect(link.getAttribute('href')).toBe('/insights?figure=meetings_none');
     await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ figure: 'meetings_none' }));
@@ -195,7 +210,7 @@ describe('Insights: the people', () => {
     expect(rows.map(personOf)).toEqual(['Report A1', 'Report A2', 'Report A3']); // goals, most first
     const first = within(rows[0] as HTMLElement).getAllByRole('cell').map((cell) => cell.textContent);
     expect(first).toContain(`${INSIGHTS.people.columns.aligned}33%`);
-    expect(first).toContain(`${INSIGHTS.people.columns.feedback}1 / 2`);
+    expect(first).toContain(`${INSIGHTS.people.columns.feedback}${INSIGHTS.people.feedbackPair('1', '2')}`);
     expect(within(rows[0] as HTMLElement).getByText(INSIGHTS.reviews.stageShort.awaiting_manager)).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText(INSIGHTS.people.noReview)).toBeTruthy();
     // a person with no one-on-one has "Never", not a blank
@@ -208,6 +223,27 @@ describe('Insights: the people', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Report A2' });
     expect(within(drawer).getByText(INSIGHTS.person.goalsValue(2, 2, 0, 0))).toBeTruthy();
     expect(reads(worker)).toBe(1);
+  });
+
+  it('sorts by a column header, in the address, and the other way round on a second press', async () => {
+    const { router } = await openInsights(signedIn(MANAGER, read(() => OVERVIEW)), '/insights?tab=people');
+    const header = (name: string) => within(screen.getByRole('table')).getByRole('button', { name: new RegExp(name) });
+    await act(() => fireEvent.click(header(INSIGHTS.people.columns.goals)));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'people', sort: 'goals' }));
+    expect(router.state.location.search).not.toHaveProperty('dir');
+    await act(() => fireEvent.click(header(INSIGHTS.people.columns.goals)));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ sort: 'goals', dir: 'desc' }));
+  });
+
+  it('pages a long list: 10 rows at a time under the header, with the range and the buttons in the card foot', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => figures(index + 1, `Report B${String(index + 1).padStart(2, '0')}`));
+    await openInsights(signedIn(MANAGER, read(() => ({ ...OVERVIEW, people: 25, items: many }))), '/insights?tab=people');
+    const card = screen.getByRole('region', { name: INSIGHTS.people.cardTitle });
+    expect(within(screen.getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(10);
+    expect(within(card).getByText(INSIGHTS.people.pager.range(1, 10, 25))).toBeTruthy();
+    await act(() => fireEvent.click(within(card).getByRole('button', { name: INSIGHTS.people.pager.next })));
+    await waitFor(() => expect(within(card).getByText(INSIGHTS.people.pager.range(11, 20, 25))).toBeTruthy());
+    expect(personOf(within(screen.getByRole('table')).getAllByRole('row')[1] as HTMLElement)).toBe('Report B11');
   });
 
   it('sorts the other way round, with people who have no value last', async () => {
@@ -227,6 +263,7 @@ describe('Insights: the people', () => {
     expect(worker.calls.at(-1)).toContain(`department=${DEPT_B.id}`);
     expect(await screen.findByText(INSIGHTS.people.none.title)).toBeTruthy();
     expect(screen.getByRole('button', { name: INSIGHTS.people.none.action })).toBeTruthy();
+    expect(screen.getByRole('region', { name: INSIGHTS.people.cardTitle })).toBeTruthy(); // the empty state is in the card, which keeps its place
   });
 });
 
@@ -237,28 +274,27 @@ const outline = (): number[] => [...document.querySelectorAll<HTMLElement>('main
 const neverSkips = (levels: number[]): boolean => levels[0] === 1 && levels.every((level, index) => index === 0 || level <= (levels[index - 1] as number) + 1);
 
 describe('Insights: accessibility', () => {
-  it('has one h1, then headings that never skip: the cards are sections of their own beside "Needs attention"', async () => {
+  it('has one h1, then headings that never skip: five cards, each a topic of its own at the same level', async () => {
     await openInsights(signedIn(MANAGER, read(() => OVERVIEW)));
     const levels = outline();
     expect(levels.filter((level) => level === 1)).toHaveLength(1);
     expect(neverSkips(levels)).toBe(true);
-    // needs attention and the four cards, each a topic of its own at the same level
     expect(levels).toEqual([1, 2, 2, 2, 2, 2]);
   });
 
-  it('keeps the empty states of the People tab at the level right under the h1', async () => {
+  it('keeps the empty states of the People tab one level under their card, which is under the h1', async () => {
     await openInsights(signedIn(ADMIN, read(() => ({ ...EMPTY, people: 0, items: [] }))), '/insights?tab=people');
     expect(screen.getByText(INSIGHTS.people.none.addTitle)).toBeTruthy();
-    expect(outline()).toEqual([1, 2]);
+    expect(outline()).toEqual([1, 2, 3]);
     cleanup();
     await openInsights(signedIn(MANAGER, read((department) => ({ ...EMPTY, people: 0, items: [], departmentId: department ?? null }))), `/insights?tab=people&department=${DEPT_B.id}`);
     expect(screen.getByText(INSIGHTS.people.none.title)).toBeTruthy();
-    expect(outline()).toEqual([1, 2]);
+    expect(outline()).toEqual([1, 2, 3]);
   });
 
   it('returns focus to the link that opened a drawer when it closes', async () => {
     const { router } = await openInsights(signedIn(MANAGER, read(() => OVERVIEW)));
-    const link = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByRole('link', { name: INSIGHTS.attention.seeLabel(INSIGHTS.attention.rows.goals_stale) });
+    const link = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByRole('link', { name: INSIGHTS.attention.rowName(INSIGHTS.attention.rows.goals_stale, 1) });
     act(() => link.focus());
     await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
     const drawer = await screen.findByRole('dialog', { name: INSIGHTS.drawer.titles.goals_stale });
@@ -272,9 +308,9 @@ describe('Insights: accessibility', () => {
 describe('Insights: nothing to show yet', () => {
   it('says there is nothing to measure, with one action: to add people, for an admin on their own', async () => {
     const { router } = await openInsights(signedIn(ADMIN, read(() => EMPTY)));
-    expect(screen.getByRole('heading', { level: 2, name: INSIGHTS.empty.title })).toBeTruthy();
-    // the buttons besides the filters' own: the page's one action and the empty state's
-    const buttons = main().getAllByRole('button').filter((button) => button.closest('[data-component="select"]') === null);
+    expect(screen.getByRole('heading', { level: 3, name: INSIGHTS.empty.title })).toBeTruthy();
+    // the buttons besides the department filter: the page's one action and the empty state's
+    const buttons = main().getAllByRole('button').filter((button) => !(button.textContent ?? '').startsWith(INSIGHTS.filters.department));
     expect(buttons.map((button) => button.textContent)).toEqual([INSIGHTS.download, INSIGHTS.people.none.add]);
     expect(document.querySelector('[data-tour="insights.list"]')).toBeTruthy();
     await press(INSIGHTS.people.none.add);
@@ -296,7 +332,7 @@ describe('Insights: nothing to show yet', () => {
   it('gives a department with nobody in it a way back to every department on the overview too, not a dead end', async () => {
     const worker = signedIn(MANAGER, read((department) => (department === undefined ? OVERVIEW : { ...EMPTY, people: 0, items: [], departmentId: department })));
     const { router } = await openInsights(worker, `/insights?department=${DEPT_B.id}`);
-    expect(screen.getByRole('heading', { level: 2, name: INSIGHTS.people.none.title })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: INSIGHTS.people.none.title })).toBeTruthy();
     expect(screen.queryByText(INSIGHTS.empty.title)).toBeNull();
     await press(INSIGHTS.people.none.action);
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('department'));
@@ -309,10 +345,11 @@ describe('Insights: nothing to show yet', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/goals'));
   });
 
-  it('shows the review ring and its rows at zero when no cycle is running, in the same boxes', async () => {
+  it('says no review cycle is running, in the reviews card, which keeps its place', async () => {
     await openInsights(signedIn(MANAGER, read(() => ({ ...OVERVIEW, reviews: EMPTY.reviews }))));
-    expect(screen.getByText(INSIGHTS.reviews.noCycle)).toBeTruthy();
-    expect(main().getAllByRole('progressbar')).toHaveLength(5);
+    const card = screen.getByRole('region', { name: INSIGHTS.reviews.title });
+    expect(within(card).getByText(INSIGHTS.reviews.noCycle)).toBeTruthy();
+    expect(within(card).queryByRole('group', { name: INSIGHTS.reviews.chart })).toBeNull();
   });
 });
 
@@ -334,7 +371,7 @@ describe('Insights: loading and errors', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(INSIGHTS.attention.title);
     // the page's one action is not operable until there is something to download: pending, not a button that does nothing
     expect(screen.getByRole('button', { name: PAGE_STATES.reloading }).getAttribute('aria-disabled')).toBe('true');
-    expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
+    expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(region?.querySelectorAll('[data-component="skeleton-bar"]').length).toBeGreaterThan(10);
     // the filter row is drawn while loading, so the figures under it do not move when the answer comes
     expect(within(region as HTMLElement).getByRole('group', { name: INSIGHTS.filters.label })).toBeTruthy();

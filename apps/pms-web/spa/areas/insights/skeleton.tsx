@@ -7,11 +7,10 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { Page } from '../../shared/layout.tsx';
+import { Dash } from '../_kit/dash.tsx';
 import { InsightsFilters } from './components/filters/InsightsFilters.tsx';
 import { OverviewBody } from './components/overview/OverviewBody.tsx';
 import { PeopleLoading } from './components/people/PeopleLoading.tsx';
-import { ScopeBar } from './components/ScopeBar.tsx';
-import { Stack } from './components/Stack.tsx';
 import { INSIGHTS } from './copy.ts';
 import { INSIGHTS_TABS } from './tabs.ts';
 
@@ -32,12 +31,10 @@ export function InsightsPending(): ReactNode {
       }
     >
       <Tabs aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab}>
-        <Stack>
-          <ScopeBar scope={<SkeletonBar width="40%" />}>
-            <InsightsFilters tab={tab} departments={[]} department={undefined} sort={search.sort} dir={search.dir} />
-          </ScopeBar>
+        <Dash>
+          <InsightsFilters scope={<SkeletonBar width="40%" />} departments={[]} department={undefined} />
           {tab === 'people' ? <PeopleLoading /> : <OverviewBody overview={null} search={search} />}
-        </Stack>
+        </Dash>
       </Tabs>
     </Page>
   );

@@ -1,66 +1,70 @@
-// One task of the list (12 CMP-47): its verb and object as the row's one link, then a line with its status, programme,
-// month, "for [manager]" and due badge, which is the link's description, so the badge is heard with it.
-import type { Task } from '@pms/contracts/api';
-import { Icon, Link, cx } from '@pms/ui';
+// One task of the list (12 CMP-47), one compact row 56 high: a bare 16 glyph for where the task stands, its verb and object as the
+// row's one link over a muted line of what differs from row to row, and how soon at the end. Neither line wraps: a long one fades out
+// at its edge, and the link's name and description carry the whole text. Shared by the page and its skeleton, so both have the same boxes.
+import { Icon, Link, SkeletonBar, cx } from '@pms/ui';
 import { type ReactNode, useId } from 'react';
-import { TASKS } from '../copy.ts';
-import { dueBadge, taskHref, taskTitle } from '../../../shared/tasks.ts';
-import { taskContext } from '../model.ts';
+import type { TaskRowData } from '../model.ts';
 import styles from '../tasks.module.css';
 
-const SEPARATOR = ' · ';
-
 export interface TaskRowProps {
-  task: Task;
-  /** IST's date, from which the due badge is worked out. */
-  today: string;
+  row: TaskRowData;
   /** A check-in not started can be opened (API-012 starts it). False in read-only mode and while viewing as someone. */
   canStart: boolean;
   /** The visible words that say why a check-in can't be started now, when the page has them (the view-only bar). */
   heldReasonId?: string | undefined;
 }
 
-/** The row's status and due words, the link's description. */
-function TaskMeta({ task, today, id }: { task: Task; today: string; id: string }): ReactNode {
-  const due = dueBadge(task, today);
+/** A row while the list loads: the same boxes, with bars where the words will be. */
+export function TaskRowSkeleton(): ReactNode {
   return (
-    <p id={id} className={styles.meta}>
-      {task.kind === 'hold_checkin' ? (
-        <>
-          <span className={styles.status}>
-            <Icon name={task.state === 'pending' ? 'circle' : 'half-circle'} size="sm" />
-            {TASKS.status[task.state]}
+    <li className={styles.row} aria-hidden="true">
+      <div className={styles.rowLink}>
+        <span className={styles.glyph} />
+        <span className={styles.words}>
+          <span className={styles.title}>
+            <SkeletonBar width="60%" />
           </span>
-          {SEPARATOR}
-        </>
-      ) : null}
-      {taskContext(task).join(SEPARATOR)}
-      {SEPARATOR}
-      <span className={cx(styles.due, due.overdue && styles.overdue)}>
-        {due.overdue ? <Icon name="triangle" size="sm" /> : null}
-        {due.text}
-      </span>
-    </p>
+          <span className={styles.meta}>
+            <SkeletonBar width="40%" />
+          </span>
+        </span>
+      </div>
+    </li>
   );
 }
 
-export function TaskRow({ task, today, canStart, heldReasonId }: TaskRowProps): ReactNode {
-  const metaId = useId();
-  const title = taskTitle(task, today);
-  const opens = canStart || !(task.kind === 'hold_checkin' && task.recordId === null);
+export function TaskRow({ row, canStart, heldReasonId }: TaskRowProps): ReactNode {
+  const descriptionId = useId();
+  const opens = canStart || !row.starts;
+  const words = (
+    <>
+      <span className={styles.glyph} data-urgency={row.urgency} aria-hidden="true">
+        <Icon name={row.glyph} size="sm" />
+      </span>
+      <span className={styles.words}>
+        <span className={styles.title}>{row.title}</span>
+        <span className={styles.meta}>{row.meta}</span>
+      </span>
+      <span className={styles.relative} data-urgency={row.urgency} aria-hidden="true">
+        {row.relative}
+      </span>
+    </>
+  );
   return (
-    <li className={styles.task}>
-      <div className={styles.title}>
-        {opens ? (
-          <Link variant="standalone" href={taskHref(task)} aria-describedby={metaId}>
-            {title}
-          </Link>
-        ) : (
-          // starting is a write the PMS refuses now: the line is words, and says why where it can
-          <span aria-describedby={heldReasonId ? `${metaId} ${heldReasonId}` : metaId}>{title}</span>
-        )}
-      </div>
-      <TaskMeta task={task} today={today} id={metaId} />
+    <li className={cx(styles.row, 'motion-rise')}>
+      <span id={descriptionId} hidden>
+        {row.description}
+      </span>
+      {opens ? (
+        <Link variant="standalone" href={row.href} aria-label={row.title} aria-describedby={descriptionId} className={cx(styles.rowLink)}>
+          {words}
+        </Link>
+      ) : (
+        // starting is a write the PMS refuses now: the row is words, and says why where it can
+        <div className={styles.rowLink} aria-label={row.title} role="group" aria-describedby={heldReasonId ? `${descriptionId} ${heldReasonId}` : descriptionId}>
+          {words}
+        </div>
+      )}
     </li>
   );
 }

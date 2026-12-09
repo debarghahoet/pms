@@ -27,10 +27,10 @@ const PERSON: WsPeoplePerson = {
 };
 
 describe('People: the heading outline', () => {
-  it("never skips a level in the directory: the empty state is an <h2> under the page's one <h1>", async () => {
+  it("never skips a level in the directory: the table's card is an <h2> under the page's one <h1>, and its empty state an <h3>", async () => {
     const worker = signedIn({}, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf() });
     await open('/people?q=zzz', worker, PEOPLE.directory.noMatch.title);
-    expect(outline(main())).toEqual([1, 2]);
+    expect(outline(main())).toEqual([1, 2, 3]);
   });
 
   it('never skips a level in the people admin, empty or not', async () => {

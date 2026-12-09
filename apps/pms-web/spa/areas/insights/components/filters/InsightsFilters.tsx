@@ -1,9 +1,11 @@
-// The row of filters above the figures: the department always (so the row is the same height whatever the answer, and
-// the skeleton draws it before the departments are known), and the sort and its order on the People tab.
-import { cx, Select, SelectItem, Toolbar } from '@pms/ui';
+// The toolbar above the figures, one row: who the figures cover, said once, at the start (muted words), and the department as a
+// compact filter chip with its label inside at the end. The row is the same height whatever the answer, and the skeleton draws it
+// before the departments are known. The order of the People table is chosen in its column headers, so it has no control here.
 import type { ReactNode } from 'react';
-import { INSIGHTS, type InsightsSort, type InsightsTab } from '../../copy.ts';
-import { type InsightsSearch, SORTS } from '../../search.ts';
+import { Toolbar } from '@pms/ui';
+import { FilterChip } from '../../../_kit/FilterChip.tsx';
+import { INSIGHTS } from '../../copy.ts';
+import type { InsightsSearch } from '../../search.ts';
 import styles from './filters.module.css';
 
 interface Option {
@@ -11,60 +13,26 @@ interface Option {
   name: string;
 }
 
-const ORDERS: readonly Option[] = [
-  { id: 'asc', name: INSIGHTS.filters.ascending },
-  { id: 'desc', name: INSIGHTS.filters.descending },
-];
-const SORT_OPTIONS: readonly Option[] = SORTS.map((id) => ({ id, name: INSIGHTS.people.sorts[id] }));
-
 export interface InsightsFiltersProps {
-  tab: InsightsTab;
+  /** Who the figures cover: words, or bars while they load. */
+  scope: ReactNode;
   /** The departments to choose from; empty while loading. */
   departments: readonly Option[];
   /** The chosen department, when it is one of `departments`. */
   department: string | undefined;
-  sort: InsightsSort | undefined;
-  dir: 'asc' | 'desc' | undefined;
   /** What a choice changes; left out by the skeleton, whose controls hold still. */
   onChange?: (change: Partial<InsightsSearch>) => void;
 }
 
-export function InsightsFilters({ tab, departments, department, sort, dir, onChange }: InsightsFiltersProps): ReactNode {
+export function InsightsFilters({ scope, departments, department, onChange }: InsightsFiltersProps): ReactNode {
   const choices: Option[] = [{ id: 'all', name: INSIGHTS.filters.allDepartments }, ...departments];
   const chosen = department !== undefined && departments.some((d) => d.id === department) ? department : 'all';
+  const name = choices.find((choice) => choice.id === chosen)?.name ?? INSIGHTS.filters.allDepartments;
   return (
-    <Toolbar aria-label={INSIGHTS.filters.label}>
-      <Select<Option>
-        className={cx(styles.filter)}
-        label={INSIGHTS.filters.department}
-        items={choices}
-        value={chosen}
-        onChange={(key) => onChange?.({ department: key === null || key === 'all' ? undefined : String(key) })}
-      >
-        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-      </Select>
-      {tab === 'people' ? (
-        <>
-          <Select<Option>
-            className={cx(styles.filter)}
-            label={INSIGHTS.filters.sortBy}
-            items={SORT_OPTIONS}
-            value={sort ?? 'name'}
-            onChange={(key) => onChange?.({ sort: SORTS.find((one) => one === key) ?? undefined })}
-          >
-            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-          </Select>
-          <Select<Option>
-            className={cx(styles.filter)}
-            label={INSIGHTS.filters.order}
-            items={ORDERS}
-            value={dir ?? 'asc'}
-            onChange={(key) => onChange?.({ dir: key === 'desc' ? 'desc' : key === 'asc' ? 'asc' : undefined })}
-          >
-            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-          </Select>
-        </>
-      ) : null}
-    </Toolbar>
+    <Toolbar
+      aria-label={INSIGHTS.filters.label}
+      start={<p className={styles.scope}>{scope}</p>}
+      end={<FilterChip label={INSIGHTS.filters.department} value={name} icon="building" options={choices} onChange={(id) => onChange?.({ department: id === 'all' ? undefined : id })} />}
+    />
   );
 }

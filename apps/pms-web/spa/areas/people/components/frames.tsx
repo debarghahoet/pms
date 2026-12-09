@@ -1,27 +1,7 @@
 // The frames the people area's screens are built in. Each is one box with one job, so a view, a list, a form and a
 // titled block are the same everywhere and a skeleton can stand in the same boxes.
-import { cx } from '@pms/ui';
 import { type FormEvent, type ReactNode, useEffect, useRef } from 'react';
 import styles from './layout.module.css';
-
-/** A view's content: a toolbar, a list and its pager, 24 apart. */
-export function ViewStack({ children }: { children: ReactNode }): ReactNode {
-  return <div className={styles.stack}>{children}</div>;
-}
-
-/** The box a list sits in: as tall as its skeleton, so a table that loads, fails or is empty moves nothing below it. */
-export function ListBox({ children }: { children: ReactNode }): ReactNode {
-  return (
-    <div data-tour="people.list" className={cx(styles.listBox, 'motion-rise')}>
-      {children}
-    </div>
-  );
-}
-
-/** A failed list's message, in a box as tall as the list's skeleton. */
-export function ListState({ children }: { children: ReactNode }): ReactNode {
-  return <div className={styles.listState}>{children}</div>;
-}
 
 export interface FormStackProps {
   /** The id a footer's submit button names in its `form` attribute. */

@@ -6,11 +6,11 @@ import type { ReactNode } from 'react';
 import { PEOPLE } from '../copy.ts';
 import styles from './person.module.css';
 
-const BAR_WIDTHS = ['55%', '45%', '35%', '30%', '60%', '35%', '40%', '50%'] as const;
+const BAR_WIDTHS = ['55%', '45%', '35%', '30%', '25%', '60%', '35%', '40%', '50%'] as const;
 
-export function PersonBodySkeleton({ admin }: { admin: boolean }): ReactNode {
+export function PersonBodySkeleton({ admin, showState = true }: { admin: boolean; showState?: boolean }): ReactNode {
   const words = PEOPLE.details;
-  const terms = [words.department, words.manager, words.reports, ...(admin ? [words.state, words.email, words.employment, words.joined, words.invitation] : [])];
+  const terms = [words.department, words.manager, words.reports, ...(admin ? [...(showState ? [words.state] : []), words.role, words.email, words.employment, words.joined, words.invitation] : [])];
   return (
     <div className={styles.details} aria-busy="true">
       <div className={styles.head}>

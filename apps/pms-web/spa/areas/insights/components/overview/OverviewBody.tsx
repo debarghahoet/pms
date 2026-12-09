@@ -1,26 +1,30 @@
 import type { ReactNode } from 'react';
-import { CardGrid } from '../../../../shared/layout.tsx';
-import { Stack } from '../Stack.tsx';
-import { Attention } from './Attention.tsx';
+import { DashRow } from '../../../_kit/dash.tsx';
+import { ActivityCard } from './ActivityCard.tsx';
+import { AttentionCard } from './AttentionCard.tsx';
 import { FeedbackCard } from './FeedbackCard.tsx';
 import { GoalsCard } from './GoalsCard.tsx';
-import { MeetingsCard } from './MeetingsCard.tsx';
 import type { OverviewProps } from './props.ts';
 import { ReviewsCard } from './ReviewsCard.tsx';
 import { Tiles } from './Tiles.tsx';
 
-/** The whole overview: needs attention first, four figures, then the cards. With `overview` null, its loading state. */
+/**
+ * The overview, in the dashboard grid: four figures, then the week's activity beside what needs attention (the chart row), then
+ * goals by status, feedback and reviews (the panel row). With `overview` null, its loading state, in the same boxes.
+ */
 export function OverviewBody({ overview, search }: OverviewProps): ReactNode {
   return (
-    <Stack>
-      <Attention overview={overview} search={search} />
+    <>
       <Tiles overview={overview} search={search} />
-      <CardGrid columns={2}>
+      <DashRow height="chart" columns="2-1" tour="insights.list">
+        <ActivityCard overview={overview} />
+        <AttentionCard overview={overview} search={search} />
+      </DashRow>
+      <DashRow height="chart" columns="1-1-1">
         <GoalsCard overview={overview} search={search} />
-        <MeetingsCard overview={overview} search={search} />
         <FeedbackCard overview={overview} search={search} />
         <ReviewsCard overview={overview} search={search} />
-      </CardGrid>
-    </Stack>
+      </DashRow>
+    </>
   );
 }

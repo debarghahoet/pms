@@ -68,7 +68,6 @@ export function PeoplePage(): ReactNode {
       }
     >
       {outOfDate ? <PageError variant="warning" /> : null}
-      {admin ? <Tiles roster={totals.data} departments={departments} search={search} /> : null}
       <PeopleViews
         admin={admin}
         view={view}
@@ -80,7 +79,7 @@ export function PeoplePage(): ReactNode {
         onAdd={() => overlays.add.open('one')}
         onAddMany={() => overlays.add.open('many')}
         onAddDepartment={() => overlays.dept.open('new')}
-        onEditDepartment={(id) => overlays.dept.open(id)}
+        tiles={admin ? <Tiles roster={totals.data} departments={departments} search={search} failed={totals.isError && totals.data === undefined} /> : undefined}
       />
       <PeopleOverlays overlays={overlays} search={search} admin={admin} departments={departments} actions={actions} onEdit={openEdit} personHref={personHref} />
       {actions.dialogs}

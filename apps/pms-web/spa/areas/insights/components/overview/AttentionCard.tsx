@@ -1,0 +1,73 @@
+// "Needs attention": what most needs a conversation, six rows in a card of the chart row's height. A row is one compact line, 44
+// high: a bare 16 glyph (amber when it is behind, red when it is off track), what it counts, and how many. A row with people behind
+// it is one link to them; a row of none is plain muted words, so nothing links to an empty drawer. No lines between rows.
+import type { WsInsightsOverview } from '@pms/contracts/api';
+import { Card, Icon, type IconName, Link, SkeletonBar, cx } from '@pms/ui';
+import type { ReactNode } from 'react';
+import { INSIGHTS, type InsightsFigure } from '../../copy.ts';
+import { count } from '../../format.ts';
+import { pendingFeedback } from '../../figures.ts';
+import { insightsHref } from '../../search.ts';
+import styles from './overview.module.css';
+import type { OverviewProps } from './props.ts';
+
+type Urgency = 'warning' | 'danger';
+
+const ATTENTION: readonly { figure: InsightsFigure; icon: IconName; urgency?: Urgency; label: string; count: (o: WsInsightsOverview) => number }[] = [
+  { figure: 'goals_stale', icon: 'goal', urgency: 'warning', label: INSIGHTS.attention.rows.goals_stale, count: (o) => o.goals.stale },
+  { figure: 'goals_awaiting_approval', icon: 'clipboard', label: INSIGHTS.attention.rows.goals_awaiting_approval, count: (o) => o.goals.awaitingApproval },
+  { figure: 'goals_off_track', icon: 'goal', urgency: 'danger', label: INSIGHTS.attention.rows.goals_off_track, count: (o) => o.goals.offTrack },
+  { figure: 'meetings_none', icon: 'calendar', label: INSIGHTS.attention.rows.meetings_none, count: (o) => o.oneOnOnes.peopleWithNone },
+  { figure: 'targets_behind', icon: 'target', urgency: 'warning', label: INSIGHTS.attention.rows.targets_behind, count: (o) => o.targets.behind },
+  { figure: 'feedback_pending', icon: 'message', label: INSIGHTS.attention.rows.feedback_pending, count: (o) => pendingFeedback(o.items) },
+];
+
+export function AttentionCard({ overview, search }: OverviewProps): ReactNode {
+  // ADOPT: Card info tooltip for "what most needs a conversation" in place of a subtitle
+  return (
+    <Card as="section" fixed className="motion-rise" padding="sm" icon="tasks" heading={INSIGHTS.attention.title}>
+      <ul className={styles.rows} role="list">
+        {ATTENTION.map((line) => {
+          const n = overview === null ? null : line.count(overview);
+          if (n === null) {
+            return (
+              <li key={line.figure} className={styles.row} aria-hidden="true">
+                <div className={styles.rowBody}>
+                  <span className={styles.glyph} />
+                  <span className={styles.label}>
+                    <SkeletonBar width="70%" />
+                  </span>
+                  <span className={styles.number}>
+                    <SkeletonBar width="100%" />
+                  </span>
+                </div>
+              </li>
+            );
+          }
+          const body = (
+            <>
+              <span className={styles.glyph} data-urgency={n > 0 ? line.urgency : undefined} aria-hidden="true">
+                <Icon name={line.icon} size="sm" />
+              </span>
+              <span className={styles.label}>{line.label}</span>
+              <span className={styles.number}>{count(n)}</span>
+            </>
+          );
+          return (
+            <li key={line.figure} className={cx(styles.row, 'motion-rise')}>
+              {n > 0 ? (
+                <Link variant="standalone" href={insightsHref(search, { figure: line.figure, person: undefined })} aria-label={INSIGHTS.attention.rowName(line.label, n)} className={cx(styles.rowBody)}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={styles.rowBody} data-none="">
+                  {body}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}

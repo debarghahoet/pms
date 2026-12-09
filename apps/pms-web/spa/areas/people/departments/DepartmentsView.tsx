@@ -1,11 +1,14 @@
-// The departments, for an admin: a table of them with their parent, head and people, and the button that adds one.
-// Adding and editing are in the dialog (./DepartmentDialog.tsx), opened by the address (`?dept=new`, `?dept=<id>`).
+// The departments, for an admin: a table of them with their parent, head and people, in a card that pages, and the button that
+// adds one. Adding and editing are in the dialog (./DepartmentDialog.tsx), opened by the address (`?dept=new`, `?dept=<id>`). The
+// whole list is read at once, so the pages are cut here.
 import type { WsPeopleDepartment } from '@pms/contracts/api';
-import { Button, DataTable, EmptyState, Toolbar } from '@pms/ui';
-import type { ReactNode } from 'react';
+import { Button, EmptyState, Pager, Toolbar } from '@pms/ui';
+import { type ReactNode, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
-import { ListBox, ViewStack } from '../components/frames.tsx';
+import { Dash } from '../../_kit/dash.tsx';
+import { TableCard } from '../components/TableCard.tsx';
 import { PEOPLE } from '../copy.ts';
+import { PAGE_SIZE } from '../queries.ts';
 import { departmentColumns } from './columns.tsx';
 
 export interface DepartmentsViewProps {
@@ -13,45 +16,49 @@ export interface DepartmentsViewProps {
   /** The address of the directory filtered to a department. */
   peopleHref: (departmentId: string) => string;
   onAdd: () => void;
-  onEdit: (id: string) => void;
+  /** The address that opens a department's dialog: the row's link. */
+  editHref: (departmentId: string) => string;
 }
 
-export function DepartmentsView({ departments, peopleHref, onAdd, onEdit }: DepartmentsViewProps): ReactNode {
+const PAGER = {
+  range: (from: number, to: number, total: number): string => (total === 0 ? '' : PEOPLE.pager.shown(from, to, total)),
+  previous: PEOPLE.pager.previous,
+  next: PEOPLE.pager.next,
+  first: PEOPLE.pager.first,
+  last: PEOPLE.pager.last,
+};
+
+export function DepartmentsView({ departments, peopleHref, onAdd, editHref }: DepartmentsViewProps): ReactNode {
   const viewOnly = useViewOnly();
   const words = PEOPLE.departments;
   const write = viewOnlyProps(viewOnly);
+  const [start, setStart] = useState(0);
+  // a department removed since leaves the page it was on empty: step back to the first
+  const from = start >= departments.length ? 0 : start;
   return (
-    <ViewStack>
+    <Dash>
       <Toolbar
-        aria-label={words.caption}
+        aria-label={PEOPLE.filters.departmentsLabel}
         end={
           <Button {...write} onPress={onAdd}>
             {words.add}
           </Button>
         }
       />
-      <ListBox>
-        <DataTable
-          caption={words.caption}
-          columns={departmentColumns({ peopleHref, onEdit, writeProps: write })}
-          rows={departments}
-          rowKey={(d) => d.id}
-          empty={
-            <EmptyState
-              title={words.empty.title}
-              headingLevel={2}
-              reserveRows={5}
-              action={
-                <Button variant="primary" {...write} onPress={onAdd}>
-                  {words.add}
-                </Button>
-              }
-            >
-              {words.empty.body}
-            </EmptyState>
-          }
-        />
-      </ListBox>
-    </ViewStack>
+      <TableCard
+        heading={PEOPLE.cards.departments}
+        caption={words.caption}
+        columns={departmentColumns({ peopleHref })}
+        rowHref={(d) => editHref(d.id)}
+        rows={departments.slice(from, from + PAGE_SIZE)}
+        rowKey={(d) => d.id}
+        empty={
+          <EmptyState title={words.empty.title} headingLevel={3} action={<Button {...write} onPress={onAdd}>{words.add}</Button>}>
+            {words.empty.body}
+          </EmptyState>
+        }
+        footer={<Pager start={from} pageSize={PAGE_SIZE} total={departments.length} labels={PAGER} onChange={setStart} />}
+      />
+    </Dash>
   );
 }

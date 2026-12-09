@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { FilterBar } from '../components/FilterBar.tsx';
-import { ViewStack } from '../components/frames.tsx';
+import { Dash } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
 import { filtersOf, isFiltered, type PeopleSearch } from '../model.ts';
 import { directoryQuery } from '../queries.ts';
@@ -24,9 +24,11 @@ export interface DirectoryViewProps {
   admin: boolean;
   /** Opens the add drawer: the one thing to do in an empty directory, for an admin. */
   onAdd: () => void;
+  /** An admin's figures, between the toolbar and the table. */
+  tiles?: ReactNode;
 }
 
-export function DirectoryView({ search, departments, setSearch, personHref, admin, onAdd }: DirectoryViewProps): ReactNode {
+export function DirectoryView({ search, departments, setSearch, personHref, admin, onAdd, tiles }: DirectoryViewProps): ReactNode {
   const { api } = useWorkspace();
   const viewOnly = useViewOnly();
   const filters = filtersOf(search, false);
@@ -34,12 +36,14 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
   const list = usePeopleList(read, filters.page, setSearch);
   const toPage = (page: number): void => setSearch({ page: page <= 1 ? undefined : page });
   return (
-    <ViewStack>
+    <Dash>
       {/* for someone who cannot add people, the page's one thing to do is to find one: the tours point at the search */}
       <div data-tour={admin ? undefined : 'people.views'}>
         <FilterBar label={PEOPLE.filters.label} q={filters.q} department={filters.department} departments={departments} onChange={setSearch} searchTour={admin ? undefined : 'people.primary'} />
       </div>
+      {tiles}
       <PeopleTable
+        heading={PEOPLE.cards.directory}
         caption={PEOPLE.directory.caption}
         columns={DIRECTORY_COLUMNS}
         list={list}
@@ -57,6 +61,6 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
           />
         }
       />
-    </ViewStack>
+    </Dash>
   );
 }

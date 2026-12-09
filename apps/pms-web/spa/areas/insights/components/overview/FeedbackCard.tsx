@@ -1,40 +1,37 @@
-import { Card, Donut, SkeletonBar } from '@pms/ui';
+import { Card, Donut, Link, SkeletonBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { INSIGHTS } from '../../copy.ts';
 import { pendingFeedback } from '../../figures.ts';
 import { percentOrDash } from '../../format.ts';
+import { insightsHref } from '../../search.ts';
 import { Muted } from '../Muted.tsx';
 import { Ghost } from './Ghost.tsx';
-import { rise } from './motion.ts';
 import styles from './overview.module.css';
 import type { OverviewProps } from './props.ts';
-import { SeePeople } from './SeePeople.tsx';
 
-/** Feedback: the share of what was asked that has been answered, in a ring, and the answers still waiting. */
+const F = INSIGHTS.feedback;
+
+/** Feedback: the share of what was asked that has been answered, in a ring, and under it the answers still waiting (a different fact). */
 export function FeedbackCard({ overview, search }: OverviewProps): ReactNode {
   const f = overview?.feedback;
   const waiting = overview === null ? 0 : pendingFeedback(overview.items);
-  const summary = f === undefined || f.asked === 0 ? INSIGHTS.feedback.none : INSIGHTS.feedback.summary(f.responded, f.asked);
+  const summary = f === undefined || f.asked === 0 ? F.none : F.summary(f.responded, f.asked);
+  // ADOPT: Card info tooltip for the 90-day window in place of a subtitle
   return (
-    <Card heading={INSIGHTS.feedback.title} headingLevel={2} {...rise(overview !== null)}>
-      <div className={styles.cardBody}>
-        <div className={styles.ring}>
-          <Ghost ready={f !== undefined}>
-            <Donut label={INSIGHTS.feedback.chart} value={f?.responseRate ?? 0} valueText={percentOrDash(f?.responseRate ?? null)} caption={INSIGHTS.feedback.caption} summary={summary} tone="accent" />
-          </Ghost>
-          <div className={styles.ringWords}>
-            <p>{f === undefined ? <SkeletonBar width="80%" /> : summary}</p>
-          </div>
-        </div>
-        <div className={styles.links}>
+    <Card as="section" fixed className="motion-rise" icon="message" heading={F.title}>
+      <div className={styles.ringBody}>
+        <Ghost ready={f !== undefined}>
+          <Donut label={F.chart} value={f?.responseRate ?? 0} valueText={percentOrDash(f?.responseRate ?? null)} caption={F.caption} summary={summary} tone="accent" />
+        </Ghost>
+        <div className={styles.ringLine}>
           {overview === null ? (
             <SkeletonBar width="40%" />
           ) : waiting === 0 ? (
-            <Muted>{INSIGHTS.feedback.waiting(0)}</Muted>
+            <Muted>{F.waiting(0)}</Muted>
           ) : (
-            <SeePeople figure="feedback_pending" search={search}>
-              {INSIGHTS.feedback.waiting(waiting)}
-            </SeePeople>
+            <Link variant="standalone" href={insightsHref(search, { figure: 'feedback_pending', person: undefined })}>
+              {F.waiting(waiting)}
+            </Link>
           )}
         </div>
       </div>

@@ -1,53 +1,54 @@
 import type { WsPeopleAdminRow } from '@pms/contracts/api';
-import { type DataTableColumn, Menu } from '@pms/ui';
-import { ViewAsButton } from '../../../shared/viewAs/index.ts';
+import { type DataTableColumn, Menu, type MenuAction } from '@pms/ui';
 import type { PersonActions } from '../actions/usePersonActions.tsx';
 import { asTarget } from '../actions/model.ts';
 import { PersonCell } from '../components/PersonCell.tsx';
-import { StateChips } from '../components/StateChips.tsx';
+import { SendChip, StateChip } from '../components/StateChips.tsx';
 import { Muted, Wrap } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
+import { VIEW_AS } from '../../../shared/viewAs/index.ts';
 import { invitationWords } from '../person/words.ts';
-import styles from './list.module.css';
 
 export interface AdminColumnsOptions {
   actions: PersonActions;
   /** The signed-in admin: no "view as" on their own row. */
   selfId: string;
-  /** The first row's person, whose "view as" the guided tour points at. */
+  /** The first row's person, whose menu the guided tour points at (it holds "View as"). */
   firstId: string | undefined;
+  /** Opens the reason dialog to view as a person; undefined where an admin cannot (already viewing as someone). */
+  onViewAs?: ((person: { id: string; displayName: string }) => void) | undefined;
 }
 
-/** The admin table's columns: the person with their address, where they sit, their state and invitation, and the row's actions. */
-export function adminColumns({ actions, selfId, firstId }: AdminColumnsOptions): DataTableColumn<WsPeopleAdminRow>[] {
+/** The admin table's columns, one line a row: the person, their address, where they sit, their state and invitation, and the row's menu. */
+export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumnsOptions): DataTableColumn<WsPeopleAdminRow>[] {
   const words = PEOPLE.admin.columns;
+  const menu = (p: WsPeopleAdminRow): MenuAction[] => [
+    ...(onViewAs === undefined || p.state === 'deactivated' || p.id === selfId ? [] : [{ id: 'view-as', label: VIEW_AS.button.short, onAction: () => onViewAs({ id: p.id, displayName: p.displayName }) }]),
+    ...actions.items(asTarget(p)),
+  ];
   return [
-    { id: 'person', header: words.person, cell: (p) => <PersonCell name={p.displayName} line={p.workEmail} />, width: '34%' },
-    { id: 'department', header: words.department, cell: (p) => <Wrap>{p.department?.name ?? PEOPLE.noDepartment}</Wrap> },
-    { id: 'manager', header: words.manager, cell: (p) => <Wrap>{p.manager?.displayName ?? PEOPLE.noManager}</Wrap> },
+    { id: 'person', header: words.person, cell: (p) => <PersonCell name={p.displayName} tag={p.isAdmin ? PEOPLE.admin.adminChip : null} />, title: (p) => p.displayName, width: '22%' },
+    { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '22%' },
+    { id: 'department', header: words.department, cell: (p) => <Wrap>{p.department?.name ?? PEOPLE.noDepartment}</Wrap>, title: (p) => p.department?.name ?? PEOPLE.noDepartment },
+    { id: 'manager', header: words.manager, cell: (p) => <Wrap>{p.manager?.displayName ?? PEOPLE.noManager}</Wrap>, title: (p) => p.manager?.displayName ?? PEOPLE.noManager },
+    { id: 'state', header: words.state, cell: (p) => <StateChip state={p.state} />, width: '11%' },
     {
-      id: 'state',
-      header: words.state,
-      cell: (p) => (
-        <span className={styles.state}>
-          <StateChips state={p.state} isAdmin={p.isAdmin} />
-          {p.state === 'invited' ? <Muted>{invitationWords(p)}</Muted> : null}
-        </span>
-      ),
+      id: 'invitation',
+      header: words.invitation,
+      // only a person who has not signed in has an invitation that matters; "no record" is a dash, not a state
+      cell: (p) => (p.state !== 'invited' ? <Muted>{PEOPLE.admin.noInvitation.notInvited}</Muted> : p.invitation === null ? <Muted>{PEOPLE.admin.noInvitation.none}</Muted> : <SendChip state={p.invitation.sendState} />),
+      title: (p) => (p.state === 'invited' ? invitationWords(p) : ''),
+      width: '14%',
     },
     {
       id: 'actions',
       header: words.actions,
       hideHeader: true,
       align: 'end',
+      width: '6%',
       cell: (p) => (
-        <span className={styles.rowActions}>
-          {p.state === 'deactivated' || p.id === selfId ? null : (
-            <span data-tour={firstId === p.id ? 'people.viewas' : undefined}>
-              <ViewAsButton person={{ id: p.id, displayName: p.displayName }} variant="quiet" compact />
-            </span>
-          )}
-          <Menu label={PEOPLE.actions.menuLabel} items={actions.items(asTarget(p))} variant="quiet" size="sm" align="end" />
+        <span data-tour={firstId === p.id ? 'people.viewas' : undefined}>
+          <Menu kind="more" label={PEOPLE.actions.menuLabel} accessibleName={`${PEOPLE.actions.menuLabel}: ${p.displayName}`} items={menu(p)} align="end" />
         </span>
       ),
     },

@@ -69,8 +69,8 @@ describe('People: its own chunk', () => {
     expect(eager).toEqual([
       'components/FilterBar.tsx',
       'components/ListSkeleton.tsx',
+      'components/TableCard.tsx',
       'components/Tiles.tsx',
-      'components/frames.tsx',
       'components/useSearchText.ts',
       'components/viewTabs.ts',
       'copy.ts',
@@ -123,9 +123,9 @@ describe('People: components', () => {
     expect(callers.sort()).toEqual(['mutations.ts', 'queries.ts']);
   });
 
-  it("gives the empty states of the page's lists the level under the page <h1>, never skipping the <h2>", () => {
+  it("gives the empty states of the page's lists the level under their card's <h2>, never skipping a level", () => {
     for (const file of COMPONENTS.filter((candidate) => /^(list|departments)\//.test(rel(candidate)))) {
-      expect(read(file), `${rel(file)}: headingLevel={3} under the page's h1`).not.toMatch(/headingLevel=\{3\}/);
+      expect(read(file), `${rel(file)}: headingLevel={2} would repeat the card's h2 level`).not.toMatch(/headingLevel=\{2\}/);
     }
   });
 });
