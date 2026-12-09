@@ -35,7 +35,7 @@ Five checks before anything ships:
 | 1.3 Sizes come from this scale only. 16 is for long text people read, such as feedback and notes. 18 and 24 are not used on screens. | lint |
 | 1.4 Three inks: `--color-text` for values and titles; `--color-text-muted` for labels, meta lines and secondary text; `--color-text-faint` for axis ticks, placeholders and disabled text. A label is never darker than the value it labels. | review |
 | 1.5 A list row uses at most two sizes and two inks. A card uses at most three sizes. | review |
-| 1.6 Numbers use tabular figures. A unit (%, pts, ₹) is smaller and muted, and sits on the number's baseline. | test |
+| 1.6 Numbers use tabular figures. A unit (%, pts, ₹) is smaller and sits on the number's baseline. It is muted, unless the value carries a status colour (see the status numbers rule in section 4); then it takes the same colour. | test |
 | 1.7 Titles, table headers, chips and buttons stay on one line. Overflow ends in an ellipsis, and the full text is shown in a tooltip. | test |
 
 | Size | Token | Used for |
@@ -120,6 +120,15 @@ The owner's rule (10 Dec): no hover states.
 
 - Accent marks what is interactive, what is selected, and the main data series.
 - Green means on track or good, amber means at risk, behind or due, and red means off track or overdue. Grey means done or inactive. Status colours are never decoration. **review**
+- **Status numbers carry their status colour** (the owner's rule, 10 Dec). Only the big value of a KPI tile is coloured, with its unit. The label, the "of 6", the delta chip and the line below stay neutral. The text shades are `--green-700`, `--amber-700` and `--red-700` (or the tokens' text equivalents), which pass 3:1 contrast at 36. **test**
+  | Tile | Colour of the value |
+  |---|---|
+  | On track, On pace, Ahead | green |
+  | At risk, Behind pace, Entry due, Waiting for your decision | amber |
+  | Off track, Overdue | red |
+  | An average (average progress, average achievement, goal progress, target achievement) | Compared with the share of the period gone: green within 10 points of it or ahead; amber 10 to 25 points behind; red more than 25 behind. This is the targets' pace rule (`PACE_MARGIN`, 10), plus a red band. |
+  | Counts with no good or bad meaning (1:1s held, feedback received, people) | neutral ink |
+  | Any count of 0, and any value before its period starts | neutral ink |
 - The 9-box uses three zones. Green: high/medium, high/high, medium/high. Amber: the diagonal (high/low, medium/medium, low/high). Red: medium/low, low/low, low/medium. Each cell has a light tint of its zone with a stronger border; the cell label is smaller and lighter than the count. **test**
 
 ## 5. Low cognitive load
