@@ -1,0 +1,727 @@
+// @vitest-environment happy-dom
+// Reviews through the fake Worker: my reviews, my team's, the cycles, calibration and the grade scale, and one review's own
+// page. For each: the data, the empty state and its action, a failed read and its reload, the skeleton, and a write with its
+// success and its refusal. Every person is a role label.
+import {
+  type Session,
+  WS_REVIEWS_ENDPOINTS,
+  type WsReviewCalibration,
+  type WsReviewCycleDetail,
+  type WsReviewCycleSummary,
+  type WsReviewDetail,
+  type WsReviewMine,
+  type WsReviewTeam,
+} from '@pms/contracts/api';
+import { toast } from '@pms/ui';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PAGE_STATES } from '../../shared/copy.ts';
+import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
+import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
+import { REVIEWS } from './copy.ts';
+import { addDays, cycleDefaults, keyFor, reviewsHref, reviewsSearch, tabsFor } from './model.ts';
+
+beforeAll(async () => {
+  await Promise.all([import('./pages.tsx'), import('../home/pages.tsx')]);
+});
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mountAnnouncer();
+});
+afterEach(() => {
+  cleanup();
+  toast.clear();
+  unmountAnnouncer();
+  document.title = '';
+  vi.useRealTimers();
+});
+
+const ADMIN: Partial<Session> = { capabilities: ['workspace.admin'] };
+const MANAGER: Partial<Session> = { capabilities: ['workspace.manager'] };
+const press = (name: string) => act(() => fireEvent.click(screen.getByRole('button', { name })));
+const reads = (worker: FakeWorker, call: string) => worker.calls.filter((c) => c.startsWith(call)).length;
+
+const SCALE = [
+  { key: 'outstanding', label: 'Outstanding', description: 'Well beyond the role.', band: 'high', expectedShare: 10 },
+  { key: 'exceeds', label: 'Exceeds expectations', description: 'More than agreed.', band: 'high', expectedShare: 20 },
+  { key: 'meets', label: 'Meets expectations', description: 'What was agreed.', band: 'medium', expectedShare: 50 },
+  { key: 'partially_meets', label: 'Partially meets expectations', description: 'Some gaps.', band: 'low', expectedShare: 15 },
+  { key: 'needs_improvement', label: 'Needs improvement', description: 'Short of the role.', band: 'low', expectedShare: 5 },
+] as const;
+const QUESTIONS = [
+  { id: 'achievements', kind: 'text', text: 'What are you most proud of achieving?', required: true },
+  { id: 'growth', kind: 'text', text: 'Where do you want to grow next?', required: false },
+] as const;
+
+const brief = (n: number, state: WsReviewCycleSummary['state'], more: Partial<WsReviewCycleSummary> = {}) => ({
+  id: fakeId(n),
+  name: `Half year ${n}`,
+  state,
+  periodFrom: '2026-07-01',
+  periodTo: '2026-12-31',
+  selfDueOn: '2026-12-20',
+  managerDueOn: '2027-01-10',
+  ...more,
+});
+const COUNTS = { total: 8, selfSubmitted: 5, managerSubmitted: 2, graded: 0, published: 0, acknowledged: 0 };
+const summary = (n: number, state: WsReviewCycleSummary['state'], counts = COUNTS): WsReviewCycleSummary => ({ ...brief(n, state), counts, createdAt: '2026-12-01T05:30:00.000Z' });
+
+describe('My reviews', () => {
+  const mine = (over: Partial<WsReviewMine['items'][number]>[] = []): WsReviewMine => ({
+    items: [
+      { id: fakeId(101), cycle: brief(1, 'closed'), selfDueOn: '2026-06-20', selfSubmittedAt: '2026-06-10T05:30:00.000Z', publishedAt: '2026-07-20T05:30:00.000Z', acknowledgedAt: '2026-07-21T05:30:00.000Z', finalGrade: { key: 'meets', label: 'Meets expectations' }, next: 'done' },
+      { id: fakeId(102), cycle: brief(2, 'self_review'), selfDueOn: '2026-12-20', selfSubmittedAt: null, publishedAt: null, acknowledgedAt: null, finalGrade: null, next: 'write_self' },
+      ...over.map((o, i) => ({ id: fakeId(110 + i), cycle: brief(3 + i, 'manager_review'), selfDueOn: null, selfSubmittedAt: '2026-12-02T05:30:00.000Z', publishedAt: null, acknowledgedAt: null, finalGrade: null, next: 'wait' as const, ...o })),
+    ],
+  });
+
+  it('puts what needs the person first, with the next step as the one primary action, and every card a link to its review', async () => {
+    const worker = signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine()));
+    const { router } = await openApp('/reviews', worker);
+    expect(document.title).toBe('Reviews · PMS');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(REVIEWS.title);
+    expect(screen.queryByRole('tablist')).toBeNull(); // a person with one view has no tabs
+    const cards = within(within(screen.getByRole('main')).getByRole('list')).getAllByRole('listitem');
+    expect(cards.map((card) => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual(['Half year 2', 'Half year 1']);
+    expect(within(cards[0] as HTMLElement).getByText(REVIEWS.mine.next.write_self)).toBeTruthy();
+    expect(within(cards[0] as HTMLElement).getByText(REVIEWS.stage.self_review)).toBeTruthy();
+    expect(within(cards[1] as HTMLElement).getByText('Meets expectations')).toBeTruthy();
+    const primary = screen.getByRole('button', { name: REVIEWS.mine.writeSelf });
+    expect(primary.getAttribute('data-tour')).toBe('reviews.primary');
+    expect(document.querySelector('[data-tour="reviews.list"]')).not.toBeNull();
+    expect(document.querySelector('[data-tour="reviews.views"]')).not.toBeNull();
+    await act(() => fireEvent.click(primary));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/reviews/${fakeId(102)}`));
+  });
+
+  it('says there are no reviews yet, with nothing to press, to a person who can do nothing about it', async () => {
+    await openApp('/reviews', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] }))));
+    expect(screen.getByText(REVIEWS.mine.empty.title)).toBeTruthy();
+    expect(screen.getByText(REVIEWS.mine.empty.body)).toBeTruthy();
+    expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
+  });
+
+  it('gives an admin one primary action from the empty state: the new cycle, opened at its address', async () => {
+    const worker = signedIn(
+      ADMIN,
+      {
+        ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] })),
+        ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [] })),
+        ...on(WS_REVIEWS_ENDPOINTS['API-295'], () => ({ departments: [], everyone: 3 })),
+      },
+    );
+    const { router } = await openApp('/reviews', worker);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([REVIEWS.tabs.mine, REVIEWS.tabs.team, REVIEWS.tabs.cycles, REVIEWS.tabs.calibration, REVIEWS.tabs.grades]);
+    await press(REVIEWS.mine.empty.action);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'cycles', new: '1' }));
+    expect(await screen.findByRole('dialog', { name: REVIEWS.cycles.new.title })).toBeTruthy();
+  });
+
+  it('says it has nothing to show when the read fails, and its button reads again', async () => {
+    let up = false;
+    const worker = signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => (up ? mine() : apiError('INTERNAL', 500))));
+    await openApp('/reviews', worker);
+    expect(screen.getByText(REVIEWS.failed)).toBeTruthy();
+    up = true;
+    await press(PAGE_STATES.reload);
+    expect(await screen.findByText('Half year 2')).toBeTruthy();
+    expect(reads(worker, 'GET /api/v1/reviews/mine')).toBe(2);
+  });
+
+  it("shows its skeleton after 300 ms, in the page's own boxes and busy, then the page once, announced", async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const worker = signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ready.then(() => mine())));
+    const { router } = await openApp('/me', worker);
+    act(() => {
+      void router.navigate({ to: '/reviews' });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    const region = document.querySelector('main [aria-busy="true"]');
+    expect(region?.getAttribute('data-skeleton')).toBe('shown');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(REVIEWS.title);
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2);
+    act(() => answer());
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
+    expect(screen.getByText('Half year 2')).toBeTruthy();
+    expect(announced().filter((said) => said === REVIEWS.title)).toHaveLength(1);
+  });
+});
+
+describe('Team reviews', () => {
+  const team = (): WsReviewTeam => ({
+    cycles: [brief(2, 'manager_review'), brief(1, 'closed')],
+    cycle: brief(2, 'manager_review'),
+    items: [
+      { id: fakeId(201), subject: wsPerson(11, 'Report A1', { designation: 'Engineer' }), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: true, managerSubmitted: false, proposedGrade: null, finalGrade: null, canWrite: true },
+      { id: fakeId(202), subject: wsPerson(12, 'Report A2'), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: false, managerSubmitted: true, proposedGrade: { key: 'meets', label: 'Meets expectations' }, finalGrade: null, canWrite: false },
+      { id: fakeId(203), subject: wsPerson(13, 'Report C1'), direct: false, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: true, managerSubmitted: false, proposedGrade: null, finalGrade: null, canWrite: false },
+    ],
+  });
+
+  it('leads with the figures and a table of the people, the next assessment as the primary action', async () => {
+    const worker = signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-281'], () => team()));
+    const { router } = await openApp('/reviews?tab=team', worker);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([REVIEWS.tabs.mine, REVIEWS.tabs.team]);
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe(REVIEWS.tabs.team);
+    const tiles = [...document.querySelectorAll('[data-component="stat-tile"]')].map((tile) => tile.textContent);
+    expect(tiles).toHaveLength(3);
+    expect(tiles[1]).toContain(REVIEWS.team.tiles.toWrite);
+    const table = screen.getByRole('table', { name: REVIEWS.team.caption });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => /Report [AC]\d/.exec(row.textContent ?? '')?.[0])).toEqual(['Report A1', 'Report A2', 'Report C1']);
+    expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.skipLevel)).toBeTruthy();
+    expect(within(rows[0] as HTMLElement).getByText(REVIEWS.team.assessment.open)).toBeTruthy();
+    expect(within(rows[1] as HTMLElement).getByText('Meets expectations')).toBeTruthy();
+    expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.assessment.above)).toBeTruthy();
+    // the figure opens what is behind it
+    const show = screen.getByRole('link', { name: REVIEWS.team.tiles.show });
+    expect(show.getAttribute('href')).toBe('/reviews?tab=team&show=todo');
+    await act(() => router.navigate({ href: show.getAttribute('href') ?? '' }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'team', show: 'todo' }));
+    expect(within(screen.getByRole('table', { name: REVIEWS.team.caption })).getAllByRole('row')).toHaveLength(2);
+    expect(reads(worker, 'GET /api/v1/reviews/team')).toBe(1); // a filter is the page's, it reads nothing again
+    await press(REVIEWS.team.primary);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/reviews/${fakeId(201)}`));
+  });
+
+  it('says there is nothing for the team yet, with one way on', async () => {
+    const worker = signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-281'], () => ({ cycles: [], cycle: null, items: [] })));
+    await openApp('/reviews?tab=team', worker);
+    expect(screen.getByText(REVIEWS.team.empty.title)).toBeTruthy();
+    expect(screen.getByRole('button', { name: REVIEWS.team.empty.action }).getAttribute('data-tour')).toBe('reviews.primary');
+  });
+});
+
+describe('Cycles', () => {
+  it('lists the cycles with how far each has got, the latest as figures that open it, and a drawer for one', async () => {
+    const cycles = [summary(2, 'self_review'), summary(1, 'closed', { total: 8, selfSubmitted: 8, managerSubmitted: 8, graded: 8, published: 8, acknowledged: 8 })];
+    const detail: WsReviewCycleDetail = {
+      cycle: { ...brief(2, 'self_review'), questions: [...QUESTIONS], gradeScale: [...SCALE] },
+      counts: COUNTS,
+      people: [
+        { id: fakeId(201), subject: wsPerson(11, 'Report A1'), manager: { id: fakeId(5), displayName: 'Manager A' }, selfSubmitted: true, managerSubmitted: false, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfExtended: false, managerExtended: false },
+        { id: fakeId(202), subject: wsPerson(12, 'Report A2'), manager: null, selfSubmitted: false, managerSubmitted: false, selfDueOn: '2026-12-24', managerDueOn: '2027-01-10', selfExtended: true, managerExtended: false },
+      ],
+    };
+    const worker = signedIn(ADMIN, { ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: cycles })), ...on(WS_REVIEWS_ENDPOINTS['API-294'], () => detail) });
+    const { router } = await openApp('/reviews?tab=cycles', worker);
+    expect(screen.getByRole('button', { name: REVIEWS.cycles.create }).getAttribute('data-tour')).toBe('reviews.primary');
+    const table = screen.getByRole('table', { name: REVIEWS.cycles.caption });
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getByText('5 of 8')).toBeTruthy();
+    expect([...document.querySelectorAll('[data-component="stat-tile"]')]).toHaveLength(4);
+    // each row, and each figure, is a real link to the cycle's drawer at its own address
+    expect(within(table).getByRole('link', { name: 'Half year 2' }).getAttribute('href')).toBe(`/reviews?tab=cycles&detail=${fakeId(2)}`);
+    expect(screen.getAllByRole('link', { name: new RegExp(REVIEWS.cycles.tiles.open) })[0]?.getAttribute('href')).toBe(`/reviews?tab=cycles&detail=${fakeId(2)}`);
+    await act(() => router.navigate({ href: `/reviews?tab=cycles&detail=${fakeId(2)}` }));
+    const drawer = await screen.findByRole('dialog', { name: 'Half year 2' });
+    expect(await within(drawer).findByText('Report A2')).toBeTruthy();
+    expect(within(drawer).getByRole('button', { name: REVIEWS.cycles.advance.self_review.action })).toBeTruthy();
+    expect(within(drawer).getByText(REVIEWS.cycles.extend.title)).toBeTruthy();
+    expect(reads(worker, 'GET /api/v1/reviews/cycles?')).toBe(0);
+    expect(worker.calls.filter((c) => c === 'GET /api/v1/reviews/cycles')).toHaveLength(1); // opening the drawer did not read the list again
+    await act(() => fireEvent.click(within(drawer).getAllByRole('button', { name: REVIEWS.cycles.drawer.close }).at(-1) as HTMLElement));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('detail'));
+    expect(worker.calls.filter((c) => c === 'GET /api/v1/reviews/cycles')).toHaveLength(1);
+  });
+
+  it('offers the due date of the stage the cycle is in, also after the cycle is moved on from the same drawer', async () => {
+    let state: WsReviewCycleSummary['state'] = 'self_review';
+    const person = (n: number, name: string, selfSubmitted: boolean) => ({ id: fakeId(n), subject: wsPerson(n - 190, name), manager: null, selfSubmitted, managerSubmitted: false, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfExtended: false, managerExtended: false });
+    const bodies: { kind: string; dueOn: string; reviewIds: string[] }[] = [];
+    const worker = signedIn(ADMIN, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [summary(2, state)] })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-294'], (): WsReviewCycleDetail => ({
+        cycle: { ...brief(2, state), questions: [...QUESTIONS], gradeScale: [...SCALE] },
+        counts: COUNTS,
+        people: [person(201, 'Report A1', true), person(202, 'Report A2', false)],
+      })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-289'], () => {
+        state = 'manager_review';
+        return { id: fakeId(2), state: 'manager_review' as const, published: 0 };
+      }),
+      ...on(WS_REVIEWS_ENDPOINTS['API-291'], ({ body }) => {
+        bodies.push(body);
+        return { updated: body.reviewIds.length };
+      }),
+    });
+    await openApp(`/reviews?tab=cycles&detail=${fakeId(2)}`, worker);
+    const drawer = await screen.findByRole('dialog', { name: 'Half year 2' });
+    await within(drawer).findByText('Report A2');
+    expect(within(drawer).getByRole('radio', { name: REVIEWS.cycles.extend.self })).toBeTruthy(); // self review is open: both due dates can be extended
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.cycles.advance.self_review.action })));
+    const confirm = await screen.findByRole('alertdialog');
+    await act(() => fireEvent.click(within(confirm).getByRole('button', { name: REVIEWS.cycles.advance.self_review.action })));
+    await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Half year 2' })).queryByRole('radio', { name: REVIEWS.cycles.extend.self })).toBeNull());
+    // the self review's date can no longer be extended: the form offers the manager's, and sends that
+    const after = screen.getByRole('dialog', { name: 'Half year 2' });
+    await act(() => fireEvent.click(within(after).getByRole('checkbox', { name: /Report A1/ })));
+    await act(() => fireEvent.change(within(after).getByLabelText(REVIEWS.cycles.extend.date), { target: { value: '2027-01-20' } }));
+    await act(() => fireEvent.click(within(after).getByRole('button', { name: REVIEWS.cycles.extend.submit })));
+    expect((await screen.findAllByText(REVIEWS.cycles.extend.done(1))).length).toBeGreaterThan(0);
+    expect(bodies).toEqual([{ kind: 'manager', dueOn: '2027-01-20', reviewIds: [fakeId(201)] }]);
+  });
+
+  it('opens one drawer only when an address asks for two: the new cycle, never stacked over a cycle', async () => {
+    const worker = signedIn(ADMIN, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [summary(2, 'self_review')] })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-295'], () => ({ departments: [], everyone: 7 })),
+    });
+    await openApp(`/reviews?tab=cycles&detail=${fakeId(2)}&new=1`, worker);
+    await screen.findByRole('dialog', { name: REVIEWS.cycles.new.title });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('never takes time away: a date earlier than a chosen person already has is refused beside the field, and nothing is sent', async () => {
+    const bodies: unknown[] = [];
+    const worker = signedIn(ADMIN, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [summary(2, 'self_review')] })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-294'], (): WsReviewCycleDetail => ({
+        cycle: { ...brief(2, 'self_review', { selfDueOn: '2099-01-10', managerDueOn: '2099-03-10' }), questions: [...QUESTIONS], gradeScale: [...SCALE] },
+        counts: COUNTS,
+        people: [
+          { id: fakeId(202), subject: wsPerson(12, 'Report A2'), manager: null, selfSubmitted: false, managerSubmitted: false, selfDueOn: '2099-02-01', managerDueOn: '2099-03-10', selfExtended: true, managerExtended: false },
+        ],
+      })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-291'], ({ body }) => {
+        bodies.push(body);
+        return { updated: body.reviewIds.length };
+      }),
+    });
+    await openApp(`/reviews?tab=cycles&detail=${fakeId(2)}`, worker);
+    const drawer = await screen.findByRole('dialog', { name: 'Half year 2' });
+    await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: /Report A2/ })));
+    await act(() => fireEvent.change(within(drawer).getByLabelText(REVIEWS.cycles.extend.date), { target: { value: '2099-01-20' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.cycles.extend.submit })));
+    expect(within(drawer).getByText(REVIEWS.cycles.extend.dateRequired)).toBeTruthy();
+    expect(bodies).toHaveLength(0);
+    await act(() => fireEvent.change(within(drawer).getByLabelText(REVIEWS.cycles.extend.date), { target: { value: '2099-02-02' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.cycles.extend.submit })));
+    await waitFor(() => expect(bodies).toEqual([{ kind: 'self', dueOn: '2099-02-02', reviewIds: [fakeId(202)] }]));
+  });
+
+  it('says there are no cycles, with one primary action', async () => {
+    await openApp('/reviews?tab=cycles', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [] }))));
+    expect(screen.getByText(REVIEWS.cycles.empty.title)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: REVIEWS.cycles.empty.action })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: REVIEWS.cycles.create })).toBeNull();
+  });
+
+  it('makes a cycle from the drawer: defaults filled in, the name checked, a toast on success and the list read again', async () => {
+    const items: WsReviewCycleSummary[] = [];
+    const bodies: unknown[] = [];
+    const worker = signedIn(ADMIN, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-295'], () => ({ departments: [{ id: fakeId(40), name: 'Department A', people: 3 }], everyone: 7 })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-288'], ({ body }) => {
+        bodies.push(body);
+        items.push(summary(9, 'draft', { ...COUNTS, total: 7, selfSubmitted: 0, managerSubmitted: 0 }));
+        return { id: fakeId(9), at: '2026-12-09T05:30:00.000Z' };
+      }),
+    });
+    const { router } = await openApp('/reviews?tab=cycles&new=1', worker);
+    const drawer = await screen.findByRole('dialog', { name: REVIEWS.cycles.new.title });
+    // everything but the name starts filled in: the half-year and due dates of today, and everyone active
+    expect((within(drawer).getByLabelText(REVIEWS.cycles.new.fields.name) as HTMLInputElement).value).toMatch(/half \d{4} review$/);
+    expect((within(drawer).getByLabelText(REVIEWS.cycles.new.fields.from) as HTMLInputElement).value).toMatch(/^\d{4}-(01-01|07-01)$/);
+    expect(await within(drawer).findByText(REVIEWS.cycles.new.fields.everyone(7))).toBeTruthy();
+
+    // the name is checked beside its field and nothing is sent
+    const name = within(drawer).getByLabelText(REVIEWS.cycles.new.fields.name);
+    await act(() => fireEvent.change(name, { target: { value: '' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.cycles.new.submit })));
+    expect(within(drawer).getByText(REVIEWS.cycles.new.errors.name)).toBeTruthy();
+    expect(bodies).toHaveLength(0);
+
+    await act(() => fireEvent.change(name, { target: { value: 'Second half review' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.cycles.new.submit })));
+    expect(await screen.findByText(REVIEWS.cycles.new.created('Second half review'))).toBeTruthy();
+    expect(bodies[0]).toMatchObject({ name: 'Second half review', scope: 'everyone', departmentIds: [] });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: REVIEWS.cycles.new.title })).toBeNull());
+    expect(router.state.location.search).not.toHaveProperty('new');
+    expect(within(await screen.findByRole('table', { name: REVIEWS.cycles.caption })).getAllByRole('row')).toHaveLength(2);
+    expect(worker.requests.find((r) => r.url.endsWith('/reviews/cycles') && r.init.method === 'POST')?.init.headers).toBeDefined();
+  });
+
+  it('keeps what was typed and says why when the API refuses the cycle', async () => {
+    const worker = signedIn(ADMIN, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [] })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-295'], () => ({ departments: [], everyone: 0 })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-288'], () => apiError('VALIDATION_FAILED', 400, { fields: ['scope'] })),
+    });
+    await openApp('/reviews?tab=cycles&new=1', worker);
+    const drawer = await screen.findByRole('dialog', { name: REVIEWS.cycles.new.title });
+    await act(() => fireEvent.change(within(drawer).getByLabelText(REVIEWS.cycles.new.fields.name), { target: { value: 'Kept' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.cycles.new.submit })));
+    expect(await within(drawer).findByText(REVIEWS.cycles.new.errors.people)).toBeTruthy();
+    expect((within(drawer).getByLabelText(REVIEWS.cycles.new.fields.name) as HTMLInputElement).value).toBe('Kept');
+  });
+
+  it('is view-only for an admin viewing as someone: the write buttons are disabled with their reason', async () => {
+    const viewing: Partial<Session> = { ...ADMIN, viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2099-12-09T05:30:00.000Z' } };
+    await openApp('/reviews?tab=cycles', signedIn(viewing, on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [summary(2, 'self_review')] }))));
+    const create = screen.getByRole('button', { name: REVIEWS.cycles.create });
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('Calibration', () => {
+  const calibration = (over: Partial<WsReviewCalibration> = {}): WsReviewCalibration => ({
+    cycle: { ...brief(2, 'calibration'), questions: [...QUESTIONS], gradeScale: [...SCALE] },
+    canCalibrate: true,
+    rows: [
+      { id: fakeId(201), subject: wsPerson(11, 'Report A1'), manager: { id: fakeId(5), displayName: 'Manager A' }, selfSubmitted: true, managerSubmitted: true, proposedGrade: 'exceeds', finalGrade: null, proposedPotential: 'high', finalPotential: null, promotionRecommended: true, hasNote: false, own: false },
+      { id: fakeId(202), subject: wsPerson(12, 'Report A2'), manager: null, selfSubmitted: true, managerSubmitted: true, proposedGrade: 'meets', finalGrade: 'meets', proposedPotential: 'medium', finalPotential: 'medium', promotionRecommended: false, hasNote: true, own: false },
+      { id: fakeId(203), subject: wsPerson(13, 'HR Admin A'), manager: null, selfSubmitted: false, managerSubmitted: false, proposedGrade: null, finalGrade: null, proposedPotential: null, finalPotential: null, promotionRecommended: false, hasNote: false, own: true },
+    ],
+    distribution: SCALE.map((g) => ({
+      key: g.key,
+      label: g.label,
+      band: g.band,
+      expectedShare: g.expectedShare,
+      proposed: g.key === 'exceeds' || g.key === 'meets' ? 1 : 0,
+      final: g.key === 'meets' ? 1 : 0,
+      current: g.key === 'exceeds' || g.key === 'meets' ? 1 : 0,
+      expected: Math.round((2 * g.expectedShare) / 100),
+    })),
+    rated: 2,
+    grid: (['high', 'medium', 'low'] as const).flatMap((band) =>
+      (['high', 'medium', 'low'] as const).map((potential) => ({
+        band,
+        potential,
+        people: band === 'high' && potential === 'high' ? [{ id: fakeId(201), displayName: 'Report A1' }] : band === 'medium' && potential === 'medium' ? [{ id: fakeId(202), displayName: 'Report A2' }] : [],
+      })),
+    ),
+    unplaced: 1,
+    withoutFinal: 2,
+    ...over,
+  });
+  const answers = (table: () => WsReviewCalibration) => ({
+    ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [summary(2, 'calibration'), summary(1, 'closed')] })),
+    ...on(WS_REVIEWS_ENDPOINTS['API-290'], () => table()),
+  });
+
+  it('shows the grades against what the scale expects, the grid with who is in each cell, and every review', async () => {
+    const worker = signedIn(ADMIN, answers(() => calibration()));
+    await openApp('/reviews?tab=calibration', worker);
+    expect(screen.getByRole('button', { name: REVIEWS.calibration.publish }).getAttribute('data-tour')).toBe('reviews.primary');
+    const grades = screen.getByRole('table', { name: REVIEWS.calibration.distribution.caption });
+    const exceeds = within(grades).getAllByRole('row').find((row) => row.textContent?.includes('Exceeds expectations')) as HTMLElement;
+    expect(exceeds.textContent).toContain('4 (20%)'.replace('4', '0')); // two rated people: 20% of 2 rounds to 0
+    expect(within(screen.getByRole('group', { name: REVIEWS.calibration.grid.caption })).getAllByRole('group')).toHaveLength(9);
+    expect(screen.getByRole('group', { name: REVIEWS.calibration.grid.cell('High', 'High', 1) })).toBeTruthy();
+    expect(screen.getByText(REVIEWS.calibration.grid.unplaced(1))).toBeTruthy();
+    const table = screen.getByRole('table', { name: REVIEWS.calibration.caption });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(3);
+    expect(within(rows[2] as HTMLElement).getByText(REVIEWS.calibration.table.held)).toBeTruthy(); // the admin's own review is held back
+    expect(within(rows[0] as HTMLElement).getByText(REVIEWS.calibration.table.recommended)).toBeTruthy();
+  });
+
+  it('opens a person in a drawer at an address, and saves a final grade with a note', async () => {
+    const bodies: unknown[] = [];
+    const detail: WsReviewDetail = reviewDetail({ viewer: { self: false, manager: false, recordedManager: false, admin: true }, proposedGrade: 'exceeds', proposedPotential: 'high', cycleState: 'calibration' });
+    const worker = signedIn(ADMIN, {
+      ...answers(() => calibration()),
+      ...on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail),
+      ...on(WS_REVIEWS_ENDPOINTS['API-285'], ({ body }) => {
+        bodies.push(body);
+        return { id: fakeId(201), at: '2026-12-09T05:30:00.000Z' };
+      }),
+    });
+    const { router } = await openApp(`/reviews?tab=calibration&person=${fakeId(201)}`, worker);
+    const drawer = await screen.findByRole('dialog', { name: REVIEWS.calibration.drawer.title('Report A1') });
+    // prefilled from the proposal
+    await waitFor(() => expect((within(drawer).getByRole('radio', { name: /Exceeds expectations/ }) as HTMLInputElement).checked).toBe(true));
+    await act(() => fireEvent.click(within(drawer).getByRole('radio', { name: /Outstanding/ })));
+    await act(() => fireEvent.change(within(drawer).getByLabelText(REVIEWS.calibration.drawer.note), { target: { value: 'Matches the whole team.' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: REVIEWS.calibration.drawer.save })));
+    expect((await screen.findAllByText(REVIEWS.calibration.drawer.saved)).length).toBeGreaterThan(0);
+    expect(bodies[0]).toEqual({ finalGrade: 'outstanding', finalPotential: 'high', note: 'Matches the whole team.' });
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('person'));
+  });
+
+  it("starts each person from their own grade and note: opening another never carries over what was typed for the last", async () => {
+    const detail = reviewDetail({ viewer: { self: false, manager: false, recordedManager: false, admin: true }, proposedGrade: 'exceeds', proposedPotential: 'high', cycleState: 'calibration' });
+    const worker = signedIn(ADMIN, { ...answers(() => calibration()), ...on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail) });
+    const { router } = await openApp(`/reviews?tab=calibration&person=${fakeId(201)}`, worker);
+    let drawer = await screen.findByRole('dialog', { name: REVIEWS.calibration.drawer.title('Report A1') });
+    await act(() => fireEvent.change(within(drawer).getByLabelText(REVIEWS.calibration.drawer.note), { target: { value: 'Typed for the first person.' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('radio', { name: /Outstanding/ })));
+    await act(() => router.navigate({ href: `/reviews?tab=calibration&person=${fakeId(202)}` }));
+    drawer = await screen.findByRole('dialog', { name: REVIEWS.calibration.drawer.title('Report A2') });
+    expect((within(drawer).getByLabelText(REVIEWS.calibration.drawer.note) as HTMLTextAreaElement).value).toBe('');
+    await waitFor(() => expect((within(drawer).getByRole('radio', { name: /Exceeds expectations/ }) as HTMLInputElement).checked).toBe(true));
+  });
+
+  it("will not set an admin's own grade: it says whose it is to set", async () => {
+    await openApp(`/reviews?tab=calibration&person=${fakeId(203)}`, signedIn(ADMIN, answers(() => calibration())));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText(REVIEWS.calibration.drawer.own)).toBeTruthy();
+    expect(within(drawer).queryByRole('button', { name: REVIEWS.calibration.drawer.save })).toBeNull();
+  });
+
+  it('says there is nothing to calibrate before a cycle has started', async () => {
+    const worker = signedIn(ADMIN, { ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [summary(3, 'draft')] })) });
+    await openApp('/reviews?tab=calibration', worker);
+    expect(screen.getByText(REVIEWS.calibration.empty.title)).toBeTruthy();
+    expect(screen.getByRole('button', { name: REVIEWS.calibration.empty.action })).toBeTruthy();
+  });
+});
+
+describe('Grade scale', () => {
+  it('saves the scale, refusing shares that do not add up beside the page and keeping what was typed', async () => {
+    const bodies: unknown[] = [];
+    const worker = signedIn(ADMIN, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] })),
+      ...on(WS_REVIEWS_ENDPOINTS['API-293'], ({ body }) => {
+        bodies.push(body);
+        return body;
+      }),
+    });
+    await openApp('/reviews?tab=grades', worker);
+    expect(screen.getAllByLabelText(REVIEWS.grades.fields.label)).toHaveLength(5);
+    const first = screen.getAllByLabelText(REVIEWS.grades.fields.label)[0] as HTMLInputElement;
+    expect(first.value).toBe('Outstanding');
+    await act(() => fireEvent.change(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement, { target: { value: '30' } }));
+    await act(() => fireEvent.blur(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement));
+    await press(REVIEWS.grades.save);
+    expect(await screen.findByText(REVIEWS.grades.errors.shares)).toBeTruthy();
+    expect(bodies).toHaveLength(0);
+
+    await act(() => fireEvent.change(screen.getAllByLabelText(REVIEWS.grades.fields.label)[0] as HTMLElement, { target: { value: 'Exceptional' } }));
+    await act(() => fireEvent.change(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement, { target: { value: '10' } }));
+    await act(() => fireEvent.blur(screen.getAllByRole('textbox', { name: REVIEWS.grades.fields.share })[0] as HTMLElement));
+    await press(REVIEWS.grades.save);
+    expect(await screen.findByText(REVIEWS.grades.saved)).toBeTruthy();
+    expect((bodies[0] as { gradeScale: { key: string; label: string }[] }).gradeScale[0]).toMatchObject({ key: 'outstanding', label: 'Exceptional', expectedShare: 10 });
+  });
+
+  it('is not offered to anyone but admins', async () => {
+    await openApp('/reviews?tab=grades', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] }))));
+    expect(screen.queryByText(REVIEWS.grades.heading)).toBeNull(); // the URL falls back to my reviews
+    expect(screen.getByText(REVIEWS.mine.empty.title)).toBeTruthy();
+  });
+});
+
+function reviewDetail(over: {
+  viewer?: WsReviewDetail['viewer'];
+  cycleState?: WsReviewDetail['cycle']['state'];
+  can?: Partial<WsReviewDetail['can']>;
+  proposedGrade?: string | null;
+  proposedPotential?: 'low' | 'medium' | 'high' | null;
+  finalGrade?: string | null;
+  publishedAt?: string | null;
+  assessment?: WsReviewDetail['assessment'];
+  promotion?: WsReviewDetail['promotion'];
+  self?: WsReviewDetail['self'];
+} = {}): WsReviewDetail {
+  return {
+    id: fakeId(201),
+    cycle: { ...brief(2, over.cycleState ?? 'self_review'), questions: [...QUESTIONS], gradeScale: [...SCALE] },
+    subject: wsPerson(11, 'Report A1', { designation: 'Engineer' }),
+    manager: wsPerson(5, 'Manager A'),
+    viewer: over.viewer ?? { self: true, manager: false, recordedManager: false, admin: false },
+    can: { writeSelf: false, writeManager: false, calibrate: false, acknowledge: false, ...over.can },
+    selfDueOn: '2026-12-20',
+    managerDueOn: '2027-01-10',
+    self: over.self ?? null,
+    assessment: over.assessment ?? null,
+    proposedGrade: over.proposedGrade ?? null,
+    proposedPotential: over.proposedPotential ?? null,
+    finalGrade: over.finalGrade ?? null,
+    finalPotential: null,
+    promotion: over.promotion ?? null,
+    calibrationNote: null,
+    publishedAt: over.publishedAt ?? null,
+    acknowledgedAt: null,
+    acknowledgementNote: null,
+    context: {
+      goals: { objectives: [{ id: fakeId(300), title: 'Raise onboarding completion', status: 'at_risk', progress: 70, weight: 60, keyResultCount: 2 }], averageProgress: 70 },
+      targets: [{ id: fakeId(301), metricName: 'Leads a month', periodLabel: '2026-H2', unit: 'number', targetValue: 100000, actualValue: 50000, achievementPercent: 50 }],
+      feedback: null,
+    },
+    history: [{ id: fakeId(100), cycle: brief(1, 'closed'), finalGrade: { key: 'meets', label: 'Meets expectations' } }],
+  };
+}
+
+describe('One review', () => {
+  it('shows the period beside the review: goals, targets, 360 and earlier grades, and the self review as read-only text for a manager', async () => {
+    const detail = reviewDetail({
+      viewer: { self: false, manager: true, recordedManager: true, admin: false },
+      self: { answers: [{ questionId: 'achievements', rating: null, text: 'Shipped the rewrite.' }, { questionId: 'growth', rating: null, text: null }], suggestedGrade: 'exceeds', submittedAt: '2026-12-02T05:30:00.000Z' },
+    });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Report A1: Half year 2');
+    expect(screen.getByText('Shipped the rewrite.')).toBeTruthy();
+    expect(screen.getByText('Exceeds expectations')).toBeTruthy();
+    const aside = screen.getByRole('complementary');
+    expect(within(aside).getByText('Raise onboarding completion')).toBeTruthy();
+    expect(within(aside).getByText(REVIEWS.review.context.status.at_risk)).toBeTruthy();
+    expect(within(aside).getByText('Leads a month')).toBeTruthy();
+    expect(within(aside).getByText(REVIEWS.review.context.feedback.none)).toBeTruthy();
+    expect(within(aside).getByText('Meets expectations')).toBeTruthy();
+  });
+
+  it("is 'Page not found' for a review the API says is not there", async () => {
+    await openApp(`/reviews/${fakeId(999)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => apiError('NOT_FOUND', 404))));
+    expect(screen.getByText(/not found/i)).toBeTruthy();
+  });
+
+  it('lets the person write their self review: the questions, the grade they suggest, and Send', async () => {
+    const detail = reviewDetail({ can: { writeSelf: true } });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    expect(screen.getByLabelText(/What are you most proud/)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Meets expectations/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: REVIEWS.review.self.submit })).toBeTruthy();
+  });
+
+  it('sends the self review: required answers checked first, then a draft save and the send, a toast, and the page read again', async () => {
+    const bodies: { submit: boolean; answers: { questionId: string; text: string | null }[]; suggestedGrade: string | null }[] = [];
+    let detail = reviewDetail({ can: { writeSelf: true } });
+    const worker = signedIn({}, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail),
+      ...on(WS_REVIEWS_ENDPOINTS['API-283'], ({ body }) => {
+        bodies.push(body);
+        if (body.submit) detail = reviewDetail({ self: { answers: body.answers, suggestedGrade: body.suggestedGrade, submittedAt: '2026-12-09T05:30:00.000Z' } });
+        return { id: fakeId(201), at: '2026-12-09T05:30:00.000Z' };
+      }),
+    });
+    await openApp(`/reviews/${fakeId(201)}`, worker);
+    // nothing answered: the summary names what is missing and nothing is sent
+    await act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.self.submit })));
+    expect(await screen.findAllByText(REVIEWS.review.self.required)).not.toHaveLength(0);
+    expect(bodies).toHaveLength(0);
+
+    await act(() => fireEvent.change(screen.getByLabelText(/What are you most proud/), { target: { value: 'Shipped the rewrite.' } }));
+    await act(() => fireEvent.click(screen.getByRole('radio', { name: /Exceeds expectations/ })));
+    await act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.self.submit })));
+    expect((await screen.findAllByText(REVIEWS.review.self.saved)).length).toBeGreaterThan(0);
+    const sent = bodies.at(-1);
+    expect(sent).toMatchObject({ submit: true, suggestedGrade: 'exceeds' });
+    expect(sent?.answers.find((a) => a.questionId === 'achievements')?.text).toBe('Shipped the rewrite.');
+    // the page was read again: the form is gone and the answer is read-only text
+    await waitFor(() => expect(screen.queryByRole('button', { name: REVIEWS.review.self.submit })).toBeNull());
+    expect(screen.getByText('Shipped the rewrite.')).toBeTruthy();
+  });
+
+  it("lets the recorded manager write the assessment: a grade, a potential, and a note when they recommend a promotion", async () => {
+    const bodies: { submit: boolean; proposedGrade: string | null; proposedPotential: string | null; promotionRecommended: boolean; promotionNote: string }[] = [];
+    const detail = reviewDetail({
+      viewer: { self: false, manager: true, recordedManager: true, admin: false },
+      cycleState: 'manager_review',
+      can: { writeManager: true },
+      self: { answers: [{ questionId: 'achievements', rating: null, text: 'Shipped the rewrite.' }], suggestedGrade: 'exceeds', submittedAt: '2026-12-02T05:30:00.000Z' },
+    });
+    const worker = signedIn(MANAGER, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail),
+      ...on(WS_REVIEWS_ENDPOINTS['API-284'], ({ body }) => {
+        bodies.push(body);
+        return { id: fakeId(201), at: '2026-12-09T05:30:00.000Z' };
+      }),
+    });
+    await openApp(`/reviews/${fakeId(201)}`, worker);
+    expect(screen.getByText('Shipped the rewrite.')).toBeTruthy(); // the person's self review, beside the form
+    await act(() => fireEvent.change(screen.getByLabelText(REVIEWS.review.manager.comments, { exact: false }), { target: { value: 'Steady work.' } }));
+    await act(() => fireEvent.click(screen.getByRole('radio', { name: /Meets expectations/ })));
+    await act(() => fireEvent.click(screen.getByRole('radio', { name: REVIEWS.potentialShort.high })));
+    await act(() => fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(REVIEWS.review.manager.promotion) })));
+    await act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.manager.submit })));
+    expect((await screen.findAllByText(REVIEWS.review.manager.promotionNoteRequired)).length).toBeGreaterThan(0);
+    expect(bodies).toHaveLength(0);
+    await act(() => fireEvent.change(screen.getByLabelText(REVIEWS.review.manager.promotionNote, { exact: false }), { target: { value: 'Ready.' } }));
+    await act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.manager.submit })));
+    expect((await screen.findAllByText(REVIEWS.review.manager.saved)).length).toBeGreaterThan(0);
+    expect(bodies.at(-1)).toEqual({ comments: 'Steady work.', proposedGrade: 'meets', proposedPotential: 'high', promotionRecommended: true, promotionNote: 'Ready.', submit: true });
+  });
+
+  it('is read-only, with its reason, when an admin views as the person', async () => {
+    const viewing: Partial<Session> = { viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2099-12-09T05:30:00.000Z' } };
+    const detail = reviewDetail({ can: { writeSelf: true } });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(viewing, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    expect(screen.queryByRole('button', { name: REVIEWS.review.self.submit })).toBeNull();
+    expect(screen.getByText(REVIEWS.review.viewOnly)).toBeTruthy();
+  });
+
+  it('shows the person their published grade and the manager’s comments, and acknowledges once with a comment', async () => {
+    const bodies: unknown[] = [];
+    const detail = reviewDetail({
+      cycleState: 'published',
+      can: { acknowledge: true },
+      finalGrade: 'exceeds',
+      publishedAt: '2026-12-08T05:30:00.000Z',
+      assessment: { comments: 'Steady, careful work.', submittedAt: '2026-12-05T05:30:00.000Z' },
+    });
+    const worker = signedIn({}, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail),
+      ...on(WS_REVIEWS_ENDPOINTS['API-286'], ({ body }) => {
+        bodies.push(body);
+        return { id: fakeId(201), at: '2026-12-09T05:30:00.000Z' };
+      }),
+    });
+    await openApp(`/reviews/${fakeId(201)}`, worker);
+    expect(screen.getByText('Steady, careful work.')).toBeTruthy();
+    expect(screen.getAllByText('Exceeds expectations').length).toBeGreaterThan(0);
+    expect(screen.queryByText(REVIEWS.review.manager.promotion)).toBeNull(); // never the person's
+    await act(() => fireEvent.change(screen.getByLabelText(REVIEWS.review.result.acknowledge.comment), { target: { value: 'Thank you.' } }));
+    await press(REVIEWS.review.result.acknowledge.submit);
+    expect(await screen.findByText(REVIEWS.review.result.acknowledge.done)).toBeTruthy();
+    expect(bodies[0]).toEqual({ comment: 'Thank you.' });
+  });
+});
+
+describe('One review: limits', () => {
+  it('refuses an acknowledgement comment over 1,000 characters beside the field, keeping it, and sends nothing', async () => {
+    const bodies: unknown[] = [];
+    const detail = reviewDetail({ cycleState: 'published', can: { acknowledge: true }, finalGrade: 'exceeds', publishedAt: '2026-12-08T05:30:00.000Z' });
+    const worker = signedIn({}, {
+      ...on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail),
+      ...on(WS_REVIEWS_ENDPOINTS['API-286'], ({ body }) => {
+        bodies.push(body);
+        return { id: fakeId(201), at: '2026-12-09T05:30:00.000Z' };
+      }),
+    });
+    await openApp(`/reviews/${fakeId(201)}`, worker);
+    const long = 'a'.repeat(1001);
+    await act(() => fireEvent.change(screen.getByLabelText(REVIEWS.review.result.acknowledge.comment), { target: { value: long } }));
+    await press(REVIEWS.review.result.acknowledge.submit);
+    expect(screen.getByText(REVIEWS.review.tooLong('1,000'))).toBeTruthy();
+    expect((screen.getByLabelText(REVIEWS.review.result.acknowledge.comment) as HTMLTextAreaElement).value).toBe(long);
+    expect(bodies).toHaveLength(0);
+  });
+});
+
+describe('the pure parts', () => {
+  it('reads the query string, keeping only what it knows', () => {
+    expect(reviewsSearch({ tab: 'cycles', cycle: 'x', show: 'todo', detail: 'd', person: 'p', new: '1', junk: 'y' })).toEqual({ tab: 'cycles', cycle: 'x', show: 'todo', detail: 'd', person: 'p', new: '1' });
+    expect(reviewsSearch({ tab: 'nope', show: 'all', new: '2' })).toEqual({ tab: undefined, cycle: undefined, show: undefined, detail: undefined, person: undefined, new: undefined });
+    expect(reviewsHref({}, {})).toBe('/reviews');
+    expect(reviewsHref({ tab: 'team' }, { cycle: 'c', show: 'todo' })).toBe('/reviews?tab=team&cycle=c&show=todo');
+  });
+
+  it('gives each person the tabs they may use', () => {
+    expect(tabsFor([])).toEqual(['mine']);
+    expect(tabsFor(['workspace.manager'])).toEqual(['mine', 'team']);
+    expect(tabsFor(['workspace.admin'])).toEqual(['mine', 'team', 'cycles', 'calibration', 'grades']);
+  });
+
+  it('moves dates without a clock, across months and years', () => {
+    expect(addDays('2026-12-09', 14)).toBe('2026-12-23');
+    expect(addDays('2026-12-25', 10)).toBe('2027-01-04');
+    expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+    expect(cycleDefaults('2026-12-09')).toEqual({ name: 'Second half 2026 review', periodFrom: '2026-07-01', periodTo: '2026-12-31', selfDueOn: '2026-12-23', managerDueOn: '2027-01-06' });
+    expect(cycleDefaults('2027-03-15').periodFrom).toBe('2027-01-01');
+  });
+
+  it('makes a grade key from a name, never one already taken', () => {
+    expect(keyFor('Exceeds Expectations!', new Set())).toBe('exceeds_expectations');
+    expect(keyFor('Meets', new Set(['meets']))).toBe('meets_2');
+    expect(keyFor('1st rate', new Set())).toBe('st_rate');
+    expect(keyFor('???', new Set())).toBe('grade');
+  });
+});

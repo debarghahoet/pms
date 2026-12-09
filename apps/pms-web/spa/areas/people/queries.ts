@@ -1,0 +1,67 @@
+// The people area's reads. Every key starts with `people`, so a write that changes a person invalidates them all at
+// once (`invalidates: PEOPLE_READS`). The page's loader reads the departments (every screen needs their names); the
+// directory, the admin table and a person are read where they are shown, with the filters in their keys.
+import { WS_PEOPLE_ENDPOINTS, WS_PEOPLE_PAGE_DEFAULT, type WsPeopleState } from '@pms/contracts/api';
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
+import type { ApiClient } from '../../apiClient.ts';
+import { loadQuery } from '../../shared/load.ts';
+
+/** Every read of this area, by prefix, for a write to invalidate. Other areas' pickers list people too. */
+export const PEOPLE_READS = [['people'], ['org']] as const;
+
+/** The rows a page of the directory and of the admin table holds. */
+export const PAGE_SIZE = WS_PEOPLE_PAGE_DEFAULT;
+
+export interface ListFilters {
+  /** The search text, trimmed; '' for none. */
+  readonly q: string;
+  /** A department's id; undefined for all. */
+  readonly department: string | undefined;
+  /** A state; undefined for all (the admin table only). */
+  readonly state: WsPeopleState | undefined;
+  /** The page, from 1. */
+  readonly page: number;
+}
+
+const filterQuery = (filters: ListFilters) => ({
+  ...(filters.q === '' ? {} : { q: filters.q }),
+  ...(filters.department === undefined ? {} : { departmentId: filters.department }),
+  limit: String(PAGE_SIZE),
+  offset: String((filters.page - 1) * PAGE_SIZE),
+});
+
+export const departmentsQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['people', 'departments'] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_PEOPLE_ENDPOINTS['API-301'], { signal })).data,
+  });
+
+export const loadDepartments = (queryClient: QueryClient, api: ApiClient) => loadQuery(queryClient, departmentsQuery(api));
+
+export const directoryQuery = (api: ApiClient, filters: ListFilters) =>
+  queryOptions({
+    queryKey: ['people', 'directory', filters.q, filters.department ?? '', filters.page] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_PEOPLE_ENDPOINTS['API-300'], { query: filterQuery(filters), signal })).data,
+  });
+
+export const rosterQuery = (api: ApiClient, filters: ListFilters) =>
+  queryOptions({
+    queryKey: ['people', 'roster', filters.q, filters.department ?? '', filters.state ?? '', filters.page] as const,
+    queryFn: async ({ signal }) =>
+      (await api.request(WS_PEOPLE_ENDPOINTS['API-302'], { query: { ...filterQuery(filters), ...(filters.state === undefined ? {} : { state: filters.state }) }, signal })).data,
+  });
+
+export const personQuery = (api: ApiClient, id: string) =>
+  queryOptions({
+    queryKey: ['people', 'person', id] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_PEOPLE_ENDPOINTS['API-303'], { params: { id }, signal })).data,
+  });
+
+export const personAdminQuery = (api: ApiClient, id: string) =>
+  queryOptions({
+    queryKey: ['people', 'person', id, 'admin'] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_PEOPLE_ENDPOINTS['API-304'], { params: { id }, signal })).data,
+  });
+
+/** A person's page: a refusal or an unknown id is "Page not found", never a hint that the person exists. */
+export const loadPerson = (queryClient: QueryClient, api: ApiClient, id: string) => loadQuery(queryClient, personQuery(api, id), { missing: 'page' });

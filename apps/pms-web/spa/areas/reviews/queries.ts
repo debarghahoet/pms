@@ -1,0 +1,98 @@
+// The reviews area's reads. Every key starts with `reviews`, so a write can refresh them all by prefix. The route's loader
+// reads what its tab needs, and only what the person may read: an admin's reads are never asked of anyone else.
+import {
+  WS_REVIEWS_ENDPOINTS,
+  type WsReviewCalibration,
+  type WsReviewCycles,
+  type WsReviewMine,
+  type WsReviewSettings,
+  type WsReviewTeam,
+} from '@pms/contracts/api';
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
+import type { ApiClient } from '../../apiClient.ts';
+import { type Loaded, loadQuery } from '../../shared/load.ts';
+import { pickCycle, type ReviewsTab } from './model.ts';
+
+export const mineQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['reviews', 'mine'] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-280'], { signal })).data,
+  });
+
+export const teamQuery = (api: ApiClient, cycleId: string | undefined) =>
+  queryOptions({
+    queryKey: ['reviews', 'team', cycleId ?? null] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-281'], { query: cycleId === undefined ? {} : { cycleId }, signal })).data,
+  });
+
+export const cyclesQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['reviews', 'cycles'] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-287'], { signal })).data,
+  });
+
+export const cycleQuery = (api: ApiClient, id: string) =>
+  queryOptions({
+    queryKey: ['reviews', 'cycle', id] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-294'], { params: { id }, signal })).data,
+  });
+
+export const calibrationQuery = (api: ApiClient, id: string) =>
+  queryOptions({
+    queryKey: ['reviews', 'calibration', id] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-290'], { params: { id }, signal })).data,
+  });
+
+export const settingsQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['reviews', 'settings'] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-292'], { signal })).data,
+  });
+
+/** What the new-cycle form offers. Read when the drawer opens, not with the page. */
+export const optionsQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['reviews', 'options'] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-295'], { signal })).data,
+  });
+
+export const reviewQuery = (api: ApiClient, id: string) =>
+  queryOptions({
+    queryKey: ['reviews', 'review', id] as const,
+    queryFn: async ({ signal }) => (await api.request(WS_REVIEWS_ENDPOINTS['API-282'], { params: { id }, signal })).data,
+  });
+
+/** What the page shows, by tab. */
+export type ReviewsLoad =
+  | ({ tab: 'mine'; data: WsReviewMine | null } & Pick<Loaded<unknown>, 'outOfDate'>)
+  | ({ tab: 'team'; data: WsReviewTeam | null } & Pick<Loaded<unknown>, 'outOfDate'>)
+  | ({ tab: 'cycles'; data: WsReviewCycles | null } & Pick<Loaded<unknown>, 'outOfDate'>)
+  | ({ tab: 'calibration'; data: { cycles: WsReviewCycles; calibration: WsReviewCalibration | null } | null } & Pick<Loaded<unknown>, 'outOfDate'>)
+  | ({ tab: 'grades'; data: WsReviewSettings | null } & Pick<Loaded<unknown>, 'outOfDate'>);
+
+/** The route's load: the tab's own read for the cycle in the URL. Never throws for an API failure (shared/load.ts). */
+export async function loadReviews(queryClient: QueryClient, api: ApiClient, deps: { tab: ReviewsTab; cycle: string | undefined }): Promise<ReviewsLoad> {
+  switch (deps.tab) {
+    case 'team':
+      return { tab: 'team', ...(await loadQuery(queryClient, teamQuery(api, deps.cycle))) };
+    case 'cycles':
+      return { tab: 'cycles', ...(await loadQuery(queryClient, cyclesQuery(api))) };
+    case 'grades':
+      return { tab: 'grades', ...(await loadQuery(queryClient, settingsQuery(api))) };
+    case 'calibration': {
+      const cycles = await loadQuery(queryClient, cyclesQuery(api));
+      if (cycles.data === null) return { tab: 'calibration', data: null, outOfDate: false };
+      const chosen = pickCycle(cycles.data.items, deps.cycle, ['calibration']);
+      if (chosen === null || chosen.state === 'draft') return { tab: 'calibration', data: { cycles: cycles.data, calibration: null }, outOfDate: cycles.outOfDate };
+      const table = await loadQuery(queryClient, calibrationQuery(api, chosen.id));
+      return table.data === null
+        ? { tab: 'calibration', data: null, outOfDate: false }
+        : { tab: 'calibration', data: { cycles: cycles.data, calibration: table.data }, outOfDate: cycles.outOfDate || table.outOfDate };
+    }
+    default:
+      return { tab: 'mine', ...(await loadQuery(queryClient, mineQuery(api))) };
+  }
+}
+
+/** A review's page load: a NOT_FOUND or FORBIDDEN becomes "Page not found". */
+export const loadReview = (queryClient: QueryClient, api: ApiClient, id: string) => loadQuery(queryClient, reviewQuery(api, id), { missing: 'page' });

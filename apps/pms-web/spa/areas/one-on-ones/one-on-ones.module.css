@@ -1,0 +1,235 @@
+/* One-on-ones: only what the kit and shared/layout do not give. Tokens only. The skeletons use these same classes, so
+   a loaded page lands in the boxes its skeleton stood in. */
+@layer components {
+  /* the figures, the tabs and the list: 24 apart, as the page's header is from its body */
+  .stack {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* the filters above a list share a row; each select is as wide as its words need */
+  .filter {
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+
+  /* a tile's link row is a touch target high, whether the link or its stand-in is in it */
+  .tileLink {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-target-min);
+  }
+
+  /* a person: an avatar beside a name and a muted line */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* a cell holding a figure or a short run of words, with a chip beside it when there is one */
+  .cellRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .note {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+  }
+
+  /* the meeting page: agenda and action items beside the notes from 1024, one column below */
+  .columns {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    align-items: start;
+  }
+
+  .column {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    align-content: start;
+  }
+
+  @media (min-width: 1024px) {
+    .columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* the series' links: a row a touch target high, whether it holds links or not */
+  .series {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: var(--size-target-min);
+  }
+
+  /* a card's list of talking points or action items */
+  .items {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: var(--size-border) solid var(--color-border);
+    min-inline-size: 0;
+  }
+
+  .item:last-child {
+    border-block-end: 0;
+  }
+
+  .itemMain {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* the line under an item: who, when and what it carries, wrapping on a narrow screen */
+  .itemMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    /* the checkbox's box is 16 px and its gap 8: the line sits under the words */
+    padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
+    min-inline-size: 0;
+  }
+
+  .itemMeta[data-plain="true"] {
+    padding-inline-start: 0;
+  }
+
+  .itemText {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .itemText[data-done="true"] {
+    color: var(--color-text-muted);
+  }
+
+  /* the add row: a field and its button on one line, stacked on a narrow screen */
+  .composer {
+    display: grid;
+    gap: var(--space-2);
+    align-items: end;
+    padding-block-start: var(--space-4);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  @media (min-width: 600px) {
+    .composer {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+
+  /* a note's box: the person's own words, then who wrote the other's */
+  .notes {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .noteSave {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: var(--size-control-md);
+  }
+
+  .theirs {
+    display: grid;
+    gap: var(--space-2);
+    padding-block-start: var(--space-4);
+    border-block-start: var(--size-border) solid var(--color-border);
+    min-inline-size: 0;
+  }
+
+  /* the dialogs' fields: 16 apart */
+  .fields {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* two fields side by side from 600 px */
+  .pair {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  @media (min-width: 600px) {
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* a skeleton row of the page's cards: the same padding as a loaded row */
+  .skeletonLine {
+    min-block-size: var(--size-row-regular);
+    display: flex;
+    align-items: center;
+  }
+
+  .skeletonBox {
+    min-block-size: calc(var(--size-row-regular) * 3);
+  }
+}

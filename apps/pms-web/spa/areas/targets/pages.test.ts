@@ -1,0 +1,444 @@
+// @vitest-environment happy-dom
+// Targets through the fake Worker: My targets loaded, empty and failed, the skeleton, the team table, a target's drawer
+// opened by the URL, the add-entry write with its toast and its refusal, and view-only mode. Synthetic people, by role.
+import { toast } from '@pms/ui';
+import {
+  WS_TARGETS_ENDPOINTS,
+  type WsTarget,
+  type WsTargetDetail,
+} from '@pms/contracts/api';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { istToday } from '../../format.ts';
+import { PAGE_STATES } from '../../shared/copy.ts';
+import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
+import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
+import { TARGETS } from './copy.ts';
+
+beforeAll(async () => {
+  await import('./pages.tsx');
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mountAnnouncer();
+});
+afterEach(() => {
+  cleanup();
+  toast.clear();
+  unmountAnnouncer();
+  document.title = '';
+  vi.useRealTimers();
+});
+
+const ME = wsPerson(100, 'Sample Person');
+const REPORT = wsPerson(2, 'Report A1', { designation: 'Media buyer' });
+
+const target = (n: number, more: Partial<WsTarget> = {}): WsTarget => ({
+  id: fakeId(n),
+  subject: ME,
+  setBy: { id: fakeId(1), displayName: 'Manager A' },
+  metricName: `Leads ${n}`,
+  unit: 'number',
+  direction: 'higher',
+  aggregation: 'sum',
+  cadence: 'daily',
+  periodLabel: 'December 2026',
+  periodFrom: '2026-12-01',
+  periodTo: '2026-12-31',
+  targetValue: 1_000_000,
+  state: 'active',
+  actualValue: 400_000,
+  achievementPercent: 40,
+  elapsedPercent: 29,
+  pace: 'ahead',
+  entryCount: 3,
+  lastEntryOn: '2026-12-08',
+  entryDue: false,
+  trend: [100_000, 200_000, 100_000],
+  ...more,
+});
+
+const CAMPAIGN = target(10, { metricName: 'Qualified leads' });
+const SPEND = target(11, { metricName: 'Ad spend', unit: 'currency', direction: 'lower', actualValue: 200_000_000, targetValue: 500_000_000, achievementPercent: 250, pace: 'behind', entryDue: true });
+
+const detailOf = (t: WsTarget, more: Partial<WsTargetDetail> = {}): WsTargetDetail => ({
+  target: t,
+  entries: [{ id: fakeId(900), entryOn: '2026-12-08', value: 150_000, note: 'Corrected', enteredBy: { id: t.subject.id, displayName: t.subject.displayName }, updatedAt: '2026-12-08T10:00:00.000Z' }],
+  changes: [{ id: fakeId(901), summary: 'Set the target', createdAt: '2026-12-01T05:00:00.000Z', actor: { id: fakeId(1), displayName: 'Manager A' } }],
+  canEdit: false,
+  canEnter: true,
+  ...more,
+});
+
+const mine = (items: readonly WsTarget[]) => on(WS_TARGETS_ENDPOINTS['API-220'], () => ({ items: [...items], truncated: false }));
+const press = (name: string | RegExp) => act(() => fireEvent.click(screen.getByRole('button', { name })));
+/** The page's one primary action, found by the tour's landmark, since each card has an Add entry button of its own. */
+const primary = (): HTMLElement => document.querySelector<HTMLElement>('[data-tour="targets.primary"]') as HTMLElement;
+const list = () => within(document.querySelector('[data-tour="targets.list"]') as HTMLElement);
+const reads = (worker: FakeWorker, path: string) => worker.calls.filter((call) => call.startsWith(`GET ${path}`)).length;
+
+async function openTargets(worker: FakeWorker, path = '/targets') {
+  const app = await openApp(path, worker);
+  await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull());
+  return app;
+}
+
+describe('My targets: the data', () => {
+  it('shows a card for each target with its figures, progress, pace and the one primary action', async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TARGETS.title);
+    expect(document.title).toBe('Targets · PMS');
+    const cards = list().getAllByRole('listitem');
+    expect(cards).toHaveLength(2);
+    const first = within(cards[0] as HTMLElement);
+    expect(first.getByRole('link', { name: 'Qualified leads' }).getAttribute('href')).toBe(`/targets?target=${CAMPAIGN.id}`);
+    expect(first.getByText('400')).toBeTruthy();
+    expect(first.getByText('of 1,000')).toBeTruthy();
+    expect(first.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuetext'))).toEqual(['40%', '29% of the period']);
+    expect(first.getByText(TARGETS.pace.ahead)).toBeTruthy();
+    const second = within(cards[1] as HTMLElement);
+    expect(second.getByText('₹2,00,000')).toBeTruthy();
+    expect(second.getByText(TARGETS.pace.behind)).toBeTruthy();
+    expect(second.getByText(TARGETS.entryDue)).toBeTruthy();
+    // one primary button in the page, in the header; the tabs are for managers only
+    expect(screen.getAllByRole('button').filter((button) => button.getAttribute('data-variant') === 'primary')).toHaveLength(1);
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(document.querySelector('[data-tour="targets.primary"]')?.textContent).toBe(TARGETS.addEntry);
+    expect(document.querySelector('[data-tour="targets.views"]')).not.toBeNull();
+    expect(document.querySelector('[data-tour="targets.list"]')).not.toBeNull();
+  });
+
+  it('leads with the figures, each with its comparison and the way to the targets behind it', async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
+    const tiles = [...document.querySelectorAll<HTMLElement>('[data-component="stat-tile"]')];
+    expect(tiles).toHaveLength(4);
+    expect(within(tiles[0] as HTMLElement).getByText('of 2')).toBeTruthy();
+    const behind = within(screen.getByRole('group', { name: TARGETS.tiles.behind }));
+    expect(behind.getByRole('link', { name: TARGETS.tiles.show }).getAttribute('href')).toBe('/targets?pace=behind');
+    expect(within(screen.getByRole('group', { name: TARGETS.tiles.average })).getByText(TARGETS.tiles.averageVs(29))).toBeTruthy();
+  });
+
+  it('filters by status from the URL, and says when nothing matches', async () => {
+    const { go } = await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])), '/targets?pace=behind');
+    expect(list().getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Ad spend' })).toBeTruthy();
+    await go('/targets?pace=due');
+    expect(screen.getByRole('link', { name: 'Ad spend' })).toBeTruthy();
+    await go('/targets');
+    expect(list().getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('reads another scope when the filter says so', async () => {
+    const seen: string[] = [];
+    const worker = signedIn({}, on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => {
+      seen.push(query.scope);
+      return { items: query.scope === 'archived' ? [target(12, { metricName: 'Old metric', state: 'archived' })] : [], truncated: false };
+    }));
+    const { go } = await openTargets(worker);
+    await go('/targets?scope=archived');
+    expect(await screen.findByRole('link', { name: 'Old metric' })).toBeTruthy();
+    expect(seen).toEqual(['current', 'archived']);
+    // an archived target takes no entries
+    expect(screen.queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
+  });
+});
+
+describe('My targets: the empty state', () => {
+  it('says there are none yet and who sets them, with nothing to press, to a person with no team', async () => {
+    await openTargets(signedIn({}, mine([])));
+    expect(screen.getByRole('heading', { level: 2, name: TARGETS.mine.empty.title })).toBeTruthy();
+    expect(screen.getByText(TARGETS.mine.empty.body)).toBeTruthy();
+    expect(within(screen.getByRole('main')).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
+    // the figures keep their place, as the skeleton drew them, and say there is nothing to open
+    expect(document.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
+    expect(screen.queryByRole('link', { name: TARGETS.tiles.show })).toBeNull();
+    expect([...document.querySelectorAll('[data-component="stat-tile"]')].filter((tile) => tile.textContent?.includes(TARGETS.tiles.noTargets))).toHaveLength(4);
+  });
+
+  it('points a manager to the team view with one primary action', async () => {
+    const { router } = await openTargets(signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: [], truncated: false, departments: [] })) }));
+    expect(screen.getByRole('tablist')).toBeTruthy();
+    await press(TARGETS.mine.empty.teamAction);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ view: 'team' }));
+    expect(await screen.findByRole('heading', { level: 2, name: TARGETS.team.empty.title })).toBeTruthy();
+    expect(screen.getByRole('button', { name: TARGETS.setTarget })).toBeTruthy();
+  });
+});
+
+describe('Targets: loading and errors', () => {
+  it('shows its skeleton in the page\'s own boxes after 300 ms, then the page', async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const worker = signedIn({}, on(WS_TARGETS_ENDPOINTS['API-220'], () => ready.then(() => ({ items: [CAMPAIGN], truncated: false }))));
+    const { router } = await openApp('/home', worker);
+    act(() => {
+      void router.navigate({ to: '/targets' });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    const region = document.querySelector('main [aria-busy="true"]');
+    expect(region?.getAttribute('data-skeleton')).toBe('shown');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TARGETS.title);
+    expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2);
+    act(() => answer());
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
+    expect(screen.getByRole('link', { name: 'Qualified leads' })).toBeTruthy();
+  });
+
+  it('says it has nothing to show when the read fails, and its button reads again', async () => {
+    let up = false;
+    const worker = signedIn({}, on(WS_TARGETS_ENDPOINTS['API-220'], () => (up ? { items: [CAMPAIGN], truncated: false } : apiError('INTERNAL', 500))));
+    await openTargets(worker);
+    expect(screen.getByText(TARGETS.failed)).toBeTruthy();
+    up = true;
+    await press(PAGE_STATES.reload);
+    expect(await screen.findByRole('link', { name: 'Qualified leads' })).toBeTruthy();
+    expect(reads(worker, '/api/v1/targets/mine')).toBe(2);
+  });
+});
+
+describe('Team targets', () => {
+  const rows = [target(20, { subject: REPORT, metricName: 'Leads generated', pace: 'behind', achievementPercent: 20, entryDue: true }), target(21, { subject: wsPerson(3, 'Report A2'), metricName: 'Spend' })];
+  const team = (departments: { id: string; name: string }[] = []) => on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments }));
+
+  it('lists each person\'s target with its achievement, status and figures, and opens one in the drawer', async () => {
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...team(), ...on(WS_TARGETS_ENDPOINTS['API-223'], ({ params }) => detailOf(rows.find((row) => row.id === params.id) ?? rows[0]!, { canEdit: true })) });
+    const { router } = await openTargets(worker, '/targets?view=team');
+    const table = screen.getByRole('table', { name: TARGETS.team.caption });
+    const body = within(table).getAllByRole('row').slice(1);
+    expect(body).toHaveLength(2);
+    expect(within(body[0] as HTMLElement).getByText('Report A1')).toBeTruthy();
+    expect(within(body[0] as HTMLElement).getByText('Media buyer')).toBeTruthy();
+    expect(within(body[0] as HTMLElement).getByText(TARGETS.pace.behind)).toBeTruthy();
+    expect(within(body[0] as HTMLElement).getByText(TARGETS.entryDue)).toBeTruthy();
+    expect(screen.getAllByRole('button').filter((button) => button.getAttribute('data-variant') === 'primary').map((button) => button.textContent)).toEqual([TARGETS.setTarget]);
+    // a row is a link to the drawer: only the query string changes, so the list is not read again
+    const link = within(body[0] as HTMLElement).getByRole('link', { name: /Report A1/ });
+    expect(link.getAttribute('href')).toBe(`/targets?view=team&target=${rows[0]?.id}`);
+    await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Leads generated' });
+    expect(await within(drawer).findByText('Corrected')).toBeTruthy();
+    expect(within(drawer).getByText('Set the target')).toBeTruthy();
+    expect(within(drawer).getByRole('button', { name: TARGETS.details.edit })).toBeTruthy();
+    expect(within(drawer).getByRole('button', { name: TARGETS.details.archive })).toBeTruthy();
+    expect(reads(worker, '/api/v1/targets/team')).toBe(1);
+  });
+
+  it('gives an admin the department filter, read from the URL', async () => {
+    const seen: (string | undefined)[] = [];
+    const worker = signedIn({ capabilities: ['workspace.admin'] }, {
+      ...mine([]),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => {
+        seen.push(query.departmentId);
+        return { items: rows, truncated: false, departments: [{ id: fakeId(50), name: 'Department A' }] };
+      }),
+    });
+    await openTargets(worker, `/targets?view=team&dept=${fakeId(50)}`);
+    expect(screen.getByRole('button', { name: /Department/ })).toBeTruthy();
+    expect(seen).toEqual([fakeId(50)]);
+  });
+});
+
+describe('Adding an entry', () => {
+  it('sends the date, the value in thousandths and the note, then says so and shows the new figures', async () => {
+    let items = [CAMPAIGN];
+    const worker = signedIn({}, {
+      ...on(WS_TARGETS_ENDPOINTS['API-220'], () => ({ items, truncated: false })),
+      ...on(WS_TARGETS_ENDPOINTS['API-227'], ({ params, body }) => {
+        items = [{ ...CAMPAIGN, actualValue: 520_000, achievementPercent: 52, entryCount: 4 }];
+        expect(params.id).toBe(CAMPAIGN.id);
+        expect(body.value).toBe(120_000);
+        return { id: fakeId(999), replaced: false };
+      }),
+    });
+    await openTargets(worker);
+    await act(() => fireEvent.click(primary())); // the header's
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    const value = within(dialog).getByRole('textbox', { name: TARGETS.entry.value });
+    act(() => value.focus());
+    act(() => fireEvent.change(value, { target: { value: '120' } }));
+    act(() => value.blur());
+    act(() => fireEvent.change(within(dialog).getByRole('textbox', { name: /Note/ }), { target: { value: 'Day one' } }));
+    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: TARGETS.entry.save })));
+    expect((await screen.findAllByText(TARGETS.entry.saved)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: TARGETS.entry.title })).toBeNull());
+    expect(await screen.findByText('520')).toBeTruthy();
+    const sent = worker.requests.find((request) => request.url.includes('/entries'));
+    expect(sent?.body).toMatchObject({ value: 120_000, note: 'Day one' });
+  });
+
+  it('asks for a value before sending anything', async () => {
+    const worker = signedIn({}, mine([CAMPAIGN]));
+    await openTargets(worker);
+    await act(() => fireEvent.click(primary()));
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: TARGETS.entry.save })));
+    expect(within(dialog).getByText(TARGETS.entry.errors.value)).toBeTruthy();
+    expect(worker.calls.some((call) => call.startsWith('POST'))).toBe(false);
+  });
+
+  it('keeps the dialog open, with what was typed, and says why when the server refuses', async () => {
+    const worker = signedIn({}, { ...mine([CAMPAIGN]), ...on(WS_TARGETS_ENDPOINTS['API-227'], () => apiError('VALIDATION_FAILED', 400, { fields: ['entryOn'] })) });
+    await openTargets(worker);
+    await act(() => fireEvent.click(primary()));
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    const value = within(dialog).getByRole('textbox', { name: TARGETS.entry.value });
+    act(() => value.focus());
+    act(() => fireEvent.change(value, { target: { value: '5' } }));
+    act(() => value.blur());
+    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: TARGETS.entry.save })));
+    expect(await within(dialog).findByText(TARGETS.entry.errors.date)).toBeTruthy();
+    expect((within(dialog).getByRole('textbox', { name: TARGETS.entry.value }) as HTMLInputElement).value).toBe('5');
+    expect(screen.queryByText(TARGETS.entry.saved)).toBeNull();
+  });
+});
+
+describe('Setting and archiving targets', () => {
+  const rows = [target(20, { subject: REPORT, metricName: 'Leads generated' })];
+  const managerWorker = (more: Record<string, ReturnType<typeof on>[string]> = {}) =>
+    signedIn({ capabilities: ['workspace.manager'] }, {
+      ...mine([]),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-222'], () => ({ items: [REPORT, wsPerson(3, 'Report A2')] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })),
+      ...more,
+    });
+
+  it('sets one target for the people chosen, in the period it starts from, and says so', async () => {
+    let sent: unknown;
+    const worker = managerWorker(on(WS_TARGETS_ENDPOINTS['API-224'], ({ body }) => {
+      sent = body;
+      return { ids: [fakeId(60), fakeId(61)] };
+    }));
+    await openTargets(worker, '/targets?view=team');
+    await act(() => fireEvent.click(primary()));
+    const drawer = await screen.findByRole('dialog', { name: TARGETS.form.createTitle });
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: TARGETS.form.create })));
+    expect(within(drawer).getByText(TARGETS.form.errors.people)).toBeTruthy();
+    expect(within(drawer).getByText(TARGETS.form.errors.metric)).toBeTruthy();
+    expect(worker.calls.some((call) => call.startsWith('POST'))).toBe(false);
+
+    act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: /Report A1/ })));
+    act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: /Report A2/ })));
+    expect(within(drawer).getByText(/2 people chosen/)).toBeTruthy();
+    act(() => fireEvent.change(within(drawer).getByRole('textbox', { name: new RegExp(TARGETS.form.metric) }), { target: { value: 'Calls made' } }));
+    const value = within(drawer).getByRole('textbox', { name: new RegExp(TARGETS.form.target) });
+    act(() => value.focus());
+    act(() => fireEvent.change(value, { target: { value: '2500' } }));
+    act(() => value.blur());
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: TARGETS.form.create })));
+    expect((await screen.findAllByText(TARGETS.form.created(2))).length).toBeGreaterThan(0);
+    expect(sent).toMatchObject({
+      subjectPersonIds: [REPORT.id, fakeId(3)],
+      metricName: 'Calls made',
+      unit: 'number',
+      direction: 'higher',
+      aggregation: 'sum',
+      cadence: 'daily',
+      periodFrom: '2026-12-01',
+      periodTo: '2026-12-31',
+      targetValue: 2_500_000,
+    });
+  });
+
+  it('asks before archiving, over the drawer, and archives only on the confirmation', async () => {
+    let archived = 0;
+    const worker = managerWorker(on(WS_TARGETS_ENDPOINTS['API-226'], () => {
+      archived += 1;
+      return { id: rows[0]?.id ?? '' };
+    }));
+    await openTargets(worker, `/targets?view=team&target=${rows[0]?.id}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Leads generated' });
+    const archive = await within(drawer).findByRole('button', { name: TARGETS.details.archive });
+    await act(() => fireEvent.click(archive));
+    const confirm = await screen.findByRole('alertdialog', { name: TARGETS.archive.title('Leads generated') });
+    expect(archived).toBe(0);
+    expect(within(confirm).getByText(TARGETS.archive.body)).toBeTruthy();
+    await act(() => fireEvent.click(within(confirm).getByRole('button', { name: TARGETS.archive.confirm })));
+    expect((await screen.findAllByText(TARGETS.archive.done)).length).toBeGreaterThan(0);
+    expect(archived).toBe(1);
+  });
+
+  it('opens the edit form in the same drawer, from the URL, filled in with the target', async () => {
+    const worker = managerWorker();
+    await openTargets(worker, `/targets?view=team&target=${rows[0]?.id}&do=edit`);
+    const drawer = await screen.findByRole('dialog', { name: TARGETS.form.editTitle });
+    expect((await within(drawer).findByRole('textbox', { name: new RegExp(TARGETS.form.metric) }) as HTMLInputElement).value).toBe('Leads generated');
+    expect(within(drawer).getByRole('button', { name: TARGETS.form.save })).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull(); // a target's person never changes
+  });
+});
+
+describe('View-only mode', () => {
+  it('disables every write while an admin views as someone', async () => {
+    const worker = signedIn(
+      { viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } },
+      mine([CAMPAIGN]),
+    );
+    await openTargets(worker);
+    const add = screen.getAllByRole('button', { name: TARGETS.addEntry });
+    expect(add.length).toBeGreaterThan(0);
+    for (const button of add) expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+// Found in review: each case is one a first pass missed.
+describe('review: what the drawer and the cards offer', () => {
+  const rows = [target(30, { subject: REPORT, metricName: 'Leads generated' }), target(31, { subject: wsPerson(3, 'Report A2'), metricName: 'Spend' })];
+  const teamWorker = () =>
+    signedIn({ capabilities: ['workspace.manager'] }, {
+      ...mine([]),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-223'], ({ params }) => detailOf(rows.find((row) => row.id === params.id) ?? (rows[0] as WsTarget), { canEdit: true })),
+    });
+  const metricField = (drawer: HTMLElement) => within(drawer).findByRole('textbox', { name: new RegExp(TARGETS.form.metric) }) as Promise<HTMLInputElement>;
+
+  it("never carries what was typed for one target's edit into another's", async () => {
+    const { router } = await openTargets(teamWorker(), `/targets?view=team&target=${rows[0]?.id}&do=edit`);
+    const first = await screen.findByRole('dialog', { name: TARGETS.form.editTitle });
+    const typed = await metricField(first);
+    await waitFor(() => expect(typed.value).toBe('Leads generated'));
+    act(() => fireEvent.change(typed, { target: { value: 'Typed for the first one' } }));
+    await act(() => router.navigate({ href: '/targets?view=team' }));
+    await act(() => router.navigate({ href: `/targets?view=team&target=${rows[1]?.id}&do=edit` }));
+    await waitFor(async () => expect((await metricField(await screen.findByRole('dialog', { name: TARGETS.form.editTitle }))).value).toBe('Spend'));
+  });
+
+  it('starts the same target afresh when its edit is opened again', async () => {
+    const { router } = await openTargets(teamWorker(), `/targets?view=team&target=${rows[0]?.id}&do=edit`);
+    const typed = await metricField(await screen.findByRole('dialog', { name: TARGETS.form.editTitle }));
+    await waitFor(() => expect(typed.value).toBe('Leads generated'));
+    act(() => fireEvent.change(typed, { target: { value: 'Abandoned edit' } }));
+    await act(() => router.navigate({ href: '/targets?view=team' }));
+    await act(() => router.navigate({ href: `/targets?view=team&target=${rows[0]?.id}&do=edit` }));
+    await waitFor(async () => expect((await metricField(await screen.findByRole('dialog', { name: TARGETS.form.editTitle }))).value).toBe('Leads generated'));
+  });
+
+  it('names the drawer by what it shows: the details, when the person may not edit', async () => {
+    await openTargets(signedIn({}, { ...mine([CAMPAIGN]), ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(CAMPAIGN)) }), `/targets?target=${CAMPAIGN.id}&do=edit`);
+    const drawer = await screen.findByRole('dialog', { name: CAMPAIGN.metricName });
+    expect(await within(drawer).findByText('Corrected')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: TARGETS.form.editTitle })).toBeNull();
+  });
+
+  it('offers no entry for a target whose period has not started', async () => {
+    const next = target(40, { metricName: 'Next month leads', periodLabel: 'Later', periodFrom: '2099-01-01', periodTo: '2099-01-31', actualValue: null, achievementPercent: 0, elapsedPercent: 0, pace: null, entryCount: 0, lastEntryOn: null, trend: [] });
+    await openTargets(signedIn({}, { ...mine([next]), ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(next, { entries: [] })) }), `/targets?target=${next.id}`);
+    expect(within(screen.getByRole('main')).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
+    expect(primary()).toBeNull();
+    const drawer = await screen.findByRole('dialog', { name: next.metricName });
+    await within(drawer).findByText(TARGETS.details.entriesEmpty.body);
+    expect(within(drawer).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
+  });
+
+  it('says the period has ended only once its last day has passed', async () => {
+    const lastDay = target(41, { metricName: 'Ends today', periodTo: istToday(), elapsedPercent: 100 });
+    await openTargets(signedIn({}, mine([lastDay])));
+    const bars = list().getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuetext'));
+    expect(bars).toEqual(['40%', TARGETS.card.elapsedText(100)]);
+  });
+});

@@ -1,0 +1,57 @@
+// The people page's address: the view, its filters and the overlays are all in the query string, so a view can be
+// bookmarked and shared, Back returns to it, and a link to `?person=<id>` opens that person over the list. Eager
+// (area.ts imports it), so it holds no component.
+import { WS_PEOPLE_STATE, type WsPeopleState } from '@pms/contracts/api';
+import type { ListFilters } from './queries.ts';
+
+export const PEOPLE_VIEWS = ['directory', 'admin', 'departments'] as const;
+export type PeopleView = (typeof PEOPLE_VIEWS)[number];
+
+/** What the page's query string may hold. Every key is set or undefined (exactOptionalPropertyTypes). */
+export interface PeopleSearch {
+  view?: PeopleView | undefined;
+  /** The search text. */
+  q?: string | undefined;
+  /** A department's id to filter by. */
+  department?: string | undefined;
+  /** A state to filter the admin table by. */
+  state?: WsPeopleState | undefined;
+  /** The page of the list, from 2 (1 is left out). */
+  page?: number | undefined;
+  /** The person whose details are open over the list. */
+  person?: string | undefined;
+  /** The person being edited, in the drawer. */
+  edit?: string | undefined;
+  /** The add drawer: one person, or several from a file. */
+  add?: 'one' | 'many' | undefined;
+  /** The department dialog: `new`, or a department's id. */
+  dept?: string | undefined;
+}
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
+/** Reads the query string, dropping anything that is not one of these keys with one of these values. */
+export function peopleSearch(search: Record<string, unknown>): PeopleSearch {
+  const view = PEOPLE_VIEWS.find((candidate) => candidate === search.view);
+  const state = WS_PEOPLE_STATE.find((candidate) => candidate === search.state);
+  const page = typeof search.page === 'number' ? search.page : typeof search.page === 'string' ? Number(search.page) : undefined;
+  return {
+    view,
+    q: text(search.q)?.slice(0, 80),
+    department: text(search.department),
+    state,
+    page: page !== undefined && Number.isInteger(page) && page >= 2 && page <= 100_000 ? page : undefined,
+    person: text(search.person),
+    edit: text(search.edit),
+    add: search.add === 'one' || search.add === 'many' ? search.add : undefined,
+    dept: text(search.dept),
+  };
+}
+
+/** The filters a list is read with, from the address. */
+export function filtersOf(search: PeopleSearch, withState: boolean): ListFilters {
+  return { q: (search.q ?? '').trim(), department: search.department, state: withState ? search.state : undefined, page: search.page ?? 1 };
+}
+
+/** Whether any filter narrows the list: what makes an empty list "no match" rather than "nobody yet". */
+export const isFiltered = (filters: ListFilters): boolean => filters.q !== '' || filters.department !== undefined || filters.state !== undefined;

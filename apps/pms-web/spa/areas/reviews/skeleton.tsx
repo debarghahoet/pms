@@ -1,0 +1,123 @@
+// Reviews while its read loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300 ms. The
+// page's own header and tabs, then the boxes of the tab's content (figures, a table or cards) with bars where the data's
+// words will be, in the same boxes. Imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
+import { Card, DataTable, SkeletonBar, StatTile } from '@pms/ui';
+import { getRouteApi } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { CardGrid, Page, Section, SkeletonCards } from '../../shared/layout.tsx';
+import { useWorkspace } from '../../shared/workspace.ts';
+import { CYCLE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
+import { REVIEWS } from './copy.ts';
+import { currentTab, tabsFor } from './model.ts';
+import { ReviewsFrame } from './parts.tsx';
+import styles from './reviews.module.css';
+
+const reviewsApi = getRouteApi('/signed-in/reviews');
+
+const NO_CELL = () => null;
+
+/** A card whose heading is known before its data: the heading, then lines where its words will be. */
+function HeadedCard({ heading, lines }: { heading: string; lines: readonly `${number}%`[] }): ReactNode {
+  return (
+    <Card headingLevel={2} heading={heading}>
+      <div className={styles.stack} aria-hidden="true">
+        {lines.map((width, index) => (
+          <p key={index} className={styles.note}>
+            <SkeletonBar width={width} />
+          </p>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+export function ReviewsPending(): ReactNode {
+  const search = reviewsApi.useSearch();
+  const { session } = useWorkspace();
+  const tabs = tabsFor(session.capabilities);
+  const current = currentTab(search, tabs);
+  const tiles = (labels: readonly string[], columns: 3 | 4) => (
+    <CardGrid columns={columns} dense>
+      {labels.map((label) => (
+        <StatTile key={label} label={label} value={0} helper="" loading />
+      ))}
+    </CardGrid>
+  );
+  let body: ReactNode;
+  if (current === 'team') {
+    body = (
+      <>
+        {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written], 3)}
+        <DataTable caption={REVIEWS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+      </>
+    );
+  } else if (current === 'cycles') {
+    body = (
+      <>
+        <Section title={REVIEWS.cycles.tiles.loading} note={<SkeletonBar width="20%" />}>
+          {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded], 4)}
+        </Section>
+        <Section title={REVIEWS.cycles.heading}>
+          <DataTable caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+        </Section>
+      </>
+    );
+  } else if (current === 'calibration') {
+    body = (
+      <>
+        {tiles([REVIEWS.calibration.tiles.rated, REVIEWS.calibration.tiles.withoutFinal, REVIEWS.calibration.tiles.promotion], 3)}
+        <SkeletonCards count={2} columns={2} />
+      </>
+    );
+  } else if (current === 'grades') {
+    body = (
+      <Section title={REVIEWS.grades.heading} note={`${REVIEWS.grades.note} ${REVIEWS.grades.best}.`}>
+        <SkeletonCards count={4} columns={2} />
+      </Section>
+    );
+  } else {
+    body = (
+      <Section title={REVIEWS.mine.heading} note={REVIEWS.mine.note}>
+        <SkeletonCards count={2} columns={2} />
+      </Section>
+    );
+  }
+  return (
+    <ReviewsFrame tabs={tabs} current={current} busy>
+      {body}
+    </ReviewsFrame>
+  );
+}
+
+/**
+ * One review while it loads: its header with the back link and a chip-high status row, the summary card and the self
+ * review's section on one side, and the period's four cards, stacked, on the other: each with the heading it will have.
+ */
+export function ReviewPending(): ReactNode {
+  const R = REVIEWS.review;
+  return (
+    <Page title={R.title} back={{ href: '/reviews', label: R.back }} status={<span className={styles.chips} />} busy>
+      <div className={styles.layout}>
+        <div className={styles.panel}>
+          <HeadedCard heading={R.summary.heading} lines={['50%', '40%', '60%', '35%', '35%']} />
+          <Section title={R.self.heading}>
+            <div className={styles.stack} aria-hidden="true">
+              <p className={styles.note}>
+                <SkeletonBar width="70%" />
+              </p>
+              <p className={styles.note}>
+                <SkeletonBar width="55%" />
+              </p>
+            </div>
+          </Section>
+        </div>
+        <aside className={styles.panel} aria-label={R.context.heading}>
+          <HeadedCard heading={R.context.goals.heading} lines={['70%', '50%']} />
+          <HeadedCard heading={R.context.targets.heading} lines={['60%']} />
+          <HeadedCard heading={R.context.feedback.heading} lines={['65%']} />
+          <HeadedCard heading={R.context.history.heading} lines={['55%']} />
+        </aside>
+      </div>
+    </Page>
+  );
+}

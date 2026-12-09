@@ -1,0 +1,323 @@
+// The goals module's reads: API-200 (the list, the tree and the parent picker), API-202 (one objective), API-211, 212
+// and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
+import { WS_OKR_ENDPOINTS, type WsOkrObjectiveSummary } from '@pms/contracts/api';
+import {
+  endpoint,
+  isManagerOf,
+  notFound,
+  prepare,
+  REPORTS_OF_ME_SQL,
+  relationTo,
+  type SqlParams,
+  type Stmt,
+  type WsContext,
+  wsAll,
+  wsRead,
+  type WsRoute,
+} from '../core/index.ts';
+import {
+  assignedWeight,
+  canRead,
+  loadObjective,
+  OBJECTIVE_COLUMNS,
+  OBJECTIVE_FROM,
+  READ_GATE_SQL,
+  toSummary,
+  toUniverse,
+  universeStmts,
+  writeBasis,
+  isEditable,
+  maySelfDecide,
+} from './data.ts';
+import { keyResultProgress, parsePeriod, periodOf, shiftPeriod, wholePercent } from './progress.ts';
+
+const LIST_LIMIT = 500;
+type View = 'mine' | 'drafts' | 'team' | 'approvals' | 'department' | 'company' | 'all';
+
+/** What each view selects, as a WHERE term. The gate already binds `:me`, `:today` and `:admin`. */
+const VIEW_SQL: Readonly<Record<View, string>> = {
+  mine: `o.owner_person_id = :me AND o.state IN ('active','closed')`,
+  drafts: `o.state = 'draft' AND (o.owner_person_id = :me OR o.created_by_person_id = :me)`,
+  team: `o.owner_person_id IN ${REPORTS_OF_ME_SQL} AND o.level = 'individual' AND o.state IN ('active','closed')`,
+  approvals: `o.state = 'draft' AND o.approval_state = 'submitted' AND o.level = 'individual' AND (:admin = 1 OR o.owner_person_id IN ${REPORTS_OF_ME_SQL})`,
+  department: `o.level = 'department' AND o.state IN ('active','closed')`,
+  company: `o.level = 'company' AND o.state IN ('active','closed')`,
+  all: `o.state IN ('active','closed')`,
+};
+
+interface Filters {
+  readonly level?: string | undefined;
+  readonly orgUnitId?: string | undefined;
+}
+
+/**
+ * The statement for the objectives of `view` in a quarter that the caller may read, one more than the list holds.
+ * `ownDecisions` says whether the approvals view may list the caller's own goals (see `maySelfDecide`).
+ */
+function listStmt(ctx: WsContext, view: View, periodKey: string, filters: Filters, ownDecisions = false): Stmt {
+  const params: Record<string, string | number> = { me: ctx.actor.personId, today: ctx.today, admin: ctx.actor.isAdmin ? 1 : 0, period: periodKey, limit: LIST_LIMIT + 1 };
+  let extra = view === 'approvals' && !ownDecisions ? ' AND o.owner_person_id <> :me' : '';
+  if (filters.level !== undefined) {
+    extra += ' AND o.level = :level';
+    params.level = filters.level;
+  }
+  if (filters.orgUnitId !== undefined) {
+    extra += ' AND o.org_unit_id = :unit';
+    params.unit = filters.orgUnitId;
+  }
+  const order = view === 'approvals' ? 'o.submitted_at, o.id' : `CASE o.level WHEN 'company' THEN 0 WHEN 'department' THEN 1 ELSE 2 END, o.title COLLATE NOCASE, o.id`;
+  return prepare(
+    ctx.db,
+    `SELECT ${OBJECTIVE_COLUMNS} FROM ${OBJECTIVE_FROM}
+      WHERE o.period_key = :period AND o.state <> 'cancelled' AND ${READ_GATE_SQL} AND ${VIEW_SQL[view]}${extra}
+      ORDER BY ${order} LIMIT :limit`,
+    params as SqlParams,
+  );
+}
+
+const HAS_PREVIOUS: readonly View[] = ['mine', 'team', 'department', 'company'];
+
+function figures(items: readonly WsOkrObjectiveSummary[]): { total: number; averageProgress: number } {
+  const sum = items.reduce((total, item) => total + item.progress, 0);
+  return { total: items.length, averageProgress: items.length === 0 ? 0 : wholePercent(sum / items.length) };
+}
+
+export const readEndpoints: readonly WsRoute[] = [
+  endpoint(WS_OKR_ENDPOINTS['API-200'], async (ctx, { query }) => {
+    const view = query.view;
+    const periodKey = query.periodKey ?? periodOf(ctx.today).key;
+    const filters: Filters = { level: query.level, orgUnitId: query.orgUnitId };
+    const previousKey = HAS_PREVIOUS.includes(view) ? shiftPeriod(periodKey, -1)?.key : undefined;
+    const ownDecisions = view === 'approvals' && (await maySelfDecide(ctx));
+    const stmts: Stmt[] = [...universeStmts(ctx, periodKey), listStmt(ctx, view, periodKey, filters, ownDecisions)];
+    if (previousKey !== undefined) stmts.push(...universeStmts(ctx, previousKey), listStmt(ctx, view, previousKey, filters));
+    if (view === 'mine') {
+      stmts.push(
+        prepare(
+          ctx.db,
+          `SELECT COALESCE(SUM(o.weight), 0) AS total FROM ws_objective o
+            WHERE o.owner_person_id = :me AND o.period_key = :period AND o.level = 'individual' AND o.state <> 'cancelled'`,
+          { me: ctx.actor.personId, period: periodKey },
+        ),
+      );
+    }
+    const results = await wsRead(ctx, stmts);
+    const universe = toUniverse(results[0] ?? [], results[1] ?? []);
+    const rows = results[2] ?? [];
+    const all = rows.slice(0, LIST_LIMIT).map((row) => toSummary(row, universe));
+    let previous: { total: number; averageProgress: number } | null = null;
+    if (previousKey !== undefined) {
+      const before = toUniverse(results[3] ?? [], results[4] ?? []);
+      previous = figures((results[5] ?? []).slice(0, LIST_LIMIT).map((row) => toSummary(row, before)));
+    }
+    const weightRows = view === 'mine' ? results[previousKey === undefined ? 3 : 6] : undefined;
+    const now = figures(all);
+    return {
+      periodKey,
+      items: query.status === undefined ? all : all.filter((item) => item.status === query.status),
+      truncated: rows.length > LIST_LIMIT,
+      summary: {
+        total: now.total,
+        onTrack: all.filter((item) => item.status === 'on_track').length,
+        atRisk: all.filter((item) => item.status === 'at_risk').length,
+        offTrack: all.filter((item) => item.status === 'off_track').length,
+        averageProgress: now.averageProgress,
+        weightTotal: weightRows === undefined ? null : Number(weightRows[0]?.total ?? 0),
+      },
+      previous,
+    };
+  }),
+
+  endpoint(WS_OKR_ENDPOINTS['API-202'], async (ctx, { params }) => {
+    const row = await loadObjective(ctx, params.id);
+    if (row === null || !(await canRead(ctx, row))) throw notFound('objective_unknown');
+    const me = ctx.actor.personId;
+    const rel = await relationTo(ctx, row.owner_person_id);
+    const [universeObjectives, universeKrs, krRows, childRows, parentRows, weightRows] = await wsRead(ctx, [
+      ...universeStmts(ctx, row.period_key),
+      prepare(
+        ctx.db,
+        `SELECT k.id, k.objective_id, k.title, k.metric, k.unit, k.start_value, k.target_value, k.current_value, k.weight, k.owner_person_id,
+                ow.display_name AS owner_name, k.due_on,
+                (SELECT x.status FROM ws_kr_update x WHERE x.key_result_id = k.id ORDER BY x.created_at DESC, x.rowid DESC LIMIT 1) AS status,
+                (SELECT MAX(x.created_at) FROM ws_kr_update x WHERE x.key_result_id = k.id) AS last_at
+           FROM ws_key_result k JOIN person ow ON ow.id = k.owner_person_id
+          WHERE k.objective_id = :id AND k.state = 'active' ORDER BY k.ordinal, k.created_at, k.id LIMIT 20`,
+        { id: row.id },
+      ),
+      prepare(
+        ctx.db,
+        `SELECT ${OBJECTIVE_COLUMNS} FROM ${OBJECTIVE_FROM}
+          WHERE o.parent_objective_id = :id AND o.state IN ('active','closed')
+          ORDER BY CASE o.level WHEN 'company' THEN 0 WHEN 'department' THEN 1 ELSE 2 END, o.title COLLATE NOCASE, o.id LIMIT ${LIST_LIMIT}`,
+        { id: row.id },
+      ),
+      prepare(ctx.db, `SELECT p.id, p.title, p.level FROM ws_objective p WHERE p.id = :pid`, { pid: row.parent_objective_id ?? '' }),
+      prepare(
+        ctx.db,
+        `SELECT COALESCE(SUM(o.weight), 0) AS total FROM ws_objective o
+          WHERE o.owner_person_id = :owner AND o.period_key = :period AND o.level = 'individual' AND o.state <> 'cancelled'`,
+        { owner: row.owner_person_id, period: row.period_key },
+      ),
+    ]);
+    const universe = toUniverse(universeObjectives ?? [], universeKrs ?? []);
+    const basis = await writeBasis(ctx, row);
+    const editable = basis !== null && isEditable(row);
+    const mayUpdateAll = row.state === 'active' && (rel.self || rel.manager || rel.admin);
+    const parent = parentRows?.[0];
+    const assigned = Number(weightRows?.[0]?.total ?? 0);
+    return {
+      objective: {
+        ...toSummary(row, universe),
+        description: row.description,
+        createdBy: { id: row.created_by_person_id, displayName: row.created_by_name },
+        createdAt: row.created_at,
+        submittedAt: row.submitted_at,
+        decidedAt: row.decided_at,
+        decidedBy: row.decided_by_person_id === null || row.decided_by_name === null ? null : { id: row.decided_by_person_id, displayName: row.decided_by_name },
+      },
+      keyResults: (krRows ?? []).map((k) => {
+        const start = Number(k.start_value);
+        const target = Number(k.target_value);
+        const current = Number(k.current_value);
+        return {
+          id: String(k.id),
+          objectiveId: String(k.objective_id),
+          title: String(k.title),
+          metric: String(k.metric) as 'number' | 'percent' | 'currency' | 'boolean',
+          unit: k.unit === null ? null : String(k.unit),
+          startValue: start,
+          targetValue: target,
+          currentValue: current,
+          weight: Number(k.weight),
+          owner: { id: String(k.owner_person_id), displayName: String(k.owner_name) },
+          dueOn: k.due_on === null ? null : String(k.due_on),
+          progress: wholePercent(keyResultProgress({ metric: String(k.metric), start, target, current })),
+          status: k.status === null ? null : (String(k.status) as 'on_track' | 'at_risk' | 'off_track'),
+          lastUpdatedAt: k.last_at === null ? null : String(k.last_at),
+          canUpdate: row.state === 'active' && (mayUpdateAll || String(k.owner_person_id) === me),
+        };
+      }),
+      parent: parent === undefined ? null : { id: String(parent.id), title: String(parent.title), level: String(parent.level) as 'company' | 'department' | 'individual' },
+      children: (childRows ?? []).map((child) => toSummary(child, universe)),
+      weight: row.level === 'individual' && (rel.any) ? { assigned, remaining: Math.max(0, 100 - assigned) } : null,
+      can: {
+        edit: editable,
+        submit: row.level === 'individual' && row.state === 'draft' && ['draft', 'returned'].includes(row.approval_state) && row.owner_person_id === me,
+        decide:
+          row.level === 'individual' &&
+          row.state === 'draft' &&
+          row.approval_state === 'submitted' &&
+          (row.owner_person_id === me ? await maySelfDecide(ctx) : ctx.actor.isAdmin || (await isManagerOf(ctx, me, row.owner_person_id))),
+        // a draft is withdrawn by its owner only; an approver decides on it instead
+        changeState: basis !== null && (row.state === 'draft' ? row.owner_person_id === me : row.state === 'active' || row.state === 'closed'),
+        addKeyResult: editable && (krRows?.length ?? 0) < 20,
+        alignChild: row.level !== 'individual' && row.state === 'active',
+      },
+    };
+  }),
+
+  endpoint(WS_OKR_ENDPOINTS['API-211'], async (ctx, { params }) => {
+    const row = await loadObjective(ctx, params.id);
+    if (row === null || !(await canRead(ctx, row))) throw notFound('objective_unknown');
+    const rows = await wsAll<Record<string, unknown>>(
+      ctx,
+      `SELECT u.id, u.key_result_id, k.title, k.metric, k.unit, u.value, u.status, u.note, u.author_person_id, p.display_name, u.created_at
+         FROM ws_kr_update u JOIN ws_key_result k ON k.id = u.key_result_id JOIN person p ON p.id = u.author_person_id
+        WHERE k.objective_id = :id ORDER BY u.created_at DESC, u.rowid DESC LIMIT 50`,
+      { id: row.id },
+    );
+    return {
+      items: rows.map((u) => ({
+        id: String(u.id),
+        keyResultId: String(u.key_result_id),
+        keyResultTitle: String(u.title),
+        metric: String(u.metric) as 'number' | 'percent' | 'currency' | 'boolean',
+        unit: u.unit === null ? null : String(u.unit),
+        value: Number(u.value),
+        status: String(u.status) as 'on_track' | 'at_risk' | 'off_track',
+        note: String(u.note),
+        author: { id: String(u.author_person_id), displayName: String(u.display_name) },
+        createdAt: String(u.created_at),
+      })),
+    };
+  }),
+
+  endpoint(WS_OKR_ENDPOINTS['API-212'], async (ctx, { params }) => {
+    const row = await loadObjective(ctx, params.id);
+    if (row === null || !(await canRead(ctx, row))) throw notFound('objective_unknown');
+    const rows = await wsAll<Record<string, unknown>>(
+      ctx,
+      `SELECT c.id, c.author_person_id, p.display_name, c.body, c.created_at FROM ws_comment c JOIN person p ON p.id = c.author_person_id
+        WHERE c.entity_kind = 'objective' AND c.entity_id = :id AND c.deleted_at IS NULL ORDER BY c.created_at, c.rowid LIMIT 200`,
+      { id: row.id },
+    );
+    return {
+      items: rows.map((c) => ({
+        id: String(c.id),
+        author: { id: String(c.author_person_id), displayName: String(c.display_name) },
+        body: String(c.body),
+        createdAt: String(c.created_at),
+        canDelete: String(c.author_person_id) === ctx.actor.personId,
+      })),
+    };
+  }),
+
+  endpoint(WS_OKR_ENDPOINTS['API-215'], async (ctx, { params }) => {
+    const row = await loadObjective(ctx, params.id);
+    if (row === null || !(await canRead(ctx, row))) throw notFound('objective_unknown');
+    const rows = await wsAll<Record<string, unknown>>(
+      ctx,
+      `SELECT a.id, a.actor_person_id, p.display_name, a.action, a.summary, a.created_at FROM ws_activity a JOIN person p ON p.id = a.actor_person_id
+        WHERE a.entity_kind = 'objective' AND a.entity_id = :id ORDER BY a.created_at DESC, a.rowid DESC LIMIT 100`,
+      { id: row.id },
+    );
+    return {
+      items: rows.map((a) => ({
+        id: String(a.id),
+        actor: { id: String(a.actor_person_id), displayName: String(a.display_name) },
+        action: String(a.action),
+        summary: String(a.summary),
+        createdAt: String(a.created_at),
+      })),
+    };
+  }),
+
+  endpoint(WS_OKR_ENDPOINTS['API-216'], async (ctx, { query }) => {
+    const rel = await relationTo(ctx, query.personId);
+    if (!rel.any) throw notFound('weight_unknown'); // another person's draft weights are not for a stranger
+    if (parsePeriod(query.periodKey) === null) throw notFound('period_unknown');
+    const assigned = await assignedWeight(ctx, query.personId, query.periodKey, query.exceptId ?? null);
+    return { assigned, remaining: Math.max(0, 100 - assigned) };
+  }),
+
+  endpoint(WS_OKR_ENDPOINTS['API-217'], async (ctx) => {
+    const current = periodOf(ctx.today);
+    const unitParams = { me: ctx.actor.personId, today: ctx.today, admin: ctx.actor.isAdmin ? 1 : 0 };
+    const [units, reports] = await wsRead(ctx, [
+      prepare(
+        ctx.db,
+        `SELECT u.id, u.name FROM org_unit u
+          WHERE u.kind = 'department' AND u.archived = 0 AND (:admin = 1
+            OR EXISTS (SELECT 1 FROM org_unit_head h WHERE h.org_unit_id = u.id AND h.head_person_id = :me
+                        AND h.valid_from <= :today AND (h.valid_to IS NULL OR h.valid_to > :today))
+            OR u.id IN (SELECT p.department_id FROM person p WHERE p.department_id IS NOT NULL AND p.id IN ${REPORTS_OF_ME_SQL}))
+          ORDER BY u.name COLLATE NOCASE, u.id LIMIT 200`,
+        unitParams,
+      ),
+      prepare(ctx.db, `SELECT 1 AS hit WHERE EXISTS (SELECT 1 FROM ${REPORTS_OF_ME_SQL} r)`, { me: ctx.actor.personId, today: ctx.today }),
+    ]);
+    const departments = (units ?? []).map((u) => ({ id: String(u.id), name: String(u.name) }));
+    const periods = [-3, -2, -1, 0, 1].flatMap((by) => {
+      const p = shiftPeriod(current.key, by);
+      return p === null ? [] : [{ key: p.key, from: p.from, to: p.to }];
+    });
+    return {
+      today: ctx.today,
+      currentPeriodKey: current.key,
+      periods,
+      departments,
+      can: { company: ctx.actor.isAdmin, department: departments.length > 0, assign: ctx.actor.isAdmin || (reports?.length ?? 0) > 0 },
+    };
+  }),
+];

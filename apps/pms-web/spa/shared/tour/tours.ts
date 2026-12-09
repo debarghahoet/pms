@@ -72,8 +72,9 @@ const admin: readonly HostStep[] = [
   { id: 'bulk', route: '/people', target: at('people', '/people', 'bulk', 'primary'), ...TOUR.admin.bulk },
   { id: 'departments', route: '/people', target: at('people', '/people', 'views', 'list'), ...TOUR.admin.departments },
   { id: 'cycle', route: '/reviews', target: at('reviews', '/reviews', 'primary'), ...TOUR.admin.cycle },
-  { id: 'calibration', route: '/reviews', target: at('reviews', '/reviews', 'calibration', 'views', 'list'), ...TOUR.admin.calibration },
-  { id: 'settings', route: '/people', target: at('people', '/people', 'settings', 'views'), ...TOUR.admin.settings },
+  // Calibration and the grade scale are tabs of Reviews: each step opens its tab and points at what the tab lists.
+  { id: 'calibration', route: '/reviews?tab=calibration', target: at('reviews', '/reviews', 'list', 'views'), ...TOUR.admin.calibration },
+  { id: 'settings', route: '/reviews?tab=grades', target: at('reviews', '/reviews', 'list', 'views'), ...TOUR.admin.settings },
   { id: 'view-as', route: '/people', target: at('people', '/people', 'viewas', 'list'), ...TOUR.admin.viewAs },
 ];
 

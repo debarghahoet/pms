@@ -1,55 +1,361 @@
-/* Home's one own part: a person's row inside a kit Card, an avatar beside two lines. The skeleton (./skeleton.tsx)
-   uses the same boxes with bars for the words. */
+/* Home: the few parts the kit and shared/layout don't give: the attention list's rows, a figure tile's link, the
+   small lists inside a card, the getting-started steps and the counters. Tokens only. Every box that a read fills has
+   the size it will have loaded (rows, charts, lists), so the skeleton (./skeleton.tsx) and the page share them. */
 @layer components {
-  .person {
+  /* ---- the attention list ---- */
+  .rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-block-size: calc((var(--size-row-control) + var(--space-3)) * 3);
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    min-block-size: calc(var(--size-row-control) + var(--space-3));
+    padding-block: var(--space-2);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  .row:first-child {
+    border-block-start: 0;
+  }
+
+  .row .rowLink[data-variant="standalone"] {
+    display: grid;
+    grid-template-columns: calc(var(--space-16) * 1.75) minmax(0, 1fr) auto var(--size-icon-md);
+    grid-template-areas: "kind words due go";
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    color: var(--color-text);
+    text-decoration-line: none;
+  }
+
+  /* the whole row is the link */
+  .row .rowLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .row:has(.rowLink[data-hovered]) {
+    background-color: var(--color-bg-subtle);
+  }
+
+  .row:has(.rowLink[data-focus-visible]) {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(var(--size-focus-ring) * -1);
+  }
+
+  .kind {
+    grid-area: kind;
     display: flex;
+  }
+
+  .words {
+    grid-area: words;
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .rowTitle {
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .rowDetail {
+    min-block-size: 1lh;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .due {
+    grid-area: due;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+    text-align: end;
+  }
+
+  .due[data-overdue="true"] {
+    color: var(--color-danger-text);
+  }
+
+  .go {
+    grid-area: go;
+    color: var(--color-text-muted);
+  }
+
+  @media (width < 600px) {
+    .row .rowLink[data-variant="standalone"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "kind due"
+        "words go";
+      gap: var(--space-2) var(--space-3);
+    }
+  }
+
+  /* ---- a figure tile: the kit's StatTile, a sparkline's box, and a link that covers the tile ---- */
+  .figureBody {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .spark {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  .figureLink[data-variant="standalone"] {
+    justify-self: start;
+  }
+
+  .figureLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+  }
+
+  .figure:has(.figureLink[data-hovered]) {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-bg-subtle);
+  }
+
+  .figure:has(.figureLink[data-focus-visible]) {
+    border-color: var(--color-accent);
+  }
+
+  /* the period's panel: the figures, then the cards, 32 apart as the page's sections are */
+  .panel {
+    display: grid;
+    gap: var(--space-8);
+    min-inline-size: 0;
+  }
+
+  /* ---- cards: two across from 1024, one below ---- */
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  @media (width >= 1024px) {
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* a ring beside a stacked bar: the box that holds both, tall enough for the legend */
+  .viz {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-5);
+    min-block-size: calc(var(--space-16) * 2.5);
+    min-inline-size: 0;
+  }
+
+  @media (width < 600px) {
+    .viz {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+  }
+
+  .cardBody {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .subtitle {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+  }
+
+  /* a short list inside a card: each row a link of a title, a chip and a bar; three rows' room is always kept */
+  .mini {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-block-size: calc(var(--size-row-control) * 3 + var(--space-6));
+    align-content: start;
+  }
+
+  .miniRow {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    min-block-size: var(--size-row-control);
+  }
+
+  .miniHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .miniLink[data-variant="standalone"] {
+    color: var(--color-text);
+    font-weight: var(--font-weight-medium);
+    text-decoration-line: none;
+    min-inline-size: 0;
+  }
+
+  .miniLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .miniRow:has(.miniLink[data-focus-visible]) {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  .meta {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* one person: an avatar, a name with a line under it, and what they have behind */
+  .person {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-3);
     min-inline-size: 0;
   }
 
-  .words {
+  .personWords {
     display: grid;
-    flex: 1 1 0;
     gap: var(--space-1);
     min-inline-size: 0;
   }
 
-  /* the muted line above a name: who this person is to the reader */
-  .relation {
-    color: var(--color-text-muted);
-    font-family: var(--text-help-family);
-    font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
-    line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
+  /* ---- getting started ---- */
+  .steps {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .name {
-    font-family: var(--text-card-title-family);
-    font-size: var(--text-card-title);
-    font-weight: var(--text-card-title-weight);
-    line-height: var(--text-card-title-lh);
-    letter-spacing: var(--text-card-title-tracking);
-    overflow-wrap: anywhere;
+  .step {
+    display: grid;
+    grid-template-columns: var(--size-icon-md) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3);
+    min-block-size: var(--size-row-control);
+    padding-block: var(--space-2);
+    border-block-start: var(--size-border) solid var(--color-border);
   }
 
-  .role {
-    color: var(--color-text-muted);
-    font-family: var(--text-ui-family);
-    font-size: var(--text-ui);
-    font-weight: var(--text-ui-weight);
-    line-height: var(--text-ui-lh);
-    letter-spacing: var(--text-ui-tracking);
-    overflow-wrap: anywhere;
+  .step:first-child {
+    border-block-start: 0;
   }
 
-  /* the chips' row is a chip high whether or not the person holds a role, so the card is one height for everyone */
-  .chips {
+  .tick {
+    display: grid;
+    place-items: center;
+    inline-size: var(--size-icon-md);
+    block-size: var(--size-icon-md);
+    border: var(--size-border) solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    color: var(--color-bg-canvas);
+  }
+
+  .tick[data-done="true"] {
+    border-color: var(--color-success-text);
+    background-color: var(--color-success-text);
+  }
+
+  .stepWords {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .stepAction {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-target-min);
+  }
+
+  @media (width < 600px) {
+    .step {
+      grid-template-columns: var(--size-icon-md) minmax(0, 1fr);
+    }
+
+    .stepAction {
+      grid-column: 2;
+    }
+  }
+
+  .quiet {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-2) var(--space-3);
+    min-block-size: var(--size-control-md);
+    color: var(--color-text-muted);
+  }
+
+  /* ---- a card's last line: what the numbers beside it mean ---- */
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
     min-block-size: var(--size-target-min);
   }
+
+  /* a loading card's body: as tall as the loaded one tends to be, with bars at its top */
+  .skeletonBlock {
+    --rows: 8;                                                /* set inline by the card */
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    min-block-size: calc(var(--size-row-regular) * var(--rows));
+  }
+
 }

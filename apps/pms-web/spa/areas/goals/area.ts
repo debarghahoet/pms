@@ -3,6 +3,9 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { GOALS } from './copy.ts';
+import { goalsSearch } from './model.ts';
+import { loadGoals } from './queries.ts';
+import { GoalsPending } from './skeleton.tsx';
 
 const GoalsPage = lazyPage(() => import('./pages.tsx'), 'GoalsPage');
 
@@ -12,10 +15,16 @@ const goalsRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/goals',
   staticData: { title: GOALS.title },
+  validateSearch: goalsSearch,
+  // The tab, the quarter and the status change what is read. The open goal and the new-goal drawer (`objective`, `new`,
+  // `parent`) do not, so opening either leaves the list as it is.
+  loaderDeps: ({ search }) => ({ view: search.view ?? 'mine', period: search.period, status: search.status }),
+  loader: { handler: ({ context, deps }) => loadGoals(context.queryClient, context.api, deps), staleReloadMode: 'blocking' },
+  pendingComponent: GoalsPending,
   component: GoalsPage,
 });
 
-/** Goals: objectives and their key results, as a hierarchy. A stub: its module adds its routes here (docs/dev/workspace-ui.md). */
+/** Goals: objectives and key results as lists and as a hierarchy, with a goal's details in a drawer (docs/dev/workspace-ui.md). */
 export const goalsArea = {
   id: 'goals',
   routes: [goalsRoute],

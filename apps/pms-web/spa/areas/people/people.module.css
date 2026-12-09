@@ -1,0 +1,234 @@
+/* The people area's own parts: what the kit and the shared layout don't give. A person's cell, the toolbar's fields, a
+   table's pager, the bulk file's lines and the person page. Tokens only, and nothing here sets a size that changes with
+   state, so nothing moves when data arrives. The skeleton (./skeleton.tsx) draws the same boxes. */
+@layer components {
+  /* the views' content: 24 apart, as the page's header is from its body */
+  .stack {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* a person: an avatar beside a name, and under it their designation */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .text {
+    overflow-wrap: anywhere;
+  }
+
+  /* the toolbar's fields: each as wide as its words need, the search wider */
+  .search {
+    min-inline-size: calc(var(--space-12) * 3);
+  }
+
+  .filter {
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+
+  /* a table that is still loading, failed or empty is as tall as the rows it will hold, so nothing below it moves */
+  .listBox {
+    min-block-size: calc(var(--size-row-regular) * 6);
+  }
+
+  .listState {
+    display: grid;
+    align-content: start;
+    min-block-size: calc(var(--size-row-regular) * 6);
+  }
+
+  /* the pager: the range and two buttons, a control high whether or not there is more than one page */
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-block-size: var(--size-control-md);
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .pagerButtons {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  /* a row's actions: the view-as button and the menu, side by side, aligned to the end */
+  .rowActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-1);
+  }
+
+  /* the state cell: the chip, and under it the invitation's words */
+  .state {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-chip);
+  }
+
+  /* forms in a drawer: 16 apart, two to a row from 600 px where the fields are short */
+  .form {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  @media (width >= 600px) {
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* the person's details: a header of avatar and name, then rows */
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* the name's line in the skeleton: the row's width, so the bar's share is of something */
+  .headText {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .details {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .block {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .blockTitle {
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+  }
+
+  /* a list of people (direct reports): rows a control high, so every row is a touch target */
+  .people {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .personRow {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-control-touch);
+    min-inline-size: 0;
+  }
+
+  /* the bulk drawer: the file's controls, the preview and the run, 16 apart */
+  .bulk {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .lines {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  .line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border-block-end: var(--size-border) solid var(--color-border);
+    min-inline-size: 0;
+  }
+
+  .line:last-child {
+    border-block-end: 0;
+  }
+
+  @media (width >= 600px) {
+    .line {
+      grid-template-columns: calc(var(--space-12) + var(--space-4)) minmax(0, 1fr) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--space-3);
+    }
+  }
+
+  .lineNumber {
+    color: var(--color-text-muted);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .lineResult {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  /* the file's lines scroll inside their own box, so a long file never makes the drawer taller than the screen */
+  .scroll {
+    max-block-size: 50svh;
+    overflow-y: auto;
+  }
+}

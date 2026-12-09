@@ -8,6 +8,7 @@ import {
   createRouter,
   notFound,
 } from '@tanstack/react-router';
+import { WS_INSIGHTS_ENDPOINTS } from '@pms/contracts/api';
 import { PageHeader } from '@pms/ui';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
@@ -29,10 +30,33 @@ import {
   openApp as open,
   unmountAnnouncer,
 } from './testing/app.ts';
-import { HEALTHY, SESSION, apiError, fakeWorker, json, signedIn, signedOut } from './testing/fakeWorker.ts';
+import { type FakeWorker, HEALTHY, SESSION, apiError, fakeWorker, json, on, signedIn, signedOut } from './testing/fakeWorker.ts';
 
 const PAGES = AREAS.flatMap((area: Area) => area.routes);
 const pathOf = (route: (typeof PAGES)[number]) => (route.options as { path: string }).path;
+/** Each area's first route is the page its navigation item leads to; the routes after it are the area's own pages. */
+const NAV_PAGES = AREAS.map((area: Area) => area.routes[0]).filter((route) => route !== undefined);
+/** Pages that take no id. A page that reads one record by id is rendered by its area's own tests, with that record. */
+const STATIC_PAGES = PAGES.filter((route) => !pathOf(route).includes('$'));
+
+/** Insights shows only to managers and admins, and answers NOT_FOUND ("Page not found") to anyone else: a manager with
+ *  nobody yet in scope. */
+const INSIGHTS_MANAGER = (): FakeWorker =>
+  signedIn(
+    { capabilities: ['workspace.manager'] },
+    on(WS_INSIGHTS_ENDPOINTS['API-350'], () => ({
+      people: 0,
+      truncated: false,
+      departments: [],
+      departmentId: null,
+      goals: { active: 0, onTrack: 0, atRisk: 0, offTrack: 0, stale: 0, aligned: 0, awaitingApproval: 0, alignedPercent: null, weekly: [0, 0, 0, 0, 0, 0, 0, 0] },
+      targets: { count: 0, behind: 0, averageAchievement: null },
+      oneOnOnes: { held: 0, previousHeld: 0, peopleWithNone: 0, weekly: [0, 0, 0, 0, 0, 0, 0, 0] },
+      feedback: { asked: 0, responded: 0, responseRate: null },
+      reviews: { cycle: null, total: 0, awaitingSelf: 0, awaitingManager: 0, inCalibration: 0, published: 0, acknowledged: 0, managerDonePercent: null },
+      items: [],
+    })),
+  );
 
 beforeEach(() => mountAnnouncer());
 afterEach(() => {
@@ -60,17 +84,17 @@ describe('router (08 §2.6, 09 §3.2)', () => {
   });
 
   it("has a route at each navigation item's place, in the navigation's order, and keeps Me and the check-ins", async () => {
-    expect(PAGES.map(pathOf)).toEqual(['/home', '/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/insights', '/people', '/tasks']);
-    expect(PAGES.map(pathOf)).toEqual(navFor(['tasks.checkins', 'workspace.manager']).map((item) => item.href));
+    expect(NAV_PAGES.map(pathOf)).toEqual(['/home', '/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/insights', '/people', '/tasks']);
+    expect(NAV_PAGES.map(pathOf)).toEqual(navFor(['tasks.checkins', 'workspace.manager']).map((item) => item.href));
     const { router } = await open('/me');
     expect((await heading()).textContent).toBe('My performance');
     expect(Object.keys(router.routesByPath)).toContain('/check-ins/$recordId');
   });
 
-  it.each(PAGES.map((route) => [pathOf(route), route.options.staticData?.title] as const))(
+  it.each(STATIC_PAGES.map((route) => [pathOf(route), route.options.staticData?.title] as const))(
     'renders %s inside <main>, titled "%s · PMS"',
     async (path, title) => {
-      await open(path);
+      await open(path, path === '/insights' ? INSIGHTS_MANAGER() : signedIn());
       const h1 = await heading();
       expect(h1.textContent).toBe(title);
       expect(h1.closest('main')).not.toBeNull();

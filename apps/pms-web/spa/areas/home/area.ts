@@ -3,6 +3,7 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { HOME_PAGE } from './copy.ts';
+import { homeSearch, periodOf } from './model.ts';
 import { loadHome } from './queries.ts';
 import { HomePending } from './skeleton.tsx';
 
@@ -14,14 +15,17 @@ const homeRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/home',
   staticData: { title: HOME_PAGE.title },
+  // The period is in the address, so a view can be bookmarked and Back returns to the one before.
+  validateSearch: homeSearch,
+  loaderDeps: ({ search }) => ({ period: periodOf(search) }),
   // Read on every arrival, and a return to the page waits for it as a first visit does: the router's default would
   // paint the data it kept and then swap in the new (11 §11.4 rule 4).
-  loader: { handler: ({ context }) => loadHome(context.queryClient, context.api), staleReloadMode: 'blocking' },
+  loader: { handler: ({ context, deps }) => loadHome(context.queryClient, context.api, deps.period), staleReloadMode: 'blocking' },
   pendingComponent: HomePending,
   component: HomePage,
 });
 
-/** Home: where `/` lands. The exemplar every workspace area follows (docs/dev/workspace-ui.md). */
+/** Home: where `/` lands. The dashboard: what needs the person, then where their goals, targets and reviews stand. */
 export const homeArea = {
   id: 'home',
   routes: [homeRoute],

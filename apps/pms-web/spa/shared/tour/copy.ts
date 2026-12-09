@@ -99,8 +99,8 @@ export const TOUR = {
       body: 'Once reviews are in, compare the grades across teams and adjust them before anyone sees them.',
     },
     settings: {
-      title: 'Settings',
-      body: 'The grade scale and the question lists for feedback and reviews are set here. Check them before you start a cycle.',
+      title: 'Grade scale',
+      body: 'The grades a review can give are set here. Check them before you start a cycle. The questions feedback asks are under Feedback, in Question settings.',
     },
     viewAs: {
       title: 'View as someone',

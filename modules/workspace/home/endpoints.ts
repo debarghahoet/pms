@@ -1,5 +1,26 @@
-// The home module's endpoints. Its module agent fills this table: one `endpoint(contract, handler)` per entry of its
-// contract file (packages/contracts/api/ws-home.ts). See docs/dev/workspace.md.
-import type { WsRoute } from '../core/index.ts';
+// The home module's endpoints (API-330 and API-331; contract packages/contracts/api/ws-home.ts). Both are for the
+// signed-in person about themself, so neither names a person: the dashboard is read for `ctx.actor`, and its team block
+// is the people below them, its set-up block the admin's. Nothing from another person's private records is read.
+import { WS_HOME_ENDPOINTS } from '@pms/contracts/api';
+import { endpoint, prepare, type WsRoute, wsWrite } from '../core/index.ts';
+import { buildHome } from './build.ts';
 
-export const homeEndpoints: readonly WsRoute[] = [];
+const C = WS_HOME_ENDPOINTS;
+
+export const homeEndpoints: readonly WsRoute[] = [
+  endpoint(C['API-330'], async (ctx, { query }) => buildHome(ctx, query.period ?? 'quarter')),
+
+  // Hides or shows one getting-started list. A preference of the signed-in person alone (key `home.checklist.<audience>`
+  // in ws_pref, which the preferences endpoints' list does not carry), so it is not audited, as those are not.
+  endpoint(C['API-331'], async (ctx, { body }) => {
+    await wsWrite(ctx, [
+      prepare(
+        ctx.db,
+        `INSERT INTO ws_pref (person_id, key, value_json, updated_at) VALUES (:me, :key, :value, :at)
+         ON CONFLICT (person_id, key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
+        { me: ctx.actor.personId, key: `home.checklist.${body.audience}`, value: JSON.stringify({ dismissed: body.dismissed }), at: ctx.now },
+      ),
+    ]);
+    return { audience: body.audience, dismissed: body.dismissed };
+  }),
+];

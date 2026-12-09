@@ -3,6 +3,9 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { INSIGHTS } from './copy.ts';
+import { insightsSearch } from './model.ts';
+import { loadInsights } from './queries.ts';
+import { InsightsPending } from './skeleton.tsx';
 
 const InsightsPage = lazyPage(() => import('./pages.tsx'), 'InsightsPage');
 
@@ -12,12 +15,18 @@ const insightsRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/insights',
   staticData: { title: INSIGHTS.title },
+  validateSearch: insightsSearch,
+  // Only the department changes what is read. The tab, the sort and the two drawers are views of the same answer, so
+  // changing one leaves the figures as they are.
+  loaderDeps: ({ search }) => ({ department: search.department }),
+  loader: { handler: ({ context, deps }) => loadInsights(context.queryClient, context.api, deps.department), staleReloadMode: 'blocking' },
+  pendingComponent: InsightsPending,
   component: InsightsPage,
 });
 
 /**
- * Insights: how goals, feedback and reviews are going across a team or the company, for managers and admins. A stub:
- * its module adds its routes here (docs/dev/workspace-ui.md).
+ * Insights: how goals, targets, one-on-ones, feedback and reviews are going across the people a manager leads, or
+ * everyone for an admin: an overview of figures and a table of people, with the people behind a figure in a drawer.
  */
 export const insightsArea = {
   id: 'insights',

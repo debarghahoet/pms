@@ -307,7 +307,7 @@ describe('running the tour', () => {
       admins.push(run.path());
       press(step === 7 ? 'Done' : 'Next');
     }
-    expect(admins).toEqual(['/people', '/people', '/people', '/reviews', '/reviews', '/people', '/people']);
+    expect(admins).toEqual(['/people', '/people', '/people', '/reviews', '/reviews', '/reviews', '/people']);
   });
 
   it('points every step of every tour at something on the page it belongs to, on a wide screen', async () => {

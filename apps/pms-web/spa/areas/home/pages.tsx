@@ -1,79 +1,219 @@
-// Home's chunk: the exemplar page (docs/dev/workspace-ui.md). It reads API-340 in its route's loader and shows every
-// state a workspace page has: its skeleton (./skeleton.tsx), the data, an empty state with one action, and a failed
-// read with a button that reads again. The home module replaces it with the dashboard (API-330 onwards).
-import { Button, StatusChip } from '@pms/ui';
+// Home's chunk: the dashboard. It reads API-330 (and, beside it, the check-in tasks of API-007) in its route's loader, so
+// the page renders once, with its data. Top to bottom: what needs the person (rule 1), the getting-started list while it
+// has something to teach, then the period's figures and cards. The period is in the address (rule 12). Every figure is a
+// link to the records behind it (rule 11).
+import { Button, Card, Delta } from '@pms/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { CardGrid, Page, PageEmpty, PageError, Section } from '../../shared/layout.tsx';
+import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
+import { GoalsCard, OneOnOnesCard, ReviewCard, SetupCard, TargetsCard, TeamCard } from './cards.tsx';
+import { GettingStarted, useChecklistVisibility } from './checklist.tsx';
 import { HOME_PAGE } from './copy.ts';
 import styles from './home.module.css';
-import { PersonCard } from './parts.tsx';
+import { type AttentionRow, attentionHref, dueText, firstName, hiddenLists, periodOf, primaryOf, taskRow, visibleLists, whenText } from './model.ts';
+import { AttentionItem, Figure } from './parts.tsx';
+import { PeriodTabs } from './tabs.tsx';
 
 const homeApi = getRouteApi('/signed-in/home');
+const H = HOME_PAGE;
 
-/**
- * The data comes with the route (its loader), so the page renders once, with it. A read that failed leaves the last
- * one this visit read, marked as possibly out of date; with none, the page says so, and its button reads again.
- */
+const dueFor = (item: { kind: string; dueOn: string | null }, today: string): string | null => {
+  if (item.dueOn === null || item.kind === 'target_behind') return null;
+  return item.kind === 'meeting_soon' ? whenText(item.dueOn, today, null) : dueText(item.dueOn, today);
+};
+
 export function HomePage(): ReactNode {
-  const { data, outOfDate } = homeApi.useLoaderData();
+  const { home, tasks } = homeApi.useLoaderData();
+  const search = homeApi.useSearch();
   const navigate = useNavigate();
+  const viewOnly = useViewOnly();
+  const visibility = useChecklistVisibility();
+  const data = home.data;
 
   if (data === null) {
     return (
-      <Page title={HOME_PAGE.title}>
-        <PageError>{HOME_PAGE.failed}</PageError>
+      <Page title={H.title}>
+        <PageError>{H.failed}</PageError>
       </Page>
     );
   }
 
-  const { me, manager, directReports, isAdmin, isManager } = data;
-  const toPeople = () => void navigate({ to: '/people' });
-  const alone = manager === null && directReports.length === 0;
+  const { today, goals, targets, oneOnOnes, feedback, review, team, setup, period } = data;
+  const vs = H.period.vs[period.key];
+  const go = (href: string) => () => void navigate({ href });
+
+  // what needs the person: the workspace's items and the check-in tasks, the overdue first, at most a dozen
+  const rows: AttentionRow[] = [
+    ...data.attention.map((item) => ({
+      key: `${item.kind}:${item.id ?? 'group'}`,
+      kind: item.kind,
+      href: attentionHref(item),
+      title: H.attention.heading(item),
+      detail: H.attention.detail(item),
+      due: dueFor(item, today),
+      overdue: item.dueOn !== null && item.dueOn < today && item.kind !== 'meeting_soon',
+    })),
+    ...tasks.map((task) => taskRow(task, today)),
+  ];
+  const attention = [...rows.filter((row) => row.overdue), ...rows.filter((row) => !row.overdue)].slice(0, 12);
+
+  const lists = visibleLists(data.checklists).filter((list) => !visibility.hidden.has(list.audience));
+  const hidden = hiddenLists(data.checklists).concat(visibleLists(data.checklists).filter((list) => visibility.hidden.has(list.audience)));
+  const primary = primaryOf(data);
+  const primaryLabel = viewOnly ? H.primary.openGoals : H.primary[primary.action];
 
   return (
-    <Page title={HOME_PAGE.title}>
-      {outOfDate ? <PageError variant="warning" /> : null}
-      <Section title={HOME_PAGE.you.title}>
-        <CardGrid columns={3}>
-          <PersonCard person={me} relation={HOME_PAGE.you.relation}>
-            <div className={styles.chips}>
-              {isAdmin ? <StatusChip tone="info">{HOME_PAGE.you.admin}</StatusChip> : null}
-              {isManager ? <StatusChip>{HOME_PAGE.you.manager}</StatusChip> : null}
-            </div>
-          </PersonCard>
-        </CardGrid>
-      </Section>
-      {/* the tours' landmarks (docs/dev/workspace-ui.md, "Tour landmarks"): the main list here, the primary action below */}
-      <Section
-        tour="home.list"
-        title={HOME_PAGE.team.title}
-        note={HOME_PAGE.team.note}
-        action={isAdmin && !alone ? <Button onPress={toPeople}>{HOME_PAGE.team.manage}</Button> : null}
-      >
-        {alone ? (
+    <Page
+      title={H.title}
+      meta={`${H.greeting[data.greeting](firstName(data.me.displayName))} ${H.tagline}`}
+      actions={
+        <Button variant="primary" data-tour="home.primary" onPress={go(viewOnly ? '/goals' : primary.href)}>
+          {primaryLabel}
+        </Button>
+      }
+    >
+      {home.outOfDate ? <PageError variant="warning" /> : null}
+
+      <Section tour="home.list" title={H.attention.title} note={H.attention.note}>
+        {attention.length === 0 ? (
           <PageEmpty
-            title={HOME_PAGE.empty.title}
             level={3}
-            action={
-              isAdmin ? (
-                <Button variant="primary" onPress={toPeople} data-tour="home.primary">
-                  {HOME_PAGE.empty.action}
-                </Button>
-              ) : null
-            }
+            title={H.attention.empty.title}
+            reserveRows={4}
+            action={<Button onPress={go('/goals?view=mine')}>{H.attention.empty.action}</Button>}
           >
-            {isAdmin ? HOME_PAGE.empty.admin : HOME_PAGE.empty.other}
+            {H.attention.empty.body}
           </PageEmpty>
         ) : (
-          <CardGrid columns={3} as="list">
-            {manager ? <PersonCard as="li" person={manager} relation={HOME_PAGE.team.managerOf} /> : null}
-            {directReports.map((person) => (
-              <PersonCard key={person.id} as="li" person={person} relation={HOME_PAGE.team.report} />
-            ))}
-          </CardGrid>
+          <Card padding="sm" className="motion-rise">
+            <ul className={styles.rows} role="list">
+              {attention.map((row, index) => (
+                <AttentionItem key={row.key} row={row} index={index} />
+              ))}
+            </ul>
+          </Card>
         )}
       </Section>
+
+      {lists.length === 0 ? null : <GettingStarted lists={lists} onHide={(audience) => visibility.set(audience, true)} />}
+
+      <div data-tour="home.views">
+        <PeriodTabs period={periodOf(search)}>
+          <div className={styles.panel}>
+            <CardGrid columns={4} dense>
+              <Figure
+                label={H.tiles.progress}
+                value={goals.averageProgress}
+                unit="%"
+                trend={goals.trend}
+                trendLabel={H.tiles.sparkline(H.tiles.progress)}
+                href="/goals?view=mine"
+                linkText={H.tiles.viewGoals}
+                helper={goals.progressChange === null ? H.period.noEarlier : <Delta value={goals.progressChange} unit={H.period.points} period={vs} />}
+              />
+              <Figure
+                label={H.tiles.atRisk}
+                value={goals.atRisk + goals.offTrack}
+                unit={H.tiles.ofTotal(goals.total)}
+                tone={goals.atRisk + goals.offTrack > 0 ? 'warning' : 'neutral'}
+                href="/goals?view=mine"
+                linkText={H.tiles.viewGoals}
+                helper={H.period.noEarlier}
+              />
+              <Figure
+                label={H.tiles.achievement}
+                value={targets.averageAchievement}
+                unit="%"
+                trend={targets.trend}
+                trendLabel={H.tiles.sparkline(H.tiles.achievement)}
+                href="/targets"
+                linkText={H.tiles.viewTargets}
+                helper={targets.achievementChange === null ? H.period.noEarlier : <Delta value={targets.achievementChange} unit={H.period.points} period={vs} />}
+              />
+              <Figure
+                label={H.tiles.behind}
+                value={targets.behind}
+                unit={H.tiles.ofTotal(targets.total)}
+                tone={targets.behind > 0 ? 'warning' : 'neutral'}
+                href="/targets?pace=behind"
+                linkText={H.tiles.viewBehind}
+                helper={
+                  targets.previousBehind === null ? H.period.noEarlier : <Delta value={targets.behind - targets.previousBehind} goodDirection="down" period={vs} />
+                }
+              />
+            </CardGrid>
+
+            <div className={styles.pair}>
+              <GoalsCard data={goals} period={period.key} today={today} viewOnly={viewOnly} />
+              <TargetsCard data={targets} period={period.key} today={today} viewOnly={viewOnly} />
+            </div>
+
+            <div className={styles.pair}>
+              <OneOnOnesCard data={oneOnOnes} period={period.key} today={today} viewOnly={viewOnly} />
+              <ReviewCard data={review} isAdmin={data.isAdmin} viewOnly={viewOnly} today={today} />
+            </div>
+
+            <Section title={H.feedback.title} note={H.feedback.note}>
+              <CardGrid columns={4} dense>
+                <Figure
+                  label={H.feedback.requested}
+                  value={feedback.requested}
+                  helper={<Delta value={feedback.requested - feedback.previousRequested} goodDirection="none" period={vs} />}
+                  // a manager's requests are mostly about their reports (the Requested tab, which only they have); anyone
+                  // else's are about themself, which the About me tab lists
+                  href={data.isManager ? '/feedback?tab=requested' : '/feedback?tab=about'}
+                  linkText={H.tiles.viewFeedback}
+                />
+                <Figure
+                  label={H.feedback.toGive}
+                  value={feedback.toGive}
+                  tone={feedback.toGive > 0 ? 'warning' : 'neutral'}
+                  helper={H.feedback.waiting}
+                  href="/feedback?tab=give"
+                  linkText={H.tiles.viewFeedback}
+                />
+                <Figure
+                  label={H.feedback.received}
+                  value={feedback.received}
+                  helper={<Delta value={feedback.received - feedback.previousReceived} goodDirection="none" period={vs} />}
+                  href="/feedback?tab=about"
+                  linkText={H.tiles.viewFeedback}
+                />
+                <Figure
+                  label={H.feedback.given}
+                  value={feedback.given}
+                  helper={
+                    feedback.given === null || feedback.previousGiven === null ? (
+                      H.feedback.hidden
+                    ) : (
+                      <Delta value={feedback.given - feedback.previousGiven} goodDirection="none" period={vs} />
+                    )
+                  }
+                  href="/feedback?tab=given"
+                  linkText={H.tiles.viewFeedback}
+                />
+              </CardGrid>
+            </Section>
+
+            {team === null && setup === null ? null : (
+              <div className={styles.pair}>
+                {team === null ? null : <TeamCard data={team} period={period.key} today={today} viewOnly={viewOnly} />}
+                {setup === null ? null : <SetupCard data={setup} />}
+              </div>
+            )}
+          </div>
+        </PeriodTabs>
+      </div>
+
+      {hidden.length === 0 || lists.length > 0 ? null : (
+        <div className={styles.quiet}>
+          <span>{H.gettingStarted.hidden}</span>
+          <Button variant="quiet" {...viewOnlyProps(viewOnly)} onPress={() => hidden.forEach((list) => visibility.set(list.audience, false))}>
+            {H.gettingStarted.show}
+          </Button>
+        </div>
+      )}
     </Page>
   );
 }

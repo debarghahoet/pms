@@ -1,0 +1,188 @@
+// The dashboard's arithmetic, with no I/O: a key result's and a goal's progress now and at a past date, how a target
+// stands (achievement and pace, by the same rules the targets screens use, written here again because a module reads the
+// tables and never another module's code), and the weekly points of a trend. Integers in thousandths and business dates.
+import { WS_HOME_TREND_WEEKS, WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
+import { addDays, daysBetween, type IsoDate, istEndUtc } from '@pms/platform/time';
+
+const clamp = (n: number, low: number, high: number): number => (Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : low);
+
+// ---- goals -------------------------------------------------------------------------------------------------------
+
+export interface KeyResultFacts {
+  readonly id: string;
+  readonly metric: string;
+  readonly start: number;
+  readonly target: number;
+  readonly current: number;
+  /** Thousandths: 1000 is a weight of 1. */
+  readonly weight: number;
+  readonly createdAt: string;
+}
+
+export interface GoalFacts {
+  readonly id: string;
+  readonly title: string;
+  readonly status: 'on_track' | 'at_risk' | 'off_track';
+  readonly closed: boolean;
+  readonly weight: number;
+  readonly createdAt: string;
+  readonly keyResults: readonly KeyResultFacts[];
+}
+
+/** One progress update of a key result. */
+export interface UpdateFacts {
+  readonly value: number;
+  readonly createdAt: string;
+}
+
+/** A key result's progress, 0 to 100 (not rounded): where its value sits between its start and its target. */
+export function keyResultProgress(metric: string, start: number, target: number, value: number): number {
+  if (metric === 'boolean') return value >= 1000 ? 100 : 0;
+  if (target === start) return value >= target ? 100 : 0;
+  return clamp(((value - start) / (target - start)) * 100, 0, 100);
+}
+
+/** The value of a key result on a date: its latest update by then, else where it started. Null before it existed. */
+function valueAt(kr: KeyResultFacts, updates: readonly UpdateFacts[], end: string): number | null {
+  if (kr.createdAt > end) return null;
+  let value = kr.start;
+  for (const update of updates) {
+    if (update.createdAt > end) break;
+    value = update.value;
+  }
+  return value;
+}
+
+/**
+ * A goal's progress, 0 to 100 (not rounded): the weighted mean of its key results. `asOf` is the date to read it at
+ * (null: now, from each key result's current value). A goal with no key result is 0; one that did not exist yet is null.
+ */
+export function goalProgress(goal: GoalFacts, updates: ReadonlyMap<string, readonly UpdateFacts[]>, asOf: IsoDate | null): number | null {
+  const end = asOf === null ? null : istEndUtc(asOf);
+  if (end !== null && goal.createdAt > end) return null;
+  let sum = 0;
+  let weights = 0;
+  for (const kr of goal.keyResults) {
+    const value = end === null ? kr.current : valueAt(kr, updates.get(kr.id) ?? [], end);
+    if (value === null) continue;
+    sum += keyResultProgress(kr.metric, kr.start, kr.target, value) * kr.weight;
+    weights += kr.weight;
+  }
+  return weights === 0 ? 0 : sum / weights;
+}
+
+/** The mean of the goals' progress at a date, rounded; null when no goal existed then. */
+export function meanProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, asOf: IsoDate | null): number | null {
+  const values = goals.map((goal) => goalProgress(goal, updates, asOf)).filter((v): v is number => v !== null);
+  return values.length === 0 ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+}
+
+/** The dates of a trend, oldest first: today and each week before it. */
+export function trendDates(today: IsoDate): IsoDate[] {
+  return Array.from({ length: WS_HOME_TREND_WEEKS }, (_, i) => addDays(today, -7 * (WS_HOME_TREND_WEEKS - 1 - i)));
+}
+
+/** A trend needs two points to be a line; with fewer it is empty. */
+export const asTrend = (values: readonly (number | null)[]): number[] => {
+  const real = values.filter((v): v is number => v !== null);
+  return real.length >= 2 ? real : [];
+};
+
+// ---- targets -----------------------------------------------------------------------------------------------------
+
+/** How far, in percentage points, progress may be from the share of the period gone and still be on pace. */
+export const PACE_MARGIN = 10;
+
+export interface TargetFacts {
+  readonly id: string;
+  readonly metricName: string;
+  readonly periodLabel: string;
+  readonly periodFrom: string;
+  readonly periodTo: string;
+  readonly targetValue: number;
+  readonly direction: 'higher' | 'lower';
+  readonly aggregation: 'sum' | 'latest' | 'average';
+}
+
+/** What a target's entries add up to by a date. */
+export interface EntryStats {
+  readonly count: number;
+  readonly total: number;
+  readonly latest: number | null;
+}
+
+export const NO_ENTRIES: EntryStats = { count: 0, total: 0, latest: null };
+
+export interface EntryFacts {
+  readonly on: string;
+  readonly value: number;
+}
+
+/** The stats of the entries (sorted by date) dated on or before `asOf`. */
+export function statsAsOf(entries: readonly EntryFacts[], asOf: string): EntryStats {
+  let count = 0;
+  let total = 0;
+  let latest: number | null = null;
+  for (const entry of entries) {
+    if (entry.on > asOf) break;
+    count += 1;
+    total += entry.value;
+    latest = entry.value;
+  }
+  return count === 0 ? NO_ENTRIES : { count, total, latest };
+}
+
+function actualOf(aggregation: TargetFacts['aggregation'], stats: EntryStats): number | null {
+  if (stats.count === 0) return null;
+  if (aggregation === 'sum') return stats.total;
+  if (aggregation === 'latest') return stats.latest;
+  return Math.round(stats.total / stats.count);
+}
+
+const capped = (percent: number): number => Math.max(0, Math.min(WS_TARGET_ACHIEVEMENT_CAP, Math.round(percent)));
+
+/** The share of the period gone by `asOf`, a whole percent: 0 before it starts, 100 from its last day. */
+function elapsedOf(target: TargetFacts, asOf: string): number {
+  const total = daysBetween(target.periodFrom as IsoDate, target.periodTo as IsoDate) + 1;
+  const passed = Math.min(total, Math.max(0, daysBetween(target.periodFrom as IsoDate, asOf as IsoDate) + 1));
+  return Math.round((passed * 100) / total);
+}
+
+export interface TargetStanding {
+  /** The actual against the target as a whole percent, inverted when lower is better; 0 with no entries. */
+  readonly achievement: number;
+  /** Null before the period starts. */
+  readonly pace: 'ahead' | 'on_pace' | 'behind' | null;
+}
+
+/**
+ * How a target stands on `asOf`. Achievement is the actual against the target (inverted when lower is better), up to 999.
+ * Pace compares progress with the share of the period gone, within a margin of 10 points: an accumulating target by
+ * its achievement, a ceiling by the share of it used, a level (averaged or latest) against 100 from the first day.
+ * With no entry yet a target is on pace only in the first tenth of its period.
+ */
+export function standingOf(target: TargetFacts, stats: EntryStats, asOf: string): TargetStanding {
+  const actual = actualOf(target.aggregation, stats);
+  let achievement = 0;
+  if (actual !== null) {
+    if (target.direction === 'higher') achievement = capped((actual * 100) / target.targetValue);
+    else achievement = actual <= 0 ? WS_TARGET_ACHIEVEMENT_CAP : capped((target.targetValue * 100) / actual);
+  }
+  if (asOf < target.periodFrom) return { achievement, pace: null };
+  const elapsed = elapsedOf(target, asOf);
+  if (actual === null) return { achievement, pace: elapsed <= PACE_MARGIN ? 'on_pace' : 'behind' };
+  if (target.aggregation !== 'sum') {
+    return { achievement, pace: achievement >= 100 + PACE_MARGIN ? 'ahead' : achievement >= 100 - PACE_MARGIN ? 'on_pace' : 'behind' };
+  }
+  if (target.direction === 'higher') {
+    return { achievement, pace: achievement >= elapsed + PACE_MARGIN ? 'ahead' : achievement >= elapsed - PACE_MARGIN ? 'on_pace' : 'behind' };
+  }
+  const used = (actual * 100) / target.targetValue;
+  return { achievement, pace: used <= elapsed - PACE_MARGIN ? 'ahead' : used <= elapsed + PACE_MARGIN ? 'on_pace' : 'behind' };
+}
+
+/** The mean achievement of standings, each counted up to 100, rounded; null with none. */
+export function meanAchievement(standings: readonly TargetStanding[]): number | null {
+  if (standings.length === 0) return null;
+  return Math.round(standings.reduce((sum, s) => sum + Math.min(100, s.achievement), 0) / standings.length);
+}
