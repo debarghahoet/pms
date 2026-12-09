@@ -75,7 +75,9 @@ Grouping reads from space before colour or lines. Each level's gap is strictly l
 | 3.4 A fixed-height card of stacked rows spreads them with space-between: top row at the top, bottom row at the bottom, the value centred. Value baselines and bottom rows line up across a strip, with or without a unit. | test |
 | 3.5 At 1440×900 the page header, toolbar, KPI strip and the first row of cards fit without scrolling. | test |
 | 3.6 Filters are compact selects in the toolbar, with the label inside the control ("Period: Current"). A label is never stacked above. More than three filters go behind one "Filters" button. | review |
-| 3.7 No native scrollbars. Every scrolling area is the kit's ScrollArea, and `overflow: auto` or `scroll` appears only in its styles. | lint |
+| 3.7 No native scrollbars. Every scrolling area is the kit's ScrollArea, and `overflow: auto` or `scroll` appears only in its styles. Dialogs, popovers, the tour, tabs that overflow, and the forms in drawers use it too. | lint |
+| 3.7a The ScrollArea's look: a 4 thumb, inset 4 from the edge, fully rounded, in ink at 20%. There is no track. It shows while the content scrolls and fades out 800 ms after; it never appears on hover. At rest, a soft fade at the edge signals that there is more content. | test |
+| 3.7b The sidebar fits without scrolling at 1440×800 and taller. It scrolls only on shorter screens. | test |
 | 3.8 Details live behind a click: a drawer for one item, an expanding row for a breakdown, a dialog only to confirm. The default view shows the summary. | review |
 
 ## 4. One look for each kind of thing
@@ -115,6 +117,24 @@ The owner's rule (10 Dec): no hover states.
 - Keyboard focus shows a 2 ring on `:focus-visible` only; that is for access, not hover. **test**
 - Selected states live only in controls: the current navigation item, the active segment, checked rows. Content blocks are never shown as selected. **review**
 - Chart tooltips and the crosshair on hover are data, not a hover state, and they stay. **review**
+
+### A separate variant for each use
+
+The owner's rule (10 Dec): each use has its own component or named variant. One control is never stretched to cover two uses.
+
+| Use | Component | Limits |
+|---|---|---|
+| Moving between sections of a page (My goals, Drafts, Team, Department, Company, Alignment) | `Tabs`, page variant: text tabs in a top bar | A fixed set chosen at build time, at most 7. Tabs that don't fit the width go into a "More" menu. |
+| Switching how the same data is shown (line or bar; list or board) | `SegmentedControl` | Two to four fixed options, icons or one word each. Never data-driven. |
+| Choosing a period from a series with no end (quarters, months, years, review cycles) | `PeriodPicker`: previous and next arrows around the current label ("‹ Q4 2026 ›"), which opens a menu. The menu lists periods grouped by year, newest first, has a "Current" shortcut and type-to-search. | Fixed width, whatever the number of periods. Never a row of segments. |
+| Filtering a list (status, owner, type) | `FilterSelect`: a compact select, with its label inside ("Status: All") | At most three in a toolbar; more go behind "Filters". |
+| Picking one item from data (a person, department, goal or parent goal) | `ComboBox` with search | Any number of items, loaded in pages. |
+
+### Scale: design for any number
+
+- Anything whose set comes from data (periods, people, departments, goals, cycles, entries) never shows every option inline. Only a fixed set chosen at build time, of at most 7, may be inline. Everything else uses a picker, a paged list, or a ScrollArea. **review**
+- Every screen is also tested with large data, and with none: 40 quarters, 500 people, 60 departments, 200 goals, a goal tree 8 levels deep, names and titles 60 characters long, values of 7 digits, and zero items. Nothing leaves its box, no card grows, and long text ends in an ellipsis. **test**
+- Groups of people show at most 5 avatars, then "+N". A 9-box cell shows the count and up to 3 avatars. **test**
 
 ### Colour carries meaning only
 
