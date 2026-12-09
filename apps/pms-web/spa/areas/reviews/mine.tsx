@@ -1,17 +1,15 @@
 // My reviews: the person's own reviews, newest first, with what they have to do on each at the top. The header's one
 // primary action is the next thing to do, and with nothing to do there is none.
-import type { WsReviewMine, WsReviewMineItem } from '@pms/contracts/api';
+import type { WsReviewMine, WsReviewMineItem, WsReviewTeam } from '@pms/contracts/api';
 import { Button, Card, StatusChip } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import { type CSSProperties, type ReactNode } from 'react';
 import { formatDate, formatDateTime, istToday } from '../../format.ts';
 import { CardGrid, PageEmpty, PageError, Section } from '../../shared/layout.tsx';
 import { REVIEWS } from './copy.ts';
-import { reviewHref, reviewsHref, type ReviewsTab } from './model.ts';
-import { DueText, GradeChip, ReviewsFrame, StageChip } from './parts.tsx';
+import { needsYou, reviewHref, reviewsHref, type ReviewsTab } from './model.ts';
+import { DueText, GradeChip, MineTiles, ReviewsFrame, StageChip } from './parts.tsx';
 import styles from './reviews.module.css';
-
-const needsYou = (item: WsReviewMineItem): boolean => item.next === 'write_self' || item.next === 'acknowledge';
 
 function ReviewCard({ item, today }: { item: WsReviewMineItem; today: string }): ReactNode {
   const note =
@@ -48,9 +46,11 @@ export interface MineTabProps {
   outOfDate: boolean;
   tabs: readonly ReviewsTab[];
   admin: boolean;
+  /** The manager's team, for the figure of assessments left: null when unread, undefined for someone who manages nobody. */
+  team: WsReviewTeam | null | undefined;
 }
 
-export function MineTab({ data, outOfDate, tabs, admin }: MineTabProps): ReactNode {
+export function MineTab({ data, outOfDate, tabs, admin, team }: MineTabProps): ReactNode {
   const router = useRouter();
   const today = istToday();
   // what needs the person first, then the rest in the order the API gave them (newest first)
@@ -67,6 +67,7 @@ export function MineTab({ data, outOfDate, tabs, admin }: MineTabProps): ReactNo
   return (
     <ReviewsFrame tabs={tabs} current="mine" actions={action}>
       {outOfDate ? <PageError variant="warning" /> : null}
+      <MineTiles items={items} team={team} today={today} />
       {items.length === 0 ? (
         <PageEmpty
           title={REVIEWS.mine.empty.title}

@@ -29,7 +29,8 @@
   html {
     /* The scrollbar's gutter is reserved whether or not the page overflows (11 §11.14, LS-7). */
     scrollbar-gutter: stable;
-    background-color: var(--color-bg-canvas);
+    /* the tinted canvas the cards sit on, so the scrollbar's gutter and an overscroll match the page (AppShell) */
+    background-color: var(--color-bg-subtle);
     color: var(--color-text);
     font-family: var(--text-body-family);
     font-size: var(--text-body);
@@ -42,5 +43,13 @@
   :focus-visible {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* A dashboard of cards: the kit's surfaces lift off the tinted canvas by a hairline and the card shadow. No kit surface sets a shadow of its own. */
+  [data-component="card"],
+  [data-component="stat-tile"],
+  [data-component="data-table"],
+  [data-component="empty-state"][data-bordered] {
+    box-shadow: var(--shadow-1);
   }
 }

@@ -240,6 +240,9 @@ describe('Home: the data', () => {
 
   it("puts the person's check-in tasks in the same list, from the existing My tasks read", async () => {
     await openHome(signedIn({}, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) }));
+    // four rows show first, so the figures stay on the first screen; the button shows the rest
+    expect(within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem')).toHaveLength(4);
+    act(() => fireEvent.click(within(section(H.attention.title)).getByRole('button', { name: H.attention.showAll(5) })));
     const items = within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem');
     const task = items.at(-1);
     expect(task?.textContent).toContain('Hold the check-in with Tech Engineer B');
@@ -248,6 +251,7 @@ describe('Home: the data', () => {
 
   it("shows a manager's team, goals waiting for them and a way into Insights, and no one else's", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
+    act(() => fireEvent.click(within(section(H.attention.title)).getByRole('button', { name: /^Show all/ })));
     const team = section(H.team.title);
     expect(within(team).getByText('Tech Engineer B')).toBeTruthy();
     expect(within(team).getByText(H.team.behindChip(1))).toBeTruthy();

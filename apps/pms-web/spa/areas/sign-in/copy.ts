@@ -81,3 +81,12 @@ export const SESSION_ENDED_PAGE = {
   body: 'Sign in again to go back to the page you were on.',
   action: 'Sign in again',
 } as const;
+
+/**
+ * The calm panel beside the sign-in card from 1024 px. Decoration: it is hidden from assistive technology, so nothing in
+ * it is the page's content. Plain words, no product or company names.
+ */
+export const BRAND_PANEL = {
+  tagline: 'Goals, conversations and reviews, in one calm place.',
+  points: ['Goals that line up from the company to each person', 'Feedback that is kind and useful', 'Reviews that are clear and fair'],
+} as const;

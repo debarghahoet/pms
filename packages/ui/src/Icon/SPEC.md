@@ -27,6 +27,7 @@
 | info | InlineMessage | n/a | |
 | error | Field's error message, the error summary, the paused notice (11 §9.1 #12) | n/a | "!" in a circle: info turned over |
 | spinner | A busy Button (11 §9.1 #15) | n/a | an open arc; Button turns it through motion.css |
+| home, goal, target, chart, calendar, message, clipboard, users, insights, tasks, building, grid, cycle, collapse, expand, help, menu, play | The sidebar navigation (RoleNav), its footer buttons and the top bar | n/a | Drawn on the same grid in the same stroke; always beside a word, or beside a tooltip that says it. `collapse` and `expand` are double chevrons (the sidebar's edge control), `help` and `menu` are the top bar's |
 | sm / md | sm beside `--text-chip` and `--text-caption`; md beside `--text-ui` and larger | n/a | 11 §13.4 |
 
 ## 5. State matrix

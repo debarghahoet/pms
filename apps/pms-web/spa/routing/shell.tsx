@@ -15,13 +15,15 @@ import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { TourHost } from '../shared/tour/TourHost.tsx';
 // the banner's own file, not the folder's index, which reaches this shell back through the workspace hook
 import { viewAsBanner } from '../shared/viewAs/ViewAsBanner.tsx';
-import { currentNavItem, navFor } from './nav.ts';
+import { currentNavItem, navFor, navGroupsFor } from './nav.ts';
 import { systemNotice } from './notices.tsx';
 import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
 import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { bootstrapSession } from './session.ts';
+import { HelpMenu, TourItem, ViewingChip } from './shellParts.tsx';
+import { pageTitle } from './titles.ts';
 
 /** What every route's `beforeLoad` and loader receive. Tests pass their own client and store. */
 export interface RouterContext {
@@ -89,8 +91,8 @@ export const signedInLayout = createRoute({
   getParentRoute: () => rootRoute,
   id: 'signed-in',
   beforeLoad: async ({ context, location }) => ({ session: await bootstrapSession(context, location) }),
-  // a bootstrap slower than 300 ms shows the header's frame, then the shell paints once (12 CMP-64 states)
-  pendingComponent: () => <AppShell variant="minimal" homeHref={SITE_HOME} banners={environmentBanner()} />,
+  // a bootstrap slower than 300 ms shows the signed-in frame's shape (the sidebar, the top bar), then the shell paints once (12 CMP-64 states)
+  pendingComponent: () => <AppShell variant="pending" homeHref={SITE_HOME} banners={environmentBanner()} />,
   // no session to draw a navigation from: the outcome in the minimal frame
   errorComponent: (props: ErrorComponentProps) => (
     <AppShell variant="minimal" homeHref={SITE_HOME} banners={environmentBanner()}>
@@ -106,6 +108,10 @@ function SignedInLayout(): ReactNode {
   const location = useLocation();
   const router = useRouter();
   const items = useMemo(() => navFor(session.capabilities), [session]);
+  const groups = useMemo(() => navGroupsFor(session.capabilities), [session]);
+  const current = currentNavItem(items, location.pathname, location.searchStr);
+  // the navigation item the page belongs to; a page outside every section (a check-in, "Page not found") names itself
+  const section = items.find((item) => item.id === current?.id)?.label ?? pageTitle(router);
   // Maintenance at the layout's first paint (the session's `locked` mode) is the visit's first page, not an arrival.
   const painted = useRef(false);
   useEffect(() => {
@@ -148,8 +154,13 @@ function SignedInLayout(): ReactNode {
       <AppShell
         variant="signed-in"
         homeHref={SITE_HOME}
-        nav={<RoleNav items={items} current={currentNavItem(items, location.pathname)} />}
-        person={<PersonMenu api={api} session={session} />}
+        nav={<RoleNav groups={groups} current={current} />}
+        {...(section === undefined ? {} : { section })}
+        // while an admin views as someone, the bar's chip says so beside the banner under it (API-347)
+        status={session.viewingAs ? <ViewingChip name={session.person.displayName} /> : null}
+        tour={<TourItem />}
+        help={<HelpMenu />}
+        person={(placement) => <PersonMenu api={api} session={session} placement={placement} />}
         // while an admin views as someone, the bar that says so and ends it sits under the environment's (API-347)
         banners={
           <>

@@ -4,13 +4,15 @@
 // anatomy and tokens are followed here. Not built: the director's grouped card and "Start next" (CMP-48), the role's
 // summary panel (§3.3), the first-run panel, "Waiting for your decision", and "Submit and start next" (WI-UX-06).
 import type { Task } from '@pms/contracts/api';
-import { Icon, InlineMessage, Link, PageHeader, cx } from '@pms/ui';
+import { Card, Icon, InlineMessage, Link, cx } from '@pms/ui';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
 import { istToday } from '../../format.ts';
 import { TryAgain } from '../../routing/outcomes.tsx';
+import { Page, PageEmpty } from '../../shared/layout.tsx';
 import { TASKS } from './copy.ts';
-import { dueBadge, groupTasks, taskContext, taskHref, taskKey, taskTitle } from './model.ts';
+import { dueBadge, groupTasks, taskContext, taskHref, taskKey, tasksHref, taskTitle } from './model.ts';
+import { Tiles } from './parts.tsx';
 import styles from './tasks.module.css';
 
 const tasksApi = getRouteApi('/signed-in/tasks');
@@ -26,13 +28,17 @@ export function TasksPage(): ReactNode {
   const { tasks, outOfDate } = tasksApi.useLoaderData();
   const { system } = tasksApi.useRouteContext();
   const router = useRouter();
+  const { due } = tasksApi.useSearch();
   const readOnly = useSyncExternalStore(system.subscribe, () => system.getSnapshot().notice) === 'read-only';
   const [today] = useState(istToday);
   const tryAgain = <TryAgain run={() => router.invalidate()} label={TASKS.reload} pendingLabel={TASKS.reloading} />;
 
+  const all = tasks === null ? [] : groupTasks(tasks, today);
+  // a figure above opens its group alone, with the way back to all of them
+  const groups = due === undefined ? all : all.filter((group) => group.key === due);
   return (
-    <div className={styles.page}>
-      <PageHeader title={TASKS.title} />
+    <Page title={TASKS.title}>
+      {tasks === null ? null : <Tiles tasks={tasks} today={today} />}
       <div className={styles.list}>
         {tasks === null ? (
           <InlineMessage variant="error" actions={tryAgain}>
@@ -45,21 +51,29 @@ export function TasksPage(): ReactNode {
                 {TASKS.outOfDate}
               </InlineMessage>
             ) : null}
-            {tasks.length === 0 ? <p className={styles.empty}>{TASKS.empty}</p> : null}
-            {groupTasks(tasks, today).map((group) => (
+            {tasks.length === 0 ? <PageEmpty title={TASKS.empty} level={3}>{TASKS.emptyBody}</PageEmpty> : null}
+            {due !== undefined && tasks.length > 0 ? (
+              <Link variant="standalone" href={tasksHref()}>
+                {TASKS.tiles.showAll}
+              </Link>
+            ) : null}
+            {due !== undefined && tasks.length > 0 && groups.length === 0 ? <PageEmpty title={TASKS.tiles.nothingHere} level={3} /> : null}
+            {groups.map((group) => (
               <div key={group.key} className={styles.group}>
                 <h2 className={styles.groupTitle}>{TASKS.groups[group.key]}</h2>
-                <ul className={styles.items}>
-                  {group.tasks.map((task) => (
-                    <TaskRow key={taskKey(task)} task={task} today={today} readOnly={readOnly} />
-                  ))}
-                </ul>
+                <Card padding="sm" className="motion-rise">
+                  <ul className={styles.items}>
+                    {group.tasks.map((task) => (
+                      <TaskRow key={taskKey(task)} task={task} today={today} readOnly={readOnly} />
+                    ))}
+                  </ul>
+                </Card>
               </div>
             ))}
           </>
         )}
       </div>
-    </div>
+    </Page>
   );
 }
 

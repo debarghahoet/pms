@@ -38,20 +38,24 @@ const viewingAsNow = () => ({ displayName: 'HR Admin A', startedAt: new Date().t
 const MANAGER: readonly Capability[] = ['workspace.manager'];
 const ADMIN: readonly Capability[] = ['workspace.admin'];
 
-let narrow = false;
 let stored: Record<string, unknown> = {};
 
+/**
+ * A window under 1024 px: the shell asks `matchMedia` at its first render, and then puts no sidebar in the page (it
+ * opens as a panel from the top bar's "Menu" button).
+ */
+function narrowWindow(): void {
+  const query = (media: string) => ({ matches: false, media, addEventListener: () => {}, removeEventListener: () => {} });
+  vi.spyOn(window, 'matchMedia').mockImplementation(query as never);
+}
+
 beforeEach(() => {
-  narrow = false;
   stored = {};
   mountAnnouncer();
-  // happy-dom lays nothing out: everything has a box, except what the stylesheet would hide
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const hiddenNarrow = !narrow && this.closest('[data-variant="narrow"]') !== null;
-    const hiddenWide = narrow && this.closest('nav[aria-label="Main"] > ul') !== null;
-    const size = hiddenNarrow || hiddenWide ? 0 : 80;
-    return { left: 100, top: 100, width: size, height: size, right: 100 + size, bottom: 100 + size, x: 100, y: 100, toJSON: () => ({}) } as DOMRect;
-  });
+  // happy-dom lays nothing out: everything in the page has a box (the shell renders only what the width shows)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    () => ({ left: 100, top: 100, width: 80, height: 80, right: 180, bottom: 180, x: 100, y: 100, toJSON: () => ({}) }) as DOMRect,
+  );
   vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1280);
   Element.prototype.scrollIntoView = vi.fn();
@@ -120,6 +124,10 @@ async function open(options: Open = {}) {
 const card = () => screen.findByRole('dialog', { name: 'Guided tour' });
 const offerDialog = (name: string) => screen.findByRole('dialog', { name });
 const press = (name: string) => act(() => fireEvent.click(screen.getByRole('button', { name })));
+/** The stand-in menu of tours (the sidebar has a "Take the tour" button of its own). */
+const entries = () => within(screen.getByRole('list', { name: 'Tour entries' }));
+const entry = (name: string) => entries().getByRole('button', { name });
+const pressEntry = (name: string) => act(() => fireEvent.click(entry(name)));
 const stepText = () => screen.getByRole('dialog', { name: 'Guided tour' }).textContent ?? '';
 const noTour = () => expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -259,11 +267,14 @@ describe('running the tour', () => {
   });
 
   it('points at the navigation\'s "Menu" button on a narrow screen, so no step is lost', async () => {
-    narrow = true;
+    narrowWindow();
     await open({ path: '/goals', prefs: () => ({ prefs: { 'tour.everyone': { version: 1, outcome: 'finished' } } }) });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Take the tour' })).toBeTruthy());
+    await waitFor(() => expect(entry('Take the tour')).toBeTruthy());
     act(() => startTour());
     await card();
+    // the sidebar's links are not in the page: a step for another area points at the Menu button that opens them
+    expect(document.querySelector('nav[aria-label="Main"]')).toBeNull();
+    expect(findTourTarget(TOURS.everyone.steps[2]?.target ?? [])).toBe(screen.getByRole('button', { name: 'Menu' }));
     // every step of every tour finds an element on a narrow screen as well
     for (const tour of Object.values(TOURS)) {
       for (const step of tour.steps) expect(findTourTarget(step.target), `${tour.id}/${step.id}`).not.toBeNull();
@@ -317,7 +328,7 @@ describe('running the tour', () => {
       for (const step of tour.steps) {
         if (step.route !== undefined) await act(() => run.router.navigate({ href: step.route as string }));
         await waitFor(() => expect(findTourTarget(step.target, false), `${tour.id}/${step.id}`).not.toBeNull());
-        // the person menu is marked by the shell once the wiring is done; until then the header's one menu button
+        // the person menu, marked by the shell wherever it is (the sidebar's foot here)
         if (step.id === 'again') expect(findTourTarget(step.target)?.getAttribute('aria-haspopup')).toBe('true');
       }
     }
@@ -342,7 +353,7 @@ describe('starting it again', () => {
     press('Skip tour');
     await waitFor(() => expect(run.writes()).toEqual([{ key: 'tour.manager', value: { version: 1, outcome: 'dismissed' } }]));
     // and the first again
-    press('Take the tour');
+    pressEntry('Take the tour');
     await card();
     expect(stepText()).toContain('Step 1 of 7');
   });
@@ -352,7 +363,7 @@ describe('starting it again', () => {
     const opener = document.createElement('button');
     opener.textContent = 'Opener';
     document.body.append(opener);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Take the tour' })).toBeTruthy());
+    await waitFor(() => expect(entry('Take the tour')).toBeTruthy());
     opener.focus();
     act(() => startTour());
     const tour = await card();
@@ -364,7 +375,7 @@ describe('starting it again', () => {
 
   it('ignores a tour the person does not have, and does nothing when no host is mounted', async () => {
     await open({ prefs: finished });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Take the tour' })).toBeTruthy());
+    await waitFor(() => expect(entry('Take the tour')).toBeTruthy());
     act(() => startTour('admin'));
     await new Promise((resolve) => setTimeout(resolve, 30));
     noTour();
@@ -398,7 +409,7 @@ describe('staying quiet', () => {
 
   it('closes a tour that is running when a view-as session begins, and records nothing', async () => {
     const run = await open({ prefs: () => ({ prefs: { 'tour.everyone': { version: 1, outcome: 'finished' } } }) });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Take the tour' })).toBeTruthy());
+    await waitFor(() => expect(entry('Take the tour')).toBeTruthy());
     act(() => startTour());
     await card();
     await act(() => run.router.navigate({ href: '/sign-in' }));

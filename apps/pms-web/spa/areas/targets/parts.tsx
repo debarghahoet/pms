@@ -1,44 +1,69 @@
 // Parts the page and its skeleton share, so the loading state stands in the same boxes as the loaded one: the four
 // headline figures, the filters above a list, and a person's cell. Imported by ./skeleton.tsx, so it stays small.
-import { Avatar, cx, Link, Select, SelectItem, StatTile, Toolbar } from '@pms/ui';
+import type { WsTarget } from '@pms/contracts/api';
+import { Avatar, BarChart, cx, Delta, Select, SelectItem, SkeletonBar, Toolbar } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { CardGrid } from '../../shared/layout.tsx';
+import { Kpi } from '../_kit/Kpi.tsx';
+import { MoreOptions } from '../_kit/parts.tsx';
 import { TARGETS } from './copy.ts';
 import { type Headline, targetsHref, type TargetsPaceFilter, type TargetsSearch } from './model.ts';
 import styles from './targets.module.css';
 
 /**
- * The four figures above a list: how many are on track, behind and due for an entry, each as a share of all, with the way to
- * the targets behind it, and the average achievement against the average share of the period gone. `figures` is null
+ * The four figures above a list: the average achievement against the share of the period gone, how many targets are on
+ * track, behind and due for an entry, each as a share of all, and each a link to the targets behind it. `figures` is null
  * while loading, and the tiles keep their boxes.
  */
 export function Tiles({ figures, search }: { figures: Headline | null; search: TargetsSearch }): ReactNode {
   const loading = figures === null;
   const total = figures?.total ?? 0;
-  // with no targets there is nothing for a link to show: say so in its place, in the same line
-  const show = (pace: TargetsPaceFilter): ReactNode =>
-    total === 0 && !loading ? (
-      TARGETS.tiles.noTargets
-    ) : (
-      <Link variant="standalone" href={targetsHref(search, { pace, target: undefined, do: undefined })}>
-        {TARGETS.tiles.show}
-      </Link>
-    );
+  const none = total === 0 && !loading;
+  const show = (pace: TargetsPaceFilter, linkText: string): { href: string; linkText: string } | { href?: undefined; linkText?: undefined } =>
+    none ? {} : { href: targetsHref(search, { pace, target: undefined, do: undefined }), linkText };
+  const share = (n: number): string => (none ? TARGETS.tiles.noTargets : TARGETS.tiles.share(n, total));
   return (
     <CardGrid columns={4} dense>
-      <StatTile label={TARGETS.tiles.onTrack} value={figures?.onTrack ?? 0} countUp unit={TARGETS.tiles.ofTotal(total)} helper={show('on_track')} loading={loading} />
-      <StatTile label={TARGETS.tiles.behind} value={figures?.behind ?? 0} countUp unit={TARGETS.tiles.ofTotal(total)} helper={show('behind')} tone={figures !== null && figures.behind > 0 ? 'warning' : 'neutral'} loading={loading} />
-      <StatTile label={TARGETS.tiles.due} value={figures?.due ?? 0} countUp unit={TARGETS.tiles.ofTotal(total)} helper={show('due')} loading={loading} />
-      <StatTile
+      <Kpi
         label={TARGETS.tiles.average}
         value={figures?.averageAchievement ?? 0}
-        countUp
         unit="%"
-        helper={total === 0 && !loading ? TARGETS.tiles.noTargets : TARGETS.tiles.averageVs(figures?.averageElapsed ?? 0)}
         loading={loading}
+        meter={{ value: figures?.averageAchievement ?? 0, label: TARGETS.tiles.average }}
+        helper={none ? TARGETS.tiles.noTargets : <Delta value={(figures?.averageAchievement ?? 0) - (figures?.averageElapsed ?? 0)} unit={TARGETS.tiles.points} period={TARGETS.tiles.vsPace(figures?.averageElapsed ?? 0)} />}
+        href={none ? undefined : targetsHref(search, { pace: undefined, target: undefined, do: undefined })}
+        linkText={TARGETS.tiles.showAll}
       />
+      <Kpi label={TARGETS.tiles.onTrack} value={figures?.onTrack ?? 0} unit={TARGETS.tiles.ofTotal(total)} tone={figures !== null && figures.onTrack > 0 ? 'positive' : 'neutral'} helper={share(figures?.onTrack ?? 0)} loading={loading} {...show('on_track', TARGETS.tiles.showOnTrack)} />
+      <Kpi label={TARGETS.tiles.behind} value={figures?.behind ?? 0} unit={TARGETS.tiles.ofTotal(total)} tone={figures !== null && figures.behind > 0 ? 'warning' : 'neutral'} helper={share(figures?.behind ?? 0)} loading={loading} {...show('behind', TARGETS.tiles.showBehind)} />
+      <Kpi label={TARGETS.tiles.due} value={figures?.due ?? 0} unit={TARGETS.tiles.ofTotal(total)} tone={figures !== null && figures.due > 0 ? 'warning' : 'neutral'} helper={none ? TARGETS.tiles.noTargets : figures?.due === 0 ? TARGETS.tiles.noneDue : TARGETS.tiles.dueWords} loading={loading} {...show('due', TARGETS.tiles.showDue)} />
     </CardGrid>
+  );
+}
+
+/** The targets by pace as one stacked bar, behind a disclosure so the list stays on the first screen. */
+export function PaceBreakdown({ targets }: { targets: readonly WsTarget[] | null }): ReactNode {
+  const count = (pace: WsTarget['pace']): number => (targets ?? []).filter((target) => target.pace === pace).length;
+  return (
+    <MoreOptions label={TARGETS.breakdown.show}>
+      {targets === null ? (
+        <SkeletonBar width="100%" />
+      ) : (
+        <BarChart
+          label={TARGETS.breakdown.title}
+          variant="stacked"
+          data={[
+            { label: TARGETS.pace.ahead, value: count('ahead'), tone: 'positive' },
+            { label: TARGETS.pace.on_pace, value: count('on_pace'), tone: 'accent' },
+            { label: TARGETS.pace.behind, value: count('behind'), tone: 'warning' },
+            { label: TARGETS.pace.notStarted, value: count(null), tone: 'neutral' },
+          ]}
+          summary={TARGETS.breakdown.summary(count('ahead') + count('on_pace'), targets.length)}
+          emptyText={TARGETS.noTargetsShort}
+        />
+      )}
+    </MoreOptions>
   );
 }
 

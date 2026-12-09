@@ -83,7 +83,10 @@ describe('One-on-ones: the list', () => {
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain('With Tech Manager A');
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.actions }).textContent).toContain(ONE_ON_ONES.tiles.overdue(1));
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.completed }).textContent).toContain('+2');
+    // each figure opens what it counts
     expect(screen.getByRole('link', { name: ONE_ON_ONES.tiles.showActions }).getAttribute('href')).toBe('/one-on-ones?tab=actions');
+    expect(screen.getByRole('link', { name: ONE_ON_ONES.tiles.openNext }).getAttribute('href')).toBe(`/one-on-ones/meetings/${next.id}`);
+    expect(screen.getByRole('link', { name: ONE_ON_ONES.tiles.showPast }).getAttribute('href')).toBe('/one-on-ones?tab=past');
     // the tabs, with their counts; no tab of everyone's meetings for someone who is not an administrator
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Upcoming1', 'Past', 'My action items3']);
     // the list

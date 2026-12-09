@@ -5,6 +5,7 @@ import { WS_PEOPLE_ENDPOINTS, type WsPeopleAdd, type WsPeopleAdminRow, type WsPe
 import { Button, Checkbox, DateInput, Drawer, InlineMessage, Select, SelectItem, SkeletonBar, TextField, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { MoreOptions } from '../_kit/parts.tsx';
 import { PersonPicker, type PickedPerson } from '../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
@@ -140,31 +141,20 @@ function AddForm({ departments, onClose, onPending }: PersonFormProps & { onPend
         {...errorProp(save.error, 'workEmail', own.email)}
       />
       <TextField label={PEOPLE.form.name} value={name} onChange={setName} isRequired {...errorProp(save.error, 'displayName', own.name)} />
-      <div className={styles.pair}>
+      <Select<Option> label={PEOPLE.form.department} items={departmentOptions(departments)} value={department} onChange={(key) => key !== null && setDepartment(String(key))}>
+        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+      </Select>
+      <PersonPicker label={PEOPLE.form.manager} value={manager} onChange={setManager} {...errorProp(save.error, 'managerId')} />
+      <MoreOptions label={PEOPLE.form.more} forceOpen={[errorProp(save.error, 'designation'), errorProp(save.error, 'joinedOn', own.date)].some((props) => props.errorMessage !== undefined)}>
         <TextField label={PEOPLE.form.designation} value={designation} onChange={setDesignation} {...errorProp(save.error, 'designation')} />
-        <Select<Option> label={PEOPLE.form.department} items={departmentOptions(departments)} value={department} onChange={(key) => key !== null && setDepartment(String(key))}>
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-      </div>
-      <PersonPicker
-        label={PEOPLE.form.manager}
-        value={manager}
-        onChange={setManager}
-        {...errorProp(save.error, 'managerId')}
-      />
-      <div className={styles.pair}>
-        <Select<Option> label={PEOPLE.form.employmentType} items={typeOptions} value={type} onChange={(key) => key !== null && setType(TYPES.find((t) => t === key) ?? 'employee')}>
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-        <DateInput
-          label={PEOPLE.form.joinedOn}
-          description={PEOPLE.form.joinedOnHelp}
-          value={joinedOn}
-          onChange={setJoinedOn}
-          {...errorProp(save.error, 'joinedOn', own.date)}
-        />
-      </div>
-      <Checkbox label={PEOPLE.form.admin} description={PEOPLE.form.adminHelp} isSelected={admin} onChange={setAdmin} />
+        <div className={styles.pair}>
+          <Select<Option> label={PEOPLE.form.employmentType} items={typeOptions} value={type} onChange={(key) => key !== null && setType(TYPES.find((t) => t === key) ?? 'employee')}>
+            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          </Select>
+          <DateInput label={PEOPLE.form.joinedOn} description={PEOPLE.form.joinedOnHelp} value={joinedOn} onChange={setJoinedOn} {...errorProp(save.error, 'joinedOn', own.date)} />
+        </div>
+        <Checkbox label={PEOPLE.form.admin} description={PEOPLE.form.adminHelp} isSelected={admin} onChange={setAdmin} />
+      </MoreOptions>
       {message === null ? null : (
         <InlineMessage variant="error" live>
           {message}

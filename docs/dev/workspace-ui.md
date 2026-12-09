@@ -164,7 +164,9 @@ Everything comes from `shared/layout.tsx` and `@pms/ui`. Write CSS only for what
 |---|---|
 | The page frame and its one `<h1>` | `Page` (`width="wide"` by default; `"measure"`, 640 px, for forms and reading). It takes PageHeader's props: `title`, `back`, `actions`, `status`, `meta` |
 | A titled block, with one optional action | `Section` |
-| Cards or tiles in equal columns | `CardGrid` (`columns` 2, 3 or 4 from 1024 px; two from 600 px; one below, or two with `dense`) |
+| Cards or tiles in equal columns | `CardGrid`: as many equal columns as fit, up to `columns` (2, 3 or 4), each at least 200 px wide (160 px with `dense`). It has no breakpoints: beside the sidebar, the window's width is not the page's |
+| A page's summary strip of 3 or 4 figures | `Kpi` from `areas/_kit` in a `CardGrid`: a headline figure, a comparison line, an optional meter or sparkline, and a link to the records it counts |
+| A long or optional part of a form | From `areas/_kit`: `MoreOptions` (required fields first, the rest in a closed disclosure that opens itself while a field inside has an error), `StepIndicator` (a stepped drawer), `SectionOutline` or `ProgressStrip` (a sticky outline or strip beside or above a long form) |
 | A surface | `Card` (`variant="interactive"` with `href` makes the whole card a link) |
 | A figure | `StatTile` |
 | Progress towards a number | `ProgressBar`, with the figures in words beside it |
@@ -505,6 +507,7 @@ The guided tours (`shared/tour`, offered on a first sign-in and from the person 
 
 - A kit `Button` passes `data-tour` to its element. `Section` and `CardGrid` take a `tour` prop. Other kit components (`Tabs`, `Toolbar`, `DataTable`, `Tree`) don't pass data attributes: wrap them in a plain `<div data-tour="…">` with nothing else in it.
 - The landmark must be on screen when the page is: on the empty state too (put `.primary` on the empty state's action when the page has no header action, as home does), and not only for admins. A landmark that is missing for 2 seconds is skipped.
+- Below 1024 px the sidebar is not in the page (it opens as a panel from the top bar's Menu button), so a step whose landmark is not on screen falls back to the Menu button, marked `data-tour="shell.menu"`. The person control is marked `data-tour="shell.person"` in either place.
 - Which step points where, and the words, are in `shared/tour/tours.ts` and `copy.ts`; ask the lead before changing them.
 
 ## 15. View-only mode

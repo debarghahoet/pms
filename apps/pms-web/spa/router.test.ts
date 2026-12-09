@@ -85,7 +85,8 @@ describe('router (08 §2.6, 09 §3.2)', () => {
 
   it("has a route at each navigation item's place, in the navigation's order, and keeps Me and the check-ins", async () => {
     expect(NAV_PAGES.map(pathOf)).toEqual(['/home', '/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/insights', '/people', '/tasks']);
-    expect(NAV_PAGES.map(pathOf)).toEqual(navFor(['tasks.checkins', 'workspace.manager']).map((item) => item.href));
+    // the sidebar groups its items, so its order is not the areas'; the places are the same
+    expect(navFor(['tasks.checkins', 'workspace.manager']).map((item) => item.href).sort()).toEqual(NAV_PAGES.map(pathOf).sort());
     const { router } = await open('/me');
     expect((await heading()).textContent).toBe('My performance');
     expect(Object.keys(router.routesByPath)).toContain('/check-ins/$recordId');
@@ -268,32 +269,41 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
     expect(within(nav).getAllByRole('link').filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
   });
 
-  it('keeps the same links behind one "Menu" button for narrow windows, and following one lands like any navigation', async () => {
-    // the app whole, as main.tsx starts it: React Aria's links navigate through App's provider
-    unmountAnnouncer(); // App mounts its own
-    const { api, system } = signedIn();
-    const queryClient = createQueryClient();
-    const router = createAppRouter({ queryClient, api, system, history: createMemoryHistory({ initialEntries: ['/goals'] }) });
-    render(h(App, { router, queryClient }));
-    await heading('Goals');
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    const menu = within(nav).getByRole('button', { name: 'Menu' });
-    expect(menu.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => {
-      fireEvent.click(menu);
-    });
-    const links = within(await screen.findByRole('dialog', { name: 'Main menu' })).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(navFor([]).map((item) => item.label));
-    expect(links.find((link) => link.textContent === 'Goals')?.getAttribute('aria-current')).toBe('page');
-    expect(links.filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
-    await act(async () => {
-      fireEvent.click(links.find((link) => link.textContent === 'Targets') as HTMLElement);
-    });
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const h1 = await heading('Targets');
-    expect(router.state.location.pathname).toBe('/targets');
-    await waitFor(() => expect(document.activeElement).toBe(h1));
-    expect(within(nav).getByRole('link', { name: 'Targets' }).getAttribute('aria-current')).toBe('page');
+  it('keeps the same links in a panel from one "Menu" button on a narrow window, and following one lands like any navigation', async () => {
+    // a window narrower than 1024 px: the sidebar is a panel, opened from the top bar
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: !query.includes('1024px'), media: query, addEventListener() {}, removeEventListener() {} }));
+    window.matchMedia = globalThis.matchMedia;
+    try {
+      // the app whole, as main.tsx starts it: React Aria's links navigate through App's provider
+      unmountAnnouncer(); // App mounts its own
+      const { api, system } = signedIn();
+      const queryClient = createQueryClient();
+      const router = createAppRouter({ queryClient, api, system, history: createMemoryHistory({ initialEntries: ['/goals'] }) });
+      render(h(App, { router, queryClient }));
+      await heading('Goals');
+      expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull(); // not in the page until the panel opens
+      const menu = screen.getByRole('button', { name: 'Menu' });
+      expect(menu.getAttribute('aria-expanded')).toBe('false');
+      expect(within(screen.getAllByRole('banner')[0] as HTMLElement).getByText('Goals')).toBeTruthy(); // the bar names the section
+      await act(async () => {
+        fireEvent.click(menu);
+      });
+      const panel = await screen.findByRole('dialog', { name: 'Main menu' });
+      const links = within(within(panel).getByRole('navigation', { name: 'Main' })).getAllByRole('link');
+      expect(links.map((link) => link.textContent)).toEqual(navFor([]).map((item) => item.label));
+      expect(links.find((link) => link.textContent === 'Goals')?.getAttribute('aria-current')).toBe('page');
+      expect(links.filter((link) => link.hasAttribute('aria-current'))).toHaveLength(1);
+      await act(async () => {
+        fireEvent.click(links.find((link) => link.textContent === 'Targets') as HTMLElement);
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const h1 = await heading('Targets');
+      expect(router.state.location.pathname).toBe('/targets');
+      await waitFor(() => expect(document.activeElement).toBe(h1));
+      expect(within(screen.getAllByRole('banner')[0] as HTMLElement).getByText('Targets')).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it.each([

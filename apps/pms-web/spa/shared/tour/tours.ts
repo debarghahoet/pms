@@ -37,10 +37,10 @@ export interface TourDef {
 export const mark = (name: string): string => `[data-tour="${name}"]`;
 /** A link in the main navigation, by where it goes. */
 export const navLink = (href: string): string => `nav[aria-label="Main"] a[href="${href}"]`;
-/** What holds the navigation below 1024 px: the "Menu" button. */
-export const NAV_MENU_BUTTON = 'nav[aria-label="Main"] [data-variant="narrow"] button';
-/** The person menu's button in the header: marked by the shell, else the header's one menu button. */
-export const PERSON_MENU_BUTTON = [mark('shell.person'), 'header [aria-haspopup="true"]'] as const;
+/** What holds the navigation below 1024 px: the top bar's "Menu" button, marked by the shell (the sidebar is not in the page there). */
+export const NAV_MENU_BUTTON = mark('shell.menu');
+/** The person menu's button: the sidebar's person block, or the top bar's avatar below 1024 px; the shell marks whichever is in the page. */
+export const PERSON_MENU_BUTTON = [mark('shell.person')] as const;
 
 /** An area's landmark(s), then its link in the navigation, then the "Menu" button that holds it on a narrow screen. */
 const at = (area: string, base: string, ...landmarks: readonly string[]): readonly string[] => [

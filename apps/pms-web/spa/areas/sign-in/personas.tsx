@@ -19,6 +19,7 @@ import { ApiError, newIdempotencyKey, type ApiClient } from '../../apiClient.ts'
 import { NotFoundPage } from '../../routing/outcomes.tsx';
 import { type RouterContext, SITE_HOME } from '../../routing/shell.tsx';
 import { IDENTITY_PROVIDER, OUTCOME_PAGES, SIGNING_IN, SIGN_IN_PAGE, STEP_UP_TITLE } from './copy.ts';
+import { SignInFrame } from './frame.tsx';
 import styles from './personas.module.css';
 import { SignInButton, browser } from './signIn.tsx';
 
@@ -265,12 +266,14 @@ export function PersonaStepUpPage(): ReactNode {
   const label = list.data?.items.find((item) => item.key === persona)?.label ?? persona;
   return (
     <div data-staging-only="">
-      <OutcomePage
-        title={STEP_UP_TITLE}
-        actions={<PersonaForm mode="step_up" persona={persona} returnTo={returnTo} submitLabel={PERSONA_COPY.confirm} />}
-      >
-        {PERSONA_COPY.stepUpBody(label)}
-      </OutcomePage>
+      <SignInFrame>
+        <OutcomePage
+          title={STEP_UP_TITLE}
+          actions={<PersonaForm mode="step_up" persona={persona} returnTo={returnTo} submitLabel={PERSONA_COPY.confirm} />}
+        >
+          {PERSONA_COPY.stepUpBody(label)}
+        </OutcomePage>
+      </SignInFrame>
     </div>
   );
 }

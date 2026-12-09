@@ -7,6 +7,7 @@ import { type ReactNode, useState } from 'react';
 import { ApiError } from '../../apiClient.ts';
 import { isBusinessDate, istToday } from '../../format.ts';
 import { useSearchOverlay } from '../../shared/overlay.ts';
+import { MoreOptions } from '../_kit/parts.tsx';
 import { PersonPicker, type PickedPerson } from '../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { invalidFields, useWrite, writeMessage } from '../../shared/write.ts';
@@ -192,34 +193,38 @@ export function NewRequestDrawer(): ReactNode {
             </ul>
           )}
           {reviewers.length > 0 && reviewerError ? <p className={styles.errorText}>{reviewerError}</p> : null}
-          <Checkbox label={FEEDBACK.newRequest.includeSelf} description={FEEDBACK.newRequest.includeSelfHelp} isSelected={includeSelf} onChange={setIncludeSelf} />
         </section>
 
-        <DateInput
-          label={FEEDBACK.newRequest.due}
-          value={dueOn}
-          onChange={(value) => {
-            setDueOn(value);
-            setErrors((prev) => ({ ...prev, due: undefined }));
-          }}
-          min={istToday()}
-          description={FEEDBACK.newRequest.dueHelp}
-          {...fieldError(dueError)}
-        />
+        <p className={styles.muted}>{FEEDBACK.newRequest.defaults(dueOn, anonymity)}</p>
+        <MoreOptions label={FEEDBACK.newRequest.more} forceOpen={dueError !== undefined}>
+          <Checkbox label={FEEDBACK.newRequest.includeSelf} description={FEEDBACK.newRequest.includeSelfHelp} isSelected={includeSelf} onChange={setIncludeSelf} />
+          <DateInput
+            label={FEEDBACK.newRequest.due}
+            value={dueOn}
+            onChange={(value) => {
+              setDueOn(value);
+              setErrors((prev) => ({ ...prev, due: undefined }));
+            }}
+            min={istToday()}
+            description={FEEDBACK.newRequest.dueHelp}
+            {...fieldError(dueError)}
+          />
 
-        <RadioGroup
-          label={FEEDBACK.newRequest.anonymity}
-          layout="stacked"
-          value={anonymity}
-          onChange={(value) => setAnonymity(value === 'named' ? 'named' : 'anonymous')}
-        >
-          <Radio value="anonymous" description={FEEDBACK.newRequest.anonymousHelp}>
-            {FEEDBACK.newRequest.anonymous}
-          </Radio>
-          <Radio value="named" description={FEEDBACK.newRequest.namedHelp}>
-            {FEEDBACK.newRequest.named}
-          </Radio>
-        </RadioGroup>
+          <RadioGroup
+            label={FEEDBACK.newRequest.anonymity}
+            layout="stacked"
+            value={anonymity}
+            onChange={(value) => setAnonymity(value === 'named' ? 'named' : 'anonymous')}
+          >
+            <Radio value="anonymous" description={FEEDBACK.newRequest.anonymousHelp}>
+              {FEEDBACK.newRequest.anonymous}
+            </Radio>
+            <Radio value="named" description={FEEDBACK.newRequest.namedHelp}>
+              {FEEDBACK.newRequest.named}
+            </Radio>
+          </RadioGroup>
+
+        </MoreOptions>
 
         {refused ? (
           <InlineMessage variant="error" live>

@@ -78,6 +78,126 @@ const SHAPES = {
   ),
   /** An open arc: a busy Button's indicator (11 §9.1 #15); Button turns it */
   spinner: <path d="M10 2.5a7.5 7.5 0 1 1-7.5 7.5" />,
+  // The navigation's set: one drawing per place, in the same stroke on the same grid. They stand beside a word
+  // (the item's label), or, in the collapsed rail, beside a tooltip that says it.
+  /** Home: a roof over a house with a door */
+  home: (
+    <>
+      <path d="M3.5 9 10 3.5 16.5 9" />
+      <path d="M5 8v8.5h10V8" />
+      <path d="M8.5 16.5V12h3v4.5" />
+    </>
+  ),
+  /** Goals: a flag on a pole */
+  goal: (
+    <>
+      <path d="M5 3.5V17" />
+      <path d="M5 4.5h9l-2 3.5 2 3.5H5" />
+    </>
+  ),
+  /** Targets: rings around a dot */
+  target: (
+    <>
+      <circle cx="10" cy="10" r="7.5" />
+      <circle cx="10" cy="10" r="4" />
+      <circle cx="10" cy="10" r="1" {...FILLED} />
+    </>
+  ),
+  /** Three bars of different heights */
+  chart: <path d="M5 16.5V11M10 16.5V4M15 16.5V8" />,
+  /** 1:1s: a month with two binding rings */
+  calendar: (
+    <>
+      <path d="M4 5.5h12v11H4Z" />
+      <path d="M4 9h12" />
+      <path d="M7.5 3.5v3M12.5 3.5v3" />
+    </>
+  ),
+  /** Feedback: a speech bubble with two lines of text */
+  message: (
+    <>
+      <path d="M4 4.5h12v8.5H9.5L6 16.5V13H4Z" />
+      <path d="M7 7.5h6M7 10h4" />
+    </>
+  ),
+  /** Reviews: a clipboard with lines */
+  clipboard: (
+    <>
+      <path d="M5.5 4.5h9v12h-9Z" />
+      <path d="M8 3.5h4v2.5H8Z" />
+      <path d="M7.5 10h5M7.5 13h3" />
+    </>
+  ),
+  /** People: two heads and their shoulders */
+  users: (
+    <>
+      <circle cx="7.5" cy="7" r="2.75" />
+      <path d="M2.5 16.5c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5" />
+      <circle cx="13.5" cy="7.5" r="2" />
+      <path d="M14 12c2 .2 3.5 1.7 3.5 4" />
+    </>
+  ),
+  /** Insights: a rising line with an arrowhead */
+  insights: (
+    <>
+      <path d="M3 14l4-4 3 2.5 6-6.5" />
+      <path d="M12 6h4v4" />
+    </>
+  ),
+  /** Tasks: two ticked lines */
+  tasks: (
+    <>
+      <path d="M4 6.5l1.5 1.5L8 5" />
+      <path d="M4 13.5l1.5 1.5L8 12" />
+      <path d="M10.5 6.5h6M10.5 13.5h6" />
+    </>
+  ),
+  /** Departments: a tall building beside a low one */
+  building: (
+    <>
+      <path d="M5 16.5V4.5h7v12" />
+      <path d="M12 8.5h3v8" />
+      <path d="M3.5 16.5h13" />
+      <path d="M7.5 7.5h2M7.5 10.5h2" />
+    </>
+  ),
+  /** Calibration: the three-by-three grid people are placed in */
+  grid: (
+    <>
+      <path d="M4 4h12v12H4Z" />
+      <path d="M8 4v12M12 4v12M4 8h12M4 12h12" />
+    </>
+  ),
+  /** Review cycles: two arrows chasing round */
+  cycle: (
+    <>
+      <path d="M4.5 10A5.5 5.5 0 0 1 15.5 10" />
+      <path d="M17.2 7.6 15.5 10.2 12.9 8.8" />
+      <path d="M15.5 10A5.5 5.5 0 0 1 4.5 10" />
+      <path d="M2.8 12.4 4.5 9.8 7.1 11.2" />
+    </>
+  ),
+  /** Collapse the sidebar: two chevrons pointing at its edge */
+  collapse: <path d="M9.5 5.5 5 10l4.5 4.5M15 5.5 10.5 10l4.5 4.5" />,
+  /** Open the sidebar again */
+  expand: <path d="M5 5.5 9.5 10 5 14.5M10.5 5.5 15 10l-4.5 4.5" />,
+  /** Help: a question mark in a circle */
+  help: (
+    <>
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M7.9 8.1a2.2 2.2 0 1 1 3.4 1.8c-.8.5-1.3.9-1.3 1.7" />
+      <circle cx="10" cy="14" r="0.9" {...FILLED} />
+    </>
+  ),
+  /** The menu button: three lines */
+  menu: <path d="M3.5 6h13M3.5 10h13M3.5 14h13" />,
+  /** Take the tour: a play triangle in a circle */
+  play: (
+    <>
+      <circle cx="10" cy="10" r="7.5" />
+      <path d="M8.5 7v6l4.5-3Z" />
+    </>
+  ),
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof SHAPES;

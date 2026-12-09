@@ -3,6 +3,7 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { TASKS } from './copy.ts';
+import { tasksSearch } from './model.ts';
 import { loadMyTasks } from './queries.ts';
 import { TasksPending } from './skeleton.tsx';
 
@@ -14,6 +15,7 @@ const tasksRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/tasks',
   staticData: { title: TASKS.title },
+  validateSearch: tasksSearch,
   // The list is read on every arrival, and a return to the page waits for it as a first visit does: the router's
   // default would paint the list it kept and then swap in the new one (11 §11.4 rule 4).
   loader: { handler: ({ context }) => loadMyTasks(context.queryClient, context.api), staleReloadMode: 'blocking' },

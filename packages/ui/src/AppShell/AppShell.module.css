@@ -1,9 +1,25 @@
-/* CMP-64 AppShell: the shell's fixed geometry from layout tokens (11 §8.2, §11.4 rule 2), and the notice bar (§11.7). */
+/* CMP-64 AppShell: a dashboard frame from layout tokens (11 §8.2, §11.4 rule 2): a fixed sidebar from 1024 px, a content
+   column beside it (banners, a sticky top bar, <main> on the tinted canvas), and below 1024 px the sidebar as a panel
+   from the start edge. Its width is one custom property, set from the collapsed state in CSS alone, so the first paint is
+   already final; the notice bar (§11.7) and a form's fixed action bar start where the column starts. */
 @layer components {
   .root {
+    /* the sidebar's width in the page's flow: none until the sidebar is fixed beside it */
+    --layout-sidebar-size: 0px;
     display: flex;
     flex-direction: column;
     min-block-size: 100svh;
+    background-color: var(--color-bg-subtle);                 /* the canvas the cards sit on */
+  }
+
+  /* 256 expanded; the rail is 44 for the icon and 8 each side, 60 */
+  @media (width >= 1024px) {
+    .root:is([data-variant="signed-in"], [data-variant="pending"]) {
+      --layout-sidebar-size: calc(var(--space-16) * 4);
+    }
+    .root:is([data-variant="signed-in"], [data-variant="pending"])[data-nav="collapsed"] {
+      --layout-sidebar-size: calc(var(--space-12) + var(--space-4) - var(--space-1));
+    }
   }
 
   /* first stop; out of flow and off screen until keyboard focus, so showing it moves nothing */
@@ -32,7 +48,179 @@
     transform: none;
   }
 
-  .header {
+  /* ---- the sidebar: fixed to the window's start edge, as tall as it ---- */
+  .sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    box-sizing: border-box;
+    inline-size: var(--layout-sidebar-size);
+    border-inline-end: var(--size-border) solid var(--color-border);
+    background-color: var(--color-bg-canvas);
+    overflow: hidden;                                         /* the rail clips the words it has faded out */
+  }
+
+  .body {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding-block: var(--space-3);
+    padding-inline: var(--space-2);
+  }
+
+  /* the mark's row is an item high, so the first group starts where it would under any item */
+  .brandRow {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-block-size: var(--size-control-lg);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding-inline: var(--space-1-5);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    color: var(--color-text);
+    text-decoration-line: none;
+  }
+  .brand[data-hovered] {
+    background-color: var(--color-bg-hover);
+  }
+  .brand[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* the product mark: a 32 square of accent holding "PMS" */
+  .mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--space-8);
+    min-block-size: var(--space-8);
+    border-radius: var(--radius-8);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--text-caption-lh);
+    letter-spacing: var(--text-caption-tracking);
+  }
+
+  .brandName {
+    min-inline-size: 0;
+    color: var(--color-text);
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+    white-space: nowrap;
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+  .root[data-nav="collapsed"] .brandName {
+    opacity: 0;
+  }
+
+  /* the navigation scrolls inside the sidebar when the window is short; the foot stays in view */
+  .scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .footer {
+    display: grid;
+    flex: none;
+    gap: var(--space-1);
+    padding-block-start: var(--space-3);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  /* the tour row's place: an item high whether or not there is a tour to offer yet */
+  .tourSlot {
+    display: grid;
+    min-block-size: var(--size-control-lg);
+  }
+
+  /* while the session loads: bars where the items will be */
+  .pendingRows {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .pendingRow {
+    display: block;
+    min-block-size: var(--size-control-lg);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-hover);
+  }
+  .pendingButton {
+    display: block;
+    flex: none;
+    min-inline-size: var(--size-control-md);
+    min-block-size: var(--size-control-md);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-hover);
+  }
+
+  /* an icon button: a square at the control size (44 below 600 px), named by aria-label */
+  .iconButton {
+    box-sizing: border-box;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--size-control-md);
+    min-block-size: var(--size-control-md);
+    margin: 0;
+    padding: 0;
+    border: var(--size-border) solid transparent;
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
+    color: var(--color-text);
+    cursor: default;
+  }
+  .iconButton[data-hovered] {
+    background-color: var(--color-bg-hover);
+  }
+  .iconButton[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  .iconButton[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* ---- the content column ---- */
+  .column {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-inline-size: 0;
+    margin-inline-start: var(--layout-sidebar-size);          /* the sidebar is fixed, so the column makes room for it */
+  }
+
+  .topbar {
     position: sticky;
     inset-block-start: 0;
     z-index: var(--z-sticky);
@@ -43,41 +231,32 @@
   }
   .bar {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    column-gap: var(--space-6);
+    column-gap: var(--space-3);
     max-inline-size: var(--layout-content-max);
     margin-inline: auto;
     /* 10 + 36 + 9 + the 1 px hairline = 56; below 600 px 6 + 44 + 5 + 1 = 56 (D92) */
     padding-block: var(--size-header-padding-block) calc(var(--size-header-padding-block) - var(--size-border));
   }
 
-  .home {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--size-control-md);
-    border-radius: var(--radius-2);
-    color: var(--color-text);
+  /* the section's name: the item the page belongs to; a label, not a heading, so the page's h1 is the only one */
+  .section {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    margin: 0;
     font-family: var(--text-card-title-family);
     font-size: var(--text-card-title);
     font-weight: var(--text-card-title-weight);
     line-height: var(--text-card-title-lh);
     letter-spacing: var(--text-card-title-tracking);
-    text-decoration-line: none;
-  }
-  .home[data-hovered] {
-    text-decoration-line: underline;
-  }
-  .home[data-focus-visible] {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: var(--size-focus-ring-offset);
+    overflow-wrap: anywhere;
   }
 
   .end {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    margin-inline-start: auto;                                /* Help and the person menu at the inline end */
+    margin-inline-start: auto;                                /* the state, Help and the avatar at the inline end */
   }
 
   .main {
@@ -89,7 +268,92 @@
   .content {
     max-inline-size: var(--layout-content-max);
     margin-inline: auto;
-    padding-block: var(--space-8);
+    padding-block: var(--space-6) var(--space-8);
+  }
+
+  /*
+   * The notice bar and a form's fixed action bar are fixed to the window, so they would run under the sidebar: they
+   * start where the content column starts, in both sidebar states. Their own styles live in the Banner and ActionBar
+   * modules; these selectors are the more specific, so they win without touching them.
+   */
+  .root :global([data-component="notice-bar"]),
+  .root :global([data-component="action-bar"][data-position="fixed-bottom"]) {
+    inset-inline-start: var(--layout-sidebar-size, 0px);
+  }
+
+  /* ---- the narrow screen's panel: the sidebar over the page, from the start edge ---- */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-dialog);
+    overflow: hidden;
+    background-color: var(--color-scrim);
+    transition-property: opacity;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  .scrim[data-entering] {
+    opacity: 0;
+  }
+  .scrim[data-exiting] {
+    opacity: 0;
+    pointer-events: none;                                     /* a leaving scrim takes no press */
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+
+  .panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    display: flex;
+    inline-size: min(calc(100% - var(--space-12)), calc(var(--space-16) * 4 + var(--space-4)));   /* 272, and a strip of the page always shows */
+    transition-property: opacity, transform;                  /* slides and fades at --motion-slow; leaves at --motion-base */
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  .panel[data-entering],
+  .panel[data-exiting] {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  [dir="rtl"] .panel[data-entering],
+  [dir="rtl"] .panel[data-exiting] {
+    transform: translateX(100%);
+  }
+  .panel[data-exiting] {
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+
+  .surface {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    outline: var(--size-border) solid transparent;            /* takes no space; forced-colours mode draws it where it drops the shadow */
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    box-shadow: var(--shadow-3);
+  }
+  /* React Aria focuses the panel itself when nothing inside takes focus: the kit's ring, drawn inside the edge */
+  .surface:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+
+  /* paper has no sidebar: the page takes the whole width, and the top bar is an ordinary row */
+  @media print {
+    .sidebar {
+      display: none;
+    }
+    .column {
+      margin-inline-start: 0;
+    }
+    .topbar {
+      position: static;
+    }
   }
 
   /*

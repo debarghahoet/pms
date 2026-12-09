@@ -6,9 +6,11 @@
 - Not covered by: Link (CMP-02) is a link in content: link colour and underline. A navigation item is ink in the label style, with a current-item mark.
 
 ## 2. Anatomy
-- Parts: `<nav aria-label="Main">` (`data-component="role-nav"`) · `<ul role="list">` · one `<li>` per item · its link, with `aria-current` on the current item · the narrow part (`data-variant="narrow"`): a quiet "Menu" button with a chevron, and, while open, a Popover holding a dialog named "Main menu" with the same list of links.
-- Built on: native `<nav>`, `<ul>`; React Aria `Link` (client-side navigation through `RouterProvider`, `data-hovered`, `data-pressed`, `data-focus-visible`); for the narrow part, the kit's Button and Popover with React Aria's `DialogTrigger` and `Dialog`.
-- DOM order = reading order = the caller's order (the app's `navFor`). The caller filters by basis and never reorders. Both parts render the same items in the same order.
+- **Revision (dashboard frame).** RoleNav is the sidebar's navigation, not the header's row: items arrive in `groups` (a small heading each), every item is an icon and a label (`RoleNavItem.icon`), and the old narrow "Menu" popover is gone: below 1024 px the AppShell shows the whole sidebar as a panel, with this same navigation in it. Where later sections speak of the row, the "Menu" button and its Popover, read "the sidebar" and "the AppShell's panel".
+- Parts: `<nav aria-label="Main" data-component="role-nav">` holding a list of groups; each group is a heading (`<p>`, caption size, muted) and a list named by it of items; an item is a React Aria `Link` with an icon (decorative) then the label. The nav holds only the links: the mark, the tour, the collapse control and the person are outside it. `SidebarItem` is a Button in the same row for the sidebar's foot.
+- It reads `useShell()`: in the collapsed rail (only from 1024 px) each item gets the kit's Tooltip with its label and the labels fade by opacity (they stay in the page, so every link keeps its name); in the panel the current link (or the first) takes focus and following a link closes the panel.
+- The current item has a tint, ink and an inset 2 px accent bar at its start; the box does not change with any state.
+- DOM order = reading order = the groups' order.
 
 ## 3. Tokens
 | Part | Property | Token |

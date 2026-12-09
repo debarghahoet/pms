@@ -97,9 +97,15 @@ export const PEOPLE = {
     },
     noMatch: { title: 'No one matches', body: 'Try a different search, or clear the filters.' },
     tiles: {
-      invited: { label: 'Invited', see: 'Show invited people' },
-      active: { label: 'Active', see: 'Show active people' },
-      deactivated: { label: 'Deactivated', see: 'Show deactivated people' },
+      invited: { label: 'Invited', see: 'Show invited people', helper: 'Not signed in yet', none: 'Everyone invited has signed in' },
+      active: { label: 'Active', see: 'Show active people', helper: (percent: number): string => `${percent}% of everyone` },
+      departments: {
+        label: 'Departments',
+        see: 'Show departments',
+        none: 'None set up yet',
+        largest: (name: string, people: number): string => `Largest: ${name} (${people === 1 ? '1 person' : `${new Intl.NumberFormat('en-IN').format(people)} people`})`,
+      },
+      deactivated: { label: 'Deactivated', see: 'Show deactivated people', helper: 'No longer sign in' },
       of: (n: number): string => `of ${new Intl.NumberFormat('en-IN').format(n)}`,
     },
     states: { all: 'All people', invited: 'Invited', active: 'Active', deactivated: 'Deactivated' },
@@ -163,6 +169,7 @@ export const PEOPLE = {
   },
 
   form: {
+    more: 'More options',
     addTitle: 'Add a person',
     addHelp: 'They can sign in with their work Google account as soon as you add them.',
     editTitle: (name: string): string => `Edit ${name}`,

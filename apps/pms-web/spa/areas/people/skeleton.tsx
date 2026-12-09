@@ -26,7 +26,6 @@ export function PeoplePending(): ReactNode {
   const filters = filtersOf(search, view === 'admin');
   const body = (
     <div className={styles.stack}>
-      {view === 'admin' ? <Tiles roster={undefined} search={search} /> : null}
       {view === 'departments' ? (
         <Toolbar aria-label={PEOPLE.departments.caption} />
       ) : (
@@ -51,6 +50,7 @@ export function PeoplePending(): ReactNode {
   );
   return (
     <Page title={PEOPLE.title} busy>
+      {admin ? <Tiles roster={undefined} departments={undefined} search={search} /> : null}
       {admin ? (
         <Tabs
           aria-label={PEOPLE.tabs.label}

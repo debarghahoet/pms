@@ -14,6 +14,18 @@ export const THIS_WEEK_DAYS = 7;
 export type GroupKey = keyof typeof TASKS.groups;
 const GROUP_ORDER: readonly GroupKey[] = ['overdue', 'thisWeek', 'later'];
 
+/** The page's query string: the group a figure above the list opens, so a view can be shared and Back returns to it. */
+export interface TasksSearch {
+  due?: GroupKey | undefined;
+}
+
+export function tasksSearch(search: Record<string, unknown>): TasksSearch {
+  return { due: GROUP_ORDER.find((key) => key === search.due) };
+}
+
+/** The address of the page showing one group, or all of them. */
+export const tasksHref = (due?: GroupKey): string => (due === undefined ? '/tasks' : `/tasks?due=${due}`);
+
 export interface TaskGroup {
   key: GroupKey;
   tasks: Task[];

@@ -104,7 +104,12 @@ describe('Feedback: the data', () => {
     const tiles = [...document.querySelectorAll('[data-component="stat-tile"]')].map((tile) => tile.getAttribute('aria-labelledby'));
     expect(tiles).toHaveLength(4); // a manager sees the in-progress figure too
     expect(screen.getByText(FEEDBACK.tiles.dueSoon(0))).toBeTruthy();
-    expect(screen.getByText(FEEDBACK.tiles.requestedIn(2))).toBeTruthy();
+        // each figure opens what it counts, and the in-progress figure says how many of those asked have answered
+    const strip = within(screen.getByRole('main'));
+    expect(strip.getByRole('link', { name: FEEDBACK.tiles.openGive }).getAttribute('href')).toBe('/feedback?tab=give');
+    expect(strip.getByRole('link', { name: FEEDBACK.tiles.openAbout }).getAttribute('href')).toBe('/feedback?tab=about');
+    expect(strip.getByRole('link', { name: FEEDBACK.tiles.openRequested }).getAttribute('href')).toBe('/feedback?tab=requested&status=open');
+    expect(screen.getByRole('group', { name: FEEDBACK.tiles.requested }).textContent).toMatch(/\d+ of \d+ responses? in/);
 
     const tabs = within(screen.getByRole('tablist', { name: FEEDBACK.tabs.label })).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual(['To give1', 'About me2', 'Requested2', 'Given1']);

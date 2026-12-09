@@ -2,10 +2,12 @@
 // one: the four headline figures, the filters, the status and stage chips, and the list's columns. It is imported by
 // ./skeleton.tsx, so it is in the eager bundle and stays small.
 import type { WsOkrContext, WsOkrList, WsOkrObjectiveSummary, WsOkrStatus } from '@pms/contracts/api';
-import { Avatar, Card, cx, Delta, Link, ProgressBar, type ProgressTone, Select, SelectItem, SkeletonBar, StatTile, StatusChip, type StatusTone, Toolbar, type DataTableColumn } from '@pms/ui';
+import { Avatar, BarChart, Card, cx, Delta, Link, ProgressBar, type ProgressTone, Select, SelectItem, SkeletonBar, StatusChip, type StatusTone, Toolbar, type DataTableColumn } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { CardGrid } from '../../shared/layout.tsx';
+import { Kpi } from '../_kit/Kpi.tsx';
+import { MoreOptions } from '../_kit/parts.tsx';
 import { formatDate, istDateOf } from '../../format.ts';
 import { GOALS, type GoalsView } from './copy.ts';
 import { goalsHref, type GoalsSearch } from './model.ts';
@@ -99,29 +101,32 @@ export interface TilesProps {
   summary: WsOkrList['summary'] | null;
   previous: WsOkrList['previous'] | undefined;
   search: GoalsSearch;
+  /**
+   * What a manager has waiting for approval: a number, null while it loads or when it could not be read, and undefined for
+   * someone who approves nothing (their fourth figure is the goals off track).
+   */
+  waiting: number | null | undefined;
 }
 
 /**
- * The four figures above a list: the average progress against the quarter before, and how many goals are on track, at
- * risk and off track, each as a share of all with the way to the goals behind it. `summary` is null while loading, and
- * the tiles keep their boxes.
+ * The four figures above a list: the average progress against the quarter before, the goals on track and at risk as a
+ * share of all, and, for a manager, what waits for their approval (for everyone else, the goals off track). Each is a link
+ * to the goals behind it. `summary` is null while loading, and the tiles keep their boxes.
  */
-export function Tiles({ summary, previous, search }: TilesProps): ReactNode {
+export function Tiles({ summary, previous, search, waiting }: TilesProps): ReactNode {
   const loading = summary === null;
   const total = summary?.total ?? 0;
-  const show = (status: WsOkrStatus | undefined): ReactNode => (
-    <Link variant="standalone" href={goalsHref(search, { status, objective: undefined, new: undefined, parent: undefined })}>
-      {status === undefined ? GOALS.tiles.showAll : GOALS.tiles.show}
-    </Link>
-  );
+  const goalsWith = (status: WsOkrStatus | undefined): string => goalsHref(search, { status, objective: undefined, new: undefined, parent: undefined });
+  const share = (n: number): string => GOALS.tiles.share(n, total);
+  const offTrack = summary?.offTrack ?? 0;
   return (
     <CardGrid columns={4} dense>
-      <StatTile
+      <Kpi
         label={GOALS.tiles.average}
         value={summary?.averageProgress ?? 0}
-        countUp
         unit="%"
         loading={loading}
+        meter={{ value: summary?.averageProgress ?? 0, label: GOALS.tiles.average }}
         helper={
           previous === null || previous === undefined || previous.total === 0 || summary === null ? (
             GOALS.tiles.noEarlier
@@ -129,27 +134,79 @@ export function Tiles({ summary, previous, search }: TilesProps): ReactNode {
             <Delta value={summary.averageProgress - previous.averageProgress} unit={GOALS.tiles.points} period={GOALS.tiles.vsLast} />
           )
         }
+        href={goalsWith(undefined)}
+        linkText={GOALS.tiles.showAll}
       />
-      <StatTile label={GOALS.tiles.onTrack} value={summary?.onTrack ?? 0} countUp unit={GOALS.tiles.ofTotal(total)} loading={loading} helper={show('on_track')} />
-      <StatTile
+      <Kpi
+        label={GOALS.tiles.onTrack}
+        value={summary?.onTrack ?? 0}
+        unit={GOALS.tiles.ofTotal(total)}
+        tone={summary !== null && summary.onTrack > 0 ? 'positive' : 'neutral'}
+        loading={loading}
+        helper={share(summary?.onTrack ?? 0)}
+        href={goalsWith('on_track')}
+        linkText={GOALS.tiles.showOnTrack}
+      />
+      <Kpi
         label={GOALS.tiles.atRisk}
         value={summary?.atRisk ?? 0}
-        countUp
         unit={GOALS.tiles.ofTotal(total)}
         tone={summary !== null && summary.atRisk > 0 ? 'warning' : 'neutral'}
         loading={loading}
-        helper={show('at_risk')}
+        helper={offTrack > 0 && waiting !== undefined ? GOALS.tiles.plusOff(offTrack) : share(summary?.atRisk ?? 0)}
+        href={goalsWith('at_risk')}
+        linkText={GOALS.tiles.showAtRisk}
       />
-      <StatTile
-        label={GOALS.tiles.offTrack}
-        value={summary?.offTrack ?? 0}
-        countUp
-        unit={GOALS.tiles.ofTotal(total)}
-        tone={summary !== null && summary.offTrack > 0 ? 'danger' : 'neutral'}
-        loading={loading}
-        helper={show('off_track')}
-      />
+      {waiting === undefined ? (
+        <Kpi
+          label={GOALS.tiles.offTrack}
+          value={offTrack}
+          unit={GOALS.tiles.ofTotal(total)}
+          tone={summary !== null && offTrack > 0 ? 'danger' : 'neutral'}
+          loading={loading}
+          helper={share(offTrack)}
+          href={goalsWith('off_track')}
+          linkText={GOALS.tiles.showOffTrack}
+        />
+      ) : (
+        <Kpi
+          label={GOALS.tiles.waiting}
+          value={waiting}
+          unit={GOALS.tiles.goalsUnit}
+          tone={waiting !== null && waiting > 0 ? 'warning' : 'neutral'}
+          loading={loading}
+          helper={waiting === null ? GOALS.tiles.waitingFailed : waiting > 0 ? GOALS.tiles.waitingSome : GOALS.tiles.waitingNone}
+          href={goalsHref(search, { view: 'team', status: undefined, objective: undefined, new: undefined, parent: undefined })}
+          linkText={GOALS.tiles.reviewThem}
+        />
+      )}
     </CardGrid>
+  );
+}
+
+/** The goals by status as one stacked bar, behind a disclosure so the list stays on the first screen. */
+export function StatusBreakdown({ summary }: { summary: WsOkrList['summary'] | null }): ReactNode {
+  // loading keeps the closed disclosure's row; the chart is not drawn until there are figures
+  if (summary === null) {
+    return (
+      <MoreOptions label={GOALS.breakdown.show}>
+        <SkeletonBar width="100%" />
+      </MoreOptions>
+    );
+  }
+  return (
+    <MoreOptions label={GOALS.breakdown.show}>
+      <BarChart
+        label={GOALS.breakdown.title}
+        variant="stacked"
+        data={[
+          { label: GOALS.statuses.on_track, value: summary.onTrack, tone: 'positive' },
+          { label: GOALS.statuses.at_risk, value: summary.atRisk, tone: 'warning' },
+          { label: GOALS.statuses.off_track, value: summary.offTrack, tone: 'danger' },
+        ]}
+        summary={GOALS.breakdown.summary(summary.onTrack, summary.total)}
+      />
+    </MoreOptions>
   );
 }
 

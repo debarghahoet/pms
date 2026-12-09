@@ -62,12 +62,19 @@ describe('CardGrid', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('is one column, two from 600 px, and the asked-for count from 1024 px, in equal columns', async () => {
+  it('is equal columns, up to the asked-for count, each at least 200 wide (160 for small tiles): one on a phone, more as the page widens', async () => {
     const source = await css();
-    expect(source).toMatch(/\.grid\s*{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/);
-    expect(source).toMatch(/\.grid\[data-dense="true"\]\s*{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(source).toMatch(/@media \(width >= 600px\)\s*{\s*\.grid\s*{\s*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(source).toMatch(/@media \(width >= 1024px\)\s*{\s*\.grid\[data-columns="3"\]\s*{\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\);\s*}\s*\.grid\[data-columns="4"\]\s*{\s*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\);/);
+    const grid = /\.grid\s*{([^}]*)}/.exec(source)?.[1] ?? '';
+    expect(grid).toMatch(/--count:\s*3;/);
+    expect(grid).toMatch(/--column-min:\s*calc\(var\(--space-16\) \* 3\.125\);/);
+    expect(grid).toMatch(
+      /grid-template-columns:\s*repeat\(auto-fill, minmax\(max\(var\(--column-min\), calc\(\(100% - \(var\(--count\) - 1\) \* var\(--space-4\)\) \/ var\(--count\)\)\), 1fr\)\);/,
+    );
+    expect(source).toMatch(/\.grid\[data-columns="2"\]\s*{\s*--count:\s*2;/);
+    expect(source).toMatch(/\.grid\[data-columns="4"\]\s*{\s*--count:\s*4;/);
+    expect(source).toMatch(/\.grid\[data-dense="true"\]\s*{\s*--column-min:\s*calc\(var\(--space-16\) \* 2\.5\);/);
+    // no breakpoint: the sidebar takes a width that the viewport's does not tell
+    expect(source).not.toMatch(/@media \(width/);
   });
 
   it('caps the wide page at the content box and the measure page at the reading measure', async () => {

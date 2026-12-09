@@ -1,0 +1,113 @@
+/* The public pages' frame: a card on the tinted canvas; from 1024 px on the sign-in page a brand panel beside it, drawn
+   with the accent tokens and a few circles, no images. Tokens only. */
+@layer components {
+  .frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: center;
+    min-inline-size: 0;
+    padding-block: var(--space-6);
+  }
+
+  .cardColumn {
+    display: grid;
+    justify-items: center;
+    min-inline-size: 0;
+  }
+
+  .card {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-16) * 8);               /* 512 */
+    padding: var(--space-8);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-dialog);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-2);
+  }
+  /* a phone: the card alone, with room to breathe */
+  @media (width < 600px) {
+    .card {
+      padding: var(--space-6);
+    }
+  }
+
+  /* the brand panel is for wide screens: below 1024 px the card stands alone */
+  .panel {
+    display: none;
+  }
+
+  @media (width >= 1024px) {
+    .frame[data-brand="true"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-8);
+    }
+
+    .panel {
+      position: relative;
+      display: grid;
+      align-content: end;
+      gap: var(--space-4);
+      min-inline-size: 0;
+      min-block-size: calc(var(--space-16) * 8);              /* 512: as tall as the card it stands beside */
+      padding: var(--space-10);
+      overflow: hidden;                                       /* clips the circles at the panel's edge */
+      border-radius: var(--radius-dialog);
+      corner-shape: var(--corner-shape);
+      background-color: var(--color-accent);
+      color: var(--color-on-accent);
+    }
+  }
+
+  /* three circles in the accent's darker tones, overlapping off the panel's edges: shape and tone, nothing else */
+  .shape {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: var(--radius-full);
+    pointer-events: none;
+  }
+  .shapeLarge {
+    inline-size: calc(var(--space-16) * 5);
+    inset-block-start: calc(-1 * var(--space-16));
+    inset-inline-end: calc(-1 * var(--space-16));
+    background-color: var(--color-accent-hover);
+  }
+  .shapeMedium {
+    inline-size: calc(var(--space-16) * 3);
+    inset-block-start: calc(var(--space-16) * 2);
+    inset-inline-end: var(--space-12);
+    background-color: var(--color-accent-pressed);
+  }
+  .shapeSmall {
+    inline-size: var(--space-16);
+    inset-block-start: var(--space-10);
+    inset-inline-start: var(--space-10);
+    background-color: var(--color-accent-hover);
+  }
+
+  .tagline {
+    position: relative;
+    margin: 0;
+    font-family: var(--text-page-title-family);
+    font-size: var(--text-page-title);
+    font-weight: var(--text-page-title-weight);
+    line-height: var(--text-page-title-lh);
+    letter-spacing: var(--text-page-title-tracking);
+  }
+
+  .points {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+}

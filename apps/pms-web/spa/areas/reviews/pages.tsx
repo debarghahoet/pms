@@ -42,6 +42,6 @@ export function ReviewsPage(): ReactNode {
     case 'grades':
       return <GradesTab data={loaded.data} outOfDate={loaded.outOfDate} tabs={tabs} />;
     default:
-      return <MineTab data={loaded.data} outOfDate={loaded.outOfDate} tabs={tabs} admin={admin} />;
+      return <MineTab data={loaded.data} outOfDate={loaded.outOfDate} tabs={tabs} admin={admin} team={loaded.tab === 'mine' ? loaded.team : undefined} />;
   }
 }

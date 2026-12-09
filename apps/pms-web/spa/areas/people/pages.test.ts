@@ -273,6 +273,19 @@ describe('People: the admin table', () => {
     await waitFor(() => expect(within(within(main()).getByRole('table', { name: PEOPLE.admin.caption })).getAllByRole('row')).toHaveLength(2)); // the header and the one invited person
   });
 
+  it('leads every view with active, invited, departments and deactivated, each opening the people behind it', async () => {
+    const worker = adminWorker();
+    await open('/people', worker); // the directory, not the admin table: the figures are above all three views
+    const strip = (label: string) => screen.getByRole('group', { name: label });
+    expect(strip(PEOPLE.admin.tiles.active.label).textContent).toContain(PEOPLE.admin.tiles.of(3));
+    expect(strip(PEOPLE.admin.tiles.invited.label).textContent).toContain(PEOPLE.admin.tiles.invited.helper);
+    expect(strip(PEOPLE.admin.tiles.departments.label).textContent).toContain(PEOPLE.admin.tiles.departments.largest('Technology', 2));
+    const links = (name: string) => within(main()).getByRole('link', { name }).getAttribute('href');
+    expect(links(PEOPLE.admin.tiles.active.see)).toBe('/people?view=admin&state=active');
+    expect(links(PEOPLE.admin.tiles.departments.see)).toBe('/people?view=departments');
+    expect(links(PEOPLE.admin.tiles.deactivated.see)).toBe('/people?view=admin&state=deactivated');
+  });
+
   it('offers each person the actions that fit their state', async () => {
     const worker = adminWorker();
     await open('/people?view=admin', worker);

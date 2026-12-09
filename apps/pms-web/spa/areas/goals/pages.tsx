@@ -17,7 +17,7 @@ import { GOALS, type GoalsView } from './copy.ts';
 import { ObjectiveDrawer } from './drawer.tsx';
 import { GOAL_READS, overLimit } from './forms.tsx';
 import { goalsHref, type GoalsSearch } from './model.ts';
-import { APPROVAL_COLUMNS, BAR_TONE, columnsFor, Filters, GoalCell, PersonCell, periodKeys, ProgressCell, StagePill, StatusPill, Tiles, updatedOn, WeightLine } from './parts.tsx';
+import { APPROVAL_COLUMNS, BAR_TONE, columnsFor, Filters, GoalCell, PersonCell, periodKeys, ProgressCell, StagePill, StatusPill, StatusBreakdown, Tiles, updatedOn, WeightLine } from './parts.tsx';
 import { tabsFor } from './tabs.ts';
 import styles from './goals.module.css';
 
@@ -48,7 +48,8 @@ export function GoalsPage(): ReactNode {
 
   const body = (
     <div className={styles.stack}>
-      {view === 'drafts' ? null : <Tiles summary={data.summary} previous={data.previous} search={search} />}
+      {view === 'drafts' ? null : <Tiles summary={data.summary} previous={data.previous} search={search} waiting={manager ? (approvals?.data?.items.length ?? null) : undefined} />}
+      {view === 'drafts' ? null : <StatusBreakdown summary={data.summary} />}
       {view === 'mine' && data.summary.weightTotal !== null ? <WeightLine total={data.summary.weightTotal} search={search} /> : null}
       <Filters search={search} period={data.periodKey} periods={periodKeys(ctx, data.periodKey)} />
       {view === 'team' ? (

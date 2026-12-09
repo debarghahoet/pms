@@ -18,6 +18,7 @@ import {
 import { Checkbox, DateInput, InlineMessage, NumberField, Select, SelectItem, TextArea, TextField, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { MoreOptions } from '../_kit/parts.tsx';
 import { PersonPicker, type PickedPerson } from '../../shared/PersonPicker.tsx';
 import { invalidFields, useWrite, writeMessage } from '../../shared/write.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
@@ -264,11 +265,13 @@ export function KeyResultForm({ detail, kr, onDone, onPending }: FormProps & { d
       ) : (
         <p className={styles.muted}>{GOALS.kr.milestone}</p>
       )}
-      <div className={styles.pair}>
-        <NumberField label={GOALS.kr.fields.weight} description={GOALS.kr.fields.weightHelp} value={weight} onChange={setWeight} min={0} step={0.5} {...(errors.weight === undefined ? {} : { errorMessage: errors.weight })} />
-        <DateInput label={GOALS.kr.fields.due} description={GOALS.kr.fields.dueHelp} value={due} onChange={setDue} />
-      </div>
-      <PersonPicker label={GOALS.kr.fields.owner} value={owner} onChange={setOwner} isRequired {...(errors.owner === undefined ? {} : { errorMessage: errors.owner })} />
+      <MoreOptions label={GOALS.kr.more} forceOpen={errors.weight !== undefined || errors.owner !== undefined}>
+        <div className={styles.pair}>
+          <NumberField label={GOALS.kr.fields.weight} description={GOALS.kr.fields.weightHelp} value={weight} onChange={setWeight} min={0} step={0.5} {...(errors.weight === undefined ? {} : { errorMessage: errors.weight })} />
+          <DateInput label={GOALS.kr.fields.due} description={GOALS.kr.fields.dueHelp} value={due} onChange={setDue} />
+        </div>
+        <PersonPicker label={GOALS.kr.fields.owner} value={owner} onChange={setOwner} isRequired {...(errors.owner === undefined ? {} : { errorMessage: errors.owner })} />
+      </MoreOptions>
       <Refusal error={save.error} />
     </form>
   );

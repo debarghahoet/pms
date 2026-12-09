@@ -5,8 +5,9 @@ import { WS_REVIEW_LIMITS, WS_REVIEWS_ENDPOINTS, type WsReviewCycleBody } from '
 import { Button, Checkbox, CheckboxGroup, DateInput, Drawer, InlineMessage, Radio, RadioGroup, TextField, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
-import { istToday } from '../../format.ts';
+import { formatDate, istToday } from '../../format.ts';
 import { useSearchOverlay } from '../../shared/overlay.ts';
+import { MoreOptions } from '../_kit/parts.tsx';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { invalidFields, useWrite, writeMessage } from '../../shared/write.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
@@ -106,14 +107,6 @@ export function NewCycleDrawer(): ReactNode {
     >
       <div className={styles.drawerBody}>
         <TextField label={NEW.fields.name} value={values.name} onChange={(value) => set('name', value)} isRequired autoFocus {...error(shown.name)} />
-        <div className={styles.pair}>
-          <DateInput label={NEW.fields.from} value={values.periodFrom} onChange={(value) => set('periodFrom', value)} isRequired {...error(shown.periodFrom)} />
-          <DateInput label={NEW.fields.to} value={values.periodTo} onChange={(value) => set('periodTo', value)} isRequired {...error(shown.periodTo ?? server.periodTo)} />
-        </div>
-        <div className={styles.pair}>
-          <DateInput label={NEW.fields.selfDue} value={values.selfDueOn} onChange={(value) => set('selfDueOn', value)} isRequired {...error(shown.selfDueOn)} />
-          <DateInput label={NEW.fields.managerDue} value={values.managerDueOn} onChange={(value) => set('managerDueOn', value)} isRequired {...error(shown.managerDueOn ?? server.managerDueOn)} />
-        </div>
         <RadioGroup label={NEW.fields.scope} value={values.scope} onChange={(value) => set('scope', value === 'departments' ? 'departments' : 'everyone')} layout="stacked" {...error(shown.scope ?? server.scope)}>
           <Radio value="everyone">{options.data ? NEW.fields.everyone(options.data.everyone) : NEW.fields.everyoneWord}</Radio>
           <Radio value="departments">{NEW.fields.departments}</Radio>
@@ -129,6 +122,17 @@ export function NewCycleDrawer(): ReactNode {
             </CheckboxGroup>
           )
         ) : null}
+        <p className={styles.muted}>{NEW.defaults(formatDate(values.periodFrom, { dense: true }), formatDate(values.periodTo, { dense: true }), formatDate(values.selfDueOn, { dense: true }), formatDate(values.managerDueOn, { dense: true }))}</p>
+        <MoreOptions label={NEW.more} forceOpen={[shown.periodFrom, shown.periodTo, server.periodTo, shown.selfDueOn, shown.managerDueOn, server.managerDueOn].some((message) => message !== undefined)}>
+          <div className={styles.pair}>
+            <DateInput label={NEW.fields.from} value={values.periodFrom} onChange={(value) => set('periodFrom', value)} isRequired {...error(shown.periodFrom)} />
+            <DateInput label={NEW.fields.to} value={values.periodTo} onChange={(value) => set('periodTo', value)} isRequired {...error(shown.periodTo ?? server.periodTo)} />
+          </div>
+          <div className={styles.pair}>
+            <DateInput label={NEW.fields.selfDue} value={values.selfDueOn} onChange={(value) => set('selfDueOn', value)} isRequired {...error(shown.selfDueOn)} />
+            <DateInput label={NEW.fields.managerDue} value={values.managerDueOn} onChange={(value) => set('managerDueOn', value)} isRequired {...error(shown.managerDueOn ?? server.managerDueOn)} />
+          </div>
+        </MoreOptions>
         {fieldless ? (
           <InlineMessage variant="error" live>
             {fieldless}

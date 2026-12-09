@@ -2,10 +2,11 @@
 // figures above the tabs, the filters above a tab's list, a person's cell, the meeting list's columns and the action
 // items table's. Imported by ./skeleton.tsx, so it stays small.
 import type { WsMeetingFigures, WsMeetingSummary } from '@pms/contracts/api';
-import { Avatar, Card, cx, type DataTableColumn, Delta, Link, Select, SelectItem, SkeletonBar, StatTile, StatusChip, type StatusTone, Toolbar } from '@pms/ui';
+import { Avatar, cx, type DataTableColumn, Delta, Select, SelectItem, StatusChip, type StatusTone, Toolbar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { daysBetween } from '../../format.ts';
 import { CardGrid } from '../../shared/layout.tsx';
+import { Kpi } from '../_kit/Kpi.tsx';
 import { ONE_ON_ONES } from './copy.ts';
 import { type ActionOwner, type ActionState, type EveryoneWhen, isOverdue, listHref, meetingHref, otherPerson, shortDate } from './model.ts';
 import styles from './one-on-ones.module.css';
@@ -28,53 +29,37 @@ export const whenOf = (meeting: Pick<WsMeetingSummary, 'scheduledOn' | 'startTim
 export function Tiles({ figures, today, me }: { figures: WsMeetingFigures | null; today: string; me: string }): ReactNode {
   const loading = figures === null;
   const next = figures?.next ?? null;
-  const link = (href: string, label: string): ReactNode =>
-    loading ? (
-      <div className={styles.tileLink}>
-        <SkeletonBar width="40%" />
-      </div>
-    ) : (
-      <div className={styles.tileLink}>
-        <Link variant="standalone" href={href} goTo>
-          {label}
-        </Link>
-      </div>
-    );
   const held = figures?.completedLast30 ?? 0;
   const before = figures?.completedPrevious30 ?? 0;
+  const overdue = figures?.overdueActionItems ?? 0;
   return (
     <CardGrid columns={3} dense>
-      <Card footer={link(next === null ? listHref({ schedule: 'new' }) : meetingHref(next.id), next === null ? ONE_ON_ONES.tiles.scheduleOne : ONE_ON_ONES.tiles.openNext)}>
-        <StatTile
-          surface="none"
-          label={ONE_ON_ONES.tiles.next}
-          value={next === null ? ONE_ON_ONES.tiles.nextNone : whenWords(next.scheduledOn, today)}
-          helper={next === null ? ONE_ON_ONES.tiles.nextEmpty : ONE_ON_ONES.tiles.nextWith(otherPerson(next, me).displayName, whenOf(next, today))}
-          loading={loading}
-        />
-      </Card>
-      <Card footer={link(listHref({ tab: 'actions' }), ONE_ON_ONES.tiles.showActions)}>
-        <StatTile
-          surface="none"
-          label={ONE_ON_ONES.tiles.actions}
-          value={figures?.openActionItems ?? 0}
-          countUp
-          unit={ONE_ON_ONES.tiles.actionsUnit}
-          tone={(figures?.overdueActionItems ?? 0) > 0 ? 'warning' : 'neutral'}
-          helper={(figures?.overdueActionItems ?? 0) > 0 ? ONE_ON_ONES.tiles.overdue(figures?.overdueActionItems ?? 0) : ONE_ON_ONES.tiles.noneOverdue}
-          loading={loading}
-        />
-      </Card>
-      <Card footer={link(listHref({ tab: 'past' }), ONE_ON_ONES.tiles.showPast)}>
-        <StatTile
-          surface="none"
-          label={ONE_ON_ONES.tiles.completed}
-          value={held}
-          countUp
-          helper={before === 0 ? ONE_ON_ONES.tiles.noEarlier : <Delta value={held - before} period={ONE_ON_ONES.tiles.vsEarlier} />}
-          loading={loading}
-        />
-      </Card>
+      <Kpi
+        label={ONE_ON_ONES.tiles.next}
+        value={next === null ? ONE_ON_ONES.tiles.nextNone : whenWords(next.scheduledOn, today)}
+        loading={loading}
+        helper={next === null ? ONE_ON_ONES.tiles.nextEmpty : ONE_ON_ONES.tiles.nextWith(otherPerson(next, me).displayName, whenOf(next, today))}
+        href={next === null ? listHref({ schedule: 'new' }) : meetingHref(next.id)}
+        linkText={next === null ? ONE_ON_ONES.tiles.scheduleOne : ONE_ON_ONES.tiles.openNext}
+      />
+      <Kpi
+        label={ONE_ON_ONES.tiles.actions}
+        value={figures?.openActionItems ?? 0}
+        unit={ONE_ON_ONES.tiles.actionsUnit}
+        tone={overdue > 0 ? 'warning' : 'neutral'}
+        loading={loading}
+        helper={overdue > 0 ? ONE_ON_ONES.tiles.overdue(overdue) : ONE_ON_ONES.tiles.noneOverdue}
+        href={listHref({ tab: 'actions' })}
+        linkText={ONE_ON_ONES.tiles.showActions}
+      />
+      <Kpi
+        label={ONE_ON_ONES.tiles.completed}
+        value={held}
+        loading={loading}
+        helper={before === 0 ? ONE_ON_ONES.tiles.noEarlier : <Delta value={held - before} period={ONE_ON_ONES.tiles.vsEarlier} />}
+        href={listHref({ tab: 'past' })}
+        linkText={ONE_ON_ONES.tiles.showPast}
+      />
     </CardGrid>
   );
 }
@@ -94,9 +79,14 @@ export function PersonCell({ name, detail }: { name: string; detail?: string | n
 
 /** A meeting's status as a word, with the tone that supports it. A scheduled meeting whose day has gone by says so. */
 export function StateChip({ meeting, today }: { meeting: Pick<WsMeetingSummary, 'state' | 'scheduledOn'>; today: string }): ReactNode {
-  if (isOverdue(meeting, today)) return <StatusChip tone="warning">{ONE_ON_ONES.state.overdue}</StatusChip>;
+  if (isOverdue(meeting, today)) return <StatusChip tone="warning" icon="triangle">{ONE_ON_ONES.state.overdue}</StatusChip>;
   const tone: StatusTone = meeting.state === 'completed' ? 'positive' : meeting.state === 'scheduled' ? 'info' : 'neutral';
-  return <StatusChip tone={tone}>{ONE_ON_ONES.state[meeting.state]}</StatusChip>;
+  const icon = meeting.state === 'completed' ? 'check-circle' : meeting.state === 'scheduled' ? 'circle' : 'circle-slash';
+  return (
+    <StatusChip tone={tone} icon={icon}>
+      {ONE_ON_ONES.state[meeting.state]}
+    </StatusChip>
+  );
 }
 
 /** The meeting list's columns. `everyone` is an administrator's view: both people, and nothing from inside the meeting. */

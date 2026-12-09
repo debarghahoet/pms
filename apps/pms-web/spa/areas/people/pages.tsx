@@ -34,7 +34,7 @@ export function PeoplePage(): ReactNode {
   const { data, outOfDate } = peopleApi.useLoaderData();
   const search = peopleApi.useSearch();
   const router = useRouter();
-  const { session } = useWorkspace();
+  const { api, session } = useWorkspace();
   const viewOnly = useViewOnly();
   const admin = session.capabilities.includes('workspace.admin');
 
@@ -50,6 +50,8 @@ export function PeoplePage(): ReactNode {
   const openEdit = (id: string): void =>
     void router.navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, person: undefined, edit: id }) });
   const actions = usePersonActions({ onEdit: openEdit });
+  // the figures above the views count everyone, whatever the table below is filtered to; its key is the admin table's own first page
+  const totals = useQuery({ ...rosterQuery(api, filtersOf({}, true)), enabled: admin });
 
   if (data === null) {
     return (
@@ -88,6 +90,7 @@ export function PeoplePage(): ReactNode {
       }
     >
       {outOfDate ? <PageError variant="warning" /> : null}
+      {admin ? <Tiles roster={totals.data} departments={departments} search={search} /> : null}
       {admin ? (
         <div data-tour="people.views">
           <Tabs
@@ -320,7 +323,6 @@ function AdminView({ search, departments, setSearch, actions, personHref, onAdd,
 
   return (
     <div className={styles.stack}>
-      <Tiles roster={read.data} search={search} />
       <FilterBar
         label={PEOPLE.filters.adminLabel}
         q={filters.q}

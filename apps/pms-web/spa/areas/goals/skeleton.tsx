@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { Page, Section, SkeletonRows } from '../../shared/layout.tsx';
 import { GOALS } from './copy.ts';
-import { APPROVAL_COLUMNS, columnsFor, Filters, Tiles, WeightLine } from './parts.tsx';
+import { APPROVAL_COLUMNS, columnsFor, Filters, StatusBreakdown, Tiles, WeightLine } from './parts.tsx';
 import styles from './goals.module.css';
 import { tabsFor } from './tabs.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
@@ -21,7 +21,8 @@ export function GoalsPending(): ReactNode {
   const view = search.view ?? 'mine';
   const body = (
     <div className={styles.stack}>
-      {view === 'drafts' ? null : <Tiles summary={null} previous={undefined} search={search} />}
+      {view === 'drafts' ? null : <Tiles summary={null} previous={undefined} search={search} waiting={manager ? null : undefined} />}
+      {view === 'drafts' ? null : <StatusBreakdown summary={null} />}
       {view === 'mine' ? <WeightLine total={null} search={search} /> : null}
       <Filters search={search} period={search.period ?? ''} periods={[]} />
       {view === 'team' ? (

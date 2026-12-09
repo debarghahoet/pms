@@ -1,6 +1,6 @@
 // What the reviews screens work out from the API's answers: the page's query string, which tabs a person has, the dates a
 // new cycle starts from, and small helpers for grades and due dates. Pure, so it is tested alone.
-import type { WsGrade, WsReviewBand, WsReviewCycleBrief, WsReviewState } from '@pms/contracts/api';
+import type { WsGrade, WsReviewBand, WsReviewCycleBrief, WsReviewMineItem, WsReviewState } from '@pms/contracts/api';
 import type { StatusTone } from '@pms/ui';
 import { daysBetween } from '../../format.ts';
 
@@ -145,3 +145,6 @@ export function keyFor(label: string, taken: ReadonlySet<string>): string {
   for (let n = 2; taken.has(key); n += 1) key = `${base}_${n}`;
   return key;
 }
+
+/** A review that waits on the person: their self review to write, or their result to read and acknowledge. */
+export const needsYou = (item: Pick<WsReviewMineItem, 'next'>): boolean => item.next === 'write_self' || item.next === 'acknowledge';

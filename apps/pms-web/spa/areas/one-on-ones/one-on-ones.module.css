@@ -13,13 +13,6 @@
     min-inline-size: calc(var(--space-12) * 2);
   }
 
-  /* a tile's link row is a touch target high, whether the link or its stand-in is in it */
-  .tileLink {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--size-target-min);
-  }
-
   /* a person: an avatar beside a name and a muted line */
   .person {
     display: flex;

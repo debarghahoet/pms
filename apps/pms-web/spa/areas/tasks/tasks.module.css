@@ -3,13 +3,6 @@
    (./skeleton.tsx) uses these boxes too (11 §11.6 rule 1). The parts marked TODO(AG-09) in ./pages.tsx are stand-ins
    for 12's TaskList, DueBadge and StatusChip, styled to their entries' tokens. */
 @layer components {
-  /* header to content: 24, as on the check-in pages */
-  .page {
-    display: grid;
-    gap: var(--space-6);
-    min-inline-size: 0;
-  }
-
   /* the region: a message, then the groups, 32 apart (11 rule S4: page section to page section, W-01) */
   .list {
     display: grid;
@@ -36,7 +29,7 @@
   /* 12 between tasks (12 CMP-47) */
   .items {
     display: grid;
-    gap: var(--space-3);
+    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -46,6 +39,12 @@
     display: grid;
     gap: var(--space-1);
     min-inline-size: 0;
+    padding-block: var(--space-2);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  .task:first-child {
+    border-block-start: 0;
   }
 
   /* the task's line: the standalone link's target, 24 (44 on touch), so a skeleton bar sits in the same box */
@@ -95,14 +94,5 @@
   /* overdue: warning text with △, never a red page (09 §3.7; 12 CMP-35) */
   .overdue {
     color: var(--color-warning-text);
-  }
-
-  .empty {
-    margin: 0;
-    font-family: var(--text-body-family);
-    font-size: var(--text-body);
-    font-weight: var(--text-body-weight);
-    line-height: var(--text-body-lh);
-    letter-spacing: var(--text-body-tracking);
   }
 }

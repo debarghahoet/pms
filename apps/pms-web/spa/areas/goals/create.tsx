@@ -7,6 +7,7 @@ import { Button, Drawer, InlineMessage, NumberField, Select, SelectItem, TextAre
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { PersonPicker, type PickedPerson } from '../../shared/PersonPicker.tsx';
+import { MoreOptions } from '../_kit/parts.tsx';
 import { invalidFields, useWrite, writeMessage } from '../../shared/write.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
@@ -154,6 +155,8 @@ function CreateForm({ initialLevel, parentId, period: listPeriod, context, onClo
   const periodOptions: Option[] = (context?.periods.map((p) => p.key) ?? [period]).map((key) => ({ id: key, name: `${GOALS.period(key)} (${GOALS.periodMonths(key)})` }));
   const note = level === 'individual' ? (forSomeone ? GOALS.form.levelNote.individualFor : GOALS.form.levelNote.individual) : GOALS.form.levelNote[level];
   const message = writeMessage(save.error);
+  // an optional field with something to say opens the disclosure, so the message is never out of sight
+  const more = errors.description !== undefined || errors.weight !== undefined || errors.parent !== undefined;
 
   return (
     <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
@@ -165,53 +168,55 @@ function CreateForm({ initialLevel, parentId, period: listPeriod, context, onClo
         <p className={styles.muted}>{note}</p>
       )}
       <TextField label={GOALS.form.titleField} description={GOALS.form.titleHelp} value={title} onChange={setTitle} isRequired autoFocus {...(errors.title === undefined ? {} : { errorMessage: errors.title })} />
-      <TextArea
-        label={GOALS.form.description}
-        description={GOALS.form.descriptionHelp}
-        value={description}
-        onChange={setDescription}
-        {...(errors.description === undefined ? {} : { errorMessage: errors.description })}
-      />
-      <div className={styles.pair}>
-        <Select<Option>
-          label={GOALS.form.period}
-          items={periodOptions}
-          value={period}
-          onChange={(key) => parent === null && key !== null && setPeriod(String(key))}
-          {...(parent === null ? {} : { description: GOALS.form.periodFollows })}
+      {level === 'department' ? (
+        <Select<{ id: string; name: string }>
+          label={GOALS.form.department}
+          items={context?.departments ?? []}
+          value={unitId === '' ? null : unitId}
+          onChange={(key) => key !== null && setUnitId(String(key))}
+          {...(errors.department === undefined ? {} : { errorMessage: errors.department })}
         >
           {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
         </Select>
-        {level === 'department' ? (
-          <Select<{ id: string; name: string }>
-            label={GOALS.form.department}
-            items={context?.departments ?? []}
-            value={unitId === '' ? null : unitId}
-            onChange={(key) => key !== null && setUnitId(String(key))}
-            {...(errors.department === undefined ? {} : { errorMessage: errors.department })}
-          >
-            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-          </Select>
-        ) : null}
-      </div>
+      ) : null}
       {level === 'individual' && context?.can.assign === true ? (
         <PersonPicker label={GOALS.form.owner} description={GOALS.form.ownerHelp} value={owner} onChange={setOwner} isRequired {...(errors.owner === undefined ? {} : { errorMessage: errors.owner })} />
       ) : null}
-      {level === 'company' ? null : (
-        <Select<Option>
-          label={GOALS.form.parent}
-          description={parentLoading ? GOALS.form.parentLoading : GOALS.form.parentHelp}
-          items={parentOptions}
-          value={chosenParent}
-          onChange={(key) => key !== null && setParent(String(key))}
-          {...(errors.parent === undefined ? {} : { errorMessage: errors.parent })}
-        >
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-      )}
-      {level === 'individual' ? (
-        <NumberField label={GOALS.form.weight} description={GOALS.form.weightHelp(left)} unit="%" min={0} max={100} value={weight} onChange={setWeight} {...(errors.weight === undefined ? {} : { errorMessage: errors.weight })} />
-      ) : null}
+      <MoreOptions label={GOALS.form.more} forceOpen={more}>
+        <TextArea
+          label={GOALS.form.description}
+          description={GOALS.form.descriptionHelp}
+          value={description}
+          onChange={setDescription}
+          {...(errors.description === undefined ? {} : { errorMessage: errors.description })}
+        />
+        <div className={styles.pair}>
+          <Select<Option>
+            label={GOALS.form.period}
+            items={periodOptions}
+            value={period}
+            onChange={(key) => parent === null && key !== null && setPeriod(String(key))}
+            {...(parent === null ? {} : { description: GOALS.form.periodFollows })}
+          >
+            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          </Select>
+        </div>
+        {level === 'company' ? null : (
+          <Select<Option>
+            label={GOALS.form.parent}
+            description={parentLoading ? GOALS.form.parentLoading : GOALS.form.parentHelp}
+            items={parentOptions}
+            value={chosenParent}
+            onChange={(key) => key !== null && setParent(String(key))}
+            {...(errors.parent === undefined ? {} : { errorMessage: errors.parent })}
+          >
+            {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+          </Select>
+        )}
+        {level === 'individual' ? (
+          <NumberField label={GOALS.form.weight} description={GOALS.form.weightHelp(left)} unit="%" min={0} max={100} value={weight} onChange={setWeight} {...(errors.weight === undefined ? {} : { errorMessage: errors.weight })} />
+        ) : null}
+      </MoreOptions>
       {message === null ? null : (
         <InlineMessage variant="error" live>
           {message}

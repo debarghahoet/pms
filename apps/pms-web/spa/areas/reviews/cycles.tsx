@@ -1,12 +1,13 @@
 // Cycles (admins): the latest cycle's figures with how far each stage has got, every cycle in a table, the drawer for one
 // cycle (`?detail=`) and the drawer that makes a new one (`?new=1`). The header's one primary action makes a cycle.
 import type { WsReviewCycles, WsReviewCycleSummary } from '@pms/contracts/api';
-import { Button, DataTable, Link, ProgressBar, StatTile } from '@pms/ui';
+import { Button, DataTable, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate, istToday } from '../../format.ts';
 import { CardGrid, PageEmpty, PageError, Section } from '../../shared/layout.tsx';
 import { useSearchOverlay } from '../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
+import { Kpi } from '../_kit/Kpi.tsx';
 import { CYCLE_COLUMNS } from './columns.ts';
 import { CycleDrawer } from './cycleDrawer.tsx';
 import { REVIEWS } from './copy.ts';
@@ -70,17 +71,14 @@ export function CyclesTab({ data, outOfDate, tabs, search }: CyclesTabProps): Re
               [REVIEWS.cycles.tiles.graded, latest.counts.graded, latest.counts.total],
             ] as const
           ).map(([label, value, total]) => (
-            <StatTile
+            <Kpi
               key={label}
               label={label}
               value={value}
-              countUp
-              {...(total === null ? {} : { unit: REVIEWS.cycles.tiles.ofTotal(total) })}
-              helper={
-                <Link variant="standalone" href={open(latest.id)}>
-                  {total === null ? REVIEWS.cycles.tiles.open : `${REVIEWS.cycles.tiles.share(percentOf(value, total))} · ${REVIEWS.cycles.tiles.open}`}
-                </Link>
-              }
+              {...(total === null ? {} : { unit: REVIEWS.cycles.tiles.ofTotal(total), meter: { value: percentOf(value, total), label } })}
+              helper={total === null ? REVIEWS.cycles.tiles.people : REVIEWS.cycles.tiles.share(percentOf(value, total))}
+              href={open(latest.id)}
+              linkText={REVIEWS.cycles.tiles.open}
             />
           ))}
         </CardGrid>

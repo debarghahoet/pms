@@ -15,7 +15,7 @@ import { TARGETS } from './copy.ts';
 import { TargetDrawer } from './drawer.tsx';
 import { ArchiveDialog, CreateTargetDrawer, EntryDialog } from './forms.tsx';
 import { headline, matchesPace, takesEntries, targetsHref, type TargetsMode } from './model.ts';
-import { TargetFilters, Tiles } from './parts.tsx';
+import { PaceBreakdown, TargetFilters, Tiles } from './parts.tsx';
 import { TeamTable } from './table.tsx';
 import styles from './targets.module.css';
 
@@ -105,6 +105,7 @@ export function TargetsPage(): ReactNode {
     <div className={styles.stack}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
       {scope === 'current' ? <Tiles figures={headline(all)} search={search} /> : null}
+      {scope === 'current' ? <PaceBreakdown targets={all} /> : null}
       <div data-tour="targets.views">
         <TargetFilters search={search} departments={loaded.data.departments} showDepartment={team && admin} />
       </div>

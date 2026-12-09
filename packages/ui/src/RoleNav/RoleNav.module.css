@@ -1,29 +1,74 @@
-/* CMP-65 RoleNav: the label style (DESIGN.md: "navigation items"), md items, the current one marked (11 §8.2). */
+/* CMP-65 RoleNav: the sidebar's groups and items (11 §8.2). Every item is the same box in both states, an icon and a
+   label, so collapsing to the rail changes the sidebar's width and fades the words (opacity): nothing re-wraps. */
 @layer components {
-  .list {
+  .root {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  .groups {
+    display: grid;
+    gap: var(--space-4);                                      /* group to group */
+    margin: 0;
+    padding: 0;
+    list-style-type: none;
+  }
+
+  .group {
+    position: relative;
+    display: grid;
+    gap: var(--space-1);                                      /* the heading to its items, and item to item */
+    min-inline-size: 0;
+  }
+
+  /* the quiet heading: caption size, muted; a line high whether or not its words show */
+  .heading {
     display: flex;
-    flex-wrap: wrap;                                          /* wraps rather than clipping (11 §8.2) */
+    align-items: center;
+    min-block-size: var(--space-6);
+    padding-inline: var(--space-3);
+    color: var(--color-text-muted);
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--text-caption-lh);
+    letter-spacing: var(--text-caption-tracking);
+    white-space: nowrap;
+  }
+
+  .items {
+    display: grid;
     gap: var(--space-1);
     margin: 0;
     padding: 0;
     list-style-type: none;
   }
 
+  /* an item: 40 high (44 below 600 px, in tokens.css), the icon 12 in; in the rail the same box is 44 wide with the icon centred */
   .link {
-    display: inline-flex;
+    box-sizing: border-box;
+    display: flex;
     align-items: center;
-    min-block-size: var(--size-control-md);                   /* 36; 44 below 600 px, in tokens.css */
+    gap: var(--space-3);
+    inline-size: 100%;
+    min-block-size: var(--size-control-lg);
+    margin: 0;
+    padding-block: 0;
     padding-inline: var(--space-3);
+    border: 0;
     border-radius: var(--radius-control);
     corner-shape: var(--corner-shape);
+    background-color: transparent;
     color: var(--color-text-muted);
     font-family: var(--text-label-family);
     font-size: var(--text-label);
     font-weight: var(--text-label-weight);                    /* every item is 500, so the current one needs no reserved width */
     line-height: var(--text-label-lh);
     letter-spacing: var(--text-label-tracking);
+    text-align: start;
     text-decoration-line: none;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    cursor: default;
   }
   .link[data-hovered] {
     background-color: var(--color-bg-hover);
@@ -34,85 +79,52 @@
     color: var(--color-text);
   }
 
-  /* the current item: ink, and a 2 px accent bar that takes no space (11 §8.2, §11.13); never colour alone */
+  .label {
+    min-inline-size: 0;
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+
+  /* the current item: a tint, ink, and a 2 px accent bar that takes no space; never colour alone (11 §8.2, §11.13) */
   .link[aria-current] {
-    box-shadow: inset 0 calc(-1 * var(--space-0-5)) 0 var(--color-accent);
+    background-color: var(--color-accent-subtle-bg);
+    box-shadow: inset var(--space-0-5) 0 0 var(--color-accent);
     color: var(--color-text);
+  }
+  .link[aria-current] svg {
+    color: var(--color-accent);
   }
 
   .link[data-focus-visible] {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: var(--size-focus-ring-offset);
+    outline-offset: calc(-1 * var(--size-focus-ring));        /* inside: the sidebar clips an outward ring */
   }
 
-  /* The narrow variant (D95): below 1024 px, where eight items no longer fit beside "PMS" and the person menu, the
-     row gives way to one "Menu" button. Both are rendered and one is shown, by width alone, so the header is laid out
-     once and never changes after its first paint. The button's list opens in the kit's Popover, out of flow. */
-  .narrow {
-    display: none;
+  /* the rail: the words are there for assistive tech and for the width coming back, only transparent */
+  .root[data-collapsed="true"] .label,
+  .root[data-collapsed="true"] .headingText,
+  .link[data-collapsed="true"] .label {
+    opacity: 0;
+  }
+  /* in the rail a group's heading becomes a hairline, so the groups still read as groups */
+  .root[data-collapsed="true"] .heading {
+    position: relative;
+  }
+  .root[data-collapsed="true"] .heading::before {
+    content: "";
+    position: absolute;
+    inset-inline: var(--space-3);
+    inset-block-start: 50%;
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+  .root[data-collapsed="true"] .group:first-child .heading::before {
+    border-block-start-color: transparent;
   }
 
-  @media (width < 1024px) {
-    .list {
-      display: none;
+  @media (prefers-reduced-motion: reduce) {
+    .label {
+      transition-property: none;
     }
-
-    .narrow {
-      display: block;
-    }
-  }
-
-  /* inside the Popover, which sets --nest-r and --nest-inset: items take 10 − 4 = 6, as menu items do */
-  .menu {
-    display: grid;
-    min-inline-size: calc(var(--space-16) * 3);
-  }
-
-  .menuList {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style-type: none;
-  }
-
-  /* an item: the control's height equation, with a transparent hairline as quiet buttons have */
-  .menuLink {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    min-block-size: var(--size-control-md);
-    padding-block: var(--size-control-md-padding-block);
-    padding-inline: var(--space-3);
-    border: var(--size-border) solid transparent;
-    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
-    corner-shape: var(--corner-shape);
-    color: var(--color-text-muted);
-    font-family: var(--text-label-family);
-    font-size: var(--text-label);
-    font-weight: var(--text-label-weight);
-    line-height: var(--text-label-lh);
-    letter-spacing: var(--text-label-tracking);
-    text-decoration-line: none;
-    overflow-wrap: anywhere;
-  }
-  .menuLink[data-hovered] {
-    background-color: var(--color-bg-hover);
-    color: var(--color-text);
-  }
-  .menuLink[data-pressed] {
-    background-color: var(--color-bg-pressed);
-    color: var(--color-text);
-  }
-
-  /* the current item: ink, and the 2 px accent bar at its start, which takes no space; never colour alone */
-  .menuLink[aria-current] {
-    box-shadow: inset var(--space-0-5) 0 0 var(--color-accent);
-    color: var(--color-text);
-  }
-
-  /* drawn inside, as the Select's options are: the popover clips an outward ring */
-  .menuLink[data-focus-visible] {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: calc(-1 * var(--size-focus-ring));
   }
 }

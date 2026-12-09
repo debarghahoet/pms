@@ -9,7 +9,8 @@ import {
   type WsReviewCycles,
   type WsReviewPotential,
 } from '@pms/contracts/api';
-import { BarChart, Button, DataTable, type DataTableColumn, Delta, Dialog, Drawer, InlineMessage, Link, PlainText, ProgressBar, Radio, RadioGroup, Select, SelectItem, SkeletonBar, StatTile, StatusChip, SummaryList, TextArea, Toolbar, cx, toast } from '@pms/ui';
+import { Kpi } from '../_kit/Kpi.tsx';
+import { BarChart, Button, DataTable, type DataTableColumn, Delta, Dialog, Drawer, InlineMessage, Link, PlainText, ProgressBar, Radio, RadioGroup, Select, SelectItem, SkeletonBar, StatusChip, SummaryList, TextArea, Toolbar, cx, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { type ReactNode, useRef, useState } from 'react';
@@ -159,29 +160,26 @@ export function CalibrationTab({ data, outOfDate, tabs, search }: CalibrationTab
       </Toolbar>
 
       <CardGrid columns={3} dense>
-        <StatTile
+        <Kpi
           label={C.tiles.rated}
           value={calibration.rated}
-          countUp
           unit={C.tiles.ofPeople(others.length)}
-          helper={`${percentOf(calibration.rated, others.length)}%`}
+          meter={{ value: percentOf(calibration.rated, others.length), label: C.tiles.rated }}
+          helper={C.tiles.share(percentOf(calibration.rated, others.length))}
         />
-        <StatTile
+        <Kpi
           label={C.tiles.withoutFinal}
           value={calibration.withoutFinal}
-          countUp
           tone={calibration.withoutFinal > 0 && canPublish ? 'warning' : 'neutral'}
-          helper={
-            calibration.withoutFinal === 0 ? (
-              C.tiles.allSet
-            ) : (
-              <Link variant="standalone" href={reviewsHref({ ...search, tab: 'calibration' }, { show: 'todo' })}>
-                {canPublish ? C.tiles.show : C.tiles.stillToGrade(calibration.withoutFinal)}
-              </Link>
-            )
-          }
+          helper={calibration.withoutFinal === 0 ? C.tiles.allSet : canPublish ? C.tiles.toSettle : C.tiles.stillToGrade(calibration.withoutFinal)}
+          {...(calibration.withoutFinal === 0 ? {} : { href: reviewsHref({ ...search, tab: 'calibration' }, { show: 'todo' }), linkText: C.tiles.show })}
         />
-        <StatTile label={C.tiles.promotion} value={promotion} countUp unit={C.tiles.ofPeople(others.length)} helper={`${percentOf(promotion, others.length)}%`} />
+        <Kpi
+          label={C.tiles.promotion}
+          value={promotion}
+          unit={C.tiles.ofPeople(others.length)}
+          helper={C.tiles.share(percentOf(promotion, others.length))}
+        />
       </CardGrid>
 
       <div className={styles.pair}>

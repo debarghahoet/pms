@@ -64,14 +64,14 @@ export const reviewQuery = (api: ApiClient, id: string) =>
 
 /** What the page shows, by tab. */
 export type ReviewsLoad =
-  | ({ tab: 'mine'; data: WsReviewMine | null } & Pick<Loaded<unknown>, 'outOfDate'>)
+  | ({ tab: 'mine'; data: WsReviewMine | null; /** A manager's team, for the figure of assessments left: null when it could not be read, undefined for everyone else. */ team: WsReviewTeam | null | undefined } & Pick<Loaded<unknown>, 'outOfDate'>)
   | ({ tab: 'team'; data: WsReviewTeam | null } & Pick<Loaded<unknown>, 'outOfDate'>)
   | ({ tab: 'cycles'; data: WsReviewCycles | null } & Pick<Loaded<unknown>, 'outOfDate'>)
   | ({ tab: 'calibration'; data: { cycles: WsReviewCycles; calibration: WsReviewCalibration | null } | null } & Pick<Loaded<unknown>, 'outOfDate'>)
   | ({ tab: 'grades'; data: WsReviewSettings | null } & Pick<Loaded<unknown>, 'outOfDate'>);
 
 /** The route's load: the tab's own read for the cycle in the URL. Never throws for an API failure (shared/load.ts). */
-export async function loadReviews(queryClient: QueryClient, api: ApiClient, deps: { tab: ReviewsTab; cycle: string | undefined }): Promise<ReviewsLoad> {
+export async function loadReviews(queryClient: QueryClient, api: ApiClient, deps: { tab: ReviewsTab; cycle: string | undefined }, manager = false): Promise<ReviewsLoad> {
   switch (deps.tab) {
     case 'team':
       return { tab: 'team', ...(await loadQuery(queryClient, teamQuery(api, deps.cycle))) };
@@ -89,8 +89,11 @@ export async function loadReviews(queryClient: QueryClient, api: ApiClient, deps
         ? { tab: 'calibration', data: null, outOfDate: false }
         : { tab: 'calibration', data: { cycles: cycles.data, calibration: table.data }, outOfDate: cycles.outOfDate || table.outOfDate };
     }
-    default:
-      return { tab: 'mine', ...(await loadQuery(queryClient, mineQuery(api))) };
+    default: {
+      // a manager's own page also counts the assessments they still owe, which the team read has
+      const [mine, team] = await Promise.all([loadQuery(queryClient, mineQuery(api)), manager ? loadQuery(queryClient, teamQuery(api, undefined)) : Promise.resolve(null)]);
+      return { tab: 'mine', ...mine, team: manager ? (team?.data ?? null) : undefined };
+    }
   }
 }
 

@@ -2,11 +2,11 @@
 // the guided tours this person may take ("Take the tour" and the role tours, shared/tour), and "Sign out" (API-003). TODO(AG-09 CMP-14): the kit's Menu, `person` variant, replaces this stand-in. It is built
 // as CMP-14 says, on React Aria's MenuTrigger and Menu in the kit's Popover, so the swap changes no behaviour.
 import { AUTH_ENDPOINTS, type Role, type Session } from '@pms/contracts/api';
-import { Button, Icon, Popover, cx } from '@pms/ui';
+import { Avatar, Icon, Popover, Tooltip, announce, cx, useShell } from '@pms/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Fragment, type ReactNode, useState } from 'react';
-import { Header, Menu, MenuItem, MenuSection, MenuTrigger } from 'react-aria-components';
+import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger } from 'react-aria-components';
 import { type ApiClient, newIdempotencyKey } from '../apiClient.ts';
 import { useTour } from '../shared/tour/store.ts';
 import { formatDate } from '../format.ts';
@@ -27,11 +27,19 @@ export const PERSON_MENU = {
   } satisfies Record<Role, string>,
   /** A role that ends: "Programme owner until Wed 31 Mar 2027", the date its grant ends (09 §3.1). */
   until: (role: string, date: string) => `${role} until ${date}`,
+  /** The line under the name on the sidebar's block for someone who holds no role grant. */
+  noRole: 'Team member',
 } as const;
 
 export interface PersonMenuProps {
   api: ApiClient;
   session: Session;
+  /**
+   * Where it is drawn. `sidebar` (the default): a block at the foot of the sidebar, an avatar, the name and the main
+   * role, which is only the avatar in the collapsed rail. `bar`: the avatar alone at the top bar's end, below 1024 px.
+   * The shell puts one of them in the page, never both.
+   */
+  placement?: 'sidebar' | 'bar';
 }
 
 /**
@@ -43,8 +51,9 @@ export interface PersonMenuProps {
  * matches (UX-30, AZ-51). If the API doesn't sign out, the person is still signed in and stays: a 401 is the session
  * flow's to follow, and no answer is the notice bar's to say (09 §3.10).
  */
-export function PersonMenu({ api, session }: PersonMenuProps): ReactNode {
+export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuProps): ReactNode {
   const router = useRouter();
+  const shell = useShell();
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const { displayName } = session.person;
@@ -53,6 +62,7 @@ export function PersonMenu({ api, session }: PersonMenuProps): ReactNode {
 
   const signOut = async () => {
     setPending(true);
+    announce(PERSON_MENU.signingOut);
     try {
       await api.request(AUTH_ENDPOINTS['API-003'], { idempotencyKey: newIdempotencyKey() });
     } catch {
@@ -64,14 +74,33 @@ export function PersonMenu({ api, session }: PersonMenuProps): ReactNode {
     router.clearCache();
   };
 
+  const main = session.roles[0];
+  const roleLine = main ? PERSON_MENU.roles[main.role] : PERSON_MENU.noRole;
+  const collapsed = placement === 'sidebar' && shell.collapsed;
+  // the name stays the button's name whatever else it shows; the role line is a second line of the same block
+  const trigger =
+    placement === 'bar' ? (
+      <Button className={cx(styles.avatarButton)} aria-label={displayName} isPending={pending} data-tour="shell.person">
+        <Avatar name={displayName} />
+      </Button>
+    ) : (
+      <Button className={cx(styles.block)} aria-label={displayName} isPending={pending} data-collapsed={collapsed ? 'true' : 'false'} data-tour="shell.person">
+        <Avatar name={displayName} />
+        <span className={styles.blockText}>
+          <span className={styles.blockName}>{displayName}</span>
+          <span className={styles.blockRole}>{roleLine}</span>
+        </span>
+        <span className={styles.blockChevron}>
+          <Icon name="chevron" size="sm" direction="up" />
+        </span>
+      </Button>
+    );
+
   return (
     <MenuTrigger>
-      {/* the tours' last step points here (shared/tour/tours.ts, PERSON_MENU_BUTTON) */}
-      <Button variant="quiet" isPending={pending} pendingLabel={PERSON_MENU.signingOut} data-tour="shell.person">
-        {displayName}
-        <Icon name="chevron" size="sm" />
-      </Button>
-      <Popover placement="bottom end">
+      {/* the tours' last step points here (shared/tour/tours.ts, PERSON_MENU_BUTTON); in the rail its name is a tooltip */}
+      {collapsed ? <Tooltip content={displayName} placement="end">{trigger}</Tooltip> : trigger}
+      <Popover placement={placement === 'bar' ? 'bottom end' : 'top start'}>
         <Menu className={cx(styles.menu)}>
           <MenuSection>
             <Header className={styles.header}>

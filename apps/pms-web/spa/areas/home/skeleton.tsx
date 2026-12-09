@@ -42,7 +42,7 @@ export function HomePending(): ReactNode {
       <Section title={H.attention.title} note={H.attention.note}>
         <Card padding="sm">
           <ul className={styles.rows} role="list">
-            {[0, 1, 2].map((index) => (
+            {[0, 1, 2, 3].map((index) => (
               <AttentionItem key={index} row={null} index={index} />
             ))}
           </ul>

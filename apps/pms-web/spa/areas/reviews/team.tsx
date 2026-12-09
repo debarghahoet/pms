@@ -1,11 +1,12 @@
 // Team reviews: the reviews of the people the person manages, directly or lower down, in one cycle. A manager writes the
 // assessment of each direct report; those above read. The figures lead, each opening the list behind it.
 import type { WsReviewTeam, WsReviewTeamItem } from '@pms/contracts/api';
-import { Button, DataTable, Link, Select, SelectItem, StatTile, StatusChip, Toolbar, cx } from '@pms/ui';
+import { Button, DataTable, Select, SelectItem, StatusChip, Toolbar, cx } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { istToday } from '../../format.ts';
 import { CardGrid, PageEmpty, PageError } from '../../shared/layout.tsx';
+import { Kpi } from '../_kit/Kpi.tsx';
 import { TEAM_COLUMNS } from './columns.ts';
 import { REVIEWS } from './copy.ts';
 import { percentOf, reviewHref, reviewsHref, type ReviewsSearch, type ReviewsTab } from './model.ts';
@@ -20,11 +21,11 @@ export interface TeamTabProps {
 }
 
 function assessmentChip(item: WsReviewTeamItem, state: string): ReactNode {
-  if (item.managerSubmitted) return <StatusChip tone="positive">{REVIEWS.team.assessment.submitted}</StatusChip>;
+  if (item.managerSubmitted) return <StatusChip tone="positive" icon="check">{REVIEWS.team.assessment.submitted}</StatusChip>;
   if (!item.direct) return <span className={styles.muted}>{REVIEWS.team.assessment.above}</span>;
-  if (item.canWrite) return <StatusChip tone="warning">{REVIEWS.team.assessment.open}</StatusChip>;
-  if (state === 'draft' || state === 'self_review') return <StatusChip>{REVIEWS.team.assessment.waiting}</StatusChip>;
-  return <StatusChip tone="danger">{REVIEWS.team.assessment.missed}</StatusChip>;
+  if (item.canWrite) return <StatusChip tone="warning" icon="half-circle">{REVIEWS.team.assessment.open}</StatusChip>;
+  if (state === 'draft' || state === 'self_review') return <StatusChip icon="circle">{REVIEWS.team.assessment.waiting}</StatusChip>;
+  return <StatusChip tone="danger" icon="error">{REVIEWS.team.assessment.missed}</StatusChip>;
 }
 
 export function TeamTab({ data, outOfDate, tabs, search }: TeamTabProps): ReactNode {
@@ -34,6 +35,8 @@ export function TeamTab({ data, outOfDate, tabs, search }: TeamTabProps): ReactN
   const todo = data.items.filter((item) => item.canWrite);
   const items = search.show === 'todo' ? todo : data.items;
   const direct = data.items.filter((item) => item.direct);
+  const selfIn = data.items.filter((i) => i.selfSubmitted).length;
+  const written = direct.filter((i) => i.managerSubmitted).length;
   const go = (to: string): void => void router.navigate({ href: to });
 
   const action =
@@ -45,7 +48,7 @@ export function TeamTab({ data, outOfDate, tabs, search }: TeamTabProps): ReactN
 
   const cells: Record<string, (row: WsReviewTeamItem) => ReactNode> = {
     person: (row) => <PersonCell name={row.subject.displayName} line={row.direct ? row.subject.designation : REVIEWS.team.skipLevel} />,
-    self: (row) => (row.selfSubmitted ? <StatusChip tone="positive">{REVIEWS.team.self.submitted}</StatusChip> : <StatusChip>{REVIEWS.team.self.waiting}</StatusChip>),
+    self: (row) => (row.selfSubmitted ? <StatusChip tone="positive" icon="check">{REVIEWS.team.self.submitted}</StatusChip> : <StatusChip icon="circle">{REVIEWS.team.self.waiting}</StatusChip>),
     assessment: (row) => assessmentChip(row, cycle?.state ?? 'draft'),
     grade: (row) => <GradeChip label={row.proposedGrade?.label ?? null} />,
     due: (row) =>
@@ -76,35 +79,27 @@ export function TeamTab({ data, outOfDate, tabs, search }: TeamTabProps): ReactN
       ) : (
         <>
           <CardGrid columns={3} dense>
-            <StatTile
+            <Kpi
               label={REVIEWS.team.tiles.selfIn}
-              value={data.items.filter((i) => i.selfSubmitted).length}
-              countUp
+              value={selfIn}
               unit={REVIEWS.team.tiles.ofPeople(data.items.length)}
-              helper={REVIEWS.team.tiles.share(percentOf(data.items.filter((i) => i.selfSubmitted).length, data.items.length))}
+              meter={{ value: percentOf(selfIn, data.items.length), label: REVIEWS.team.tiles.selfIn }}
+              helper={REVIEWS.team.tiles.share(percentOf(selfIn, data.items.length))}
             />
-            <StatTile
+            <Kpi
               label={REVIEWS.team.tiles.toWrite}
               value={todo.length}
-              countUp
               unit={REVIEWS.team.tiles.ofPeople(direct.length)}
               tone={todo.length > 0 ? 'warning' : 'neutral'}
-              helper={
-                todo.length === 0 ? (
-                  REVIEWS.team.tiles.allDone
-                ) : (
-                  <Link variant="standalone" href={reviewsHref({ ...search, tab: 'team' }, { show: 'todo' })}>
-                    {REVIEWS.team.tiles.show}
-                  </Link>
-                )
-              }
+              helper={todo.length === 0 ? REVIEWS.team.tiles.allDone : REVIEWS.team.tiles.waiting}
+              {...(todo.length === 0 ? {} : { href: reviewsHref({ ...search, tab: 'team' }, { show: 'todo' }), linkText: REVIEWS.team.tiles.show })}
             />
-            <StatTile
+            <Kpi
               label={REVIEWS.team.tiles.written}
-              value={direct.filter((i) => i.managerSubmitted).length}
-              countUp
+              value={written}
               unit={REVIEWS.team.tiles.ofPeople(direct.length)}
-              helper={REVIEWS.team.tiles.share(percentOf(direct.filter((i) => i.managerSubmitted).length, direct.length))}
+              meter={{ value: percentOf(written, direct.length), label: REVIEWS.team.tiles.written, tone: 'positive' }}
+              helper={REVIEWS.team.tiles.share(percentOf(written, direct.length))}
             />
           </CardGrid>
           <Toolbar aria-label={REVIEWS.team.filtersLabel}>

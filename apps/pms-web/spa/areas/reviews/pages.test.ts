@@ -94,6 +94,33 @@ describe('My reviews', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/reviews/${fakeId(102)}`));
   });
 
+  it('leads with the stage, what is due, what waits on the person and, for a manager, the assessments left', async () => {
+    const team: WsReviewTeam = {
+      cycles: [brief(2, 'self_review')],
+      cycle: brief(2, 'self_review'),
+      items: [
+        { id: fakeId(201), subject: wsPerson(11, 'Report A1', { designation: 'Engineer' }), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: true, managerSubmitted: false, proposedGrade: null, finalGrade: null, canWrite: true },
+        { id: fakeId(202), subject: wsPerson(12, 'Report A2', { designation: 'Engineer' }), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: false, managerSubmitted: true, proposedGrade: null, finalGrade: null, canWrite: false },
+      ],
+    };
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine()), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team) });
+    await openApp('/reviews', worker);
+    const group = (name: string) => screen.getByRole('group', { name });
+    expect(group(REVIEWS.mine.tiles.stage).textContent).toContain(REVIEWS.stage.self_review);
+    expect(group(REVIEWS.mine.tiles.due).textContent).toContain(REVIEWS.mine.tiles.selfDue('Sun 20 Dec'));
+    expect(group(REVIEWS.mine.tiles.needsYou).textContent).toContain('of 2');
+    expect(group(REVIEWS.mine.tiles.team).textContent).toContain('of 2'); // one of the two assessments is left
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: REVIEWS.mine.tiles.openDue }).getAttribute('href')).toBe(`/reviews/${fakeId(102)}`);
+    expect(main.getByRole('link', { name: REVIEWS.mine.tiles.openTeam }).getAttribute('href')).toBe('/reviews?tab=team&show=todo');
+  });
+
+  it('shows no fourth figure to someone who manages nobody', async () => {
+    await openApp('/reviews', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine())));
+    expect(screen.queryByRole('group', { name: REVIEWS.mine.tiles.team })).toBeNull();
+    expect(screen.getByRole('group', { name: REVIEWS.mine.tiles.needsYou })).toBeTruthy();
+  });
+
   it('says there are no reviews yet, with nothing to press, to a person who can do nothing about it', async () => {
     await openApp('/reviews', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] }))));
     expect(screen.getByText(REVIEWS.mine.empty.title)).toBeTruthy();
@@ -124,7 +151,7 @@ describe('My reviews', () => {
     expect(screen.getByText(REVIEWS.failed)).toBeTruthy();
     up = true;
     await press(PAGE_STATES.reload);
-    expect(await screen.findByText('Half year 2')).toBeTruthy();
+    expect((await screen.findAllByText('Half year 2')).length).toBeGreaterThan(0); // in the figure and on its card
     expect(reads(worker, 'GET /api/v1/reviews/mine')).toBe(2);
   });
 
@@ -142,11 +169,11 @@ describe('My reviews', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(REVIEWS.title);
-    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2);
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(5); // three figures and two review cards
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
-    expect(screen.getByText('Half year 2')).toBeTruthy();
+    expect(screen.getAllByText('Half year 2').length).toBeGreaterThan(0);
     expect(announced().filter((said) => said === REVIEWS.title)).toHaveLength(1);
   });
 });

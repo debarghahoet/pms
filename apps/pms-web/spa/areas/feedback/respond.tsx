@@ -7,6 +7,7 @@ import { Button, type FormError, FormShell, InlineMessage, PlainText, Radio, Rad
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { Page, PageEmpty, PageError } from '../../shared/layout.tsx';
+import { Outlined, SectionOutline } from '../_kit/parts.tsx';
 import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { useWrite, writeMessage } from '../../shared/write.ts';
 import { FEEDBACK } from './copy.ts';
@@ -45,8 +46,10 @@ export function RespondPage(): ReactNode {
       </Page>
     );
   }
+  const writing = !viewOnly && !data.mine.withheld && data.state === 'open';
+  // writing has the outline beside it, so its page is the wide one; reading is at the measure
   return (
-    <Page width="measure" {...header}>
+    <Page width={writing ? 'wide' : 'measure'} {...header}>
       {outOfDate ? <PageError variant="warning" /> : null}
       {viewOnly || data.mine.withheld ? (
         <InlineMessage variant="info">{FEEDBACK.respond.viewOnly}</InlineMessage>
@@ -130,8 +133,14 @@ function ResponseForm({ detail, mine }: { detail: WsFeedbackDetail; mine: NonNul
 
   const refused = writeMessage(send.error);
   const name = detail.subject.displayName;
+  // the outline: each question, ticked once it has an answer, so the person always sees what is left
+  const outline = detail.questions.map((question) => ({
+    id: fieldId(question.id),
+    label: question.text,
+    done: question.kind === 'rating' ? (ratings[question.id] ?? null) !== null : (texts[question.id] ?? '').trim() !== '',
+  }));
   return (
-    <>
+    <Outlined outline={<SectionOutline label={FEEDBACK.respond.outlineLabel} items={outline} progress={FEEDBACK.respond.outlineProgress} status={FEEDBACK.respond.outlineStatus} />}>
       <FormShell
         variant="submit-only"
         errors={errors}
@@ -187,7 +196,7 @@ function ResponseForm({ detail, mine }: { detail: WsFeedbackDetail; mine: NonNul
         })}
       </FormShell>
       <DeclineDialog requestId={detail.id} isOpen={declining} onOpenChange={setDeclining} onDone={() => void navigate({ to: '/feedback', search: { tab: 'give' } })} />
-    </>
+    </Outlined>
   );
 }
 

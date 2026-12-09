@@ -29,7 +29,7 @@ describe('the person menu (09 §3.1)', () => {
       '/tasks',
       signedIn({ roles: [{ role: 'hr_admin', validTo: null }, { role: 'programme_owner', validTo: '2027-03-31' }] }),
     );
-    expect(trigger().closest('header')).not.toBeNull();
+    expect(trigger().closest('[data-component="sidebar"]')).not.toBeNull(); // the block at the foot of the sidebar
     expect(trigger().getAttribute('aria-haspopup')).toBe('true');
     openMenu();
     const menu = screen.getByRole('menu');
@@ -38,6 +38,19 @@ describe('the person menu (09 §3.1)', () => {
     expect(within(menu).getByRole('group', { name: `${NAME} HR admin Programme owner until Wed 31 Mar 2027` })).toBeTruthy();
     // the tours this person may take come first (shared/tour): everyone's, here, with no manager or admin capability
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone, PERSON_MENU.signOut]);
+  });
+
+  it('shows the avatar, the name and the main role in the sidebar block, and the name stays the button\'s name', async () => {
+    await openApp('/tasks', signedIn({ roles: [{ role: 'hr_admin', validTo: null }, { role: 'programme_owner', validTo: null }] }));
+    expect(trigger().textContent).toContain(NAME);
+    expect(trigger().textContent).toContain('HR admin');
+    expect(trigger().textContent).not.toContain('Programme owner'); // the main role only; the menu lists them all
+    expect(trigger().querySelector('[data-component="avatar"]')).not.toBeNull();
+  });
+
+  it('says "Team member" under the name of someone who holds no role', async () => {
+    await openApp('/tasks', signedIn());
+    expect(trigger().textContent).toContain(PERSON_MENU.noRole);
   });
 
   it('offers no tour while an admin views as someone', async () => {

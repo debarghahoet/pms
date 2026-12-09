@@ -8,7 +8,7 @@ import { CardGrid, Page } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { TargetCard } from './card.tsx';
 import { TARGETS } from './copy.ts';
-import { TargetFilters, TEAM_COLUMNS, Tiles } from './parts.tsx';
+import { PaceBreakdown, TargetFilters, TEAM_COLUMNS, Tiles } from './parts.tsx';
 import styles from './targets.module.css';
 
 const targetsApi = getRouteApi('/signed-in/targets');
@@ -23,6 +23,7 @@ export function TargetsPending(): ReactNode {
   const body = (
     <div className={styles.stack}>
       {scope === 'current' ? <Tiles figures={null} search={search} /> : null}
+      {scope === 'current' ? <PaceBreakdown targets={null} /> : null}
       <TargetFilters search={search} departments={[]} showDepartment={team && admin} />
       {team ? (
         <DataTable caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />

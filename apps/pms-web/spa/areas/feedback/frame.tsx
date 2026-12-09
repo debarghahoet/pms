@@ -1,11 +1,12 @@
 // The feedback page's frame, shared by the page and its skeleton so both have the same boxes: the header with its
 // actions, the few figures that matter, and the tabs. In the eager bundle (./area.ts imports the skeleton).
 import type { WsFeedbackOverview } from '@pms/contracts/api';
-import { Button, DataTable, Link, Select, SelectItem, SKELETON_ROWS, SkeletonBar, StatTile, type TabItem, Tabs, Toolbar } from '@pms/ui';
+import { Button, DataTable, Link, Select, SelectItem, SKELETON_ROWS, SkeletonBar, type TabItem, Tabs, Toolbar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { istToday } from '../../format.ts';
 import { CardGrid, Page } from '../../shared/layout.tsx';
+import { Kpi } from '../_kit/Kpi.tsx';
 import { useSearchOverlay } from '../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
@@ -26,6 +27,8 @@ export interface Figures {
   aboutReleased: number;
   inProgress: number;
   responsesIn: number;
+  /** How many reviewers the open requests asked, for the share that has answered. */
+  invitedIn: number;
   counts: Record<FeedbackTab, number>;
 }
 
@@ -40,6 +43,7 @@ export function figuresOf(overview: WsFeedbackOverview, today: string = istToday
     aboutReleased: overview.aboutMe.filter((row) => row.state === 'released').length,
     inProgress: open.length,
     responsesIn: open.reduce((total, row) => total + row.submitted, 0),
+    invitedIn: open.reduce((total, row) => total + row.invited, 0),
     counts: { give: owed.length, about: overview.aboutMe.length, requested: overview.requested.length, given: overview.given.length },
   };
 }
@@ -53,38 +57,46 @@ export function useFeedbackRoles(): { manager: boolean; admin: boolean } {
 
 const tabHref = (tab: FeedbackTab): string => `/feedback?tab=${tab}`;
 
-/** A figure's stand-in while the overview loads: bars where the number and its line will be, in the loaded tile's boxes. */
-const BARS = { value: <SkeletonBar width="40%" />, helper: <SkeletonBar width="60%" /> } as const;
-
 function Tiles({ figures, manager }: { figures: Figures | null; manager: boolean }): ReactNode {
   const f = figures;
+  const loading = f === null;
   return (
     <CardGrid columns={manager ? 4 : 3} dense>
-      <StatTile
+      <Kpi
         label={FEEDBACK.tiles.toGive}
-        value={f ? f.toGive : BARS.value}
-        countUp
-        helper={f ? <Link variant="standalone" href={tabHref('give')}>{FEEDBACK.tiles.dueSoon(f.dueSoon)}</Link> : BARS.helper}
+        value={f?.toGive ?? 0}
+        loading={loading}
+        tone={f !== null && f.dueSoon > 0 ? 'warning' : 'neutral'}
+        helper={f ? FEEDBACK.tiles.dueSoon(f.dueSoon) : ''}
+        href={tabHref('give')}
+        linkText={FEEDBACK.tiles.openGive}
       />
-      <StatTile
+      <Kpi
         label={FEEDBACK.tiles.overdue}
-        value={f ? f.overdue : BARS.value}
-        countUp
+        value={f?.overdue ?? 0}
+        loading={loading}
         tone={f !== null && f.overdue > 0 ? 'danger' : 'neutral'}
-        helper={f ? <Link variant="standalone" href={tabHref('give')}>{f.overdue > 0 ? FEEDBACK.tiles.overdueSome : FEEDBACK.tiles.overdueNone}</Link> : BARS.helper}
+        helper={f ? (f.overdue > 0 ? FEEDBACK.tiles.overdueSome : FEEDBACK.tiles.overdueNone) : ''}
+        href={tabHref('give')}
+        linkText={FEEDBACK.tiles.showOverdue}
       />
-      <StatTile
+      <Kpi
         label={FEEDBACK.tiles.about}
-        value={f ? f.counts.about : BARS.value}
-        countUp
-        helper={f ? <Link variant="standalone" href={tabHref('about')}>{FEEDBACK.tiles.aboutReady(f.aboutReleased)}</Link> : BARS.helper}
+        value={f?.counts.about ?? 0}
+        loading={loading}
+        helper={f ? FEEDBACK.tiles.aboutReady(f.aboutReleased) : ''}
+        href={tabHref('about')}
+        linkText={FEEDBACK.tiles.openAbout}
       />
       {manager ? (
-        <StatTile
+        <Kpi
           label={FEEDBACK.tiles.requested}
-          value={f ? f.inProgress : BARS.value}
-          countUp
-          helper={f ? <Link variant="standalone" href={`${tabHref('requested')}&status=open`}>{FEEDBACK.tiles.requestedIn(f.responsesIn)}</Link> : BARS.helper}
+          value={f?.inProgress ?? 0}
+          loading={loading}
+          meter={{ value: f === null || f.invitedIn === 0 ? 0 : (f.responsesIn / f.invitedIn) * 100, label: FEEDBACK.tiles.requested }}
+          helper={f ? FEEDBACK.tiles.requestedIn(f.responsesIn, f.invitedIn) : ''}
+          href={`${tabHref('requested')}&status=open`}
+          linkText={FEEDBACK.tiles.openRequested}
         />
       ) : null}
     </CardGrid>

@@ -1,9 +1,10 @@
 // Parts the people page, its drawers and its skeleton share, so the loading state stands in the same boxes as the loaded
 // one. It is imported by ./skeleton.tsx, so it is in the eager bundle and stays small.
-import type { WsPeopleRoster, WsPeopleState } from '@pms/contracts/api';
-import { Avatar, Button, InlineMessage, Link, Select, SelectItem, SkeletonBar, StatTile, StatusChip, type StatusTone, SummaryList, TextField, Toolbar } from '@pms/ui';
+import type { WsPeopleDepartment, WsPeopleRoster, WsPeopleState } from '@pms/contracts/api';
+import { Avatar, Button, InlineMessage, Select, SelectItem, SkeletonBar, StatusChip, type StatusTone, SummaryList, TextField, Toolbar } from '@pms/ui';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { CardGrid } from '../../shared/layout.tsx';
+import { Kpi } from '../_kit/Kpi.tsx';
 import { PEOPLE } from './copy.ts';
 import type { PeopleSearch } from './model.ts';
 import styles from './people.module.css';
@@ -197,27 +198,57 @@ export function hrefWith(search: PeopleSearch, patch: Partial<PeopleSearch>): st
   return text === '' ? '/people' : `/people?${text}`;
 }
 
-export function Tiles({ roster, search }: { roster: WsPeopleRoster | undefined; search: PeopleSearch }): ReactNode {
+/**
+ * The figures above an administrator's views: how many people are active, how many invited and not yet in, how many
+ * departments there are and how many people have left. Each opens the list behind it. `roster` and `departments` are
+ * undefined while they load, and the tiles keep their boxes.
+ */
+export function Tiles({ roster, departments, search }: { roster: WsPeopleRoster | undefined; departments: readonly WsPeopleDepartment[] | undefined; search: PeopleSearch }): ReactNode {
   const counts = roster?.counts;
-  const kinds = ['invited', 'active', 'deactivated'] as const;
+  const loading = counts === undefined;
+  const all = counts?.all ?? 0;
+  const link = (state: WsPeopleState): string => hrefWith(search, { view: 'admin', state, person: undefined, page: undefined, q: undefined, department: undefined });
+  const largest = [...(departments ?? [])].sort((a, b) => b.peopleCount - a.peopleCount)[0];
   return (
-    <CardGrid columns={3} dense className="motion-rise">
-      {kinds.map((kind) => (
-        <StatTile
-          key={kind}
-          label={PEOPLE.admin.tiles[kind].label}
-          value={counts?.[kind] ?? 0}
-          countUp
-          loading={counts === undefined}
-          unit={counts === undefined ? '' : PEOPLE.admin.tiles.of(counts.all)}
-          helper={
-            <Link href={hrefWith(search, { view: 'admin', state: kind, page: undefined })} variant="inline">
-              {PEOPLE.admin.tiles[kind].see}
-            </Link>
-          }
-        />
-      ))}
+    <CardGrid columns={4} dense>
+      <Kpi
+        label={PEOPLE.admin.tiles.active.label}
+        value={counts?.active ?? 0}
+        unit={loading ? '' : PEOPLE.admin.tiles.of(all)}
+        tone={counts !== undefined && counts.active > 0 ? 'positive' : 'neutral'}
+        loading={loading}
+        meter={{ value: all === 0 ? 0 : ((counts?.active ?? 0) / all) * 100, label: PEOPLE.admin.tiles.active.label, tone: 'positive' }}
+        helper={PEOPLE.admin.tiles.active.helper(all === 0 ? 0 : Math.round(((counts?.active ?? 0) / all) * 100))}
+        href={link('active')}
+        linkText={PEOPLE.admin.tiles.active.see}
+      />
+      <Kpi
+        label={PEOPLE.admin.tiles.invited.label}
+        value={counts?.invited ?? 0}
+        unit={loading ? '' : PEOPLE.admin.tiles.of(all)}
+        tone={counts !== undefined && counts.invited > 0 ? 'warning' : 'neutral'}
+        loading={loading}
+        helper={counts !== undefined && counts.invited === 0 ? PEOPLE.admin.tiles.invited.none : PEOPLE.admin.tiles.invited.helper}
+        href={link('invited')}
+        linkText={PEOPLE.admin.tiles.invited.see}
+      />
+      <Kpi
+        label={PEOPLE.admin.tiles.departments.label}
+        value={departments?.length ?? 0}
+        loading={departments === undefined}
+        helper={largest === undefined ? PEOPLE.admin.tiles.departments.none : PEOPLE.admin.tiles.departments.largest(largest.name, largest.peopleCount)}
+        href={hrefWith({}, { view: 'departments' })}
+        linkText={PEOPLE.admin.tiles.departments.see}
+      />
+      <Kpi
+        label={PEOPLE.admin.tiles.deactivated.label}
+        value={counts?.deactivated ?? 0}
+        unit={loading ? '' : PEOPLE.admin.tiles.of(all)}
+        loading={loading}
+        helper={PEOPLE.admin.tiles.deactivated.helper}
+        href={link('deactivated')}
+        linkText={PEOPLE.admin.tiles.deactivated.see}
+      />
     </CardGrid>
   );
 }
-

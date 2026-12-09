@@ -1,0 +1,44 @@
+/* The shell's own pieces (routing/shellParts.tsx): the top bar's Help button and view-as chip. */
+@layer components {
+  /* an icon button: a square at the control size (44 below 600 px), named by aria-label */
+  .helpButton {
+    box-sizing: border-box;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--size-control-md);
+    min-block-size: var(--size-control-md);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    cursor: default;
+  }
+  .helpButton[data-hovered] {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+  .helpButton[data-pressed] {
+    background-color: var(--color-bg-pressed);
+    color: var(--color-text);
+  }
+  .helpButton[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* on a phone the bar holds the menu, the section and the avatar; the view-as banner says the rest, and the person menu has the tours */
+  .viewing,
+  .help {
+    display: none;
+  }
+  @media (width >= 600px) {
+    .viewing,
+    .help {
+      display: inline-flex;
+    }
+  }
+}

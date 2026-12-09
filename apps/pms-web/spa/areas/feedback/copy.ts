@@ -1,5 +1,6 @@
 // The feedback area's words: 360 feedback requests, responses, results and the default questions. Every sentence the
 // area shows is here. Plain words, sentence case; dates go through spa/format.ts.
+import { formatDate } from '../../format.ts';
 import type {
   WsFeedbackAnonymity,
   WsFeedbackKind,
@@ -30,7 +31,11 @@ export const FEEDBACK = {
     overdueNone: 'Nothing overdue',
     overdueSome: 'Past their due date',
     aboutReady: (count: number): string => (count === 0 ? 'None released yet' : `${String(count)} released to read`),
-    requestedIn: (count: number): string => `${plural(count, 'response', 'responses')} in so far`,
+    requestedIn: (count: number, asked: number): string => `${String(count)} of ${plural(asked, 'response', 'responses')} in`,
+    openGive: 'Show what you owe',
+    showOverdue: 'Show overdue',
+    openAbout: 'Show feedback about you',
+    openRequested: 'Show open requests',
   },
   status: {
     request: { open: 'Open', closed: 'Closed', released: 'Released' } as Record<WsFeedbackRequestState, string>,
@@ -208,6 +213,8 @@ export const FEEDBACK = {
     anonymousHelp: 'The person sees a summary only, never who wrote what.',
     named: 'Named',
     namedHelp: 'The person sees each answer with its reviewer’s name.',
+    more: 'More options',
+    defaults: (dueOn: string, anonymity: 'anonymous' | 'named'): string => `Due ${formatDate(dueOn, { dense: true })}, ${anonymity === 'anonymous' ? 'answers anonymous' : 'answers named'}.`,
     send: 'Send request',
     sending: 'Sending…',
     cancel: 'Cancel',
@@ -235,6 +242,9 @@ export const FEEDBACK = {
   },
 
   respond: {
+    outlineLabel: 'Questions',
+    outlineProgress: (done: number, total: number): string => `${String(done)} of ${String(total)} answered`,
+    outlineStatus: 'Nothing is sent until you submit.',
     title: (name: string): string => `Feedback for ${name}`,
     titleLoading: 'Give feedback',
     back: 'Feedback',

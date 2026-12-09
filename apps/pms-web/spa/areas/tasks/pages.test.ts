@@ -89,8 +89,8 @@ const showsDuring = async (text: string, run: () => Promise<unknown>) => (await 
  * `openApp` at /tasks, once the list has loaded: when the page's chunk is slow to load, as on a busy machine, the
  * first `<h1>` is the skeleton's.
  */
-async function openTasks(worker: FakeWorker) {
-  const app = await openApp('/tasks', worker);
+async function openTasks(worker: FakeWorker, path = '/tasks') {
+  const app = await openApp(path, worker);
   await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull());
   return app;
 }
@@ -116,6 +116,28 @@ describe('SCR-02: the list', () => {
       'Not started · Tech growth check-ins · March 2027 · for Department head E · Due Wed 31 Mar · in 35 days',
     );
     expect(screen.getAllByRole('link', { name: /^(Hold|Acknowledge)/ })).toHaveLength(3);
+    expect(reads(worker)).toBe(1);
+  });
+
+  it('leads with how many are overdue, due this week and later, each with a line saying what it means', async () => {
+    const worker = checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] });
+    await openTasks(worker);
+    const figure = (label: string) => screen.getByRole('group', { name: label }).textContent ?? '';
+    expect(figure(TASKS.tiles.overdue)).toContain(TASKS.tiles.overdueSome);
+    expect(figure(TASKS.tiles.thisWeek)).toContain(TASKS.tiles.ofOpen(3));
+    expect(figure(TASKS.tiles.later)).toContain(TASKS.tiles.laterHelp);
+    // each figure opens its group, in the address
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: TASKS.tiles.showOverdue }).getAttribute('href')).toBe('/tasks?due=overdue');
+    expect(main.getByRole('link', { name: TASKS.tiles.showThisWeek }).getAttribute('href')).toBe('/tasks?due=thisWeek');
+    expect(main.getByRole('link', { name: TASKS.tiles.showLater }).getAttribute('href')).toBe('/tasks?due=later');
+  });
+
+  it('shows one group alone when the address asks for it, with the way back to all of them', async () => {
+    const worker = checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] });
+    await openTasks(worker, '/tasks?due=overdue');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual(['Overdue']);
+    expect(screen.getByRole('link', { name: TASKS.tiles.showAll }).getAttribute('href')).toBe('/tasks');
     expect(reads(worker)).toBe(1);
   });
 
@@ -160,7 +182,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(region?.querySelectorAll('li')).toHaveLength(5);
-    expect(region?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(11); // the group's title, two per row
+    expect(region?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(20); // the group's title, two per row, and three in each of the three figures
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title); // the route's title, shown at once
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)

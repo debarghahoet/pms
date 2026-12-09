@@ -1,0 +1,259 @@
+/* The few parts the areas share beyond the kit and shared/layout: a summary figure whose link covers its card, the
+   disclosure a long form keeps its optional fields in, the step indicator of a stepped form and the outline of a long
+   page. Tokens only; every box a read or a choice fills is reserved. */
+@layer components {
+  /* ---- a summary figure ---- */
+  /* the cards of a strip are one height, and the link row sits at the bottom of each, so the rows line up whether a tile
+     has a meter or a trend line or neither */
+  .kpi {
+    align-content: stretch;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .kpi > * {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .kpiBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .spark {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  .kpiLink {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    margin-block-start: auto;
+    min-block-size: var(--size-target-min);
+  }
+
+  .kpiCover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+  }
+
+  .kpi:has(.kpiCover[data-hovered]) {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-bg-subtle);
+  }
+
+  .kpi:has(.kpiCover[data-focus-visible]) {
+    border-color: var(--color-accent);
+  }
+
+  /* ---- "More options": a native disclosure, last in its form, so opening it moves nothing above it ---- */
+  .more {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-start: var(--space-2);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  .moreSummary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-target-min);
+    color: var(--color-accent);
+    font-weight: var(--text-label-weight);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .moreSummary::-webkit-details-marker {
+    display: none;
+  }
+
+  .moreSummary:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+    border-radius: var(--radius-2);
+  }
+
+  .moreSummary:hover {
+    color: var(--color-accent-hover);
+  }
+
+  .moreChevron {
+    display: inline-flex;
+  }
+
+  .more[open] .moreChevron {
+    transform: rotate(180deg);
+  }
+
+  .moreBody {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-end: var(--space-2);
+  }
+
+  /* ---- a stepped form: where the person is, and what is left ---- */
+  .steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .step {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-target-min);
+    color: var(--color-text-muted);
+  }
+
+  .step[aria-current="step"] {
+    color: var(--color-text);
+  }
+
+  .stepMark {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--size-icon-md);
+    block-size: var(--size-icon-md);
+    border: var(--size-border) solid var(--color-border-strong);
+    border-radius: var(--radius-full);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step[aria-current="step"] .stepMark {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .step[data-done="true"] .stepMark {
+    border-color: var(--color-success-text);
+    color: var(--color-success-text);
+  }
+
+  .stepNow,
+  .outlineNow {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+  }
+
+  .outlineStatus {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    min-block-size: var(--text-help-lh);
+  }
+
+  .stepBody {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* ---- a long page: the sections beside a sticky outline ---- */
+  .outlined {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* a card of its own: the page behind it is the tinted canvas */
+  .outline {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-inline-size: 0;
+    padding: var(--space-4);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+  }
+
+  .outlineList {
+    display: none;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .outlineItem {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-target-min);
+    color: var(--color-text);
+  }
+
+  .outlineItem[data-done="true"] {
+    color: var(--color-text-muted);
+  }
+
+  .outlineSections {
+    display: grid;
+    gap: var(--space-8);
+    min-inline-size: 0;
+  }
+
+  @media (width >= 1024px) {
+    .outlined {
+      grid-template-columns: minmax(0, 1fr) var(--layout-side-panel-width);
+      align-items: start;
+    }
+
+    .outlineList {
+      display: grid;
+    }
+
+    /* under the sticky top bar, which the page scrolls beneath */
+    .outline {
+      position: sticky;
+      inset-block-start: calc(var(--layout-header-height) + var(--space-4));
+      order: 2;
+    }
+  }
+
+  /* ---- the progress of a long form in its own column: it stays at the top while the form scrolls ---- */
+  .strip {
+    position: sticky;
+    inset-block-start: var(--layout-header-height);            /* under the sticky top bar */
+    z-index: var(--z-sticky);
+    display: grid;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    background-color: var(--color-bg-subtle);                  /* the tinted canvas the page sits on */
+    border-block-end: var(--size-border) solid var(--color-border);
+  }
+
+  .stripHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .stripAction {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--size-control-sm);
+  }
+}

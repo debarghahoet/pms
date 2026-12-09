@@ -113,10 +113,17 @@ describe('My targets: the data', () => {
     await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
     const tiles = [...document.querySelectorAll<HTMLElement>('[data-component="stat-tile"]')];
     expect(tiles).toHaveLength(4);
-    expect(within(tiles[0] as HTMLElement).getByText('of 2')).toBeTruthy();
-    const behind = within(screen.getByRole('group', { name: TARGETS.tiles.behind }));
-    expect(behind.getByRole('link', { name: TARGETS.tiles.show }).getAttribute('href')).toBe('/targets?pace=behind');
-    expect(within(screen.getByRole('group', { name: TARGETS.tiles.average })).getByText(TARGETS.tiles.averageVs(29))).toBeTruthy();
+    expect(within(tiles[1] as HTMLElement).getByText('of 2')).toBeTruthy();
+    // each figure is a link to the targets it counts: on track, behind and due, and the average opens them all
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: TARGETS.tiles.showOnTrack }).getAttribute('href')).toBe('/targets?pace=on_track');
+    expect(main.getByRole('link', { name: TARGETS.tiles.showBehind }).getAttribute('href')).toBe('/targets?pace=behind');
+    expect(main.getByRole('link', { name: TARGETS.tiles.showDue }).getAttribute('href')).toBe('/targets?pace=due');
+    expect(within(screen.getByRole('main')).getByRole('link', { name: TARGETS.tiles.showAll }).getAttribute('href')).toBe('/targets');
+    // the comparison: the achievement against the share of the period gone (40% and 25% achieved, 29% gone)
+    expect(screen.getByRole('group', { name: TARGETS.tiles.average }).textContent).toContain(TARGETS.tiles.vsPace(29));
+    expect(screen.getByRole('group', { name: TARGETS.tiles.behind }).textContent).toContain('50% of targets');
+    expect(screen.getByText(TARGETS.breakdown.show)).toBeTruthy();
   });
 
   it('filters by status from the URL, and says when nothing matches', async () => {
@@ -152,7 +159,7 @@ describe('My targets: the empty state', () => {
     expect(within(screen.getByRole('main')).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
     // the figures keep their place, as the skeleton drew them, and say there is nothing to open
     expect(document.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
-    expect(screen.queryByRole('link', { name: TARGETS.tiles.show })).toBeNull();
+    expect(screen.queryByRole('link', { name: TARGETS.tiles.showOnTrack })).toBeNull();
     expect([...document.querySelectorAll('[data-component="stat-tile"]')].filter((tile) => tile.textContent?.includes(TARGETS.tiles.noTargets))).toHaveLength(4);
   });
 
@@ -182,7 +189,7 @@ describe('Targets: loading and errors', () => {
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TARGETS.title);
     expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
-    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2);
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(6); // four figures and two target cards
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
@@ -317,19 +324,27 @@ describe('Setting and archiving targets', () => {
     await openTargets(worker, '/targets?view=team');
     await act(() => fireEvent.click(primary()));
     const drawer = await screen.findByRole('dialog', { name: TARGETS.form.createTitle });
-    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: TARGETS.form.create })));
+    const next = () => act(() => fireEvent.click(within(drawer).getByRole('button', { name: TARGETS.form.next })));
+    // three short steps: nothing is sent, and a step is not left, until what it asks for is there
+    expect(within(drawer).getByRole('navigation', { name: TARGETS.form.stepsLabel }).textContent).toContain(TARGETS.form.steps.what);
+    expect(within(drawer).queryByRole('button', { name: TARGETS.form.create })).toBeNull();
+    await next();
     expect(within(drawer).getByText(TARGETS.form.errors.people)).toBeTruthy();
-    expect(within(drawer).getByText(TARGETS.form.errors.metric)).toBeTruthy();
-    expect(worker.calls.some((call) => call.startsWith('POST'))).toBe(false);
-
     act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: /Report A1/ })));
     act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: /Report A2/ })));
     expect(within(drawer).getByText(/2 people chosen/)).toBeTruthy();
+    await next();
+    await next();
+    expect(within(drawer).getByText(TARGETS.form.errors.metric)).toBeTruthy();
     act(() => fireEvent.change(within(drawer).getByRole('textbox', { name: new RegExp(TARGETS.form.metric) }), { target: { value: 'Calls made' } }));
     const value = within(drawer).getByRole('textbox', { name: new RegExp(TARGETS.form.target) });
     act(() => value.focus());
     act(() => fireEvent.change(value, { target: { value: '2500' } }));
     act(() => value.blur());
+    await next();
+    // the last step says it all before anything is sent
+    expect(within(drawer).getByText('Calls made: 2,500')).toBeTruthy();
+    expect(worker.calls.some((call) => call.startsWith('POST'))).toBe(false);
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: TARGETS.form.create })));
     expect((await screen.findAllByText(TARGETS.form.created(2))).length).toBeGreaterThan(0);
     expect(sent).toMatchObject({

@@ -26,7 +26,7 @@ const reviewsRoute = createRoute({
       loadReviews(context.queryClient, context.api, {
         tab: currentTab({ tab: deps.tab }, tabsFor(context.session.capabilities)),
         cycle: deps.cycle,
-      }),
+      }, context.session.capabilities.includes('workspace.manager') || context.session.capabilities.includes('workspace.admin')),
     staleReloadMode: 'blocking',
   },
   pendingComponent: ReviewsPending,

@@ -50,11 +50,15 @@ export { TextField } from './TextField/TextField.tsx';
 export type { TextFieldProps } from './TextField/TextField.tsx';
 // The shell (CMP-64, CMP-65, CMP-71): AG-10's since wave 2 (14 §2), on the conventions above. Appended, not sorted.
 export { AppShell } from './AppShell/AppShell.tsx';
-export type { AppShellProps } from './AppShell/AppShell.tsx';
+export type { AppShellProps, ShellPlacement } from './AppShell/AppShell.tsx';
+export { useShell } from './AppShell/shell.ts';
+export type { ShellState } from './AppShell/shell.ts';
 export { OutcomePage } from './OutcomePage/OutcomePage.tsx';
 export type { OutcomePageProps } from './OutcomePage/OutcomePage.tsx';
 export { RoleNav } from './RoleNav/RoleNav.tsx';
-export type { RoleNavItem, RoleNavProps } from './RoleNav/RoleNav.tsx';
+export type { RoleNavGroup, RoleNavItem, RoleNavProps } from './RoleNav/RoleNav.tsx';
+export { SidebarItem } from './RoleNav/SidebarItem.tsx';
+export type { SidebarItemProps } from './RoleNav/SidebarItem.tsx';
 // The workspace's data display: surfaces, figures, status, tables, history and hierarchy. Appended, not sorted.
 export { AVATAR_TINTS, Avatar, initialsOf, tintOf } from './Avatar/Avatar.tsx';
 export type { AvatarProps } from './Avatar/Avatar.tsx';

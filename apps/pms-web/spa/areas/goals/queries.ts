@@ -77,11 +77,17 @@ export const weightQuery = (api: ApiClient, personId: string, period: string, ex
   });
 
 /** What the route loads: the list for the tab (and, on Team, the approvals waiting), and the form context. */
-export async function loadGoals(queryClient: QueryClient, api: ApiClient, deps: { view: GoalsView; period: string | undefined; status: WsOkrStatus | undefined }) {
+export async function loadGoals(
+  queryClient: QueryClient,
+  api: ApiClient,
+  deps: { view: GoalsView; period: string | undefined; status: WsOkrStatus | undefined },
+  /** A manager or an admin: what waits for their approval is read beside every list, for the figure above it. */
+  approves = deps.view === 'team',
+) {
   const [list, context, approvals] = await Promise.all([
     loadQuery(queryClient, listQuery(api, { view: viewOf(deps.view), period: deps.period, status: deps.status })),
     loadQuery(queryClient, contextQuery(api)),
-    deps.view === 'team' ? loadQuery(queryClient, listQuery(api, { view: 'approvals', period: deps.period })) : Promise.resolve(null),
+    (approves && deps.view !== 'drafts') || deps.view === 'team' ? loadQuery(queryClient, listQuery(api, { view: 'approvals', period: deps.period })) : Promise.resolve(null),
   ]);
   return { list, context, approvals };
 }

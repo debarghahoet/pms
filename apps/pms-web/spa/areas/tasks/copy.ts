@@ -10,6 +10,22 @@ export const TASKS = {
    * opening date, which API-007 doesn't send yet.
    */
   empty: 'Nothing to do right now.',
+  emptyBody: 'When a check-in opens for you, it shows here with its due date.',
+  tiles: {
+    overdue: 'Overdue',
+    overdueSome: 'Past their due date',
+    overdueNone: 'Nothing overdue',
+    thisWeek: 'Due this week',
+    thisWeekHelp: 'In the next 7 days',
+    later: 'Later',
+    laterHelp: 'More than a week away',
+    showOverdue: 'Show overdue tasks',
+    showThisWeek: 'Show tasks due this week',
+    showLater: 'Show later tasks',
+    showAll: 'Show all tasks',
+    nothingHere: 'Nothing in this group',
+    ofOpen: (total: number): string => `of ${total}`,
+  },
   /** No list could be read on this visit *(proposal)*. */
   failed: "Your tasks couldn't be loaded.",
   /** SCR-02's error state: the last list stays, with this note *(proposal: the words around "may be out of date")*. */

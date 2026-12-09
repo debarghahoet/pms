@@ -4,7 +4,7 @@
 // link to the records behind it (rule 11).
 import { Button, Card, Delta } from '@pms/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { CardGrid, Page, PageEmpty, PageError, Section } from '../../shared/layout.tsx';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { GoalsCard, OneOnOnesCard, ReviewCard, SetupCard, TargetsCard, TeamCard } from './cards.tsx';
@@ -18,6 +18,9 @@ import { PeriodTabs } from './tabs.tsx';
 const homeApi = getRouteApi('/signed-in/home');
 const H = HOME_PAGE;
 
+/** How many attention rows show before "Show all": the figures below them stay on the first screen. */
+const ATTENTION_FIRST = 4;
+
 const dueFor = (item: { kind: string; dueOn: string | null }, today: string): string | null => {
   if (item.dueOn === null || item.kind === 'target_behind') return null;
   return item.kind === 'meeting_soon' ? whenText(item.dueOn, today, null) : dueText(item.dueOn, today);
@@ -29,6 +32,7 @@ export function HomePage(): ReactNode {
   const navigate = useNavigate();
   const viewOnly = useViewOnly();
   const visibility = useChecklistVisibility();
+  const [showAll, setShowAll] = useState(false);
   const data = home.data;
 
   if (data === null) {
@@ -75,7 +79,20 @@ export function HomePage(): ReactNode {
     >
       {home.outOfDate ? <PageError variant="warning" /> : null}
 
-      <Section tour="home.list" title={H.attention.title} note={H.attention.note}>
+      <Section
+        tour="home.list"
+        title={H.attention.title}
+        note={H.attention.note}
+        {...(attention.length <= ATTENTION_FIRST
+          ? {}
+          : {
+              action: (
+                <Button variant="quiet" aria-expanded={showAll} onPress={() => setShowAll(!showAll)}>
+                  {showAll ? H.attention.showFewer : H.attention.showAll(attention.length)}
+                </Button>
+              ),
+            })}
+      >
         {attention.length === 0 ? (
           <PageEmpty
             level={3}
@@ -88,7 +105,7 @@ export function HomePage(): ReactNode {
         ) : (
           <Card padding="sm" className="motion-rise">
             <ul className={styles.rows} role="list">
-              {attention.map((row, index) => (
+              {(showAll ? attention : attention.slice(0, ATTENTION_FIRST)).map((row, index) => (
                 <AttentionItem key={row.key} row={row} index={index} />
               ))}
             </ul>

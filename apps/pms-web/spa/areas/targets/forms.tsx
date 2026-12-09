@@ -8,15 +8,16 @@ import {
   type WsTarget,
   type WsTargetUnit,
 } from '@pms/contracts/api';
-import { Button, Checkbox, CheckboxGroup, DateInput, Dialog, Drawer, InlineMessage, NumberField, Select, SelectItem, SkeletonBar, TextArea, TextField, toast } from '@pms/ui';
+import { Button, Checkbox, CheckboxGroup, DateInput, Dialog, Drawer, InlineMessage, NumberField, Select, SelectItem, SkeletonBar, SummaryList, TextArea, TextField, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { formatDate, istToday } from '../../format.ts';
 import { invalidFields, useWrite, writeMessage } from '../../shared/write.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { viewOnlyProps } from '../../shared/viewAs/index.ts';
+import { StepIndicator } from '../_kit/parts.tsx';
 import { TARGETS } from './copy.ts';
-import { periodIsValid, type PeriodPreset, periodPresets } from './model.ts';
+import { formatValue, periodIsValid, type PeriodPreset, periodPresets } from './model.ts';
 import { subjectsQuery } from './queries.ts';
 import styles from './targets.module.css';
 
@@ -304,7 +305,7 @@ export function useTargetForm(kind: 'create' | 'edit', targetId: string | undefi
     setDraft(chosen ? { ...values, period: key, periodLabel: chosen.label, periodFrom: chosen.from, periodTo: chosen.to } : { ...values, period: 'custom' });
   };
 
-  const fields = (
+  const whatFields = (
     <>
       <TextField label={TARGETS.form.metric} description={TARGETS.form.metricHelp} value={values.metricName} onChange={(value) => set('metricName', value)} isRequired {...(shown.metric ? { errorMessage: shown.metric } : {})} />
       <div className={styles.pair}>
@@ -324,6 +325,10 @@ export function useTargetForm(kind: 'create' | 'edit', targetId: string | undefi
         <Choice<WsTarget['direction']> label={TARGETS.form.direction} value={values.direction} onChange={(value) => set('direction', value)} options={[{ id: 'higher', name: TARGETS.direction.higher }, { id: 'lower', name: TARGETS.direction.lower }]} />
         <Choice<WsTarget['aggregation']> label={TARGETS.form.aggregation} value={values.aggregation} onChange={(value) => set('aggregation', value)} options={[{ id: 'sum', name: TARGETS.aggregation.sum }, { id: 'average', name: TARGETS.aggregation.average }, { id: 'latest', name: TARGETS.aggregation.latest }]} />
       </div>
+    </>
+  );
+  const whenFields = (
+    <>
       <div className={styles.pair}>
         <Choice<WsTarget['cadence']> label={TARGETS.form.cadence} value={values.cadence} onChange={(value) => set('cadence', value)} options={[{ id: 'daily', name: TARGETS.cadence.daily }, { id: 'weekly', name: TARGETS.cadence.weekly }, { id: 'monthly', name: TARGETS.cadence.monthly }]} />
         <Choice<TargetValues['period']>
@@ -353,7 +358,26 @@ export function useTargetForm(kind: 'create' | 'edit', targetId: string | undefi
       {message && !shown.exists && !shown.dates ? <InlineMessage variant="error" live>{message}</InlineMessage> : null}
     </>
   );
-  return { fields, errors: shown, submit, reset, isPending: save.isPending, values };
+  const fields = (
+    <>
+      {whatFields}
+      {whenFields}
+    </>
+  );
+  /** Checks one step's fields and shows what is wrong beside them: true when the step is good to leave. */
+  const validate = (part: 'what' | 'when'): boolean => {
+    const found = checkValues(values);
+    const mine: readonly (keyof TargetErrors)[] = part === 'what' ? ['metric', 'target'] : ['label', 'dates'];
+    const others: readonly (keyof TargetErrors)[] = part === 'what' ? ['label', 'dates'] : ['metric', 'target'];
+    setErrors((current) => {
+      const next: TargetErrors = {};
+      for (const key of others) if (current[key] !== undefined) next[key] = current[key];
+      for (const key of mine) if (found[key] !== undefined) next[key] = found[key];
+      return next;
+    });
+    return mine.every((key) => found[key] === undefined);
+  };
+  return { fields, whatFields, whenFields, validate, errors: shown, submit, reset, isPending: save.isPending, values };
 }
 
 /** The people to set a target for: a searchable list with a tick for each, read when the form opens. */
@@ -397,10 +421,43 @@ function PeopleChooser({ value, onChange, errorMessage }: { value: readonly stri
   );
 }
 
-/** Set a target for one or more people, in a drawer over the page. */
+/**
+ * Set a target for one or more people, in a drawer over the page, in three short steps: who, what is measured, and when and
+ * how. The last step says it all in a summary. Next checks the step it leaves, so a mistake is shown where it was made.
+ */
 export function CreateTargetDrawer({ onClose, viewOnly }: { onClose: () => void; viewOnly: boolean }): ReactNode {
   const [subjects, setSubjects] = useState<string[]>([]);
+  const [step, setStep] = useState(0);
+  const [peopleError, setPeopleError] = useState<string | undefined>(undefined);
   const form = useTargetForm('create', undefined, newValues(istToday()), onClose);
+  const last = step === STEPS.length - 1;
+  // each step lands on its first field, so a keyboard carries on from where the step began (the first step has the drawer's own focus)
+  const body = useRef<HTMLDivElement | null>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    body.current?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, button')?.focus();
+  }, [step]);
+  const peopleOk = (): boolean => {
+    const ok = subjects.length >= 1 && subjects.length <= WS_TARGET_MAX_SUBJECTS;
+    setPeopleError(ok ? undefined : TARGETS.form.errors.people);
+    return ok;
+  };
+  const next = (): void => {
+    if (step === 0 && !peopleOk()) return;
+    if (step === 1 && !form.validate('what')) return;
+    setStep(step + 1);
+  };
+  // the last press checks everything and goes back to the first step with something to fix
+  const create = (): void => {
+    if (!peopleOk()) return setStep(0);
+    if (!form.validate('what')) return setStep(1);
+    form.submit(subjects);
+  };
+  const values = form.values;
   return (
     <Drawer
       title={TARGETS.form.createTitle}
@@ -415,19 +472,46 @@ export function CreateTargetDrawer({ onClose, viewOnly }: { onClose: () => void;
       footer={
         <>
           <Button slot="close">{TARGETS.form.cancel}</Button>
-          <Button variant="primary" isPending={form.isPending} pendingLabel={TARGETS.form.creating} onPress={() => form.submit(subjects)} {...viewOnlyProps(viewOnly)}>
-            {TARGETS.form.create}
-          </Button>
+          {step === 0 ? null : (
+            <Button onPress={() => !form.isPending && setStep(step - 1)}>
+              {TARGETS.form.back}
+            </Button>
+          )}
+          {last ? (
+            <Button key="create" variant="primary" isPending={form.isPending} pendingLabel={TARGETS.form.creating} onPress={create} {...viewOnlyProps(viewOnly)}>
+              {TARGETS.form.create}
+            </Button>
+          ) : (
+            <Button key="next" variant="primary" onPress={next}>
+              {TARGETS.form.next}
+            </Button>
+          )}
         </>
       }
     >
-      <div className={styles.form}>
-        <PeopleChooser value={subjects} onChange={setSubjects} errorMessage={form.errors.people} />
-        {form.fields}
+      <div className={styles.form} ref={body}>
+        <StepIndicator label={TARGETS.form.stepsLabel} steps={STEPS.map((id) => TARGETS.form.steps[id])} current={step} progress={TARGETS.form.stepOf} />
+        {step === 0 ? <PeopleChooser value={subjects} onChange={setSubjects} errorMessage={peopleError} /> : null}
+        {step === 1 ? form.whatFields : null}
+        {step === 2 ? (
+          <>
+            {form.whenFields}
+            <SummaryList
+              items={[
+                { term: TARGETS.form.summary.people, value: TARGETS.form.selected(subjects.length) },
+                { term: TARGETS.form.summary.target, value: `${values.metricName.trim()}: ${values.targetValue === null ? '' : formatValue(values.unit, toThousandths(values.targetValue))}` },
+                { term: TARGETS.form.summary.better, value: `${TARGETS.direction[values.direction]} · ${TARGETS.aggregation[values.aggregation]} · ${TARGETS.cadence[values.cadence]}` },
+                { term: TARGETS.form.summary.period, value: `${values.periodLabel.trim()}, ${formatDate(values.periodFrom, { dense: true })} to ${formatDate(values.periodTo, { dense: true })}` },
+              ]}
+            />
+          </>
+        ) : null}
       </div>
     </Drawer>
   );
 }
+
+const STEPS = ['who', 'what', 'when'] as const;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Archive

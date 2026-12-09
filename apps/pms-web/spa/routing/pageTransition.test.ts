@@ -80,7 +80,8 @@ describe('the box that cross-fades', () => {
     const outlet = outlets[0];
     expect(outlet?.closest('main')).not.toBeNull();
     expect(outlet?.contains(await heading())).toBe(true);
-    expect(document.querySelector('[data-component="app-shell"] > header')?.contains(outlet ?? null)).toBe(false);
+    expect(document.querySelector('[data-component="app-shell"] header')?.contains(outlet ?? null)).toBe(false);
+    expect(document.querySelector('[data-component="sidebar"]')?.contains(outlet ?? null)).toBe(false);
     expect(screen.getByRole('navigation', { name: 'Main' }).closest('[data-page-outlet]')).toBeNull();
 
     cleanup();

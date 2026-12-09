@@ -66,9 +66,12 @@ export function Section({ title, note, action, tour, children }: SectionProps): 
 }
 
 export interface CardGridProps {
-  /** Columns from 1024 px: 2, 3 or 4. Below it two, and below 600 px one. */
+  /**
+   * The most columns: 2, 3 or 4. The page sits beside the sidebar, so the grid holds as many equal columns as the page's
+   * own width allows, up to this count, each at least 200 px wide (so 4 fit across at 1280 px; one column on a phone).
+   */
   columns?: 2 | 3 | 4;
-  /** Small tiles: two across below 600 px too. */
+  /** Small tiles: each at least 160 px wide, so two across on a phone. */
   dense?: boolean;
   /** `list` when the cards are a list of like things: give each child as an `<li>`. */
   as?: 'div' | 'list';
@@ -78,7 +81,7 @@ export interface CardGridProps {
   children?: ReactNode;
 }
 
-/** A grid of cards or tiles, every column the same width, 16 apart. */
+/** A grid of cards or tiles, every column the same width, 16 apart, as many columns as fit up to `columns`. */
 export function CardGrid({ columns = 3, dense = false, as = 'div', tour, className, children }: CardGridProps): ReactElement {
   const props = { className: cx(styles.grid, className), 'data-columns': columns, 'data-dense': dense ? 'true' : undefined, 'data-tour': tour };
   // role="list": Safari drops a list's semantics when its markers are removed

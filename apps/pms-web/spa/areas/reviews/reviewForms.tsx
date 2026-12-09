@@ -10,6 +10,7 @@ import { formatTime } from '../../format.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { invalidFields, useWrite, writeMessage } from '../../shared/write.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
+import { ProgressStrip } from '../_kit/parts.tsx';
 import { REVIEWS } from './copy.ts';
 import styles from './reviews.module.css';
 
@@ -68,8 +69,14 @@ export function SelfForm({ detail }: { detail: WsReviewDetail }): ReactNode {
     return found;
   };
 
+  // where the person is: each question and the grade, done once answered
+  const progress = [
+    ...questions.map((q) => ({ id: `self-${q.id}`, label: q.text, done: q.kind === 'rating' ? (ratings[q.id] ?? null) !== null : (texts[q.id] ?? '').trim() !== '' })),
+    { id: 'self-grade', label: S.suggested, done: grade !== null },
+  ];
   return (
     <div className={styles.stack}>
+      <ProgressStrip label={REVIEWS.review.progress.label} items={progress} progress={REVIEWS.review.progress.done} next={REVIEWS.review.progress.next} />
       {refusal ? (
         <InlineMessage variant="error" live>
           {refusal}
@@ -176,9 +183,16 @@ export function ManagerForm({ detail }: { detail: WsReviewDetail }): ReactNode {
     return found;
   };
   const at = (id: string): { errorMessage?: string } => error(errors.find((e) => e.fieldId === id)?.message);
+  const progress = [
+    { id: 'mgr-comments', label: M.comments, done: comments.trim() !== '' },
+    { id: 'mgr-grade', label: M.grade, done: grade !== null },
+    { id: 'mgr-potential', label: M.potential, done: potential !== null },
+    ...(promote ? [{ id: 'mgr-note', label: M.promotionNote, done: note.trim() !== '' }] : []),
+  ];
 
   return (
     <div className={styles.stack}>
+      <ProgressStrip label={REVIEWS.review.progress.label} items={progress} progress={REVIEWS.review.progress.done} next={REVIEWS.review.progress.next} />
       {refusal ? (
         <InlineMessage variant="error" live>
           {refusal}

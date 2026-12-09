@@ -18,7 +18,7 @@ export function StatusChips({ target }: { target: Pick<WsTarget, 'pace' | 'entry
       <StatusChip tone={pace.tone} icon={pace.icon}>
         {pace.label}
       </StatusChip>
-      {target.entryDue ? <StatusChip tone="warning">{TARGETS.entryDue}</StatusChip> : null}
+      {target.entryDue ? <StatusChip tone="warning" icon="info">{TARGETS.entryDue}</StatusChip> : null}
     </span>
   );
 }

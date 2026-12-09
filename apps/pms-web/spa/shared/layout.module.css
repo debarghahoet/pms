@@ -75,10 +75,16 @@
     gap: var(--space-2);
   }
 
-  /* the card grid: one column, two from 600, and the asked-for count from 1024; every column the same width */
+  /*
+   * The card grid: equal columns, as many as the asked-for count (--count, 2 to 4) when the page is wide enough for
+   * each to keep its minimum, fewer when it is not. The page sits beside the sidebar, so what the viewport says no longer
+   * says how wide the page is: the column minimum does. One column on a phone, two across for small tiles (`dense`).
+   */
   .grid {
+    --count: 3;
+    --column-min: calc(var(--space-16) * 3.125);              /* 200 */
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(max(var(--column-min), calc((100% - (var(--count) - 1) * var(--space-4)) / var(--count))), 1fr));
     gap: var(--space-4);
     min-inline-size: 0;
     margin: 0;
@@ -86,25 +92,17 @@
     list-style: none;
   }
 
-  /* small tiles sit two across on a phone */
+  .grid[data-columns="2"] {
+    --count: 2;
+  }
+
+  .grid[data-columns="4"] {
+    --count: 4;
+  }
+
+  /* small tiles sit two across on a phone, and four across where there is room */
   .grid[data-dense="true"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (width >= 600px) {
-    .grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (width >= 1024px) {
-    .grid[data-columns="3"] {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .grid[data-columns="4"] {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
+    --column-min: calc(var(--space-16) * 2.5);                /* 160 */
   }
 
   /* the standard skeleton's stand-ins: a card's lines, inside the kit's Card, and a list row's two lines */

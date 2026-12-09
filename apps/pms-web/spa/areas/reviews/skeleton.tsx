@@ -1,15 +1,16 @@
 // Reviews while its read loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300 ms. The
 // page's own header and tabs, then the boxes of the tab's content (figures, a table or cards) with bars where the data's
 // words will be, in the same boxes. Imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Card, DataTable, SkeletonBar, StatTile } from '@pms/ui';
+import { Card, DataTable, SkeletonBar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { CardGrid, Page, Section, SkeletonCards } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
+import { Kpi } from '../_kit/Kpi.tsx';
 import { CYCLE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
 import { REVIEWS } from './copy.ts';
 import { currentTab, tabsFor } from './model.ts';
-import { ReviewsFrame } from './parts.tsx';
+import { MineTiles, ReviewsFrame } from './parts.tsx';
 import styles from './reviews.module.css';
 
 const reviewsApi = getRouteApi('/signed-in/reviews');
@@ -36,10 +37,11 @@ export function ReviewsPending(): ReactNode {
   const { session } = useWorkspace();
   const tabs = tabsFor(session.capabilities);
   const current = currentTab(search, tabs);
+  const manager = session.capabilities.includes('workspace.manager') || session.capabilities.includes('workspace.admin');
   const tiles = (labels: readonly string[], columns: 3 | 4) => (
     <CardGrid columns={columns} dense>
       {labels.map((label) => (
-        <StatTile key={label} label={label} value={0} helper="" loading />
+        <Kpi key={label} label={label} value={0} helper="" loading />
       ))}
     </CardGrid>
   );
@@ -77,9 +79,12 @@ export function ReviewsPending(): ReactNode {
     );
   } else {
     body = (
-      <Section title={REVIEWS.mine.heading} note={REVIEWS.mine.note}>
-        <SkeletonCards count={2} columns={2} />
-      </Section>
+      <>
+        <MineTiles items={null} team={manager ? null : undefined} today="" />
+        <Section title={REVIEWS.mine.heading} note={REVIEWS.mine.note}>
+          <SkeletonCards count={2} columns={2} />
+        </Section>
+      </>
     );
   }
   return (

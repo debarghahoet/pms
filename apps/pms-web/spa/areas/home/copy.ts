@@ -27,6 +27,8 @@ export const HOME_PAGE = {
   attention: {
     title: 'Needs your attention',
     note: 'Most urgent first.',
+    showAll: (count: number): string => `Show all ${count}`,
+    showFewer: 'Show fewer',
     empty: {
       title: 'Nothing needs you right now',
       body: 'Feedback you are asked for, reviews, goal updates and one-on-ones appear here as they come due.',

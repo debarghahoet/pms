@@ -5,6 +5,7 @@ import { useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { OUTCOME_ACTIONS, OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGN_IN_PAGE } from './copy.ts';
 import { ProviderSignIn, SignInButton } from './signIn.tsx';
+import { SignInFrame } from './frame.tsx';
 import { stagingSignIn } from './staging.ts';
 
 /** `/sign-in?return=`: one button, the provider's (SCR-01), held with its reason until the deployment serves it. */
@@ -12,12 +13,11 @@ export function SignInPage(): ReactNode {
   const { return: returnTo } = useSearch({ from: '/public/sign-in' });
   const Staging = stagingSignIn();
   return (
-    <OutcomePage
-      title={SIGN_IN_PAGE.title}
-      actions={Staging ? <Staging /> : <ProviderSignIn returnTo={returnTo} />}
-    >
-      {SIGN_IN_PAGE.body}
-    </OutcomePage>
+    <SignInFrame brand>
+      <OutcomePage title={SIGN_IN_PAGE.title} actions={Staging ? <Staging /> : <ProviderSignIn returnTo={returnTo} />}>
+        {SIGN_IN_PAGE.body}
+      </OutcomePage>
+    </SignInFrame>
   );
 }
 
@@ -26,9 +26,11 @@ export function NoAccessPage(): ReactNode {
   const { reason } = useSearch({ from: '/public/no-access' });
   const { title, body, action } = OUTCOME_PAGES[reason];
   return (
-    <OutcomePage title={title} actions={action ? <SignInButton>{OUTCOME_ACTIONS[action]}</SignInButton> : null}>
-      {body}
-    </OutcomePage>
+    <SignInFrame>
+      <OutcomePage title={title} actions={action ? <SignInButton>{OUTCOME_ACTIONS[action]}</SignInButton> : null}>
+        {body}
+      </OutcomePage>
+    </SignInFrame>
   );
 }
 
@@ -47,9 +49,11 @@ export function SignedOutPage(): ReactNode {
       <SignInButton>{SIGNED_OUT_PAGE.action}</SignInButton>
     );
   return (
-    <OutcomePage title={SIGNED_OUT_PAGE.title} actions={action}>
-      {SIGNED_OUT_PAGE.body}
-    </OutcomePage>
+    <SignInFrame>
+      <OutcomePage title={SIGNED_OUT_PAGE.title} actions={action}>
+        {SIGNED_OUT_PAGE.body}
+      </OutcomePage>
+    </SignInFrame>
   );
 }
 
@@ -68,8 +72,10 @@ export function SessionEndedPage(): ReactNode {
       <SignInButton returnTo={returnTo}>{SESSION_ENDED_PAGE.action}</SignInButton>
     );
   return (
-    <OutcomePage title={SESSION_ENDED_PAGE.title} actions={action}>
-      {SESSION_ENDED_PAGE.body}
-    </OutcomePage>
+    <SignInFrame>
+      <OutcomePage title={SESSION_ENDED_PAGE.title} actions={action}>
+        {SESSION_ENDED_PAGE.body}
+      </OutcomePage>
+    </SignInFrame>
   );
 }
