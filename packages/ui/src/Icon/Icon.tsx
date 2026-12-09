@@ -262,6 +262,13 @@ const SHAPES = {
       <path d="M10 6v4l2.5 1.5" />
     </>
   ),
+  /** Search: a magnifying glass */
+  search: (
+    <>
+      <circle cx="9" cy="9" r="5.5" />
+      <path d="m13.2 13.2 3.3 3.3" />
+    </>
+  ),
   /** Show a card's content larger: two corners pointing out */
   maximize: <path d="M11.5 4.5h4v4M8.5 15.5h-4v-4M15.5 4.5l-4.5 4.5M4.5 15.5 9 11" />,
 } satisfies Record<string, ReactElement>;

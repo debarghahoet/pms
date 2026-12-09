@@ -155,3 +155,8 @@ export { BAR_LIST_MAX, BarList } from './BarList/BarList.tsx';
 export type { BarListProps, BarListRow } from './BarList/BarList.tsx';
 export { SUMMARY_ROW_MAX, SummaryRow } from './SummaryRow/SummaryRow.tsx';
 export type { SummaryColumn, SummaryRowProps } from './SummaryRow/SummaryRow.tsx';
+// Toolbar controls: the compact search and the filter that searches when its set is long. Appended, not sorted.
+export { SearchField } from './SearchField/SearchField.tsx';
+export type { SearchFieldProps } from './SearchField/SearchField.tsx';
+export { FILTER_SEARCH_MIN, FilterSelect } from './FilterSelect/FilterSelect.tsx';
+export type { FilterOption, FilterSelectLabels, FilterSelectProps } from './FilterSelect/FilterSelect.tsx';
