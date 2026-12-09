@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-// The look of the public pages: the card on the tinted canvas and, on the sign-in page only, the brand panel, which is
-// decoration. Nothing the page does changed: signIn.test.ts and personas.test.ts hold its controls and words.
+// The look of the public pages: the outcome pages are a card on the tinted canvas; the sign-in page is the overview of
+// the product, with no frame. Nothing the pages do changed: signIn.test.ts and personas.test.ts hold their controls.
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { signedOut } from '../../testing/fakeWorker.ts';
-import { BRAND_PANEL, SIGNED_OUT_PAGE, SIGN_IN_PAGE } from './copy.ts';
+import { SIGNED_OUT_PAGE, SIGN_IN_PAGE } from './copy.ts';
 
 beforeEach(() => mountAnnouncer());
 afterEach(() => {
@@ -14,45 +14,50 @@ afterEach(() => {
   document.title = '';
 });
 
-/** The module's source, read from disk: Vitest turns a CSS import into an empty module. */
-async function css(): Promise<string> {
+/** A module's source, read from disk: Vitest turns a CSS import into an empty module. */
+async function css(name: string): Promise<string> {
   const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
   const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
-  const source = await fs.readFile(`${root}${decodeURIComponent(new URL('./frame.module.css', import.meta.url).pathname)}`, 'utf8');
+  const path = decodeURIComponent(new URL(name, import.meta.url).pathname);
+  const source = await fs.readFile(path.startsWith(root) ? path : `${root}${path}`, 'utf8');
   return source.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-describe('the sign-in page', () => {
-  it('has its one h1 and its sentence in the card, with the brand panel beside it, hidden from assistive technology', async () => {
-    await openApp('/sign-in', signedOut());
-    const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1.textContent).toBe(SIGN_IN_PAGE.title);
-    expect(screen.getByText(SIGN_IN_PAGE.body)).toBeTruthy();
-    const panel = document.querySelector('[aria-hidden="true"] p')?.closest('[aria-hidden="true"]') as HTMLElement;
-    expect(panel.textContent).toContain(BRAND_PANEL.tagline);
-    // the panel holds nothing to press or follow, so it adds no stop to the page
-    expect(panel.querySelectorAll('a, button, input, select, textarea, [tabindex]')).toHaveLength(0);
-    expect(panel.contains(h1)).toBe(false);
-    expect(screen.queryAllByRole('list')).toHaveLength(0); // the panel's points are not in the accessibility tree
-    expect(screen.getAllByRole('link', { name: 'PMS' })).toHaveLength(1);
-    expect(screen.getAllByRole('heading')).toHaveLength(1);
-  });
-
-  it('keeps the card as the only thing with a control, and every outcome page as a card alone', async () => {
+describe('the outcome pages', () => {
+  it('are a card alone, with one h1 and one button', async () => {
     await openApp('/signed-out', signedOut());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(SIGNED_OUT_PAGE.title);
-    expect(document.querySelector('[aria-hidden="true"] ul')).toBeNull(); // no brand panel
+    expect(document.querySelector('[data-component="landing-preview"]')).toBeNull();
     expect(within(document.querySelector('main') as HTMLElement).getAllByRole('button')).toHaveLength(1);
   });
 });
 
-describe('the frame (tokens only)', () => {
-  it('shows the brand panel from 1024 px and the card alone below it, drawn from the accent tokens with no image', async () => {
-    const source = await css();
-    expect(source.trim().startsWith('@layer components {')).toBe(true);
-    expect(/\.panel\s*{\s*display:\s*none;\s*}/.test(source)).toBe(true);
-    expect(source).toMatch(/@media \(width >= 1024px\)\s*{[\s\S]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(source).toMatch(/background-color:\s*var\(--color-accent\);/);
-    expect(source).not.toMatch(/url\(|gradient/);
+describe('the sign-in page', () => {
+  it("is named by one h1, \"Sign in\", with the headline beside the button and the product preview hidden from assistive technology", async () => {
+    await openApp('/sign-in', signedOut());
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.textContent).toBe(SIGN_IN_PAGE.title);
+    expect(screen.getByText(SIGN_IN_PAGE.headline).tagName).toBe('P');
+    const preview = document.querySelector('[data-component="landing-preview"]') as HTMLElement;
+    expect(preview.getAttribute('aria-hidden')).toBe('true');
+    expect(preview.hasAttribute('inert')).toBe(true);
+    expect(preview.contains(h1)).toBe(false);
+    expect(screen.getAllByRole('link', { name: 'PMS' })).toHaveLength(1); // the shell's mark; the preview has no link
+  });
+});
+
+describe('the styles (tokens only)', () => {
+  it('draw the preview from the card surface and tokens, with no image and no raw value', async () => {
+    for (const name of ['./landing/preview.module.css', './landing/sections.module.css', './landing/hero.module.css', './frame.module.css']) {
+      const source = await css(name);
+      expect(source.trim().startsWith('@layer components {'), name).toBe(true);
+      expect(source, name).not.toMatch(/url\(|:hover|@keyframes|transition|animation/);
+      expect(source, name).not.toMatch(/font-weight:\s*(?!var\(--)\S/);
+    }
+  });
+
+  it('shows the preview from 600 px and puts the two columns side by side from 1024 px', async () => {
+    expect(await css('./landing/preview.module.css')).toMatch(/\.preview\s*{\s*display:\s*none;[\s\S]*?@media \(width >= 600px\)\s*{\s*\.preview\s*{\s*display:\s*grid;/);
+    expect(await css('./landing/hero.module.css')).toMatch(/@media \(width >= 1024px\)\s*{[\s\S]*repeat\(12, minmax\(0, 1fr\)\)/);
   });
 });

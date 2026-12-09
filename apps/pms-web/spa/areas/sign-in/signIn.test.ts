@@ -12,6 +12,7 @@ import {
   SIGNING_IN,
   SIGN_IN_PAGE,
 } from './copy.ts';
+import { CLOSING } from './landing/copy.ts';
 import { browser, loginUrl } from './useSignIn.ts';
 
 beforeEach(() => mountAnnouncer());
@@ -50,9 +51,12 @@ describe('the sign-in page (SCR-01)', () => {
   it("has the provider's button and nothing else to press, and no staging content (08 §A4.1a, guard 5)", async () => {
     const worker = served();
     await openApp('/sign-in', worker);
-    expect(screen.getByText(SIGN_IN_PAGE.body)).toBeTruthy();
+    expect(screen.getByText(SIGN_IN_PAGE.lead)).toBeTruthy();
+    expect(screen.getByText(SIGN_IN_PAGE.note)).toBeTruthy();
+    // the hero's button, and the closing section's quiet repeat of it under its own name
     expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
       SIGN_IN_PAGE.action,
+      CLOSING.action,
     ]);
     expect(screen.getByRole('button', { name: SIGN_IN_PAGE.action }).getAttribute('aria-disabled')).toBeNull();
     expect(screen.queryByText(SIGN_IN_PAGE.notSetUp)).toBeNull();
@@ -103,6 +107,13 @@ describe('the sign-in page (SCR-01)', () => {
     act(() => answer());
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/auth/login?return=%2Ftasks%3Fstatus%3Doverdue'));
     expect(screen.getByRole('button', { name: SIGNING_IN })).toBe(busy);
+  });
+
+  it("leaves for API-001 from the closing section's button too, with the page to come back to", async () => {
+    const assign = leaving();
+    await openApp('/sign-in?return=%2Fgoals', served());
+    press(CLOSING.action);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/auth/login?return=%2Fgoals'));
   });
 
   it('frees the button when Back restores the page from the back/forward cache', async () => {

@@ -1,24 +1,23 @@
-// The sign-in area's chunk (SCR-01): the sign-in page and its outcome pages, each an OutcomePage (CMP-71) in AppShell's
-// minimal frame. Staging adds its persona picker through ./staging.ts; production's build has only the provider's button.
+// The sign-in area's chunk (SCR-01): the sign-in page, an overview of the product, and its outcome pages, each an
+// OutcomePage (CMP-71) in a card, all in AppShell's minimal frame.
+// Staging adds its persona picker through ./staging.ts; production's build has only the provider's button.
 import { Link, OutcomePage } from '@pms/ui';
 import { useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { OUTCOME_ACTIONS, OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGN_IN_PAGE } from './copy.ts';
+import { OUTCOME_ACTIONS, OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE } from './copy.ts';
 import { SignInFrame } from './frame.tsx';
+import { Landing } from './landing/Landing.tsx';
 import { ProviderSignIn, SignInButton } from './signIn.tsx';
 import { stagingSignIn } from './staging.ts';
 
-/** `/sign-in?return=`: one button, the provider's (SCR-01), held with its reason until the deployment serves it. */
+/**
+ * `/sign-in?return=`: the overview of the product, with the provider's button (SCR-01) in its hero, held with its reason
+ * until the deployment serves it. Staging's persona picker goes in the same place.
+ */
 export function SignInPage(): ReactNode {
   const { return: returnTo } = useSearch({ from: '/public/sign-in' });
   const Staging = stagingSignIn();
-  return (
-    <SignInFrame brand>
-      <OutcomePage title={SIGN_IN_PAGE.title} actions={Staging ? <Staging /> : <ProviderSignIn returnTo={returnTo} />}>
-        {SIGN_IN_PAGE.body}
-      </OutcomePage>
-    </SignInFrame>
-  );
+  return <Landing actions={Staging ? <Staging /> : <ProviderSignIn returnTo={returnTo} />} returnTo={returnTo} />;
 }
 
 /** `/no-access?reason=`: where a sign-in that found no session ends (09 §4.1). An unknown reason reads as `failed`. */
