@@ -1,4 +1,4 @@
-import { type CSSProperties, type PointerEvent, type ReactElement, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent, type ReactElement, type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../cx.ts';
 import '../motion.css';
 import { type Edges, edgesOf, type Thumb, thumbOf } from './geometry.ts';
@@ -16,6 +16,10 @@ export interface ScrollAreaProps {
    * and arrows through (a menu or list in a popover), so the box is no extra tab stop.
    */
   tabStop?: boolean;
+  /** The scrolling box itself, for a caller that moves it (KpiStrip's next and previous arrows) or listens to its scroll. */
+  viewRef?: Ref<HTMLDivElement>;
+  /** The colour the edge fades blend into: the card surface (`canvas`, default) or the page (`subtle`), for a strip that sits on the page. */
+  surface?: 'canvas' | 'subtle';
 }
 
 /** How long the thumb stays after scrolling stops, in ms: the kit's idea of "a moment". */
@@ -35,8 +39,20 @@ const NONE: Measure = { thumb: null, edges: { start: false, end: false } };
  * transform and is draggable. Soft fades at the start and end appear only where there is more content that way. The box takes focus (a visible ring) only when it really overflows; content that fits never
  * scrolls, draws no thumb and is no tab stop.
  */
-export function ScrollArea({ 'aria-label': label, axis = 'y', children, className, tabStop = true }: ScrollAreaProps): ReactElement {
+export function ScrollArea({ 'aria-label': label, axis = 'y', children, className, tabStop = true, viewRef, surface = 'canvas' }: ScrollAreaProps): ReactElement {
   const view = useRef<HTMLDivElement | null>(null);
+  const setView = useCallback(
+    (node: HTMLDivElement | null): (() => void) | void => {
+      view.current = node;
+      if (typeof viewRef === 'function') {
+        const cleanup = viewRef(node);
+        return typeof cleanup === 'function' ? cleanup : () => viewRef(null);
+      }
+      if (viewRef) viewRef.current = node;
+      return undefined;
+    },
+    [viewRef],
+  );
   const [measure, setMeasure] = useState<Measure>(NONE);
   const [awake, setAwake] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -109,11 +125,12 @@ export function ScrollArea({ 'aria-label': label, axis = 'y', children, classNam
       className={cx(styles.root, className)}
       data-component="scroll-area"
       data-axis={axis}
+      data-surface={surface === 'subtle' ? 'subtle' : undefined}
       data-start={edges.start || undefined}
       data-end={edges.end || undefined}
     >
       <div
-        ref={view}
+        ref={setView}
         className={styles.view}
         onScroll={onScroll}
         {...(overflowing && tabStop ? { tabIndex: 0, role: 'region', 'aria-label': label } : {})}

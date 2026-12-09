@@ -2,11 +2,13 @@
 // who is really signed in. Under the header like the other banners, so it is in the first paint and never moves the
 // page. It is a function returning the Banner element, not a component, because the shell's BannerStack reads its
 // children's kinds and takes Banner elements only (as `environmentBanner()` in routing/shell.tsx does). The kit has no
-// "viewing as" kind, so it uses `acting-for`, the kit's kind for being someone else, and views.css gives it its look.
+// "viewing as" kind, so it uses `acting-for`, the kit's kind for being someone else. It is the kit's calm banner as it is: the info tone, a
+// hairline edge and regular weight, an eye before the words and one quiet button after them. It says the three things a person needs, once:
+// who is viewed, that it is view only, and when it ends. (The top bar has no chip repeating it.)
 //
 // Wire it in routing/shell.tsx: banners={<>{environmentBanner()}{viewAsBanner(session, api)}</>}, importing from
 // '../shared/viewAs/ViewAsBanner.tsx' (not the folder's index, which reaches the shell back: a circular import).
-import { Banner, Button, toast } from '@pms/ui';
+import { Banner, Button, Icon, toast } from '@pms/ui';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import type { Session } from '@pms/contracts/api';
 import { ApiError, type ApiClient } from '../../apiClient.ts';
@@ -77,8 +79,13 @@ export function viewAsBanner(session: Pick<Session, 'person' | 'viewingAs'>, api
   if (viewing === null || viewing === undefined) return null;
   return (
     <Banner kind="acting-for" data-view-as="" action={<ExitButton api={api} name={session.person.displayName} />}>
-      <span id={VIEW_ONLY_REASON_ID}>{VIEW_AS.banner.viewing(session.person.displayName)}</span> {VIEW_AS.banner.signedInAs(viewing.displayName)}{' '}
-      <TimeLeft expiresAt={viewing.expiresAt} />
+      <span className={styles.eye}>
+        <Icon name="eye" />
+      </span>
+      <span className={styles.words}>
+        <span id={VIEW_ONLY_REASON_ID}>{VIEW_AS.banner.viewing(session.person.displayName)}</span> {VIEW_AS.banner.signedInAs(viewing.displayName)}{' '}
+        <TimeLeft expiresAt={viewing.expiresAt} />
+      </span>
     </Banner>
   );
 }

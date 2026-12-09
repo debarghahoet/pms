@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
+import '../testing/documentInstanceof.ts';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Card } from './Card.tsx';
+import { EmptyCard } from './EmptyCard.tsx';
+import { moduleCss } from '../testing/moduleCss.ts';
 
 afterEach(cleanup);
 
@@ -70,5 +73,126 @@ describe('Card', () => {
     expect(rootRule).toMatch(/gap:\s*var\(--space-body\);/);
     expect(rootRule).toMatch(/border:\s*var\(--size-border\) solid var\(--color-border-subtle\);/);
     expect(source).not.toMatch(/padding:\s*var\(--space-5\)/);
+  });
+});
+
+describe('Card header slots (ui-standards 4, "Component anatomy")', () => {
+  const full = () =>
+    h(Card, {
+      heading: 'Goal progress over time',
+      info: 'The average progress of your goals, week by week.',
+      view: h('span', null, 'view switch'),
+      filter: h('span', null, 'filter'),
+      actions: h('span', null, 'older action'),
+      expand: { label: 'Expand Goal progress over time', table: h('table', null, h('tbody', null, h('tr', null, h('td', null, '57%')))) },
+      more: { label: 'More for Goal progress', items: [{ id: 'open', label: 'Open' }] },
+    }, h('p', null, 'the chart'));
+  const slots = (): (string | null)[] => [...card().querySelectorAll('[data-slot]')].map((node) => node.getAttribute('data-slot'));
+
+  it('draws the info icon right after the title, then the right-hand slots in the fixed order: view switch, filter, expand, overflow', () => {
+    render(full());
+    // `actions` is the generic slot of older callers: it comes first; then the standard four in their order
+    expect(slots()).toEqual(['info', 'actions', 'view', 'filter', 'expand', 'more']);
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading.parentElement?.querySelector('[data-slot="info"]')).not.toBeNull(); // the icon sits on the title's line
+  });
+
+  it('keeps the same slot order whichever slots a variant fills and whatever order the props come in', () => {
+    render(h(Card, { more: { label: 'More', items: [{ id: 'a', label: 'A' }] }, expand: { label: 'Expand' }, filter: h('i', null, 'f'), view: h('i', null, 'v'), heading: 'Table card' }));
+    expect(slots()).toEqual(['view', 'filter', 'expand', 'more']);
+    cleanup();
+    render(h(Card, { heading: 'List card', info: 'What the list is.', more: { label: 'More', items: [{ id: 'a', label: 'A' }] } }));
+    expect(slots()).toEqual(['info', 'more']);
+  });
+
+  it('gives the info icon the definition: a button named "About ...", the definition as its description, and a tooltip on keyboard focus', async () => {
+    render(full());
+    const button = screen.getByRole('button', { name: 'About Goal progress over time' });
+    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe('The average progress of your goals, week by week.');
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      button.focus();
+    });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('The average progress of your goals, week by week.');
+  });
+
+  it('shows no definition as a subtitle: the info prop adds no paragraph under the heading', () => {
+    render(full());
+    expect(card().querySelector('p')?.textContent).toBe('the chart'); // the body's, not a description under the title
+  });
+
+  it('still takes a description, for the cards whose line is a fact and not a definition', () => {
+    render(h(Card, { heading: 'Q4 2026', description: '3 of 4 done' }));
+    expect(screen.getByText('3 of 4 done').tagName).toBe('P');
+  });
+
+  it('expands into a full-width drawer holding the same content larger, and its data as a table', async () => {
+    render(full());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Expand Goal progress over time' }));
+    });
+    const drawer = await screen.findByRole('dialog', { name: 'Goal progress over time' });
+    expect(drawer.getAttribute('data-size')).toBe('full');
+    expect(within(drawer).getByText('the chart')).toBeTruthy(); // the card's body, again, in the drawer
+    expect(within(drawer).getByRole('region', { name: 'Data' }).querySelector('table')).not.toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(drawer, { key: 'Escape' });
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows what `expand.content` gives in the drawer in place of the body, when the larger view is a different drawing', async () => {
+    render(h(Card, { heading: 'Chart', expand: { label: 'Expand Chart', content: h('p', null, 'the big chart') } }, h('p', null, 'the small chart')));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Expand Chart' }));
+    });
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('the big chart')).toBeTruthy();
+    expect(within(drawer).queryByText('the small chart')).toBeNull();
+  });
+
+  it('keeps a long title on one line, faded at its edge only when it does not fit, whole in its tooltip', async () => {
+    const long = 'A very long card title that goes on and on and on and on and on and on and on and on and on';
+    render(h(Card, { heading: long, info: 'Definition.' }));
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading.getAttribute('title')).toBe(long);
+    expect(heading.textContent).toBe(long); // the whole text stays in the page
+    const source = await moduleCss(new URL('./Card.module.css', import.meta.url));
+    expect(/\.heading\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/white-space:\s*nowrap;/);
+    expect(/\.heading\s*{([^}]*)}/.exec(source)?.[1]).not.toMatch(/mask-image/); // not a short title's end
+    expect(/\.heading\[data-clipped\]\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/mask-image/);
+    expect(/\.slot\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/flex:\s*none;/); // the icon never gives way to the title
+  });
+});
+
+describe('EmptyCard', () => {
+  it('is a card with the same header and one muted centred line, with no button unless one is given', () => {
+    render(h(EmptyCard, { heading: 'Needs your attention', info: 'What is waiting for you.', message: 'Nothing is waiting for you.', height: 'chart' }));
+    expect(card().dataset['component']).toBe('card');
+    expect(screen.getByRole('heading', { name: 'Needs your attention' })).toBeTruthy();
+    expect(card().querySelector('[data-slot="info"]')).not.toBeNull();
+    expect(screen.getByText('Nothing is waiting for you.').tagName).toBe('P');
+    expect(screen.queryAllByRole('button').filter((b) => b.getAttribute('aria-label') === null)).toHaveLength(0);
+  });
+
+  it('has at most one button, quiet, when the person can fix it', () => {
+    let pressed = 0;
+    render(h(EmptyCard, { heading: 'Goals', message: 'No goals this quarter yet.', action: { label: 'Add goal', onPress: () => (pressed += 1) } }));
+    const buttons = screen.getAllByRole('button', { name: 'Add goal' });
+    expect(buttons).toHaveLength(1);
+    act(() => fireEvent.click(buttons[0]!));
+    expect(pressed).toBe(1);
+  });
+
+  it('keeps its row height empty, as a fixed card at the row\'s token', async () => {
+    render(h(EmptyCard, { heading: 'Goals', message: 'Nothing yet.', height: 'panel' }));
+    expect(card().hasAttribute('data-fixed')).toBe(true);
+    const source = await moduleCss(new URL('./EmptyCard.module.css', import.meta.url));
+    expect(/\.panel\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--layout-row-panel\);/);
+    expect(/\.kpi\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/var\(--layout-row-kpi\)/);
+    expect(/\.chart\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/var\(--layout-row-chart\)/);
+    expect(/\.message\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/color:\s*var\(--color-text-muted\);/);
+    expect(/\.empty\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/align-content:\s*center;/);
   });
 });

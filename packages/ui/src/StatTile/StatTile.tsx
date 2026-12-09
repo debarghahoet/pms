@@ -27,7 +27,10 @@ export interface StatTileProps {
   helper?: ReactNode;
   /** A direction shape before the helper text. The words still say it (never the shape alone). */
   trend?: 'up' | 'down' | 'flat';
-  /** Colours the helper line. neutral by default. */
+  /**
+   * Colours the helper line. neutral by default. Not the status colour of the figure: that is KpiStripItem's `tone`, which colours only
+   * the big value and its percent sign (ui-standards 4, "Status numbers carry their status colour").
+   */
   tone?: StatTone;
   /** While the figure is loading: the label stays, bars stand in for the figure and the helper. */
   loading?: boolean;
@@ -37,6 +40,10 @@ export interface StatTileProps {
 }
 
 /**
+ * For a page's headline figures use `KpiStrip` and `KpiStripItem`, which replace this tile: they carry the status tone on the value, the
+ * delta coloured by meaning (`goodDirection`), a trend, an info icon and the sideways scroll. StatTile stays for a plain figure inside a
+ * card (`surface="none"`) and is not given the KPI `tone`; a screen that needs the coloured value moves to KpiStripItem.
+ *
  * One figure with its label. Fixed geometry: the label, figure and helper lines each keep one line
  * at least, loading or not, and the figure has a minimum width in tabular numerals.
  */

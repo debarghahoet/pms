@@ -13,7 +13,6 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { TourHost } from '../shared/tour/TourHost.tsx';
-import { isViewingAs } from '../shared/viewAs/session.ts';
 // the banner's own file, not the folder's index, which reaches this shell back through the workspace hook
 import { viewAsBanner } from '../shared/viewAs/ViewAsBanner.tsx';
 import { currentNavItem, navFor, navGroupsFor } from './nav.ts';
@@ -24,7 +23,6 @@ import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { bootstrapSession } from './session.ts';
 import { useSessionEnd } from './useSessionEnd.ts';
-import { HelpMenu, TourItem, ViewingChip } from './shellParts.tsx';
 import { pageTitle, sectionToShow } from './titles.ts';
 
 /** What every route's `beforeLoad` and loader receive. Tests pass their own client and store. */
@@ -131,10 +129,7 @@ function SignedInLayout(): ReactNode {
         homeHref={SITE_HOME}
         nav={<RoleNav groups={groups} current={current} />}
         {...(section === undefined ? {} : { section })}
-        // while an admin views as someone, the bar's chip says so beside the banner under it (API-347)
-        status={isViewingAs(session) ? <ViewingChip name={session.person.displayName} /> : null}
-        tour={<TourItem />}
-        help={(placement) => <HelpMenu placement={placement} />}
+        // while an admin views as someone the banner under the environment's says so, once (API-347); the tour and Help are in the person menu
         person={(placement) => <PersonMenu api={api} session={session} placement={placement} />}
         // while an admin views as someone, the bar that says so and ends it sits under the environment's (API-347)
         banners={

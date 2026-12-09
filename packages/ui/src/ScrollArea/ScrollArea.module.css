@@ -75,6 +75,13 @@
     inset-inline-end: 0;
     background-image: linear-gradient(to left, var(--color-bg-canvas), transparent);
   }
+  /* a strip that sits on the page, not on a card: the fades blend into the page colour */
+  .root[data-axis="x"][data-surface="subtle"]::before {
+    background-image: linear-gradient(to right, var(--color-bg-subtle), transparent);
+  }
+  .root[data-axis="x"][data-surface="subtle"]::after {
+    background-image: linear-gradient(to left, var(--color-bg-subtle), transparent);
+  }
   .root[data-start]::before,
   .root[data-end]::after {
     opacity: 1;

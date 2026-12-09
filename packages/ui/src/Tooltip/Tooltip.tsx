@@ -26,6 +26,9 @@ export interface TooltipProps {
    * are showing, so an item that gains or loses its tooltip is never remounted (a focused one would lose its focus).
    */
   disabled?: boolean;
+  /** Controlled open state, for a tooltip that must also open on a press (InfoTip: a touch screen has no hover). Leave both out for the usual hover and focus. */
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
   className?: string;
 }
 
@@ -34,9 +37,9 @@ export interface TooltipProps {
  * own accessible name, and the full text stays in the page). It describes the trigger, opens above it,
  * and fades by opacity with a few pixels of travel. Escape closes it; it takes no focus and no room.
  */
-export function Tooltip({ content, children, focusable = false, placement = 'top', delay = 500, disabled = false, className }: TooltipProps): ReactElement {
+export function Tooltip({ content, children, focusable = false, placement = 'top', delay = 500, disabled = false, isOpen, onOpenChange, className }: TooltipProps): ReactElement {
   return (
-    <TooltipTrigger delay={delay} closeDelay={0} isDisabled={disabled}>
+    <TooltipTrigger delay={delay} closeDelay={0} isDisabled={disabled} {...(isOpen !== undefined ? { isOpen } : {})} {...(onOpenChange ? { onOpenChange } : {})}>
       {focusable ? <Focusable>{children as ReactElement<DOMAttributes<FocusableElement>, string>}</Focusable> : children}
       <AriaTooltip placement={placement} offset={placement === 'start' || placement === 'end' ? TOOLTIP_OFFSET.beside : TOOLTIP_OFFSET.vertical} className={cx(styles.root, className)} style={STACKING} data-component="tooltip">
         {content}

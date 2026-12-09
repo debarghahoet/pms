@@ -134,7 +134,7 @@ describe("the sidebar's navigation (09 §3.1)", () => {
     expect(sectionToShow('Goals', undefined)).toBe('Goals');
   });
 
-  it('has the mark and the foot in the sidebar and nowhere else: the tour, the pin control and the person', async () => {
+  it('has the mark with its pin button, and the person block, in the sidebar and nowhere else', async () => {
     await openApp('/home', signedIn());
     expect(within(sidebar()).getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
     expect(within(sidebar()).getByRole('button', { name: 'Unpin menu' })).toBeTruthy();
@@ -152,14 +152,14 @@ describe('the icon rail and the pin', () => {
     await openApp('/home', signedIn({ capabilities: ['workspace.admin'] }));
     expect(nav()).toBe('collapsed');
     expect(screen.getByRole('navigation', { name: 'Main' }).getAttribute('data-collapsed')).toBe('true');
-    expect(within(sidebar()).getByRole('button', { name: 'Pin menu open' })).toBeTruthy();
+    expect(within(sidebar()).getByRole('button', { name: 'Pin menu' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy(); // every link keeps its name
     expect(within(sidebar()).getByRole('button', { name: 'Admin' }).getAttribute('data-tour')).toBe('shell.admin');
   });
 
   it('keeps the choice across pages and visits: pin, move, open the app afresh; and unpinning forgets it', async () => {
     const { go } = await openApp('/home', signedIn());
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pin menu open' })));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pin menu' })));
     await go('/goals');
     expect(nav()).toBe('expanded');
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe(PINNED);
@@ -196,40 +196,48 @@ describe('the person menu in the collapsed rail', () => {
   });
 });
 
-describe('Help, the tour and the view-as chip', () => {
-  it('opens Help to the tours this person may take, and starts the one chosen', async () => {
+describe('Help, the tour and the view-as state', () => {
+  const openPersonMenu = async (): Promise<HTMLElement> => {
+    act(() => fireEvent.click(within(sidebar()).getByRole('button', { name: SESSION.person.displayName })));
+    return screen.findByRole('menu');
+  };
+
+  it('has no Help or tour row in the sidebar: the foot is the person block alone', async () => {
     await openApp('/home', signedIn());
-    const help = within(sidebar()).getByRole('button', { name: SHELL.help }); // a row of the sidebar's foot, beside the tour
-    expect(help.getAttribute('aria-haspopup')).toBe('true');
-    act(() => fireEvent.click(help));
-    const menu = await screen.findByRole('menu', { name: SHELL.help });
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone]);
+    expect(within(sidebar()).queryByRole('button', { name: SHELL.help })).toBeNull();
+    expect(within(sidebar()).queryByRole('button', { name: /tour/i })).toBeNull();
+    expect(document.querySelector('[data-tour="shell.tour"], [data-tour="shell.help"]')).toBeNull();
   });
 
-  it('puts "Take the tour" at the foot of the sidebar once a tour can start', async () => {
+  it('lists the tours this person may take under Help in the person menu, above Sign out, and starts the one chosen', async () => {
     await openApp('/home', signedIn());
-    const tour = await within(sidebar()).findByRole('button', { name: SHELL.tour });
-    expect(tour.closest('[class*="footer"]')).not.toBeNull();
-    expect(tour.getAttribute('data-tour')).toBe('shell.tour');
+    await waitFor(() => expect(sidebar().querySelector('[data-tour="shell.person"]')).not.toBeNull());
+    await within(sidebar()).findByRole('button', { name: SESSION.person.displayName });
+    // the tours are published once the host has read the preferences
+    await waitFor(async () => {
+      const menu = await openPersonMenu();
+      expect(within(menu).queryAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone, 'Sign out']);
+      act(() => fireEvent.keyDown(menu, { key: 'Escape' }));
+    });
+    const menu = await openPersonMenu();
+    expect(within(menu).getByRole('group', { name: SHELL.help })).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: TOUR.menu.everyone })).toBeTruthy();
   });
 
-  it('says so, in the menu, when no tour can start', async () => {
+  it('shows no Help section while no tour can start (an admin viewing as someone)', async () => {
     const soon = new Date(Date.now() + 20 * 60_000).toISOString();
     await openApp('/home', signedIn({ viewingAs: { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: soon } }));
-    act(() => fireEvent.click(within(sidebar()).getByRole('button', { name: SHELL.help })));
-    const menu = await screen.findByRole('menu', { name: SHELL.help });
-    expect(within(menu).getByRole('menuitem', { name: SHELL.noTours }).getAttribute('aria-disabled')).toBe('true');
-    expect(within(sidebar()).queryByRole('button', { name: SHELL.tour })).toBeNull();
+    const menu = await openPersonMenu();
+    expect(within(menu).queryByRole('group', { name: SHELL.help })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toBeTruthy();
   });
 
-  it('shows a view-only chip in the top bar while an admin views as someone, and none otherwise', async () => {
+  it('says that the app is another person\'s once, in the banner, and has no top bar chip saying it again', async () => {
     const soon = new Date(Date.now() + 20 * 60_000).toISOString();
     await openApp('/home', signedIn({ viewingAs: { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: soon } }));
-    const chip = within(topbar() as HTMLElement).getByText(/\(view only\)/); // the one thing the wide bar still holds
-    expect(chip.closest('[data-view-as-chip]')).not.toBeNull();
-    await waitFor(() => expect(document.querySelector('[data-view-as]')).not.toBeNull()); // the banner is still the bar that says who and offers Exit
-    cleanup();
-    await openApp('/home', signedIn());
+    await waitFor(() => expect(document.querySelector('[data-view-as]')).not.toBeNull());
     expect(document.querySelector('[data-view-as-chip]')).toBeNull();
+    expect(screen.getAllByText(/view only/i)).toHaveLength(1);
+    expect(topbar()).toBeNull(); // nothing else to hold: no 56 px bar on a wide screen
   });
 });

@@ -11,10 +11,11 @@ export type ShellPlacement = 'sidebar' | 'bar';
 export const NAV_MENU = { button: 'Menu', list: 'Main menu' } as const;
 
 /**
- * The pin control's words, by state: `expand` while the sidebar is the icon rail (it pins the full sidebar open),
- * `collapse` while it is pinned open (it goes back to icons).
+ * The pin button's words, by state: `expand` while the sidebar is the icon rail (it pins the full sidebar open),
+ * `collapse` while it is pinned open (it goes back to icons). It is an icon button beside the product mark; these words are its
+ * accessible name and its tooltip.
  */
-export const SIDEBAR_TOGGLE = { collapse: 'Unpin menu', expand: 'Pin menu open' } as const;
+export const SIDEBAR_TOGGLE = { collapse: 'Unpin menu', expand: 'Pin menu' } as const;
 
 /** The wait before the icon rail opens over the page, in ms: a pointer passing across it opens nothing. */
 export const PEEK_OPEN_DELAY = 150;

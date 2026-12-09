@@ -9,15 +9,15 @@ export const VIEW_AS = {
   /** Home, where the app reloads as the viewed person. */
   startPath: '/home',
   banner: {
-    /** "Viewing as Tech Engineer A, view only." */
-    viewing: (name: string) => `Viewing as ${name}, view only.`,
+    /** "Viewing as Tech Engineer A, view only. You can't change anything." Also the reason a disabled control gives (VIEW_ONLY_REASON_ID); the screens' tests read "view only" in it. */
+    viewing: (name: string) => `Viewing as ${name}, view only. You can't change anything.`,
     /** Who is really signed in: the admin, named. */
     signedInAs: (name: string) => `You are signed in as ${name}.`,
     timeLeft: (minutes: number) => `${minutes} min left`,
-    exit: 'Exit',
-    /** The button's accessible name: it starts with the visible word, and says whose viewing ends, for a list of buttons read out of context. */
-    exitAs: (name: string) => `Exit viewing as ${name}`,
-    exiting: 'Leaving…',
+    exit: 'Stop viewing',
+    /** The button's accessible name: it starts with the visible words, and says whose viewing ends, for a list of buttons read out of context. */
+    exitAs: (name: string) => `Stop viewing as ${name}`,
+    exiting: 'Stopping…',
     /** The API refused to end the viewing, and the notice bar has nothing to say about it. */
     exitFailed: "The viewing didn't end. Try again.",
   },

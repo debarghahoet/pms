@@ -129,4 +129,24 @@
     line-height: var(--text-help-lh);
     letter-spacing: var(--text-help-tracking);
   }
+
+  /* the Help section's label: a quiet overline over the tour entries, lined up with the items' words */
+  .sectionLabel {
+    padding-block: var(--space-2) var(--space-1);
+    padding-inline: calc(var(--space-3) + var(--size-border));
+    color: var(--color-text-muted);
+    font-family: var(--text-overline-family);
+    font-size: var(--text-overline);
+    font-weight: var(--text-overline-weight);
+    line-height: var(--text-overline-lh);
+    letter-spacing: var(--text-overline-tracking);
+    text-transform: uppercase;
+  }
+
+  /* space between the menu's groups, not a line (ui-standards 2) */
+  .gap {
+    margin: 0;
+    padding-block-start: var(--space-2);
+    border: 0;
+  }
 }

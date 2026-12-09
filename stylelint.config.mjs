@@ -65,7 +65,7 @@ export default {
       files: [
         '**/Button/*.css', '**/Link/*.css', '**/Menu/*.css', '**/Select/*.css', '**/ComboBox/*.css', '**/Checkbox/*.css', '**/RadioGroup/*.css', '**/Tabs/*.css',
         '**/SegmentedControl/*.css', '**/PeriodPicker/*.css', '**/Pager/*.css', '**/RoleNav/*.css', '**/AppShell/*.css', '**/Drawer/*.css', '**/Toast/*.css', '**/Tree/*.css',
-        '**/routing/personMenu.module.css', '**/routing/shellParts.module.css', '**/routing/menuList.module.css', '**/areas/_kit/kit.module.css',
+        '**/routing/personMenu.module.css', '**/routing/menuList.module.css', '**/areas/_kit/kit.module.css',
       ],
       rules: { 'selector-disallowed-list': null },
     },

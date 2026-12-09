@@ -18,6 +18,14 @@
     line-height: var(--text-help-lh);
     white-space: nowrap;
   }
+  .name {
+    min-inline-size: 0;
+  }
+  /* a total is the number the label labels, so it is the darker of the two (ui-standards 1.4) */
+  .total {
+    color: var(--color-text);
+    font-variant-numeric: var(--font-numeric);
+  }
   .mark {
     flex: none;
     inline-size: var(--space-2);

@@ -40,9 +40,10 @@ describe('the person menu (09 §3.1)', () => {
     openMenu();
     const menu = screen.getByRole('menu');
     // the section is labelled by its header, so the name and the roles are heard with the item
-    expect(within(menu).getByRole('group').getAttribute('aria-labelledby')).toBeTruthy();
-    expect(within(menu).getByRole('group', { name: `${NAME} HR admin Programme owner until Wed 31 Mar 2027` })).toBeTruthy();
-    // the tours this person may take come first (shared/tour): everyone's, here, with no manager or admin capability
+    const identity = within(menu).getByRole('group', { name: `${NAME} HR admin Programme owner until Wed 31 Mar 2027` });
+    expect(identity.getAttribute('aria-labelledby')).toBeTruthy();
+    // the Help section lists the tours this person may take (shared/tour): everyone's, here, with no manager or admin capability; Sign out is last
+    expect(within(within(menu).getByRole('group', { name: 'Help' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone]);
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone, PERSON_MENU.signOut]);
   });
 

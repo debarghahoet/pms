@@ -22,7 +22,7 @@ const rel = (f: string): string => relative(repo, f);
 /** The styles of the controls: buttons, links, menu items, navigation items, segments and the like may change their own fill or ink by one step on hover. */
 const CONTROL_STYLES = [
   'Button', 'Link', 'Menu', 'Select', 'ComboBox', 'Checkbox', 'RadioGroup', 'Tabs', 'SegmentedControl', 'PeriodPicker', 'Pager', 'RoleNav', 'AppShell', 'Drawer', 'Toast', 'Tree',
-  'routing/personMenu', 'routing/shellParts', 'routing/menuList', 'areas/_kit/kit',
+  'routing/personMenu', 'routing/menuList', 'areas/_kit/kit',
 ];
 
 describe('ui standards: icons have four roles', () => {
