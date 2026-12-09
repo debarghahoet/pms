@@ -140,11 +140,12 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 
 - Accent marks what is interactive, what is selected, and the main data series.
 - Status colours follow the six families below and are never decoration. **review**
-- **Status numbers carry their status colour** (the owner's rule, 10 Dec). Only the big value of a KPI tile is coloured, with its unit. The label, the "of 6", the delta chip and the line below stay neutral. The text shades are `--green-700`, `--amber-700` and `--red-700` (or the tokens' text equivalents), which pass 3:1 contrast at 36. **test**
+- **Status numbers carry their status colour** (the owner's rule, 10 Dec). Only the big value of a KPI tile is coloured, with its unit, in the same family as that state's chip (see the state colour map below). The label, the "of 6", the delta chip and the line below stay neutral. The text shades are `--green-700`, `--amber-700` and `--red-700` (or the tokens' text equivalents), which pass 3:1 contrast at 36. **test**
   | Tile | Colour of the value |
   |---|---|
   | On track, On pace, Ahead | green |
-  | At risk, Behind pace, Entry due, Waiting for your decision | amber |
+  | At risk, Behind pace, Entry due | amber |
+  | Waiting for approval or another person's decision | purple, as the same state's chip |
   | Off track, Overdue | red |
   | An average (average progress, average achievement, goal progress, target achievement) | Compared with the share of the period gone: green within 10 points of it or ahead; amber 10 to 25 points behind; red more than 25 behind. This is the targets' pace rule (`PACE_MARGIN`, 10), plus a red band. |
   | Counts with no good or bad meaning (1:1s held, feedback received, people) | neutral ink |
