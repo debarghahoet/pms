@@ -9,6 +9,7 @@ import { Muted } from '../components/text.tsx';
 import { GOALS } from '../copy.ts';
 import { updatedOn } from '../model.ts';
 import { Block } from './Block.tsx';
+import styles from './detail.module.css';
 import { HopButton } from './HopButton.tsx';
 import { SummaryRow } from './SummaryRow.tsx';
 
@@ -21,7 +22,7 @@ export function GoalSummary({ detail, onHop }: { detail: WsOkrObjectiveDetail; o
         cells={[
           { term: GOALS.drawer.owner, value: <PersonCell name={o.owner.displayName} /> },
           { term: GOALS.drawer.period, value: GOALS.period(o.periodKey) },
-          { term: GOALS.drawer.progress, value: <ProgressBar label={GOALS.drawer.progress} hideLabel value={o.progress} valueText={GOALS.drawer.progressText(o.progress)} tone={BAR_TONE[o.status]} size="sm" /> },
+          { term: GOALS.drawer.progress, value: <><span>{GOALS.drawer.progressText(o.progress)}</span><span className={styles.summaryBar}><ProgressBar label={GOALS.drawer.progress} hideLabel hideValue value={o.progress} valueText={GOALS.drawer.progressText(o.progress)} tone={BAR_TONE[o.status]} size="sm" /></span></> },
           { term: GOALS.drawer.status, value: o.state === 'active' ? <StatusPill status={o.status} /> : <StagePill goal={o} /> },
           { term: GOALS.drawer.updated, value: updatedOn(o.updatedAt) },
         ]}

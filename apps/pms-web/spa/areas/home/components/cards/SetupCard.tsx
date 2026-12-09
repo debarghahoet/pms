@@ -11,7 +11,7 @@ import { FactLink } from './parts.tsx';
 
 const S = HOME_PAGE.setup;
 
-export function SetupCard({ data: setup }: { data: NonNullable<WsHome['setup']> }): ReactNode {
+export function SetupCard({ data: setup, alone = false }: { data: NonNullable<WsHome['setup']>; alone?: boolean }): ReactNode {
   const cycle = setup.reviewCycleActive ? S.cycleActive : setup.reviewCycleStarted ? S.cycleStarted : S.cycleNone;
   const facts: readonly { term: string; value: ReactNode; href: string | null; text: string }[] = [
     { term: S.people, value: formatCount(setup.people), href: '/people?view=admin', text: formatCount(setup.people) },
@@ -21,7 +21,7 @@ export function SetupCard({ data: setup }: { data: NonNullable<WsHome['setup']> 
     { term: S.invitations, value: setup.canInvite ? S.canInvite : S.cannotInvite, href: null, text: '' },
   ];
   return (
-    <Card as="section" fixed className="motion-rise" icon="settings" heading={S.title} more={{ label: S.more, items: [{ id: 'open', label: S.managePeople, href: '/people?view=admin' }] }}>
+    <Card as="section" fixed={!alone} className="motion-rise" icon="settings" heading={S.title} more={{ label: S.more, items: [{ id: 'open', label: S.managePeople, href: '/people?view=admin' }] }}>
       {/* ADOPT: SummaryRow (these label-over-value columns are the pattern; their figures take countTone there) */}
       <ul className={styles.setupFacts} role="list">
         {facts.map((fact) => (

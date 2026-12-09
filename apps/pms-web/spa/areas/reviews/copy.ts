@@ -359,7 +359,7 @@ export const REVIEWS = {
       goals: 'Goals',
       goalsNone: 'No goals in this period.',
       targets: 'Targets',
-      form: 'Final grade',
+      form: 'Set the final result',
       finalGrade: 'Final grade',
       finalPotential: 'Final potential',
       note: 'Calibration note',

@@ -186,4 +186,10 @@
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
     white-space: nowrap;
   }
+
+  /* the bar in the progress column takes what the figure leaves */
+  .summaryBar {
+    flex: 1 1 0;
+    min-inline-size: var(--space-6);
+  }
 }

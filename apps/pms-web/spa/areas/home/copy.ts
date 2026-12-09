@@ -365,7 +365,7 @@ export const HOME_PAGE = {
     cycleStarted: 'Started and finished',
     cycleNone: 'Not started',
     canInvite: 'Can be sent from here',
-    cannotInvite: 'Not set up: share the sign-in link yourself',
+    cannotInvite: 'Not set up: share the link',
     managePeople: 'Manage people',
   },
 } as const;

@@ -155,6 +155,23 @@
     font-variant-numeric: var(--font-numeric);
   }
 
+  /* on a phone the nine cells fit the card's height: the count a size smaller, the share left to the cell's name and button text */
+  @media (width < 600px) {
+    .count {
+      font-size: var(--text-xl);
+      line-height: var(--text-xl-lh);
+      letter-spacing: var(--text-xl-tracking);
+    }
+
+    .cell {
+      padding: var(--space-1) var(--space-2);
+    }
+
+    .cellShare {
+      display: none;
+    }
+  }
+
   /* a person in a table cell: a small avatar and the name on one line */
   .person {
     display: inline-flex;
