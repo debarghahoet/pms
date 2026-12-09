@@ -1,0 +1,23 @@
+/* The pager: the range and two buttons, a control high whether or not there is more than one page. */
+@layer components {
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-block-size: var(--size-control-md);
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+  }
+}

@@ -2,6 +2,7 @@ import { type ReactElement, type ReactNode, useId } from 'react';
 import { Button as AriaButton, Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
+import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './Drawer.module.css';
 
 export interface DrawerProps {
@@ -60,9 +61,11 @@ export function Drawer(props: DrawerProps): ReactElement {
               <Heading slot="title" className={cx(styles.title)}>{title}</Heading>
               {description ? <div id={descriptionId} className={styles.description}>{description}</div> : null}
             </div>
-            <AriaButton slot="close" aria-label={closeLabel} className={cx(styles.close)}>
-              <Icon name="cross" />
-            </AriaButton>
+            <Tooltip content={closeLabel} placement="bottom">
+              <AriaButton slot="close" aria-label={closeLabel} className={cx(styles.close)}>
+                <Icon name="cross" />
+              </AriaButton>
+            </Tooltip>
           </div>
           <div className={styles.body}>{children}</div>
           {footer ? <div className={styles.footer}>{footer}</div> : null}

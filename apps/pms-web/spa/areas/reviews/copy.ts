@@ -1,12 +1,18 @@
 // The reviews area's words: every string it shows. Plain words, sentence case. Dates and numbers are formatted by
 // spa/format.ts and model.ts, so a function here takes them already formatted.
+import { formatCount } from '../../format.ts';
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+const EXTENDED = 'Extended';
 
 export const REVIEWS = {
   title: 'Reviews',
   failed: "Reviews couldn't be loaded.",
   tryAgain: 'Try again',
+  /** Said in words under a field's label, since a mark alone would not be read out. */
+  required: 'Required',
+  /** The length of what is typed, under a long field. */
+  charCount: (used: number, max: number) => `${formatCount(used)} of ${formatCount(max)} characters`,
   tabs: { label: 'Review views', mine: 'My reviews', team: 'Team reviews', cycles: 'Cycles', calibration: 'Calibration', grades: 'Grade scale' },
 
   stage: {
@@ -35,12 +41,10 @@ export const REVIEWS = {
   due: (date: string) => `Due ${date}`,
   overdue: (date: string) => `Overdue since ${date}`,
   noDue: 'No due date',
-  extended: 'Extended',
 
   mine: {
     heading: 'Your reviews',
     note: 'Each cycle you are part of, newest first.',
-    todoHeading: 'Needs you',
     tiles: {
       stage: 'Your review stage',
       noReview: 'None yet',
@@ -89,7 +93,7 @@ export const REVIEWS = {
   },
 
   team: {
-    heading: 'Your team',
+    heading: 'People in this cycle',
     caption: 'Reviews of the people on your team',
     cycle: 'Cycle',
     filtersLabel: 'Team review filters',
@@ -133,7 +137,6 @@ export const REVIEWS = {
       ofTotal: (total: number) => `of ${total}`,
       share: (percent: number) => `${percent}% done`,
       open: 'See who',
-      noPeople: 'No people yet',
     },
     columns: { name: 'Cycle', stage: 'Stage', period: 'Period', progress: 'Progress', due: 'Due' },
     progress: (done: number, total: number) => `${done} of ${total}`,
@@ -149,6 +152,7 @@ export const REVIEWS = {
       submit: 'Create cycle',
       creating: 'Creating…',
       cancel: 'Cancel',
+      defaultName: (firstHalf: boolean, year: string) => `${firstHalf ? 'First' : 'Second'} half ${year} review`,
       created: (name: string) => `Cycle "${name}" created`,
       createdNext: 'Open it from the list and start it when you are ready.',
       more: 'Dates and due dates',
@@ -164,6 +168,7 @@ export const REVIEWS = {
         everyoneWord: 'Everyone active',
         departments: 'Chosen departments',
         departmentList: 'Departments',
+        department: (name: string, people: string) => `${name} (${people})`,
       },
       errors: {
         name: 'Give the cycle a name.',
@@ -230,6 +235,7 @@ export const REVIEWS = {
       tooMany: 'Choose at most 100 people at a time.',
       dateRequired: 'Choose a date later than the cycle’s due date and than each chosen person’s own.',
       over: 'This stage is over, so its due date can no longer be extended.',
+      person: (name: string, due: string, extended: boolean) => `${name} · ${due}${extended ? ` · ${EXTENDED}` : ''}`,
     },
   },
 
@@ -265,10 +271,9 @@ export const REVIEWS = {
       note: 'Each person sits where their grade’s performance band meets their potential.',
       caption: 'Performance by potential',
       performance: 'Performance',
-      potential: 'Potential',
-      cell: (band: string, potential: string, count: number) => `${band} performance, ${potential.toLowerCase()} potential: ${plural(count, 'person', 'people')}`,
       unplaced: (count: number) => `${plural(count, 'person is', 'people are')} not on the grid: they have no grade or no potential yet.`,
       emptyCell: 'No one',
+      people: (count: number) => plural(count, 'person', 'people'),
     },
     table: {
       heading: 'Everyone in the cycle',
@@ -277,7 +282,6 @@ export const REVIEWS = {
       noManager: 'No manager',
       recommended: 'Recommended',
       held: 'Held back',
-      heldWhy: 'Your own review: another admin sets its grade',
       noGradeYet: 'None yet',
       filter: { all: 'Everyone', todo: 'No final grade yet' },
     },
@@ -330,6 +334,13 @@ export const REVIEWS = {
     remove: 'Remove',
     up: 'Move up',
     down: 'Move down',
+    /** The same words with the grade's name, for the screen reader: each card has its own buttons. */
+    upFor: (name: string) => `Move up: ${name}`,
+    downFor: (name: string) => `Move down: ${name}`,
+    removeFor: (name: string) => `Remove: ${name}`,
+    moved: (name: string, place: number, total: number) => `${name} moved to place ${place} of ${total}`,
+    removed: (name: string) => `${name} removed`,
+    added: (place: number) => `Grade ${place} added`,
     fields: { label: 'Name', description: 'What it means', band: 'Performance band', share: 'Expected share (%)' },
     bandHelp: 'Where this grade sits when performance is set against potential.',
     shareHelp: 'The share of people this grade is expected for. Leave every share empty, or make them add to 100.',
@@ -346,7 +357,6 @@ export const REVIEWS = {
       count: 'Keep between 2 and 10 grades.',
     },
     failed: "The grade scale couldn't be loaded.",
-    newLabel: 'New grade',
   },
 
   review: {
@@ -361,7 +371,7 @@ export const REVIEWS = {
     failed: "This review couldn't be loaded.",
     back: 'Back to reviews',
     backTeam: 'Back to team reviews',
-    tooLong: (max: string) => `Use at most ${max} characters.`,
+    tooLong: (max: number) => `Use at most ${formatCount(max)} characters.`,
     summary: {
       heading: 'About this review',
       person: 'Person',
@@ -394,7 +404,6 @@ export const REVIEWS = {
       draftNote: 'This is your draft. Nobody else can see it until you send it.',
       required: 'Answer this question.',
       gradeRequired: 'Choose the grade you suggest.',
-      rating: (n: number) => `${n}`,
     },
     manager: {
       heading: 'Manager’s assessment',
@@ -442,7 +451,7 @@ export const REVIEWS = {
         done: 'Result acknowledged',
         doneNext: 'Your manager and the admins can see it.',
         on: (date: string) => `Acknowledged ${date}`,
-        yourComment: 'Your comment',
+        noComment: 'No comment added',
       },
     },
     context: {
@@ -460,7 +469,8 @@ export const REVIEWS = {
       status: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' },
     },
     ratings: ['Very low', 'Low', 'Fair', 'High', 'Very high'],
+    ratingOf: (rating: number) => `${rating} / 5`,
+    ratingOption: (rating: number, word: string) => `${rating} ${word}`.trim(),
   },
 
-  common: { save: 'Save', cancel: 'Cancel', close: 'Close', loading: 'Loading…', person: 'Person' },
 } as const;

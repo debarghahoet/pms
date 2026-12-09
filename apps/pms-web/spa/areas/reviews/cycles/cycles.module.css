@@ -1,0 +1,23 @@
+/* The cycles screen's own parts: two fields side by side, and the scrolling list of people to give more time. Tokens only. */
+@layer components {
+  /* a row of two fields that sit side by side on a wide screen and stack on a narrow one */
+  .pair {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+
+  .checks {
+    display: grid;
+    gap: var(--space-1);
+    max-block-size: 50svh;
+    overflow-y: auto;
+  }
+}

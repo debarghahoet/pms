@@ -12,7 +12,7 @@ import {
   SIGNING_IN,
   SIGN_IN_PAGE,
 } from './copy.ts';
-import { browser, loginUrl } from './signIn.tsx';
+import { browser, loginUrl } from './useSignIn.ts';
 
 beforeEach(() => mountAnnouncer());
 afterEach(() => {

@@ -1,0 +1,42 @@
+/* Goals' shared small parts: a person, a goal's name and its quiet second line, figures, and the progress cell. Tokens only. */
+@layer components {
+  /* a person: an avatar beside a name */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .numbers {
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+
+  /* the progress cell: a bar and its figure, never narrower than this */
+  .meter {
+    display: block;
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+}

@@ -7,9 +7,13 @@ import type { ReactNode } from 'react';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { Page } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
+import layout from './components/components.module.css';
+import { Tiles } from './components/Tiles.tsx';
 import { ONE_ON_ONES } from './copy.ts';
-import { ACTION_COLUMNS, ActionFilters, EveryoneFilters, meetingColumns, Tiles } from './parts.tsx';
-import styles from './one-on-ones.module.css';
+import { ACTION_COLUMNS, meetingColumns } from './list/columns.tsx';
+import { ActionFilters, EveryoneFilters } from './list/filters.tsx';
+import styles from './meeting/meeting.module.css';
+import { visibleTab } from './model.ts';
 
 const listApi = getRouteApi('/signed-in/one-on-ones');
 
@@ -17,18 +21,22 @@ export function OneOnOnesPending(): ReactNode {
   const search = listApi.useSearch();
   const { session } = useWorkspace();
   const admin = session.capabilities.includes('workspace.admin');
-  const tab = search.tab === 'everyone' && !admin ? 'upcoming' : (search.tab ?? 'upcoming');
+  const tab = visibleTab(search.tab, admin);
   const columns =
     tab === 'actions'
       ? ACTION_COLUMNS.map((column) => ({ ...column, cell: () => null }))
       : meetingColumns(tab === 'everyone' ? 'everyone' : 'mine', '', session.person.id).map((column) => ({ ...column, cell: () => null }));
   return (
-    <Page title={ONE_ON_ONES.title} busy actions={
+    <Page
+      title={ONE_ON_ONES.title}
+      busy
+      actions={
         <Button variant="primary" isPending pendingLabel={PAGE_STATES.reloading}>
           {ONE_ON_ONES.schedule}
         </Button>
-      }>
-      <div className={styles.stack}>
+      }
+    >
+      <div className={layout.stack}>
         <Tiles figures={null} today="" me={session.person.id} />
         <Tabs
           aria-label={ONE_ON_ONES.tabs.label}
@@ -41,7 +49,7 @@ export function OneOnOnesPending(): ReactNode {
           ]}
         >
           {/* the same filters as the loaded tab, so the table below them does not move when it arrives */}
-          <div className={styles.stack}>
+          <div className={layout.stack}>
             {tab === 'actions' ? <ActionFilters owner={search.owner ?? 'me'} state={search.state ?? 'open'} /> : null}
             {tab === 'everyone' ? <EveryoneFilters when={search.when ?? 'upcoming'} /> : null}
             <DataTable caption={ONE_ON_ONES.title} columns={columns} rows={[]} rowKey={() => ''} loading />
@@ -55,7 +63,7 @@ export function OneOnOnesPending(): ReactNode {
 /** The meeting page's boxes: two cards of rows beside two cards of notes. */
 export function MeetingPending(): ReactNode {
   const rows = (
-    <div className={styles.items}>
+    <div className={layout.items}>
       {[0, 1, 2].map((row) => (
         <div key={row} className={styles.skeletonLine}>
           <SkeletonBar width={row === 0 ? '70%' : row === 1 ? '55%' : '62%'} />

@@ -7,9 +7,10 @@ import { REVIEWS } from './copy.ts';
 import { currentTab, reviewsSearch, tabsFor } from './model.ts';
 import { loadReview, loadReviews } from './queries.ts';
 import { ReviewPending, ReviewsPending } from './skeleton.tsx';
+import { preloadTab } from './tabs.ts';
 
 const ReviewsPage = lazyPage(() => import('./pages.tsx'), 'ReviewsPage');
-const ReviewPage = lazyPage(() => import('./pages.tsx'), 'ReviewPage');
+const ReviewPage = lazyPage(() => import('./review/ReviewPage.tsx'), 'ReviewPage');
 
 // Each route is its own const: created inside `satisfies Area`, it would take AnyRoute as its contextual type and
 // lose its own (TanStack Router infers its generics from it), turning every route's type in the tree into `any`.
@@ -22,11 +23,16 @@ const reviewsRoute = createRoute({
   // opening a record leaves the list as it is.
   loaderDeps: ({ search }) => ({ tab: search.tab, cycle: search.cycle }),
   loader: {
-    handler: ({ context, deps }) =>
-      loadReviews(context.queryClient, context.api, {
-        tab: currentTab({ tab: deps.tab }, tabsFor(context.session.capabilities)),
-        cycle: deps.cycle,
-      }, context.session.capabilities.includes('workspace.manager') || context.session.capabilities.includes('workspace.admin')),
+    handler: async ({ context, deps }) => {
+      const { capabilities } = context.session;
+      const tab = currentTab({ tab: deps.tab }, tabsFor(capabilities));
+      // the tab's code comes with its data, so the page renders with both
+      const [loaded] = await Promise.all([
+        loadReviews(context.queryClient, context.api, { tab, cycle: deps.cycle }, capabilities.includes('workspace.manager') || capabilities.includes('workspace.admin')),
+        preloadTab(tab),
+      ]);
+      return loaded;
+    },
     staleReloadMode: 'blocking',
   },
   pendingComponent: ReviewsPending,

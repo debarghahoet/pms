@@ -1,0 +1,12 @@
+/* A line of help-sized text in the muted colour: a role under a name, "None" where a link would be, a trend's words. */
+@layer components {
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+}

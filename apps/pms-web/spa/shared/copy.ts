@@ -22,3 +22,19 @@ export const PERSON_PICKER = {
   /** In the open list, when the search couldn't be read. The shell's notice bar says why, when it knows. */
   failed: "People couldn't be loaded. Type again to search again.",
 } as const;
+
+/** A check-in task's words (shared/tasks.ts), used by My tasks and Home's attention list alike. */
+export const TASK_WORDS = {
+  /** 09 §3.4's verbs and objects. */
+  hold: (person: string) => `Hold the check-in with ${person}`,
+  acknowledge: (date: string) => `Acknowledge your check-in of ${date}`,
+  /** 12 CMP-35 DueBadge's patterns: the date first, the relative part beside it, never alone (UX-07, 09 §9.4). */
+  due: {
+    /** "Due Fri 26 Feb · in 2 days"; "Due Wed 24 Feb · today" *(proposal: 09 §3.5's "Due today", with its date)*. */
+    upcoming: (date: string, days: number) => `Due ${date} · ${days === 0 ? 'today' : days === 1 ? 'in 1 day' : `in ${days} days`}`,
+    /** "Overdue by 2 days (was due Wed 9 Dec)" (UX-07). */
+    overdue: (date: string, days: number) => `Overdue by ${days} ${days === 1 ? 'day' : 'days'} (was due ${date})`,
+    /** A check-in in its grace period (BR-30; SCR-04's "it can still be submitted until Sat 5 Dec"). */
+    grace: (overdue: string, closes: string) => `${overdue}: it can still be submitted until ${closes}`,
+  },
+} as const;

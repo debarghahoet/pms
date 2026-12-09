@@ -1,4 +1,5 @@
-// Dates and times as every screen shows them: in IST, whatever the device's zone (09 §9.4, NFR-23; 08 §7.1).
+// Dates and times as every screen shows them: in IST, whatever the device's zone (09 §9.4, NFR-23; 08 §7.1); and whole
+// counts in the Indian number format.
 // 08 §2.6 puts these formatters in @pms/contracts/format.ts, shared with the email templates; it has none yet, so
 // the SPA keeps them here until AG-03 adopts them there (TODO(AG-03): `formatIstDate` and friends).
 // Business dates are `YYYY-MM-DD` in IST; instants are ISO 8601 UTC. `Date` objects are never made (LL-05): Intl
@@ -94,4 +95,11 @@ export function formatTime(instant: string): string {
 /** An instant as a date and a time: "Tue 2 Mar 2027 16:40 IST" (09 §9.1). */
 export function formatDateTime(instant: string): string {
   return `${formatDate(istDateOf(instant))} ${formatTime(instant)}`;
+}
+
+const count = new Intl.NumberFormat(LOCALE);
+
+/** A whole count in the Indian number format ("1,20,000"), as every screen writes one. */
+export function formatCount(value: number): string {
+  return count.format(value);
 }

@@ -1,5 +1,6 @@
 import { type ReactElement, useId } from 'react';
 import { cx } from '../cx.ts';
+import { ONE_DECIMAL } from '../format.ts';
 import '../motion.css';
 import styles from './Sparkline.module.css';
 
@@ -27,16 +28,14 @@ const WIDTH = 128;
 const HEIGHT = 32;
 const PAD = 4;
 
-const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
-
 /** The sentence a sparkline says when the caller gives none. */
 export function describeTrend(values: readonly number[]): string {
   const first = values[0];
   const last = values[values.length - 1];
   if (first === undefined || last === undefined) return 'No data yet.';
-  if (values.length === 1) return `One value: ${number.format(first)}.`;
-  const move = last === first ? 'no change' : `${last > first ? 'up' : 'down'} ${number.format(Math.abs(last - first))}`;
-  return `${values.length} values, from ${number.format(first)} to ${number.format(last)}: ${move}.`;
+  if (values.length === 1) return `One value: ${ONE_DECIMAL.format(first)}.`;
+  const move = last === first ? 'no change' : `${last > first ? 'up' : 'down'} ${ONE_DECIMAL.format(Math.abs(last - first))}`;
+  return `${values.length} values, from ${ONE_DECIMAL.format(first)} to ${ONE_DECIMAL.format(last)}: ${move}.`;
 }
 
 interface Point { x: number; y: number }

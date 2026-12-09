@@ -3,105 +3,17 @@
 // their address, the admin table with its states and row actions, adding one person (success and refusal), deactivating
 // with a confirmation, adding several from a file, the departments, a person's own page, view-only and the skeleton.
 // Synthetic people, named by role.
-import {
-  WS_PEOPLE_ENDPOINTS,
-  type WsPeopleAdminRow,
-  type WsPeopleCard,
-  type WsPeopleDepartment,
-  type WsPeoplePerson,
-} from '@pms/contracts/api';
-import { toast } from '@pms/ui';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WS_PEOPLE_ENDPOINTS, type WsPeopleAdminRow, type WsPeopleDepartment, type WsPeoplePerson } from '@pms/contracts/api';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
-import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
-import { apiError, fakeId, on, signedIn, wsPerson, type FakeWorker } from '../../testing/fakeWorker.ts';
-import { BULK_REQUESTS_PER_MINUTE, BULK_RETRY_WAIT_MS } from './bulk.tsx';
+import { openApp } from '../../testing/app.ts';
+import { apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
+import { BULK_REQUESTS_PER_MINUTE, BULK_RETRY_WAIT_MS } from './bulk/pacing.ts';
 import { invitationMessage, PEOPLE, refusalText } from './copy.ts';
+import { ADMIN, adminRow, AT, DEPARTMENTS, departmentsOf, directoryOf, main, open, PEOPLE_CARDS, posts, press, reads, ROSTER, rosterOf, TECH, usePeopleTestSetup } from './fixtures.ts';
 
-beforeAll(async () => {
-  await import('./pages.tsx');
-});
-beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  mountAnnouncer();
-});
-afterEach(() => {
-  cleanup();
-  toast.clear();
-  unmountAnnouncer();
-  document.title = '';
-  vi.useRealTimers();
-});
-
-const ADMIN = { capabilities: ['workspace.admin' as const] };
-const AT = '2026-12-01T05:30:00.000Z';
-const TECH = { id: fakeId(900), name: 'Technology' };
-const OPS = { id: fakeId(901), name: 'Operations' };
-
-const DEPARTMENTS: WsPeopleDepartment[] = [
-  { id: TECH.id, name: TECH.name, parent: null, head: null, peopleCount: 2 },
-  { id: OPS.id, name: OPS.name, parent: null, head: { id: fakeId(1), displayName: 'Tech Manager A' }, peopleCount: 1 },
-];
-
-const card = (n: number, displayName: string, more: Partial<WsPeopleCard> = {}): WsPeopleCard => ({
-  id: fakeId(n),
-  displayName,
-  designation: 'Engineer',
-  department: TECH,
-  manager: { id: fakeId(1), displayName: 'Tech Manager A' },
-  ...more,
-});
-
-const adminRow = (n: number, displayName: string, more: Partial<WsPeopleAdminRow> = {}): WsPeopleAdminRow => ({
-  id: fakeId(n),
-  displayName,
-  workEmail: `${displayName.toLowerCase().replaceAll(' ', '.')}@synthetic.example`,
-  designation: 'Engineer',
-  department: TECH,
-  manager: { id: fakeId(1), displayName: 'Tech Manager A' },
-  employmentType: 'employee',
-  joinedOn: '2026-11-02',
-  exitedOn: null,
-  state: 'active',
-  isAdmin: false,
-  invitation: null,
-  ...more,
-});
-
-const PEOPLE_CARDS = [card(1, 'Tech Manager A', { designation: 'Engineering manager', manager: null }), card(2, 'Tech Engineer A'), card(3, 'Tech Engineer B', { department: null, designation: null })];
-const ROSTER = [
-  adminRow(1, 'Tech Manager A', { isAdmin: true }),
-  adminRow(2, 'Tech Engineer A', { state: 'invited', invitation: { sendState: 'not_configured', invitedAt: AT, lastSentAt: null } }),
-  adminRow(3, 'Tech Engineer B', { state: 'deactivated', exitedOn: '2026-12-01' }),
-];
-
-const directoryOf = (items: WsPeopleCard[], onRead?: (q: string | undefined) => void) =>
-  on(WS_PEOPLE_ENDPOINTS['API-300'], ({ query }) => {
-    onRead?.(query.q);
-    const shown = query.q === undefined ? items : items.filter((p) => p.displayName.toLowerCase().includes(query.q?.toLowerCase() ?? ''));
-    return { items: shown, total: shown.length };
-  });
-const departmentsOf = (items: WsPeopleDepartment[] = DEPARTMENTS) => on(WS_PEOPLE_ENDPOINTS['API-301'], () => ({ items }));
-const rosterOf = (items: WsPeopleAdminRow[]) =>
-  on(WS_PEOPLE_ENDPOINTS['API-302'], ({ query }) => {
-    const shown = query.state === undefined ? items : items.filter((p) => p.state === query.state);
-    const count = (state: string) => items.filter((p) => p.state === state).length;
-    return { items: shown, total: shown.length, counts: { all: items.length, invited: count('invited'), active: count('active'), deactivated: count('deactivated') } };
-  });
-
-const main = () => screen.getByRole('main');
-const press = (name: string | RegExp) => act(() => fireEvent.click(screen.getByRole('button', { name })));
-const reads = (worker: FakeWorker, path: string) => worker.calls.filter((call) => call.startsWith(`GET ${path}`)).length;
-const posts = (worker: FakeWorker, path: string) => worker.requests.filter((request) => request.init.method === 'POST' && request.url === path);
-
-/** `openApp` at `path`, once the table's first rows are in. */
-async function open(path: string, worker: FakeWorker, firstRow = 'Tech Engineer A') {
-  const app = await openApp(path, worker);
-  await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull());
-  await screen.findAllByText(firstRow); // the same name may also be a drawer's title
-  return app;
-}
+usePeopleTestSetup();
 
 describe('People: the directory', () => {
   it('shows everyone the people, each with their designation, department and manager, and no address', async () => {
@@ -144,7 +56,7 @@ describe('People: the directory', () => {
   it('says nobody matches, with one action that clears the filters', async () => {
     const worker = signedIn({}, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf() });
     await open('/people?q=zzz', worker, PEOPLE.directory.noMatch.title);
-    expect(within(main()).getByRole('heading', { level: 3 }).textContent).toBe(PEOPLE.directory.noMatch.title);
+    expect(within(main()).getByRole('heading', { level: 2 }).textContent).toBe(PEOPLE.directory.noMatch.title);
     await press(PEOPLE.filters.clear);
     expect(await screen.findByText('Tech Engineer A')).toBeTruthy();
   });

@@ -1,0 +1,35 @@
+/* The people area's small pieces of text: a person's cell, a name, a quiet second line. Tokens only. */
+@layer components {
+  /* a person: an avatar beside a name, and under it their designation */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .text {
+    overflow-wrap: anywhere;
+  }
+}

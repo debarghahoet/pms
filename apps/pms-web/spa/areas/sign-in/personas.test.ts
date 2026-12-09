@@ -10,7 +10,7 @@ import { PERSON_MENU } from '../../routing/personMenu.tsx';
 import { SESSION, apiError, json, noContent, signedIn, signedOut, type Answer } from '../../testing/fakeWorker.ts';
 import { OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE, SIGNING_IN, SIGN_IN_PAGE, STEP_UP_TITLE } from './copy.ts';
 import { PERSONA_COPY, PERSONA_MESSAGES } from './personas.tsx';
-import { browser } from './signIn.tsx';
+import { browser } from './useSignIn.ts';
 
 vi.hoisted(() => vi.stubEnv('MODE', 'staging'));
 
@@ -269,6 +269,29 @@ describe("SCR-01's persona picker (08 §A4.1a)", () => {
     expect(reservedLine()?.textContent).toBe('');
     expect(screen.getByRole('button', { name: PERSONA_COPY.signIn }).getAttribute('aria-disabled')).toBeNull();
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe('SCR-01 on staging, for people who use a keyboard or a screen reader', () => {
+  it('has one h1 and one h2 over the picker, every control named, and the held button described by its visible reason', async () => {
+    await openApp('/sign-in', staging());
+    const levels = [...document.querySelectorAll('main h1, main h2, main h3')].map((node) => Number(node.tagName.slice(1)));
+    expect(levels).toEqual([1, 2]);
+    const section = screen.getByRole('heading', { level: 2, name: PERSONA_COPY.heading }).closest('section') as HTMLElement;
+    expect(section.getAttribute('aria-labelledby')).toBe(screen.getByRole('heading', { level: 2 }).id);
+    // the picker and the code each have a visible label; the submit is a button of its own
+    expect(within(section).getByLabelText(PERSONA_COPY.accessCode)).toBeTruthy();
+    expect(within(section).getByText(PERSONA_COPY.persona)).toBeTruthy();
+    expect(within(section).getByRole('button', { name: PERSONA_COPY.signIn })).toBeTruthy();
+    const provider = screen.getByRole('button', { name: SIGN_IN_PAGE.action });
+    expect(provider.getAttribute('aria-disabled')).toBe('true');
+    expect(describedBy(provider)).toContain(PERSONA_COPY.googleHeld);
+  });
+
+  it('has one h1 and no other heading on the step-up page', async () => {
+    await openApp('/sign-in/step-up?persona=tech_manager', staging());
+    expect([...document.querySelectorAll('main h1, main h2, main h3')].map((node) => node.tagName)).toEqual(['H1']);
+    expect(screen.getByLabelText(PERSONA_COPY.accessCode)).toBeTruthy();
   });
 });
 

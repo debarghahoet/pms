@@ -110,9 +110,13 @@ export interface PageErrorProps {
 export function PageError({ children, variant = 'error', retry }: PageErrorProps): ReactElement {
   const router = useRouter();
   const run = retry ?? (() => router.invalidate());
+  // An out-of-date page is the answer to something the person did (a write, then the read after it failed), and the page
+  // already shows: a polite status, so it is read out and not found only by reading on (the kit's `live`). A page that
+  // failed to load has nothing else on it, and the route change has already named it.
   return (
     <InlineMessage
       variant={variant}
+      live={variant === 'warning'}
       actions={<TryAgain run={run} label={PAGE_STATES.reload} pendingLabel={PAGE_STATES.reloading} />}
     >
       {children ?? (variant === 'error' ? PAGE_STATES.failed : PAGE_STATES.outOfDate)}

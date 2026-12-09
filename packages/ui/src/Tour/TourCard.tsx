@@ -1,0 +1,56 @@
+import type { ReactElement, Ref } from 'react';
+import { Button } from '../Button/Button.tsx';
+import '../motion.css';
+import type { TourPlacement } from './geometry.ts';
+import styles from './Tour.module.css';
+import type { TourLabels } from './tourTypes.ts';
+
+export interface TourCardProps {
+  ref: Ref<HTMLDivElement>;
+  labels: TourLabels;
+  /** The step's place, counting from 0, and how many steps there are. */
+  index: number;
+  total: number;
+  title: string;
+  body: string;
+  placement: TourPlacement;
+  onSkip: () => void;
+  onBack: () => void;
+  onNext: () => void;
+}
+
+/** The small card beside the spotlight: the step's place, its words, and Skip, Back and Next (Done on the last). It holds no state and calls the API of nothing. */
+export function TourCard({ ref, labels, index, total, title, body, placement, onSkip, onBack, onNext }: TourCardProps): ReactElement {
+  const last = index === total - 1;
+  return (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-modal="false"
+      aria-label={labels.region}
+      tabIndex={-1}
+      className={styles.card}
+      data-motion="rise"
+      data-placement={placement}
+    >
+      <p className={styles.progress}>{labels.step(index + 1, total)}</p>
+      <h2 className={styles.title}>{title}</h2>
+      <p className={styles.body}>{body}</p>
+      <div className={styles.footer}>
+        <Button variant="quiet" onPress={onSkip}>
+          {labels.skip}
+        </Button>
+        <div className={styles.moves}>
+          {index > 0 ? (
+            <Button variant="secondary" onPress={onBack}>
+              {labels.back}
+            </Button>
+          ) : null}
+          <Button variant="primary" onPress={onNext}>
+            {last ? labels.done : labels.next}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

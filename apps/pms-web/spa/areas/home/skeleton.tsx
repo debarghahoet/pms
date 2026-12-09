@@ -5,28 +5,31 @@
 // block) is not drawn: it arrives below or beside what is always there.
 import { Card, SkeletonBar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CardGrid, Page, Section } from '../../shared/layout.tsx';
+import text from './components/text.module.css';
+import { AttentionItemSkeleton } from './components/attention/AttentionItem.tsx';
+import attention from './components/attention/attention.module.css';
+import { PeriodTabs } from './components/period/PeriodTabs.tsx';
+import styles from './components/period/period.module.css';
 import { HOME_PAGE } from './copy.ts';
-import styles from './home.module.css';
-import { periodOf } from './model.ts';
-import { AttentionItem, Figure } from './parts.tsx';
-import { PeriodTabs } from './tabs.tsx';
+import { periodOf } from './route.ts';
+import { Kpi } from '../_kit/Kpi.tsx';
 
 const homeApi = getRouteApi('/signed-in/home');
 const H = HOME_PAGE;
 
 function FigureSkeleton({ label, trend }: { label: string; trend?: true }): ReactNode {
-  return <Figure loading label={label} value={0} helper="" {...(trend === undefined ? {} : { trend: [] })} href="/home" />;
+  return <Kpi loading label={label} value={0} helper="" {...(trend === undefined ? {} : { trend: [] })} href="/home" />;
 }
 
-/** A card's frame while it loads: its heading, and a block as tall as its body tends to be (`rows` of 40) with bars at its top. */
-function CardSkeleton({ heading, rows }: { heading: string; rows: number }): ReactNode {
+/** A card's frame while it loads: its heading, and a block as tall as its body tends to be (12 or 8 rows of 40) with bars at its top. */
+function CardSkeleton({ heading, size }: { heading: string; size: 'tall' | 'short' }): ReactNode {
   return (
     <Card as="section" heading={heading}>
-      <div className={styles.skeletonBlock} style={{ '--rows': rows } as CSSProperties}>
+      <div className={styles.skeletonBlock} data-size={size}>
         {[0, 1, 2].map((index) => (
-          <span key={index} className={styles.rowTitle}>
+          <span key={index} className={text.title}>
             <SkeletonBar width={index === 0 ? '70%' : index === 1 ? '45%' : '58%'} />
           </span>
         ))}
@@ -41,9 +44,9 @@ export function HomePending(): ReactNode {
     <Page title={H.title} meta={<SkeletonBar width="40%" />} busy>
       <Section title={H.attention.title} note={H.attention.note}>
         <Card padding="sm">
-          <ul className={styles.rows} role="list">
+          <ul className={attention.rows} role="list">
             {[0, 1, 2, 3].map((index) => (
-              <AttentionItem key={index} row={null} index={index} />
+              <AttentionItemSkeleton key={index} />
             ))}
           </ul>
         </Card>
@@ -57,12 +60,12 @@ export function HomePending(): ReactNode {
             <FigureSkeleton label={H.tiles.behind} />
           </CardGrid>
           <div className={styles.pair}>
-            <CardSkeleton heading={H.goals.title} rows={12} />
-            <CardSkeleton heading={H.targets.title} rows={12} />
+            <CardSkeleton heading={H.goals.title} size="tall" />
+            <CardSkeleton heading={H.targets.title} size="tall" />
           </div>
           <div className={styles.pair}>
-            <CardSkeleton heading={H.oneOnOnes.title} rows={8} />
-            <CardSkeleton heading={H.review.title} rows={8} />
+            <CardSkeleton heading={H.oneOnOnes.title} size="short" />
+            <CardSkeleton heading={H.review.title} size="short" />
           </div>
           <Section title={H.feedback.title} note={H.feedback.note}>
             <CardGrid columns={4} dense>

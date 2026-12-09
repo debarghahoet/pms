@@ -1,0 +1,40 @@
+// The Overview tab for a loaded answer: the figures, or the designed empty state when there is nothing to measure.
+import type { WsInsightsOverview } from '@pms/contracts/api';
+import { Button } from '@pms/ui';
+import type { ReactNode } from 'react';
+import { PageEmpty } from '../../../../shared/layout.tsx';
+import { INSIGHTS } from '../../copy.ts';
+import type { InsightsSearch } from '../../search.ts';
+import { NoneInDepartment } from '../NoPeople.tsx';
+import { OverviewBody } from './OverviewBody.tsx';
+
+export interface OverviewTabProps {
+  data: WsInsightsOverview;
+  search: InsightsSearch;
+  /** Add people: offered to an admin who has just started. Left out when nothing can be added (viewing as someone). */
+  onAddPeople: (() => void) | undefined;
+  onOpenGoals: () => void;
+  onShowAllDepartments: () => void;
+}
+
+/** True when there is nothing to measure yet: no goal, target, one-on-one, feedback request or review. */
+function isBare(o: WsInsightsOverview): boolean {
+  return o.goals.active + o.goals.awaitingApproval === 0 && o.targets.count === 0 && o.oneOnOnes.held === 0 && o.oneOnOnes.previousHeld === 0 && o.feedback.asked === 0 && o.reviews.total === 0;
+}
+
+export function OverviewTab({ data, search, onAddPeople, onOpenGoals, onShowAllDepartments }: OverviewTabProps): ReactNode {
+  if (search.department !== undefined && data.people === 0) return <NoneInDepartment onShowAll={onShowAllDepartments} />;
+  if (!isBare(data)) return <OverviewBody overview={data} search={search} />;
+  // on their own, an admin's first step is to add people; everyone else's is a goal
+  const action =
+    onAddPeople !== undefined && data.people <= 1 ? (
+      <Button onPress={onAddPeople}>{INSIGHTS.people.none.add}</Button>
+    ) : (
+      <Button onPress={onOpenGoals}>{INSIGHTS.empty.action}</Button>
+    );
+  return (
+    <PageEmpty title={INSIGHTS.empty.title} action={action}>
+      {INSIGHTS.empty.body}
+    </PageEmpty>
+  );
+}

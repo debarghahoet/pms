@@ -9,7 +9,9 @@ import { Radio, RadioGroup } from '../RadioGroup/RadioGroup.tsx';
 import { Select, SelectItem } from '../Select/Select.tsx';
 import { TextArea } from '../TextArea/TextArea.tsx';
 import { TextField } from '../TextField/TextField.tsx';
-import { FormShell, type FormShellHandle, SAVE_EVERY_MS, formText } from './FormShell.tsx';
+import { SAVE_EVERY_MS } from './autosave.ts';
+import { FormShell, type FormShellHandle } from './FormShell.tsx';
+import { formText } from './formText.ts';
 
 afterEach(() => {
   cleanup();

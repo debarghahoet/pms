@@ -1,9 +1,7 @@
-import { Children, Fragment, type ReactElement, type ReactNode, isValidElement, useId, useRef } from 'react';
-import { useBlockSizeProperty } from '../blockSize.ts';
+import { Fragment, type ReactElement, type ReactNode, useId } from 'react';
 import { Button } from '../Button/Button.tsx';
-import { cx } from '../cx.ts';
-import { Icon } from '../Icon/Icon.tsx';
 import styles from './Banner.module.css';
+import { type Picked, pick } from './pick.ts';
 
 /** `data-*` attributes go to the root element, so a caller can mark a banner (a build check, a test). */
 export type DataAttributes = { [key: `data-${string}`]: string | number | boolean | undefined };
@@ -29,26 +27,6 @@ export type BannerProps = DataAttributes & {
     | { kind: DismissibleKind; onDismiss: () => void }
     | { kind: Exclude<BannerKind, DismissibleKind>; onDismiss?: never }
   );
-
-/** The bottom notice bar's three (11 §11.7 rules 2 and 5), in priority order: one shows at a time. */
-export const NOTICE_ORDER = ['paused', 'read-only', 'network'] as const;
-export type NoticeKind = (typeof NOTICE_ORDER)[number];
-
-export type NoticeProps = DataAttributes & {
-  kind: NoticeKind;
-  /** The words: 09 §3.8's and §9.5's, written by the caller. They never change while it shows (rule 4). */
-  children: ReactNode;
-  /** "Copy text" when paused (UX-33); "Try again" for the network. */
-  action?: ReactNode;
-};
-
-// the paused banner takes the warning colours and the error shape (11 §2.5, §9.1); the network notice
-// is an error message too (09 §9.5); information banners lead with their words, with no icon
-const NOTICE_LOOK = {
-  paused: { tone: 'warning', icon: true, role: 'alert' },
-  'read-only': { tone: 'info', icon: false, role: 'status' },
-  network: { tone: 'warning', icon: true, role: 'status' },
-} as const;
 
 /** 11 §15.2: after a dismiss, focus goes to the page's h1, never to the body. */
 function focusPageHeading(): void {
@@ -89,32 +67,6 @@ export function Banner(props: BannerProps): ReactElement {
   );
 }
 
-interface Picked<P> {
-  key: string;
-  element: ReactElement<P>;
-  props: P;
-}
-
-/**
- * The containers read their children's kinds, so a child must be the element itself: a Banner (or
- * Notice), or a Fragment or array of them; `null` and `false` are skipped. A wrapper component can't
- * be read before it renders, so anything else throws, as React Router does for a stray child of
- * `<Routes>`: banners are decided at route render, so the first render of that route shows it.
- */
-function pick<P>(children: ReactNode, type: (props: P) => ReactElement, container: string, prefix = ''): Picked<P>[] {
-  const out: Picked<P>[] = [];
-  for (const child of Children.toArray(children)) {
-    if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
-      out.push(...pick(child.props.children, type, container, `${prefix}${String(child.key)}/`));
-    } else if (isValidElement<P>(child) && child.type === type) {
-      out.push({ key: `${prefix}${String(child.key)}`, element: child, props: child.props }); // a path key: unique across Fragments
-    } else {
-      throw new TypeError(`${container} takes ${type.name} elements directly, or in a Fragment; render a wrapper's banner in place.`);
-    }
-  }
-  return out;
-}
-
 /**
  * The banners under the header: `environment` first, then at most two others in 09 §3.8's order.
  * A third waits until one is dismissed *(12, proposal)*. Pass every banner that applies; the stack
@@ -132,49 +84,6 @@ export function BannerStack({ children }: { children?: ReactNode }): ReactElemen
   return (
     <div className={styles.stack} data-component="banner-stack">
       {shown.map((b) => <Fragment key={b.key}>{b.element}</Fragment>)}
-    </div>
-  );
-}
-
-/** One notice in the bottom bar. Render it inside NoticeBar, which places it and picks one. */
-export function Notice(props: NoticeProps): ReactElement {
-  const { kind, children, action, ...data } = props;
-  const look = NOTICE_LOOK[kind];
-  return (
-    <div {...data} className={cx(styles.banner, styles.notice)} data-component="notice" data-kind={kind} data-tone={look.tone}>
-      <p className={styles.message}>
-        {look.icon ? <Icon name="error" className={cx(styles.icon)} /> : null}
-        <span>{children}</span>
-      </p>
-      {action ? <div className={styles.actions}>{action}</div> : null}
-    </div>
-  );
-}
-
-/**
- * The bottom notice bar (D97, 11 §11.7): a fixed overlay at --z-banner showing the most urgent
- * notice passed to it: paused, then read-only, then network. Each notice is a new element keyed by
- * its kind, so a change replaces it whole. The two live regions are always there, empty until a
- * notice arrives, so it is announced: paused as an alert (09 §10.4), the others as status. A
- * ResizeObserver writes the bar's height to `--dock-size` on the root element; AppShell pads
- * `<main>` and the root's scroll padding by it plus `--dock-offset`, so nothing is hidden behind the
- * bar and nothing above moves. On a form it sits on the ActionBar, fixed at every width (AG-00's
- * decision): its bottom edge is at `--dock-offset` (rule 7).
- */
-export function NoticeBar({ children }: { children?: ReactNode }): ReactElement {
-  const notices = pick(children, Notice, 'NoticeBar');
-  const top = [...notices].sort((a, b) => NOTICE_ORDER.indexOf(a.props.kind) - NOTICE_ORDER.indexOf(b.props.kind))[0];
-  const alert = top && NOTICE_LOOK[top.props.kind].role === 'alert' ? top : undefined;
-  const status = top && !alert ? top : undefined;
-
-  const dock = useRef<HTMLDivElement>(null);
-  useBlockSizeProperty('--dock-size', () => dock.current, dock);
-
-  return (
-    // a top layer, as React Aria calls toasts: a modal Dialog leaves it audible instead of inert
-    <div ref={dock} className={styles.dock} data-component="notice-bar" data-react-aria-top-layer="true">
-      <div role="alert">{alert ? <Notice key={alert.props.kind} {...alert.props} /> : null}</div>
-      <div role="status">{status ? <Notice key={status.props.kind} {...status.props} /> : null}</div>
     </div>
   );
 }

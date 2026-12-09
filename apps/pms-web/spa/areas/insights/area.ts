@@ -3,7 +3,7 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { INSIGHTS } from './copy.ts';
-import { insightsSearch } from './model.ts';
+import { insightsSearch } from './search.ts';
 import { loadInsights } from './queries.ts';
 import { InsightsPending } from './skeleton.tsx';
 

@@ -3,8 +3,8 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { TASKS } from './copy.ts';
-import { tasksSearch } from './model.ts';
 import { loadMyTasks } from './queries.ts';
+import { tasksSearch } from './route.ts';
 import { TasksPending } from './skeleton.tsx';
 
 const TasksPage = lazyPage(() => import('./pages.tsx'), 'TasksPage');

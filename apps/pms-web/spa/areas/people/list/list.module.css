@@ -1,0 +1,18 @@
+/* The people lists: a row's actions, and the state cell. Tokens only. */
+@layer components {
+  /* a row's actions: the view-as button and the menu, side by side, aligned to the end */
+  .rowActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-1);
+  }
+
+  /* the state cell: the chips, and under them the invitation's words */
+  .state {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+}

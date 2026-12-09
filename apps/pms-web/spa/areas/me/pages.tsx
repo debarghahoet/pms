@@ -1,6 +1,22 @@
-// The me area's chunk. TODO(AG-10, WI-LL-21 step 4): the empty G1a home (SCR-03) with AG-09's PageHeader
-// (CMP-28), once AG-01 marks WI-LL-21 reconciled (14 §5).
+// The me area's chunk: the page for the address /me, a pointer to Home, which carries the person's performance summary.
+import { Link } from '@pms/ui';
+import type { ReactNode } from 'react';
+import { Page, PageEmpty } from '../../shared/layout.tsx';
+import { ME } from './copy.ts';
 
-export function MePage() {
-  return <h1>My performance</h1>;
+export function MePage(): ReactNode {
+  return (
+    <Page title={ME.title}>
+      <PageEmpty
+        title={ME.empty.title}
+        action={
+          <Link variant="standalone" goTo href="/home">
+            {ME.empty.action}
+          </Link>
+        }
+      >
+        {ME.empty.body}
+      </PageEmpty>
+    </Page>
+  );
 }

@@ -1,0 +1,38 @@
+/* The home area's small type styles, shared by its rows, steps and cards so a line of text looks the same wherever it
+   is: a row's title, the muted line under it, a meta line and the subheading above a list. Tokens only. */
+@layer components {
+  .title {
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .detail {
+    min-block-size: 1lh;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .meta {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .subheading {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-weight: var(--text-help-weight);
+    letter-spacing: var(--text-help-tracking);
+  }
+}

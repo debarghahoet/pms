@@ -7,6 +7,7 @@ import { toast } from '@pms/ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
+import { VIEW_ONLY_REASON_ID } from '../../shared/viewAs/index.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, SESSION, apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
 import { HOME_PAGE } from './copy.ts';
@@ -230,12 +231,12 @@ describe('Home: the data', () => {
       expect.stringContaining('3'),
       expect.stringContaining('4'),
     ]);
-    expect(hrefOf(H.tiles.viewFeedback, within(counters).getByRole('group', { name: 'To give' }).parentElement)).toBe('/feedback?tab=give');
+    expect(hrefOf(H.feedback.viewToGive, within(counters).getByRole('group', { name: 'To give' }).parentElement)).toBe('/feedback?tab=give');
     // each counter of the period carries its change against the last one (rule 7), never a bare number
     expect(within(counters).getByRole('group', { name: 'Received' }).textContent).toContain(H.period.vs.quarter);
     expect(within(counters).getByRole('group', { name: 'Given' }).textContent).toContain(H.period.vs.quarter);
     // someone who manages nobody has no Requested tab: their requests are about themself, under About me
-    expect(hrefOf(H.tiles.viewFeedback, within(counters).getByRole('group', { name: 'Requested by you' }).parentElement)).toBe('/feedback?tab=about');
+    expect(hrefOf(H.feedback.viewRequested, within(counters).getByRole('group', { name: 'Requested by you' }).parentElement)).toBe('/feedback?tab=about');
   });
 
   it("puts the person's check-in tasks in the same list, from the existing My tasks read", async () => {
@@ -256,12 +257,12 @@ describe('Home: the data', () => {
     expect(within(team).getByText('Tech Engineer B')).toBeTruthy();
     expect(within(team).getByText(H.team.behindChip(1))).toBeTruthy();
     expect(hrefOf(H.team.insights, team)).toBe('/insights');
-    expect(hrefOf('2', team)).toBe('/goals?view=team');
+    expect(hrefOf(H.linkName(H.team.approvals, '2'), team)).toBe('/goals?view=team');
     expect(screen.getByText(H.attention.title)).toBeTruthy();
     expect(within(section(H.attention.title)).getByText('2 goals are waiting for your approval')).toBeTruthy();
     expect(screen.queryByRole('region', { name: H.setup.title })).toBeNull();
     const counters = section(H.feedback.title);
-    expect(hrefOf(H.tiles.viewFeedback, within(counters).getByRole('group', { name: 'Requested by you' }).parentElement)).toBe('/feedback?tab=requested');
+    expect(hrefOf(H.feedback.viewRequested, within(counters).getByRole('group', { name: 'Requested by you' }).parentElement)).toBe('/feedback?tab=requested');
   });
 
   it('marks the three tour landmarks', async () => {
@@ -465,5 +466,95 @@ describe('Home: view-only', () => {
     expect(screen.getByRole('group', { name: H.feedback.given }).textContent).toContain(H.feedback.hidden);
     const empty = section(H.goals.title);
     expect(within(empty).getByRole('button', { name: H.goals.empty.action }).getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('Home: accessibility', () => {
+  const press_ = (name: string | RegExp) => act(() => fireEvent.click(screen.getByRole('button', { name })));
+
+  it('has one h1 and an outline that never skips a level, with a heading above each short list in a card', async () => {
+    await openHome(signedIn({}, dashboard(() => MANAGER)));
+    const levels = [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    levels.forEach((level, index) => expect(level - (levels[index - 1] ?? 0)).toBeLessThanOrEqual(1));
+    // the lists inside the cards are introduced by headings, not by paragraphs that only look like one
+    for (const [card, heading] of [
+      [H.goals.title, H.goals.topTitle],
+      [H.oneOnOnes.title, H.oneOnOnes.upNext],
+      [H.team.title, H.team.lookFirst],
+    ] as const) {
+      expect(within(section(card)).getByRole('heading', { level: 3, name: heading })).toBeTruthy();
+    }
+  });
+
+  it('gives each of the four feedback figures a link named for the list it opens', async () => {
+    await openHome(signedIn({}, dashboard(() => BUSY)));
+    const names = within(section(H.feedback.title))
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(names).toEqual([H.feedback.viewRequested, H.feedback.viewToGive, H.feedback.viewReceived, H.feedback.viewGiven]);
+    expect(new Set(names).size).toBe(4);
+  });
+
+  it("names a count that is a link by what it counts, in the manager's and the admin's blocks", async () => {
+    await openHome(signedIn({}, dashboard(() => MANAGER)));
+    const team = section(H.team.title);
+    expect(within(team).getByRole('link', { name: H.linkName(H.team.approvals, '2') }).getAttribute('href')).toBe('/goals?view=team');
+    expect(within(team).getByRole('link', { name: H.linkName(H.team.behind, '1') }).getAttribute('href')).toBe('/targets?view=team&pace=behind');
+    cleanup();
+    await openHome(signedIn({}, dashboard(() => ADMIN_NEW)));
+    const setup = section(H.setup.title);
+    expect(within(setup).getByRole('link', { name: H.linkName(H.setup.people, '1') }).getAttribute('href')).toBe('/people?view=admin');
+    expect(within(setup).getByRole('link', { name: H.linkName(H.setup.cycle, H.setup.cycleNone) })).toBeTruthy();
+  });
+
+  it('ties "Show all" to the list it opens and says whether it is open', async () => {
+    const many: WsHome = { ...BUSY, attention: [...BUSY.attention, { kind: 'approvals_waiting', id: null, title: null, detail: null, dueOn: null, count: 2 }] };
+    await openHome(signedIn({}, dashboard(() => many)));
+    const attention = section(H.attention.title);
+    const toggle = within(attention).getByRole('button', { name: H.attention.showAll(5) });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toBe(within(attention).getByRole('list'));
+    await press(H.attention.showAll(5));
+    expect(screen.getByRole('button', { name: H.attention.showFewer }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('keeps focus on the page when the list is hidden and shown again: the control that replaces the pressed one takes it', async () => {
+    let dismissed = false;
+    const worker = signedIn(
+      {},
+      {
+        ...dashboard(() => ({ ...EMPTY, checklists: [{ ...list('everyone'), dismissed }] })),
+        ...on(WS_HOME_ENDPOINTS['API-331'], ({ body }) => {
+          dismissed = body.dismissed;
+          return body;
+        }),
+      },
+    );
+    await openHome(worker);
+    screen.getByRole('button', { name: H.gettingStarted.hide }).focus();
+    await press_(H.gettingStarted.hide);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.show })));
+    await press_(H.gettingStarted.show);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.hide })));
+  });
+
+  it('puts focus back on "Hide this list" when the server refuses to hide it', async () => {
+    const worker = signedIn({}, { ...dashboard(() => EMPTY), ...on(WS_HOME_ENDPOINTS['API-331'], () => apiError('INTERNAL', 500)) });
+    await openHome(worker);
+    await press_(H.gettingStarted.hide);
+    await screen.findAllByText(H.gettingStarted.failed);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.hide })));
+  });
+
+  it('disables "Hide this list" while viewing as someone, and points at the reason', async () => {
+    const VIEWING: Partial<Session> = { viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } };
+    const worker = signedIn(VIEWING, dashboard(() => EMPTY));
+    await openHome(worker);
+    const hide = screen.getByRole('button', { name: H.gettingStarted.hide });
+    expect(hide.getAttribute('aria-disabled')).toBe('true');
+    expect(hide.getAttribute('aria-describedby')).toContain(VIEW_ONLY_REASON_ID);
+    await press_(H.gettingStarted.hide);
+    expect(worker.requests.some((request) => request.url?.includes('/home/checklist'))).toBe(false);
   });
 });

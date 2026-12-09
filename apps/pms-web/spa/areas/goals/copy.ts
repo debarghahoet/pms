@@ -20,6 +20,14 @@ export const GOALS = {
     cancelled: 'Cancelled',
   },
   metrics: { number: 'Number', percent: 'Percent', currency: 'Currency (INR)', boolean: 'Yes or no milestone' },
+  /** A figure that is a word or has no value: a milestone's two states, and a dash for nothing. */
+  values: { done: 'Done', notDone: 'Not done', none: '–', percent: (n: number): string => `${n}%` },
+  /** The units a percent and a currency key result carry. */
+  units: { percent: '%', currency: 'INR' },
+  /** One line of two facts, such as an owner and a date: they read apart by the dot. */
+  meta: (first: string, second: string): string => `${first} · ${second}`,
+  /** A quarter as a choice: "Q4 2026 (Oct to Dec 2026)". */
+  periodChoice: (quarter: string, months: string): string => `${quarter} (${months})`,
   /** A quarter: "Q4 2026", and its months. */
   period: (key: string): string => `Q${key.slice(6)} ${key.slice(0, 4)}`,
   periodMonths: (key: string): string => {
@@ -41,7 +49,7 @@ export const GOALS = {
     plusOff: (n: number): string => `Plus ${n} off track`,
     weight: 'Weight assigned',
     ofTotal: (total: number): string => `of ${total}`,
-    ofHundred: 'of 100',
+    weightText: (total: number): string => `${total} of 100`,
     share: (n: number, total: number): string => (total === 0 ? 'No goals yet' : `${Math.round((n / total) * 100)}% of goals`),
     showOnTrack: 'Show goals on track',
     showAtRisk: 'Show goals at risk',
@@ -110,13 +118,19 @@ export const GOALS = {
     status: { title: 'No goals have this status', body: 'Nothing in this view is marked this way in this quarter.', action: 'Show all statuses' },
     approvals: { title: 'Nothing is waiting for your approval', body: 'When someone submits a goal for approval, it shows here for you to approve or return.' },
   },
-  tree: { label: 'Goals by alignment', owner: (name: string): string => `Owner: ${name}` },
+  tree: {
+    label: 'Goals by alignment',
+    line: (level: string, owner: string): string => `${level} · Owner: ${owner}`,
+  },
   approvals: {
     title: 'Waiting for your approval',
     note: 'Goals submitted to you for approval.',
     failed: "The goals waiting for your approval couldn't be loaded.",
     approve: 'Approve',
+    /** Names the row's button for a screen reader: begins with the visible word, so the two agree. */
+    approveLabel: (title: string): string => `Approve goal: ${title}`,
     returnIt: 'Return',
+    returnLabel: (title: string): string => `Return goal: ${title}`,
     approved: 'Goal approved',
     approvedBody: 'It is active now, and its owner can post progress updates.',
     returnedToast: 'Goal returned',
@@ -140,6 +154,10 @@ export const GOALS = {
 
   drawer: {
     fallbackTitle: 'Goal',
+    /** The header's close button; the footer's is "Close", so the two have different names. */
+    closeLabel: 'Close goal details',
+    quarterLine: (quarter: string, from: string, to: string): string => `${quarter} (${from} to ${to})`,
+    childLine: (owner: string, progress: number): string => `${owner} · ${progress}%`,
     missing: "This goal isn't available. It may have been withdrawn, or it isn't yours to see.",
     failed: "This goal couldn't be loaded.",
     owner: 'Owner',
@@ -222,15 +240,18 @@ export const GOALS = {
     addTitle: 'Add a key result',
     empty: { title: 'No key results yet', bodyCan: 'A key result is one measurable result that shows the goal is met. Add two or three.', body: 'The owner has not added key results yet.' },
     menu: 'Actions',
+    /** The menu's full name on each key result's row, so the rows' menus are told apart. Begins with `menu`. */
+    menuLabel: (title: string): string => `Actions: ${title}`,
     edit: 'Edit',
     remove: 'Remove',
     update: 'Update progress',
-    owner: (name: string): string => `Owner: ${name}`,
-    due: (date: string): string => `Due ${date}`,
+    updateLabel: (title: string): string => `Update progress: ${title}`,
+    /** Who owns it, when it is due (when it is) and its weight, on one line. */
+    line: (owner: string, due: string | null, weight: string): string => `Owner: ${owner}${due === null ? '' : ` · Due ${due}`} · Weight ${weight}`,
+    metricIs: (metric: string): string => `How it is measured: ${metric}`,
     noUpdate: 'No update yet',
     updatedOn: (date: string): string => `Updated ${date}`,
     valueText: (current: string, target: string): string => `${current} of ${target}`,
-    weightOf: (w: string): string => `Weight ${w}`,
     fields: {
       title: 'Key result',
       titleHelp: 'What will be true when it is met, for example "Cut invoice errors to 20 a month".',
@@ -281,6 +302,8 @@ export const GOALS = {
     posting: 'Posting…',
     posted: 'Comment posted',
     delete: 'Delete',
+    /** Names a thread's delete button for a screen reader; null is the person's own comment. */
+    deleteLabel: (author: string | null): string => (author === null ? 'Delete your comment' : `Delete comment by ${author}`),
     failed: "The comments couldn't be loaded.",
     you: 'You',
   },
@@ -316,6 +339,8 @@ export const GOALS = {
     parent: 'Aligns to',
     parentHelp: 'The goal this one supports. Optional.',
     noParent: 'Not aligned to another goal',
+    /** A goal as a choice of parent: its title and its level. */
+    parentChoice: (title: string, level: string): string => `${title} (${level})`,
     parentLoading: 'Loading goals…',
     weight: 'Weight',
     weightHelp: (left: number | null): string => (left === null ? 'A whole percent of the owner’s goals in the quarter.' : `A whole percent. ${left}% is still unassigned.`),
@@ -337,4 +362,3 @@ export const GOALS = {
 } as const;
 
 export type GoalsView = 'mine' | 'drafts' | 'team' | 'department' | 'company' | 'alignment';
-export type StatusKey = 'on_track' | 'at_risk' | 'off_track';

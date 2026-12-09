@@ -54,8 +54,8 @@ export const INSIGHTS = {
     ascending: 'Ascending',
     descending: 'Descending',
   },
-  /** Windows the figures use, in words, so no figure is left to guess. */
-  windows: { stale: 'in 14 days', meeting: 'in 30 days', feedback: 'in the last 90 days', weeks: 'the last 8 weeks' },
+  /** A figure that has no value, and a share written out. */
+  figures: { dash: '–', percent: (n: number): string => `${n}%` },
   attention: {
     title: 'Needs attention',
     note: 'The things most worth a conversation, with the people behind each.',
@@ -83,6 +83,8 @@ export const INSIGHTS = {
     targets: 'Target achievement',
     behind: (behind: number, count: number): string => `${behind} of ${count} behind`,
     noTargets: 'No targets yet',
+    /** The unit of a share, written beside its figure. */
+    percent: '%',
     meetings: 'One-on-ones held',
     meetingsUnit: 'in 30 days',
     vsBefore: 'vs prior',
@@ -150,7 +152,6 @@ export const INSIGHTS = {
   },
   people: {
     caption: 'Insights by person',
-    count: (n: number): string => `${n} ${plural(n, 'person', 'people')}`,
     none: { title: 'No one to show', body: 'No one matches this department.', action: 'Show all departments', addTitle: 'No people yet', addBody: 'Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
     noValue: 'None yet',
     never: 'Never',
@@ -179,8 +180,8 @@ export const INSIGHTS = {
       received: 'Feedback received',
       review: 'Review stage',
     } as const satisfies Record<InsightsSort, string>,
-    given: (n: number): string => `${n} given`,
-    received: (n: number): string => `${n} received`,
+    /** Feedback given and received, as the table writes it: "1 / 2". */
+    feedbackPair: (given: string, received: string): string => `${given} / ${received}`,
     noRole: 'No designation yet',
     role: (designation: string | null, department: string | null): string => [designation, department].filter((x) => x !== null && x !== '').join(' · '),
     noReview: 'Not in the cycle',

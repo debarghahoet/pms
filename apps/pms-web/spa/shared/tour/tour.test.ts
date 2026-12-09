@@ -15,7 +15,8 @@ import { rootRoute, signedInLayout } from '../../routing/shell.tsx';
 import { mountAnnouncer, unmountAnnouncer } from '../../testing/app.ts';
 import { SESSION, apiError, on, signedIn } from '../../testing/fakeWorker.ts';
 import { TOUR } from './copy.ts';
-import { isViewingAs, nextToOffer } from './TourHost.tsx';
+import { nextToOffer } from './offer.ts';
+import { isViewingAs } from '../viewAs/session.ts';
 import { startTour, useTour } from './store.ts';
 import { TOUR_IDS, TOURS, toursFor } from './tours.ts';
 

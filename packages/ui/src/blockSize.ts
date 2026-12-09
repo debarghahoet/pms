@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
  * Writes an element's border-box block size to a custom property on the root element, and keeps it current with a
  * ResizeObserver (11 §11.7 rule 6). It is set through the CSSOM, which a CSP without 'unsafe-inline' allows.
  * `key` re-targets it; with no element the size is 0. One writer per property: NoticeBar writes `--dock-size`, the
- * sticky ActionBar `--dock-offset`, and AppShell's header `--header-size` (through its own copy of this hook).
+ * sticky ActionBar `--dock-offset`, and AppShell's header `--header-size`.
  */
 export function useBlockSizeProperty(property: string, target: () => Element | null | undefined, key: unknown): void {
   const shell = useRef<HTMLElement | null>(null);

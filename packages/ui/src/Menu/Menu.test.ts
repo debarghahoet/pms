@@ -109,4 +109,13 @@ describe('Menu', () => {
     expect(trigger.classList.contains('row-menu')).toBe(true);
     expect(open().closest('[data-component="popover"]')?.getAttribute('data-placement')).toBe('bottom');
   });
+
+  it("takes a fuller name for a trigger repeated down a list, which begins with the visible label and names the menu", () => {
+    render(h('div', null, actions({ accessibleName: 'Goal actions: Ship the beta' }), actions({ accessibleName: 'Goal actions: Hire two engineers' })));
+    const trigger = screen.getByRole('button', { name: 'Goal actions: Ship the beta' });
+    expect(trigger.textContent).toBe('Goal actions');
+    expect(screen.getByRole('button', { name: 'Goal actions: Hire two engineers' })).not.toBe(trigger);
+    act(() => fireEvent.click(trigger));
+    expect(screen.getByRole('menu').getAttribute('aria-labelledby')).toContain(trigger.id);
+  });
 });

@@ -2,17 +2,16 @@
 // organisation's active people (API-341) as the person types, and hands back the chosen person's id and name.
 // It reads nothing until it is used, waits for a pause in the typing before each search, and its box never changes
 // size: the indicator turns in the chevron's place, and the list is a popover.
-import { WS_ORG_ENDPOINTS, type WsPerson } from '@pms/contracts/api';
+import type { WsPerson } from '@pms/contracts/api';
 import { ComboBox, type ComboBoxItem, type ComboBoxProps } from '@pms/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { PERSON_PICKER } from './copy.ts';
+import { personSearchQuery, SEARCH_TEXT_MAX } from './personSearch.ts';
 import { useWorkspace } from './workspace.ts';
 
 /** How long the typing must pause before a search is sent. */
 export const PERSON_SEARCH_DELAY_MS = 250;
-/** API-341 takes at most this much text. */
-const SEARCH_TEXT_MAX = 80;
 
 /** The chosen person: what a form keeps and sends, and what it shows again when it reopens. */
 export interface PickedPerson {
@@ -64,13 +63,7 @@ export function PersonPicker(props: PersonPickerProps): ReactNode {
     return () => clearTimeout(timer);
   }, [wanted, term]);
 
-  const search = useQuery({
-    queryKey: ['org', 'people', term] as const,
-    queryFn: async ({ signal }) => (await api.request(WS_ORG_ENDPOINTS['API-341'], { query: term === '' ? {} : { q: term }, signal })).data.items,
-    enabled: used,
-    placeholderData: keepPreviousData, // the last list stays while the next is read, so the open list never blinks
-    staleTime: 30_000,
-  });
+  const search = useQuery({ ...personSearchQuery(api, term), enabled: used });
 
   const items = useMemo(() => {
     const excluded = new Set(excludeIds ?? []);

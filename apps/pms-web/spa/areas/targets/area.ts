@@ -3,14 +3,11 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { TARGETS } from './copy.ts';
-import { targetsSearch } from './model.ts';
+import { targetsAccess, targetsSearch } from './model.ts';
 import { loadTargets } from './queries.ts';
 import { TargetsPending } from './skeleton.tsx';
 
 const TargetsPage = lazyPage(() => import('./pages.tsx'), 'TargetsPage');
-
-/** The team view is for people who manage someone, and for admins: the session says which (`workspace.manager`, `workspace.admin`). */
-const seesTeam = (capabilities: readonly string[]): boolean => capabilities.includes('workspace.manager') || capabilities.includes('workspace.admin');
 
 // Each route is its own const: created inside `satisfies Area`, it would take AnyRoute as its contextual type and
 // lose its own (TanStack Router infers its generics from it), turning every route's type in the tree into `any`.
@@ -25,7 +22,7 @@ const targetsRoute = createRoute({
   loader: {
     handler: ({ context, deps }) =>
       loadTargets(context.queryClient, context.api, {
-        view: deps.view === 'team' && seesTeam(context.session.capabilities) ? 'team' : 'mine',
+        view: deps.view === 'team' && targetsAccess(context.session.capabilities).manager ? 'team' : 'mine',
         scope: deps.scope ?? 'current',
         dept: deps.dept,
       }),

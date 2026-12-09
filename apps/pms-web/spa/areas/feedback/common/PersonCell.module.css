@@ -1,0 +1,23 @@
+/* a person in a table cell or a row: an avatar beside their name, one line high */
+@layer components {
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+}

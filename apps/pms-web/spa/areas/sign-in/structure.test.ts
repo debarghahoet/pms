@@ -1,0 +1,100 @@
+// @vitest-environment node
+// Sign-in's structure, checked from its source: what the area imports, what its eager route files pull in, how big a
+// component is, that no part writes its own styles or interactive elements, and that staging's code is reached only
+// through the literal staging branches, so production's build has none of it. These are the rules a reviewer would
+// check by reading; here a change that breaks one fails a test.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sources(path);
+    return /\.(ts|tsx)$/.test(name) && !/\.test\.ts$/.test(name) ? [path] : [];
+  });
+}
+
+const FILES = sources(ROOT);
+const COMPONENTS = FILES.filter((file) => file.endsWith('.tsx'));
+const read = (path: string): string => readFileSync(path, 'utf8');
+const rel = (path: string): string => relative(ROOT, path);
+
+/** The static relative imports of a file (an `import()` is a chunk of its own), resolved to paths. */
+function importsOf(path: string): string[] {
+  const found = [...read(path).matchAll(/(?:from|^import)\s+'(\.[^']*)'/gm)].map((match) => match[1] as string);
+  return found.map((spec) => resolve(dirname(path), spec));
+}
+
+describe('Sign-in: its own chunk', () => {
+  const ALLOWED_OUTSIDE = [/\/spa\/shared\//, /\/spa\/areas\/_kit\//, /\/spa\/format\.ts$/, /\/spa\/apiClient\.ts$/, /\/spa\/routing\//];
+
+  it("imports no other area's code, only shared/, _kit/ and the app's own helpers", () => {
+    const outside = FILES.flatMap((file) => importsOf(file).filter((target) => !target.startsWith(`${ROOT}/`)).map((target) => ({ file: rel(file), target })));
+    expect(outside.filter(({ target }) => !ALLOWED_OUTSIDE.some((allowed) => allowed.test(target)))).toEqual([]);
+  });
+
+  it('keeps the eager route files light: area.ts reaches only the copy and the staging gate', () => {
+    const seen = new Set<string>();
+    const walk = (path: string): void => {
+      const file = FILES.find((candidate) => candidate.replace(/\.tsx?$/, '') === path.replace(/\.(tsx?|css)$/, ''));
+      if (file === undefined || seen.has(file)) return;
+      seen.add(file);
+      importsOf(file).filter((target) => target.startsWith(`${ROOT}/`)).forEach(walk);
+    };
+    importsOf(join(ROOT, 'area.ts')).filter((target) => target.startsWith(`${ROOT}/`)).forEach(walk);
+    expect([...seen].map(rel).sort()).toEqual(['copy.ts', 'staging.ts']);
+  });
+});
+
+describe('Sign-in: staging stays out of production', () => {
+  it("is reached only by `import()` inside `import.meta.env.MODE === 'staging'`, and nothing else imports it", () => {
+    const STAGING_ONLY = /^(personas\.tsx|staging\/)/;
+    for (const file of FILES) {
+      const code = read(file);
+      for (const target of importsOf(file).map(rel)) {
+        if (!STAGING_ONLY.test(target)) continue;
+        expect(STAGING_ONLY.test(rel(file)), `${rel(file)} imports ${target}`).toBe(true);
+      }
+      for (const match of code.matchAll(/import\('\.\/(personas\.tsx|staging\/[^']*)'\)/g)) {
+        const before = code.slice(0, match.index);
+        expect(before.lastIndexOf("import.meta.env.MODE === 'staging'"), `${rel(file)}: ${match[0]}`).toBeGreaterThan(-1);
+      }
+    }
+  });
+
+  it('puts data-staging-only on the root of each staging page, and nowhere else', () => {
+    const marked = COMPONENTS.filter((file) => read(file).includes('data-staging-only')).map(rel).sort();
+    expect(marked).toEqual(['staging/StagingSignIn.tsx', 'staging/StepUpPage.tsx']);
+  });
+});
+
+describe('Sign-in: components', () => {
+  it('has no component of more than 150 lines', () => {
+    const long = COMPONENTS.map((file) => [rel(file), read(file).split('\n').length] as const).filter(([, lines]) => lines > 150);
+    expect(long).toEqual([]);
+  });
+
+  it('writes no style attribute and no click handler on a plain element, and draws no interactive element of its own', () => {
+    for (const file of COMPONENTS) {
+      const code = read(file);
+      expect(code, `${rel(file)}: inline style`).not.toMatch(/\bstyle=\{/);
+      expect(code, `${rel(file)}: onClick`).not.toMatch(/\bonClick=/);
+      expect(code, `${rel(file)}: raw interactive element`).not.toMatch(/<(button|a|input|select|textarea|table)[\s>]/);
+    }
+  });
+
+  it('keeps its words in copy files: no sentence in a component', () => {
+    for (const file of COMPONENTS) {
+      const inline = [...read(file).matchAll(/>([^<>{}\n]*[A-Za-z]{3,}[^<>{}\n]*)</g)].map((match) => match[1]);
+      expect(inline, `${rel(file)}: inline text`).toEqual([]);
+    }
+  });
+
+  it('calls the API only from queries files and the sign-in hooks, never from a component', () => {
+    for (const file of COMPONENTS) expect(read(file), rel(file)).not.toMatch(/\bapi\.request\(/);
+  });
+});

@@ -1,0 +1,83 @@
+/* The small blocks every reviews screen is built from: a stack at one of three gaps, two muted text sizes and a row of
+   buttons. Tokens only. */
+@layer components {
+  .stack {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  /* 24 apart: the blocks of a tab, a page's column or a drawer, as the page's header is from its body */
+  .stack[data-gap='section'] {
+    gap: var(--space-6);
+  }
+
+  /* 16 apart: the parts of one block */
+  .stack[data-gap='block'] {
+    gap: var(--space-4);
+  }
+
+  /* 8 apart: a heading and its line, a grade and its note */
+  .stack[data-gap='tight'] {
+    gap: var(--space-2);
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* chips side by side, a chip high even with none, so a row that fills later moves nothing */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-chip);
+  }
+
+  /* each child of a list rises 20 ms after the one before: the index the motion utility reads, set by position so that no
+     element carries a style attribute; from the sixth on, they rise together */
+  .stagger > :nth-child(1) {
+    --index: 0;
+  }
+
+  .stagger > :nth-child(2) {
+    --index: 1;
+  }
+
+  .stagger > :nth-child(3) {
+    --index: 2;
+  }
+
+  .stagger > :nth-child(4) {
+    --index: 3;
+  }
+
+  .stagger > :nth-child(5) {
+    --index: 4;
+  }
+
+  .stagger > :nth-child(n + 6) {
+    --index: 5;
+  }
+}

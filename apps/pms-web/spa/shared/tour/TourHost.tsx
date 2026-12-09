@@ -1,6 +1,6 @@
-// The tours' host, mounted once in the signed-in shell (see the report's wiring notes). It takes `api` and `session`
-// as props, as PersonMenu does, because the shell imports it: it reaches for nothing in the shell or the workspace
-// context, so there is no import cycle.
+// The tours' host, mounted once in the signed-in shell. It takes `api` and `session` as props, as PersonMenu does,
+// because the shell imports it: it reaches for nothing in the shell or the workspace context, so there is no import
+// cycle. The offer's dialog is ./TourOffer.tsx and the rule for what to offer next is ./offer.ts.
 //
 // What it does. Once the person's preferences have been read it decides, once a page load, whether to offer a tour:
 // the first one they have no record for, provided every tour before it was finished. The offer is a small dialog
@@ -10,14 +10,16 @@
 // or on the sign-in pages. A tour that needs another page goes there first, and the kit's Tour waits for the page's
 // landmarks.
 import type { Session } from '@pms/contracts/api';
-import { Button, Dialog, Tour, type TourOutcome } from '@pms/ui';
+import { Tour, type TourOutcome } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiClient } from '../../apiClient.ts';
-import { TOUR } from './copy.ts';
-import { covers, recordOf, saveRecord, type TourRecord, tourPrefsQuery } from './prefs.ts';
+import { isViewingAs } from '../viewAs/session.ts';
+import { nextToOffer, type Records } from './offer.ts';
+import { recordOf, saveRecord, type TourRecord, tourPrefsQuery } from './prefs.ts';
 import { publishTours, retractTours } from './store.ts';
+import { TourOffer } from './TourOffer.tsx';
 import { TOURS, type TourDef, type TourId, toursFor } from './tours.ts';
 
 export interface TourHostProps {
@@ -29,28 +31,9 @@ export interface TourHostProps {
 
 type Phase = { kind: 'idle' } | { kind: 'offer'; id: TourId } | { kind: 'run'; id: TourId; index: number };
 const IDLE: Phase = { kind: 'idle' };
-type Records = Readonly<Partial<Record<TourId, TourRecord>>>;
 
 /** The sign-in pages, which have no tour. The host is only mounted in the signed-in shell; this covers its last moments. */
 const NO_TOUR_PATH = /^\/(sign-in|signed-out|session-ended)(\/|$)/;
-
-/**
- * Whether the session says an admin is viewing as someone: `session.viewingAs` is set (API-347). Read here, not through
- * `shared/viewAs`, whose hook reaches the shell's context and so would make a cycle.
- */
-export function isViewingAs(session: Pick<Session, 'viewingAs'>): boolean {
-  return session.viewingAs !== null && session.viewingAs !== undefined;
-}
-
-/** The first tour to offer: one with no record for its version, once every tour before it was finished. */
-export function nextToOffer(tours: readonly TourDef[], records: Records): TourDef | null {
-  for (const tour of tours) {
-    const record = records[tour.id] ?? null;
-    if (!covers(record, tour)) return tour;
-    if (record.outcome !== 'finished') return null; // someone who dismissed a tour is not pressed with the rest
-  }
-  return null;
-}
 
 export function TourHost({ api, session, suppressed = false }: TourHostProps): ReactNode {
   const router = useRouter();
@@ -162,28 +145,9 @@ export function TourHost({ api, session, suppressed = false }: TourHostProps): R
   }, [ids, running, start]);
   useEffect(() => () => retractTours(start), [start]);
 
-  const offer = TOUR.offer[lastOffer.current];
   return (
     <>
-      <Dialog
-        variant="form"
-        title={offer.title}
-        description={offer.body}
-        isOpen={phase.kind === 'offer'}
-        onOpenChange={(open) => {
-          if (!open) turnDown();
-        }}
-        actions={
-          <>
-            <Button variant="secondary" onPress={turnDown}>
-              {TOUR.offer.later}
-            </Button>
-            <Button variant="primary" autoFocus onPress={() => void begin(lastOffer.current)}>
-              {TOUR.offer.start}
-            </Button>
-          </>
-        }
-      />
+      <TourOffer id={lastOffer.current} isOpen={phase.kind === 'offer'} onStart={() => void begin(lastOffer.current)} onLater={turnDown} />
       {phase.kind === 'run' ? (
         <Tour key={phase.id} steps={TOURS[phase.id].steps} isOpen index={phase.index} onIndexChange={(index) => void change(index)} onClose={end} />
       ) : null}

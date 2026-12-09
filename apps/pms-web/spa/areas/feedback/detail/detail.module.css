@@ -1,0 +1,24 @@
+/* the request drawer: blocks 24 apart, what is inside a block 12 apart */
+@layer components {
+  .body {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-chip);
+  }
+
+  .noteBox {
+    padding: var(--space-3) var(--space-4);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-bg-subtle);
+    min-inline-size: 0;
+  }
+}

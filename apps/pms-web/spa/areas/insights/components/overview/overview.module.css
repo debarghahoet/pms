@@ -1,0 +1,109 @@
+/* The overview's own parts: the attention list, the figures' card bodies, the stage rows and the loading ghost of a
+   chart. Tokens only; every box is a fixed geometry (a row a target high, a chart in a ghost of its own size while it
+   loads), so nothing shifts when the data arrives. The skeleton draws these same boxes. */
+@layer components {
+  /* the attention list: a row a target high, a label, a count and what to do about it */
+  .rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--size-target-min);
+    border-block-end: var(--size-border) solid var(--color-border);
+  }
+
+  .row:last-child {
+    border-block-end: 0;
+  }
+
+  .rowLabel {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .count {
+    min-inline-size: 4ch;
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--text-card-title-lh);
+    font-variant-numeric: var(--font-numeric);
+    text-align: end;
+  }
+
+  /* the action's slot is as wide for "None" as for "See people", so a count that goes to zero moves nothing */
+  .action {
+    min-inline-size: calc(var(--space-12) * 2);
+    text-align: end;
+  }
+
+  /* what a card holds: a chart, then a line of words, then links, 12 apart */
+  .cardBody {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* a trend: its line and what it says */
+  .trend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: calc(var(--space-8) + var(--space-2));
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    min-block-size: var(--size-target-min);
+    align-items: center;
+  }
+
+  /* a ring beside its words */
+  .ring {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .ringWords {
+    display: grid;
+    flex: 1 1 calc(var(--space-12) * 3);
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  /* a review stage: its link, then a bar and its figure */
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* a chart that loads: the real chart, hidden, holds the box; one bar stands where it will be */
+  .ghost {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  .ghostContent {
+    visibility: hidden;
+  }
+
+  .ghostBar {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+  }
+}

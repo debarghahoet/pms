@@ -2,134 +2,16 @@
 // Goals through the fake Worker: the list loaded, its empty state and its failed read, the skeleton, a goal's drawer by
 // its address, a progress update, creating a goal, approving one from the Team tab, the alignment tree, and view-only.
 // Synthetic people, named by role.
-import {
-  fromThousandths,
-  type WsOkrContext,
-  type WsOkrKeyResult,
-  type WsOkrList,
-  type WsOkrObjectiveDetail,
-  type WsOkrObjectiveSummary,
-  WS_OKR_ENDPOINTS,
-} from '@pms/contracts/api';
-import { toast } from '@pms/ui';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromThousandths, WS_OKR_ENDPOINTS } from '@pms/contracts/api';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
-import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
-import { type FakeWorker, SESSION, apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
+import { openApp } from '../../testing/app.ts';
+import { apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
 import { GOALS } from './copy.ts';
+import { CONTEXT, detailOf, goal, installAreaHooks, KR, listOf, openGoals, press, reads, REPORT, typeInto, withDetail } from './fixtures.ts';
 
-beforeAll(async () => {
-  await import('./pages.tsx');
-});
-beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  mountAnnouncer();
-});
-afterEach(() => {
-  cleanup();
-  toast.clear();
-  unmountAnnouncer();
-  document.title = '';
-  vi.useRealTimers();
-});
-
-const ME = { id: SESSION.person.id, displayName: SESSION.person.displayName };
-const REPORT = { id: fakeId(9), displayName: 'Report A1' };
-const AT = '2026-12-01T05:30:00.000Z';
-
-const goal = (n: number, more: Partial<WsOkrObjectiveSummary> = {}): WsOkrObjectiveSummary => ({
-  id: fakeId(n),
-  level: 'individual',
-  orgUnit: null,
-  owner: ME,
-  parentId: null,
-  title: `Goal ${n}`,
-  periodKey: '2026-Q4',
-  periodFrom: '2026-10-01',
-  periodTo: '2026-12-31',
-  state: 'active',
-  status: 'on_track',
-  weight: 50,
-  approvalState: 'approved',
-  decisionNote: null,
-  progress: 40,
-  keyResultCount: 1,
-  childCount: 0,
-  updatedAt: AT,
-  ...more,
-});
-
-const listOf = (items: WsOkrObjectiveSummary[], more: Partial<WsOkrList> = {}): WsOkrList => ({
-  periodKey: '2026-Q4',
-  items,
-  truncated: false,
-  summary: {
-    total: items.length,
-    onTrack: items.filter((i) => i.status === 'on_track').length,
-    atRisk: items.filter((i) => i.status === 'at_risk').length,
-    offTrack: items.filter((i) => i.status === 'off_track').length,
-    averageProgress: items.length === 0 ? 0 : Math.round(items.reduce((sum, i) => sum + i.progress, 0) / items.length),
-    weightTotal: 50,
-  },
-  previous: { total: 2, averageProgress: 30 },
-  ...more,
-});
-
-const CONTEXT: WsOkrContext = {
-  today: '2026-12-09',
-  currentPeriodKey: '2026-Q4',
-  periods: [
-    { key: '2026-Q3', from: '2026-07-01', to: '2026-09-30' },
-    { key: '2026-Q4', from: '2026-10-01', to: '2026-12-31' },
-    { key: '2027-Q1', from: '2027-01-01', to: '2027-03-31' },
-  ],
-  departments: [],
-  can: { company: false, department: false, assign: false },
-};
-
-const KR: WsOkrKeyResult = {
-  id: fakeId(40),
-  objectiveId: fakeId(1),
-  title: 'Invoices on the new service',
-  metric: 'number',
-  unit: 'invoices',
-  startValue: 0,
-  targetValue: 200_000_000,
-  currentValue: 100_000_000,
-  weight: 1000,
-  owner: ME,
-  dueOn: '2026-12-15',
-  progress: 50,
-  status: 'at_risk',
-  lastUpdatedAt: AT,
-  canUpdate: true,
-};
-
-const detailOf = (summary: WsOkrObjectiveSummary, more: Partial<WsOkrObjectiveDetail> = {}): WsOkrObjectiveDetail => ({
-  objective: { ...summary, description: 'Move billing to the new service.', createdBy: ME, createdAt: AT, submittedAt: null, decidedAt: null, decidedBy: null },
-  keyResults: [KR],
-  parent: null,
-  children: [],
-  weight: { assigned: 50, remaining: 50 },
-  can: { edit: true, submit: false, decide: false, changeState: true, addKeyResult: true, alignChild: false },
-  ...more,
-});
-
-/** `/goals` once its list has loaded (the skeleton, if it showed, is gone). */
-async function openGoals(worker: FakeWorker, path = '/goals') {
-  const app = await openApp(path, worker);
-  await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull());
-  return app;
-}
-
-const press = (name: string | RegExp) => act(() => fireEvent.click(screen.getByRole('button', { name })));
-const type = (field: HTMLElement, value: string) => {
-  fireEvent.change(field, { target: { value } });
-  fireEvent.blur(field);
-};
-
-const reads = (worker: FakeWorker) => worker.calls.filter((call) => call.startsWith('GET /api/v1/goals/objectives?'));
+installAreaHooks();
 
 describe('Goals: the list', () => {
   it('shows the goals with their figures, in a table, and marks the three tour landmarks', async () => {
@@ -265,35 +147,6 @@ describe('Goals: loading and errors', () => {
 });
 
 describe('Goals: a goal in the drawer', () => {
-  /** A worker that keeps one goal's key result in memory, so a progress update is seen by the next read. */
-  function withDetail(extra: Record<string, ReturnType<typeof on>[string]> = {}, can: Partial<WsOkrObjectiveDetail['can']> = {}) {
-    const summary = goal(1, { title: 'Ship the billing rewrite' });
-    const kr = { ...KR };
-    const posted: unknown[] = [];
-    const worker = signedIn(
-      {},
-      {
-        ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([summary])),
-        ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT),
-        ...on(WS_OKR_ENDPOINTS['API-202'], () => detailOf(summary, { keyResults: [kr], can: { ...detailOf(summary).can, ...can } })),
-        ...on(WS_OKR_ENDPOINTS['API-211'], () => ({ items: [] })),
-        ...on(WS_OKR_ENDPOINTS['API-212'], () => ({ items: [] })),
-        ...on(WS_OKR_ENDPOINTS['API-215'], () => ({ items: [] })),
-        ...on(WS_OKR_ENDPOINTS['API-210'], ({ body }) => {
-          posted.push(body);
-          if (body) {
-            kr.currentValue = body.value;
-            kr.progress = Math.round((body.value / kr.targetValue) * 100);
-            kr.status = body.status;
-          }
-          return { id: kr.id };
-        }),
-        ...extra,
-      },
-    );
-    return { worker, posted };
-  }
-
   it('opens from its address with its key results, progress and tabs, and Back closes it', async () => {
     const { worker } = withDetail();
     const { router } = await openGoals(worker, `/goals?objective=${fakeId(1)}`);
@@ -358,10 +211,10 @@ describe('Goals: a goal in the drawer', () => {
     const { worker, posted } = withDetail();
     await openGoals(worker, `/goals?objective=${fakeId(1)}`);
     const drawer = await screen.findByRole('dialog', { name: 'Ship the billing rewrite' });
-    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.kr.update })));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.kr.updateLabel(KR.title) })));
     expect(await screen.findByRole('dialog', { name: GOALS.update.title })).toBeTruthy(); // the same drawer, now the form
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    type(screen.getByRole('textbox', { name: GOALS.update.currentValue }), '150000');
+    typeInto(screen.getByRole('textbox', { name: GOALS.update.currentValue }), '150000');
     await press(GOALS.update.save);
     await waitFor(() => expect(posted).toEqual([{ value: 150_000_000, status: 'at_risk' }]));
     expect(fromThousandths(150_000_000)).toBe(150_000);
@@ -410,8 +263,8 @@ describe('Goals: creating one', () => {
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.form.create })));
     expect(await within(drawer).findByText(GOALS.form.errors.title)).toBeTruthy(); // checked before sending
     expect(posted).toEqual([]);
-    type(within(drawer).getByRole('textbox', { name: GOALS.form.titleField }), 'Move billing to the new service');
-    type(within(drawer).getByRole('textbox', { name: GOALS.form.weight }), '40');
+    typeInto(within(drawer).getByRole('textbox', { name: GOALS.form.titleField }), 'Move billing to the new service');
+    typeInto(within(drawer).getByRole('textbox', { name: GOALS.form.weight }), '40');
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.form.create })));
     await waitFor(() => expect(posted).toEqual([{ level: 'individual', periodKey: '2026-Q4', title: 'Move billing to the new service', weight: 40 }]));
     expect((await screen.findAllByText(GOALS.form.createdDraft)).length).toBeGreaterThan(0);
@@ -434,8 +287,8 @@ describe('Goals: creating one', () => {
     await openGoals(worker, '/goals?new=individual');
     const drawer = await screen.findByRole('dialog', { name: GOALS.form.createTitle });
     await within(drawer).findByText(GOALS.form.weightHelp(20));
-    type(within(drawer).getByRole('textbox', { name: GOALS.form.titleField }), 'Too heavy');
-    type(within(drawer).getByRole('textbox', { name: GOALS.form.weight }), '30');
+    typeInto(within(drawer).getByRole('textbox', { name: GOALS.form.titleField }), 'Too heavy');
+    typeInto(within(drawer).getByRole('textbox', { name: GOALS.form.weight }), '30');
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.form.create })));
     expect(await within(drawer).findByText(GOALS.form.errors.weight)).toBeTruthy();
     expect(posted).toEqual([]);
@@ -465,8 +318,8 @@ describe('Goals: approval from the Team tab', () => {
     expect(within(screen.getAllByRole('tablist', { name: GOALS.tabs.label })[0] as HTMLElement).getAllByRole('tab').map((tab) => tab.textContent)).toContain('Team');
     const section = screen.getByRole('region', { name: GOALS.approvals.title });
     expect(within(section).getByText('Reduce build time')).toBeTruthy();
-    expect(within(section).getByRole('button', { name: GOALS.approvals.returnIt })).toBeTruthy();
-    await act(() => fireEvent.click(within(section).getByRole('button', { name: GOALS.approvals.approve })));
+    expect(within(section).getByRole('button', { name: GOALS.approvals.returnLabel('Reduce build time') })).toBeTruthy();
+    await act(() => fireEvent.click(within(section).getByRole('button', { name: GOALS.approvals.approveLabel('Reduce build time') })));
     expect(within(section).queryByText('Reduce build time')).toBeNull(); // gone as the press lands
     await waitFor(() => expect(posted).toEqual([{ decision: 'approve' }]));
     expect((await screen.findAllByText(GOALS.approvals.approved)).length).toBeGreaterThan(0);
@@ -488,11 +341,11 @@ describe('Goals: approval from the Team tab', () => {
       },
     );
     await openGoals(worker, '/goals?view=team');
-    await act(() => fireEvent.click(within(screen.getByRole('region', { name: GOALS.approvals.title })).getByRole('button', { name: GOALS.approvals.returnIt })));
+    await act(() => fireEvent.click(within(screen.getByRole('region', { name: GOALS.approvals.title })).getByRole('button', { name: GOALS.approvals.returnLabel('Reduce build time') })));
     const dialog = await screen.findByRole('dialog', { name: GOALS.approvals.returnTitle });
     await act(() => fireEvent.click(within(dialog).getByRole('button', { name: GOALS.approvals.returnConfirm })));
     expect(await within(dialog).findByText(GOALS.approvals.needNote)).toBeTruthy();
-    type(within(dialog).getByRole('textbox', { name: GOALS.approvals.returnNote }), 'Make the target measurable.');
+    typeInto(within(dialog).getByRole('textbox', { name: GOALS.approvals.returnNote }), 'Make the target measurable.');
     await act(() => fireEvent.click(within(dialog).getByRole('button', { name: GOALS.approvals.returnConfirm })));
     await waitFor(() => expect(posted).toEqual([{ decision: 'return', note: 'Make the target measurable.' }]));
     expect((await screen.findAllByText(GOALS.approvals.returnedToast)).length).toBeGreaterThan(0);
@@ -537,7 +390,7 @@ describe('Goals: a failed approvals read and over-long text', () => {
     await openGoals(worker, '/goals?new=individual');
     const drawer = await screen.findByRole('dialog', { name: GOALS.form.createTitle });
     const long = 'A'.repeat(205);
-    type(within(drawer).getByRole('textbox', { name: GOALS.form.titleField }), long);
+    typeInto(within(drawer).getByRole('textbox', { name: GOALS.form.titleField }), long);
     expect(await within(drawer).findByText(GOALS.tooLong(200, 205))).toBeTruthy();
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.form.create })));
     expect(posted).toEqual([]);
@@ -553,7 +406,7 @@ describe('Goals: alignment', () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([company, department, mine])), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     await openGoals(worker, '/goals?view=alignment');
     expect(reads(worker)[0]).toBe('GET /api/v1/goals/objectives?view=all');
-    const tree = screen.getByRole('treegrid', { name: GOALS.tree.label });
+    const tree = await screen.findByRole('treegrid', { name: GOALS.tree.label });
     const rows = within(tree).getAllByRole('row');
     expect(rows.map((row) => row.getAttribute('aria-level'))).toEqual(['1', '2', '3']);
     expect(within(rows[0] as HTMLElement).getByText('Grow the business')).toBeTruthy();
@@ -578,7 +431,7 @@ describe('Goals: while viewing as someone', () => {
     await openGoals(worker, `/goals?objective=${fakeId(1)}`);
     const drawer = await screen.findByRole('dialog', { name: 'Ship the billing rewrite' });
     await within(drawer).findByText(KR.title);
-    for (const name of [GOALS.actions.edit, GOALS.actions.submit, GOALS.kr.update, GOALS.kr.add, GOALS.drawer.children.add]) {
+    for (const name of [GOALS.actions.edit, GOALS.actions.submit, GOALS.kr.updateLabel(KR.title), GOALS.kr.add, GOALS.drawer.children.add]) {
       expect(within(drawer).getByRole('button', { name }).getAttribute('aria-disabled'), name).toBe('true');
     }
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.actions.more })));

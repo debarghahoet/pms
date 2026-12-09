@@ -1,5 +1,6 @@
-// The reviews area's reads. Every key starts with `reviews`, so a write can refresh them all by prefix. The route's loader
-// reads what its tab needs, and only what the person may read: an admin's reads are never asked of anyone else.
+// The reviews area's reads: each read's `queryOptions`, the route loaders, and the hooks a drawer reads for itself. Every key
+// starts with `reviews`, so a write can refresh them all by prefix. The route's loader reads what its tab needs, and only
+// what the person may read: an admin's reads are never asked of anyone else. The writes are in ./mutations.ts.
 import {
   WS_REVIEWS_ENDPOINTS,
   type WsReviewCalibration,
@@ -8,9 +9,10 @@ import {
   type WsReviewSettings,
   type WsReviewTeam,
 } from '@pms/contracts/api';
-import { type QueryClient, queryOptions } from '@tanstack/react-query';
-import type { ApiClient } from '../../apiClient.ts';
+import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
+import { ApiError, type ApiClient } from '../../apiClient.ts';
 import { type Loaded, loadQuery } from '../../shared/load.ts';
+import { useWorkspace } from '../../shared/workspace.ts';
 import { pickCycle, type ReviewsTab } from './model.ts';
 
 export const mineQuery = (api: ApiClient) =>
@@ -99,3 +101,26 @@ export async function loadReviews(queryClient: QueryClient, api: ApiClient, deps
 
 /** A review's page load: a NOT_FOUND or FORBIDDEN becomes "Page not found". */
 export const loadReview = (queryClient: QueryClient, api: ApiClient, id: string) => loadQuery(queryClient, reviewQuery(api, id), { missing: 'page' });
+
+// --- reads a drawer makes for itself --------------------------------------------------------------------------------------
+
+/** True for a read the API refused because the record is not there, or not the person's to see. */
+export const isMissingRead = (error: unknown): boolean => error instanceof ApiError && error.kind === 'rejected' && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN');
+
+/** One cycle's detail (API-294), read when its drawer opens. */
+export function useCycleRead(id: string | undefined) {
+  const { api } = useWorkspace();
+  return useQuery({ ...cycleQuery(api, id ?? ''), enabled: id !== undefined });
+}
+
+/** What the new-cycle form offers (API-295), read when its drawer opens. */
+export function useCycleOptions() {
+  const { api } = useWorkspace();
+  return useQuery(optionsQuery(api));
+}
+
+/** One review (API-282) for the calibration drawer; `enabled` is false for a row that is not the drawer's to read. */
+export function useReviewRead(id: string | undefined, enabled: boolean) {
+  const { api } = useWorkspace();
+  return useQuery({ ...reviewQuery(api, id ?? ''), enabled: id !== undefined && enabled });
+}

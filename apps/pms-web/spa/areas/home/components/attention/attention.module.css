@@ -1,0 +1,111 @@
+/* The attention list: its card's rows. Each row is one link over the whole row; the loading row has the same boxes.
+   Tokens only. */
+@layer components {
+  .rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-block-size: calc((var(--size-row-control) + var(--space-3)) * 4);
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    min-block-size: calc(var(--size-row-control) + var(--space-3));
+    padding-block: var(--space-2);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  .row:first-child {
+    border-block-start: 0;
+  }
+
+  /* each row enters 20 ms after the one before it (the kit's `--index`), the sixth and later together */
+  .row:nth-child(2) {
+    --index: 1;
+  }
+
+  .row:nth-child(3) {
+    --index: 2;
+  }
+
+  .row:nth-child(4) {
+    --index: 3;
+  }
+
+  .row:nth-child(5) {
+    --index: 4;
+  }
+
+  .row:nth-child(n + 6) {
+    --index: 5;
+  }
+
+  .row .rowLink[data-variant="standalone"] {
+    display: grid;
+    grid-template-columns: calc(var(--space-16) * 1.75) minmax(0, 1fr) auto var(--size-icon-md);
+    grid-template-areas: "kind words due go";
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    color: var(--color-text);
+    text-decoration-line: none;
+  }
+
+  /* the whole row is the link */
+  .row .rowLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .row:has(.rowLink[data-hovered]) {
+    background-color: var(--color-bg-subtle);
+  }
+
+  .row:has(.rowLink[data-focus-visible]) {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(var(--size-focus-ring) * -1);
+  }
+
+  .kind {
+    grid-area: kind;
+    display: flex;
+  }
+
+  .words {
+    grid-area: words;
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .due {
+    grid-area: due;
+    color: var(--color-text-muted);
+    font-size: var(--text-help);
+    line-height: var(--text-help-lh);
+    font-variant-numeric: var(--font-numeric);
+    text-align: end;
+  }
+
+  .due[data-overdue="true"] {
+    color: var(--color-danger-text);
+  }
+
+  .go {
+    grid-area: go;
+    color: var(--color-text-muted);
+  }
+
+  @media (width < 600px) {
+    .row .rowLink[data-variant="standalone"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "kind due"
+        "words go";
+      gap: var(--space-2) var(--space-3);
+    }
+  }
+}

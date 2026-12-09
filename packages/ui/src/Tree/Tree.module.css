@@ -96,6 +96,18 @@
       justify-content: flex-end;
     }
   }
+  /* below 600 px the toggle is a 44 px target, and its column and the row grow with it, so a row never overlaps its neighbour's */
+  @media (width < 600px) {
+    .row {
+      grid-template-columns: var(--size-control-touch) minmax(0, 1fr);
+    }
+    .toggleCell {
+      min-block-size: var(--size-control-touch);
+    }
+    .toggle {
+      inline-size: var(--size-control-touch);
+    }
+  }
   .empty {
     min-inline-size: 0;
   }

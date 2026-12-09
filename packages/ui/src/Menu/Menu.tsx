@@ -27,6 +27,12 @@ export interface MenuAction {
 export interface MenuProps {
   /** The trigger's visible words, which name the menu ("Actions", "More for this goal"). */
   label: string;
+  /**
+   * The trigger's full name, for a menu repeated down a list where the label alone ("Actions") would read the same on
+   * every row: "Actions: Q3 revenue". It must begin with the visible label, so speech input that says the label still
+   * finds it. Leave it out where the label is unique on the page.
+   */
+  accessibleName?: string;
   items: readonly MenuAction[];
   /** Called with the chosen action's id; never for a disabled one. */
   onAction?: (id: string) => void;
@@ -46,7 +52,7 @@ export interface MenuProps {
  * The trigger keeps its box whether the list is open or not, and the list is an overlay.
  */
 export function Menu(props: MenuProps): ReactElement {
-  const { label, items, onAction, variant = 'secondary', size = 'md', align = 'start', className } = props;
+  const { label, accessibleName, items, onAction, variant = 'secondary', size = 'md', align = 'start', className } = props;
   const act = (id: string): void => {
     const item = items.find((candidate) => candidate.id === id);
     if (!item || item.disabledReason !== undefined) return;
@@ -55,7 +61,12 @@ export function Menu(props: MenuProps): ReactElement {
   };
   return (
     <MenuTrigger>
-      <Button variant={variant} size={size} {...(className !== undefined ? { className } : {})}>
+      <Button
+        variant={variant}
+        size={size}
+        {...(accessibleName !== undefined ? { 'aria-label': accessibleName } : {})}
+        {...(className !== undefined ? { className } : {})}
+      >
         <span className={styles.trigger}>
           {label}
           <Icon name="chevron" direction="down" />

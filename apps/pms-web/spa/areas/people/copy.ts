@@ -1,5 +1,6 @@
 // Every word the people area shows. Plain words, sentence case. Numbers and dates are formatted by the screens with
 // the shared helpers (en-IN, IST), never written here.
+import { formatCount } from '../../format.ts';
 
 /** What a refusal's `details.refusal` (the people module's reasons) says to the person. */
 const REFUSALS = {
@@ -35,8 +36,10 @@ export const refusalText = (refusal: string): string | null => (refusal in REFUS
 export const invitationMessage = (origin: string): string =>
   `You have been invited to the performance workspace. Sign in with your work Google account at ${origin === '' ? 'the address you were given' : origin}.`;
 
-/** Counts in the Indian format, as everywhere in the app. */
-const NUMBER = new Intl.NumberFormat('en-IN');
+/** Words joined by a middle dot, for a second line; the empty ones are left out. */
+const dotted = (parts: readonly (string | null | undefined)[]): string => parts.filter((part) => part !== null && part !== undefined && part !== '').join(' · ');
+
+const BULK_COLUMNS = ['Work email', 'Name', 'Designation', 'Department', "Manager's work email"] as const;
 
 export const PEOPLE = {
   title: 'People',
@@ -49,8 +52,8 @@ export const PEOPLE = {
   noDepartment: 'No department',
   noManager: 'No manager',
   /** A person's second line: designation and department, whichever they have. */
-  role: (designation: string | null, department: string | null): string => [designation, department].filter((part) => part !== null && part !== '').join(' · '),
-  count: (n: number): string => (n === 1 ? '1 person' : `${new Intl.NumberFormat('en-IN').format(n)} people`),
+  role: (designation: string | null, department: string | null): string => dotted([designation, department]),
+  count: (n: number): string => (n === 1 ? '1 person' : `${formatCount(n)} people`),
 
   tabs: { label: 'People views', directory: 'Directory', admin: 'People admin', departments: 'Departments' },
 
@@ -81,7 +84,8 @@ export const PEOPLE = {
 
   pager: {
     label: 'Pages of people',
-    shown: (from: number, to: number, total: number): string => `${NUMBER.format(from)}–${NUMBER.format(to)} of ${NUMBER.format(total)}`,
+    shown: (from: number, to: number, total: number): string => `${formatCount(from)}–${formatCount(to)} of ${formatCount(total)}`,
+    none: 'No people to show',
     previous: 'Previous',
     next: 'Next',
   },
@@ -103,10 +107,10 @@ export const PEOPLE = {
         label: 'Departments',
         see: 'Show departments',
         none: 'None set up yet',
-        largest: (name: string, people: number): string => `Largest: ${name} (${people === 1 ? '1 person' : `${new Intl.NumberFormat('en-IN').format(people)} people`})`,
+        largest: (name: string, people: number): string => `Largest: ${name} (${people === 1 ? '1 person' : `${formatCount(people)} people`})`,
       },
       deactivated: { label: 'Deactivated', see: 'Show deactivated people', helper: 'No longer sign in' },
-      of: (n: number): string => `of ${new Intl.NumberFormat('en-IN').format(n)}`,
+      of: (n: number): string => `of ${formatCount(n)}`,
     },
     states: { all: 'All people', invited: 'Invited', active: 'Active', deactivated: 'Deactivated' },
     adminChip: 'Admin',
@@ -175,6 +179,7 @@ export const PEOPLE = {
     editTitle: (name: string): string => `Edit ${name}`,
     workEmail: 'Work email',
     workEmailHelp: 'Their sign-in address. It cannot be changed later.',
+    workEmailLine: (email: string): string => `Work email: ${email}`,
     name: 'Name',
     designation: 'Designation',
     department: 'Department',
@@ -257,7 +262,8 @@ export const PEOPLE = {
     title: 'Add several people',
     help: 'Upload a CSV file or paste it. Each line is one person; managers named in the same file can come in any order.',
     columnsHeading: 'Columns, in this order',
-    columns: ['Work email', 'Name', 'Designation', 'Department', "Manager's work email"],
+    columnsLine: dotted(BULK_COLUMNS),
+    table: { line: 'Line', person: 'Person', result: 'Result' },
     template: 'Download template',
     templateName: 'people-template.csv',
     upload: 'Upload a CSV file',
@@ -267,7 +273,7 @@ export const PEOPLE = {
     fileFailed: "That file couldn't be read.",
     check: 'Check the lines',
     checkNeed: 'Add some lines first.',
-    start: (n: number): string => (n === 1 ? 'Add 1 person' : `Add ${new Intl.NumberFormat('en-IN').format(n)} people`),
+    start: (n: number): string => (n === 1 ? 'Add 1 person' : `Add ${formatCount(n)} people`),
     starting: 'Adding…',
     back: 'Change the file',
     done: 'Close',
@@ -276,7 +282,7 @@ export const PEOPLE = {
       summary: (ok: number, bad: number): string => `${PEOPLE_COUNT(ok)} ready${bad === 0 ? '' : `, ${bad} to fix`}`,
       caption: 'Lines of the file',
       line: (n: number): string => `Line ${n}`,
-      reportsTo: (email: string): string => `reports to ${email}`,
+      detail: (email: string, department: string, managerEmail: string): string => dotted([email, department, managerEmail === '' ? '' : `reports to ${managerEmail}`]),
       ok: 'Ready',
       truncated: (max: number): string => `Only the first ${max} lines are used.`,
       fixHint: 'Fix the lines marked below in your file, then change the file. Lines that are ready can still be added.',

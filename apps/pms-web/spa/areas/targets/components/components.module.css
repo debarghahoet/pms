@@ -1,0 +1,94 @@
+/* The parts every targets screen shares: text styles, a person, the figures and bars of a target's standing, its status row.
+   Tokens only. The skeleton draws the same boxes with bars for the words. */
+@layer components {
+  .words {
+    display: grid;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .numbers {
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+
+  /* a person: an avatar beside a name and a muted line, as home's person card does */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* what has been achieved against the target: one line high whether or not it has entries */
+  .figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+    min-block-size: var(--text-xl-lh);
+  }
+
+  .actual {
+    font-family: var(--text-xl-family);
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--text-xl-lh);
+    letter-spacing: var(--text-xl-tracking);
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+
+  .of {
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+
+  .bars {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  /* the chips (or a person) and a trend line: a control high, so a card with no chip is as tall as one with two */
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-block-size: var(--size-target-min);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* the achievement cell of the team table: the bar and its figure */
+  .meter {
+    min-inline-size: var(--space-12);
+  }
+}

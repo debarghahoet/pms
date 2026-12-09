@@ -1,0 +1,65 @@
+/* How the people area's views are laid out: a stack of a toolbar, a list and its pager; a list's reserved box; a form's
+   fields; a titled block. Nothing here sets a size that changes with state, so nothing moves when data arrives. The
+   skeleton (../skeleton.tsx) draws the same boxes. */
+@layer components {
+  /* the views' content: 24 apart, as the page's header is from its body */
+  .stack {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* a table that is still loading, failed or empty is as tall as the rows it will hold, so nothing below it moves */
+  .listBox {
+    min-block-size: calc(var(--size-row-regular) * 6);
+  }
+
+  .listState {
+    display: grid;
+    align-content: start;
+    min-block-size: calc(var(--size-row-regular) * 6);
+  }
+
+  /* forms in a drawer or a dialog: 16 apart, two to a row from 600 px where the fields are short */
+  .form {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  @media (width >= 600px) {
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* a titled block of a details panel or a drawer step */
+  .block {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .blockTitle {
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+  }
+
+  /* a row of buttons or chips: wrapping, 8 apart, a chip high */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-chip);
+  }
+}

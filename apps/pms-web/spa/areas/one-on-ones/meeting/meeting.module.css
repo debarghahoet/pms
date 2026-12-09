@@ -1,0 +1,89 @@
+/* The meeting screen: only what the kit and the shared parts do not give. The skeleton uses these same classes, so a
+   loaded page lands in the boxes its skeleton stood in. Tokens only. */
+@layer components {
+  /* agenda and action items beside the notes from 1024, one column below */
+  .columns {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    align-items: start;
+  }
+
+  .column {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    align-content: start;
+  }
+
+  @media (min-width: 1024px) {
+    .columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* the series' links: a row a touch target high, whether it holds one link or two */
+  .series {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: var(--size-target-min);
+  }
+
+  /* the next meeting's link stays at the end when there is no previous one */
+  .seriesNext {
+    margin-inline-start: auto;
+  }
+
+  /* the add row: a field and its button on one line, stacked on a narrow screen */
+  .composer {
+    display: grid;
+    gap: var(--space-2);
+    align-items: end;
+    padding-block-start: var(--space-4);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  @media (min-width: 600px) {
+    .composer {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+
+  /* a card's body: its list, its messages and its form, 16 apart */
+  .body {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .noteSave {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: var(--size-control-md);
+  }
+
+  /* the other person's note: set apart from the person's own */
+  .theirs {
+    display: grid;
+    gap: var(--space-2);
+    padding-block-start: var(--space-4);
+    border-block-start: var(--size-border) solid var(--color-border);
+    min-inline-size: 0;
+  }
+
+  /* a skeleton row of the page's cards: the same padding as a loaded row */
+  .skeletonLine {
+    min-block-size: var(--size-row-regular);
+    display: flex;
+    align-items: center;
+  }
+
+  .skeletonBox {
+    min-block-size: calc(var(--size-row-regular) * 3);
+  }
+}

@@ -15,7 +15,11 @@ export const VIEW_AS = {
     signedInAs: (name: string) => `You are signed in as ${name}.`,
     timeLeft: (minutes: number) => `${minutes} min left`,
     exit: 'Exit',
+    /** The button's accessible name: it starts with the visible word, and says whose viewing ends, for a list of buttons read out of context. */
+    exitAs: (name: string) => `Exit viewing as ${name}`,
     exiting: 'Leaving…',
+    /** The API refused to end the viewing, and the notice bar has nothing to say about it. */
+    exitFailed: "The viewing didn't end. Try again.",
   },
   button: {
     open: (name: string) => `View as ${name}`,

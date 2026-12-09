@@ -1,0 +1,53 @@
+// Cycles (admins): the latest cycle's figures with how far each stage has got, every cycle in a table, the drawer for one
+// cycle (`?detail=`) and the drawer that makes a new one (`?new=1`). The header's one primary action makes a cycle.
+import { Button } from '@pms/ui';
+import type { ReactNode } from 'react';
+import { istToday } from '../../../format.ts';
+import { PageEmpty, PageError, Section } from '../../../shared/layout.tsx';
+import { useSearchOverlay } from '../../../shared/overlay.ts';
+import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
+import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
+import { REVIEWS } from '../copy.ts';
+import { reviewsHref } from '../model.ts';
+import { useReviewsTab } from '../useReviewsTab.ts';
+import { CycleDrawer } from './CycleDrawer.tsx';
+import { CyclesTable } from './CyclesTable.tsx';
+import { CycleTiles } from './CycleTiles.tsx';
+import { NewCycleDrawer } from './NewCycleDrawer.tsx';
+
+export function CyclesTab(): ReactNode {
+  const { loaded, tabs, search } = useReviewsTab('cycles');
+  const viewOnly = useViewOnly();
+  const details = useSearchOverlay('detail');
+  const creating = useSearchOverlay('new');
+  const cycles = loaded.data.items;
+  const latest = cycles.find((cycle) => cycle.state !== 'closed') ?? cycles[0];
+  const open = (id: string): string => reviewsHref(search, { tab: 'cycles', detail: id, new: undefined });
+
+  const create = (label: string): ReactNode => (
+    <Button variant="primary" data-tour="reviews.primary" onPress={() => creating.open('1')} {...viewOnlyProps(viewOnly)}>
+      {label}
+    </Button>
+  );
+
+  return (
+    <ReviewsFrame tabs={tabs} current="cycles" actions={cycles.length === 0 ? null : create(REVIEWS.cycles.create)}>
+      {loaded.outOfDate ? <PageError variant="warning" /> : null}
+      {latest === undefined ? (
+        <PageEmpty title={REVIEWS.cycles.empty.title} action={create(REVIEWS.cycles.empty.action)}>
+          {REVIEWS.cycles.empty.body}
+        </PageEmpty>
+      ) : (
+        <>
+          <CycleTiles cycle={latest} href={open(latest.id)} />
+          <Section title={REVIEWS.cycles.heading} tour="reviews.list">
+            <CyclesTable rows={cycles} today={istToday()} hrefOf={open} />
+          </Section>
+        </>
+      )}
+      {/* one overlay at a time: an address that asks for both opens the new-cycle drawer alone */}
+      <CycleDrawer id={creating.value === '1' ? undefined : details.value} summary={cycles.find((cycle) => cycle.id === details.value)} onOpenChange={details.onOpenChange} />
+      {creating.value === '1' ? <NewCycleDrawer /> : null}
+    </ReviewsFrame>
+  );
+}

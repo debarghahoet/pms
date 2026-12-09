@@ -1,5 +1,5 @@
-// The targets area's reads. Every key starts with `targets`, so a write elsewhere can refresh them by prefix.
-import { WS_TARGETS_ENDPOINTS, type WsTarget, type WsTargetScope } from '@pms/contracts/api';
+// The targets area's reads and writes. Every read key starts with `targets`, so a write elsewhere can refresh them by prefix.
+import { WS_TARGETS_ENDPOINTS, type WsTarget, type WsTargetEntryBody, type WsTargetScope, type WsTargetUpdate } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
 import { type Loaded, loadQuery } from '../../shared/load.ts';
@@ -61,3 +61,25 @@ export async function loadTargets(
   const loaded = await loadQuery(queryClient, mineQuery(api, scope));
   return { view, scope, data: loaded.data === null ? null : { ...loaded.data, departments: [] }, outOfDate: loaded.outOfDate };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Writes: each is `useWrite`'s `send`, so a form shows the result and owns its words.
+
+/** Besides the page's own loader, a write refreshes the targets read elsewhere (the drawer, the forms) and home's figures. */
+export const WRITE_REFRESH = [['targets'], ['home']] as const;
+
+/** API-227: a value for a date, which replaces an earlier entry for that date. */
+export const addEntry = (api: ApiClient, variables: { readonly id: string; readonly body: WsTargetEntryBody }, idempotencyKey: string) =>
+  api.request(WS_TARGETS_ENDPOINTS['API-227'], { params: { id: variables.id }, body: variables.body, idempotencyKey }).then((answer) => answer.data);
+
+/** API-224: one definition for each of the people, who each get their own target. Resolves with the new ids. */
+export const createTargets = (api: ApiClient, variables: { readonly body: WsTargetUpdate; readonly subjects: readonly string[] }, idempotencyKey: string): Promise<readonly string[]> =>
+  api.request(WS_TARGETS_ENDPOINTS['API-224'], { body: { ...variables.body, subjectPersonIds: [...variables.subjects] }, idempotencyKey }).then((answer) => answer.data.ids);
+
+/** API-225: the whole definition again. Resolves with the target's id. */
+export const updateTarget = (api: ApiClient, variables: { readonly id: string; readonly body: WsTargetUpdate }, idempotencyKey: string): Promise<readonly string[]> =>
+  api.request(WS_TARGETS_ENDPOINTS['API-225'], { params: { id: variables.id }, body: variables.body, idempotencyKey }).then((answer) => [answer.data.id]);
+
+/** API-226: the target leaves the lists and takes no more entries. */
+export const archiveTarget = (api: ApiClient, id: string, idempotencyKey: string) =>
+  api.request(WS_TARGETS_ENDPOINTS['API-226'], { params: { id }, body: {}, idempotencyKey }).then((answer) => answer.data);

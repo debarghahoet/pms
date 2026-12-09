@@ -4,7 +4,8 @@ import { Fragment, type ReactElement, createElement as h, useState } from 'react
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog } from '../Dialog/Dialog.tsx';
 import { declarations, moduleCss } from '../testing/moduleCss.ts';
-import { Banner, type BannerProps, BannerStack, Notice, NoticeBar } from './Banner.tsx';
+import { Banner, type BannerProps, BannerStack } from './Banner.tsx';
+import { Notice, NoticeBar } from './Notice.tsx';
 
 afterEach(() => {
   cleanup();

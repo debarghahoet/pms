@@ -1,0 +1,39 @@
+/* The period's figures beside the review: a goal, a target or a grade as a line of words over its bar, in a list. Tokens only. */
+@layer components {
+  .list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* a goal or a target: its words, then its bar */
+  .figure {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .big {
+    font-family: var(--text-figure-family);
+    font-size: var(--text-figure);
+    font-weight: var(--text-figure-weight);
+    line-height: var(--text-figure-lh);
+    letter-spacing: var(--text-figure-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+}

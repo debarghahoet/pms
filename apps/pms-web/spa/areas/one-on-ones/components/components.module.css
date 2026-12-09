@@ -1,0 +1,125 @@
+/* Parts both screens and the skeletons share. Tokens only. */
+@layer components {
+  /* the figures, the tabs and the list: 24 apart, as the page's header is from its body */
+  .stack {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* a person: an avatar beside a name and a muted line */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* an item that is done: the same words, muted (its chip says so in words) */
+  .name[data-done="true"] {
+    color: var(--color-text-muted);
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* a cell holding a figure or a short run of words, with a chip beside it when there is one */
+  .cellRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  /* the fields of a dialog: 16 apart */
+  .fields {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* two fields side by side from 600 px */
+  .pair {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  @media (min-width: 600px) {
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* an item's row: its words, then what is known about it, with its menu at the end */
+  .items {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: var(--size-border) solid var(--color-border);
+    min-inline-size: 0;
+  }
+
+  .item:last-child {
+    border-block-end: 0;
+  }
+
+  .itemMain {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* the line under an item: who, when and what it carries, wrapping on a narrow screen */
+  .itemMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    /* the checkbox's box is 16 px and its gap 8: the line sits under the words */
+    padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
+    min-inline-size: 0;
+  }
+
+  .itemMeta[data-plain="true"] {
+    padding-inline-start: 0;
+  }
+}

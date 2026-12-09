@@ -2,9 +2,10 @@
 // detail and results are read by the drawer and by the results and response pages. Keys start with 'feedback', so one
 // invalidation of ['feedback'] after a write reads all of them again.
 import { WS_FEEDBACK_ENDPOINTS, type WsFeedbackSettings } from '@pms/contracts/api';
-import { type QueryClient, queryOptions } from '@tanstack/react-query';
+import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
 import { type Loaded, loadQuery } from '../../shared/load.ts';
+import { useWorkspace } from '../../shared/workspace.ts';
 
 export const overviewQuery = (api: ApiClient) =>
   queryOptions({
@@ -39,4 +40,16 @@ export const loadResults = (queryClient: QueryClient, api: ApiClient, id: string
 export function loadSettings(queryClient: QueryClient, api: ApiClient, isAdmin: boolean): Promise<Loaded<WsFeedbackSettings>> {
   if (!isAdmin) return Promise.resolve({ data: null, outOfDate: false });
   return loadQuery(queryClient, settingsQuery(api));
+}
+
+/** A request's detail for the drawer: read only while a request is open, and not with the lists. */
+export function useRequestDetail(id: string | undefined) {
+  const { api } = useWorkspace();
+  return useQuery({ ...detailQuery(api, id ?? ''), enabled: id !== undefined });
+}
+
+/** A request's results, for given feedback's text: read only for those who may read them. */
+export function useRequestResults(id: string, enabled: boolean) {
+  const { api } = useWorkspace();
+  return useQuery({ ...resultsQuery(api, id), enabled });
 }

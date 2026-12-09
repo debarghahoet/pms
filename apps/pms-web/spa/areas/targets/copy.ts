@@ -1,5 +1,6 @@
 // The targets area's words: every string it shows. Plain words, sentence case. Values and dates are formatted by model.ts and
 // spa/format.ts, so a function here takes them already formatted.
+import { WS_TARGET_MAX_SUBJECTS } from '@pms/contracts/api';
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
@@ -44,6 +45,7 @@ export const TARGETS = {
     showAll: 'Show all targets',
     share: (n: number, total: number): string => `${Math.round((n / total) * 100)}% of targets`,
     points: 'points',
+    percentUnit: '%',
     vsPace: (elapsed: number): string => `vs pace (${elapsed}% of the period gone)`,
     dueWords: 'No entry yet this period',
     noneDue: 'Every entry is in',
@@ -68,6 +70,7 @@ export const TARGETS = {
     trend: (metric: string) => `${metric}: recent entries`,
     lastEntry: (date: string) => `Last entry ${date}`,
     period: (label: string, from: string, to: string) => `${label} · ${from} to ${to}`,
+    addEntryFor: (metric: string) => `Add entry for ${metric}`,
     ended: 'Period ended',
   },
   direction: { higher: 'Higher is better', lower: 'Lower is better' },
@@ -79,7 +82,8 @@ export const TARGETS = {
     empty: {
       title: 'No targets yet',
       body: 'Targets are set by your manager. Once one is set for you, it appears here with its progress and the entries you add.',
-      team: 'You can set targets for your team. Open Team targets to start.',
+      bodyForManager:
+        'Targets are set by your manager. Once one is set for you, it appears here with its progress and the entries you add. You can set targets for your team. Open Team targets to start.',
       teamAction: 'Open team targets',
       past: { title: 'No past targets', body: 'Targets whose period has ended are listed here.' },
       archived: { title: 'No archived targets', body: 'A target that has been archived is listed here, with its entries.' },
@@ -89,6 +93,8 @@ export const TARGETS = {
     caption: 'Targets of your team',
     columns: { person: 'Person', target: 'Target', achievement: 'Achievement', status: 'Status', actual: 'Actual and target', last: 'Last entry', actions: 'Actions' },
     rowActions: 'Actions',
+    /** A row's menu, named by whose target it is, so the rows' menus are told apart. Begins with `rowActions`. */
+    rowActionsLabel: (person: string, metric: string) => `Actions: ${person}, ${metric}`,
     noEntries: 'None yet',
     empty: {
       title: 'No team targets yet',
@@ -103,12 +109,14 @@ export const TARGETS = {
 
   entry: {
     title: 'Add entry',
+    /** Names a target by its metric and period: under the entry form's title and in its list of targets. */
     description: (metric: string, period: string) => `${metric} · ${period}`,
     target: 'Target',
     date: 'Date (IST)',
     dateRange: (from: string, to: string) => `Between ${from} and ${to}. An entry for a date that already has one replaces it.`,
     value: 'Value',
     valueUnit: { number: '', currency: 'INR', percent: '%' },
+    requiredNote: 'All fields are required except the note.',
     note: 'Note (optional)',
     noteHelp: 'Up to 500 characters.',
     save: 'Add entry',
@@ -130,7 +138,10 @@ export const TARGETS = {
     editTitle: 'Edit target',
     editDescription: 'Changes apply to this person only. Entries already added are kept.',
     people: 'People',
-    peopleHelp: (max: number) => `Choose up to ${max} people.`,
+    /** The people field's guidance: it is required, and says so in words, since a group of ticks cannot carry `aria-required`. */
+    /** Said once above a form's fields: the kit's `isRequired` is for assistive technology only, so the words say it too. */
+    allRequired: 'All fields are required.',
+    peopleHelp: (max: number, count: number) => `Required. Choose up to ${max} people. ${plural(count, 'person', 'people')} chosen.`,
     search: 'Search people',
     selected: (count: number) => `${plural(count, 'person', 'people')} chosen`,
     noPeople: 'There is nobody you can set a target for yet.',
@@ -154,6 +165,9 @@ export const TARGETS = {
     stepOf: (step: number, total: number): string => `Step ${step} of ${total}`,
     steps: { who: 'Who', what: 'What', when: 'When and how' },
     summary: { people: 'People', target: 'Target', better: 'Counted as', period: 'Period' },
+    summaryTarget: (metric: string, value: string) => `${metric}: ${value}`,
+    summaryCounted: (direction: string, aggregation: string, cadence: string) => `${direction} · ${aggregation} · ${cadence}`,
+    summaryPeriod: (label: string, from: string, to: string) => `${label}, ${from} to ${to}`,
     create: 'Set target',
     creating: 'Setting…',
     save: 'Save changes',
@@ -162,7 +176,7 @@ export const TARGETS = {
     created: (count: number) => (count === 1 ? 'Target set' : `Target set for ${count} people`),
     saved: 'Target updated',
     errors: {
-      people: 'Choose at least one person, and no more than 25.',
+      people: `Choose at least one person, and no more than ${WS_TARGET_MAX_SUBJECTS}.`,
       exists: 'Someone you chose already has a target with this metric and period. Change the metric or the period, or choose different people.',
       metric: 'Enter what is measured, up to 120 characters.',
       target: 'Enter a target above zero.',
@@ -177,15 +191,12 @@ export const TARGETS = {
     close: 'Close',
     failed: "This target couldn't be loaded.",
     missing: "This target isn't available. It may have been removed, or it may belong to someone you don't manage.",
-    person: 'Person',
     period: 'Period',
     target: 'Target',
-    actual: 'Achieved so far',
     direction: 'Which is better',
     aggregation: 'Entries combined as',
     cadence: 'Entries due',
     setBy: 'Set by',
-    archived: 'Archived',
     entries: 'Entries',
     entriesCaption: 'Entries for this target',
     entryDate: 'Date',

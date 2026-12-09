@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { type ReactElement, createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../AppShell/AppShell.tsx';
-import { Notice } from '../Banner/Banner.tsx';
+import { Notice } from '../Banner/Notice.tsx';
 import { Button } from '../Button/Button.tsx';
 import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { ActionBar, type ActionBarProps, DOCK_OFFSET_PROPERTY } from './ActionBar.tsx';

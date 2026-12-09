@@ -9,11 +9,18 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
-import { type FakeWorker, SESSION, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
+import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { INSIGHTS } from './copy.ts';
 
 beforeAll(async () => {
-  await Promise.all([import('./pages.tsx'), import('../people/pages.tsx'), import('../goals/pages.tsx')]);
+  await Promise.all([
+    import('./pages.tsx'),
+    import('./components/people/PeopleTab.tsx'),
+    import('./drawers/FigureDrawer.tsx'),
+    import('./drawers/PersonDrawer.tsx'),
+    import('../people/pages.tsx'),
+    import('../goals/pages.tsx'),
+  ]);
 });
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -223,6 +230,45 @@ describe('Insights: the people', () => {
   });
 });
 
+/** The levels of the page's headings in reading order (the open drawer is a dialog of its own and not part of the page). */
+const outline = (): number[] => [...document.querySelectorAll<HTMLElement>('main h1, main h2, main h3, main h4')].filter((heading) => heading.closest('[role="dialog"]') === null).map((heading) => Number(heading.tagName.slice(1)));
+
+/** Each heading is at most one level below the one before it, and the first is the page's h1. */
+const neverSkips = (levels: number[]): boolean => levels[0] === 1 && levels.every((level, index) => index === 0 || level <= (levels[index - 1] as number) + 1);
+
+describe('Insights: accessibility', () => {
+  it('has one h1, then headings that never skip: the cards are sections of their own beside "Needs attention"', async () => {
+    await openInsights(signedIn(MANAGER, read(() => OVERVIEW)));
+    const levels = outline();
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    expect(neverSkips(levels)).toBe(true);
+    // needs attention and the four cards, each a topic of its own at the same level
+    expect(levels).toEqual([1, 2, 2, 2, 2, 2]);
+  });
+
+  it('keeps the empty states of the People tab at the level right under the h1', async () => {
+    await openInsights(signedIn(ADMIN, read(() => ({ ...EMPTY, people: 0, items: [] }))), '/insights?tab=people');
+    expect(screen.getByText(INSIGHTS.people.none.addTitle)).toBeTruthy();
+    expect(outline()).toEqual([1, 2]);
+    cleanup();
+    await openInsights(signedIn(MANAGER, read((department) => ({ ...EMPTY, people: 0, items: [], departmentId: department ?? null }))), `/insights?tab=people&department=${DEPT_B.id}`);
+    expect(screen.getByText(INSIGHTS.people.none.title)).toBeTruthy();
+    expect(outline()).toEqual([1, 2]);
+  });
+
+  it('returns focus to the link that opened a drawer when it closes', async () => {
+    const { router } = await openInsights(signedIn(MANAGER, read(() => OVERVIEW)));
+    const link = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByRole('link', { name: INSIGHTS.attention.seeLabel(INSIGHTS.attention.rows.goals_stale) });
+    act(() => link.focus());
+    await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
+    const drawer = await screen.findByRole('dialog', { name: INSIGHTS.drawer.titles.goals_stale });
+    await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true)); // focus moved in
+    await act(() => fireEvent.click(within(drawer).getAllByRole('button', { name: INSIGHTS.drawer.close })[0] as HTMLElement));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(link));
+  });
+});
+
 describe('Insights: nothing to show yet', () => {
   it('says there is nothing to measure, with one action: to add people, for an admin on their own', async () => {
     const { router } = await openInsights(signedIn(ADMIN, read(() => EMPTY)));
@@ -286,6 +332,8 @@ describe('Insights: loading and errors', () => {
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(INSIGHTS.title);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(INSIGHTS.attention.title);
+    // the page's one action is not operable until there is something to download: pending, not a button that does nothing
+    expect(screen.getByRole('button', { name: PAGE_STATES.reloading }).getAttribute('aria-disabled')).toBe('true');
     expect(region?.querySelectorAll('[data-component="stat-tile"]')).toHaveLength(4);
     expect(region?.querySelectorAll('[data-component="skeleton-bar"]').length).toBeGreaterThan(10);
     // the filter row is drawn while loading, so the figures under it do not move when the answer comes
@@ -353,6 +401,5 @@ describe('Insights: while viewing as someone', () => {
     expect(main().getByRole('button', { name: INSIGHTS.download }).getAttribute('aria-disabled')).toBeNull();
     expect(main().getByText(INSIGHTS.attention.rows.goals_stale)).toBeTruthy();
     expect(worker.calls.some((call) => call.startsWith('POST'))).toBe(false);
-    void SESSION;
   });
 });

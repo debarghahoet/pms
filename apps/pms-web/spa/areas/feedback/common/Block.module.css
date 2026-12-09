@@ -1,0 +1,8 @@
+/* what is inside a block: the title and its content 12 apart */
+@layer components {
+  .block {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+}

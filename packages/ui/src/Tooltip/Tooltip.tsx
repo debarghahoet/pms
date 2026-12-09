@@ -1,10 +1,8 @@
 import type { DOMAttributes, ReactElement, ReactNode } from 'react';
 import { type FocusableElement, Focusable, Tooltip as AriaTooltip, TooltipTrigger } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { STACKING } from '../stacking.ts';
 import styles from './Tooltip.module.css';
-
-// React Aria positions the surface with an inline z-index of 100000; the stacking token wins here, as it does for Popover.
-const STACKING = { zIndex: 'var(--z-popover)' } as const;
 
 export interface TooltipProps {
   /** The words: a name for an icon button, or the whole of a truncated text. Short, plain text. */

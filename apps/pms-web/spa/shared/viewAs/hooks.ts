@@ -1,15 +1,11 @@
 // What a screen needs to know about view-as (docs/dev/workspace-ui.md): is this a view-only look at someone else's
 // workspace, and how to hide or disable a write while it is. Reads the session the shell bootstrapped.
-import type { Session, ViewingAs } from '@pms/contracts/api';
+import type { ViewingAs } from '@pms/contracts/api';
 import { useWorkspace } from '../workspace.ts';
 import { VIEW_ONLY_REASON_ID } from './copy.ts';
+import { viewingAsOf } from './session.ts';
 
-export { VIEW_ONLY_REASON_ID };
-
-/** The admin behind this page, or null when nobody is viewing as someone. */
-export function viewingAsOf(session: Pick<Session, 'viewingAs'>): ViewingAs | null {
-  return session.viewingAs ?? null;
-}
+export { VIEW_ONLY_REASON_ID, viewingAsOf };
 
 /** The hook: `viewingAs` from the session. Non-null means the whole page is the viewed person's, view only. */
 export function useViewingAs(): ViewingAs | null {

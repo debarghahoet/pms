@@ -3,10 +3,10 @@
 // workspace page: the bar that says who is viewing as whom, the button that asks for a reason, and the helper a screen
 // uses to switch its writes off. Every person is a role label.
 import { type Session, WS_VIEWAS_ENDPOINTS } from '@pms/contracts/api';
-import { Button, type ButtonProps } from '@pms/ui';
+import { Button, type ButtonProps, toast } from '@pms/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRoute, createRouter } from '@tanstack/react-router';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement as h, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../queryClient.ts';
@@ -20,6 +20,7 @@ import { minutesLeft, viewAsBanner } from './ViewAsBanner.tsx';
 
 afterEach(() => {
   cleanup();
+  toast.clear(); // the toast queue outlives a render
   vi.restoreAllMocks();
 });
 
@@ -86,7 +87,7 @@ describe('the bar', () => {
     expect(bar?.textContent).toContain(`You are signed in as ${ADMIN_NAME}.`);
     expect(bar?.textContent).toContain('30 min left');
     expect(bar?.getAttribute('data-kind')).toBe('acting-for');
-    expect(screen.getByRole('button', { name: VIEW_AS.banner.exit })).toBeTruthy();
+    expect(screen.getByRole('button', { name: VIEW_AS.banner.exitAs(TARGET.displayName) })).toBeTruthy();
   });
 
   it('is not there when nobody is viewing as someone', async () => {
@@ -97,7 +98,7 @@ describe('the bar', () => {
 
   it('exits: ends the viewing at the API, then loads the people page afresh', async () => {
     const { worker, go } = await openProbe(viewingSession(), on(WS_VIEWAS_ENDPOINTS['API-348'], () => ({ stopped: true })));
-    fireEvent.click(screen.getByRole('button', { name: VIEW_AS.banner.exit }));
+    fireEvent.click(screen.getByRole('button', { name: VIEW_AS.banner.exitAs(TARGET.displayName) }));
     await waitFor(() => expect(go).toHaveBeenCalledWith('/people'));
     expect(posts(worker).map((r) => r.url)).toEqual(['/api/v1/org/view-as/stop']);
     expect(new Headers(posts(worker)[0]?.init.headers).get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
@@ -105,10 +106,11 @@ describe('the bar', () => {
 
   it('stays, with the button free to press again, when ending the viewing fails', async () => {
     const { worker, go } = await openProbe(viewingSession(), on(WS_VIEWAS_ENDPOINTS['API-348'], () => apiError('INTERNAL', 500)));
-    fireEvent.click(screen.getByRole('button', { name: VIEW_AS.banner.exit }));
+    fireEvent.click(screen.getByRole('button', { name: VIEW_AS.banner.exitAs(TARGET.displayName) }));
     await waitFor(() => expect(posts(worker)).toHaveLength(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: VIEW_AS.banner.exit }).getAttribute('data-pending')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: VIEW_AS.banner.exitAs(TARGET.displayName) }).getAttribute('data-pending')).toBeNull());
     expect(go).not.toHaveBeenCalled();
+    expect((await screen.findAllByText(VIEW_AS.banner.exitFailed)).length).toBeGreaterThan(0); // a refusal is said, not swallowed
   });
 
   it('leaves for the people page by itself when the time runs out', async () => {
@@ -133,6 +135,19 @@ describe('the button', () => {
     cleanup();
     await openProbe(ADMIN);
     expect(button()).toBeTruthy();
+  });
+
+  it('builds its dialog on the first press, not for every row, and gives focus back to the button when it closes', async () => {
+    await openProbe(ADMIN);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const opener = button() as HTMLElement;
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: VIEW_AS.dialog.title(TARGET.displayName) });
+    expect(dialog.contains(document.activeElement)).toBe(true); // focus moved into the reason field
+    fireEvent.click(within(dialog).getByRole('button', { name: VIEW_AS.dialog.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(button())); // React Aria restores it a frame after the dialog goes
   });
 
   it('asks for a reason first: nothing is sent while it is missing or too short', async () => {

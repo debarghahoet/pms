@@ -1,0 +1,24 @@
+/* A target's drawer: the details in sections. Tokens only. */
+@layer components {
+  /* the drawer: sections 24 apart, each a heading and its content */
+  .drawer {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .block {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .blockTitle {
+    margin: 0;
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+  }
+}

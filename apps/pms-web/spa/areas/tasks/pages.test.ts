@@ -15,7 +15,7 @@ import { TASKS } from './copy.ts';
 
 // The chunks these tests visit, imported before them: on a busy machine a first import can outlast a findBy's second.
 beforeAll(async () => {
-  await Promise.all([import('./pages.tsx'), import('../checkins/pages.tsx'), import('../sign-in/pages.tsx')]);
+  await Promise.all([import('./pages.tsx'), import('../checkins/start/StartPage.tsx'), import('../checkins/record/RecordPage.tsx'), import('../checkins/editor/Editor.tsx'), import('../sign-in/pages.tsx')]);
 });
 
 beforeEach(() => {
@@ -66,6 +66,8 @@ const described = (element: Element) =>
     .join(' ');
 /** The list under a group's h2. */
 const group = (name: string) => screen.getByRole('heading', { level: 2, name }).nextElementSibling as HTMLElement;
+/** The levels of the page's headings, in reading order. */
+const headingLevels = () => [...document.querySelectorAll('main h1, main h2, main h3, main h4')].map((node) => Number(node.tagName.slice(1)));
 const press = (name: string) => act(() => fireEvent.click(screen.getByRole('button', { name })));
 const type = (label: string, value: string) => act(() => fireEvent.change(screen.getByLabelText(label), { target: { value } }));
 
@@ -151,8 +153,21 @@ describe('SCR-02: the list', () => {
   it('says there is nothing to do, with no list, when API-007 sends none', async () => {
     await openTasks(signedIn());
     expect(screen.getByText(TASKS.empty)).toBeTruthy();
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    // the empty state is the page's first section: its heading is the h2, so the outline goes from h1 to h2 with no level missing
+    expect(headingLevels()).toEqual([1, 2]);
     expect(within(screen.getByRole('main')).queryByRole('list')).toBeNull();
+  });
+
+  it('keeps the outline whole when a figure opens a group that has nothing in it: h1, then the empty state as an h2', async () => {
+    const worker = checkinWorker({ assignment: 'pending', otherTasks: [] });
+    await openTasks(worker, '/tasks?due=overdue');
+    expect(headingLevels()).toEqual([1, 2]);
+    expect(screen.getByRole('heading', { level: 2, name: TASKS.tiles.nothingHere })).toBeTruthy();
+  });
+
+  it('has an h1, then one h2 per group, with no heading level missing', async () => {
+    await openTasks(checkinWorker({ assignment: 'pending', otherTasks: [OVERDUE_ACKNOWLEDGEMENT, LATER_DELEGATED] }));
+    expect(headingLevels()).toEqual([1, 2, 2, 2]);
   });
 
   it("offers no link to a check-in not started in read-only mode, which can't start it; a draft still opens", async () => {
@@ -163,6 +178,23 @@ describe('SCR-02: the list', () => {
     await openTasks(worker);
     expect(screen.queryByRole('link', { name: HOLD })).toBeNull();
     expect(screen.getByText(HOLD)).toBeTruthy();
+    expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/check-ins/${draftId}`);
+  });
+});
+
+describe('SCR-02: while an admin views as the person (view only)', () => {
+  const VIEWING = { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 1_800_000).toISOString() };
+
+  it("offers no link to a check-in not started, which would start it, and ties its line to the bar's visible reason; a draft still opens", async () => {
+    const draftId = '5e6f7081-92a3-4b4c-8d5e-6f7a8b9c0d1e';
+    const draft: Task = { ...LATER_DELEGATED, state: 'in_progress', recordId: draftId };
+    const session = { ...SESSION, person: { ...PEOPLE.manager, status: 'active' as const }, viewingAs: VIEWING };
+    const worker = checkinWorker({ assignment: 'pending', otherTasks: [draft], answers: { 'GET /api/v1/session': () => json(session) } });
+    await openTasks(worker);
+    expect(screen.queryByRole('link', { name: HOLD })).toBeNull();
+    const held = screen.getByText(HOLD);
+    expect(described(held)).toContain('Not started');
+    expect(described(held)).toContain('view only');
     expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/check-ins/${draftId}`);
   });
 });

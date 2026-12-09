@@ -5,7 +5,9 @@ import { type ReactElement, createElement as h, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unmountAnnouncer } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { moduleCss } from '../testing/moduleCss.ts';
-import { type TourOutcome, type TourStep, Tour, placeTourCard } from './Tour.tsx';
+import { placeTourCard } from './geometry.ts';
+import { Tour } from './Tour.tsx';
+import type { TourOutcome, TourStep } from './tourTypes.ts';
 
 const STEPS: readonly TourStep[] = [
   { id: 'a', target: '[data-tour="a"]', title: 'Your home', body: 'Everything that needs you is here.' },

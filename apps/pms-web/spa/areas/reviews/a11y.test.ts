@@ -1,0 +1,217 @@
+// @vitest-environment happy-dom
+// Reviews' accessibility, through the fake Worker: one h1 and levels that never skip on every screen, a table's real
+// semantics, "Required" said in words, each grade card's buttons named for their grade with the move announced and focus put
+// where the person can carry on, and focus back on the opener when a drawer closes. Every person is a role label.
+import { type Session, WS_REVIEWS_ENDPOINTS, type WsReviewDetail } from '@pms/contracts/api';
+import { toast } from '@pms/ui';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
+import { fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
+import { REVIEWS } from './copy.ts';
+
+beforeAll(async () => {
+  await Promise.all([import('./pages.tsx'), import('./review/ReviewPage.tsx'), import('../home/pages.tsx')]);
+});
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mountAnnouncer();
+});
+afterEach(() => {
+  cleanup();
+  toast.clear();
+  unmountAnnouncer();
+  document.title = '';
+  vi.useRealTimers();
+});
+
+const ADMIN: Partial<Session> = { capabilities: ['workspace.admin'] };
+const MANAGER: Partial<Session> = { capabilities: ['workspace.manager'] };
+const click = (element: HTMLElement) => act(() => fireEvent.click(element));
+const press = (name: string) => click(screen.getByRole('button', { name }));
+const buttons = (name: string | RegExp) => screen.getAllByRole('button', { name });
+
+const SCALE = [
+  { key: 'outstanding', label: 'Outstanding', description: 'Well beyond the role.', band: 'high', expectedShare: 10 },
+  { key: 'exceeds', label: 'Exceeds expectations', description: 'More than agreed.', band: 'high', expectedShare: 20 },
+  { key: 'meets', label: 'Meets expectations', description: 'What was agreed.', band: 'medium', expectedShare: 50 },
+  { key: 'partially_meets', label: 'Partially meets expectations', description: 'Some gaps.', band: 'low', expectedShare: 15 },
+  { key: 'needs_improvement', label: 'Needs improvement', description: 'Short of the role.', band: 'low', expectedShare: 5 },
+] as const;
+const brief = (n: number, state: 'draft' | 'self_review' | 'manager_review' | 'calibration' | 'published' | 'closed') => ({
+  id: fakeId(n),
+  name: `Half year ${n}`,
+  state,
+  periodFrom: '2026-07-01',
+  periodTo: '2026-12-31',
+  selfDueOn: '2026-12-20',
+  managerDueOn: '2027-01-10',
+});
+const COUNTS = { total: 8, selfSubmitted: 5, managerSubmitted: 2, graded: 0, published: 0, acknowledged: 0 };
+
+/** The headings of the page's main region: exactly one h1, and no level more than one below the one before. */
+function expectHeadingOutline(): void {
+  const levels = within(screen.getByRole('main')).getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
+  expect(levels.filter((level) => level === 1)).toHaveLength(1);
+  expect(levels[0]).toBe(1);
+  levels.slice(1).forEach((level, at) => expect(level, `heading ${at + 2} of ${levels.join(', ')}`).toBeLessThanOrEqual((levels[at] ?? 0) + 1));
+}
+
+function detail(over: Partial<WsReviewDetail> = {}): WsReviewDetail {
+  return {
+    id: fakeId(201),
+    cycle: { ...brief(2, 'self_review'), questions: [{ id: 'achievements', kind: 'text', text: 'What are you most proud of achieving?', required: true }, { id: 'growth', kind: 'text', text: 'Where do you want to grow next?', required: false }], gradeScale: [...SCALE] },
+    subject: wsPerson(11, 'Report A1', { designation: 'Engineer' }),
+    manager: wsPerson(5, 'Manager A'),
+    viewer: { self: true, manager: false, recordedManager: false, admin: false },
+    can: { writeSelf: true, writeManager: false, calibrate: false, acknowledge: false },
+    selfDueOn: '2026-12-20',
+    managerDueOn: '2027-01-10',
+    self: null,
+    assessment: null,
+    proposedGrade: null,
+    proposedPotential: null,
+    finalGrade: null,
+    finalPotential: null,
+    promotion: null,
+    calibrationNote: null,
+    publishedAt: null,
+    acknowledgedAt: null,
+    acknowledgementNote: null,
+    context: { goals: { objectives: [{ id: fakeId(300), title: 'Raise onboarding completion', status: 'at_risk', progress: 70, weight: 60, keyResultCount: 2 }], averageProgress: 70 }, targets: [], feedback: null },
+    history: [{ id: fakeId(100), cycle: brief(1, 'closed'), finalGrade: { key: 'meets', label: 'Meets expectations' } }],
+    ...over,
+  };
+}
+
+/** The words an element is described by, read the way a screen reader reads them. */
+const description = (element: HTMLElement): string =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
+
+describe('Reviews: headings and tables', () => {
+  it('has one h1 and no skipped level on My reviews, Team, Cycles and the review page', async () => {
+    const mine = { items: [{ id: fakeId(102), cycle: brief(2, 'self_review'), selfDueOn: '2026-12-20', selfSubmittedAt: null, publishedAt: null, acknowledgedAt: null, finalGrade: null, next: 'write_self' as const }] };
+    await openApp('/reviews', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine)));
+    expectHeadingOutline();
+    cleanup();
+
+    const team = {
+      cycles: [brief(2, 'self_review')],
+      cycle: brief(2, 'self_review'),
+      items: [{ id: fakeId(201), subject: wsPerson(11, 'Report A1', { designation: 'Engineer' }), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: true, managerSubmitted: false, proposedGrade: null, finalGrade: null, canWrite: true }],
+    };
+    await openApp('/reviews?tab=team', signedIn(MANAGER, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team) }));
+    expectHeadingOutline();
+    expect(screen.getByRole('table', { name: REVIEWS.team.caption })).toBeTruthy();
+    cleanup();
+
+    const cycles = { items: [{ ...brief(2, 'self_review'), counts: COUNTS, createdAt: '2026-12-01T05:30:00.000Z' }] };
+    await openApp('/reviews?tab=cycles', signedIn(ADMIN, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team), ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => cycles) }));
+    expectHeadingOutline();
+    expect(screen.getByRole('table', { name: REVIEWS.cycles.caption })).toBeTruthy();
+    cleanup();
+
+    await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail())));
+    expectHeadingOutline();
+    expect(screen.getByRole('complementary', { name: REVIEWS.review.context.heading })).toBeTruthy();
+  });
+
+  it('has one h1 and no skipped level on the grade scale', async () => {
+    await openApp('/reviews?tab=grades', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
+    expectHeadingOutline();
+  });
+});
+
+describe('Reviews: required fields said in words', () => {
+  it("marks the self review's required question, its optional one and the grade", async () => {
+    await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail())));
+    expect(description(screen.getByLabelText(/What are you most proud/))).toContain(REVIEWS.required);
+    expect(description(screen.getByLabelText(/Where do you want to grow/))).toContain(REVIEWS.review.self.optional);
+    expect(description(screen.getByLabelText(/Where do you want to grow/))).not.toContain(REVIEWS.required);
+    expect(screen.getByRole('radiogroup', { name: REVIEWS.review.self.suggested }).getAttribute('aria-required')).toBe('true');
+    expect(description(screen.getByRole('radiogroup', { name: REVIEWS.review.self.suggested }))).toContain(REVIEWS.required);
+  });
+
+  it("says how much of the limit a written answer has used, and says Required on the manager's fields", async () => {
+    await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail())));
+    await act(() => fireEvent.change(screen.getByLabelText(/What are you most proud/), { target: { value: 'Shipped it.' } }));
+    expect(description(screen.getByLabelText(/What are you most proud/))).toContain(REVIEWS.charCount(11, 4000));
+    cleanup();
+
+    const managerView = detail({ viewer: { self: false, manager: true, recordedManager: true, admin: false }, can: { writeSelf: false, writeManager: true, calibrate: false, acknowledge: false }, cycle: { ...detail().cycle, ...brief(2, 'manager_review') } });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => managerView)));
+    for (const name of [REVIEWS.review.manager.comments, REVIEWS.review.manager.grade, REVIEWS.review.manager.potential]) {
+      const field = screen.queryByLabelText(name) ?? screen.getByRole('radiogroup', { name });
+      expect(description(field), name).toContain(REVIEWS.required);
+    }
+  });
+
+  it('says Required under the cycle name and the grade name', async () => {
+    await openApp('/reviews?tab=grades', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
+    for (const field of screen.getAllByLabelText(REVIEWS.grades.fields.label)) expect(description(field as HTMLElement)).toContain(REVIEWS.required);
+  });
+});
+
+describe('Reviews: the grade scale by keyboard and screen reader', () => {
+  const open = () => openApp('/reviews?tab=grades', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-292'], () => ({ gradeScale: [...SCALE] }))));
+
+  it("names each card's buttons for its grade, and leaves out a move that goes nowhere", async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: REVIEWS.grades.upFor('Outstanding') })).toBeNull();
+    expect(screen.getByRole('button', { name: REVIEWS.grades.downFor('Outstanding') }).textContent).toBe(REVIEWS.grades.down);
+    expect(screen.queryByRole('button', { name: REVIEWS.grades.downFor('Needs improvement') })).toBeNull();
+    expect(buttons(new RegExp(`^${REVIEWS.grades.removeFor('')}`))).toHaveLength(5);
+    expect(buttons(new RegExp(`^${REVIEWS.grades.up}: `))).toHaveLength(4);
+  });
+
+  it('announces a move and keeps focus on the button that moved it', async () => {
+    await open();
+    await press(REVIEWS.grades.downFor('Outstanding'));
+    await waitFor(() => expect(announced()).toContain(REVIEWS.grades.moved('Outstanding', 2, 5)));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: REVIEWS.grades.downFor('Outstanding') }));
+    const names = screen.getAllByLabelText(REVIEWS.grades.fields.label).map((field) => (field as HTMLInputElement).value);
+    expect(names.slice(0, 2)).toEqual(['Exceeds expectations', 'Outstanding']);
+  });
+
+  it('puts focus on the opposite move when the pressed one goes because the grade reached an end', async () => {
+    await open();
+    await press(REVIEWS.grades.upFor('Exceeds expectations'));
+    // now first: it has no "Move up", so focus lands on its "Move down"
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: REVIEWS.grades.downFor('Exceeds expectations') }));
+  });
+
+  it('announces a removal and puts focus on the name of the grade that took its place', async () => {
+    await open();
+    await press(REVIEWS.grades.removeFor('Meets expectations'));
+    await waitFor(() => expect(announced()).toContain(REVIEWS.grades.removed('Meets expectations')));
+    expect(screen.getAllByLabelText(REVIEWS.grades.fields.label)).toHaveLength(4);
+    expect(document.activeElement).toBe(screen.getAllByLabelText(REVIEWS.grades.fields.label)[2]);
+    expect((document.activeElement as HTMLInputElement).value).toBe('Partially meets expectations');
+  });
+
+  it('announces an added grade and puts focus on its name', async () => {
+    await open();
+    await press(REVIEWS.grades.add);
+    await waitFor(() => expect(announced()).toContain(REVIEWS.grades.added(6)));
+    const fields = screen.getAllByLabelText(REVIEWS.grades.fields.label);
+    expect(fields).toHaveLength(6);
+    expect(document.activeElement).toBe(fields[5]);
+  });
+});
+
+describe('Reviews: focus after an overlay closes', () => {
+  it('returns focus to the button that opened the new-cycle drawer when it is cancelled', async () => {
+    const cycles = { items: [{ ...brief(2, 'self_review'), counts: COUNTS, createdAt: '2026-12-01T05:30:00.000Z' }] };
+    await openApp('/reviews?tab=cycles', signedIn(ADMIN, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] })), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => ({ cycles: [], cycle: null, items: [] })), ...on(WS_REVIEWS_ENDPOINTS['API-287'], () => cycles), ...on(WS_REVIEWS_ENDPOINTS['API-295'], () => ({ departments: [], everyone: 3 })) }));
+    const opener = screen.getByRole('button', { name: REVIEWS.cycles.create });
+    await act(async () => opener.focus());
+    await click(opener);
+    const drawer = await screen.findByRole('dialog', { name: REVIEWS.cycles.new.title });
+    await click(within(drawer).getByRole('button', { name: REVIEWS.cycles.new.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: REVIEWS.cycles.create })));
+  });
+});

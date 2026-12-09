@@ -1,7 +1,7 @@
 import { type ReactElement, type ReactNode, useId } from 'react';
 import { cx } from '../cx.ts';
+import { clampPercent } from '../format.ts';
 import '../motion.css';
-import { clampPercent } from '../ProgressBar/ProgressBar.tsx';
 import styles from './Donut.module.css';
 
 export type DonutTone = 'accent' | 'neutral' | 'positive' | 'warning' | 'danger';

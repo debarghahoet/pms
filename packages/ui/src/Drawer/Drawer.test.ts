@@ -75,6 +75,13 @@ describe('Drawer', () => {
     await focusOn(opener);
   });
 
+  it('names its icon-only close button in a tooltip as well, with the same words', () => {
+    render(goal({ isOpen: true, closeLabel: 'Close goal' }));
+    act(() => void fireEvent.keyDown(document.body, { key: 'Tab' }));
+    act(() => screen.getByRole('button', { name: 'Close goal' }).focus());
+    expect(document.querySelector('[data-component="tooltip"]')?.textContent).toBe('Close goal');
+  });
+
   it('is controlled: Escape, the close button and a footer close slot each ask the owner to close it', () => {
     const onOpenChange = vi.fn();
     render(goal({ isOpen: true, onOpenChange, closeLabel: 'Close goal' }));
@@ -96,6 +103,23 @@ describe('Drawer', () => {
     expect(screen.getByRole('dialog', { name: 'Reach 500 sign-ups' })).toBeTruthy();
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('returns focus to what opened it when its owner closes it, by Escape or its close button', async () => {
+    function Page(): ReactElement {
+      const [open, setOpen] = useState(false);
+      return h('div', null, h(Button, { onPress: () => setOpen(true), children: 'Open goal' }), goal({ isOpen: open, onOpenChange: setOpen }));
+    }
+    render(h(Page));
+    const opener = screen.getByRole('button', { name: 'Open goal' });
+    for (const close of [escape, () => act(() => fireEvent.click(screen.getByRole('button', { name: 'Close' })))]) {
+      act(() => opener.focus());
+      act(() => fireEvent.click(opener));
+      await waitFor(() => expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true));
+      close();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await focusOn(opener);
+    }
   });
 
   it('closes on a press on the scrim, unless that is turned off', () => {

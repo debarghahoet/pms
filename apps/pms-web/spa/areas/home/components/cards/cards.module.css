@@ -1,0 +1,105 @@
+/* The cards' insides: a card's body, the ring beside a bar, the short lists of rows, a person, and the last line of
+   what the numbers mean. Every box a read fills keeps the size it has loaded. Tokens only. */
+@layer components {
+  .cardBody {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* a ring beside a stacked bar: the box that holds both, tall enough for the legend */
+  .viz {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-5);
+    min-block-size: calc(var(--space-16) * 2.5);
+    min-inline-size: 0;
+  }
+
+  @media (width < 600px) {
+    .viz {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+  }
+
+  /* a short list inside a card: each row a link of a title, a chip and a bar; three rows' room is always kept */
+  .mini {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-block-size: calc(var(--size-row-control) * 3 + var(--space-6));
+    align-content: start;
+  }
+
+  .miniRow {
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    min-block-size: var(--size-row-control);
+  }
+
+  .miniHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .miniLink[data-variant="standalone"] {
+    color: var(--color-text);
+    font-weight: var(--font-weight-medium);
+    text-decoration-line: none;
+    min-inline-size: 0;
+  }
+
+  /* the whole row is the link */
+  .miniLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .miniRow:has(.miniLink[data-focus-visible]) {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* one person: an avatar, a name with a line under it, and what they have behind */
+  .person {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .personWords {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* a card's last line: what the numbers beside it mean */
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    min-block-size: var(--size-target-min);
+  }
+}

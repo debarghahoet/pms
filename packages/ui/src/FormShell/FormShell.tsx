@@ -6,17 +6,9 @@ import { ActionBar } from '../ActionBar/ActionBar.tsx';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
 import { ErrorSummary, type FormError } from '../ErrorSummary/ErrorSummary.tsx';
+import { type Live, createAutosave } from './autosave.ts';
 import styles from './FormShell.module.css';
-
-/** UX-11: a changed draft saves at most once every 10 seconds. */
-export const SAVE_EVERY_MS = 10_000;
-
-/** UX-11's three status strings. The time comes written out by the caller's shared formatter ("10:42 IST", 09 §9.4). */
-export const SAVE_STATUS = {
-  saving: 'Saving…',
-  saved: (time: string): string => `Saved ${time}`,
-  failed: 'Not saved: retrying',
-} as const;
+import { formText } from './formText.ts';
 
 /** What a page can ask of its form, through `ref`. */
 export interface FormShellHandle {
@@ -83,136 +75,7 @@ export type FormShellProps<T> = Variant<T> & {
   ref?: Ref<FormShellHandle>;
 };
 
-const FIELDS = ['text-field', 'text-area', 'date-input', 'radio-group', 'select'].map((c) => `[data-component="${c}"]`).join(', ');
 const BUTTON_TYPES = new Set(['submit', 'button', 'reset', 'image']);
-
-/** The text of the elements an `aria-labelledby` names, leaving out any inside `except`. */
-function labelledBy(el: Element | null | undefined, except?: Element): string {
-  const ids = el?.getAttribute('aria-labelledby')?.split(' ').filter(Boolean) ?? [];
-  return ids
-    .map((id) => el?.ownerDocument.getElementById(id))
-    .filter((node): node is HTMLElement => node !== null && node !== undefined && !except?.contains(node))
-    .map((node) => node.textContent?.trim() ?? '')
-    .join(' ');
-}
-
-/** A kit field's label and value, read from the page: what the person sees. */
-function readField(root: HTMLElement): [label: string, value: string] | null {
-  const kind = root.dataset['component'];
-  if (kind === 'radio-group') {
-    const group = root.querySelector('[role="radiogroup"]');
-    const chosen = group?.querySelector<HTMLInputElement>('input:checked');
-    const words = chosen ? labelledBy(chosen) || (chosen.labels?.[0]?.textContent?.trim() ?? '') : '';
-    return [labelledBy(group), words];
-  }
-  if (kind === 'select') {
-    const trigger = root.querySelector('button');
-    if (!trigger) return null;
-    const value = trigger.querySelector('[data-placeholder]') ? '' : (trigger.textContent?.trim() ?? '');
-    return [labelledBy(trigger, trigger), value];
-  }
-  const control = root.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
-  return control ? [control.labels?.[0]?.textContent?.trim() ?? '', control.value] : null;
-}
-
-/**
- * "Copy text" (UX-33): each field's label, then its value, in the form's order, a blank line between fields
- * *(the format is 12's proposal)*. A RadioGroup gives its chosen option's words; an empty field gives an empty line.
- */
-export function formText(form: HTMLFormElement): string {
-  return [...form.querySelectorAll<HTMLElement>(FIELDS)]
-    .map(readField)
-    .filter((entry): entry is [string, string] => entry !== null && entry[0] !== '')
-    .map(([label, value]) => `${label}\n${value}`)
-    .join('\n\n');
-}
-
-interface Live<T> {
-  draft: T;
-  onSave: ((draft: T) => Promise<string>) | undefined;
-  /** `blockedReasonId` is set: paused, read-only mode or a conflict being decided. */
-  blocked: boolean;
-}
-
-/** The autosave engine: plain state in a closure, because timers and saves outlive renders. */
-function createAutosave<T>(first: T, live: { current: Live<T> }, setStatus: (status: string) => void) {
-  let saved = JSON.stringify(first);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let flight: Promise<void> | null = null;
-  let stopped = false; // sent or discarded: nothing more to write
-  let sending = false; // a submit is under way: it writes any change itself, just before it sends
-  let attached = true; // false once the form has left the page: no timed tries after its last save
-
-  const dirty = (): boolean => !stopped && live.current.onSave !== undefined && JSON.stringify(live.current.draft) !== saved;
-  const cancel = (): void => {
-    clearTimeout(timer);
-    timer = undefined;
-  };
-  /** Trailing: 10 s after the first change since the last save began, so never two timed saves within 10 s. */
-  const schedule = (): void => {
-    if (timer !== undefined || !attached || sending || live.current.blocked || !dirty()) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      void save();
-    }, SAVE_EVERY_MS);
-  };
-  /** Starts the write in the same task, so anything after it (a submit) finds it in flight. */
-  function write(): Promise<void> {
-    cancel();
-    if (flight) return flight.then(write); // one at a time: each If-Match needs the version the last save returned
-    const { draft, onSave, blocked } = live.current;
-    if (blocked || !onSave || !dirty()) return Promise.resolve();
-    const json = JSON.stringify(draft);
-    setStatus(SAVE_STATUS.saving);
-    const run = onSave(draft)
-      .then(
-        (time) => {
-          saved = json;
-          setStatus(SAVE_STATUS.saved(time));
-        },
-        () => setStatus(SAVE_STATUS.failed),
-      )
-      .finally(() => {
-        flight = null;
-        schedule(); // a failure retries; changes made meanwhile wait their 10 s
-      });
-    flight = run;
-    return run;
-  }
-  /** Any save but a submit's own: none while a submit is under way, since its If-Match must stay current. */
-  const save = (): Promise<void> => (sending ? Promise.resolve() : write());
-  /**
-   * Submitting forces a save (UX-11, 12 CMP-38): a save in flight settles, then any change since is written, so a
-   * refused submit loses nothing. It resolves even when that save fails: the submit carries the content too.
-   */
-  const flush = async (): Promise<void> => {
-    sending = true;
-    cancel();
-    while (flight) await flight;
-    await write();
-  };
-  /** The submit was refused: saving carries on. */
-  const resume = (): void => {
-    sending = false;
-    schedule();
-  };
-  const stop = (): void => {
-    stopped = true;
-    cancel();
-  };
-  /** Mounted, or mounted again after StrictMode's trial unmount. */
-  const attach = (): void => {
-    attached = true;
-    schedule();
-  };
-  /** The form has left the page (a route change): one save now, and no timed retries once it is gone. */
-  const detach = (): void => {
-    attached = false;
-    cancel();
-    void save();
-  };
-  return { schedule, save, flush, resume, cancel, stop, attach, detach, dirty, busy: (): boolean => flight !== null };
-}
 
 /**
  * CMP-38. A form with the kit's submit, autosave and leaving rules: the "Visible to" line, ErrorSummary, the fields,

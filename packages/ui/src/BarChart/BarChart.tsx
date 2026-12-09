@@ -1,8 +1,8 @@
 import { type CSSProperties, type ReactElement, useId } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { ONE_DECIMAL, clampPercent } from '../format.ts';
 import '../motion.css';
-import { clampPercent } from '../ProgressBar/ProgressBar.tsx';
 import styles from './BarChart.module.css';
 
 export type BarTone = 'accent' | 'neutral' | 'positive' | 'warning' | 'danger';
@@ -35,11 +35,10 @@ export interface BarChartProps {
 }
 
 const STACK_TONES: readonly BarTone[] = ['accent', 'positive', 'warning', 'danger', 'neutral'];
-const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
 const percent = new Intl.NumberFormat('en-IN', { style: 'percent', maximumFractionDigits: 0 });
 
 const amount = (value: number): number => (Number.isFinite(value) ? Math.max(0, value) : 0);
-const valueOf = (d: BarDatum): string => d.valueText ?? number.format(amount(d.value));
+const valueOf = (d: BarDatum): string => d.valueText ?? ONE_DECIMAL.format(amount(d.value));
 
 /**
  * Horizontal bars with their labels and values in text, or one stacked bar for a breakdown with its

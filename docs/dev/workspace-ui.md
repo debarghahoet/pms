@@ -4,19 +4,23 @@ One page for a module agent. Copy `apps/pms-web/spa/areas/home`: it is the worke
 
 **Binding for every screen:** `docs/design/dashboard-ux-analysis.md`, section 4, "Rules for this product" (rules 1 to 37). Read it before you design a page; reviewers check each rule. Sections 10 to 15 below are how this codebase meets the rules on overlays, feedback after a write, motion, figures and charts, the guided tour, and view-only mode.
 
-The areas are home (`/home`), goals (`/goals`), targets (`/targets`), one-on-ones (`/one-on-ones`, id `one_on_ones`), feedback (`/feedback`), reviews (`/reviews`), insights (`/insights`) and people (`/people`), registered in `router.tsx`'s `AREAS`, in the navigation's order. The site root `/` goes to `/home`, and so does a sign-in with no return address (`SITE_HOME` in `routing/shell.tsx`; the Worker's `HOME_PATH` in `src/routes/google.ts` says the same). Insights is a stub until its module agent fills it: its navigation item shows only to people with `workspace.manager` or `workspace.admin`, a manager or an admin, and the area's page is a placeholder.
+The areas are home (`/home`), goals (`/goals`), targets (`/targets`), one-on-ones (`/one-on-ones`, id `one_on_ones`), feedback (`/feedback`), reviews (`/reviews`), insights (`/insights`) and people (`/people`), registered in `router.tsx`'s `AREAS`, in the navigation's order. The site root `/` goes to `/home`, and so does a sign-in with no return address (`SITE_HOME` in `routing/shell.tsx`; the Worker's `HOME_PATH` in `src/routes/google.ts` says the same). Insights' navigation item shows only to people with `workspace.manager` or `workspace.admin`, a manager or an admin.
 
 Your area is `apps/pms-web/spa/areas/<name>/`. Touch nothing outside it: the router, the shell, `shared/` and `testing/` already serve you. The server side is `docs/dev/workspace.md`. Endpoint ids and type names in the examples below are made up: use your contract file's (`packages/contracts/api/ws-<module>.ts`).
 
 | File | Holds |
 |---|---|
-| `area.ts` | The routes, eager. Imports only `copy.ts`, `queries.ts` and `skeleton.tsx` |
+| `area.ts` | The routes, eager. Imports only `copy.ts`, `queries.ts`, `skeleton.tsx` and small pure route facts (`route.ts`, `tabs.ts`: the query string, the tab list) |
 | `copy.ts` | Every word the area shows, as one `as const` object |
-| `queries.ts` | `queryOptions` and loader functions |
-| `skeleton.tsx` | The routes' `pendingComponent`s (eager, so keep it small) |
-| `pages.tsx` | The page components: the area's one lazy chunk |
-| `<name>.module.css` | Only what the kit and `shared/layout` don't give. Tokens only, inside `@layer components { }` |
-| `pages.test.ts` | Tests through the fake Worker |
+| `queries.ts` | `queryOptions`, loader functions and the area's endpoint names. Write hooks may sit in `mutations.ts` |
+| `skeleton.tsx` | The routes' `pendingComponent`s (eager, so keep it small: it may reach only what draws boxes) |
+| `pages.tsx` | The page components, which only compose the parts below. The area's lazy chunk |
+| `components/<context>/`, or `list/`, `detail/`, `forms/` | One component a file, 150 lines at most, each folder with its own `*.module.css`. Pure helpers beside them (`model.ts`) |
+| `lazy.ts` | `React.lazy` parts that load as their own chunks (a drawer, a form, a manager-only view), each shown with a skeleton of the same box |
+| `*.module.css` | Only what the kit and `shared/layout` don't give. Tokens only, inside `@layer components { }` |
+| `pages.test.ts`, `structure.test.ts` | Tests through the fake Worker (shared builders in `fixtures.ts`), and the area's import and size rules checked from its source |
+
+Code two areas need goes in `shared/` (for example `shared/tasks.ts`, a task's link and due badge for My tasks and Home), never an import from another area. `areas/_kit` is the documented exception: shared page parts (`Kpi`, `MoreOptions`, `StepIndicator`). Home's `structure.test.ts` is the model for an area's structure test.
 
 ## 1. Routes
 
@@ -38,7 +42,7 @@ export const goalsArea = { id: 'goals', routes: [goalsRoute, objectiveRoute], pr
 ```
 
 - One `const` per route. A route created inside the `routes` array turns the whole tree's types into `any`.
-- Every `component` is a `lazyPage` from the one `pages.tsx`, so the area stays one chunk.
+- Every `component` is a `lazyPage`, so no page is in the eager bundle. Most areas load all pages from `pages.tsx`; an area whose pages share little may point each route at its own file (`feedback/list/FeedbackPage.tsx`). Never import a page statically from `area.ts`.
 - Keep the area's export name (`goalsArea`), its `id` and its base path: the router imports the first, the navigation's prefetch matches the second (one-on-ones is `one_on_ones`), and the navigation links to the third. Filters and tabs live in the query string (`validateSearch`), not in new paths.
 - In a page, read the route with `getRouteApi('/signed-in/goals/objectives/$id')`: `useLoaderData()`, `useParams()`, `useSearch()`.
 - Links: the kit's `Link` with an `href`, or `useNavigate()`; both stay inside the app.
@@ -193,7 +197,7 @@ Rules the lint and the reviewers check:
 Loading: give every route with a loader a `pendingComponent`. The router shows it once the load has taken 300 ms.
 
 - Quick: `pendingComponent: () => <PageSkeleton title={GOALS.title} layout="cards" columns={3} />` (or `layout="list"`).
-- Exact, for a page whose boxes differ: your own `<Page title busy>` with the page's real sections and headings, and `SkeletonBar`s where data text will be. Share the card or row component between the page and its skeleton, as `areas/home/parts.tsx` does. `SkeletonCards` and `SkeletonRows` fill a section.
+- Exact, for a page whose boxes differ: your own `<Page title busy>` with the page's real sections and headings, and `SkeletonBar`s where data text will be. Share the card or row component between the page and its skeleton, as Home's `components/attention/AttentionItem.tsx` does with `AttentionItemSkeleton`. `SkeletonCards` and `SkeletonRows` fill a section.
 
 Empty: every list has one. Say what there is none of, why, and give the one thing to do.
 
@@ -264,7 +268,7 @@ Rules 16 to 20 of the UX rules. Short things happen over the page, so the person
 - One overlay at a time. The only stack allowed is a confirm `Dialog` over a `Drawer`.
 - Never a `FormShell` inside a `Drawer` or a `Dialog`.
 - The `Drawer` closes by its close button, Escape and a press on the scrim, and is a bottom sheet below 600 px. The `Dialog` has no close button and no scrim press: it closes by a named button (`slot="close"`) or Escape.
-- Focus moves in and comes back to the opener by itself. Do not move it yourself.
+- Focus moves in and comes back to the opener by itself. Do not move it yourself. Moving focus inside an open overlay is yours to do (from a form back to the button that opened it, as goals' drawer does), and so is moving it when the control that had it leaves the page (a row that was approved, a list that was hidden): send it to the next row's control or to the heading that replaces it.
 
 **A record's details, with an address.** The URL opens the drawer directly, Back closes it, and the list under it is not read again (a change of query string alone does not rerun the route's loader). `useSearchOverlay` (`shared/overlay.ts`) does the history: closing a drawer the person opened goes Back, and closing one the page arrived with open drops the key from the same entry.
 

@@ -8,6 +8,15 @@ function routeTitle(router: AnyRouter, pathname: string): string | undefined {
   return routes.findLast((route) => route.options.staticData?.title)?.options.staticData?.title;
 }
 
+/** Moves focus to the page's `<h1>` (made focusable if it is not already) and returns it; none, no move. */
+export function focusPageHeading(): HTMLElement | null {
+  const heading = document.querySelector<HTMLElement>('main h1');
+  if (!heading) return null;
+  if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+  heading.focus({ preventScroll: true }); // the router has already scrolled to the top
+  return heading;
+}
+
 /**
  * Titles, focus and the announcement on route changes (11 §15.2). Every document title reads "[Page] · PMS":
  * - while a new path loads, its route's title, the words its skeleton shows (11 §11.4 rule 3);
@@ -28,11 +37,7 @@ export function followRouteChanges(router: AnyRouter): () => void {
     const title = pageTitle(router);
     if (!document.querySelector('main [data-component="page-header"]')) document.title = documentTitle(title);
     if (!event.fromLocation || !event.pathChanged) return;
-    const heading = document.querySelector<HTMLElement>('main h1');
-    if (heading) {
-      if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-      heading.focus({ preventScroll: true }); // the router has already scrolled to the top
-    }
+    const heading = focusPageHeading();
     const name = heading?.textContent?.trim() || title;
     if (name) announce(name);
   });

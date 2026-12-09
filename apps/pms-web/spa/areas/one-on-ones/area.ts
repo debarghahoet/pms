@@ -3,7 +3,7 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { ONE_ON_ONES } from './copy.ts';
-import { meetingSearch, oneOnOnesSearch } from './model.ts';
+import { meetingSearch, oneOnOnesSearch, visibleTab } from './model.ts';
 import { loadList, loadMeeting } from './queries.ts';
 import { MeetingPending, OneOnOnesPending } from './skeleton.tsx';
 
@@ -22,8 +22,7 @@ const oneOnOnesRoute = createRoute({
   loader: {
     handler: ({ context, deps }) =>
       loadList(context.queryClient, context.api, {
-        // the tab of everyone's meetings is an administrator's
-        tab: deps.tab === 'everyone' && !context.session.capabilities.includes('workspace.admin') ? 'upcoming' : (deps.tab ?? 'upcoming'),
+        tab: visibleTab(deps.tab, context.session.capabilities.includes('workspace.admin')),
         owner: deps.owner ?? 'me',
         state: deps.state ?? 'open',
         when: deps.when ?? 'upcoming',

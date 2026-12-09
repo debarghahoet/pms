@@ -325,10 +325,14 @@ export function ownerOf(owner: ItemOwner, record: Pick<RecordView, 'subject' | '
   return owner === 'self' ? record.subject : (record.onBehalfOf ?? record.author);
 }
 
+/** The owner's name as the viewer reads it: "you", or the name. */
+export function ownerName(owner: ItemOwner, record: Pick<RecordView, 'subject' | 'author' | 'onBehalfOf'>, viewerId: string): string {
+  return nameFor(ownerOf(owner, record), viewerId);
+}
+
 /**
  * 09 §3.6's "Visible to" line, after the label: the API's named people (never worked out here, UX-02), the viewer
- * as "you" and first, then a check-in's fixed clauses.
- * TODO(AG-09 CMP-36): VisibleToLine renders it.
+ * as "you" and first, then a check-in's fixed clauses. `VisibleToLine` renders it.
  */
 export function visibleToParts(entries: z.output<typeof VisibleTo>, viewerId: string, subject: { id: string; displayName: string }): string[] {
   const named = entries.map(({ relation, person, until, department }) =>

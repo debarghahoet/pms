@@ -1,0 +1,59 @@
+/* Staging's persona sign-in (08 §A4.1a): the picker and the step-up form (the held provider button is ../signIn.module.css), on the kit's
+   Select and TextField (CMP-07, CMP-03), which bring their own Field (CMP-20). */
+@layer components {
+  .root {
+    flex-basis: 100%;                                         /* the whole row of OutcomePage's actions */
+    display: grid;
+    gap: var(--space-8);
+  }
+
+  .personas {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-start: var(--space-6);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  .heading {
+    font-family: var(--text-section-title-family);
+    font-size: var(--text-section-title);
+    font-weight: var(--text-section-title-weight);
+    line-height: var(--text-section-title-lh);
+    letter-spacing: var(--text-section-title-tracking);
+  }
+
+  .form {
+    flex-basis: 100%;                                         /* the step-up form: the whole row of OutcomePage's actions */
+    display: grid;
+    justify-items: start;                                     /* the button keeps its own width */
+    gap: var(--space-4);                                      /* 16 between fields (DESIGN.md) */
+  }
+
+  .field {
+    justify-self: stretch;                                    /* fields take the form's width */
+  }
+
+  /*
+   * The reserved line (D97): the server's answer, in Field's error look (CMP-20). One line is always there, and it is
+   * the form's last, so a message that fills it, or wraps below it, moves nothing on screen.
+   */
+  .message {
+    contain: inline-size;                                     /* a long message wraps in the form's width, never widens it */
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1-5);                                    /* 6 beside a 16 px icon (11 §9.2) */
+    min-block-size: var(--text-help-lh);
+    color: var(--color-danger-text);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .icon {
+    flex: none;
+    margin-block-start: var(--space-0-5);                     /* (20 − 16) / 2: on the first 20 px line */
+  }
+}

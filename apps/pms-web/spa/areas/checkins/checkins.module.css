@@ -1,30 +1,6 @@
-/* The check-in screens (09 SCR-04, SCR-05, W-03, W-04): one reading column on the kit's tokens. The parts marked
-   TODO(AG-09) in ./parts.tsx are stand-ins for 12's components, styled to their entries' tokens until those land. */
+/* The check-in screens' shared bits (09 SCR-04, SCR-05, W-03, W-04), on the kit's tokens: what more than one of the
+   screens' folders uses. A folder's own styles are in its own module (./record, ./fields, ./components). */
 @layer components {
-  /* the page: header, the "Visible to" line, then the content; 24 between them (DESIGN.md's section step) */
-  .page {
-    display: grid;
-    gap: var(--space-6);
-    max-inline-size: var(--layout-measure);                    /* one reading column; the side panel (CMP-68) isn't built */
-    min-inline-size: 0;
-  }
-
-  /* fields, 24 between groups; inside a group, 16 between fields (DESIGN.md) */
-  .form {
-    display: grid;
-    gap: var(--space-6);
-    min-inline-size: 0;
-  }
-
-  .group {
-    display: grid;
-    gap: var(--space-4);
-    min-inline-size: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
   .sectionTitle {
     margin: 0;
     padding: 0;
@@ -46,24 +22,10 @@
     overflow-wrap: anywhere;
   }
 
-  /* a new action item: a card, 1 + 16 inset (its fields have the control radius, 6 ≤ 12 − 1) */
-  .newItem {
-    display: grid;
-    gap: var(--space-4);
-    min-inline-size: 0;
-    margin: 0;
-    padding: var(--space-4);
-    border: var(--size-border) solid var(--color-border);
-    border-radius: var(--radius-card);
-  }
-
-  .newItem > legend {
-    padding-inline: var(--space-1);
-    font-family: var(--text-label-family);
-    font-size: var(--text-label);
-    font-weight: var(--text-label-weight);
-    line-height: var(--text-label-lh);
-    letter-spacing: var(--text-label-tracking);
+  /* an answer's text, line breaks kept (CMP-52) */
+  .plain {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 
   .row {
@@ -71,128 +33,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-  }
-
-  /* CMP-36 VisibleToLine's stand-in: the eye, then the line, which wraps and is never cut (09 §3.6) */
-  .visibleTo {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: start;
-    gap: var(--space-2);
-    margin: 0;
-    color: var(--color-text-muted);
-    font-family: var(--text-help-family);
-    font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
-    line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
-    overflow-wrap: anywhere;
-  }
-
-  .visibleToIcon {
-    margin-block-start: var(--space-0-5);                      /* (20 − 16) / 2: on the first 20 px line */
-  }
-
-  /* CMP-34 StatusChip's stand-in, the neutral tone (Submitted) */
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1-5);
-    min-block-size: var(--size-chip);
-    padding-block: var(--size-chip-padding-block);
-    padding-inline: var(--space-2);
-    border: var(--size-border) solid var(--color-neutral-border);
-    border-radius: var(--radius-chip);
-    background: var(--color-neutral-bg);
-    color: var(--color-neutral-text);
-    font-family: var(--text-chip-family);
-    font-size: var(--text-chip);
-    font-weight: var(--text-chip-weight);
-    line-height: var(--text-chip-lh);
-    letter-spacing: var(--text-chip-tracking);
-    white-space: nowrap;                                       /* the word never wraps (12 CMP-34) */
-  }
-
-  /* the record's content: answers as text nodes only (CMP-52), line breaks kept */
-  .content {
-    display: grid;
-    gap: var(--space-6);
-    min-inline-size: 0;
-  }
-
-  .answer {
-    display: grid;
-    gap: var(--space-2);
-    min-inline-size: 0;
-  }
-
-  .answer p,
-  .answer ul {
-    margin: 0;
-  }
-
-  .answer ul {
-    display: grid;
-    gap: var(--space-1);
-    padding-inline-start: var(--space-5);
-  }
-
-  .plain {
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-  }
-
-  .items {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .items li {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: start;
-    gap: var(--space-2);
-    overflow-wrap: anywhere;
-  }
-
-  .itemIcon {
-    margin-block-start: var(--space-0-5);                      /* (24 − 20) / 2: on the first body line */
-  }
-
-  /* CMP-49 AcknowledgePanel's stand-in: a card, 1 + 20 inset (12 CMP-49 "Card (12, inset 21)") */
-  .panel {
-    display: grid;
-    align-content: start;
-    gap: var(--space-4);
-    padding: var(--space-5);
-    border: var(--size-border) solid var(--color-border);
-    border-radius: var(--radius-card);
-  }
-
-  .panel p {
-    margin: 0;
-  }
-
-  .confirmation:focus-visible {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: var(--size-focus-ring-offset);
-  }
-
-  /* CMP-50 VersionList's stand-in: newest first */
-  .versions {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .versions li {
-    display: grid;
-    gap: var(--space-1);
   }
 
   .visuallyHidden {

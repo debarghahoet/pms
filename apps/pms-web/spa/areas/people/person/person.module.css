@@ -1,0 +1,37 @@
+/* A person's details: a header of avatar and name, rows, and their direct reports. Tokens only. The skeleton
+   (./PersonBodySkeleton.tsx) draws the same boxes. */
+@layer components {
+  .details {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* the name's line in the skeleton: the row's width, so the bar's share is of something */
+  .headText {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  /* a list of people (direct reports): rows a control high, so every row is a touch target */
+  .people {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .personRow {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-control-touch);
+    min-inline-size: 0;
+  }
+}

@@ -1,0 +1,26 @@
+import type { WsPeopleAdminRow, WsPeopleUpdate } from '@pms/contracts/api';
+import { NONE, type EmploymentChoice } from './fields.tsx';
+
+export interface EditValues {
+  name: string;
+  designation: string;
+  /** A department's id, or `NONE`. */
+  department: string;
+  managerId: string | null;
+  type: EmploymentChoice;
+  joinedOn: string;
+}
+
+/** Only what differs from the person as they were read: a field left out stays as it is. */
+export function changedFields(person: WsPeopleAdminRow, values: EditValues): WsPeopleUpdate {
+  const designation = values.designation.trim();
+  const departmentId = values.department === NONE ? null : values.department;
+  return {
+    ...(values.name.trim() === person.displayName ? {} : { displayName: values.name.trim() }),
+    ...(designation === (person.designation ?? '') ? {} : { designation: designation === '' ? null : designation }),
+    ...(departmentId === (person.department?.id ?? null) ? {} : { departmentId }),
+    ...(values.managerId === (person.manager?.id ?? null) ? {} : { managerId: values.managerId }),
+    ...(values.type === person.employmentType ? {} : { employmentType: values.type }),
+    ...(values.joinedOn === '' || values.joinedOn === person.joinedOn ? {} : { joinedOn: values.joinedOn }),
+  };
+}

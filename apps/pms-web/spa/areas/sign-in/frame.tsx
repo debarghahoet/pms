@@ -15,7 +15,7 @@ export interface SignInFrameProps {
 /** The card, centred in the page's content box, with the brand panel beside it when asked. */
 export function SignInFrame({ brand = false, children }: SignInFrameProps): ReactNode {
   return (
-    <div className={cx(styles.frame)} data-brand={brand ? 'true' : undefined}>
+    <div className={styles.frame} data-brand={brand ? 'true' : undefined}>
       {brand ? (
         <div className={styles.panel} aria-hidden="true">
           <span className={cx(styles.shape, styles.shapeLarge)} />

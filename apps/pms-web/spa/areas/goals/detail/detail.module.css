@@ -1,0 +1,120 @@
+/* The goal drawer: its sections 24 apart, each a heading and its content, the key results, the aligned goals and the
+   comment thread. Tokens only. */
+@layer components {
+  /* a goal named in a row of the drawer: a quiet button that reads as its value, starting where the other values start */
+  .hop[data-variant="quiet"] {
+    place-items: center start;
+    margin-inline-start: calc(-1 * var(--space-3));
+    text-align: start;
+  }
+
+  /* the drawer: sections 24 apart, each a heading and its content */
+  .drawer {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .block {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .blockTitle {
+    margin: 0;
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-chip);
+  }
+
+  /* a key result: a title row with its menu, who and when, the bar, and its action */
+  .krList {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kr {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .krHead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .krFoot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-block-size: var(--size-control-sm);
+  }
+
+  /* the aligned goals: a row each, a link on the title */
+  .children {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  /* the comment form under the thread */
+  .comment {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  /* the field takes the drawer's width; the button after it keeps its own */
+  .comment > :last-child {
+    justify-self: start;
+  }
+
+  .commentBody {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .commentRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  /* the drawer's loading state: bars in the boxes of the loaded sections */
+  .loadingBlock {
+    display: grid;
+    gap: var(--space-2);
+  }
+}

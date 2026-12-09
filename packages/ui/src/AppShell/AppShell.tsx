@@ -1,14 +1,13 @@
-import { type ReactElement, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button as AriaButton, Dialog, Link, Modal, ModalOverlay } from 'react-aria-components';
-import { BannerStack, NoticeBar } from '../Banner/Banner.tsx';
+import { type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Dialog, Modal, ModalOverlay } from 'react-aria-components';
+import { BannerStack } from '../Banner/Banner.tsx';
+import { NoticeBar } from '../Banner/Notice.tsx';
+import { useBlockSizeProperty } from '../blockSize.ts';
 import { cx } from '../cx.ts';
-import { Icon } from '../Icon/Icon.tsx';
-import { SidebarItem } from '../RoleNav/SidebarItem.tsx';
 import styles from './AppShell.module.css';
-import { NAV_MENU, ShellContext, type ShellState, WIDE_QUERY, readCollapsed, writeCollapsed } from './shell.ts';
-
-/** Where a person menu (or any control the app puts in the shell) is drawn: the sidebar's foot, or the top bar's end on a narrow screen. */
-export type ShellPlacement = 'sidebar' | 'bar';
+import { SidebarBody } from './SidebarBody.tsx';
+import { NAV_MENU, ShellContext, type ShellPlacement, type ShellState, readCollapsed, useWide, writeCollapsed } from './shell.ts';
+import { TopBar } from './TopBar.tsx';
 
 type Variant =
   /** Sign-in and outcome pages: "PMS" and Help only (12 CMP-64). */
@@ -57,97 +56,11 @@ export type AppShellProps = Variant & {
   children?: ReactNode;
 };
 
-/** The collapse control's words, by state. */
-export const SIDEBAR_TOGGLE = { collapse: 'Collapse menu', expand: 'Expand menu' } as const;
-/** The panel's close button. */
-export const PANEL_CLOSE = 'Close menu';
-/** The brand's second word, beside the "PMS" mark; hidden in the rail. */
-const BRAND_NAME = 'Performance';
-
 export const SKIP_LINK_TEXT = 'Skip to main content';
 /** The skip link's target: the page's one `<main>`. */
 export const MAIN_ID = 'main';
 /** The custom property the shell writes on the root element, in px, for `scroll-padding` (NoticeBar writes `--dock-size`). */
 export const HEADER_SIZE_PROPERTY = '--header-size';
-
-/**
- * Writes an element's border-box block size to a custom property on the root element, and keeps it current with a
- * ResizeObserver (11 §11.7 rule 6). It is set through the CSSOM, which a CSP without 'unsafe-inline' allows.
- * `key` re-targets it; with no element the size is 0.
- */
-function useBlockSizeProperty(property: string, target: () => Element | null | undefined, key: unknown): void {
-  const shell = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const element = target();
-    const root = (element ?? document.body).ownerDocument.documentElement;
-    shell.current = root;
-    const write = (): void => {
-      root.style.setProperty(property, `${element ? element.getBoundingClientRect().height : 0}px`);
-    };
-    write();
-    if (!element || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(write);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [key, property]); // `key` stands for the target, which is read from a ref
-  // Once, on unmount: the next shell measures its own.
-  useLayoutEffect(
-    () => () => {
-      shell.current?.style.removeProperty(property);
-    },
-    [property],
-  );
-}
-
-/** Whether the window is at least 1024 px wide, kept current. Where the browser can't say, it is wide. Read at first render, so nothing changes after paint. */
-function useWide(): boolean {
-  const [wide, setWide] = useState(() => typeof window.matchMedia !== 'function' || window.matchMedia(WIDE_QUERY).matches);
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return undefined;
-    const query = window.matchMedia(WIDE_QUERY);
-    const sync = (): void => setWide(query.matches);
-    sync();
-    query.addEventListener('change', sync);
-    return () => query.removeEventListener('change', sync);
-  }, []);
-  return wide;
-}
-
-/** The brand: the "PMS" mark and, with room, the product's word. The link's name is "PMS" alone; the word is decoration. */
-function Brand({ homeHref, onPress }: { homeHref: string; onPress?: (() => void) | undefined }): ReactElement {
-  return (
-    <Link href={homeHref} className={cx(styles.brand)} {...(onPress ? { onPress } : {})}>
-      <span className={styles.mark}>PMS</span>
-      <span className={styles.brandName} aria-hidden="true">
-        {BRAND_NAME}
-      </span>
-    </Link>
-  );
-}
-
-/** Stand-ins for the sidebar's rows while the session loads: the same rows in the same places the real ones take. */
-function PendingRows(): ReactElement {
-  return (
-    <div className={styles.pendingRows} aria-hidden="true">
-      {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
-        <span key={row} className={styles.pendingRow} />
-      ))}
-    </div>
-  );
-}
-
-/** The navigation's scroll area: when the window is too short for every item, the current item is brought into view as the page changes. */
-function NavScroll({ watch, children }: { watch: unknown; children: ReactNode }): ReactElement {
-  const area = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    area.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  }, [watch]);
-  return (
-    <div ref={area} className={styles.scroll}>
-      {children}
-    </div>
-  );
-}
 
 /**
  * CMP-64: the page frame around every route. A dashboard: from 1024 px a fixed sidebar (the mark, the navigation in
@@ -183,32 +96,18 @@ export function AppShell(props: AppShellProps): ReactElement {
   const panel = useMemo<ShellState>(() => ({ collapsed: false, panel: true, close: () => setOpen(false) }), []);
 
   const body = (placement: 'sidebar' | 'panel'): ReactElement => (
-    <div className={styles.body}>
-      <div className={styles.brandRow}>
-        <Brand homeHref={homeHref} onPress={placement === 'panel' ? () => setOpen(false) : undefined} />
-        {placement === 'panel' ? (
-          <AriaButton slot="close" aria-label={PANEL_CLOSE} className={cx(styles.iconButton)}>
-            <Icon name="cross" />
-          </AriaButton>
-        ) : null}
-      </div>
-      <NavScroll watch={section}>{variant === 'pending' ? <PendingRows /> : nav}</NavScroll>
-      {variant === 'pending' ? null : (
-        <div className={styles.footer}>
-          {/* the row is held whether or not a tour can start yet (the tours are known a moment after the page), so the foot never changes height */}
-          {tour === undefined ? null : <div className={styles.tourSlot}>{tour}</div>}
-          {placement === 'sidebar' ? (
-            <SidebarItem
-              label={collapsed ? SIDEBAR_TOGGLE.expand : SIDEBAR_TOGGLE.collapse}
-              icon={collapsed ? 'expand' : 'collapse'}
-              aria-expanded={!collapsed}
-              onPress={toggle}
-            />
-          ) : null}
-          {placement === 'sidebar' ? person?.('sidebar') : null}
-        </div>
-      )}
-    </div>
+    <SidebarBody
+      placement={placement}
+      pending={variant === 'pending'}
+      homeHref={homeHref}
+      nav={nav}
+      section={section}
+      tour={tour}
+      person={person}
+      collapsed={collapsed}
+      onToggleCollapsed={toggle}
+      onClosePanel={() => setOpen(false)}
+    />
   );
 
   return (
@@ -233,36 +132,19 @@ export function AppShell(props: AppShellProps): ReactElement {
       ) : null}
       <div className={styles.column}>
         <BannerStack>{banners}</BannerStack>
-        <header ref={header} className={styles.topbar}>
-          <div className={styles.bar}>
-            {!framed ? <Brand homeHref={homeHref} /> : null}
-            {framed && !wide ? (
-              variant === 'pending' ? (
-                <span className={styles.pendingButton} aria-hidden="true" />
-              ) : (
-                <AriaButton
-                  className={cx(styles.iconButton)}
-                  aria-label={NAV_MENU.button}
-                  aria-haspopup="dialog"
-                  aria-expanded={open}
-                  data-tour="shell.menu"
-                  onPress={() => setOpen(true)}
-                >
-                  <Icon name="menu" />
-                </AriaButton>
-              )
-            ) : null}
-            {framed ? <p className={styles.section}>{section}</p> : null}
-            {search}
-            {help || status || person ? (
-              <div className={styles.end}>
-                {status}
-                {help}
-                {!wide ? person?.('bar') : null}
-              </div>
-            ) : null}
-          </div>
-        </header>
+        <TopBar
+          ref={header}
+          variant={variant}
+          wide={wide}
+          menuOpen={open}
+          onOpenMenu={() => setOpen(true)}
+          homeHref={homeHref}
+          section={section}
+          search={search}
+          status={status}
+          help={help}
+          person={person}
+        />
         <main ref={main} id={MAIN_ID} tabIndex={-1} className={styles.main}>
           <div className={styles.content}>{children}</div>
         </main>

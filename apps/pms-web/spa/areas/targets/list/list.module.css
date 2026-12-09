@@ -1,0 +1,31 @@
+/* The list screen: the figures, the filters and the list inside a view, and a target's card. Tokens only. */
+@layer components {
+  /* the figures, the filters and the list inside a view: 24 apart, as the page's header is from its body */
+  .stack {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* the card's body: figures, two bars, then the status row, 12 apart */
+  .body {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* a card's footer: the button at the end */
+  .footer {
+    display: flex;
+    min-block-size: var(--size-control-sm);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  /* the toolbar's selects share the row: each as wide as its words need */
+  .filter {
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+}

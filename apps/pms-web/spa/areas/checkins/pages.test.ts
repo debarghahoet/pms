@@ -12,7 +12,7 @@ import { ACKNOWLEDGE, AMEND, CLOSED, DIALOGS, EDITOR, ERROR_SUMMARY, FORM_ACTION
 
 // The area's chunk, imported before the tests: on a busy machine its first import can outlast a findBy's second.
 beforeAll(async () => {
-  await import('./pages.tsx');
+  await Promise.all([import('./start/StartPage.tsx'), import('./record/RecordPage.tsx'), import('./amend/AmendPage.tsx'), import('./editor/Editor.tsx')]);
 });
 
 beforeEach(() => {
@@ -43,7 +43,8 @@ describe('SCR-04: starting and the draft', () => {
   it("starts the assignment and opens its draft at the record's address, from the start's answer", async () => {
     const worker = checkinWorker({ assignment: 'pending' });
     const { router } = await openApp(START_PATH, worker);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(EDITOR_TITLE);
+    // on a cold start the record route's skeleton can be the first h1 (the router shows it after 300 ms): wait for the page
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(EDITOR_TITLE));
     expect(router.state.location.pathname).toBe(RECORD_PATH);
     expect(sent(worker, 'GET', IDS.record)).toEqual([]); // the start's answer was shown: no second, audited read
     expect(header(sent(worker, 'POST', '/start')[0], 'Idempotency-Key')).toBeTruthy();

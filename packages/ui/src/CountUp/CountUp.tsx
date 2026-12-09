@@ -1,6 +1,7 @@
 import { type ReactElement, useLayoutEffect, useMemo, useRef } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { prefersReducedMotion } from '../media.ts';
 import styles from './CountUp.module.css';
 
 export interface CountUpProps {
@@ -23,10 +24,6 @@ const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
 
 // ease-out cubic: quick at first, settling on the value
 const settle = (t: number): number => 1 - (1 - t) ** 3;
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /**
  * A figure that counts from where it was to where it is now. Its box is fixed: the final figure, in

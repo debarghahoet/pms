@@ -1,0 +1,31 @@
+/* The bulk drawer: the file's controls, the table of its lines and the run, 16 apart. Tokens only. */
+@layer components {
+  .bulk {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  /* a row of buttons at the foot of a step */
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* a line's result: its chip, and the words that go with it */
+  .result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  /* the file's lines scroll inside their own box, so a long file never makes the drawer taller than the screen */
+  .scroll {
+    max-block-size: 50svh;
+    overflow-y: auto;
+  }
+}

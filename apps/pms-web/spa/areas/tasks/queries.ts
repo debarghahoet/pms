@@ -2,7 +2,8 @@
 // just submitted or acknowledged has left the list (11 §11.4 rule 4; no background refetch, 11 §11.19).
 import { TASK_ENDPOINTS, type Task } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
-import { ApiError, type ApiClient } from '../../apiClient.ts';
+import type { ApiClient } from '../../apiClient.ts';
+import { loadQuery } from '../../shared/load.ts';
 
 export function myTasksQuery(api: ApiClient) {
   return queryOptions({
@@ -19,17 +20,11 @@ export interface TasksLoad {
 }
 
 /**
- * The page's load: a fresh API-007 (the query's `staleTime` is 0). A failed read keeps the last list this visit read,
- * from the query cache, which sign-out and a 401 empty (AZ-51). Why it failed is the notice bar's or the session flow's
- * to say; the page says only that its list is out of date, or that it has none.
+ * The page's load: a fresh API-007 (the query's `staleTime` is 0). A failed read keeps the last list this visit read
+ * (`loadQuery`), which sign-out and a 401 empty (AZ-51). Why it failed is the notice bar's or the session flow's to say;
+ * the page says only that its list is out of date, or that it has none.
  */
 export async function loadMyTasks(queryClient: QueryClient, api: ApiClient): Promise<TasksLoad> {
-  const query = myTasksQuery(api);
-  try {
-    return { tasks: (await queryClient.fetchQuery(query)).tasks, outOfDate: false };
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
-    const last = queryClient.getQueryData(query.queryKey);
-    return last ? { tasks: last.tasks, outOfDate: true } : { tasks: null, outOfDate: false };
-  }
+  const { data, outOfDate } = await loadQuery(queryClient, myTasksQuery(api));
+  return { tasks: data?.tasks ?? null, outOfDate };
 }

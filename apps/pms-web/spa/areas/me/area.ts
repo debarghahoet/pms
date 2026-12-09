@@ -2,6 +2,7 @@ import { createRoute } from '@tanstack/react-router';
 import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
+import { ME } from './copy.ts';
 
 const MePage = lazyPage(() => import('./pages.tsx'), 'MePage');
 
@@ -10,7 +11,7 @@ const MePage = lazyPage(() => import('./pages.tsx'), 'MePage');
 const meRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/me',
-  staticData: { title: 'My performance' },
+  staticData: { title: ME.title },
   component: MePage,
 });
 

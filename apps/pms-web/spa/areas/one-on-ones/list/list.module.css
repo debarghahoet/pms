@@ -1,0 +1,7 @@
+/* The list screen: only what the kit and the shared parts do not give. Tokens only. */
+@layer components {
+  /* the filters above a list share a row; each select is as wide as its words need */
+  .filter {
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+}

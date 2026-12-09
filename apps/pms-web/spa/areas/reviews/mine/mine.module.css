@@ -1,0 +1,8 @@
+/* A review card's body: chips, then a sentence, then the due date. Tokens only. */
+@layer components {
+  .cardBody {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+}

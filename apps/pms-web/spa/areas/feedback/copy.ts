@@ -1,6 +1,6 @@
 // The feedback area's words: 360 feedback requests, responses, results and the default questions. Every sentence the
 // area shows is here. Plain words, sentence case; dates go through spa/format.ts.
-import { formatDate } from '../../format.ts';
+import { WS_FEEDBACK_NOTE_MAX, WS_FEEDBACK_REASON_MAX } from '@pms/contracts/api';
 import type {
   WsFeedbackAnonymity,
   WsFeedbackKind,
@@ -8,6 +8,11 @@ import type {
   WsFeedbackRequestState,
   WsFeedbackReviewerState,
 } from '@pms/contracts/api';
+import { formatDate } from '../../format.ts';
+import { ANSWER_MAX, QUESTION_MAX, QUESTIONS_MAX } from './common/limits.ts';
+
+/** A limit as people write it, with the grouping the rest of the app uses: 4,000. */
+const limit = (n: number): string => n.toLocaleString('en-IN');
 
 const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
 
@@ -83,6 +88,10 @@ export const FEEDBACK = {
     answer: 'Give feedback',
     edit: 'Edit answers',
     answerAgain: 'Answer instead',
+    /** The name of a row's answer link: what it does, and for whom, so a column of them is not a column of the same words. */
+    answerFor: (action: string, name: string): string => `${action} for ${name}`,
+    /** A request someone gave without being asked, in Requested's "From" column. */
+    givenBy: (name: string): string => `${name} (given to you)`,
   },
   filter: {
     label: 'Request filters',
@@ -124,7 +133,6 @@ export const FEEDBACK = {
     requestedBy: 'Requested by',
     due: 'Due',
     status: 'Status',
-    visibility: 'Who sees your name',
     yourRole: 'Your role',
     yourAnswer: 'Your answer',
     reviewers: 'Reviewers',
@@ -132,13 +140,14 @@ export const FEEDBACK = {
     progressText: (submitted: number, invited: number): string => `${String(submitted)} of ${String(invited)} submitted`,
     declinedNote: (count: number): string => `${plural(count, 'reviewer', 'reviewers')} declined`,
     declinedReason: (reason: string): string => `Declined: ${reason}`,
+    /** A reviewer's line in the drawer: their relationship, and why they declined when they did. */
+    reviewerSub: (relationship: string, reason: string | null): string => (reason === null ? relationship : `${relationship} · Declined: ${reason}`),
     noReviewers: 'No reviewers',
     anonymousNote: (name: string): string => `Anonymous: ${name} sees a summary only, never who wrote what or who declined.`,
     namedNote: (name: string): string => `Named: ${name} sees your name next to your answers once the results are released.`,
     anonymousNoteReader: 'Anonymous: the person sees a summary only, never who wrote what or who declined.',
     namedNoteReader: 'Named: the person sees each reviewer by name once the results are released.',
     notReleased: 'The results are shared with you once the request is released.',
-    released: (when: string): string => `Released ${when}`,
     results: 'View results',
     answer: 'Give feedback',
     edit: 'Edit your answers',
@@ -177,9 +186,9 @@ export const FEEDBACK = {
     title: 'Decline to answer?',
     body: 'The managers of the person it is about, and HR admins, can see that you declined and why. The person it is about never can.',
     reason: 'Reason',
-    reasonHelp: 'A sentence is enough, up to 500 characters.',
+    reasonHelp: `A sentence is enough, up to ${limit(WS_FEEDBACK_REASON_MAX)} characters.`,
     reasonRequired: 'Say why you are declining, so the person who asked knows.',
-    reasonTooLong: 'Keep the reason to 500 characters or fewer.',
+    reasonTooLong: `Keep the reason to ${limit(WS_FEEDBACK_REASON_MAX)} characters or fewer.`,
     keep: 'Keep the request',
     confirm: 'Decline',
     declining: 'Declining…',
@@ -229,9 +238,9 @@ export const FEEDBACK = {
     to: 'Who is it for?',
     toRequired: 'Choose the person this feedback is for.',
     note: 'Your feedback',
-    noteHelp: 'What did they do, and what difference did it make? Up to 4,000 characters.',
+    noteHelp: `What did they do, and what difference did it make? Up to ${limit(WS_FEEDBACK_NOTE_MAX)} characters.`,
     noteRequired: 'Write your feedback before sending it.',
-    noteTooLong: 'Keep it to 4,000 characters or fewer.',
+    noteTooLong: `Keep it to ${limit(WS_FEEDBACK_NOTE_MAX)} characters or fewer.`,
     share: 'Also share it with their manager',
     shareHelp: 'Their manager and the managers above them can read it. Leave this off to keep it between you and them.',
     send: 'Send feedback',
@@ -255,8 +264,9 @@ export const FEEDBACK = {
     ratingHelp: '1 is the lowest, 5 is the highest.',
     ratingRequired: 'Choose a rating from 1 to 5.',
     textRequired: 'Write an answer here.',
-    textTooLong: 'Keep it to 4,000 characters or fewer.',
-    optional: ' (optional)',
+    textTooLong: `Keep it to ${limit(ANSWER_MAX)} characters or fewer.`,
+    /** A question that need not be answered says so, in words, in its label. */
+    optionalLabel: (question: string): string => `${question} (optional)`,
     visibleAnonymous: (name: string): string => `Visible to ${name}'s manager chain and HR admins, by name. ${name} sees only a summary and never your name.`,
     visibleNamed: (name: string): string => `Visible to ${name}, their manager chain and HR admins, with your name.`,
     submit: 'Submit feedback',
@@ -271,9 +281,7 @@ export const FEEDBACK = {
     editing: 'You already answered. Change anything below and save.',
     declinedBefore: 'You declined this request. Answering now replaces that.',
     dueOn: (when: string): string => `Due ${when}`,
-    answered: (when: string): string => `Answered ${when}`,
     viewOnly: 'View only: your answers on this request are not shown while you are viewing as someone else.',
-    unknownQuestion: 'This question has no rating or text',
   },
 
   results: {
@@ -301,15 +309,14 @@ export const FEEDBACK = {
     anonymousNote: 'This request is anonymous. Names are never shown to the person it is about.',
     summaryNote: 'You see a summary: averages and the number of ratings for each group, and comments without names.',
     fullNote: 'You see every response with the reviewer’s name. The person it is about sees only a summary.',
-    ratings: { title: 'Ratings', note: 'Average out of 5 for each relationship group.', empty: 'No ratings were given.' },
+    ratings: { title: 'Ratings', note: 'Average out of 5 for each relationship group.' },
     chartLabel: (question: string): string => question,
     chartValue: (average: string, count: number): string => `${average} · ${plural(count, 'rating', 'ratings')}`,
     chartWithheld: 'Withheld: fewer than 3 responses',
     chartNone: 'No ratings',
     chartSummary: (overall: string): string => `Overall average ${overall} out of 5`,
-    comments: { title: 'Comments', note: 'What reviewers wrote, grouped by question.', empty: 'No comments were written, or the groups that wrote them are withheld.' },
-    commentFrom: (group: string): string => group,
-    responses: { title: 'Responses', note: 'Every reviewer, by name.', empty: 'Nobody has been asked yet.' },
+    comments: { title: 'Comments', note: 'What reviewers wrote, grouped by question.', emptyTitle: 'No comments to show', empty: 'No comments were written, or the groups that wrote them are withheld.' },
+    responses: { title: 'Responses', note: 'Every reviewer, by name.', emptyTitle: 'No reviewers yet', empty: 'Nobody has been asked yet.' },
     noAnswer: 'Not answered',
     ratingOf: (rating: number): string => `${String(rating)} of 5`,
     declinedWhy: (reason: string): string => `Declined: ${reason}`,
@@ -338,21 +345,20 @@ export const FEEDBACK = {
     question: (n: number): string => `Question ${String(n)}`,
     text: 'Question',
     textRequired: 'Write the question.',
-    textTooLong: 'Keep it to 300 characters or fewer.',
+    textTooLong: `Keep it to ${limit(QUESTION_MAX)} characters or fewer.`,
     kind: 'Answer with',
     kinds: { rating: 'A rating from 1 to 5', text: 'Written text' },
     required: 'Reviewers must answer it',
     removeLabel: 'Remove',
     remove: (n: number): string => `Remove question ${String(n)}`,
     add: 'Add a question',
-    maxReached: 'A set holds at most 20 questions.',
+    maxReached: `A set holds at most ${String(QUESTIONS_MAX)} questions.`,
     minNeeded: 'Keep at least one question.',
     save: 'Save questions',
     saving: 'Saving…',
     saved: 'Questions saved',
     savedNext: 'New requests use them from now on.',
-    cancel: 'Back to feedback',
-    unsaved: 'You have unsaved changes.',
     visibleTo: 'Only admins can see and change this page.',
+    hint: 'Ctrl+Enter saves',
   },
 } as const;

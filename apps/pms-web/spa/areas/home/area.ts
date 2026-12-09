@@ -3,7 +3,7 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { HOME_PAGE } from './copy.ts';
-import { homeSearch, periodOf } from './model.ts';
+import { homeSearch, periodOf } from './route.ts';
 import { loadHome } from './queries.ts';
 import { HomePending } from './skeleton.tsx';
 

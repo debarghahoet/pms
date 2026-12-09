@@ -1,0 +1,31 @@
+/* The check-in editor's fields (09 SCR-04): groups of fields, 16 between them, and a new action item's card. */
+@layer components {
+  .group {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* a new action item: a card, 1 + 16 inset (its fields have the control radius, 6 ≤ 12 − 1) */
+  .newItem {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--space-4);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  .newItem > legend {
+    padding-inline: var(--space-1);
+    font-family: var(--text-label-family);
+    font-size: var(--text-label);
+    font-weight: var(--text-label-weight);
+    line-height: var(--text-label-lh);
+    letter-spacing: var(--text-label-tracking);
+  }
+}

@@ -1,0 +1,6 @@
+/* A filter's control is two bars wide at least, so a short choice does not make a short box. */
+@layer components {
+  .filter {
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+}

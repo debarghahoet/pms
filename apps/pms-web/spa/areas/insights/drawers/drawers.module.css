@@ -1,0 +1,29 @@
+/* The figure drawer's list: a person and what they have in this figure, a row a target high. */
+@layer components {
+  .people {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .personRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--size-target-min);
+    padding-block: var(--space-2);
+    border-block-end: var(--size-border) solid var(--color-border);
+  }
+
+  .personRow:last-child {
+    border-block-end: 0;
+  }
+
+  .what {
+    text-align: end;
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+}

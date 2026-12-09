@@ -1,0 +1,60 @@
+// A person's details, as everyone may see them (name, designation, department, manager, direct reports) and, for an
+// admin, what only they see (work email, employment type, dates, state and invitation). The same content is the drawer
+// over the list (`?person=<id>`) and the body of the person's own page, so the two never disagree.
+import type { WsPeopleAdminRow, WsPeoplePerson } from '@pms/contracts/api';
+import { Avatar, Link, SkeletonBar, type SummaryItem, SummaryList } from '@pms/ui';
+import type { ReactNode } from 'react';
+import { formatDate } from '../../../format.ts';
+import { Name, Wrap } from '../components/text.tsx';
+import { StateChips } from '../components/StateChips.tsx';
+import { PEOPLE } from '../copy.ts';
+import styles from './person.module.css';
+import { ReportsList } from './ReportsList.tsx';
+import { invitationWords } from './words.ts';
+
+export interface PersonBodyProps {
+  data: WsPeoplePerson;
+  /** The admin's extra rows: the row once read, null while it is read, undefined when the viewer is not an admin. */
+  admin: WsPeopleAdminRow | null | undefined;
+  /** The address of a person: the drawer's (`?person=`) or the page's (`/people/<id>`). */
+  hrefOf: (id: string) => string;
+  /** The level of the headings inside: 2 on the person's page, under its `<h1>`; 3 in the drawer, under its title. */
+  headingLevel: 2 | 3;
+}
+
+const bar = (width: `${number}%`): ReactNode => <SkeletonBar width={width} />;
+
+/** What only an admin sees, as rows: a bar where each value will be while the admin's read is on its way. */
+function adminItems(admin: WsPeopleAdminRow | null): SummaryItem[] {
+  const words = PEOPLE.details;
+  const items: SummaryItem[] = [
+    { term: words.state, value: admin === null ? bar('30%') : <StateChips state={admin.state} isAdmin={admin.isAdmin} /> },
+    { term: words.email, value: admin === null ? bar('60%') : <Wrap>{admin.workEmail}</Wrap> },
+    { term: words.employment, value: admin === null ? bar('35%') : PEOPLE.form.types[admin.employmentType] },
+    { term: words.joined, value: admin === null ? bar('40%') : admin.joinedOn === null ? PEOPLE.noValue : formatDate(admin.joinedOn) },
+  ];
+  if (admin !== null && admin.exitedOn !== null) items.push({ term: words.left, value: formatDate(admin.exitedOn) });
+  items.push({ term: words.invitation, value: admin === null ? bar('50%') : invitationWords(admin) });
+  return items;
+}
+
+/** The person's rows and their direct reports. The header (their name) is the drawer's title or the page's `<h1>`. */
+export function PersonBody({ data, admin, hrefOf, headingLevel }: PersonBodyProps): ReactNode {
+  const { person, manager, directReports, reportCount } = data;
+  const items: SummaryItem[] = [
+    { term: PEOPLE.details.department, value: person.department?.name ?? PEOPLE.noDepartment },
+    { term: PEOPLE.details.manager, value: manager === null ? PEOPLE.noManager : <Link href={hrefOf(manager.id)}>{manager.displayName}</Link> },
+    { term: PEOPLE.details.reports, value: reportCount === 0 ? PEOPLE.details.reportsNone : PEOPLE.count(reportCount) },
+    ...(admin === undefined ? [] : adminItems(admin)),
+  ];
+  return (
+    <div className={styles.details}>
+      <div className={styles.head}>
+        <Avatar name={person.displayName} size="lg" />
+        <Name>{PEOPLE.role(person.designation, person.department?.name ?? null) || PEOPLE.noDesignation}</Name>
+      </div>
+      <SummaryList items={items} />
+      {reportCount === 0 ? null : <ReportsList reports={directReports} count={reportCount} hrefOf={hrefOf} level={headingLevel} />}
+    </div>
+  );
+}

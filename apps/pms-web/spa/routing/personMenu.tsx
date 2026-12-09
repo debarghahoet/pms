@@ -1,35 +1,21 @@
 // The person menu in the signed-in header (09 §3.1, W-01 "[name] v"): the name, the roles held with their end dates,
-// the guided tours this person may take ("Take the tour" and the role tours, shared/tour), and "Sign out" (API-003). TODO(AG-09 CMP-14): the kit's Menu, `person` variant, replaces this stand-in. It is built
-// as CMP-14 says, on React Aria's MenuTrigger and Menu in the kit's Popover, so the swap changes no behaviour.
-import { AUTH_ENDPOINTS, type Role, type Session } from '@pms/contracts/api';
-import { Avatar, Icon, Popover, Tooltip, announce, cx, useShell } from '@pms/ui';
-import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
-import { Fragment, type ReactNode, useState } from 'react';
+// the guided tours this person may take ("Take the tour" and the role tours, shared/tour), and "Sign out" (API-003).
+// TODO(AG-09 CMP-14): the kit's Menu, `person` variant, replaces this stand-in. It is built as CMP-14 says, on React
+// Aria's MenuTrigger and Menu in the kit's Popover, so the swap changes no behaviour.
+import type { Session } from '@pms/contracts/api';
+import { Avatar, Icon, Popover, Tooltip, cx, useShell } from '@pms/ui';
+import { Fragment, type ReactNode } from 'react';
 import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger } from 'react-aria-components';
-import { type ApiClient, newIdempotencyKey } from '../apiClient.ts';
+import type { ApiClient } from '../apiClient.ts';
 import { useTour } from '../shared/tour/store.ts';
 import { formatDate } from '../format.ts';
+import { PERSON_MENU } from './copy.ts';
+import list from './menuList.module.css';
 import styles from './personMenu.module.css';
+import { useSignOut } from './useSignOut.ts';
 
-/** The menu's words *(proposal: the role names follow 06's and 09's)*. */
-export const PERSON_MENU = {
-  signOut: 'Sign out',
-  signingOut: 'Signing out…',
-  roles: {
-    hr_admin: 'HR admin',
-    hrbp: 'HRBP',
-    programme_owner: 'Programme owner',
-    leadership_viewer: 'Leadership viewer',
-    system_admin: 'System admin',
-    hr_sponsor: 'HR sponsor',
-    tech_lead: 'Tech lead',
-  } satisfies Record<Role, string>,
-  /** A role that ends: "Programme owner until Wed 31 Mar 2027", the date its grant ends (09 §3.1). */
-  until: (role: string, date: string) => `${role} until ${date}`,
-  /** The line under the name on the sidebar's block for someone who holds no role grant. */
-  noRole: 'Team member',
-} as const;
+// areas/sign-in's test still reads the words from here; they live in ./copy.ts
+export { PERSON_MENU };
 
 export interface PersonMenuProps {
   api: ApiClient;
@@ -44,39 +30,21 @@ export interface PersonMenuProps {
 
 /**
  * The trigger is the person's name with a chevron, never an icon alone (CMP-14). The menu's one section is labelled
- * by its header, the name and the roles held, so a screen reader hears them with "Sign out".
- *
- * Signing out ends the session at the API first. Only then does the page go to `/signed-out`, replacing the entry,
- * and everything this visit read leaves memory: the query cache, the session's included, and the router's cached
- * matches (UX-30, AZ-51). If the API doesn't sign out, the person is still signed in and stays: a 401 is the session
- * flow's to follow, and no answer is the notice bar's to say (09 §3.10).
+ * by its header, the name and the roles held, so a screen reader hears them with "Sign out". Signing out is
+ * `useSignOut`'s.
  */
 export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuProps): ReactNode {
-  const router = useRouter();
   const shell = useShell();
-  const queryClient = useQueryClient();
-  const [pending, setPending] = useState(false);
+  const { pending, signOut } = useSignOut(api);
   const { displayName } = session.person;
   // empty while no tour can start (an admin viewing as someone), so no entry shows then
   const tour = useTour();
 
-  const signOut = async () => {
-    setPending(true);
-    announce(PERSON_MENU.signingOut);
-    try {
-      await api.request(AUTH_ENDPOINTS['API-003'], { idempotencyKey: newIdempotencyKey() });
-    } catch {
-      setPending(false);
-      return;
-    }
-    await router.navigate({ to: '/signed-out', replace: true });
-    queryClient.clear();
-    router.clearCache();
-  };
-
   const main = session.roles[0];
   const roleLine = main ? PERSON_MENU.roles[main.role] : PERSON_MENU.noRole;
   const collapsed = placement === 'sidebar' && shell.collapsed;
+  // the avatar alone, in the rail or in the top bar, has no visible words: its name is a tooltip as well as its label
+  const nameless = placement === 'bar' || collapsed;
   // the name stays the button's name whatever else it shows; the role line is a second line of the same block
   const trigger =
     placement === 'bar' ? (
@@ -98,10 +66,10 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
 
   return (
     <MenuTrigger>
-      {/* the tours' last step points here (shared/tour/tours.ts, PERSON_MENU_BUTTON); in the rail its name is a tooltip */}
-      {collapsed ? <Tooltip content={displayName} placement="end">{trigger}</Tooltip> : trigger}
+      {/* the tours' last step points here (shared/tour/tours.ts, PERSON_MENU_BUTTON) */}
+      {nameless ? <Tooltip content={displayName} placement={placement === 'bar' ? 'bottom' : 'end'}>{trigger}</Tooltip> : trigger}
       <Popover placement={placement === 'bar' ? 'bottom end' : 'top start'}>
-        <Menu className={cx(styles.menu)}>
+        <Menu className={cx(list.menu)}>
           <MenuSection>
             <Header className={styles.header}>
               <span className={styles.name}>{displayName}</span>
@@ -115,11 +83,11 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
               ))}
             </Header>
             {tour.tours.map((choice) => (
-              <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(styles.item)} onAction={() => tour.start(choice.id)}>
+              <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
                 {choice.label}
               </MenuItem>
             ))}
-            <MenuItem id="sign-out" className={cx(styles.item)} onAction={() => void signOut()}>
+            <MenuItem id="sign-out" className={cx(list.item)} onAction={() => void signOut()}>
               {PERSON_MENU.signOut}
             </MenuItem>
           </MenuSection>

@@ -1,0 +1,19 @@
+/* A grade's card in the scale: its fields in two columns from 600 px, name and description across both. Tokens only. */
+@layer components {
+  .fields {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  @media (min-width: 600px) {
+    .fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: end;                                       /* the band's select and the share's input sit on one line, whatever the help above each */
+    }
+
+    .span {
+      grid-column: 1 / -1;
+    }
+  }
+}

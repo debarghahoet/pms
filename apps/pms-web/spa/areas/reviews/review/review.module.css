@@ -1,0 +1,16 @@
+/* The review page's two columns: the forms and the text on one side, the period's figures on the other. Tokens only. The
+   skeleton (../skeleton.tsx) draws the same boxes from the same class. */
+@layer components {
+  .layout {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .layout {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+}

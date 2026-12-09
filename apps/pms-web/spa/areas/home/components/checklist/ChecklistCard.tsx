@@ -1,0 +1,62 @@
+// The getting-started card: the list (or a tab per audience), with the tour and "Hide this list". Presentational: the
+// lists, what the actions do and the view-only state are given. Never a modal and never forced.
+import type { WsHomeChecklist, WsHomeChecklistAudience } from '@pms/contracts/api';
+import { Button, Card, Tabs } from '@pms/ui';
+import { type ReactNode, type Ref, useState } from 'react';
+import { HOME_PAGE } from '../../copy.ts';
+import { viewOnlyProps } from '../../../../shared/viewAs/index.ts';
+import { ChecklistSteps } from './ChecklistSteps.tsx';
+
+const G = HOME_PAGE.gettingStarted;
+
+export interface ChecklistCardProps {
+  /** The lists still to show: not done, not hidden. At least one. */
+  lists: readonly WsHomeChecklist[];
+  /** Whether a guided tour exists for this audience's list. */
+  hasTour: (audience: WsHomeChecklistAudience) => boolean;
+  onTour: (audience: WsHomeChecklistAudience) => void;
+  onHide: (audience: WsHomeChecklistAudience) => void;
+  /** Hiding is a write: disabled, with the reason, while an admin views as someone. */
+  viewOnly: boolean;
+  /** On "Hide this list", so focus can come back to it when a list returns. */
+  hideRef?: Ref<HTMLButtonElement>;
+}
+
+export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly, hideRef }: ChecklistCardProps): ReactNode {
+  const [picked, setPicked] = useState<WsHomeChecklistAudience>(lists[0]?.audience ?? 'everyone');
+  const shown = lists.find((list) => list.audience === picked) ?? lists[0];
+  if (shown === undefined) return null;
+  return (
+    <Card
+      as="section"
+      className="motion-rise"
+      heading={G.title}
+      description={G.note}
+      actions={
+        <>
+          {hasTour(shown.audience) ? (
+            <Button variant="quiet" onPress={() => onTour(shown.audience)}>
+              {G.tour}
+            </Button>
+          ) : null}
+          <Button variant="quiet" {...viewOnlyProps(viewOnly)} {...(hideRef === undefined ? {} : { ref: hideRef })} onPress={() => onHide(shown.audience)}>
+            {G.hide}
+          </Button>
+        </>
+      }
+    >
+      {lists.length === 1 ? (
+        <ChecklistSteps list={shown} />
+      ) : (
+        <Tabs
+          aria-label={G.tabsLabel}
+          tabs={lists.map((list) => ({ id: list.audience, label: G.audience[list.audience] }))}
+          selectedKey={shown.audience}
+          onSelectionChange={(key) => setPicked(key as WsHomeChecklistAudience)}
+        >
+          <ChecklistSteps list={shown} />
+        </Tabs>
+      )}
+    </Card>
+  );
+}

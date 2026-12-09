@@ -1,0 +1,10 @@
+/* The toolbar's fields: each as wide as its words need, the search wider. */
+@layer components {
+  .search {
+    min-inline-size: calc(var(--space-12) * 3);
+  }
+
+  .filter {
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+}

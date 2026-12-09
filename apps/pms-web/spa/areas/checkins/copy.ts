@@ -123,6 +123,8 @@ export const CLOSED = {
   waived: { title: 'This check-in was waived', body: "It doesn't need doing." }, // body from 09 §3.7, *(proposal)*
   window: { title: "This check-in's window has closed", body: 'Ask HR to reopen it if it still needs recording.' },
   other: { title: "This check-in can't be opened now", body: 'It may have been completed or moved. Check My tasks.' }, // *(proposal)*
+  /** An admin viewing as the person: starting a check-in writes, and a view is read only *(proposal)*. */
+  viewOnly: { title: "A check-in can't be started while viewing", body: "You are viewing as someone else, which is view only. Starting a check-in is a change." },
 } as const;
 
 export const RECORD = {

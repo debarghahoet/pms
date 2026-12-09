@@ -7,27 +7,38 @@ import type { ReactNode } from 'react';
 import { CardGrid, Page, Section, SkeletonCards } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
+import { ChipRow, Note, Stack } from './components/layout.tsx';
+import { ReviewsFrame } from './components/ReviewsFrame.tsx';
 import { CYCLE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
 import { REVIEWS } from './copy.ts';
+import { MineTiles } from './mine/MineTiles.tsx';
 import { currentTab, tabsFor } from './model.ts';
-import { MineTiles, ReviewsFrame } from './parts.tsx';
-import styles from './reviews.module.css';
+import reviewStyles from './review/review.module.css';
 
 const reviewsApi = getRouteApi('/signed-in/reviews');
 
 const NO_CELL = () => null;
 
+/** Lines of text-height bars where a card's words will be, hidden from a screen reader. */
+function SkeletonLines({ lines }: { lines: readonly `${number}%`[] }): ReactNode {
+  return (
+    <div aria-hidden="true">
+      <Stack>
+        {lines.map((width, index) => (
+          <Note key={index}>
+            <SkeletonBar width={width} />
+          </Note>
+        ))}
+      </Stack>
+    </div>
+  );
+}
+
 /** A card whose heading is known before its data: the heading, then lines where its words will be. */
 function HeadedCard({ heading, lines }: { heading: string; lines: readonly `${number}%`[] }): ReactNode {
   return (
     <Card headingLevel={2} heading={heading}>
-      <div className={styles.stack} aria-hidden="true">
-        {lines.map((width, index) => (
-          <p key={index} className={styles.note}>
-            <SkeletonBar width={width} />
-          </p>
-        ))}
-      </div>
+      <SkeletonLines lines={lines} />
     </Card>
   );
 }
@@ -101,27 +112,20 @@ export function ReviewsPending(): ReactNode {
 export function ReviewPending(): ReactNode {
   const R = REVIEWS.review;
   return (
-    <Page title={R.title} back={{ href: '/reviews', label: R.back }} status={<span className={styles.chips} />} busy>
-      <div className={styles.layout}>
-        <div className={styles.panel}>
+    <Page title={R.title} back={{ href: '/reviews', label: R.back }} status={<ChipRow />} busy>
+      <div className={reviewStyles.layout}>
+        <Stack gap="section">
           <HeadedCard heading={R.summary.heading} lines={['50%', '40%', '60%', '35%', '35%']} />
           <Section title={R.self.heading}>
-            <div className={styles.stack} aria-hidden="true">
-              <p className={styles.note}>
-                <SkeletonBar width="70%" />
-              </p>
-              <p className={styles.note}>
-                <SkeletonBar width="55%" />
-              </p>
-            </div>
+            <SkeletonLines lines={['70%', '55%']} />
           </Section>
-        </div>
-        <aside className={styles.panel} aria-label={R.context.heading}>
+        </Stack>
+        <Stack as="aside" aria-label={R.context.heading} gap="section">
           <HeadedCard heading={R.context.goals.heading} lines={['70%', '50%']} />
           <HeadedCard heading={R.context.targets.heading} lines={['60%']} />
           <HeadedCard heading={R.context.feedback.heading} lines={['65%']} />
           <HeadedCard heading={R.context.history.heading} lines={['55%']} />
-        </aside>
+        </Stack>
       </div>
     </Page>
   );

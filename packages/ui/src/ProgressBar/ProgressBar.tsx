@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactElement, useId } from 'react';
 import { cx } from '../cx.ts';
+import { clampPercent } from '../format.ts';
 import styles from './ProgressBar.module.css';
 
 export type ProgressTone = 'accent' | 'neutral' | 'positive' | 'warning' | 'danger';
@@ -20,11 +21,6 @@ export interface ProgressBarProps {
   /** md: an 8 px track (default); sm: 4 px, for rows. */
   size?: 'sm' | 'md';
   className?: string;
-}
-
-/** Clamps to 0..100; anything that is not a finite number is 0. */
-export function clampPercent(value: number): number {
-  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
 }
 
 /**

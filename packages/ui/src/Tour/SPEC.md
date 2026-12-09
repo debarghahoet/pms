@@ -7,6 +7,7 @@
 
 ## 2. Anatomy
 - Parts: the root (`data-component="tour"`, in a portal at the end of `<body>`), the spotlight (a cut-out with a wide shadow that dims the rest of the page; takes no press), the card (`role="dialog"`, `aria-modal="false"`): "Step n of m", title, one or two sentences, Skip tour, Back, Next or Done.
+- Files: `Tour.tsx` draws the spotlight and places the card; `useTour.ts` is the engine (waiting for a step's element, scrolling, following, placing, announcing, focus, Escape); `TourCard.tsx` is the card, which holds no state; `geometry.ts` is `placeTourCard` and `findTourTarget`, plain code; `tourTypes.ts` the types, the words and the timings.
 - Built on: the kit's Button; LiveAnnouncer for the announcements; no React Aria overlay, because nothing here may trap focus or make the page inert.
 - DOM order = reading order: the card follows the page. Focus goes to the card when a step first shows.
 

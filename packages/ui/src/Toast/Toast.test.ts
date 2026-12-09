@@ -105,6 +105,14 @@ describe('Toast', () => {
     expect(toasts()).toHaveLength(0);
   });
 
+  it('names its icon-only close button in a tooltip as well, with the same words', () => {
+    render(h(ToastRegion));
+    act(() => void toast.info('Goal archived'));
+    act(() => void fireEvent.keyDown(document.body, { key: 'Tab' }));
+    act(() => screen.getByRole('button', { name: 'Close' }).focus());
+    expect(document.querySelector('[data-component="tooltip"]')?.textContent).toBe('Close');
+  });
+
   it('closes on its close button, and by key', () => {
     render(h(ToastRegion));
     let key = '';

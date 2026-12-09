@@ -1,8 +1,10 @@
 // The check-in screens' reads and what they keep (08 §2.6, D98): in memory only, and fetched when the person arrives
 // on a page, because each record read is audited (API-014, LL-27). A write that answers with the record puts it
 // where the next page reads it, so arriving there spends no second read.
+import type { AcknowledgeBody, AmendBody, DraftBody } from '@pms/contracts/api';
 import { RECORD_ENDPOINTS, type RecordFull } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
+import type { z } from 'zod';
 import { type ApiClient, newIdempotencyKey } from '../../apiClient.ts';
 
 export const CHECKIN_KEYS = {
@@ -64,4 +66,39 @@ export function arriveAtRecord(queryClient: QueryClient, api: ApiClient, recordI
 export function showNext(queryClient: QueryClient, record: RecordFull): void {
   queryClient.setQueryData(CHECKIN_KEYS.record(record.id), record);
   queryClient.setQueryData(CHECKIN_KEYS.written(record.id), true);
+}
+
+// The writes. Each is one request; what a page does with the answer (the cache, the screen, a refusal) is its own.
+
+/** API-014 read directly, for a page that must see the record now (a stale draft's other version), not through the cache. */
+export async function readRecord(api: ApiClient, recordId: string) {
+  return (await api.request(RECORD_ENDPOINTS['API-014'], { params: { id: recordId } })).data;
+}
+
+/** API-015: the draft, saved with If-Match from the version the last answer gave (08 §7.1). No key: a save is repeatable. */
+export async function saveDraft(api: ApiClient, recordId: string, body: z.input<typeof DraftBody>, ifMatch: number) {
+  return (await api.request(RECORD_ENDPOINTS['API-015'], { params: { id: recordId }, body, ifMatch })).data;
+}
+
+/** API-017: shares the draft; the answer is the record, as the subject will read it. */
+export async function submitDraft(api: ApiClient, recordId: string, body: z.input<typeof DraftBody>, ifMatch: number): Promise<RecordFull> {
+  const { data } = await api.request(RECORD_ENDPOINTS['API-017'], { params: { id: recordId }, body, ifMatch, idempotencyKey: newIdempotencyKey() });
+  return data;
+}
+
+/** API-016: deletes the draft; the assignment stays in the author's tasks. */
+export async function discardDraft(api: ApiClient, recordId: string): Promise<void> {
+  await api.request(RECORD_ENDPOINTS['API-016'], { params: { id: recordId }, idempotencyKey: newIdempotencyKey() });
+}
+
+/** API-018: a new version of a shared record, with a reason (BR-32); the answer is the record. */
+export async function amendRecord(api: ApiClient, recordId: string, body: z.input<typeof AmendBody>): Promise<RecordFull> {
+  const { data } = await api.request(RECORD_ENDPOINTS['API-018'], { params: { id: recordId }, body, idempotencyKey: newIdempotencyKey() });
+  return data;
+}
+
+/** API-019: the subject's acknowledgement ("seen, not agreed", BR-34), with an optional note; the answer is the record. */
+export async function acknowledgeRecord(api: ApiClient, recordId: string, body: z.input<typeof AcknowledgeBody>): Promise<RecordFull> {
+  const { data } = await api.request(RECORD_ENDPOINTS['API-019'], { params: { id: recordId }, body, idempotencyKey: newIdempotencyKey() });
+  return data;
 }

@@ -1,0 +1,25 @@
+/* A person in a table row or a drawer's list: an avatar beside a name and a line of role; and a table's numbers. */
+@layer components {
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-0-5);
+    min-inline-size: 0;
+  }
+
+  .name {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .numbers {
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+}

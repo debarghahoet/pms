@@ -1,0 +1,119 @@
+// @vitest-environment node
+// Goals' structure, checked from its source: what the area imports, what its eager route files pull in, how big a component is,
+// and that no part writes its own styles or interactive elements. These are the rules a reviewer would check by reading; here
+// a change that breaks one fails a test.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sources(path);
+    return /\.(ts|tsx)$/.test(name) && !/\.test\.ts$/.test(name) && name !== 'fixtures.ts' ? [path] : [];
+  });
+}
+
+const FILES = sources(ROOT);
+const COMPONENTS = FILES.filter((file) => file.endsWith('.tsx'));
+const read = (path: string): string => readFileSync(path, 'utf8');
+const rel = (path: string): string => relative(ROOT, path);
+
+/** The static relative imports of a file (an `import()` is a chunk of its own), resolved to paths. */
+function importsOf(path: string): string[] {
+  const found = [...read(path).matchAll(/(?:from|^import)\s+'(\.[^']*)'/gm)].map((match) => match[1] as string);
+  return found.map((spec) => resolve(dirname(path), spec));
+}
+
+describe('Goals: its own chunk', () => {
+  const ALLOWED_OUTSIDE = [/\/spa\/shared\//, /\/spa\/areas\/_kit\//, /\/spa\/format\.ts$/, /\/spa\/apiClient\.ts$/, /\/spa\/routing\//];
+
+  it("imports no other area's code, only shared/, _kit/ and the app's own helpers", () => {
+    const outside = FILES.flatMap((file) => importsOf(file).filter((target) => !target.startsWith(`${ROOT}/`)).map((target) => ({ file: rel(file), target })));
+    expect(outside.filter(({ target }) => !ALLOWED_OUTSIDE.some((allowed) => allowed.test(target)))).toEqual([]);
+  });
+
+  it('keeps the first screen light: area.ts reaches only the route facts, the queries, the skeleton and what it draws', () => {
+    const seen = new Set<string>();
+    const walk = (path: string): void => {
+      const file = FILES.find((candidate) => candidate.replace(/\.tsx?$/, '') === path.replace(/\.(tsx?|css)$/, '') && !candidate.endsWith('.css'));
+      if (file === undefined || seen.has(file)) return;
+      seen.add(file);
+      importsOf(file).filter((target) => target.startsWith(`${ROOT}/`)).forEach(walk);
+    };
+    importsOf(join(ROOT, 'area.ts')).filter((target) => target.startsWith(`${ROOT}/`)).forEach(walk);
+    const eager = [...seen].map(rel).sort();
+    // the drawers, the forms, the approvals and the alignment tree are reached by `import()` from lazy.ts: nothing eager may pull them in
+    expect(eager.filter((file) => /^(detail|forms)\//.test(file) || /^list\/(Approvals|AlignmentTree|GoalsList|ViewBody)\.tsx$/.test(file) || file === 'lazy.ts' || file === 'pages.tsx')).toEqual([]);
+    expect(eager).toEqual(EAGER);
+  });
+
+  it('loads the drawers, the forms, the approvals and the alignment tree by import(), each a chunk of its own', () => {
+    const lazy = read(join(ROOT, 'lazy.ts'));
+    for (const target of ['./detail/ObjectiveDrawer.tsx', './forms/CreateDrawer.tsx', './list/Approvals.tsx', './list/AlignmentTree.tsx']) {
+      expect(lazy, target).toContain(`import('${target}')`);
+    }
+    expect(read(join(ROOT, 'detail/lazyForm.ts'))).toContain("import('./DrawerForm.tsx')");
+  });
+});
+
+describe('Goals: components', () => {
+  it('has no component of more than 150 lines', () => {
+    const long = COMPONENTS.map((file) => [rel(file), read(file).split('\n').length] as const).filter(([, lines]) => lines > 150);
+    expect(long).toEqual([]);
+  });
+
+  it('writes no style attribute and no click handler on a plain element, and draws no interactive element of its own', () => {
+    for (const file of COMPONENTS) {
+      const code = read(file);
+      expect(code, `${rel(file)}: inline style`).not.toMatch(/\bstyle=\{/);
+      expect(code, `${rel(file)}: onClick`).not.toMatch(/\bonClick=/);
+      expect(code, `${rel(file)}: raw interactive element`).not.toMatch(/<(button|a|input|select|textarea|table)[\s>]/);
+    }
+  });
+
+  it('keeps its words in copy.ts: no sentence in a component', () => {
+    for (const file of COMPONENTS) {
+      // text between tags that has a letter in it, outside braces: a sentence written inline (comments left out)
+      const code = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      const inline = [...code.matchAll(/>([^<>{}\n=]*[A-Za-z]{3,}[^<>{}\n]*)</g)].map((match) => match[1]);
+      expect(inline, `${rel(file)}: inline text`).toEqual([]);
+    }
+  });
+
+  it('writes no unit or percentage of its own: they come from copy.ts', () => {
+    for (const file of FILES.filter((candidate) => rel(candidate) !== 'copy.ts')) {
+      const code = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      expect(code, `${rel(file)}: unit literal`).not.toMatch(/\bunit="[^"]/);
+      expect(code, `${rel(file)}: percentage literal`).not.toMatch(/\}%`/);
+    }
+  });
+
+  it('leaves the API to queries.ts: no component names an endpoint', () => {
+    for (const file of FILES.filter((candidate) => rel(candidate) !== 'queries.ts')) {
+      expect(read(file), `${rel(file)}: endpoint`).not.toMatch(/WS_OKR_ENDPOINTS/);
+    }
+  });
+});
+
+/** What the first screen's code is made of: the route's facts, the words, the queries, and the skeleton with the parts it draws. */
+const EAGER = [
+  'components/Choice.tsx',
+  'components/text.tsx',
+  'copy.ts',
+  'list/ApprovalsSkeleton.tsx',
+  'list/Filters.tsx',
+  'list/StatusBreakdown.tsx',
+  'list/Tiles.tsx',
+  'list/ViewStack.tsx',
+  'list/WeightLine.tsx',
+  'list/columns.ts',
+  'model.ts',
+  'options.ts',
+  'queries.ts',
+  'skeleton.tsx',
+  'tabs.ts',
+];

@@ -5,37 +5,39 @@ import { Button, DataTable, Tabs } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { PAGE_STATES } from '../../shared/copy.ts';
-import { Page, Section, SkeletonRows } from '../../shared/layout.tsx';
-import { GOALS } from './copy.ts';
-import { APPROVAL_COLUMNS, columnsFor, Filters, StatusBreakdown, Tiles, WeightLine } from './parts.tsx';
-import styles from './goals.module.css';
-import { tabsFor } from './tabs.ts';
+import { Page, SkeletonRows } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
+import { GOALS } from './copy.ts';
+import { ApprovalsSkeleton } from './list/ApprovalsSkeleton.tsx';
+import { columnsFor } from './list/columns.ts';
+import { Filters } from './list/Filters.tsx';
+import { StatusBreakdown } from './list/StatusBreakdown.tsx';
+import { Tiles } from './list/Tiles.tsx';
+import { ViewStack } from './list/ViewStack.tsx';
+import { WeightLine } from './list/WeightLine.tsx';
+import { canApprove } from './model.ts';
+import { tabsFor } from './tabs.ts';
 
 const goalsApi = getRouteApi('/signed-in/goals');
 
 export function GoalsPending(): ReactNode {
   const search = goalsApi.useSearch();
   const { session } = useWorkspace();
-  const manager = session.capabilities.includes('workspace.manager') || session.capabilities.includes('workspace.admin');
+  const manager = canApprove(session.capabilities);
   const view = search.view ?? 'mine';
   const body = (
-    <div className={styles.stack}>
+    <ViewStack>
       {view === 'drafts' ? null : <Tiles summary={null} previous={undefined} search={search} waiting={manager ? null : undefined} />}
       {view === 'drafts' ? null : <StatusBreakdown summary={null} />}
       {view === 'mine' ? <WeightLine total={null} search={search} /> : null}
       <Filters search={search} period={search.period ?? ''} periods={[]} />
-      {view === 'team' ? (
-        <Section title={GOALS.approvals.title} note={GOALS.approvals.note}>
-          <DataTable caption={GOALS.tableCaption.approvals} columns={APPROVAL_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
-        </Section>
-      ) : null}
+      {view === 'team' ? <ApprovalsSkeleton /> : null}
       {view === 'alignment' ? (
         <SkeletonRows />
       ) : (
-        <DataTable caption={GOALS.title} columns={columnsFor(view).map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
+        <DataTable caption={GOALS.tableCaption[view]} columns={columnsFor(view).map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
       )}
-    </div>
+    </ViewStack>
   );
   // the header keeps its primary action's box (a pending button is its loaded size), so the title row never moves
   return (

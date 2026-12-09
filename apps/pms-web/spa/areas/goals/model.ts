@@ -1,10 +1,11 @@
 // The goals page's URL and its small pure helpers: the search keys (every filter, the tab and the two overlays live in
-// the query string, so a view can be bookmarked and Back closes an overlay), and how numbers read. Eager, with the
-// route, so it stays small.
+// the query string, so a view can be bookmarked and Back closes an overlay), who sees the approvals, and how numbers and
+// dates read. Eager, with the route, so it stays small.
 import { fromThousandths, type WsOkrLevel, type WsOkrMetric, type WsOkrStatus } from '@pms/contracts/api';
-import type { GoalsView } from './copy.ts';
+import { formatDate, istDateOf } from '../../format.ts';
+import { GOALS, type GoalsView } from './copy.ts';
 
-export const VIEWS: readonly GoalsView[] = ['mine', 'drafts', 'team', 'department', 'company', 'alignment'];
+const VIEWS: readonly GoalsView[] = ['mine', 'drafts', 'team', 'department', 'company', 'alignment'];
 const STATUSES: readonly WsOkrStatus[] = ['on_track', 'at_risk', 'off_track'];
 const LEVELS: readonly WsOkrLevel[] = ['individual', 'department', 'company'];
 
@@ -53,8 +54,17 @@ export const formatCount = (thousandths: number): string => COUNT.format(fromTho
 /** A key result's value (thousandths) the way its metric reads: "1,00,000 invoices", "₹5,00,000", "60%", "Done". */
 export function formatValue(metric: WsOkrMetric, unit: string | null, thousandths: number): string {
   const value = fromThousandths(thousandths);
-  if (metric === 'boolean') return value >= 1 ? 'Done' : 'Not done';
+  if (metric === 'boolean') return value >= 1 ? GOALS.values.done : GOALS.values.notDone;
   if (metric === 'currency') return RUPEES.format(value);
-  if (metric === 'percent') return `${COUNT.format(value)}%`;
+  if (metric === 'percent') return `${COUNT.format(value)}${GOALS.units.percent}`;
   return unit === null ? COUNT.format(value) : `${COUNT.format(value)} ${unit}`;
 }
+
+/** A manager or an admin: someone who approves goals, so the Team tab and the figure of what waits are theirs. */
+export const canApprove = (capabilities: readonly string[]): boolean => capabilities.includes('workspace.manager') || capabilities.includes('workspace.admin');
+
+/** A business date from an instant, as lists show it. */
+export const updatedOn = (instant: string): string => formatDate(istDateOf(instant), { dense: true });
+
+/** A date range's end as the drawer shows it. */
+export const shortDate = (date: string): string => formatDate(date, { dense: true });

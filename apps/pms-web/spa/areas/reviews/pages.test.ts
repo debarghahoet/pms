@@ -439,8 +439,16 @@ describe('Calibration', () => {
     const grades = screen.getByRole('table', { name: REVIEWS.calibration.distribution.caption });
     const exceeds = within(grades).getAllByRole('row').find((row) => row.textContent?.includes('Exceeds expectations')) as HTMLElement;
     expect(exceeds.textContent).toContain('4 (20%)'.replace('4', '0')); // two rated people: 20% of 2 rounds to 0
-    expect(within(screen.getByRole('group', { name: REVIEWS.calibration.grid.caption })).getAllByRole('group')).toHaveLength(9);
-    expect(screen.getByRole('group', { name: REVIEWS.calibration.grid.cell('High', 'High', 1) })).toBeTruthy();
+    // the grid is a real table: a row header for each performance band, a column header for each potential, and each person a link in their cell
+    const grid = screen.getByRole('table', { name: REVIEWS.calibration.grid.caption });
+    expect(within(grid).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([REVIEWS.calibration.grid.performance, ...(['low', 'medium', 'high'] as const).map((p) => REVIEWS.potential[p])]);
+    expect(within(grid).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([REVIEWS.band.high, REVIEWS.band.medium, REVIEWS.band.low].map((band) => `${REVIEWS.calibration.grid.performance}${band}`));
+    const highRow = within(grid).getAllByRole('row')[1] as HTMLElement;
+    const cells = within(highRow).getAllByRole('cell');
+    expect(cells).toHaveLength(3);
+    expect(within(cells[2] as HTMLElement).getByRole('link', { name: 'Report A1' }).getAttribute('href')).toContain(`person=${fakeId(201)}`);
+    expect(within(cells[2] as HTMLElement).getByText(REVIEWS.calibration.grid.people(1))).toBeTruthy();
+    expect(within(cells[0] as HTMLElement).getByText(REVIEWS.calibration.grid.emptyCell)).toBeTruthy();
     expect(screen.getByText(REVIEWS.calibration.grid.unplaced(1))).toBeTruthy();
     const table = screen.getByRole('table', { name: REVIEWS.calibration.caption });
     const rows = within(table).getAllByRole('row').slice(1);
@@ -716,7 +724,7 @@ describe('One review: limits', () => {
     const long = 'a'.repeat(1001);
     await act(() => fireEvent.change(screen.getByLabelText(REVIEWS.review.result.acknowledge.comment), { target: { value: long } }));
     await press(REVIEWS.review.result.acknowledge.submit);
-    expect(screen.getByText(REVIEWS.review.tooLong('1,000'))).toBeTruthy();
+    expect(screen.getByText(REVIEWS.review.tooLong(1000))).toBeTruthy();
     expect((screen.getByLabelText(REVIEWS.review.result.acknowledge.comment) as HTMLTextAreaElement).value).toBe(long);
     expect(bodies).toHaveLength(0);
   });

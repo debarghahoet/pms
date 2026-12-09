@@ -3,6 +3,10 @@
 import type { WsGrade, WsReviewBand, WsReviewCycleBrief, WsReviewMineItem, WsReviewState } from '@pms/contracts/api';
 import type { StatusTone } from '@pms/ui';
 import { daysBetween } from '../../format.ts';
+import { REVIEWS } from './copy.ts';
+
+/** The most characters one answer of a self review may hold (the contract's `WsAnswer.text`). */
+export const ANSWER_MAX = 4000;
 
 export type ReviewsTab = 'mine' | 'team' | 'cycles' | 'calibration' | 'grades';
 const TABS: readonly ReviewsTab[] = ['mine', 'team', 'cycles', 'calibration', 'grades'];
@@ -104,7 +108,7 @@ export function cycleDefaults(today: string): CycleDefaults {
   const year = today.slice(0, 4);
   const first = today.slice(5, 7) <= '06';
   return {
-    name: `${first ? 'First' : 'Second'} half ${year} review`,
+    name: REVIEWS.cycles.new.defaultName(first, year),
     periodFrom: `${year}-${first ? '01-01' : '07-01'}`,
     periodTo: `${year}-${first ? '06-30' : '12-31'}`,
     selfDueOn: addDays(today, 14),
@@ -134,6 +138,9 @@ export const nextState = (state: WsReviewState): WsReviewState | null => ORDER[s
 export function pickCycle<T extends Pick<WsReviewCycleBrief, 'id' | 'state'>>(cycles: readonly T[], asked: string | undefined, prefer: readonly WsReviewState[]): T | null {
   return cycles.find((c) => c.id === asked) ?? cycles.find((c) => prefer.includes(c.state)) ?? cycles.find((c) => c.state !== 'draft') ?? cycles[0] ?? null;
 }
+
+/** How many characters a person counts in `text`: a character outside the basic plane is one, as the contract's limits count it. */
+export const charLength = (text: string): number => [...text].length;
 
 /** A whole percent of `part` in `total`, 0 with none. */
 export const percentOf = (part: number, total: number): number => (total === 0 ? 0 : Math.round((part * 100) / total));

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { type ReactElement, createElement as h, useState } from 'react';
 import { RouterProvider } from 'react-aria-components';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { Tree, type TreeNode } from './Tree.tsx';
 
 afterEach(cleanup);
@@ -127,5 +128,13 @@ describe('Tree', () => {
   it('shows the empty content when there are no nodes', () => {
     render(h(Tree, { label: 'Objectives', nodes: [], expandedKeys: new Set<string>(), onExpandedChange: () => undefined, empty: h('p', null, 'No objectives yet') }));
     expect(screen.getByRole('treegrid', { name: 'Objectives' }).textContent).toBe('No objectives yet');
+  });
+
+  it('makes the toggle a 44 px target below 600 px, with its column and the row grown to fit', async () => {
+    const css = await moduleCss(new URL('./Tree.module.css', import.meta.url));
+    const narrow = css.slice(css.indexOf('@media (width < 600px)'));
+    expect(declarations(narrow, '.toggle').join()).toMatch(/inline-size:\s*var\(--size-control-touch\)/);
+    expect(declarations(narrow, '.toggleCell').join()).toMatch(/min-block-size:\s*var\(--size-control-touch\)/);
+    expect(declarations(narrow, '.row').join()).toMatch(/grid-template-columns:\s*var\(--size-control-touch\)/);
   });
 });

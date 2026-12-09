@@ -6,7 +6,7 @@ import { Card, SKELETON_ROWS, SkeletonBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { Page } from '../../shared/layout.tsx';
 import { TASKS } from './copy.ts';
-import { Tiles } from './parts.tsx';
+import { Tiles } from './components/Tiles.tsx';
 import styles from './tasks.module.css';
 
 /** Each row's two runs, varied so the rows don't look identical. */
@@ -28,18 +28,18 @@ export function TasksPending(): ReactNode {
             <SkeletonBar width="20%" />
           </div>
           <Card padding="sm">
-          <ul className={styles.items}>
-            {WIDTHS.slice(0, SKELETON_ROWS).map(([title, meta]) => (
-              <li key={`${title}${meta}`} className={styles.task}>
-                <div className={styles.title}>
-                  <SkeletonBar width={title} />
-                </div>
-                <p className={styles.meta}>
-                  <SkeletonBar width={meta} />
-                </p>
-              </li>
-            ))}
-          </ul>
+            <ul className={styles.items}>
+              {WIDTHS.slice(0, SKELETON_ROWS).map(([title, meta]) => (
+                <li key={`${title}${meta}`} className={styles.task}>
+                  <div className={styles.title}>
+                    <SkeletonBar width={title} />
+                  </div>
+                  <p className={styles.meta}>
+                    <SkeletonBar width={meta} />
+                  </p>
+                </li>
+              ))}
+            </ul>
           </Card>
         </div>
       </div>

@@ -7,6 +7,9 @@ import type { ListFilters } from './queries.ts';
 export const PEOPLE_VIEWS = ['directory', 'admin', 'departments'] as const;
 export type PeopleView = (typeof PEOPLE_VIEWS)[number];
 
+/** A choice in a select: its id and the words it shows. */
+export type Choice = { readonly id: string; readonly name: string };
+
 /** What the page's query string may hold. Every key is set or undefined (exactOptionalPropertyTypes). */
 export interface PeopleSearch {
   view?: PeopleView | undefined;
@@ -55,3 +58,12 @@ export function filtersOf(search: PeopleSearch, withState: boolean): ListFilters
 
 /** Whether any filter narrows the list: what makes an empty list "no match" rather than "nobody yet". */
 export const isFiltered = (filters: ListFilters): boolean => filters.q !== '' || filters.department !== undefined || filters.state !== undefined;
+
+/** The page's address with some keys changed (undefined drops a key): for links, which open in a new tab too. */
+export function hrefWith(search: PeopleSearch, patch: Partial<PeopleSearch>): string {
+  const merged: Record<string, unknown> = { ...search, ...patch };
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(merged)) if (value !== undefined && value !== '') params.set(key, String(value));
+  const text = params.toString();
+  return text === '' ? '/people' : `/people?${text}`;
+}

@@ -10,6 +10,7 @@ import {
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { istToday } from '../../format.ts';
+import { VIEW_ONLY_REASON_ID } from '../../shared/viewAs/index.ts';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
@@ -395,9 +396,13 @@ describe('View-only mode', () => {
       mine([CAMPAIGN]),
     );
     await openTargets(worker);
-    const add = screen.getAllByRole('button', { name: TARGETS.addEntry });
-    expect(add.length).toBeGreaterThan(0);
-    for (const button of add) expect(button.getAttribute('aria-disabled')).toBe('true');
+    // the header's button and the card's own, which says which target it adds to
+    const add = screen.getAllByRole('button', { name: new RegExp(`^${TARGETS.addEntry}`) });
+    expect(add).toHaveLength(2);
+    for (const button of add) {
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('aria-describedby')).toContain(VIEW_ONLY_REASON_ID);
+    }
   });
 });
 
@@ -455,5 +460,154 @@ describe('review: what the drawer and the cards offer', () => {
     await openTargets(signedIn({}, mine([lastDay])));
     const bars = list().getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuetext'));
     expect(bars).toEqual(['40%', TARGETS.card.elapsedText(100)]);
+  });
+});
+
+// Structure and accessibility found in the audit: each case failed before the refactor that fixed it.
+describe('accessibility', () => {
+  const rows = [target(50, { subject: REPORT, metricName: 'Leads generated' })];
+  const managerWorker = () =>
+    signedIn({ capabilities: ['workspace.manager'] }, {
+      ...mine([]),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })),
+    });
+  const levelOf = (heading: HTMLElement): number => Number(heading.tagName.slice(1));
+
+  it("names each card's add-entry button by its target, so several are told apart", async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
+    const buttons = list().getAllByRole('button', { name: /^Add entry/ });
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([TARGETS.card.addEntryFor('Qualified leads'), TARGETS.card.addEntryFor('Ad spend')]);
+    // the visible words are the start of the name (WCAG 2.5.3)
+    for (const button of buttons) expect(button.textContent).toBe(TARGETS.addEntry);
+  });
+
+  it('gives focus back to the card button that opened the entry dialog', async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN])));
+    const opener = list().getByRole('button', { name: TARGETS.card.addEntryFor('Qualified leads') });
+    act(() => opener.focus());
+    await act(() => fireEvent.click(opener));
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: TARGETS.entry.cancel })));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: TARGETS.entry.title })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('gives focus back to the card link that opened the drawer', async () => {
+    const { router } = await openTargets(signedIn({}, { ...mine([CAMPAIGN]), ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(CAMPAIGN)) }));
+    const opener = list().getByRole('link', { name: 'Qualified leads' });
+    act(() => opener.focus());
+    // a press on the link is a client-side navigation to its address
+    await act(() => router.navigate({ href: opener.getAttribute('href') ?? '' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Qualified leads' });
+    await within(drawer).findByText('Corrected');
+    await act(() => fireEvent.click(within(drawer).getAllByRole('button', { name: TARGETS.details.close })[0] as HTMLElement));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Qualified leads' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("gives focus back to a row's menu after its archive confirmation is dismissed", async () => {
+    await openTargets(managerWorker(), '/targets?view=team');
+    const trigger = within(screen.getByRole('table', { name: TARGETS.team.caption })).getAllByRole('button', { name: new RegExp(`^${TARGETS.team.rowActions}: `) })[0] as HTMLElement;
+    act(() => trigger.focus());
+    await act(() => fireEvent.click(trigger));
+    const archive = await screen.findByRole('menuitem', { name: TARGETS.menu.archive });
+    await act(() => fireEvent.click(archive));
+    const confirm = await screen.findByRole('alertdialog');
+    await act(() => fireEvent.click(within(confirm).getByRole('button', { name: TARGETS.archive.keep })));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it("marks the entry's date and value as required, for a screen reader", async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN])));
+    await act(() => fireEvent.click(primary()));
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    expect(within(dialog).getByRole('textbox', { name: TARGETS.entry.value }).getAttribute('aria-required')).toBe('true');
+    expect(dialog.querySelector('input[type="date"]')?.getAttribute('aria-required')).toBe('true');
+    expect(within(dialog).getByRole('textbox', { name: /Note/ }).getAttribute('aria-required')).not.toBe('true');
+  });
+
+  it('says in words which fields are required, in the entry form', async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN])));
+    await act(() => fireEvent.click(primary()));
+    const entry = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    expect(within(entry).getByText(TARGETS.entry.requiredNote)).toBeTruthy();
+  });
+
+  it('says in words which fields are required, after the people step of setting a target and in the edit form', async () => {
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, {
+      ...mine([]),
+      ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-222'], () => ({ items: [REPORT] })),
+      ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })),
+    });
+    await openTargets(worker, '/targets?view=team');
+    await act(() => fireEvent.click(primary()));
+    const create = await screen.findByRole('dialog', { name: TARGETS.form.createTitle });
+    expect(within(create).queryByText(TARGETS.form.allRequired)).toBeNull();
+    const person = await within(create).findByRole('checkbox', { name: /Report A1/ });
+    await act(() => fireEvent.click(person));
+    await act(() => fireEvent.click(within(create).getByRole('button', { name: TARGETS.form.next })));
+    expect(within(create).getByText(TARGETS.form.allRequired)).toBeTruthy();
+    cleanup();
+    await openTargets(worker, `/targets?view=team&target=${rows[0]?.id}&do=edit`);
+    const edit = await screen.findByRole('dialog', { name: TARGETS.form.editTitle });
+    expect(within(edit).getAllByText(TARGETS.form.allRequired)).toHaveLength(1);
+  });
+
+  it('says in words that choosing people is required', async () => {
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: [], truncated: false, departments: [] })), ...on(WS_TARGETS_ENDPOINTS['API-222'], () => ({ items: [REPORT] })) });
+    await openTargets(worker, '/targets?view=team');
+    await act(() => fireEvent.click(primary()));
+    const drawer = await screen.findByRole('dialog', { name: TARGETS.form.createTitle });
+    const people = await within(drawer).findByRole('group', { name: TARGETS.form.people });
+    expect(people.getAttribute('aria-describedby')).not.toBeNull();
+    expect(within(drawer).getByText(TARGETS.form.peopleHelp(25, 0))).toBeTruthy();
+  });
+
+  it("keeps the keyboard inside the drawer when a form replaces the button that opened it, and when it goes back", async () => {
+    await openTargets(managerWorker(), `/targets?view=team&target=${rows[0]?.id}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Leads generated' });
+    const edit = await within(drawer).findByRole('button', { name: TARGETS.details.edit });
+    act(() => edit.focus());
+    await act(() => fireEvent.click(edit));
+    const editing = await screen.findByRole('dialog', { name: TARGETS.form.editTitle });
+    await waitFor(() => expect(editing.contains(document.activeElement) && document.activeElement !== editing).toBe(true));
+    await act(() => fireEvent.click(within(editing).getByRole('button', { name: TARGETS.form.cancel })));
+    const back = await screen.findByRole('dialog', { name: 'Leads generated' });
+    await waitFor(() => expect(back.contains(document.activeElement)).toBe(true));
+  });
+
+  it("never skips a heading level in the drawer: its title, then its sections", async () => {
+    await openTargets(managerWorker(), `/targets?view=team&target=${rows[0]?.id}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Leads generated' });
+    await within(drawer).findByText('Corrected');
+    const levels = within(drawer).getAllByRole('heading').map(levelOf);
+    expect(levels[0]).toBe(2);
+    levels.forEach((level, index) => expect(level - (levels[index - 1] ?? 1)).toBeLessThanOrEqual(1));
+    expect(levels).toContain(3);
+  });
+
+  it('has one h1 and no heading that skips a level on the page', async () => {
+    await openTargets(signedIn({}, mine([CAMPAIGN, SPEND])));
+    const levels = screen.getAllByRole('heading').map(levelOf);
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    levels.forEach((level, index) => expect(level - (levels[index - 1] ?? 0)).toBeLessThanOrEqual(1));
+  });
+
+  it("disables the drawer's writes with the one reason while an admin views as someone, and still shows the data", async () => {
+    const worker = signedIn(
+      { capabilities: ['workspace.manager'], viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } },
+      { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], () => ({ items: rows, truncated: false, departments: [] })), ...on(WS_TARGETS_ENDPOINTS['API-223'], () => detailOf(rows[0] as WsTarget, { canEdit: true })) },
+    );
+    await openTargets(worker, `/targets?view=team&target=${rows[0]?.id}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Leads generated' });
+    expect(await within(drawer).findByText('Corrected')).toBeTruthy();
+    for (const name of [TARGETS.details.edit, TARGETS.details.archive, TARGETS.addEntry]) {
+      const button = within(drawer).getByRole('button', { name });
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('aria-describedby')).toContain(VIEW_ONLY_REASON_ID);
+    }
   });
 });

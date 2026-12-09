@@ -6,6 +6,7 @@ import { cx } from '../cx.ts';
 import { Icon, type IconName } from '../Icon/Icon.tsx';
 import { announce } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import '../motion.css';
+import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './Toast.module.css';
 
 export type ToastTone = 'success' | 'info' | 'error';
@@ -16,6 +17,9 @@ export interface ToastOptions {
   /** How long it shows, in ms. TOAST_DURATION_MS by default; the timer waits while the pointer or focus is on a toast. */
   duration?: number;
 }
+
+/** The close button's name and tooltip. */
+const CLOSE = 'Close';
 
 /** A toast leaves by itself after this long (about five seconds). */
 export const TOAST_DURATION_MS = 5000;
@@ -116,9 +120,11 @@ export function ToastRegion({ label = 'Notifications', className }: ToastRegionP
             {/* always there, so the toast's aria-describedby resolves; empty, it takes no room */}
             <Text slot="description" className={cx(styles.description)}>{item.content.description ?? ''}</Text>
           </div>
-          <AriaButton slot="close" className={cx(styles.close)}>
-            <Icon name="cross" size="sm" />
-          </AriaButton>
+          <Tooltip content={CLOSE} placement="bottom">
+            <AriaButton slot="close" aria-label={CLOSE} className={cx(styles.close)}>
+              <Icon name="cross" size="sm" />
+            </AriaButton>
+          </Tooltip>
         </AriaToast>
       )}
     </AriaToastRegion>

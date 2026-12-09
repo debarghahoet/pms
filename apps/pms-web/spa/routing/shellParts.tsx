@@ -4,17 +4,9 @@ import { Icon, Popover, SidebarItem, StatusChip, Tooltip, cx, useShell } from '@
 import type { ReactNode } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger } from 'react-aria-components';
 import { useTour } from '../shared/tour/store.ts';
-import menu from './personMenu.module.css';
+import { SHELL } from './copy.ts';
+import list from './menuList.module.css';
 import styles from './shellParts.module.css';
-
-export const SHELL = {
-  tour: 'Take the tour',
-  help: 'Help',
-  /** The Help menu while no tour can start: nothing is hidden, the reason is said. */
-  noTours: 'No guided tours are available right now.',
-  /** The top bar's chip while an admin views as someone: the name, and that it is view only. */
-  viewing: (name: string) => `${name} (view only)`,
-} as const;
 
 /**
  * The sidebar's "Take the tour": the first tour (everyone's) now. It shows only while a tour can start (it is empty with
@@ -54,14 +46,14 @@ export function HelpMenu(): ReactNode {
           </Button>
         </Tooltip>
         <Popover placement="bottom end">
-          <Menu className={cx(menu.menu)} aria-label={SHELL.help}>
+          <Menu className={cx(list.menu)} aria-label={SHELL.help}>
             {tour.tours.length === 0 ? (
-              <MenuItem id="none" isDisabled className={cx(menu.item)}>
+              <MenuItem id="none" isDisabled className={cx(list.item)}>
                 {SHELL.noTours}
               </MenuItem>
             ) : (
               tour.tours.map((choice) => (
-                <MenuItem key={choice.id} id={choice.id} className={cx(menu.item)} onAction={() => tour.start(choice.id)}>
+                <MenuItem key={choice.id} id={choice.id} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
                   {choice.label}
                 </MenuItem>
               ))

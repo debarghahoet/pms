@@ -1,4 +1,4 @@
-/* SCR-01's provider button and, under it, the reserved line that says why it is held, when it is. */
+/* SCR-01's provider button and, under it, the line that says why it is held, when it is (staging's shares it). */
 @layer components {
   .provider {
     display: grid;

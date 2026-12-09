@@ -1,7 +1,6 @@
 /* My tasks (09 SCR-02, W-01, W-02): the page header, then the task list, one bottom-anchored region (12 LS-2). Nothing
    sits below the region, so its skeleton, its groups and its messages never move anything. The skeleton
-   (./skeleton.tsx) uses these boxes too (11 §11.6 rule 1). The parts marked TODO(AG-09) in ./pages.tsx are stand-ins
-   for 12's TaskList, DueBadge and StatusChip, styled to their entries' tokens. */
+   (./skeleton.tsx) uses these boxes too (11 §11.6 rule 1). */
 @layer components {
   /* the region: a message, then the groups, 32 apart (11 rule S4: page section to page section, W-01) */
   .list {

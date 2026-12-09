@@ -3,12 +3,10 @@ import {
   Popover as AriaPopover, type PopoverProps as AriaPopoverProps, OverlayTriggerStateContext,
 } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import { STACKING } from '../stacking.ts';
 import styles from './Popover.module.css';
 
 export type PopoverProps = Omit<AriaPopoverProps, 'className' | 'style'> & { className?: string };
-
-// React Aria positions the surface with an inline z-index of 100000; the stacking token wins here.
-const STACKING = { zIndex: 'var(--z-popover)' } as const;
 
 // How to close each popover that is open now. --z-popover is above --z-dialog, so a popover left
 // open when a dialog opens on its own (the session warning) would sit on top of it.

@@ -10,9 +10,10 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
-import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { TourHost } from '../shared/tour/TourHost.tsx';
+import { isViewingAs } from '../shared/viewAs/session.ts';
 // the banner's own file, not the folder's index, which reaches this shell back through the workspace hook
 import { viewAsBanner } from '../shared/viewAs/ViewAsBanner.tsx';
 import { currentNavItem, navFor, navGroupsFor } from './nav.ts';
@@ -22,6 +23,7 @@ import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { bootstrapSession } from './session.ts';
+import { useSessionEnd } from './useSessionEnd.ts';
 import { HelpMenu, TourItem, ViewingChip } from './shellParts.tsx';
 import { pageTitle } from './titles.ts';
 
@@ -118,36 +120,7 @@ function SignedInLayout(): ReactNode {
     painted.current = true;
   }, []);
 
-  // A 401 mid-session: sign in again, then come back here (09 §4.1). Once the signed-in page has gone, nothing it read
-  // stays in memory: the query cache and the router's cached matches, the session's included (UX-30, AZ-51).
-  // Until the sign-in page replaces it, the page shows nothing: what it would say of the read the 401 answered (its
-  // route's error page, a list that "couldn't be loaded") isn't so (09 §9.5). A 401 that answers on the way, such as
-  // the save a form makes as it leaves (UX-11), changes nothing: the way and its return address are set.
-  // TODO(AG-09 CMP-56, CMP-16): SessionDialog keeps the page and signs in again in a second tab (D84), and the step-up
-  // dialog opens the provider's step-up or, for a persona session (`session.via`), the persona form (08 §A4.9).
-  const ended = state.session === 'sign-in' || state.session === 'sign-in-again';
-  const [leaving, setLeaving] = useState(false);
-  const left = useRef(false); // set at once, where `leaving` waits for a render
-  useEffect(() => {
-    if (state.session !== 'sign-in' && state.session !== 'sign-in-again') return;
-    system.clearSession();
-    if (left.current) return;
-    left.current = true;
-    setLeaving(true);
-    void router
-      .navigate({
-        to: state.session === 'sign-in' ? '/sign-in' : '/session-ended',
-        search: { return: location.href },
-        replace: true,
-      })
-      .then(() => {
-        queryClient.clear();
-        router.clearCache();
-        // only matters if another navigation kept this shell
-        left.current = false;
-        setLeaving(false);
-      });
-  }, [state.session, system, router, queryClient, location.href]);
+  const gone = useSessionEnd(state.session, system, queryClient);
 
   return (
     <>
@@ -157,7 +130,7 @@ function SignedInLayout(): ReactNode {
         nav={<RoleNav groups={groups} current={current} />}
         {...(section === undefined ? {} : { section })}
         // while an admin views as someone, the bar's chip says so beside the banner under it (API-347)
-        status={session.viewingAs ? <ViewingChip name={session.person.displayName} /> : null}
+        status={isViewingAs(session) ? <ViewingChip name={session.person.displayName} /> : null}
         tour={<TourItem />}
         help={<HelpMenu />}
         person={(placement) => <PersonMenu api={api} session={session} placement={placement} />}
@@ -171,12 +144,12 @@ function SignedInLayout(): ReactNode {
         notice={systemNotice(state.notice, api)}
       >
         {/* the one box a page change cross-fades (pageTransition.tsx); the header above it never animates */}
-        <PageOutlet>{state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : ended || leaving ? null : <Outlet />}</PageOutlet>
+        <PageOutlet>{state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : gone ? null : <Outlet />}</PageOutlet>
       </AppShell>
       {/* once per signed-in page, outside the routed content: toast() from any screen lands here, and the tours run here.
           No tour while the PMS is in maintenance: its preferences read would answer, and any answer ends that page. */}
       <ToastRegion />
-      {state.maintenance || ended || leaving ? null : <TourHost api={api} session={session} />}
+      {state.maintenance || gone ? null : <TourHost api={api} session={session} />}
     </>
   );
 }

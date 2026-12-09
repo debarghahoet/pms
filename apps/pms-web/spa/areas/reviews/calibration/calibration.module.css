@@ -1,0 +1,19 @@
+/* The calibration screen's own parts: the distribution table's numbers, and the people in a cell of the performance and
+   potential table. Tokens only. */
+@layer components {
+  .numbers {
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .names {
+    display: grid;
+    gap: var(--space-0-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .count {
+    font-weight: var(--font-weight-medium);
+  }
+}

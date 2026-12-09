@@ -2,31 +2,32 @@ import { createRoute } from '@tanstack/react-router';
 import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
+import { type FeedbackTab, parseStatus, parseTab, type RequestStatus } from './common/search.ts';
 import { FEEDBACK } from './copy.ts';
 import { loadDetail, loadOverview, loadResults, loadSettings } from './queries.ts';
-import { FeedbackPending } from './skeleton.tsx';
-import { PagePending } from './skeletons.tsx';
+import { FeedbackPending, RespondPending, ResultsPending, SettingsPending } from './skeleton.tsx';
 
-// One chunk for every page of the area (D80).
-const FeedbackPage = lazyPage(() => import('./pages.tsx'), 'FeedbackPage');
-const RespondPage = lazyPage(() => import('./pages.tsx'), 'RespondPage');
-const ResultsPage = lazyPage(() => import('./pages.tsx'), 'ResultsPage');
-const SettingsPage = lazyPage(() => import('./pages.tsx'), 'SettingsPage');
+// A chunk for each screen (D80): the lists and their overlays, the response form, the results with their charts, and the
+// admin's question settings are each fetched only when the person goes there.
+const FeedbackPage = lazyPage(() => import('./list/FeedbackPage.tsx'), 'FeedbackPage');
+const RespondPage = lazyPage(() => import('./respond/RespondPage.tsx'), 'RespondPage');
+const ResultsPage = lazyPage(() => import('./results/ResultsPage.tsx'), 'ResultsPage');
+const SettingsPage = lazyPage(() => import('./settings/SettingsPage.tsx'), 'SettingsPage');
 
 export type FeedbackSearch = {
-  tab?: 'give' | 'about' | 'requested' | 'given' | undefined;
+  tab?: FeedbackTab | undefined;
   request?: string | undefined;
   new?: 'request' | 'feedback' | undefined;
-  status?: 'open' | 'closed' | 'released' | undefined;
+  status?: RequestStatus | undefined;
 };
 
 /** Every key is returned, set or undefined (exactOptionalPropertyTypes): a refused value never reaches the page. */
 function feedbackSearch(search: Record<string, unknown>): FeedbackSearch {
   return {
-    tab: search.tab === 'give' || search.tab === 'about' || search.tab === 'requested' || search.tab === 'given' ? search.tab : undefined,
+    tab: parseTab(search.tab),
     request: typeof search.request === 'string' && search.request !== '' ? search.request : undefined,
     new: search.new === 'request' || search.new === 'feedback' ? search.new : undefined,
-    status: search.status === 'open' || search.status === 'closed' || search.status === 'released' ? search.status : undefined,
+    status: parseStatus(search.status),
   };
 }
 
@@ -48,7 +49,7 @@ const respondRoute = createRoute({
   path: '/feedback/respond/$id',
   staticData: { title: FEEDBACK.respond.titleLoading },
   loader: { handler: ({ context, params }) => loadDetail(context.queryClient, context.api, params.id), staleReloadMode: 'blocking' },
-  pendingComponent: () => PagePending({ title: FEEDBACK.respond.titleLoading, width: 'measure' }),
+  pendingComponent: RespondPending,
   component: RespondPage,
 });
 
@@ -57,7 +58,7 @@ const resultsRoute = createRoute({
   path: '/feedback/results/$id',
   staticData: { title: FEEDBACK.results.titleLoading },
   loader: { handler: ({ context, params }) => loadResults(context.queryClient, context.api, params.id), staleReloadMode: 'blocking' },
-  pendingComponent: () => PagePending({ title: FEEDBACK.results.titleLoading, width: 'wide' }),
+  pendingComponent: ResultsPending,
   component: ResultsPage,
 });
 
@@ -69,7 +70,7 @@ const settingsRoute = createRoute({
     handler: ({ context }) => loadSettings(context.queryClient, context.api, context.session.capabilities.includes('workspace.admin')),
     staleReloadMode: 'blocking',
   },
-  pendingComponent: () => PagePending({ title: FEEDBACK.settings.title, width: 'measure' }),
+  pendingComponent: SettingsPending,
   component: SettingsPage,
 });
 

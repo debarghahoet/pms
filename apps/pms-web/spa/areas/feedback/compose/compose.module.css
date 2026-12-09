@@ -1,0 +1,22 @@
+/* the two forms in a drawer: groups 24 apart */
+@layer components {
+  .form {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  /* add a reviewer: the picker and the relationship side by side from 600, stacked on a phone, the button last */
+  .addRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: end;
+  }
+
+  @media (width >= 600px) {
+    .addRow {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+  }
+}

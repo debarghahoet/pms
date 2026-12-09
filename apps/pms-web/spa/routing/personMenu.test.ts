@@ -1,17 +1,19 @@
 // @vitest-environment happy-dom
 // The person menu in the signed-in header (09 §3.1; 12 CMP-14 `person`) and sign-out (API-003; UX-30, AZ-51), outside
 // staging. personas.test.ts has staging's side: /signed-out leads to the persona picker. Synthetic data only.
+import { toast } from '@pms/ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SIGNED_OUT_PAGE } from '../areas/sign-in/copy.ts';
 import { TOUR } from '../shared/tour/copy.ts';
 import { heading, mountAnnouncer, openApp, unmountAnnouncer } from '../testing/app.ts';
 import { SESSION, apiError, noContent, signedIn, type Answer } from '../testing/fakeWorker.ts';
-import { PERSON_MENU } from './personMenu.tsx';
+import { PERSON_MENU } from './copy.ts';
 
 beforeEach(() => mountAnnouncer());
 afterEach(() => {
   cleanup();
+  toast.clear(); // the toast queue outlives a render
   unmountAnnouncer();
   document.title = '';
   vi.restoreAllMocks();
@@ -100,5 +102,36 @@ describe('signing out (API-003; UX-30, AZ-51)', () => {
     expect(worker.calls).toContain('POST /auth/logout');
     expect(router.state.location.pathname).toBe('/tasks');
     expect(queryClient.getQueryData(['session'])).toBeTruthy();
+  });
+
+  it('says so, in a toast, when the API refuses to sign the person out; no answer is the notice bar\'s to say', async () => {
+    const refused = signedIn({}, { 'POST /auth/logout': () => apiError('RATE_LIMITED', 429) });
+    await openApp('/tasks', refused);
+    openMenu();
+    signOut();
+    expect((await screen.findAllByText(PERSON_MENU.signOutFailed)).length).toBeGreaterThan(0);
+    cleanup();
+    toast.clear();
+    const silent = signedIn({}, { 'POST /auth/logout': () => Promise.reject(new TypeError('Failed to fetch')) });
+    await openApp('/tasks', silent);
+    openMenu();
+    signOut();
+    await waitFor(() => expect(trigger().hasAttribute('data-pending')).toBe(false));
+    expect(document.querySelector('[data-component="toast"]')).toBeNull(); // the region draws nothing while there is no toast
+  });
+});
+
+describe('the top bar\'s avatar, on a narrow screen', () => {
+  it('has the person\'s name as its label and as a tooltip on keyboard focus, as the rail\'s does', async () => {
+    const query = (media: string) => ({ matches: false, media, addEventListener: () => {}, removeEventListener: () => {} });
+    vi.spyOn(window, 'matchMedia').mockImplementation(query as never);
+    await openApp('/tasks', signedIn());
+    const avatar = screen.getAllByRole('banner')[0]?.querySelector('[data-tour="shell.person"]') as HTMLElement;
+    expect(avatar.getAttribute('aria-label')).toBe(NAME);
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      avatar.focus();
+    });
+    expect(within(await screen.findByRole('tooltip')).getByText(NAME)).toBeTruthy();
   });
 });

@@ -1,10 +1,11 @@
-// Home's reads: the dashboard (API-330) for the chosen period, and the person's check-in tasks (API-007), which the
-// attention list shows beside the workspace's own items. Both in memory only, read afresh on every arrival.
-import { TASK_ENDPOINTS, type Task, WS_HOME_ENDPOINTS, type WsHome, type WsHomePeriodKey } from '@pms/contracts/api';
+// Home's API calls: the reads, the dashboard (API-330) for the chosen period and the person's check-in tasks (API-007),
+// which the attention list shows beside the workspace's own items (both in memory only, read afresh on every arrival);
+// and its one write, hiding or showing a getting-started list (API-331), run by the page through `useWrite`.
+import { TASK_ENDPOINTS, type Task, WS_HOME_ENDPOINTS, type WsHome, type WsHomeChecklistAudience, type WsHomePeriodKey } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import { ApiError, type ApiClient } from '../../apiClient.ts';
 import { type Loaded, loadQuery } from '../../shared/load.ts';
-import { DEFAULT_PERIOD } from './model.ts';
+import { DEFAULT_PERIOD } from './route.ts';
 
 export function homeQuery(api: ApiClient, period: WsHomePeriodKey) {
   return queryOptions({
@@ -38,3 +39,12 @@ export async function loadHome(queryClient: QueryClient, api: ApiClient, period:
   ]);
   return { home, tasks };
 }
+
+export interface ChecklistVisibilityBody {
+  audience: WsHomeChecklistAudience;
+  dismissed: boolean;
+}
+
+/** The write: hide a getting-started list, or bring it back. The server remembers it per person. */
+export const setChecklistDismissed = (api: ApiClient, body: ChecklistVisibilityBody, idempotencyKey: string) =>
+  api.request(WS_HOME_ENDPOINTS['API-331'], { body, idempotencyKey }).then((answer) => answer.data);

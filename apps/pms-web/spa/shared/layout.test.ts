@@ -4,7 +4,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CardGrid, Page, PageEmpty, PageSkeleton, Section } from './layout.tsx';
+import { CardGrid, Page, PageEmpty, PageError, PageSkeleton, Section } from './layout.tsx';
 
 afterEach(() => {
   cleanup();
@@ -106,5 +106,26 @@ describe('PageSkeleton', () => {
     rerender(h(PageSkeleton, { title: 'People', layout: 'list' }));
     expect(busy()?.querySelectorAll('li')).toHaveLength(5);
     expect(busy()?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(10);
+  });
+});
+
+describe('PageError', () => {
+  const retry = () => Promise.resolve();
+
+  it('says that an earlier read is out of date as a polite status, because it appears after the person acted', () => {
+    render(h(PageError, { variant: 'warning', retry }));
+    expect(screen.getByRole('status').textContent).toContain("This may be out of date: it couldn't be refreshed.");
+    expect(screen.getByRole('button', { name: 'Load again' })).toBeTruthy();
+  });
+
+  it('takes the words the page gives it', () => {
+    render(h(PageError, { variant: 'warning', retry }, 'Your goals may be out of date.'));
+    expect(within(screen.getByRole('status')).getByText('Your goals may be out of date.')).toBeTruthy();
+  });
+
+  it('is not a status when the page failed to load: the route change has named it and its message is the next thing read', () => {
+    render(h(PageError, { retry }));
+    expect(screen.getByText("This page couldn't be loaded.")).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

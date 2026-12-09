@@ -2,7 +2,8 @@
 // (en-IN, IST dates through spa/format.ts); the functions here only place them in a sentence.
 import type { WsHomeAttention, WsHomeChecklistAudience, WsHomeChecklistStep, WsHomePeriodKey } from '@pms/contracts/api';
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+/** "1 goal", "3 goals": a count and its noun, for the sentences here and the helpers that build them. */
+export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const HOME_PAGE = {
   title: 'Home',
@@ -15,6 +16,23 @@ export const HOME_PAGE = {
   },
   /** The line after the greeting, which says what the page is for. */
   tagline: 'Here is what needs you, and where your work stands.',
+  /** A share, whole: "62%". */
+  percent: (n: number): string => `${n}%`,
+  /** A figure that is a link is named with what it counts, not by the figure alone: "Goals to approve: 2". */
+  linkName: (term: string, value: string): string => `${term}: ${value}`,
+  /** Shown for a figure with nothing to average yet. */
+  noValue: '–',
+  /** Dates and times in the attention list and the cards, around the date text the screens format. */
+  when: {
+    overdue: (days: number): string => `Overdue by ${plural(days, 'day', 'days')}`,
+    dueToday: 'Due today',
+    /** "Due Fri 11 Dec · in 2 days". */
+    due: (date: string, days: number): string => `Due ${date} · in ${plural(days, 'day', 'days')}`,
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    /** "Tomorrow at 15:30 IST". */
+    at: (day: string, time: string): string => `${day} at ${time} IST`,
+  },
   /** The header's one primary action: the most useful next step for this person. */
   primary: {
     addPeople: 'Add people',
@@ -127,7 +145,9 @@ export const HOME_PAGE = {
       company_goal: { title: 'Set a company objective', hint: 'The goal everyone else can align to.', action: 'Set an objective' },
       review_cycle: { title: 'Start a review cycle', hint: 'Opens self reviews and manager reviews for everyone.', action: 'Start a cycle' },
     } as const satisfies Record<WsHomeChecklistStep, { title: string; hint: string; action: string }>,
-    stepProgress: (done: number, total: number) => `${plural(done, 'person', 'people')} of ${total} so far`,
+    /** A step's hint, with how far it is when it counts people: "One conversation with each. 2 people of 5 so far". */
+    stepHint: (hint: string, progress: { done: number; total: number } | null): string =>
+      progress !== null && progress.total > 0 ? `${hint} ${plural(progress.done, 'person', 'people')} of ${progress.total} so far` : hint,
   },
 
   period: {
@@ -146,12 +166,11 @@ export const HOME_PAGE = {
     atRisk: 'Goals needing a look',
     achievement: 'Average target achievement',
     behind: 'Targets behind pace',
+    percent: '%',
     ofTotal: (n: number) => `of ${n}`,
-    open: (label: string) => `Open ${label}`,
     viewGoals: 'View your goals',
     viewTargets: 'View your targets',
     viewBehind: 'View targets behind',
-    viewFeedback: 'View them',
     sparkline: (label: string) => `${label}, last 6 weeks`,
   },
 
@@ -243,6 +262,11 @@ export const HOME_PAGE = {
     received: 'Received',
     given: 'Given',
     waiting: 'Waiting for you',
+    /** Each figure's link, named for what it opens: four links to four lists must not all read the same. */
+    viewRequested: 'View feedback you requested',
+    viewToGive: 'View feedback to give',
+    viewReceived: 'View feedback you received',
+    viewGiven: 'View feedback you gave',
     /** What `given` shows while an admin views as the person. */
     hidden: 'Hidden while viewing',
   },
@@ -261,7 +285,6 @@ export const HOME_PAGE = {
     lookFirst: 'Look at these first',
     behindChip: (n: number) => `${plural(n, 'target', 'targets')} behind`,
     noGoals: 'No goals yet',
-    goals: (n: number) => plural(n, 'goal', 'goals'),
     emptyAvg: 'No goals yet',
   },
 
@@ -280,5 +303,4 @@ export const HOME_PAGE = {
     cannotInvite: 'Not set up: share the sign-in link yourself',
     managePeople: 'Manage people',
   },
-
 } as const;

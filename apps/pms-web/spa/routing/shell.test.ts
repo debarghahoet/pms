@@ -12,7 +12,7 @@ import { TOUR } from '../shared/tour/copy.ts';
 import { heading, mountAnnouncer, openApp, unmountAnnouncer } from '../testing/app.ts';
 import { SESSION, signedIn } from '../testing/fakeWorker.ts';
 import { navGroupsFor } from './nav.ts';
-import { SHELL } from './shellParts.tsx';
+import { SHELL } from './copy.ts';
 
 const STORAGE_KEY = 'pms.nav.collapsed';
 

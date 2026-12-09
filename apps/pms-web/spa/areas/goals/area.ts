@@ -3,7 +3,7 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { GOALS } from './copy.ts';
-import { goalsSearch } from './model.ts';
+import { canApprove, goalsSearch } from './model.ts';
 import { loadGoals } from './queries.ts';
 import { GoalsPending } from './skeleton.tsx';
 
@@ -19,7 +19,7 @@ const goalsRoute = createRoute({
   // The tab, the quarter and the status change what is read. The open goal and the new-goal drawer (`objective`, `new`,
   // `parent`) do not, so opening either leaves the list as it is.
   loaderDeps: ({ search }) => ({ view: search.view ?? 'mine', period: search.period, status: search.status }),
-  loader: { handler: ({ context, deps }) => loadGoals(context.queryClient, context.api, deps, context.session.capabilities.includes('workspace.manager') || context.session.capabilities.includes('workspace.admin')), staleReloadMode: 'blocking' },
+  loader: { handler: ({ context, deps }) => loadGoals(context.queryClient, context.api, deps, canApprove(context.session.capabilities)), staleReloadMode: 'blocking' },
   pendingComponent: GoalsPending,
   component: GoalsPage,
 });

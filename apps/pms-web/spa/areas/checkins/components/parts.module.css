@@ -1,0 +1,42 @@
+/* The check-in screens' shared parts: the "Visible to" line and the action items' read list. */
+@layer components {
+  /* the eye, then the line, which wraps and is never cut (09 §3.6) */
+  .visibleTo {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .visibleTo > svg {
+    margin-block-start: var(--space-0-5);                      /* (20 − 16) / 2: on the first 20 px line */
+  }
+
+  .items {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .items li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .items li > svg {
+    margin-block-start: var(--space-0-5);                      /* (24 − 20) / 2: on the first body line */
+  }
+}

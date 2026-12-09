@@ -1,0 +1,112 @@
+// The pure parts of Home: the address, where each attention item opens, how dates read, the attention list's order, and
+// which getting-started lists show.
+import type { Task, WsHomeAttention, WsHomeChecklist } from '@pms/contracts/api';
+import { describe, expect, it } from 'vitest';
+import { attentionHref, attentionRows, checklistView, dueText, firstName, whenText } from './model.ts';
+import { homeSearch, periodOf } from './route.ts';
+
+const TODAY = '2026-12-09';
+const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const item = (more: Partial<WsHomeAttention>): WsHomeAttention => ({ kind: 'key_result_stale', id: id(1), title: 'Renewal rate', detail: null, dueOn: null, count: 1, ...more });
+
+describe('the address', () => {
+  it('leaves the default period out and drops one it does not know', () => {
+    expect(homeSearch({ period: 'quarter' })).toEqual({ period: undefined });
+    expect(homeSearch({ period: 'month' })).toEqual({ period: 'month' });
+    expect(homeSearch({ period: 'decade' })).toEqual({ period: undefined });
+    expect(periodOf({ period: undefined })).toBe('quarter');
+  });
+});
+
+describe('where an attention item opens', () => {
+  it('opens the record, or the list when a group of them is one item', () => {
+    expect(attentionHref(item({ kind: 'feedback_to_give' }))).toBe(`/feedback/respond/${id(1)}`);
+    expect(attentionHref(item({ kind: 'feedback_to_give', id: null }))).toBe('/feedback?tab=give');
+    expect(attentionHref(item({ kind: 'target_behind', id: null }))).toBe('/targets?pace=behind');
+    expect(attentionHref(item({ kind: 'approvals_waiting' }))).toBe('/goals?view=team');
+  });
+});
+
+describe('dates in words', () => {
+  it('says how late, today, or the date with how far off', () => {
+    expect(dueText('2026-12-07', TODAY)).toBe('Overdue by 2 days');
+    expect(dueText('2026-12-08', TODAY)).toBe('Overdue by 1 day');
+    expect(dueText(TODAY, TODAY)).toBe('Due today');
+    expect(dueText('2026-12-12', TODAY)).toBe('Due Sat 12 Dec · in 3 days');
+  });
+
+  it('says today, tomorrow or the date, with the time in IST when there is one', () => {
+    expect(whenText(TODAY, TODAY, null)).toBe('Today');
+    expect(whenText('2026-12-10', TODAY, '15:30')).toBe('Tomorrow at 15:30 IST');
+    expect(whenText('2026-12-14', TODAY, null)).toBe('Mon 14 Dec');
+  });
+});
+
+describe('the attention list', () => {
+  const task = (more: Partial<Extract<Task, { kind: 'hold_checkin' }>>): Task => ({
+    kind: 'hold_checkin',
+    state: 'pending',
+    assignmentId: id(40),
+    recordId: null,
+    programme: { id: id(41), title: 'Tech growth check-ins' },
+    cycle: { id: id(42), periodKey: '2026-12' },
+    subject: { id: id(2), displayName: 'Tech Engineer B' },
+    onBehalfOf: null,
+    dueOn: '2026-12-11',
+    closesOn: '2026-12-18',
+    ...more,
+  });
+
+  it('puts the overdue first, keeping the order within each group, and mixes in the check-in tasks', () => {
+    const rows = attentionRows(
+      [item({ id: id(1), dueOn: null }), item({ kind: 'action_items_due', id: id(2), dueOn: '2026-12-08' })],
+      [task({}), task({ assignmentId: id(43), dueOn: '2026-12-01' })],
+      TODAY,
+    );
+    expect(rows.map((row) => [row.kind, row.overdue])).toEqual([
+      ['action_items_due', true],
+      ['checkin', true],
+      ['key_result_stale', false],
+      ['checkin', false],
+    ]);
+  });
+
+  it('never counts a meeting as overdue, and shows no date for a target that is behind', () => {
+    const [meeting, target] = attentionRows([item({ kind: 'meeting_soon', dueOn: '2026-12-08' }), item({ kind: 'target_behind', dueOn: '2026-12-31' })], [], TODAY);
+    expect(meeting).toMatchObject({ overdue: false, due: expect.any(String) });
+    expect(target).toMatchObject({ overdue: false, due: null });
+  });
+
+  it('holds at most twelve rows', () => {
+    const many = Array.from({ length: 15 }, (_, n) => item({ id: id(n + 1) }));
+    expect(attentionRows(many, [], TODAY)).toHaveLength(12);
+  });
+});
+
+describe('the getting-started lists', () => {
+  const list = (audience: WsHomeChecklist['audience'], more: Partial<WsHomeChecklist> = {}): WsHomeChecklist => ({
+    audience,
+    dismissed: false,
+    steps: [{ id: 'first_goal', done: false, progress: null }],
+    ...more,
+  });
+
+  it('shows what is to do and not hidden, and offers back what was hidden before it was done', () => {
+    const finished = list('manager', { steps: [{ id: 'approve_goal', done: true, progress: null }] });
+    const view = checklistView([list('everyone'), finished, list('admin', { dismissed: true })], new Set());
+    expect(view.shown.map((l) => l.audience)).toEqual(['everyone']);
+    expect(view.hidden.map((l) => l.audience)).toEqual(['admin']);
+  });
+
+  it('moves a list hidden this visit from shown to hidden before the server has been read again', () => {
+    const view = checklistView([list('everyone'), list('manager')], new Set(['manager']));
+    expect(view.shown.map((l) => l.audience)).toEqual(['everyone']);
+    expect(view.hidden.map((l) => l.audience)).toEqual(['manager']);
+  });
+});
+
+describe('the greeting', () => {
+  it('takes the first name', () => {
+    expect(firstName('  Tech   Engineer A ')).toBe('Tech');
+  });
+});

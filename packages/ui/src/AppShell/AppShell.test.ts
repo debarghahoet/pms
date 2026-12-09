@@ -3,12 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { type ReactNode, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Banner, Notice } from '../Banner/Banner.tsx';
+import { Banner } from '../Banner/Banner.tsx';
+import { Notice } from '../Banner/Notice.tsx';
 import { RouterProvider } from 'react-aria-components';
 import { RoleNav } from '../RoleNav/RoleNav.tsx';
 import { SidebarItem } from '../RoleNav/SidebarItem.tsx';
-import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, PANEL_CLOSE, SIDEBAR_TOGGLE, SKIP_LINK_TEXT } from './AppShell.tsx';
-import { NAV_MENU, NAV_STORAGE_KEY, useShell } from './shell.ts';
+import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
+import { NAV_MENU, NAV_STORAGE_KEY, PANEL_CLOSE, SIDEBAR_TOGGLE, useShell } from './shell.ts';
 
 /** The module's source, read from disk: Vitest turns a CSS import into an empty module. */
 async function css(): Promise<string> {
@@ -27,6 +28,9 @@ class FakeResizeObserver {
   }
   observe(target: Element): void {
     this.targets.push(target);
+  }
+  unobserve(target: Element): void {
+    this.targets = this.targets.filter((candidate) => candidate !== target);
   }
   disconnect(): void {
     this.targets = [];
@@ -390,6 +394,21 @@ describe('AppShell (CMP-64)', () => {
       expect(menuButton().getAttribute('aria-expanded')).toBe('false');
       await waitFor(() => expect(document.activeElement).toBe(menuButton()));
       expect(document.querySelector('main')?.closest('[inert], [aria-hidden="true"]')).toBeNull(); // the page is back
+    });
+
+    it('names its icon-only buttons in a tooltip as well: Menu on the bar, and Close menu in the panel', async () => {
+      narrow();
+      render(signedIn());
+      const tip = (): string | undefined => document.querySelector<HTMLElement>('[data-component="tooltip"]')?.textContent ?? undefined;
+      const byKeyboard = (el: HTMLElement): void => {
+        act(() => void fireEvent.keyDown(document.body, { key: 'Tab' }));
+        act(() => el.focus());
+      };
+      byKeyboard(menuButton());
+      expect(tip()).toBe(NAV_MENU.button);
+      const panel = await open();
+      byKeyboard(within(panel).getByRole('button', { name: PANEL_CLOSE }));
+      expect(tip()).toBe(PANEL_CLOSE);
     });
 
     it('closes on a press of the scrim', async () => {

@@ -1,0 +1,76 @@
+/* The check-in record (09 SCR-05, W-04): the answers as text nodes only (CMP-52), the acknowledgement's card and the
+   versions, in one reading column (the page is the kit's `Page`, `measure`). */
+@layer components {
+  .content {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .answer {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .answer p,
+  .answer ul {
+    margin: 0;
+  }
+
+  .answer ul {
+    display: grid;
+    gap: var(--space-1);
+    padding-inline-start: var(--space-5);
+  }
+
+  /* the acknowledgement's card: 1 + 20 inset (12 CMP-49 "Card (12, inset 21)") */
+  .panel {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  .panel p {
+    margin: 0;
+  }
+
+  /*
+   * The card's body keeps its box (LS-6): the form and, once it is acknowledged, the confirmation share one grid cell, so
+   * the card is as tall as the taller of the two and nothing moves when one takes the other's place. The form stays in
+   * the cell, hidden and inert, and the confirmation is read from the page.
+   */
+  .stack {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .stack > * {
+    grid-area: 1 / 1;
+    min-inline-size: 0;
+  }
+
+  .form {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .settled {
+    visibility: hidden;
+  }
+
+  .confirmation {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+  }
+
+  .confirmationText:focus-visible {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}

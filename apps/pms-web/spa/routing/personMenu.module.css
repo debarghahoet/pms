@@ -1,5 +1,5 @@
-/* The person menu's stand-in (12 CMP-14 `person`) inside the kit's Popover, which sets --nest-r and --nest-inset:
-   items take 10 − 4 = 6 (DESIGN.md's popover-menu-item pair), as the kit's Select options do. */
+/* The person menu's stand-in (12 CMP-14 `person`): its trigger (the sidebar's block and the top bar's avatar) and the
+   section's label. Its list and items are menuList.module.css, shared with the Help menu. */
 @layer components {
   /* the sidebar's block: the avatar, the name over the main role, and a chevron. The same box in the rail, where only the
      avatar shows (the words fade by opacity, and the sidebar clips what overflows), so collapsing changes nothing's height. */
@@ -111,11 +111,6 @@
     }
   }
 
-  .menu {
-    display: grid;
-    min-inline-size: 0;
-  }
-
   /* the section's label: the name, then each role on its own line; lined up with the item's words */
   .header {
     display: grid;
@@ -140,37 +135,5 @@
     font-weight: var(--text-help-weight);
     line-height: var(--text-help-lh);
     letter-spacing: var(--text-help-tracking);
-  }
-
-  /* an item: the control's height equation, with a transparent hairline as quiet buttons have */
-  .item {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    min-block-size: var(--size-control-md);
-    padding-block: var(--size-control-md-padding-block);
-    padding-inline: var(--space-3);
-    border: var(--size-border) solid transparent;
-    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
-    corner-shape: var(--corner-shape);
-    color: var(--color-text);
-    font-family: var(--text-control-family);
-    font-size: var(--text-control);
-    font-weight: var(--text-control-weight);
-    line-height: var(--text-control-lh);
-    letter-spacing: var(--text-control-tracking);
-    cursor: default;
-  }
-  .item[data-hovered],
-  .item[data-focused] {
-    background-color: var(--color-bg-hover);
-  }
-  .item[data-pressed] {
-    background-color: var(--color-bg-pressed);
-  }
-  /* drawn inside, as the Select's options are: the popover clips an outward ring */
-  .item[data-focus-visible] {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: calc(-1 * var(--size-focus-ring));
   }
 }

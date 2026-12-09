@@ -4,6 +4,8 @@ import { Button, OutcomePage, announce } from '@pms/ui';
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { ApiClient } from '../apiClient.ts';
+import { TRY_AGAIN } from './copy.ts';
+import { focusPageHeading } from './routeChange.ts';
 import { ROUTE_OUTCOMES, routeOutcome } from './routeOutcomes.ts';
 import { checkService } from './service.ts';
 import { documentTitle, pageTitle } from './titles.ts';
@@ -22,7 +24,7 @@ export interface TryAgainProps {
 }
 
 /** A "Try again" that waits, with its pending name, for whatever it runs: a route's loading, or a region's. */
-export function TryAgain({ run, label = 'Try again', pendingLabel = 'Trying again…' }: TryAgainProps): ReactNode {
+export function TryAgain({ run, label = TRY_AGAIN.label, pendingLabel = TRY_AGAIN.pending }: TryAgainProps): ReactNode {
   const [pending, setPending] = useState(false);
   return (
     <Button
@@ -76,7 +78,7 @@ export function MaintenancePage({ api, arrived }: { api: ApiClient; arrived: boo
   }, [router, title]);
   useEffect(() => {
     if (!arrivedOnOpenPage) return;
-    document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+    focusPageHeading();
     announce(title);
   }, [arrivedOnOpenPage, title]);
   return (

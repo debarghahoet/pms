@@ -1,0 +1,59 @@
+/* the results: cards that land one after another, and each question's comments */
+@layer components {
+  /* the kit's entrance runs one step later for each item, to the sixth (--index, from the item's place in its list) */
+  .item:nth-child(2) {
+    --index: 1;
+  }
+
+  .item:nth-child(3) {
+    --index: 2;
+  }
+
+  .item:nth-child(4) {
+    --index: 3;
+  }
+
+  .item:nth-child(5) {
+    --index: 4;
+  }
+
+  .item:nth-child(n + 6) {
+    --index: 5;
+  }
+
+  /* comments: a hairline between one and the next */
+  .commentList {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .comment {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .comment + .comment {
+    padding-block-start: var(--space-4);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+
+  .author {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .commentHead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+}

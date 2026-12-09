@@ -2,7 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ProgressBar, clampPercent } from './ProgressBar.tsx';
+import { clampPercent } from '../format.ts';
+import { ProgressBar } from './ProgressBar.tsx';
 
 afterEach(cleanup);
 

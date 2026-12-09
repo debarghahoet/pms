@@ -6,12 +6,13 @@
 //
 // Wire it in routing/shell.tsx: banners={<>{environmentBanner()}{viewAsBanner(session, api)}</>}, importing from
 // '../shared/viewAs/ViewAsBanner.tsx' (not the folder's index, which reaches the shell back: a circular import).
-import { Banner, Button } from '@pms/ui';
+import { Banner, Button, toast } from '@pms/ui';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
-import { WS_VIEWAS_ENDPOINTS, type Session } from '@pms/contracts/api';
-import { type ApiClient, newIdempotencyKey } from '../../apiClient.ts';
+import type { Session } from '@pms/contracts/api';
+import { ApiError, type ApiClient } from '../../apiClient.ts';
 import { VIEW_AS, VIEW_ONLY_REASON_ID } from './copy.ts';
 import { viewAsNavigation } from './navigation.ts';
+import { stopViewing } from './requests.ts';
 import styles from './views.module.css';
 
 /** How often the countdown looks at the clock: often enough that a minute never lingers, rare enough to cost nothing. */
@@ -44,20 +45,22 @@ function TimeLeft({ expiresAt }: { expiresAt: string }): ReactElement {
 }
 
 /** Ends the viewing (API-348), then loads the people page afresh: the admin is themselves again. */
-function ExitButton({ api }: { api: ApiClient }): ReactElement {
+function ExitButton({ api, name }: { api: ApiClient; name: string }): ReactElement {
   const [pending, setPending] = useState(false);
   return (
     <Button
       size="sm"
+      {...(pending ? {} : { 'aria-label': VIEW_AS.banner.exitAs(name) })} // while busy the name is the pending label's
       isPending={pending}
       pendingLabel={VIEW_AS.banner.exiting}
       onPress={() => {
         setPending(true);
-        api
-          .request(WS_VIEWAS_ENDPOINTS['API-348'], { idempotencyKey: newIdempotencyKey() })
-          .then(() => viewAsNavigation.go(VIEW_AS.exitPath))
-          // a failure is the shell's to say (no answer, a session that ended); the button is free to press again
-          .catch(() => setPending(false));
+        stopViewing(api)
+          .catch((error: unknown) => {
+            // no answer and a session that ended are the shell's to say; a refusal it does not say is a toast
+            if (error instanceof ApiError && (error.kind === 'rejected' || error.kind === 'contract')) toast.error(VIEW_AS.banner.exitFailed);
+            setPending(false); // the button is free to press again
+          });
       }}
     >
       {VIEW_AS.banner.exit}
@@ -73,7 +76,7 @@ export function viewAsBanner(session: Pick<Session, 'person' | 'viewingAs'>, api
   const viewing = session.viewingAs;
   if (viewing === null || viewing === undefined) return null;
   return (
-    <Banner kind="acting-for" data-view-as="" action={<ExitButton api={api} />}>
+    <Banner kind="acting-for" data-view-as="" action={<ExitButton api={api} name={session.person.displayName} />}>
       <span id={VIEW_ONLY_REASON_ID}>{VIEW_AS.banner.viewing(session.person.displayName)}</span> {VIEW_AS.banner.signedInAs(viewing.displayName)}{' '}
       <TimeLeft expiresAt={viewing.expiresAt} />
     </Banner>
