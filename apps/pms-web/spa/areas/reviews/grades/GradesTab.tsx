@@ -119,6 +119,7 @@ export function GradesTab(): ReactNode {
           >
             <DataTable<GradeDraft>
               flush
+              truncate
               caption={G.caption}
               density="compact"
               rows={drafts}

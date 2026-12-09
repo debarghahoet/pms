@@ -263,7 +263,7 @@ describe('Home: the data', () => {
 
   it("shows a manager's team, goals waiting for them and a way into Insights, and no one else's", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
-    const team = section(H.team.title);
+    const team = section(H.team.lookFirst);
     expect(within(team).getByText('Tech Engineer B')).toBeTruthy();
     expect(hrefOf('Tech Engineer B', team)).toBe(`/people?person=${fakeId(2)}`); // a compact table: the row is the link
     expect(within(team).getByRole('button', { name: H.team.more })).toBeTruthy(); // Insights is in the card's menu
@@ -579,7 +579,7 @@ describe('Home: a lot of data, and none', () => {
     expect(within(attention).getAllByRole('link')[0]?.getAttribute('aria-label')).toContain(LONG.slice(0, 55));
     // the strip keeps its four tiles and the team block its four rows, whatever the numbers
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
-    expect(within(section(H.team.title)).getAllByRole('row').length).toBeLessThanOrEqual(5);
+    expect(within(section(H.team.lookFirst)).getAllByRole('row').length).toBeLessThanOrEqual(5);
   });
 
   it('has the same four tiles when there is nothing at all', async () => {

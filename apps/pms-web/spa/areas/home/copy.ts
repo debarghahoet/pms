@@ -116,6 +116,10 @@ export const HOME_PAGE = {
     done: 'Done',
     tour: 'Take the tour',
     hide: 'Hide this list',
+    /** What the three buttons say on the card, short enough for a phone's width; their names for assistive technology are the full words above. */
+    stepsShort: 'Steps',
+    tourShort: 'Tour',
+    hideShort: 'Hide',
     hidden: 'Getting started is hidden.',
     show: 'Show it again',
     hiddenToast: 'Getting started hidden',
