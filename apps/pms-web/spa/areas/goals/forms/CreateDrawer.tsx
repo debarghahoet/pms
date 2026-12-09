@@ -1,4 +1,4 @@
-// The new-goal drawer: opens on `?new=<level>` (and `&parent=<id>` for a goal aligned under another), so the address opens it
+// The new-goal drawer: opens on `?new=<level>` (and `&parent=<id>` for a goal aligned to another), so the address opens it
 // directly and Back closes it. The form inside reports whether its write is running, so the footer's button shows it and
 // the drawer cannot be dismissed mid-write.
 import type { WsOkrContext, WsOkrLevel } from '@pms/contracts/api';
@@ -12,7 +12,7 @@ import { FORM_ID } from './shared.ts';
 export interface CreateDrawerProps {
   /** The level in the URL, or undefined while the drawer is closed. */
   level: WsOkrLevel | undefined;
-  /** The goal to align under, from the URL. */
+  /** The goal the new one is aligned to, from the URL. */
   parentId: string | undefined;
   /** The quarter the list shows: the form starts there. */
   period: string;

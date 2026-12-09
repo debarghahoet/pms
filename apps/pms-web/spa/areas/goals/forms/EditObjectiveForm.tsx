@@ -5,10 +5,12 @@ import { NumberField, TextArea, TextField, toast } from '@pms/ui';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { invalidFields, useWrite } from '../../../shared/write.ts';
 import { Choice } from '../components/Choice.tsx';
+import { ParentPicker } from '../components/ParentPicker.tsx';
 import { Refusal } from '../components/Refusal.tsx';
 import { GOALS } from '../copy.ts';
 import { asStatus, STATUS_OPTIONS } from '../options.ts';
-import { GOAL_READS, updateGoal, useParentOptions } from '../queries.ts';
+import { GOAL_READS, updateGoal } from '../queries.ts';
+import { useParentOptions } from './useParentOptions.ts';
 import { FORM_ID, type FormProps, usePending } from './shared.ts';
 import { overLimit } from './validation.ts';
 import styles from './forms.module.css';
@@ -21,7 +23,7 @@ export function EditObjectiveForm({ detail, onDone, onPending }: FormProps & { d
   const [parentId, setParentId] = useState(o.parentId ?? 'none');
   const [weight, setWeight] = useState<number | null>(o.weight);
   const [shown, setShown] = useState(false);
-  const { options } = useParentOptions(o.periodKey, o.level, o.id, detail.parent);
+  const { choices, loading } = useParentOptions(o.periodKey, o.level, o.id, detail.parent);
   const left = detail.weight === null ? null : 100 - (detail.weight.assigned - o.weight);
 
   const save = useWrite(updateGoal, {
@@ -61,7 +63,7 @@ export function EditObjectiveForm({ detail, onDone, onPending }: FormProps & { d
       <TextField label={GOALS.form.titleField} description={GOALS.form.titleHelp} value={title} onChange={setTitle} isRequired autoFocus {...(titleError === undefined ? {} : { errorMessage: titleError })} />
       <TextArea label={GOALS.form.description} description={GOALS.form.descriptionHelp} value={description} onChange={setDescription} {...(descriptionError === undefined ? {} : { errorMessage: descriptionError })} />
       <Choice label={GOALS.form.status} value={status} options={STATUS_OPTIONS} onChange={(id) => setStatus(asStatus(id))} />
-      {o.level === 'company' ? null : <Choice label={GOALS.form.parent} description={GOALS.form.parentHelp} value={parentId} options={options} onChange={setParentId} errorMessage={parentError} />}
+      {o.level === 'company' ? null : <ParentPicker choices={choices} value={parentId} onChange={setParentId} loading={loading} errorMessage={parentError} />}
       {o.level === 'individual' ? (
         <NumberField label={GOALS.form.weight} description={GOALS.form.weightHelp(left)} unit={GOALS.units.percent} min={0} max={100} value={weight} onChange={setWeight} {...(weightError === undefined ? {} : { errorMessage: weightError })} />
       ) : null}

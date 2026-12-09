@@ -37,6 +37,19 @@
     gap: var(--space-2) var(--space-3);
   }
 
+  /* the tree's rows are indented 24 a level by the Tree itself; from the fifth level down the indent grows by 8 instead, so eight
+     levels take 112 of a 1280 px page and 88 of a 390 px one, and a row's label keeps the room it needs. React Aria sets
+     --tree-item-level on each row. Below 600 px the first four levels step 16 as well. */
+  .tree [data-component="tree-item"] {
+    padding-inline-start: calc(var(--space-2) + (min(var(--tree-item-level), 4) - 1) * var(--space-6) + (max(var(--tree-item-level), 4) - 4) * var(--space-2));
+  }
+
+  @media (width < 600px) {
+    .tree [data-component="tree-item"] {
+      padding-inline-start: calc(var(--space-2) + (min(var(--tree-item-level), 4) - 1) * var(--space-4) + (max(var(--tree-item-level), 4) - 4) * var(--space-2));
+    }
+  }
+
   .treeBar {
     min-inline-size: calc(var(--space-12) * 2);
   }

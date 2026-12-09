@@ -1,4 +1,4 @@
-// The goals aligned under this one, each opening in place of it, and the way to add one (for someone who may). A list
+// This goal's aligned goals, each opening in place of it, and the way to add one (for someone who may). A list
 // under its own heading, one level under the drawer's title.
 import type { WsOkrLevel, WsOkrObjectiveDetail } from '@pms/contracts/api';
 import { Button } from '@pms/ui';
@@ -14,7 +14,7 @@ import styles from './detail.module.css';
 export interface AlignedGoalsProps {
   detail: WsOkrObjectiveDetail;
   onHop: (id: string) => void;
-  /** Starts a new goal aligned under this one, at `level`. */
+  /** Starts a new goal aligned to this one, at `level`. */
   onAlign: (parentId: string, level: Extract<WsOkrLevel, 'department' | 'individual'>) => void;
 }
 

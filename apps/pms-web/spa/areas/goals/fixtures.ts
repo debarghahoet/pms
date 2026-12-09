@@ -40,6 +40,7 @@ export const goal = (n: number, more: Partial<WsOkrObjectiveSummary> = {}): WsOk
   id: fakeId(n),
   level: 'individual',
   orgUnit: null,
+  team: null,
   owner: ME,
   parentId: null,
   title: `Goal ${n}`,
@@ -83,6 +84,7 @@ export const CONTEXT: WsOkrContext = {
     { key: '2027-Q1', from: '2027-01-01', to: '2027-03-31' },
   ],
   departments: [],
+  me: { departmentId: null, managerIds: [] },
   can: { company: false, department: false, assign: false },
 };
 
@@ -108,6 +110,7 @@ export const detailOf = (summary: WsOkrObjectiveSummary, more: Partial<WsOkrObje
   objective: { ...summary, description: 'Move billing to the new service.', createdBy: ME, createdAt: AT, submittedAt: null, decidedAt: null, decidedBy: null },
   keyResults: [KR],
   parent: null,
+  ancestors: [],
   children: [],
   weight: { assigned: 50, remaining: 50 },
   can: { edit: true, submit: false, decide: false, changeState: true, addKeyResult: true, alignChild: false },

@@ -25,7 +25,7 @@ export interface ObjectiveDrawerProps {
   /** The title the list already has, so the drawer is named before its read arrives. */
   listTitle: string | undefined;
   onOpenChange: (isOpen: boolean) => void;
-  /** Starts a new goal aligned under this one, in place of this drawer. */
+  /** Starts a new goal aligned to this one, in place of this drawer. */
   onAlign: (parentId: string, level: Extract<WsOkrLevel, 'department' | 'individual'>) => void;
   /** Opens another goal in this drawer in place of this one (the history keeps one entry, so Close and Back still close it). */
   onHop: (id: string) => void;

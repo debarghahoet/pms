@@ -35,6 +35,16 @@ export function allowedLevels(context: WsOkrContext | null): WsOkrLevel[] {
   return levels;
 }
 
+/**
+ * The department a new department goal starts on: the caller's own when they may set its goals, else the first they may.
+ * An admin may set any, and still starts on their own when they have one. Empty before the context is read.
+ */
+export function defaultUnit(context: WsOkrContext | null): string {
+  if (context === null) return '';
+  const own = context.me.departmentId;
+  return context.departments.find((unit) => unit.id === own)?.id ?? context.departments[0]?.id ?? '';
+}
+
 export interface CreateState {
   /** The person has tried to send: required fields now say so. */
   tried: boolean;
