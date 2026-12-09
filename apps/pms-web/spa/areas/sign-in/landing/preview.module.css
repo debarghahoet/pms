@@ -75,11 +75,11 @@
   }
 
   .unit {
-    margin-inline-start: var(--space-1);
-    font-family: var(--text-ui-family);
-    font-size: var(--text-ui);
-    font-weight: var(--text-ui-weight);
-    line-height: var(--text-ui-lh);
+    margin-inline-start: 0;                                   /* "68%": the percent sign is part of the figure, as in the kit's KPI tile */
+    font-family: var(--text-xl-family);
+    font-size: var(--text-xl);
+    font-weight: var(--text-kpi-weight);                      /* part of the KPI value */
+    line-height: var(--text-xl-lh);
   }
 
   .change {

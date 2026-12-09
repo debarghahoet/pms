@@ -35,17 +35,20 @@ export interface ProviderButtonProps extends Pick<SignInButtonProps, 'returnTo'>
   reason: string | null;
   /** The line for the reason is there before it has anything to say, so nothing moves when it fills (LS-9). */
   reserveLine?: boolean;
+  /** The id of words drawn elsewhere that say why the button is held (staging puts them in its own, staging-only section); this component then draws no line of its own. */
+  reasonId?: string;
 }
 
 /** The provider's button and, under it, the line that says why it is held, when it is. Production's and staging's share it. */
-export function ProviderButton({ returnTo, reason, reserveLine = false }: ProviderButtonProps): ReactNode {
-  const reasonId = useId();
+export function ProviderButton({ returnTo, reason, reserveLine = false, reasonId: outsideId }: ProviderButtonProps): ReactNode {
+  const ownId = useId();
+  const reasonId = outsideId ?? ownId;
   return (
     <div className={styles.provider}>
       <SignInButton returnTo={returnTo} disabledReasonId={reason === null ? undefined : reasonId}>
         {SIGN_IN_PAGE.action}
       </SignInButton>
-      {reserveLine || reason !== null ? (
+      {outsideId === undefined && (reserveLine || reason !== null) ? (
         <p id={reasonId} className={styles.reason}>
           {reason}
         </p>
