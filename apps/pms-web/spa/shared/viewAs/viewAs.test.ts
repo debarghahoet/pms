@@ -80,10 +80,12 @@ describe('minutesLeft', () => {
 });
 
 describe('the bar', () => {
-  it('says who is viewed as whom, view only, with the time left and an Exit button', async () => {
+  it('says who is viewed as whom, plainly view only, with the time left and a Stop viewing button, once', async () => {
     await openProbe(viewingSession());
     const bar = document.querySelector('[data-view-as]');
-    expect(bar?.textContent).toContain(`Viewing as ${TARGET.displayName}, view only.`);
+    expect(bar?.textContent).toContain(`Viewing as ${TARGET.displayName}, view only. You can't change anything.`);
+    expect(screen.getAllByText(/view only/i)).toHaveLength(1); // not again in a chip or a second line
+    expect(bar?.textContent).toContain('Stop viewing');
     expect(bar?.textContent).toContain(`You are signed in as ${ADMIN_NAME}.`);
     expect(bar?.textContent).toContain('30 min left');
     expect(bar?.getAttribute('data-kind')).toBe('acting-for');
@@ -198,5 +200,28 @@ describe('the helper for screens', () => {
     await openProbe({});
     expect(screen.getByRole('button', { name: 'Create thing' }).getAttribute('aria-disabled')).toBeNull();
     expect(viewOnlyProps(false)).toEqual({});
+  });
+});
+
+describe('the bar\'s look', () => {
+  const css = async (): Promise<string> => {
+    const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+    const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+    return (await fs.readFile(`${root}${decodeURIComponent(new URL('./views.module.css', import.meta.url).pathname)}`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  };
+
+  it('is calm: no warning colours, no heavy edge and no weight of its own over the kit\'s banner', async () => {
+    const source = await css();
+    expect(source).not.toMatch(/warning|danger|border|font-weight|background/);
+    expect(source).not.toMatch(/\[data-component="banner"\]/); // it restyles nothing in the kit's banner
+  });
+
+  it('keeps its countdown in a box of fixed width, in tabular figures, so the words never move', async () => {
+    expect(/\.time\s*{([^}]*)}/.exec(await css())?.[1]).toMatch(/min-inline-size:\s*11ch;[^}]*font-variant-numeric/);
+  });
+
+  it('marks the words with an eye, a shape and not only a colour', async () => {
+    await openProbe(viewingSession());
+    expect(document.querySelector('[data-view-as] [data-icon="eye"]')).not.toBeNull();
   });
 });
