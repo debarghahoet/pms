@@ -328,6 +328,10 @@ describe('AppShell (CMP-64)', () => {
         expect(scroll).toMatch(/min-inline-size:\s*0;/);
       });
 
+      it('shows no scrollbar in the rail, where it would clip the squares (the rail still scrolls)', async () => {
+        expect(rule(await css(), '.root[data-nav="collapsed"] .scroll')).toMatch(/scrollbar-width:\s*none;/);
+      });
+
       it("makes the rail's body exactly one square wide: 44 + 8 each side + the 1 px edge", async () => {
         const source = await css();
         expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--size-control-touch\) \+ var\(--space-4\) \+ var\(--size-border\)\);/);
