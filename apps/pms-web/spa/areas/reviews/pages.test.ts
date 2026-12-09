@@ -437,7 +437,7 @@ describe('Calibration', () => {
   it('shows the grade distribution, the nine cells of the grid with how many are in each, and every review', async () => {
     const worker = signedIn(ADMIN, answers(() => calibration()));
     await openApp('/reviews?tab=calibration', worker);
-    expect(screen.getByRole('button', { name: REVIEWS.calibration.publish }).getAttribute('data-tour')).toBe('reviews.primary');
+    expect((await screen.findByRole('button', { name: REVIEWS.calibration.publish })).getAttribute('data-tour')).toBe('reviews.primary');
     // the figures only read: one group of tiles, none of them a choice
     expect(screen.getByRole('group', { name: REVIEWS.calibration.tiles.label })).toBeTruthy();
     expect(screen.getByRole('region', { name: REVIEWS.calibration.distribution.heading })).toBeTruthy();
