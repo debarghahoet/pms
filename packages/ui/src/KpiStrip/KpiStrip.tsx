@@ -142,7 +142,7 @@ export interface KpiStripItemProps {
   value: ReactNode;
   /** Count up to a numeric `value` (see StatTile's `countUp`). */
   countUp?: boolean | Intl.NumberFormatOptions;
-  /** A short unit after the figure ("%", "of 12"). */
+  /** A short unit after the figure ("%", "of 12"). "of 0" is not drawn: a count out of nothing is the count alone. */
   unit?: string;
   /** The change and one short line of context, under the figure: a Delta, a target, a pace, or "No earlier period" in words. Leave it out when `delta` draws the change. */
   helper?: ReactNode;
@@ -177,6 +177,9 @@ export interface KpiStripItemProps {
   /** While the figure is loading: the label stays, and bars stand in for the figure and the comparison. */
   loading?: boolean;
 }
+
+/** The one unit that is never drawn: a count out of a total of zero ("3 of 0") reads as the count alone. */
+const NO_TOTAL_UNIT = 'of 0';
 
 const COLUMN_W = 6;
 const COLUMN_GAP = 4;
@@ -216,6 +219,8 @@ export function KpiStripItem(props: KpiStripItemProps): ReactElement {
   const figureId = useId();
   const skeleton = useSkeleton(loading);
   const link = href !== undefined && !loading;
+  // a safety net only: a count out of nothing shows the count alone, so "of 0" is never drawn (ui-standards 4); screens must not pass it
+  const shownUnit = unit === NO_TOTAL_UNIT ? undefined : unit;
   const hasChart = trend !== undefined || columns !== undefined;
 
   const body = (
@@ -246,7 +251,7 @@ export function KpiStripItem(props: KpiStripItemProps): ReactElement {
               <span className={styles.value}>
                 {countUp && typeof value === 'number' ? <CountUp value={value} {...(typeof countUp === 'object' ? { format: countUp } : {})} /> : value}
               </span>
-              {unit ? <span className={styles.unit} {...(unit.startsWith('%') ? { 'data-flush': '' } : {})}>{unit}</span> : null}
+              {shownUnit ? <span className={styles.unit} {...(shownUnit.startsWith('%') ? { 'data-flush': '' } : {})}>{shownUnit}</span> : null}
             </>
           )}
         </span>

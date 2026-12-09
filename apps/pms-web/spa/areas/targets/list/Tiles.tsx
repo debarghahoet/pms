@@ -24,8 +24,8 @@ export function Tiles({ figures, search }: { figures: Headline | null; search: T
     <KpiStrip>
       <Kpi
         label={TARGETS.tiles.average}
-        value={average}
-        unit={TARGETS.tiles.percentUnit}
+        value={none ? TARGETS.tiles.noFigure : average}
+        {...(none ? {} : { unit: TARGETS.tiles.percentUnit })}
         tone={none || figures === null ? undefined : averageTone(average, figures.averageElapsed)}
         loading={loading}
         {...(none ? { helper: TARGETS.tiles.noTargets } : { delta: { value: average - elapsed, unit: TARGETS.tiles.points, period: TARGETS.tiles.vsPace(elapsed) } })}

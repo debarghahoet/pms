@@ -76,7 +76,11 @@ export const GOALS = {
     reviewThem: 'Review them',
     plusOff: (n: number): string => `Plus ${n} off track`,
     weight: 'Weight assigned',
-    ofTotal: (total: number): string => `of ${total}`,
+    /** "of 6" after a count; undefined when the total is 0, because a count out of nothing shows the count alone (ui-standards 4). */
+    ofTotal: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
+    /** The figure of an average over no goals, and the line that says why. */
+    noFigure: '—',
+    noGoals: 'No goals this quarter',
     weightText: (total: number): string => `${total} of 100`,
     share: (n: number, total: number): string => (total === 0 ? 'No goals yet' : `${Math.round((n / total) * 100)}% of goals`),
     showOnTrack: 'Show goals on track',

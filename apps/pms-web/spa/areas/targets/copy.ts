@@ -50,7 +50,10 @@ export const TARGETS = {
     behind: 'Behind pace',
     due: 'Entry due',
     average: 'Average achievement',
-    ofTotal: (total: number) => `of ${total}`,
+    /** "of 6" after a count; undefined when the total is 0 (a count out of nothing shows the count alone). */
+    ofTotal: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
+    /** The figure of an average over no targets. Its line is `noTargets`. */
+    noFigure: '—',
     showOnTrack: 'Show targets on track',
     showBehind: 'Show targets behind pace',
     showDue: 'Show targets due for an entry',
