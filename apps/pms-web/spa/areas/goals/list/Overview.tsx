@@ -35,6 +35,8 @@ const CHART_HEIGHT = 194;
 export function Overview({ summary, previous, weekly, search, waiting, chart, elapsed }: OverviewProps): ReactNode {
   const loading = summary === null;
   const total = summary?.total ?? 0;
+  // an average over no goals is not a zero: a dash, no unit, no colour, and the line says why (ui-standards 4)
+  const none = summary !== null && total === 0;
   const goalsWith = (status: WsOkrStatus | undefined): string => goalsHref(search, { status, objective: undefined, new: undefined, parent: undefined });
   const offTrack = summary?.offTrack ?? 0;
   const link = (href: string, text: string): { href: string; linkText: string } => ({ href, linkText: text });
@@ -43,11 +45,11 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
     <KpiStrip aria-label={GOALS.tiles.label}>
       <Kpi
         label={GOALS.tiles.average}
-        value={summary?.averageProgress ?? 0}
-        tone={averageTone(summary?.averageProgress, elapsed)}
-        unit={GOALS.units.percent}
+        value={none ? GOALS.tiles.noFigure : (summary?.averageProgress ?? 0)}
+        tone={none ? undefined : averageTone(summary?.averageProgress, elapsed)}
+        {...(none ? {} : { unit: GOALS.units.percent })}
         loading={loading}
-        {...(previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noEarlier } : { delta: { value: summary.averageProgress - previous.averageProgress, unit: GOALS.tiles.pts, period: GOALS.tiles.vsLast } })}
+        {...(none ? { helper: GOALS.tiles.noGoals } : previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noEarlier } : { delta: { value: summary.averageProgress - previous.averageProgress, unit: GOALS.tiles.pts, period: GOALS.tiles.vsLast } })}
         {...link(goalsWith(undefined), GOALS.tiles.showAll)}
       />
       <Kpi label={GOALS.tiles.onTrack} value={summary?.onTrack ?? 0} unit={GOALS.tiles.ofTotal(total)} tone={countTone('on_track', summary?.onTrack)} loading={loading} helper="" {...link(goalsWith('on_track'), GOALS.tiles.showOnTrack)} />

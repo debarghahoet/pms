@@ -121,6 +121,19 @@ describe('My reviews', () => {
     expect(main.getByRole('link', { name: REVIEWS.mine.tiles.openTeam }).getAttribute('href')).toBe('/reviews?tab=team&show=todo');
   });
 
+  it('shows a count out of nothing as the count alone: no "of 0" for a manager with no cycle running (ui-standards 4)', async () => {
+    const team: WsReviewTeam = { cycles: [], cycle: null, items: [] };
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine()), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team) });
+    await openApp('/reviews', worker);
+    const left = screen.getByRole('group', { name: REVIEWS.mine.tiles.team });
+    expect(left.textContent).toContain(REVIEWS.mine.tiles.teamNoCycle);
+    expect(left.querySelector('[class*="unit"]')).toBeNull();
+    const text = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.textContent ?? '').join(' | ');
+    expect(text).not.toMatch(/(^|\D)0%/);
+    expect(text).not.toMatch(/\bof 0\b/);
+    expect(screen.getByRole('group', { name: REVIEWS.mine.tiles.needsYou }).textContent).toContain('of 2'); // a real total still shows
+  });
+
   it('shows no fourth figure to someone who manages nobody', async () => {
     await openApp('/reviews', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine())));
     expect(screen.queryByRole('group', { name: REVIEWS.mine.tiles.team })).toBeNull();

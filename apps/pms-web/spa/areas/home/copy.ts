@@ -20,6 +20,8 @@ export const HOME_PAGE = {
   linkName: (term: string, value: string): string => `${term}: ${value}`,
   /** Shown for a figure with nothing to average yet. */
   noValue: '–',
+  /** The big figure of an average, rate or share over no items (ui-standards 4: a figure over nothing is not a zero). */
+  noFigure: '—',
   /** The short words of a link at the end of a narrow card's heading; its full name is the card's own `all` text. */
   seeAll: 'See all',
   /** Dates and times in the attention list and the cards, around the date text the screens format. */
@@ -166,6 +168,9 @@ export const HOME_PAGE = {
     feedback: 'Feedback received',
     byMonth: (label: string): string => `${label}, by month`,
     viewHeld: 'View your 1:1s',
+    /** The line under an average over no goals or no targets in the window. */
+    noGoals: { month: 'No goals this month', quarter: 'No goals this quarter', year: 'No goals this year' } as const satisfies Record<WsHomePeriodKey, string>,
+    noTargets: { month: 'No targets this month', quarter: 'No targets this quarter', year: 'No targets this year' } as const satisfies Record<WsHomePeriodKey, string>,
   },
 
   /** The progress chart: mine against my team's (or the company's). */
@@ -191,7 +196,11 @@ export const HOME_PAGE = {
     caption: 'of steps done',
     self: 'Self reviews',
     manager: 'Manager reviews',
-    of: (done: number, total: number): string => `${done} of ${total}`,
+    /** "3 of 8"; with nobody in the cycle, the count alone, never "of 0". */
+    of: (done: number, total: number): string => (total > 0 ? `${done} of ${total}` : `${done}`),
+    /** Under the gauge's dash when nobody is in the cycle. */
+    nobody: 'No one in this cycle',
+    nobodySummary: (name: string): string => `${name}: no one is in this cycle yet.`,
     summary: (name: string, percent: number, self: number, manager: number, total: number): string =>
       `${name}: ${percent}% of steps done. ${self} of ${total} self reviews and ${manager} of ${total} manager reviews are in.`,
     empty: {
@@ -230,7 +239,7 @@ export const HOME_PAGE = {
     achievement: 'Average target achievement',
     behind: 'Targets behind pace',
     percent: '%',
-    ofTotal: (n: number) => `of ${n}`,
+    ofTotal: (n: number): string | undefined => (n > 0 ? `of ${n}` : undefined),
     viewGoals: 'View your goals',
     viewTargets: 'View your targets',
     viewBehind: 'View targets behind',

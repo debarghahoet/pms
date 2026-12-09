@@ -225,6 +225,19 @@ describe('My targets: the empty state', () => {
     expect([...document.querySelectorAll('[data-component="kpi-strip-item"]')].filter((tile) => tile.textContent?.includes(TARGETS.tiles.noTargets))).toHaveLength(1);
   });
 
+  it('shows the figures of no targets as a dash and bare counts: no "0%", no "of 0", no unit and no colour (ui-standards 4)', async () => {
+    await openTargets(signedIn({}, mine([])));
+    const average = screen.getByRole('group', { name: TARGETS.tiles.average });
+    expect(average.querySelector('[class*="value"]')?.textContent).toBe(TARGETS.tiles.noFigure);
+    expect(average.querySelector('[class*="unit"]')).toBeNull();
+    for (const label of [TARGETS.tiles.onTrack, TARGETS.tiles.behind, TARGETS.tiles.due]) expect(screen.getByRole('group', { name: label }).querySelector('[class*="unit"]')).toBeNull();
+    const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')];
+    expect(tiles.some((tile) => (tile as HTMLElement).dataset['tone'] !== undefined)).toBe(false);
+    const text = tiles.map((tile) => tile.textContent ?? '').join(' | ');
+    expect(text).not.toMatch(/(^|\D)0%/);
+    expect(text).not.toMatch(/\bof 0\b/);
+  });
+
   it('points a manager to the team view with one primary action', async () => {
     const { router } = await openTargets(signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : [], truncated: false, departments: [] })) }));
     expect(screen.getByRole('radiogroup', { name: TARGETS.views.label })).toBeTruthy();

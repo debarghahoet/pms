@@ -3,6 +3,7 @@
 import type { WsHome } from '@pms/contracts/api';
 import { Card, DataTable, SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { formatCount } from '../../../../format.ts';
 import { HOME_PAGE } from '../../copy.ts';
 import styles from './cards.module.css';
@@ -21,7 +22,7 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
       aria-label={T.figures}
       columns={[
         { id: 'reports', label: T.reports, value: formatCount(team.reports) },
-        { id: 'progress', label: T.progress, value: team.averageProgress === null ? T.emptyAvg : HOME_PAGE.percent(team.averageProgress) },
+        { id: 'progress', label: T.progress, value: team.averageProgress === null ? <span title={T.emptyAvg}>{HOME_PAGE.noFigure}<VisuallyHidden elementType="span">{`. ${T.emptyAvg}`}</VisuallyHidden></span> : HOME_PAGE.percent(team.averageProgress) },
         { id: 'risk', label: T.atRisk, value: link(T.atRisk, formatCount(team.goalsAtRisk), '/goals?view=team') },
         { id: 'behind', label: T.behind, value: link(T.behind, formatCount(team.targetsBehind), '/targets?view=team&pace=behind') },
         { id: 'approvals', label: T.approvals, value: link(T.approvals, formatCount(team.approvalsWaiting), '/goals?view=team') },
