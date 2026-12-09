@@ -21,9 +21,11 @@ export function RequestedList({ rows }: { rows: readonly WsFeedbackRequested[] }
     { id: 'about', header: FEEDBACK.table.person, cell: (row) => <PersonCell person={row.subject} /> },
     { id: 'by', header: FEEDBACK.table.from, cell: (row) => (row.kind === 'given' ? FEEDBACK.table.givenBy(row.requestedBy.displayName) : row.requestedBy.displayName) },
     { id: 'due', header: FEEDBACK.table.due, cell: (row) => dueText(row.dueOn) },
+    { id: 'status', header: FEEDBACK.table.status, cell: (row) => <RequestStateChip state={row.state} /> },
     {
       id: 'responses',
       header: FEEDBACK.table.responses,
+      align: 'end',
       cell: (row) =>
         row.kind === 'given' ? null : (
           <ProgressBar
@@ -35,7 +37,6 @@ export function RequestedList({ rows }: { rows: readonly WsFeedbackRequested[] }
           />
         ),
     },
-    { id: 'status', header: FEEDBACK.table.status, cell: (row) => <RequestStateChip state={row.state} /> },
   ];
   const filtered = status !== undefined && rows.length > 0;
   return (

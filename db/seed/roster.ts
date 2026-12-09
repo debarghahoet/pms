@@ -164,3 +164,9 @@ export function joinedOn(p: PersonSpec): string {
   const to = parseIsoDate(leader ? '2020-12-31' : '2026-04-30');
   return isoDate(rng(`joined|${p.key}`).int(from, to));
 }
+
+/**
+ * The people who have been added and have not signed in yet: the joiner a manager added, the interns, and one pod member. The seed's
+ * personas are never among them. Everyone else signs in with their work account, so the People table reads mostly Active.
+ */
+export const SEED_INVITED: readonly string[] = ['tech.engineer.30', 'tech.intern.01', 'tech.intern.02', 'marketing.intern.01', 'product.intern.01', 'pod.c.member.08'];

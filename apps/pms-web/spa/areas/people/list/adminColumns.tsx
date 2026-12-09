@@ -1,5 +1,6 @@
 import type { WsPeopleAdminRow } from '@pms/contracts/api';
 import { type DataTableColumn, Menu, type MenuAction } from '@pms/ui';
+import type { ReactNode } from 'react';
 import type { PersonActions } from '../actions/usePersonActions.tsx';
 import { asTarget } from '../actions/model.ts';
 import { PersonCell } from '../components/PersonCell.tsx';
@@ -8,6 +9,7 @@ import { Muted, Wrap } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import { VIEW_AS } from '../../../shared/viewAs/index.ts';
 import { invitationWords } from '../person/words.ts';
+import { formatDate, istDateOf } from '../../../format.ts';
 
 export interface AdminColumnsOptions {
   actions: PersonActions;
@@ -19,6 +21,17 @@ export interface AdminColumnsOptions {
   onViewAs?: ((person: { id: string; displayName: string }) => void) | undefined;
 }
 
+/** An invitation: how its email went, and the day it was sent (a failed one has none, so it says only that). */
+function InvitationCell({ invitation }: { invitation: NonNullable<WsPeopleAdminRow['invitation']> }): ReactNode {
+  const sent = invitation.sendState === 'sent' ? (invitation.lastSentAt ?? invitation.invitedAt) : null;
+  return (
+    <>
+      <SendChip state={invitation.sendState} />
+      {sent === null ? null : <Muted>{` ${formatDate(istDateOf(sent), { dense: true })}`}</Muted>}
+    </>
+  );
+}
+
 /** The admin table's columns, one line a row: the person, their address, where they sit, their state and invitation, and the row's menu. */
 export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumnsOptions): DataTableColumn<WsPeopleAdminRow>[] {
   const words = PEOPLE.admin.columns;
@@ -28,7 +41,7 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
   ];
   return [
     { id: 'person', header: words.person, cell: (p) => <PersonCell name={p.displayName} tag={p.isAdmin ? PEOPLE.admin.adminChip : null} />, title: (p) => p.displayName, width: '22%' },
-    { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '22%' },
+    { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '20%' },
     { id: 'department', header: words.department, cell: (p) => <Wrap>{p.department?.name ?? PEOPLE.noDepartment}</Wrap>, title: (p) => p.department?.name ?? PEOPLE.noDepartment },
     { id: 'manager', header: words.manager, cell: (p) => <Wrap>{p.manager?.displayName ?? PEOPLE.noManager}</Wrap>, title: (p) => p.manager?.displayName ?? PEOPLE.noManager },
     { id: 'state', header: words.state, cell: (p) => <StateChip state={p.state} />, width: '11%' },
@@ -36,9 +49,9 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
       id: 'invitation',
       header: words.invitation,
       // only a person who has not signed in has an invitation that matters; "no record" is a dash, not a state
-      cell: (p) => (p.state !== 'invited' ? <Muted>{PEOPLE.admin.noInvitation.notInvited}</Muted> : p.invitation === null ? <Muted>{PEOPLE.admin.noInvitation.none}</Muted> : <SendChip state={p.invitation.sendState} />),
+      cell: (p) => (p.state !== 'invited' ? <Muted>{PEOPLE.admin.noInvitation.notInvited}</Muted> : p.invitation === null ? <Muted>{PEOPLE.admin.noInvitation.none}</Muted> : <InvitationCell invitation={p.invitation} />),
       title: (p) => (p.state === 'invited' ? invitationWords(p) : ''),
-      width: '14%',
+      width: '20%',
     },
     {
       id: 'actions',

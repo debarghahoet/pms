@@ -50,7 +50,7 @@ const INSIGHTS_MANAGER = (): FakeWorker =>
       departments: [],
       departmentId: null,
       goals: { active: 0, onTrack: 0, atRisk: 0, offTrack: 0, stale: 0, aligned: 0, awaitingApproval: 0, alignedPercent: null, weekly: [0, 0, 0, 0, 0, 0, 0, 0] },
-      targets: { count: 0, behind: 0, averageAchievement: null },
+      targets: { count: 0, behind: 0, averageAchievement: null, averageElapsed: null },
       oneOnOnes: { held: 0, previousHeld: 0, peopleWithNone: 0, weekly: [0, 0, 0, 0, 0, 0, 0, 0] },
       feedback: { asked: 0, responded: 0, responseRate: null },
       reviews: { cycle: null, total: 0, awaitingSelf: 0, awaitingManager: 0, inCalibration: 0, published: 0, acknowledged: 0, managerDonePercent: null },

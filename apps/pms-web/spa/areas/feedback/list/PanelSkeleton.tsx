@@ -10,7 +10,7 @@ import { TableCard } from './TableCard.tsx';
 const HEADERS: Record<FeedbackTab, readonly string[]> = {
   give: [FEEDBACK.table.person, FEEDBACK.table.role, FEEDBACK.table.due, FEEDBACK.table.status, FEEDBACK.table.open],
   about: [FEEDBACK.table.from, FEEDBACK.table.type, FEEDBACK.table.status, FEEDBACK.table.released],
-  requested: [FEEDBACK.table.person, FEEDBACK.table.from, FEEDBACK.table.due, FEEDBACK.table.responses, FEEDBACK.table.status],
+  requested: [FEEDBACK.table.person, FEEDBACK.table.from, FEEDBACK.table.due, FEEDBACK.table.status, FEEDBACK.table.responses],
   given: [FEEDBACK.table.person, FEEDBACK.table.sharing, FEEDBACK.table.when],
 };
 const CAPTIONS: Record<FeedbackTab, string> = { give: FEEDBACK.table.give, about: FEEDBACK.table.about, requested: FEEDBACK.table.requested, given: FEEDBACK.table.given };
@@ -20,6 +20,7 @@ const WIDTHS = ['55%', '40%', '35%', '45%', '30%'] as const;
 export function PanelSkeleton({ tab }: { tab: FeedbackTab }): ReactNode {
   return (
     <TableCard
+      placeholder
       heading={FEEDBACK.card[tab]}
       info={FEEDBACK.card.info[tab]}
       caption={CAPTIONS[tab]}
@@ -28,6 +29,7 @@ export function PanelSkeleton({ tab }: { tab: FeedbackTab }): ReactNode {
         header,
         cell: (row: number) => <SkeletonBar width={WIDTHS[(row + index) % WIDTHS.length] ?? '40%'} />,
         ...(tab === 'give' && index === 4 ? { hideHeader: true } : {}),
+        ...(tab === 'requested' && index === 4 ? { align: 'end' as const } : {}),
       }))}
       rows={PLACEHOLDER_ROWS}
       rowKey={(row) => String(row)}

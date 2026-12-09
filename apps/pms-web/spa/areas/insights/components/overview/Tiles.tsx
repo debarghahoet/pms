@@ -1,5 +1,6 @@
 import { KpiStripItem, KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { averageTone } from '../../../../shared/status/kpiTone.ts';
 import { INSIGHTS } from '../../copy.ts';
 import { type InsightsFigure } from '../../copy.ts';
 import { compactCount } from '../../format.ts';
@@ -14,7 +15,7 @@ const open = (search: InsightsSearch, to: InsightsFigure): string => insightsHre
 /**
  * Four figures, each one value and one line that adds a fact the value does not say (what is not updated, not aligned, behind, or
  * the change against the 30 days before, which the kit's `delta` colours by meaning: more one-on-ones is good). No count here has a
- * good or bad meaning of its own, so none takes a colour; a figure with people behind it is a link to them. The strip keeps its boxes
+ * good or bad meaning of its own, so none takes a colour, except the average achievement, which is coloured by pace as on the Targets page; a figure with people behind it is a link to them. The strip keeps its boxes
  * while the answer loads, and each figure's definition is in its info tip.
  */
 export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
@@ -37,6 +38,8 @@ export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
         label={INSIGHTS.tiles.targets}
         info={INSIGHTS.tiles.targetsInfo}
         value={o?.targets.averageAchievement ?? '–'}
+        // the same colour as the Targets page gives the same figure: judged against the share of the periods gone
+        tone={o === null ? undefined : averageTone(o.targets.averageAchievement, o.targets.averageElapsed)}
         {...(o?.targets.averageAchievement === null || o === null ? {} : { unit: INSIGHTS.tiles.percent, countUp: true })}
         loading={loading}
         helper={o === null ? '' : o.targets.count === 0 ? INSIGHTS.tiles.noTargets : INSIGHTS.tiles.behind(o.targets.behind, o.targets.count)}

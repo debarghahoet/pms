@@ -60,7 +60,7 @@
     outline-offset: calc(var(--size-focus-ring) * -1);
   }
 
-  /* where the task stands as a bare 16 glyph in muted ink, level with the first line; amber when due soon, red when late */
+  /* where the task stands as a bare 16 glyph in muted ink, level with the first line; how late it is is said by the words at the row's end */
   .glyph {
     display: grid;
     align-self: start;
@@ -68,12 +68,6 @@
     min-inline-size: var(--size-icon-sm);
     min-block-size: var(--size-icon-sm);
     color: var(--color-text-muted);
-  }
-  .glyph[data-urgency="soon"] {
-    color: var(--color-warning-text);
-  }
-  .glyph[data-urgency="overdue"] {
-    color: var(--color-danger-text);
   }
 
   .words {
@@ -128,5 +122,17 @@
     overflow: hidden;
     white-space: nowrap;
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+  }
+
+  /* on a phone the title needs the room: the due date is in the line under it, and the whole sentence is the link's description */
+  @media (width < 600px) {
+    .relative {
+      display: none;
+    }
+    .rowLink,
+    .row .rowLink,
+    .row .rowLink[data-variant="standalone"] {
+      grid-template-columns: var(--size-icon-sm) minmax(0, 1fr);
+    }
   }
 }

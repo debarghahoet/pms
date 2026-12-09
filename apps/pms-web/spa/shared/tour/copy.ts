@@ -43,7 +43,7 @@ export const TOUR = {
     },
     oneOnOnes: {
       title: '1:1s',
-      body: 'Plan your one-to-one meetings here. Both of you add talking points before, and notes and action items after.',
+      body: 'Plan your 1:1s here. Both of you add talking points before, and notes and action items after.',
     },
     feedback: {
       title: 'Feedback',
@@ -107,7 +107,7 @@ export const TOUR = {
     },
     viewAs: {
       title: 'View as someone',
-      body: 'To check what a person sees, open them and choose View as. You see their pages but cannot change anything, a banner stays on screen, and the start and stop are recorded.',
+      body: 'To check what a person sees, open the menu on their row (the three dots) and choose View as. You see their pages but cannot change anything, a banner stays on screen, and the start and stop are recorded.',
     },
   },
 } as const;

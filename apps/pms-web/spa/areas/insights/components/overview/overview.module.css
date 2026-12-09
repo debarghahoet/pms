@@ -68,12 +68,6 @@
     min-block-size: var(--size-icon-sm);
     color: var(--color-text-muted);
   }
-  .glyph[data-urgency="warning"] {
-    color: var(--color-warning-text);
-  }
-  .glyph[data-urgency="danger"] {
-    color: var(--color-danger-text);
-  }
 
   .label {
     display: block;
@@ -93,6 +87,17 @@
     line-height: var(--text-ui-lh);
     font-variant-numeric: var(--font-numeric);
     text-align: end;
+  }
+
+  /* the count carries the status colour (a zero stays ink): behind amber, off track red, waiting purple */
+  .number[data-tone="warning"] {
+    color: var(--color-warning-text);
+  }
+  .number[data-tone="danger"] {
+    color: var(--color-danger-text);
+  }
+  .number[data-tone="waiting"] {
+    color: var(--color-waiting-text);
   }
 
   /* a chart card's body: the legend at the end of one line, then the chart */

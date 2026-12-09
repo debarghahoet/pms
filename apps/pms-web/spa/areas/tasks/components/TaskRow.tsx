@@ -38,7 +38,7 @@ export function TaskRow({ row, canStart, heldReasonId }: TaskRowProps): ReactNod
   const opens = canStart || !row.starts;
   const words = (
     <>
-      <span className={styles.glyph} data-urgency={row.urgency} aria-hidden="true">
+      <span className={styles.glyph} aria-hidden="true">
         <Icon name={row.glyph} size="sm" />
       </span>
       <span className={styles.words}>

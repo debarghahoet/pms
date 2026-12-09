@@ -75,7 +75,7 @@ const OVERVIEW: WsInsightsOverview = {
   departments: [DEPT_A],
   departmentId: null,
   goals: { active: 5, onTrack: 3, atRisk: 1, offTrack: 1, stale: 1, aligned: 3, awaitingApproval: 1, alignedPercent: 60, weekly: [0, 1, 0, 2, 1, 0, 3, 2] },
-  targets: { count: 2, behind: 1, averageAchievement: 55 },
+  targets: { count: 2, behind: 1, averageAchievement: 55, averageElapsed: 80 },
   oneOnOnes: { held: 2, previousHeld: 1, peopleWithNone: 2, weekly: [0, 0, 1, 0, 0, 1, 0, 1] },
   feedback: { asked: 3, responded: 2, responseRate: 67 },
   reviews: { cycle: { id: fakeId(77), name: 'Second half 2026', state: 'manager_review' }, total: 2, awaitingSelf: 1, awaitingManager: 1, inCalibration: 0, published: 0, acknowledged: 0, managerDonePercent: 0 },
@@ -87,7 +87,7 @@ const EMPTY: WsInsightsOverview = {
   people: 1,
   items: [figures(1, 'HR Admin A')],
   goals: { active: 0, onTrack: 0, atRisk: 0, offTrack: 0, stale: 0, aligned: 0, awaitingApproval: 0, alignedPercent: null, weekly: [0, 0, 0, 0, 0, 0, 0, 0] },
-  targets: { count: 0, behind: 0, averageAchievement: null },
+  targets: { count: 0, behind: 0, averageAchievement: null, averageElapsed: null },
   oneOnOnes: { held: 0, previousHeld: 0, peopleWithNone: 1, weekly: [0, 0, 0, 0, 0, 0, 0, 0] },
   feedback: { asked: 0, responded: 0, responseRate: null },
   reviews: { cycle: null, total: 0, awaitingSelf: 0, awaitingManager: 0, inCalibration: 0, published: 0, acknowledged: 0, managerDonePercent: null },
@@ -168,8 +168,13 @@ describe('Insights: the overview', () => {
     const row = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByText(INSIGHTS.attention.rows.goals_stale).closest('li') as HTMLElement;
     expect(within(row).queryByRole('link')).toBeNull();
     expect(row.textContent).toBe(`${INSIGHTS.attention.rows.goals_stale}0`);
-    // none of the four figures counts something good or bad on its own, so none is coloured
-    expect(document.querySelectorAll('[data-component="kpi-strip-item"][data-tone]')).toHaveLength(0);
+    // only the average achievement is coloured (by pace, as the Targets page colours it): no count here is good or bad on its own
+    const coloured = [...document.querySelectorAll('[data-component="kpi-strip-item"][data-tone]')];
+    expect(coloured).toHaveLength(1);
+    expect(coloured[0]?.getAttribute('aria-labelledby')).toBeTruthy();
+    // a count of none stays ink; a count of some takes its state's colour, and the glyphs stay bare and muted
+    expect(row.querySelector('[data-tone]')).toBeNull();
+    expect(document.querySelectorAll('[data-urgency]')).toHaveLength(0);
   });
 
   it("opens the people behind a figure in a drawer by its address, over the page, and Back is its Close", async () => {

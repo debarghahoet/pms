@@ -15,7 +15,8 @@ export function Tiles({ tasks, today, failed = false }: { tasks: readonly Task[]
   const overdue = count('overdue');
   const week = count('thisWeek');
   const later = count('later');
-  const unit = failed ? {} : { unit: TASKS.tiles.ofOpen(tasks?.length ?? 0) };
+  // "of 0" says nothing: with no tasks the figures stand alone
+  const unit = failed || (tasks?.length ?? 0) === 0 ? {} : { unit: TASKS.tiles.ofOpen(tasks?.length ?? 0) };
   return (
     <KpiStrip aria-label={TASKS.tiles.label}>
       <Kpi label={TASKS.tiles.overdue} value={failed ? null : overdue} {...unit} loading={loading} tone={countTone('overdue', overdue)} helper={failed ? '' : overdue > 0 ? TASKS.tiles.overdueSome : TASKS.tiles.overdueNone} />

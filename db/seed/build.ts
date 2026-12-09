@@ -9,6 +9,7 @@ import { type Org, writeOrg } from './org.ts';
 import { goLiveFile, type PeopleFile, peopleFiles, sha256Hex } from './people-files.ts';
 import { type ConfigSource, readDefinitions, writeProgrammes } from './programmes.ts';
 import { writeScorecards } from './scorecards.ts';
+import { writeWorkspace } from './workspace.ts';
 import { parseIsoDate } from './time.ts';
 import { type Op, SeedWriter } from './writer.ts';
 
@@ -49,5 +50,6 @@ export async function buildSeed(options: SeedOptions): Promise<Seed> {
   const pods = defs.programmes.get('perf-marketing-weekly');
   if (pods) await writeScorecards(w, org, cycles, pods);
   writeGoals(w, org, cycles);
+  writeWorkspace(w, org);
   return { asOf, ops: w.ops, org, cycles, files: peopleFiles(org) };
 }

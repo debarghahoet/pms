@@ -34,10 +34,12 @@ export function meetingColumns(kind: 'mine' | 'everyone', today: string, me: str
     { id: 'when', header: words.columns.when, width: '22%', cell: (row) => <span className={cell.name}>{whenOf(row, today)}</span> },
     { id: 'repeats', header: words.columns.repeats, width: '16%', cell: (row) => <span className={cell.muted}>{ONE_ON_ONES.cadence[row.cadence]}</span> },
   ];
+  columns.push({ id: 'status', header: words.columns.status, width: '14%', cell: (row) => <StateChip meeting={row} today={today} /> });
   if (kind === 'mine') {
     columns.push({
       id: 'open',
       header: words.columns.open,
+      align: 'end',
       width: '20%',
       cell: (row) => (
         <span className={cell.muted}>
@@ -46,7 +48,6 @@ export function meetingColumns(kind: 'mine' | 'everyone', today: string, me: str
       ),
     });
   }
-  columns.push({ id: 'status', header: words.columns.status, width: '14%', cell: (row) => <StateChip meeting={row} today={today} /> });
   return columns;
 }
 

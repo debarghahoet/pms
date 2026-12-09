@@ -47,6 +47,21 @@ describe('an empty database', () => {
   });
 });
 
+describe('a request stored with no questions', () => {
+  it('reads as a request with none, in its detail and its results, and never as a server error', async () => {
+    const id = await start(org.reportA1, org.managerA, [[peers[0]!, 'peer']]);
+    await rows('UPDATE ws_feedback_request SET questions_json = \'[]\' WHERE id = ?1', id);
+    const detail = await run<WsFeedbackDetail>(org.managerA, 'API-262', { params: { id } });
+    expect(detail.questions).toEqual([]);
+    const results = await run<WsFeedbackResults>(org.managerA, 'API-263', { params: { id } });
+    expect(results.questions).toEqual([]);
+    expect(results.ratings).toEqual([]);
+    // leave the database as it was for the tests that count requests
+    await rows('DELETE FROM ws_feedback_reviewer WHERE request_id = ?1', id);
+    await rows('DELETE FROM ws_feedback_request WHERE id = ?1', id);
+  });
+});
+
 describe('the main flow: a request, answers, close, release, and what the subject reads', () => {
   let id: string;
   it('a manager starts a request, copying the default questions, and reviewers see it under To give', async () => {

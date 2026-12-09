@@ -156,7 +156,8 @@ export const WsFeedbackDetail = z.strictObject({
   subject: WsPerson,
   requestedBy: WsPerson,
   /** The questions as they were when the request was made (a given note's one question, for given feedback). */
-  questions: WsQuestionSet,
+  /** A request's own snapshot of its questions; it may hold none, if it was made without any. */
+  questions: z.array(WsQuestion).max(20),
   /** Given feedback only: the author chose that the subject's manager sees it too. */
   sharedWithManager: z.boolean(),
   /** The signed-in person is the subject. */
@@ -222,7 +223,8 @@ export const WsFeedbackResults = z.strictObject({
   anonymity: WsFeedbackAnonymity,
   view: z.enum(['full', 'summary']),
   subject: WsPerson,
-  questions: WsQuestionSet,
+  /** A request's own snapshot of its questions; it may hold none, if it was made without any. */
+  questions: z.array(WsQuestion).max(20),
   ratings: z.array(WsFeedbackRatingResult).max(20),
   /** Anonymous requests, summary only: groups with someone asked but fewer than the minimum submitted. */
   withheldGroups: z.array(WsFeedbackRelationship).max(5),

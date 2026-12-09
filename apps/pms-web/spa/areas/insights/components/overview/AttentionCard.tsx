@@ -1,9 +1,10 @@
 // "Needs attention": what most needs a conversation, six rows in a card of the chart row's height. A row is one compact line, 44
-// high: a bare 16 glyph (amber when it is behind, red when it is off track), what it counts, and how many. A row with people behind
+// high: a bare muted 16 glyph, what it counts, and how many, the count in its status colour. A row with people behind
 // it is one link to them; a row of none is plain muted words, so nothing links to an empty drawer. No lines between rows.
 import type { WsInsightsOverview } from '@pms/contracts/api';
 import { Card, Icon, type IconName, Link, SkeletonBar, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { type CountState, countTone } from '../../../../shared/status/kpiTone.ts';
 import { INSIGHTS, type InsightsFigure } from '../../copy.ts';
 import { count } from '../../format.ts';
 import { pendingFeedback } from '../../figures.ts';
@@ -11,15 +12,15 @@ import { insightsHref } from '../../search.ts';
 import styles from './overview.module.css';
 import type { OverviewProps } from './props.ts';
 
-type Urgency = 'warning' | 'danger';
+/** What each row counts, in the words of the state it stands for: `countTone` gives its colour, and none for a zero. */
 
-const ATTENTION: readonly { figure: InsightsFigure; icon: IconName; urgency?: Urgency; label: string; count: (o: WsInsightsOverview) => number }[] = [
-  { figure: 'goals_stale', icon: 'goal', urgency: 'warning', label: INSIGHTS.attention.rows.goals_stale, count: (o) => o.goals.stale },
-  { figure: 'goals_awaiting_approval', icon: 'clipboard', label: INSIGHTS.attention.rows.goals_awaiting_approval, count: (o) => o.goals.awaitingApproval },
-  { figure: 'goals_off_track', icon: 'goal', urgency: 'danger', label: INSIGHTS.attention.rows.goals_off_track, count: (o) => o.goals.offTrack },
-  { figure: 'meetings_none', icon: 'calendar', label: INSIGHTS.attention.rows.meetings_none, count: (o) => o.oneOnOnes.peopleWithNone },
-  { figure: 'targets_behind', icon: 'target', urgency: 'warning', label: INSIGHTS.attention.rows.targets_behind, count: (o) => o.targets.behind },
-  { figure: 'feedback_pending', icon: 'message', label: INSIGHTS.attention.rows.feedback_pending, count: (o) => pendingFeedback(o.items) },
+const ATTENTION: readonly { figure: InsightsFigure; icon: IconName; state: CountState; label: string; count: (o: WsInsightsOverview) => number }[] = [
+  { figure: 'goals_stale', icon: 'goal', state: 'at_risk', label: INSIGHTS.attention.rows.goals_stale, count: (o) => o.goals.stale },
+  { figure: 'goals_awaiting_approval', icon: 'clipboard', state: 'waiting', label: INSIGHTS.attention.rows.goals_awaiting_approval, count: (o) => o.goals.awaitingApproval },
+  { figure: 'goals_off_track', icon: 'goal', state: 'off_track', label: INSIGHTS.attention.rows.goals_off_track, count: (o) => o.goals.offTrack },
+  { figure: 'meetings_none', icon: 'calendar', state: 'neutral', label: INSIGHTS.attention.rows.meetings_none, count: (o) => o.oneOnOnes.peopleWithNone },
+  { figure: 'targets_behind', icon: 'target', state: 'behind', label: INSIGHTS.attention.rows.targets_behind, count: (o) => o.targets.behind },
+  { figure: 'feedback_pending', icon: 'message', state: 'waiting', label: INSIGHTS.attention.rows.feedback_pending, count: (o) => pendingFeedback(o.items) },
 ];
 
 export function AttentionCard({ overview, search }: OverviewProps): ReactNode {
@@ -45,11 +46,11 @@ export function AttentionCard({ overview, search }: OverviewProps): ReactNode {
           }
           const body = (
             <>
-              <span className={styles.glyph} data-urgency={n > 0 ? line.urgency : undefined} aria-hidden="true">
+              <span className={styles.glyph} aria-hidden="true">
                 <Icon name={line.icon} size="sm" />
               </span>
               <span className={styles.label}>{line.label}</span>
-              <span className={styles.number}>{count(n)}</span>
+              <span className={styles.number} data-tone={countTone(line.state, n)}>{count(n)}</span>
             </>
           );
           return (

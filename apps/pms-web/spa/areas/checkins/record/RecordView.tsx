@@ -63,7 +63,7 @@ export function RecordView({ record, version, me, arrivedBySubmit }: RecordViewP
           aria-label={RECORD.summary}
           columns={[
             { id: 'held', label: RECORD.held, value: date },
-            { id: 'author', label: RECORD.writtenBy, value: byLine(record.author, record.onBehalfOf, me).replace(/^by /, '') },
+            { id: 'author', label: RECORD.writtenBy, value: byLine(record.author, record.onBehalfOf, me).replace(/^by /, '').replace(/^you/, 'You') },
             { id: 'version', label: RECORD.versionLabel, value: String(shown.seq) },
             ...(concern?.type === 'concern_flag' ? [{ id: 'concern', label: RECORD.concernLabel, value: concern.value ? RECORD.yes : RECORD.no }] : []),
             ...(ackWords === null ? [] : [{ id: 'ack', label: RECORD.ackLabel, value: ackWords }]),

@@ -1,4 +1,4 @@
-// The one-on-ones area's words: every string it shows. Plain words, sentence case. Dates and times are formatted by
+// The 1:1s area's words: every string it shows. Plain words, sentence case. Dates and times are formatted by
 // model.ts and spa/format.ts, so a function here takes them already formatted.
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
@@ -6,13 +6,13 @@ const plural = (count: number, one: string, many: string): string => `${count} $
 export const ONE_ON_ONES = {
   title: '1:1s',
   schedule: 'Schedule 1:1',
-  failed: "One-on-ones couldn't be loaded.",
+  failed: "1:1s couldn't be loaded.",
 
-  tabs: { label: 'One-on-one views', upcoming: 'Upcoming', past: 'Past', actions: 'My action items', everyone: 'All meetings' },
+  tabs: { label: '1:1 views', upcoming: 'Upcoming', past: 'Past', actions: 'My action items', everyone: 'All meetings' },
 
   tiles: {
-    label: 'One-on-one figures',
-    next: 'Next one-on-one',
+    label: '1:1 figures',
+    next: 'Next 1:1',
     nextNone: 'None scheduled',
     today: 'Today',
     tomorrow: 'Tomorrow',
@@ -36,7 +36,7 @@ export const ONE_ON_ONES = {
   },
 
   list: {
-    caption: { upcoming: 'Upcoming one-on-ones', past: 'Past one-on-ones', everyone: 'All one-on-ones' },
+    caption: { upcoming: 'Upcoming 1:1s', past: 'Past 1:1s', everyone: 'All 1:1s' },
     columns: { with: 'With', between: 'Between', when: 'When', repeats: 'Repeats', open: 'Open items', status: 'Status' },
     nothingOpen: 'Nothing open',
     openItems: (points: number, actions: number) => `${plural(points, 'talking point', 'talking points')}, ${plural(actions, 'action item', 'action items')}`,
@@ -55,12 +55,12 @@ export const ONE_ON_ONES = {
 
   empty: {
     upcoming: {
-      title: 'No upcoming one-on-ones',
-      body: 'Use one-on-ones to share an agenda, notes and action items with one other person. Schedule your first with your manager or someone you manage.',
+      title: 'No upcoming 1:1s',
+      body: 'Use 1:1s to share an agenda, notes and action items with one other person. Schedule your first with your manager or someone you manage.',
       message: 'No upcoming 1:1s. Schedule your first with your manager or someone you manage.',
     },
-    past: { title: 'No past one-on-ones yet', body: 'Meetings you complete or cancel are kept here, with their agenda and notes.', message: 'No past 1:1s yet. Meetings you complete or cancel are kept here.' },
-    everyone: { title: 'No one-on-ones yet', body: 'They appear here as people schedule them.', message: 'No 1:1s yet. They appear here as people schedule them.' },
+    past: { title: 'No past 1:1s yet', body: 'Meetings you complete or cancel are kept here, with their agenda and notes.', message: 'No past 1:1s yet. Meetings you complete or cancel are kept here.' },
+    everyone: { title: 'No 1:1s yet', body: 'They appear here as people schedule them.', message: 'No 1:1s yet. They appear here as people schedule them.' },
     actions: {
       title: 'No action items',
       body: 'Action items from all your meetings appear here, with who owns each one and when it is due.',
@@ -72,7 +72,7 @@ export const ONE_ON_ONES = {
   },
 
   actions: {
-    caption: 'Action items across your one-on-ones',
+    caption: 'Action items across your 1:1s',
     filtersLabel: 'Action item filters',
     owner: { label: 'Owner', me: 'Me', them: 'The other person', all: 'Everyone' },
     state: { label: 'Status', open: 'Open', done: 'Done', all: 'All' },
@@ -86,7 +86,7 @@ export const ONE_ON_ONES = {
   },
 
   schedule_dialog: {
-    title: 'Schedule a one-on-one',
+    title: 'Schedule a 1:1',
     description: "Pick who you're meeting and when. If it repeats, each meeting sets up the next one when you complete it.",
     with: 'With',
     withHelp: 'Required.',
@@ -101,16 +101,16 @@ export const ONE_ON_ONES = {
     withRequired: 'Choose who you are meeting.',
     dateInvalid: 'Choose today or a later date.',
     timeInvalid: 'Write a time such as 15:30 or 3:30 pm, or leave it empty.',
-    scheduled: 'One-on-one scheduled',
+    scheduled: '1:1 scheduled',
     scheduledNext: 'Add what you want to talk about.',
   },
 
   meeting: {
-    title: 'One-on-one',
+    title: '1:1',
     with: (name: string) => `1:1 with ${name}`,
     between: (a: string, b: string) => `${a} and ${b}`,
-    back: 'One-on-ones',
-    failed: "This one-on-one couldn't be loaded.",
+    back: '1:1s',
+    failed: "This 1:1 couldn't be loaded.",
     when: (date: string, time: string | null) => (time === null ? date : `${date}, ${time}`),
     metaJoin: (parts: readonly string[]) => parts.join(' · '),
     repeatsEvery: { weekly: 'Repeats every week', fortnightly: 'Repeats every two weeks', monthly: 'Repeats every month' },
@@ -230,7 +230,7 @@ export const ONE_ON_ONES = {
   },
 
   cancelDialog: {
-    title: 'Cancel this one-on-one?',
+    title: 'Cancel this 1:1?',
     body: "It's marked cancelled for both of you. Its agenda and notes stay on the page.",
     bodySeries: "It's marked cancelled for both of you. Cancelling only this one skips it: the series carries on, and anything still open moves to the next. Cancelling this and all following ends the series.",
     keep: 'Keep meeting',
@@ -244,7 +244,7 @@ export const ONE_ON_ONES = {
   },
 
   completeDialog: {
-    title: 'Complete this one-on-one?',
+    title: 'Complete this 1:1?',
     body: "It's marked completed for both of you.",
     carry: (points: number, actions: number, date: string | null) =>
       `${plural(points, 'unfinished talking point', 'unfinished talking points')} and ${plural(actions, 'open action item', 'open action items')} move to the next meeting in the series${date === null ? '' : `, on ${date}`}.`,
