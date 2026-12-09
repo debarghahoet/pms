@@ -94,6 +94,27 @@ Grouping reads from space before colour or lines. Each level's gap is strictly l
 - A tinted tile never appears inside a list, table or chip, so headers and items can never be confused. **test** (IconTile renders only in the Card header slot)
 - A list does not repeat its card header's icon on every row. If every row would carry the same glyph, the rows carry none. **review**
 
+### Component anatomy: one skeleton, variants made for one use
+
+Each component has one skeleton. A variant changes what goes in a slot, never the skeleton. The field study behind this is in `dashboard-ux-analysis.md` §6a. **test** (each variant renders the same header slots)
+
+| Component | Skeleton | Variants, each for one use |
+|---|---|---|
+| Card | Header: title (15) and an optional info icon whose tooltip gives the definition, on the left; on the right, in this order: a small view switch (two or three options), search or filter (table cards only), then an expand or overflow button. Below it the body, then an optional footer (pagination or "View all"). | KPI tile, chart card, table card, list card, bar list, summary row |
+| KPI tile | Label (with an optional info icon); value; delta row. Optional sparkline along the bottom edge, at most 24 high. | Standard; with a sparkline |
+| Chart card | A legend line above the plot: dot, label and each series' total. Faint dashed gridlines and 12 faint axis text. | Area, bar, stacked bar, line |
+| Table card | A header with search and a fixed filter set; sortable columns show a sort arrow. Rows as in the Table row below. | Standard; compact |
+| Bar list | Label, thin bar, right-aligned number. At most five rows, then "View all". | — |
+| Summary row | Up to six label-over-value columns; a column may hold an inline bar or sparkline. Used at the top of detail pages. | — |
+| Empty card | Keeps its row height: one muted line, centred, and at most one button when the person can fix it. | Plain; actionable |
+
+Rules:
+- Definitions live in the info tooltip, never in a subtitle line. **review**
+- A chart legend carries the totals, which are not repeated elsewhere in the card. **review**
+- Deltas are coloured by meaning. Each metric declares whether up is good; its delta chip is green for a good change, red for a bad one, and neutral for none. **test**
+- A KPI strip of more than four tiles scrolls sideways in a ScrollArea with a next arrow; tiles never shrink below their minimum width. **test**
+- Chart and table cards may expand into a full-width drawer, with the chart larger and its data as a table. **review**
+
 ### Other kinds
 
 | Kind | The one look | Check |
