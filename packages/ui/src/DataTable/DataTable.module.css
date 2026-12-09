@@ -127,6 +127,12 @@
   .root[data-density="control"] .emptyBox {
     min-block-size: calc(var(--size-row-control) * 5 - var(--size-border));
   }
+  /* An empty state in the table's body is part of the table: the table's frame is its only border, not a card in a card. */
+  .emptyBox [data-component="empty-state"][data-bordered] {
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+  }
 
   /* below 600 px: no header row; each row is a card of "label  value" lines, the row header first as its title */
   @media (width < 600px) {
