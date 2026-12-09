@@ -11,7 +11,7 @@ crons = ["* * * * *"]                      # one dispatcher; JOB-01
 [[d1_databases]]
 binding = "DB"
 database_name = "pms-prod"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f5719696-c9c5-4009-b8be-2b54acd7de0d"
 
 [observability]
 enabled = true

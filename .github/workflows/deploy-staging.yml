@@ -77,10 +77,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           # The real origin comes from the variable, so the account's workers.dev name stays out of the repository.
+          # So do the sign-in domain (ALLOWED_HD) and the OAuth client's public id. Without a client id the build
+          # serves no Google sign-in, only the persona picker.
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          ALLOWED_HD: ${{ vars.ALLOWED_HD }}
+          OIDC_CLIENT_ID: ${{ vars.OIDC_CLIENT_ID }}
         run: >-
           npx wrangler deploy --env staging --config apps/pms-web/wrangler.toml
-          --var "APP_ORIGIN:$APP_ORIGIN"
+          --var "APP_ORIGIN:$APP_ORIGIN" --var "ALLOWED_HD:$ALLOWED_HD" --var "OIDC_CLIENT_ID:$OIDC_CLIENT_ID"
           --outdir "$RUNNER_TEMP/bundle-web" --message "$DEPLOY_SHA"
       - name: Deploy pms-jobs-staging
         env:

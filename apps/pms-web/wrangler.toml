@@ -1,9 +1,12 @@
-# pms-web: Hono API + SPA assets (08 §2.5), adjusted for D60 (workers.dev for now) and D10 (no Keka).
-# Values in <angle brackets> and the zero database_id are set at G0 (WI-LL-01) once the accounts exist.
+# pms-web: Hono API + SPA assets (08 §2.5), adjusted for D10 (no Keka).
+# Values in <angle brackets> are given at deploy time by the workflows (`--var`), from repository variables, so the
+# company's domain and the account's addresses stay out of the repository.
 name = "pms-web"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
-workers_dev = true                         # D60: the workers.dev address for now
+# Production is served only on its custom domain, which deploy-prod attaches with `--domain` from the APP_HOST
+# variable. It has no workers.dev address.
+workers_dev = false
 preview_urls = false                       # 07 §11.2
 
 [assets]
@@ -15,7 +18,7 @@ run_worker_first = ["/api/*", "/auth/*", "/healthz"]
 [[d1_databases]]
 binding = "DB"
 database_name = "pms-prod"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f5719696-c9c5-4009-b8be-2b54acd7de0d"
 migrations_dir = "../../db/migrations"
 
 [[ratelimits]]
@@ -38,14 +41,16 @@ enabled = true
 head_sampling_rate = 1
 
 [vars]
-APP_ORIGIN = "https://pms-web.<account-subdomain>.workers.dev"
-ALLOWED_HD = "<company-domain>"            # AZ-08 allow-list, comma-separated
+APP_ORIGIN = "<set by deploy-prod from APP_ORIGIN>"
+ALLOWED_HD = "<set by deploy-prod from ALLOWED_HD>"   # AZ-08 allow-list, comma-separated
 ENVIRONMENT = "production"
 KEK_CURRENT = "1"                          # which CONTENT_KEK_V<n> wraps new data keys (08 §12.1)
-OIDC_CLIENT_ID = "<public client id>"
-# Secrets (wrangler secret put; never in files): CONTENT_KEK_V1, OIDC_CLIENT_SECRET, COOKIE_KEY, SESSION_PEPPER
+OIDC_CLIENT_ID = "<set by deploy-prod from OIDC_CLIENT_ID>"
+# Secrets (wrangler secret put; never in files): CONTENT_KEK_V1, OIDC_CLIENT_SECRET, COOKIE_KEY, SESSION_PEPPER,
+# BOOTSTRAP_ADMIN_EMAIL (the first admin's work address; kept as a secret so no address is in the repository).
 
-# Staging lives in a separate Cloudflare account with its own OAuth client (06 TM-28).
+# Staging. 06 TM-28 asks for a separate Cloudflare account; today staging and production share one, with separate
+# Workers, databases and secrets.
 [env.staging]
 name = "pms-web-staging"
 workers_dev = true
@@ -73,8 +78,8 @@ namespace_id = "1003"
 simple = { limit = 60, period = 60 }
 
 [env.staging.vars]
-APP_ORIGIN = "https://pms-web-staging.<staging-account-subdomain>.workers.dev"
-ALLOWED_HD = "<company-domain>"
+APP_ORIGIN = "<set by deploy-staging from APP_ORIGIN>"
+ALLOWED_HD = "<set by deploy-staging from ALLOWED_HD>"
 ENVIRONMENT = "staging"
 KEK_CURRENT = "1"
-OIDC_CLIENT_ID = "<staging public client id>"
+OIDC_CLIENT_ID = "<set by deploy-staging from OIDC_CLIENT_ID>"

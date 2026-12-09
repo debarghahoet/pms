@@ -10,8 +10,11 @@
 #   a Time Travel restore to the recorded bookmark is a human decision (docs/runbooks, 08 §13.5).
 # - The Cloudflare token is in the environment of the wrangler steps only. `npm ci`, the build,
 #   the actions and the smoke journey never see it.
-# Production is its own Cloudflare account (06 TM-28, AZ-114). Environment `production`: secret
-# CLOUDFLARE_API_TOKEN (Workers Scripts Edit, D1 Edit); variables CLOUDFLARE_ACCOUNT_ID and APP_ORIGIN.
+# 06 TM-28 and AZ-114 ask for production in its own Cloudflare account. Today it shares staging's account,
+# with its own Workers, database and secrets, so the token and account id come from the repository.
+# Environment `production`: variables APP_ORIGIN (https://<host>) and APP_HOST (<host>, the custom domain
+# pms-web is served on). Repository variables: ALLOWED_HD and OIDC_CLIENT_ID. The host and the company's
+# domain are only ever in variables, never in the repository.
 # Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: deploy-prod
 
@@ -76,6 +79,15 @@ jobs:
       - run: npm ci
       - name: Wrangler writes its deploy results here (version IDs for the summary)
         run: echo "WRANGLER_OUTPUT_FILE_PATH=$RUNNER_TEMP/wrangler-output.ndjson" >> "$GITHUB_ENV"
+      - name: Production's own address is set (not staging's)
+        # A variable missing from the `production` environment falls back to the repository's, which is staging's.
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          APP_HOST: ${{ vars.APP_HOST }}
+        run: |
+          set -euo pipefail
+          test -n "$APP_HOST" || { echo "::error::Set the APP_HOST variable in the production environment"; exit 1; }
+          [ "$APP_ORIGIN" = "https://$APP_HOST" ] || { echo "::error::APP_ORIGIN in the production environment must be https://<APP_HOST>"; exit 1; }
       - name: Build the SPA
         run: npm run build
       - name: The build has no persona picker and no staging banner (08 §A4.1a test 4c)
@@ -138,11 +150,16 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          # The real origin comes from the variable, so the account's workers.dev name stays out of the repository.
+          # The address, the sign-in domain and the OAuth client's public id come from variables, so none of them
+          # is in the repository. `--domain` attaches the custom domain; production has no workers.dev address.
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          APP_HOST: ${{ vars.APP_HOST }}
+          ALLOWED_HD: ${{ vars.ALLOWED_HD }}
+          OIDC_CLIENT_ID: ${{ vars.OIDC_CLIENT_ID }}
         run: >-
           npx wrangler deploy --config apps/pms-web/wrangler.toml
-          --var "APP_ORIGIN:$APP_ORIGIN"
+          --domain "$APP_HOST"
+          --var "APP_ORIGIN:$APP_ORIGIN" --var "ALLOWED_HD:$ALLOWED_HD" --var "OIDC_CLIENT_ID:$OIDC_CLIENT_ID"
           --outdir "$RUNNER_TEMP/bundle-web" --tag "$GITHUB_REF_NAME" --message "$GITHUB_SHA"
       - name: Deploy pms-jobs
         id: jobs
