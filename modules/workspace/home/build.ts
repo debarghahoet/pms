@@ -245,7 +245,10 @@ export async function buildHome(ctx: WsContext, key: WsHomePeriodKey): Promise<W
     list.push({ value: num(r.value), createdAt: text(r.created_at) });
     updates.set(text(r.key_result_id), list);
   }
-  const current = records.filter((g) => g.periodTo >= period.from);
+  // The window's goals: the tile, its trend and the chart's lines all read this one set, so the chart's last point is the
+  // tile's figure and a closed goal of an earlier window never pulls the line down at the boundary.
+  const inWindow = (g: { periodFrom: string; periodTo: string }): boolean => g.periodTo >= period.from && g.periodFrom <= period.to;
+  const current = records.filter(inWindow);
   const previous = records.filter((g) => g.periodTo >= period.previousFrom && g.periodFrom <= period.previousTo);
   // "vs last quarter" compares like with like, as the Goals page does: this window's mean progress now against the last
   // window's goals' mean progress when that window ended (not the same goals' growth since then).
@@ -264,7 +267,7 @@ export async function buildHome(ctx: WsContext, key: WsHomePeriodKey): Promise<W
     trend: asTrend(trendDates(today).map((d) => meanProgress(current, updates, d === today ? null : d))),
     series: {
       weeks: seriesDates(today),
-      mine: weeklyProgress(goalsFrom(at(AT.mineSeriesGoals)), updatesOf(at(AT.mineSeriesUpdates)), today),
+      mine: weeklyProgress(goalsFrom(at(AT.mineSeriesGoals)).filter(inWindow), updatesOf(at(AT.mineSeriesUpdates)), today),
       compare: null,
     },
     top: [...current]
@@ -393,8 +396,8 @@ export async function buildHome(ctx: WsContext, key: WsHomePeriodKey): Promise<W
   const cycleRow = at(AT.cycle)[0];
   // the chart's second line: the team's goals for a manager, else the company's
   goals.series.compare = isManager
-    ? { kind: 'team', values: weeklyProgress(goalsFrom(at(AT.teamSeriesGoals)), updatesOf(at(AT.teamSeriesUpdates)), today) }
-    : { kind: 'company', values: weeklyProgress(goalsFrom(at(AT.companySeriesGoals)), updatesOf(at(AT.companySeriesUpdates)), today) };
+    ? { kind: 'team', values: weeklyProgress(goalsFrom(at(AT.teamSeriesGoals)).filter(inWindow), updatesOf(at(AT.teamSeriesUpdates)), today) }
+    : { kind: 'company', values: weeklyProgress(goalsFrom(at(AT.companySeriesGoals)).filter(inWindow), updatesOf(at(AT.companySeriesUpdates)), today) };
   let team: WsHome['team'] = null;
   if (isManager) {
     const teamGoals = goalsFrom(at(AT.teamGoals));
