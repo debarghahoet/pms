@@ -1,0 +1,84 @@
+/* The sign-in page's hero: words and the sign-in on one side, the product preview on the other from 600 px (stacked
+   until 1024). Tokens only; type through the roles. */
+@layer components {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);                                      /* the words, then the preview */
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  @media (width >= 1024px) {
+    .hero {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--space-5);                             /* the 12-column grid's gap */
+    }
+    .text {
+      grid-column: 1 / span 5;
+    }
+    .hero > :last-child {
+      grid-column: 6 / span 7;
+    }
+  }
+
+  .text {
+    display: grid;
+    justify-items: start;                                     /* the button keeps its own width */
+    gap: var(--space-6);                                      /* the words, then the sign-in */
+    min-inline-size: 0;
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* the h1 is there for the page's name, not to be seen: its box is one hairline and clipped */
+  .name {
+    position: absolute;
+    inline-size: var(--size-border);
+    aspect-ratio: 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .title {
+    margin: 0;
+    font-family: var(--text-page-title-family);
+    font-size: var(--text-page-title);
+    font-weight: var(--text-page-title-weight);
+    line-height: var(--text-page-title-lh);
+    letter-spacing: var(--text-page-title-tracking);
+    color: var(--color-text);
+    text-wrap: balance;
+    overflow-wrap: anywhere;                                  /* a long word wraps, never truncates (1.4.12) */
+  }
+
+  .lead {
+    margin: 0;
+    max-inline-size: var(--layout-measure);
+    font-family: var(--text-body-family);
+    font-size: var(--text-body);
+    font-weight: var(--text-body-weight);
+    line-height: var(--text-body-lh);
+    letter-spacing: var(--text-body-tracking);
+    color: var(--color-text-muted);
+    text-wrap: pretty;
+  }
+
+  .note {
+    margin: 0;
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    color: var(--color-text-muted);
+  }
+}

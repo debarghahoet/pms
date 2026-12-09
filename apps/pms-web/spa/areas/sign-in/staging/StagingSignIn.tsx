@@ -22,7 +22,7 @@ export function StagingSignIn(): ReactNode {
         <h2 id={headingId} className={styles.heading}>
           {PERSONA_COPY.heading}
         </h2>
-        <p>{PERSONA_COPY.intro}</p>
+        <p className={styles.intro}>{PERSONA_COPY.intro}</p>
         <PersonaForm mode="login" returnTo={returnTo} submitLabel={PERSONA_COPY.signIn} />
       </section>
     </div>

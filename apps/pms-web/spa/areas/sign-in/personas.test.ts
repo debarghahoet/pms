@@ -275,10 +275,12 @@ describe("SCR-01's persona picker (08 §A4.1a)", () => {
 describe('SCR-01 on staging, for people who use a keyboard or a screen reader', () => {
   it('has one h1 and one h2 over the picker, every control named, and the held button described by its visible reason', async () => {
     await openApp('/sign-in', staging());
-    const levels = [...document.querySelectorAll('main h1, main h2, main h3')].map((node) => Number(node.tagName.slice(1)));
+    // the hero: the page's h1, then the picker's h2 (the overview's own sections follow it)
+    const hero = screen.getByRole('region', { name: SIGN_IN_PAGE.title });
+    const levels = [...hero.querySelectorAll('h1, h2, h3')].map((node) => Number(node.tagName.slice(1)));
     expect(levels).toEqual([1, 2]);
-    const section = screen.getByRole('heading', { level: 2, name: PERSONA_COPY.heading }).closest('section') as HTMLElement;
-    expect(section.getAttribute('aria-labelledby')).toBe(screen.getByRole('heading', { level: 2 }).id);
+    const section = within(hero).getByRole('heading', { level: 2, name: PERSONA_COPY.heading }).closest('section') as HTMLElement;
+    expect(section.getAttribute('aria-labelledby')).toBe(within(hero).getByRole('heading', { level: 2 }).id);
     // the picker and the code each have a visible label; the submit is a button of its own
     expect(within(section).getByLabelText(PERSONA_COPY.accessCode)).toBeTruthy();
     expect(within(section).getByText(PERSONA_COPY.persona)).toBeTruthy();

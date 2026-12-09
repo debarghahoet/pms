@@ -1,0 +1,306 @@
+/* The hero's product preview: a KPI strip, a goal hierarchy and an area chart, drawn to look like the product in use.
+   The same surfaces as the kit's cards (a hairline, the card radius, 20 padding). Tokens only. */
+@layer components {
+  .preview {
+    display: none;                                            /* a phone gets the words and the sign-in, not the preview */
+    gap: var(--space-5);                                      /* cards in a grid */
+    min-inline-size: 0;
+  }
+  @media (width >= 600px) {
+    .preview {
+      display: grid;
+    }
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+  @media (width >= 1024px) {
+    .row {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+
+  /* ---- the KPI strip: three tiles, label, value, then the change and what it is against ---- */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tile,
+  .card {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: var(--space-5);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;                           /* label at the top, change at the bottom, the value between */
+    gap: var(--space-3);
+  }
+
+  .label {
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    color: var(--color-text-muted);
+  }
+
+  .value {
+    font-family: var(--text-kpi-family, var(--text-figure-family));
+    font-size: var(--text-kpi, var(--text-figure));
+    font-weight: var(--font-weight-medium);                   /* a KPI tile's value: the one place 500 is allowed */
+    line-height: var(--text-kpi-lh, var(--text-figure-lh));
+    letter-spacing: var(--text-kpi-tracking, var(--text-figure-tracking));
+    font-variant-numeric: var(--font-numeric);
+    color: var(--color-text);
+  }
+  .tile[data-tone="good"] .value {
+    color: var(--color-success-text);                         /* a status number carries its status colour, unit too */
+  }
+
+  .unit {
+    margin-inline-start: var(--space-1);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+  }
+
+  .change {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: var(--size-chip);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-chip);
+    background-color: var(--color-neutral-bg);
+    color: var(--color-neutral-text);
+    font-family: var(--text-chip-family);
+    font-size: var(--text-chip);
+    font-weight: var(--text-chip-weight);
+    line-height: var(--text-chip-lh);
+    letter-spacing: var(--text-chip-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .tile[data-tone="good"] .chip {
+    background-color: var(--color-success-bg);
+    color: var(--color-success-text);
+  }
+
+  .arrow {
+    inline-size: var(--space-3);
+    flex: none;
+  }
+
+  .note {
+    min-inline-size: 0;
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-caption-weight);
+    line-height: var(--text-caption-lh);
+    color: var(--color-text-muted);
+  }
+
+  /* ---- the two cards of the second row ---- */
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);                                      /* header to body */
+  }
+
+  .cardTitle {
+    margin: 0;
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+    color: var(--color-text);
+  }
+
+  /* ---- the goal tree: rows of a leading glyph or avatar, a title and its owner, and the progress ---- */
+  .goals {
+    display: grid;
+    gap: var(--space-3);                                      /* rows */
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .goal {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);                                      /* icon to label */
+    min-block-size: var(--size-row-regular);
+  }
+  .goal[data-depth="1"] {
+    padding-inline-start: var(--space-5);
+    --elbow: var(--space-3);
+  }
+  .goal[data-depth="2"] {
+    padding-inline-start: var(--space-10);
+    --elbow: var(--space-8);
+  }
+
+  /* the elbow from a parent down to this row, and the line that carries on to the next row at the same depth */
+  .goal:not([data-depth="0"])::before,
+  .goal[data-more="true"]::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: var(--elbow);
+    border-inline-start: var(--size-border) solid var(--color-border-strong);
+  }
+  .goal:not([data-depth="0"])::before {
+    inset-block: calc(-1 * var(--space-3)) 50%;
+    inline-size: var(--space-2);
+    border-block-end: var(--size-border) solid var(--color-border-strong);
+    border-end-start-radius: var(--radius-8);
+  }
+  .goal[data-more="true"]::after {
+    inset-block: 50% calc(-1 * var(--space-3));
+  }
+
+  .lead {
+    display: grid;
+    place-items: center;
+    min-inline-size: var(--space-6);
+    color: var(--color-text-muted);                           /* a list item's glyph: bare, muted */
+  }
+
+  .goalText {
+    display: grid;
+    gap: var(--space-1);                                      /* the lines of one item */
+    min-inline-size: 0;
+  }
+  .goalTitle {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text);
+  }
+  .goalMeta {
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-caption-weight);
+    line-height: var(--text-caption-lh);
+    color: var(--color-text-muted);
+  }
+
+  .percent {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    font-variant-numeric: var(--font-numeric);
+    color: var(--color-text);
+  }
+  .bar {
+    inline-size: calc(var(--space-16) - var(--space-4));      /* 48 */
+    flex: none;
+  }
+  .track {
+    fill: var(--color-data-track);
+  }
+  .fill {
+    fill: var(--color-data-bar);
+  }
+
+  /* ---- the area chart: the plot fills the card between its title and its week ticks ---- */
+  .plot {
+    position: relative;
+    flex: 1 1 auto;
+    min-block-size: calc(var(--space-16) * 2);
+    /* a dot grid, one dot every 16 */
+    background-image: radial-gradient(circle, var(--color-border-strong) var(--size-border), transparent var(--size-border));
+    background-size: var(--space-4) var(--space-4);
+  }
+  .chart {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+  .top {
+    stop-color: var(--color-data-bar);
+  }
+  .line {
+    stroke: var(--color-data-bar);
+    vector-effect: non-scaling-stroke;
+  }
+  /* the latest week: 8 of 12 weeks across and 72 of 100 up, where the line ends */
+  .marker {
+    position: absolute;
+    inset-inline-start: 66.7%;
+    inset-block-start: 28%;
+    box-sizing: border-box;
+    inline-size: var(--space-3);
+    aspect-ratio: 1;
+    border: var(--size-focus-ring) solid var(--color-data-bar);
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-canvas);
+    transform: translate(-50%, -50%);
+  }
+  .callout {
+    position: absolute;
+    inset-inline-start: 66.7%;
+    inset-block-start: 28%;
+    padding-block: var(--space-1);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-8);
+    background-color: var(--color-callout-bg, var(--color-text));
+    color: var(--color-callout-text, var(--color-bg-canvas));
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-caption-weight);
+    line-height: var(--text-caption-lh);
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+    transform: translate(-50%, calc(-100% - var(--space-3)));
+  }
+
+  .ticks {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-caption-weight);
+    line-height: var(--text-caption-lh);
+    font-variant-numeric: var(--font-numeric);
+    color: var(--color-text-muted);
+  }
+}

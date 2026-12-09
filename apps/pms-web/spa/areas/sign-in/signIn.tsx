@@ -15,14 +15,16 @@ export interface SignInButtonProps {
   /** The button's name: the provider's sign-in, "Try a different account" or "Sign in again". */
   children: string;
   disabledReasonId?: string | undefined;
+  /** The page's one filled button is primary; a repeat of it further down the page is secondary. */
+  variant?: Extract<ButtonProps['variant'], 'primary' | 'secondary'>;
 }
 
-/** The single action of the sign-in and outcome pages: primary, and large (11 §5.1, `--size-control-lg`). */
-export function SignInButton({ returnTo, children, disabledReasonId }: SignInButtonProps): ReactNode {
+/** The action of the sign-in and outcome pages: primary by default, and large (11 §5.1, `--size-control-lg`). */
+export function SignInButton({ returnTo, children, disabledReasonId, variant = 'primary' }: SignInButtonProps): ReactNode {
   const { pending, signIn } = useSignIn(returnTo);
   const disabled: Pick<ButtonProps, 'disabledReasonId'> = disabledReasonId ? { disabledReasonId } : {};
   return (
-    <Button variant="primary" size="lg" isPending={pending} pendingLabel={SIGNING_IN} onPress={signIn} {...disabled}>
+    <Button variant={variant} size="lg" isPending={pending} pendingLabel={SIGNING_IN} onPress={signIn} {...disabled}>
       {children}
     </Button>
   );

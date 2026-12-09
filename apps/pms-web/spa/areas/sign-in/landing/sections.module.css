@@ -1,0 +1,218 @@
+/* The overview's sections under the hero: what is inside, how a quarter runs, who it is for, and the closing line.
+   Plain cards on the shell's tinted canvas; the ladder is 4, 8, 12, 16, 20, 32 and no gap is used at two levels. */
+@layer components {
+  .page {
+    display: grid;
+    gap: var(--space-8);                                      /* between sections */
+    min-inline-size: 0;
+  }
+
+  .section {
+    display: grid;
+    gap: var(--space-4);                                      /* a section's title to its content */
+    min-inline-size: 0;
+  }
+
+  .heading,
+  .closingTitle {
+    margin: 0;
+    font-family: var(--text-section-title-family);
+    font-size: var(--text-section-title);
+    font-weight: var(--text-section-title-weight);
+    line-height: var(--text-section-title-lh);
+    letter-spacing: var(--text-section-title-tracking);
+    color: var(--color-text);
+  }
+
+  .modules,
+  .audiences,
+  .steps,
+  .points {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ---- cards: one surface for the modules, the audiences, the quarter and the closing ---- */
+  .card,
+  .steps,
+  .closing {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: var(--space-5);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-card);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+  }
+
+  .modules,
+  .audiences {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);                                      /* cards in a grid */
+  }
+  @media (width >= 600px) {
+    .modules {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width >= 1024px) {
+    .modules,
+    .audiences {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .card {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);                                      /* header to body */
+  }
+
+  .cardHeader {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* the card header's icon: a 32 square in the accent's tint, holding a 16 glyph */
+  .tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-inline-size: var(--size-control-sm);
+    min-block-size: var(--size-control-sm);
+    border-radius: var(--radius-8);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-accent-subtle-bg);
+    color: var(--color-accent);
+  }
+
+  .cardTitle {
+    margin: 0;
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+    color: var(--color-text);
+  }
+
+  .text {
+    margin: 0;
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text-muted);
+  }
+
+  .points {
+    display: grid;
+    gap: var(--space-3);                                      /* items in a list */
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text);
+  }
+
+  /* ---- the quarter: seven steps in a row, in a column below 1024 ---- */
+  .steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  @media (width >= 1024px) {
+    .steps {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+
+  .step {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+  @media (width >= 1024px) {
+    .step {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      justify-items: start;
+      gap: var(--space-3);
+    }
+  }
+
+  .number {
+    display: grid;
+    place-items: center;
+    min-inline-size: var(--space-6);
+    min-block-size: var(--space-6);
+    border-radius: var(--radius-full);
+    background-color: var(--color-accent-subtle-bg);
+    color: var(--color-accent);
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-caption-weight);
+    line-height: var(--text-caption-lh);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .stepName {
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    color: var(--color-text);
+  }
+
+  /* the line from one step to the next: down the dots in a column, across them in a row */
+  .step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: var(--space-3);                       /* half a dot in */
+    inset-block-start: calc(var(--space-6) + var(--space-1));
+    inset-block-end: calc(var(--space-1) - var(--space-4));
+    border-inline-start: var(--size-border) solid var(--color-border-strong);
+  }
+  @media (width >= 1024px) {
+    .step:not(:last-child)::after {
+      inset-block: var(--space-3) auto;                       /* the dot's middle */
+      inset-inline: calc(var(--space-6) + var(--space-2)) calc(var(--space-2) - var(--space-3));
+      border-inline-start: 0;
+      border-block-start: var(--size-border) solid var(--color-border-strong);
+    }
+  }
+
+  /* ---- the closing line and the footer ---- */
+  .closing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+
+  .closingText {
+    display: grid;
+    gap: var(--space-1);                                      /* the lines of one item */
+  }
+
+  .footer {
+    font-family: var(--text-caption-family);
+    font-size: var(--text-caption);
+    font-weight: var(--text-caption-weight);
+    line-height: var(--text-caption-lh);
+    letter-spacing: var(--text-caption-tracking);
+    color: var(--color-text-muted);
+  }
+}

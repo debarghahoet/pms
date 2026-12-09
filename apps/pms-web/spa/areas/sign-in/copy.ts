@@ -8,10 +8,15 @@ export const IDENTITY_PROVIDER = 'Google';
 /** The name of every sign-in button while it checks the service and leaves for the provider (SCR-01 "Loading"). */
 export const SIGNING_IN = 'Signing you in…';
 
-/** SCR-01's microcopy, as a page: the title names it, the body is 09's sentence. */
+/**
+ * SCR-01's words: the title names the page (the tab, the history); the headline is the page's h1, with one line under
+ * it and the note on who can sign in. The rest of the overview's words are in ./landing/copy.ts.
+ */
 export const SIGN_IN_PAGE = {
   title: 'Sign in',
-  body: `Performance conversations, reviews and ratings. Sign in with your work ${IDENTITY_PROVIDER} account.`,
+  headline: 'Goals, conversations and reviews, in one place.',
+  lead: 'Follow goals from the company down to each person, and run feedback and reviews alongside them.',
+  note: 'Only people your HR team has invited can sign in.',
   action: `Sign in with ${IDENTITY_PROVIDER}`,
   // *(proposal)* a deployment still waiting for its OAuth client: the button is held, and this says why
   notSetUp: `${IDENTITY_PROVIDER} sign-in isn't set up here yet.`,
@@ -80,13 +85,4 @@ export const SESSION_ENDED_PAGE = {
   title: 'Your session ended',
   body: 'Sign in again to go back to the page you were on.',
   action: 'Sign in again',
-} as const;
-
-/**
- * The calm panel beside the sign-in card from 1024 px. Decoration: it is hidden from assistive technology, so nothing in
- * it is the page's content. Plain words, no product or company names.
- */
-export const BRAND_PANEL = {
-  tagline: 'Goals, conversations and reviews, in one place.',
-  points: ['Goals that link from the company to each person', 'Feedback people can act on', 'Reviews that are clear and fair'],
 } as const;
