@@ -15,7 +15,7 @@ import { PEOPLE, testEmailFailure } from '../copy.ts';
 import { filtersOf, isFiltered, type PeopleSearch } from '../model.ts';
 import { rosterQuery } from '../queries.ts';
 import { adminColumns } from './adminColumns.tsx';
-import { EmptyList } from './EmptyList.tsx';
+import { emptyCardOf } from './emptyCard.ts';
 import { PeopleTable } from './PeopleTable.tsx';
 import { usePeopleList } from './usePeopleList.ts';
 
@@ -89,6 +89,7 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
       {tiles}
       <PeopleTable
         heading={PEOPLE.cards.admin}
+        info={PEOPLE.cards.info.admin}
         caption={PEOPLE.admin.caption}
         columns={columns}
         list={list}
@@ -97,15 +98,13 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
         page={filters.page}
         onPage={(page) => setSearch({ page: page <= 1 ? undefined : page })}
         more={{ label: PEOPLE.cards.more, items: moreItems }}
-        empty={
-          <EmptyList
-            filtered={isFiltered(filters)}
-            noMatch={PEOPLE.admin.noMatch}
-            empty={PEOPLE.admin.empty}
-            onClear={() => setSearch({ q: undefined, department: undefined, state: undefined })}
-            add={{ label: PEOPLE.admin.add, onPress: onAdd, ...write }}
-          />
-        }
+        empty={emptyCardOf({
+          filtered: isFiltered(filters),
+          noMatch: PEOPLE.admin.noMatch,
+          empty: PEOPLE.admin.empty,
+          onClear: () => setSearch({ q: undefined, department: undefined, state: undefined }),
+          ...(viewOnly ? {} : { add: { label: PEOPLE.admin.add, onPress: onAdd } }),
+        })}
       />
       {viewing === null ? null : <ViewAsDialog api={api} person={viewing} isOpen={viewOpen} onOpenChange={setViewOpen} />}
     </Dash>

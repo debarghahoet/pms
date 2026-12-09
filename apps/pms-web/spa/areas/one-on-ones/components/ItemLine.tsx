@@ -1,6 +1,6 @@
 // One row of a meeting's talking points or action items: the item's words (a checkbox to tick it, or plain words and a
 // status chip when it cannot be ticked), what is known about it, and its menu at the end.
-import { Checkbox, StatusChip } from '@pms/ui';
+import { Checkbox } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { ONE_ON_ONES } from '../copy.ts';
 import styles from './components.module.css';
@@ -32,7 +32,7 @@ export function ItemLine({ text, done, live, movedOn, onTick, statusWords, meta,
             <span className={styles.name} data-done={done}>
               {text}
             </span>
-            {movedOn ? <StatusChip>{ONE_ON_ONES.agenda.movedOn}</StatusChip> : <StateChip kind="meeting" state={done ? 'action_done' : 'action_open'}>{done ? statusWords.done : statusWords.open}</StateChip>}
+            {movedOn ? <span className={styles.muted}>{ONE_ON_ONES.agenda.movedOn}</span> : <StateChip kind="meeting" state={done ? 'action_done' : 'action_open'}>{done ? statusWords.done : statusWords.open}</StateChip>}
           </span>
         )}
         <div className={styles.itemMeta} data-plain={!live}>

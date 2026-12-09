@@ -69,6 +69,7 @@ describe('People: its own chunk', () => {
     expect(eager).toEqual([
       'components/FilterBar.tsx',
       'components/ListSkeleton.tsx',
+      'components/StateChips.tsx',
       'components/TableCard.tsx',
       'components/Tiles.tsx',
       'components/useSearchText.ts',
@@ -76,6 +77,7 @@ describe('People: its own chunk', () => {
       'copy.ts',
       'model.ts',
       'person/PersonBodySkeleton.tsx',
+      'person/summaryColumns.tsx',
       'queries.ts',
       'skeleton.tsx',
     ]);
@@ -123,9 +125,9 @@ describe('People: components', () => {
     expect(callers.sort()).toEqual(['mutations.ts', 'queries.ts']);
   });
 
-  it("gives the empty states of the page's lists the level under their card's <h2>, never skipping a level", () => {
+it("gives the empty states of the page's lists no heading of their own: they are the kit's EmptyCard, under the card's own <h2>", () => {
     for (const file of COMPONENTS.filter((candidate) => /^(list|departments)\//.test(rel(candidate)))) {
-      expect(read(file), `${rel(file)}: headingLevel={2} would repeat the card's h2 level`).not.toMatch(/headingLevel=\{2\}/);
+      expect(read(file), `${rel(file)}: an EmptyState with its own heading`).not.toMatch(/<EmptyState\b/);
     }
   });
 });

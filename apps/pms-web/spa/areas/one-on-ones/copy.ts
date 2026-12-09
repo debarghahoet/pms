@@ -4,13 +4,14 @@
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
 export const ONE_ON_ONES = {
-  title: 'One-on-ones',
+  title: '1:1s',
   schedule: 'Schedule 1:1',
   failed: "One-on-ones couldn't be loaded.",
 
   tabs: { label: 'One-on-one views', upcoming: 'Upcoming', past: 'Past', actions: 'My action items', everyone: 'All meetings' },
 
   tiles: {
+    label: 'One-on-one figures',
     next: 'Next one-on-one',
     nextNone: 'None scheduled',
     today: 'Today',
@@ -18,6 +19,9 @@ export const ONE_ON_ONES = {
     inDays: (days: number) => `In ${days} days`,
     nextWith: (name: string, when: string) => `With ${name}, ${when}`,
     nextEmpty: 'Nothing is booked yet.',
+    nextInfo: 'The next meeting you have booked with someone, and how far off it is.',
+    actionsInfo: 'Action items from your meetings that are not ticked off yet, whoever owns them.',
+    completedInfo: 'Meetings marked completed in the last 30 days, compared with the 30 days before.',
     openNext: 'Open the meeting',
     scheduleOne: 'Schedule one',
     actions: 'Your open action items',
@@ -41,6 +45,9 @@ export const ONE_ON_ONES = {
     everyoneNote: 'You can see that these meetings exist, who they are between and when. Only the two people can see what is said in them.',
     when: { label: 'Show', upcoming: 'Upcoming', past: 'Past' },
     filtersLabel: 'Meeting filters',
+    card: { upcoming: 'Upcoming meetings', past: 'Past meetings', everyone: 'All meetings', actions: 'Action items', info: { upcoming: 'Meetings you have booked, soonest first.', past: 'Meetings you completed or cancelled, latest first. Their agenda and notes are kept.', actions: 'Action items from all your meetings: who owns each, when it is due and the meeting it came from.' }, more: (label: string) => `More for ${label}` },
+    foot: { more: 'Only the first 100 are shown.', range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },
+    tryAgain: 'Try again',
   },
   cadence: { none: 'Does not repeat', weekly: 'Every week', fortnightly: 'Every two weeks', monthly: 'Every month' },
   state: { scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled', overdue: 'Not completed' },
@@ -50,12 +57,14 @@ export const ONE_ON_ONES = {
     upcoming: {
       title: 'No upcoming one-on-ones',
       body: 'Use one-on-ones to share an agenda, notes and action items with one other person. Schedule your first with your manager or someone you manage.',
+      message: 'No upcoming 1:1s. Schedule your first with your manager or someone you manage.',
     },
-    past: { title: 'No past one-on-ones yet', body: 'Meetings you complete or cancel are kept here, with their agenda and notes.' },
-    everyone: { title: 'No one-on-ones yet', body: 'They appear here as people schedule them.' },
+    past: { title: 'No past one-on-ones yet', body: 'Meetings you complete or cancel are kept here, with their agenda and notes.', message: 'No past 1:1s yet. Meetings you complete or cancel are kept here.' },
+    everyone: { title: 'No one-on-ones yet', body: 'They appear here as people schedule them.', message: 'No 1:1s yet. They appear here as people schedule them.' },
     actions: {
       title: 'No action items',
       body: 'Action items from all your meetings appear here, with who owns each one and when it is due.',
+      message: 'No action items yet. They appear here from all your meetings.',
       done: 'Nothing is done yet. Tick an action item off and it appears here.',
       them: 'The other person has no action items from your meetings.',
     },
@@ -118,6 +127,7 @@ export const ONE_ON_ONES = {
 
   agenda: {
     title: 'Talking points',
+    info: 'What you want to cover in this meeting. Either of you can add to it and tick off what you have covered.',
     progress: 'Covered',
     covered: (done: number, total: number) => `${done} of ${total}`,
     add: 'Add a talking point',
@@ -137,6 +147,7 @@ export const ONE_ON_ONES = {
 
   items: {
     actionsTitle: 'Action items',
+    actionsInfo: 'What each of you will do next, who owns it and when it is due.',
     actionsEmpty: { title: 'No action items yet', body: 'Write down what each of you will do next, who owns it and when it is due.' },
     addAction: 'Add action item',
     owner: 'Owner',

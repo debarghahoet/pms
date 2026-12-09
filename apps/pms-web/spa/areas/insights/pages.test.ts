@@ -144,11 +144,12 @@ describe('Insights: the overview', () => {
     expect(strip.getByRole('link', { name: INSIGHTS.tiles.showHeld }).getAttribute('href')).toBe('/insights?figure=meetings_held');
     // the charts say their figures in words, and the legend carries the totals
     expect(main().getByRole('group', { name: INSIGHTS.activity.chart })).toBeTruthy();
-    expect(screen.getByText(`${INSIGHTS.activity.goals} 9`)).toBeTruthy();
-    expect(screen.getByText(`${INSIGHTS.activity.meetings} 3`)).toBeTruthy();
-    expect(main().getByRole('group', { name: INSIGHTS.goals.chart })).toBeTruthy();
+    const legend = document.querySelector('[data-component="chart-legend"]')?.textContent ?? '';
+    expect(legend).toContain(`${INSIGHTS.activity.goals}9`);
+    expect(legend).toContain(`${INSIGHTS.activity.meetings}3`);
+    expect(main().getByRole('list', { name: INSIGHTS.goals.chart })).toBeTruthy(); // the kit's bar list: a row for each status
     expect(main().getByRole('img', { name: INSIGHTS.feedback.chart })).toBeTruthy();
-    expect(main().getByRole('group', { name: INSIGHTS.reviews.chart })).toBeTruthy();
+    expect(main().getByRole('list', { name: INSIGHTS.reviews.chart })).toBeTruthy();
     // the cycle's state is the card's one chip, its name the foot
     expect(within(screen.getByRole('region', { name: INSIGHTS.reviews.cycleName('Second half 2026') })).getByText(INSIGHTS.reviews.cycleStates.manager_review)).toBeTruthy();
     expect(reads(worker)).toBe(1);
@@ -261,7 +262,7 @@ describe('Insights: the people', () => {
     await go(`/insights?tab=people&department=${DEPT_B.id}`);
     await waitFor(() => expect(reads(worker)).toBe(2));
     expect(worker.calls.at(-1)).toContain(`department=${DEPT_B.id}`);
-    expect(await screen.findByText(INSIGHTS.people.none.title)).toBeTruthy();
+    expect(await screen.findByText(INSIGHTS.people.none.message)).toBeTruthy();
     expect(screen.getByRole('button', { name: INSIGHTS.people.none.action })).toBeTruthy();
     expect(screen.getByRole('region', { name: INSIGHTS.people.cardTitle })).toBeTruthy(); // the empty state is in the card, which keeps its place
   });
@@ -282,14 +283,14 @@ describe('Insights: accessibility', () => {
     expect(levels).toEqual([1, 2, 2, 2, 2, 2]);
   });
 
-  it('keeps the empty states of the People tab one level under their card, which is under the h1', async () => {
+  it('keeps the empty states of the People tab in the card, as one muted line under its heading', async () => {
     await openInsights(signedIn(ADMIN, read(() => ({ ...EMPTY, people: 0, items: [] }))), '/insights?tab=people');
-    expect(screen.getByText(INSIGHTS.people.none.addTitle)).toBeTruthy();
-    expect(outline()).toEqual([1, 2, 3]);
+    expect(screen.getByText(INSIGHTS.people.none.addMessage)).toBeTruthy();
+    expect(outline()).toEqual([1, 2]);
     cleanup();
     await openInsights(signedIn(MANAGER, read((department) => ({ ...EMPTY, people: 0, items: [], departmentId: department ?? null }))), `/insights?tab=people&department=${DEPT_B.id}`);
-    expect(screen.getByText(INSIGHTS.people.none.title)).toBeTruthy();
-    expect(outline()).toEqual([1, 2, 3]);
+    expect(screen.getByText(INSIGHTS.people.none.message)).toBeTruthy();
+    expect(outline()).toEqual([1, 2]);
   });
 
   it('returns focus to the link that opened a drawer when it closes', async () => {
@@ -308,9 +309,9 @@ describe('Insights: accessibility', () => {
 describe('Insights: nothing to show yet', () => {
   it('says there is nothing to measure, with one action: to add people, for an admin on their own', async () => {
     const { router } = await openInsights(signedIn(ADMIN, read(() => EMPTY)));
-    expect(screen.getByRole('heading', { level: 3, name: INSIGHTS.empty.title })).toBeTruthy();
-    // the buttons besides the department filter: the page's one action and the empty state's
-    const buttons = main().getAllByRole('button').filter((button) => !(button.textContent ?? '').startsWith(INSIGHTS.filters.department));
+    expect(screen.getByText(INSIGHTS.empty.message)).toBeTruthy();
+    // the buttons besides the department filter and the info tips: the page's one action and the empty state's
+    const buttons = main().getAllByRole('button').filter((button) => !(button.textContent ?? '').startsWith(INSIGHTS.filters.department) && !(button.getAttribute('aria-label') ?? '').startsWith('About '));
     expect(buttons.map((button) => button.textContent)).toEqual([INSIGHTS.download, INSIGHTS.people.none.add]);
     expect(document.querySelector('[data-tour="insights.list"]')).toBeTruthy();
     await press(INSIGHTS.people.none.add);
@@ -320,20 +321,20 @@ describe('Insights: nothing to show yet', () => {
   it('offers an admin on their own to add people from the empty People tab too, and nothing while viewing as someone', async () => {
     const alone = { ...EMPTY, people: 0, items: [] };
     await openInsights(signedIn(ADMIN, read(() => alone)), '/insights?tab=people');
-    expect(screen.getByText(INSIGHTS.people.none.addTitle)).toBeTruthy();
+    expect(screen.getByText(INSIGHTS.people.none.addMessage)).toBeTruthy();
     expect(main().getByRole('button', { name: INSIGHTS.people.none.add })).toBeTruthy();
     cleanup();
     const viewing = { ...ADMIN, viewingAs: { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 1_800_000).toISOString() } };
     await openInsights(signedIn(viewing, read(() => alone)), '/insights?tab=people');
-    expect(screen.getByText(INSIGHTS.people.none.addTitle)).toBeTruthy();
+    expect(screen.getByText(INSIGHTS.people.none.addMessage)).toBeTruthy();
     expect(main().queryByRole('button', { name: INSIGHTS.people.none.add })).toBeNull();
   });
 
   it('gives a department with nobody in it a way back to every department on the overview too, not a dead end', async () => {
     const worker = signedIn(MANAGER, read((department) => (department === undefined ? OVERVIEW : { ...EMPTY, people: 0, items: [], departmentId: department })));
     const { router } = await openInsights(worker, `/insights?department=${DEPT_B.id}`);
-    expect(screen.getByRole('heading', { level: 3, name: INSIGHTS.people.none.title })).toBeTruthy();
-    expect(screen.queryByText(INSIGHTS.empty.title)).toBeNull();
+    expect(screen.getByText(INSIGHTS.people.none.message)).toBeTruthy();
+    expect(screen.queryByText(INSIGHTS.empty.message)).toBeNull();
     await press(INSIGHTS.people.none.action);
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('department'));
     expect(await screen.findByText(INSIGHTS.attention.rows.goals_stale)).toBeTruthy();
@@ -349,7 +350,7 @@ describe('Insights: nothing to show yet', () => {
     await openInsights(signedIn(MANAGER, read(() => ({ ...OVERVIEW, reviews: EMPTY.reviews }))));
     const card = screen.getByRole('region', { name: INSIGHTS.reviews.title });
     expect(within(card).getByText(INSIGHTS.reviews.noCycle)).toBeTruthy();
-    expect(within(card).queryByRole('group', { name: INSIGHTS.reviews.chart })).toBeNull();
+    expect(within(card).queryByRole('list', { name: INSIGHTS.reviews.chart })).toBeNull();
   });
 });
 

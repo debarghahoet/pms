@@ -20,8 +20,6 @@ export interface PersonBodyProps {
   admin: WsPeopleAdminRow | null | undefined;
   /** The address of a person: the drawer's (`?person=`) or the page's (`/people/<id>`). */
   hrefOf: (id: string) => string;
-  /** Shows the person's state as a row: the drawer has no header for it. The person's own page says it in its header, once. */
-  showState?: boolean;
   /** The level of the headings inside: 2 on the person's page, under its `<h1>`; 3 in the drawer, under its title. */
   headingLevel: 2 | 3;
 }
@@ -39,12 +37,12 @@ function InvitationValue({ admin }: { admin: WsPeopleAdminRow }): ReactNode {
   );
 }
 
-/** What only an admin sees, as rows: a bar where each value will be while the admin's read is on its way. */
-function adminItems(admin: WsPeopleAdminRow | null, showState: boolean): SummaryItem[] {
+/** What only an admin sees, as rows (on the person's page, the rows its summary row does not hold): a bar where each value will be while the admin's read is on its way. */
+export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'page'): SummaryItem[] {
   const words = PEOPLE.details;
   const items: SummaryItem[] = [
-    ...(showState ? [{ term: words.state, value: admin === null ? bar('30%') : <StateChip state={admin.state} /> }] : []),
-    { term: words.role, value: admin === null ? bar('25%') : admin.isAdmin ? words.roles.admin : words.roles.member },
+    // the person's own page says state and role in its summary row, once
+    ...(where === 'page' ? [] : [{ term: words.state, value: admin === null ? bar('30%') : <StateChip state={admin.state} /> }, { term: words.role, value: admin === null ? bar('25%') : admin.isAdmin ? words.roles.admin : words.roles.member }]),
     { term: words.email, value: admin === null ? bar('60%') : <Wrap>{admin.workEmail}</Wrap> },
     { term: words.employment, value: admin === null ? bar('35%') : PEOPLE.form.types[admin.employmentType] },
     { term: words.joined, value: admin === null ? bar('40%') : admin.joinedOn === null ? PEOPLE.noValue : formatDate(admin.joinedOn) },
@@ -55,13 +53,13 @@ function adminItems(admin: WsPeopleAdminRow | null, showState: boolean): Summary
 }
 
 /** The person's rows and their direct reports. The header (their name) is the drawer's title or the page's `<h1>`. */
-export function PersonBody({ data, admin, hrefOf, headingLevel, showState = true }: PersonBodyProps): ReactNode {
+export function PersonBody({ data, admin, hrefOf, headingLevel }: PersonBodyProps): ReactNode {
   const { person, manager, directReports, reportCount } = data;
   const items: SummaryItem[] = [
     { term: PEOPLE.details.department, value: person.department?.name ?? PEOPLE.noDepartment },
     { term: PEOPLE.details.manager, value: manager === null ? PEOPLE.noManager : <Link href={hrefOf(manager.id)}>{manager.displayName}</Link> },
     { term: PEOPLE.details.reports, value: reportCount === 0 ? PEOPLE.details.reportsNone : PEOPLE.count(reportCount) },
-    ...(admin === undefined ? [] : adminItems(admin, showState)),
+    ...(admin === undefined ? [] : adminItems(admin, 'drawer')),
   ];
   return (
     <div className={styles.details}>

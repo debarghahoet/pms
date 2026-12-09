@@ -1,7 +1,7 @@
 // To give: the requests the person was asked to answer. Each row opens the request in the drawer; the last column is
 // the way straight to the response page (never offered while viewing as someone: their answers are not shown).
 import type { WsFeedbackToGive } from '@pms/contracts/api';
-import { DataTable, type DataTableColumn, Link } from '@pms/ui';
+import { type DataTableColumn, Link } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
@@ -9,8 +9,8 @@ import { dueText } from '../common/dates.ts';
 import { PersonCell } from '../common/PersonCell.tsx';
 import { ReviewerStateChip } from '../common/StateChips.tsx';
 import { FEEDBACK } from '../copy.ts';
-import { EmptyPanel } from './EmptyPanel.tsx';
 import { requestHref } from './requestHref.ts';
+import { TableCard } from './TableCard.tsx';
 
 /** What the reviewer may do next on a request: answer it, change the answers, or answer after declining. */
 function answerLabel(row: WsFeedbackToGive): string | null {
@@ -43,14 +43,15 @@ export function GiveList({ rows }: { rows: readonly WsFeedbackToGive[] }): React
     },
   ];
   return (
-    <DataTable
+    <TableCard
+      heading={FEEDBACK.card.give}
+      info={FEEDBACK.card.info.give}
       caption={FEEDBACK.table.give}
       columns={columns}
       rows={rows}
       rowKey={(row) => row.requestId}
       rowHref={(row) => requestHref('give', row.requestId)}
-      density="control"
-      empty={<EmptyPanel {...FEEDBACK.empty.give} onAction={() => compose.open('feedback')} viewOnly={viewOnly} />}
+      empty={{ message: FEEDBACK.empty.give.message, ...(viewOnly ? {} : { action: { label: FEEDBACK.empty.give.action, onPress: () => compose.open('feedback') } }) }}
     />
   );
 }

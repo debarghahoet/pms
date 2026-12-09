@@ -2,7 +2,7 @@
 // adds one. Adding and editing are in the dialog (./DepartmentDialog.tsx), opened by the address (`?dept=new`, `?dept=<id>`). The
 // whole list is read at once, so the pages are cut here.
 import type { WsPeopleDepartment } from '@pms/contracts/api';
-import { Button, EmptyState, Pager, Toolbar } from '@pms/ui';
+import { Button, Pager, Toolbar } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { Dash } from '../../_kit/dash.tsx';
@@ -47,16 +47,13 @@ export function DepartmentsView({ departments, peopleHref, onAdd, editHref }: De
       />
       <TableCard
         heading={PEOPLE.cards.departments}
+        info={PEOPLE.cards.info.departments}
         caption={words.caption}
         columns={departmentColumns({ peopleHref })}
         rowHref={(d) => editHref(d.id)}
         rows={departments.slice(from, from + PAGE_SIZE)}
         rowKey={(d) => d.id}
-        empty={
-          <EmptyState title={words.empty.title} headingLevel={3} action={<Button {...write} onPress={onAdd}>{words.add}</Button>}>
-            {words.empty.body}
-          </EmptyState>
-        }
+        empty={departments.length === 0 ? { message: `${words.empty.title}. ${words.empty.body}`, ...(viewOnly ? {} : { action: { label: words.add, onPress: onAdd } }) } : undefined}
         footer={<Pager start={from} pageSize={PAGE_SIZE} total={departments.length} labels={PAGER} onChange={setStart} />}
       />
     </Dash>

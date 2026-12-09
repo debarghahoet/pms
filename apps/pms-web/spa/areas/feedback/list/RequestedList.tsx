@@ -1,6 +1,6 @@
 // Requested: the requests about the people the person manages, with the status filter in the address.
 import type { WsFeedbackRequested } from '@pms/contracts/api';
-import { DataTable, type DataTableColumn, ProgressBar } from '@pms/ui';
+import { type DataTableColumn, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
@@ -8,10 +8,8 @@ import { dueText } from '../common/dates.ts';
 import { PersonCell } from '../common/PersonCell.tsx';
 import { RequestStateChip } from '../common/StateChips.tsx';
 import { FEEDBACK } from '../copy.ts';
-import { EmptyPanel } from './EmptyPanel.tsx';
-import styles from './list.module.css';
 import { requestHref } from './requestHref.ts';
-import { StatusFilter } from './StatusFilter.tsx';
+import { TableCard } from './TableCard.tsx';
 import { useStatusFilter } from './useStatusFilter.ts';
 
 export function RequestedList({ rows }: { rows: readonly WsFeedbackRequested[] }): ReactNode {
@@ -39,24 +37,21 @@ export function RequestedList({ rows }: { rows: readonly WsFeedbackRequested[] }
     },
     { id: 'status', header: FEEDBACK.table.status, cell: (row) => <RequestStateChip state={row.state} /> },
   ];
+  const filtered = status !== undefined && rows.length > 0;
   return (
-    <div className={styles.listStack}>
-      <StatusFilter status={status} count={shown.length} onChange={setStatus} />
-      <DataTable
-        caption={FEEDBACK.table.requested}
-        columns={columns}
-        rows={shown}
-        rowKey={(row) => row.id}
-        rowHref={(row) => requestHref('requested', row.id, status)}
-        density="control"
-        empty={
-          status !== undefined && rows.length > 0 ? (
-            <EmptyPanel {...FEEDBACK.empty.filtered} onAction={() => setStatus('all')} />
-          ) : (
-            <EmptyPanel {...FEEDBACK.empty.requested} onAction={() => compose.open('request')} viewOnly={viewOnly} />
-          )
-        }
-      />
-    </div>
+    <TableCard
+      heading={FEEDBACK.card.requested}
+      info={FEEDBACK.card.info.requested}
+      caption={FEEDBACK.table.requested}
+      columns={columns}
+      rows={shown}
+      rowKey={(row) => row.id}
+      rowHref={(row) => requestHref('requested', row.id, status)}
+      empty={
+        filtered
+          ? { message: FEEDBACK.empty.filtered.message, action: { label: FEEDBACK.empty.filtered.action, onPress: () => setStatus('all') } }
+          : { message: FEEDBACK.empty.requested.message, ...(viewOnly ? {} : { action: { label: FEEDBACK.empty.requested.action, onPress: () => compose.open('request') } }) }
+      }
+    />
   );
 }

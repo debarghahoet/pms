@@ -1,5 +1,5 @@
 // The overlays of the meeting page. They share one query key, `do`: `complete`, `reschedule`, `cancel`, `action` (a new
-// action item), `item:<id>` (edit one) or `remove:<id>` (remove one), so the URL opens each directly, Back closes it,
+// action item), `point` (a new talking point), `item:<id>` (edit one) or `remove:<id>` (remove one), so the URL opens each directly, Back closes it,
 // and never two at once. An address for something the person may not do (an item that is not theirs to remove, a
 // closed agenda) opens nothing.
 import type { WsMeeting, WsMeetingItem } from '@pms/contracts/api';
@@ -8,6 +8,7 @@ import { type Meeting, type Side } from '../model.ts';
 import { CancelDialog } from './CancelDialog.tsx';
 import { CompleteDialog } from './CompleteDialog.tsx';
 import { ItemDialog } from './ItemDialog.tsx';
+import { PointDialog } from './PointDialog.tsx';
 import { RemoveDialog } from './RemoveDialog.tsx';
 import { RescheduleDialog } from './RescheduleDialog.tsx';
 
@@ -48,6 +49,7 @@ export function MeetingDialogs({ meeting, content, side, today, doing, canChange
         onOpenChange={onOpenChange}
         onDone={onClose}
       />
+      <PointDialog meeting={meeting} isOpen={doing === 'point' && meeting.state === 'scheduled'} onOpenChange={onOpenChange} onDone={onClose} />
       <RemoveDialog meeting={meeting} item={removing} onClose={onClose} />
     </>
   );

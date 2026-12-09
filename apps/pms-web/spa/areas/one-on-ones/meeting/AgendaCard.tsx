@@ -2,7 +2,7 @@
 // Ticks and moves show at once and stand until the page has been read again; a refusal puts them back with a message.
 // Read-only when the meeting no longer takes writes, or while an administrator views as someone.
 import type { WsMeetingItem } from '@pms/contracts/api';
-import { Card, EmptyState, Menu, type MenuAction, ProgressBar, StatusChip, toast } from '@pms/ui';
+import { Button, Card, EmptyCard, Menu, type MenuAction, ProgressBar, toast } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { writeMessage } from '../../../shared/write.ts';
 import layout from '../components/components.module.css';
@@ -12,7 +12,6 @@ import { WriteError } from '../components/WriteError.tsx';
 import { ONE_ON_ONES } from '../copy.ts';
 import type { Meeting, Side } from '../model.ts';
 import { useReorderAgenda } from '../mutations.ts';
-import { AgendaComposer } from './AgendaComposer.tsx';
 import styles from './meeting.module.css';
 
 export interface AgendaCardProps {
@@ -23,9 +22,11 @@ export interface AgendaCardProps {
   items: readonly WsMeetingItem[];
   onEdit: (id: string) => void;
   onRemove: (item: WsMeetingItem) => void;
+  /** Opens the dialog that adds a talking point. */
+  onAdd: () => void;
 }
 
-export function AgendaCard({ meeting, side, viewOnly, items, onEdit, onRemove }: AgendaCardProps): ReactNode {
+export function AgendaCard({ meeting, side, viewOnly, items, onEdit, onRemove, onAdd }: AgendaCardProps): ReactNode {
   const words = ONE_ON_ONES.agenda;
   const editable = meeting.state === 'scheduled' && !viewOnly;
   const [order, setOrder] = useState<readonly string[] | null>(null);
@@ -59,28 +60,42 @@ export function AgendaCard({ meeting, side, viewOnly, items, onEdit, onRemove }:
   };
   const message = orderRefused ? ONE_ON_ONES.items.reorderFailed : writeMessage(ticks.refusal);
 
+  if (shown.length === 0)
+    return (
+      <EmptyCard
+        heading={words.title}
+        info={words.info}
+        icon="message"
+        message={editable ? words.empty.body : words.closed}
+        {...(editable ? { action: { label: words.addButton, onPress: onAdd } } : {})}
+      />
+    );
   return (
-    <Card heading={words.title} className="motion-rise">
+    <Card
+      as="section"
+      fixed
+      padding="sm"
+      className="motion-rise"
+      icon="message"
+      heading={words.title}
+      info={words.info}
+      {...(editable ? { footer: <Button variant="quiet" size="sm" onPress={onAdd}>{words.addButton}</Button> } : {})}
+    >
       <div className={styles.body}>
-        {shown.length > 0 ? <ProgressBar label={words.progress} value={(covered / shown.length) * 100} valueText={words.covered(covered, shown.length)} size="sm" /> : null}
+        <ProgressBar label={words.progress} value={(covered / shown.length) * 100} valueText={words.covered(covered, shown.length)} size="sm" />
         <WriteError message={message} />
-        {shown.length === 0 ? (
-          <EmptyState title={words.empty.title} headingLevel={3}>
-            {editable ? words.empty.body : words.closed}
-          </EmptyState>
-        ) : (
-          <ul className={layout.items} role="list">
-            {shown.map((item, index) => {
-              const mine = item.authorId === side.me;
-              const live = editable && !item.carriedForward;
-              const menu: MenuAction[] = [
-                { id: 'up', label: ONE_ON_ONES.items.moveUp, ...(index === 0 ? { disabledReason: ONE_ON_ONES.items.first } : {}) },
-                { id: 'down', label: ONE_ON_ONES.items.moveDown, ...(index === shown.length - 1 ? { disabledReason: ONE_ON_ONES.items.last } : {}) },
-                { id: 'edit', label: ONE_ON_ONES.items.edit, ...(mine ? {} : { disabledReason: ONE_ON_ONES.items.onlyAuthor }) },
-                { id: 'remove', label: ONE_ON_ONES.items.remove, tone: 'danger', ...(mine ? {} : { disabledReason: ONE_ON_ONES.items.onlyAuthor }) },
-              ];
-              return (
-                <ItemLine
+        <ul className={layout.items} role="list">
+          {shown.map((item, index) => {
+            const mine = item.authorId === side.me;
+            const live = editable && !item.carriedForward;
+            const menu: MenuAction[] = [
+              { id: 'up', label: ONE_ON_ONES.items.moveUp, ...(index === 0 ? { disabledReason: ONE_ON_ONES.items.first } : {}) },
+              { id: 'down', label: ONE_ON_ONES.items.moveDown, ...(index === shown.length - 1 ? { disabledReason: ONE_ON_ONES.items.last } : {}) },
+              { id: 'edit', label: ONE_ON_ONES.items.edit, ...(mine ? {} : { disabledReason: ONE_ON_ONES.items.onlyAuthor }) },
+              { id: 'remove', label: ONE_ON_ONES.items.remove, tone: 'danger', ...(mine ? {} : { disabledReason: ONE_ON_ONES.items.onlyAuthor }) },
+            ];
+            return (
+              <ItemLine
                   key={item.id}
                   text={item.text}
                   done={item.done}
@@ -90,15 +105,16 @@ export function AgendaCard({ meeting, side, viewOnly, items, onEdit, onRemove }:
                   statusWords={{ open: words.open, done: words.done }}
                   meta={
                     <>
-                      {item.carriedOver ? <StatusChip>{words.carried}</StatusChip> : null}
+                      {item.carriedOver ? <span>{words.carried}</span> : null}
                       {mine ? null : <span>{words.addedBy(side.name(item.authorId))}</span>}
                     </>
                   }
                   menu={
                     live ? (
                       <Menu
+                        kind="more"
                         label={ONE_ON_ONES.items.menu}
-                        variant="quiet"
+                        accessibleName={`${ONE_ON_ONES.items.menu}: ${item.text}`}
                         size="sm"
                         align="end"
                         items={menu}
@@ -113,10 +129,8 @@ export function AgendaCard({ meeting, side, viewOnly, items, onEdit, onRemove }:
                   }
                 />
               );
-            })}
-          </ul>
-        )}
-        {editable ? <AgendaComposer meetingId={meeting.id} /> : null}
+          })}
+        </ul>
       </div>
     </Card>
   );

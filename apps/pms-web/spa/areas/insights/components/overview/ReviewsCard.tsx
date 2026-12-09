@@ -1,8 +1,9 @@
 import type { WsInsightsOverview, WsInsightsReviewStage } from '@pms/contracts/api';
-import { BarChart, Card, EmptyState } from '@pms/ui';
+import { BarList, Card, EmptyCard } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { StateChip } from '../../../../shared/status/StateChip.tsx';
 import { INSIGHTS, type InsightsFigure } from '../../copy.ts';
+import { count as format } from '../../format.ts';
 import { insightsHref } from '../../search.ts';
 import { Ghost } from './Ghost.tsx';
 import type { OverviewProps } from './props.ts';
@@ -25,7 +26,7 @@ export function ReviewsCard({ overview, search }: OverviewProps): ReactNode {
   const r = overview?.reviews;
   const cycle = r?.cycle ?? null;
   const state = cycle === null || !isCycleState(cycle.state) ? null : cycle.state;
-  // ADOPT: BarList (the kit's) in place of the bar chart's rows
+  if (r !== undefined && cycle === null) return <EmptyCard heading={R.title} info={R.info} icon="clipboard" message={R.noCycle} />;
   return (
     <Card
       as="section"
@@ -33,21 +34,13 @@ export function ReviewsCard({ overview, search }: OverviewProps): ReactNode {
       className="motion-rise"
       icon="clipboard"
       heading={cycle === null ? R.title : R.cycleName(cycle.name)}
+      info={R.info}
       {...(state === null ? {} : { actions: <StateChip kind="reviewCycle" state={state}>{R.cycleStates[state]}</StateChip> })}
       more={{ label: R.more, items: STAGES.map(({ stage, figure }) => ({ id: figure, label: R.stages[stage], href: insightsHref(search, { figure, person: undefined }) })) }}
     >
-      {r !== undefined && cycle === null ? (
-        <EmptyState size="compact" headingLevel={3} title={R.noCycle}>
-          {R.noCycleBody}
-        </EmptyState>
-      ) : (
-        <Ghost ready={r !== undefined}>
-          <BarChart
-            label={R.chart}
-            data={STAGES.map(({ stage, count, figure }) => ({ label: R.stages[stage], value: r === undefined ? 0 : count(r), tone: figure === 'review_published' || figure === 'review_acknowledged' ? ('positive' as const) : ('accent' as const) }))}
-          />
-        </Ghost>
-      )}
+      <Ghost ready={r !== undefined}>
+        <BarList aria-label={R.chart} format={format} rows={STAGES.map(({ stage, count }) => ({ id: stage, label: R.stageShort[stage], value: r === undefined ? 0 : count(r) }))} />
+      </Ghost>
     </Card>
   );
 }

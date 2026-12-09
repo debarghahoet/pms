@@ -1,17 +1,15 @@
 // The tab of action items across meetings: who owns them and which are open come from the URL, a tick shows at once.
 import type { WsMeetingActions } from '@pms/contracts/api';
-import { Button, DataTable, EmptyState } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { writeMessage } from '../../../shared/write.ts';
-import styles from '../components/components.module.css';
 import { useTickItem } from '../components/useTickItem.ts';
 import { WriteError } from '../components/WriteError.tsx';
 import { ONE_ON_ONES } from '../copy.ts';
 import { type ActionOwner, type ActionState, listHref, type OneOnOnesSearch } from '../model.ts';
 import { actionColumns } from './columns.tsx';
 import { ActionFilters } from './filters.tsx';
+import { TableCard } from './TableCard.tsx';
 
 export interface ActionsPanelProps {
   actions: WsMeetingActions | null;
@@ -20,9 +18,11 @@ export interface ActionsPanelProps {
   me: string;
   viewOnly: boolean;
   onSchedule: () => void;
+  /** The figures, between the toolbar and the card. */
+  tiles: ReactNode;
 }
 
-export function ActionsPanel({ actions, search, today, me, viewOnly, onSchedule }: ActionsPanelProps): ReactNode {
+export function ActionsPanel({ actions, search, today, me, viewOnly, onSchedule, tiles }: ActionsPanelProps): ReactNode {
   const router = useRouter();
   const owner: ActionOwner = search.owner ?? 'me';
   const state: ActionState = search.state ?? 'open';
@@ -37,31 +37,24 @@ export function ActionsPanel({ actions, search, today, me, viewOnly, onSchedule 
   });
   const words = ONE_ON_ONES.empty.actions;
   return (
-    <div className={styles.stack}>
+    <>
       <ActionFilters owner={owner} state={state} onChange={go} />
+      {tiles}
       <WriteError message={writeMessage(ticks.refusal)} />
-      <DataTable
+      <TableCard
+        key={`${owner}-${state}`}
+        tour="one-on-ones.list"
+        heading={ONE_ON_ONES.list.card.actions}
+        info={ONE_ON_ONES.list.card.info.actions}
         caption={ONE_ON_ONES.actions.caption}
         columns={columns}
         rows={actions?.items ?? []}
         rowKey={(row) => row.item.id}
         density="control"
-        empty={
-          <EmptyState
-            title={words.title}
-            headingLevel={2}
-            reserveRows={6}
-            action={
-              <Button {...viewOnlyProps(viewOnly)} onPress={onSchedule}>
-                {ONE_ON_ONES.empty.action}
-              </Button>
-            }
-          >
-            {state === 'done' ? words.done : owner === 'them' ? words.them : words.body}
-          </EmptyState>
-        }
+        icon="tasks"
+        truncated={actions?.hasMore === true}
+        empty={{ message: state === 'done' ? words.done : owner === 'them' ? words.them : words.message, ...(viewOnly ? {} : { action: { label: ONE_ON_ONES.empty.action, onPress: onSchedule } }) }}
       />
-      {actions?.hasMore ? <p className={styles.muted}>{ONE_ON_ONES.list.more}</p> : null}
-    </div>
+    </>
   );
 }

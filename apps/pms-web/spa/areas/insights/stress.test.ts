@@ -125,7 +125,7 @@ describe('Insights with nothing', () => {
     expect(cards()).toHaveLength(1);
     const card = cards()[0] as HTMLElement;
     expect(card.hasAttribute('data-fixed')).toBe(true);
-    expect(within(card).getByText(INSIGHTS.empty.title)).toBeTruthy();
+    expect(within(card).getByText(INSIGHTS.empty.message)).toBeTruthy();
     // the four figures stay, in their boxes, with no value they have not got
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(document.querySelectorAll('[data-component="kpi-strip-item"][data-tone]')).toHaveLength(0);
@@ -134,6 +134,6 @@ describe('Insights with nothing', () => {
   it('keeps the People card, and says there is no one inside it', async () => {
     await open(NONE, '/insights?tab=people');
     expect(cards()).toHaveLength(1);
-    expect(within(cards()[0] as HTMLElement).getByText(INSIGHTS.people.none.addTitle)).toBeTruthy();
+    expect(within(cards()[0] as HTMLElement).getByText(INSIGHTS.people.none.addMessage)).toBeTruthy();
   });
 });

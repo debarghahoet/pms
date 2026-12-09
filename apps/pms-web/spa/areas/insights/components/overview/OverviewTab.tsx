@@ -1,7 +1,6 @@
 // The Overview tab for a loaded answer: the figures, or, when there is nothing to measure, the same figures at zero and one empty
 // card in the chart row's height with the one thing to do.
 import type { WsInsightsOverview } from '@pms/contracts/api';
-import { Button } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { DashRow } from '../../../_kit/dash.tsx';
 import { INSIGHTS } from '../../copy.ts';
@@ -35,11 +34,9 @@ export function OverviewTab({ data, search, onAddPeople, onOpenGoals, onShowAllD
   if (!isBare(data)) return <OverviewBody overview={data} search={search} />;
   // on their own, an admin's first step is to add people; everyone else's is a goal
   const action =
-    onAddPeople !== undefined && data.people <= 1 ? (
-      <Button onPress={onAddPeople}>{INSIGHTS.people.none.add}</Button>
-    ) : (
-      <Button onPress={onOpenGoals}>{INSIGHTS.empty.action}</Button>
-    );
+    onAddPeople !== undefined && data.people <= 1
+      ? { label: INSIGHTS.people.none.add, onPress: onAddPeople }
+      : { label: INSIGHTS.empty.action, onPress: onOpenGoals };
   return (
     <>
       <Tiles overview={data} search={search} />

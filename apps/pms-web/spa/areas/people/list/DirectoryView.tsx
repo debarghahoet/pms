@@ -2,7 +2,7 @@
 // details. It reads names, designations, departments and managers, and no address.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
+import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { FilterBar } from '../components/FilterBar.tsx';
 import { Dash } from '../../_kit/dash.tsx';
@@ -10,7 +10,7 @@ import { PEOPLE } from '../copy.ts';
 import { filtersOf, isFiltered, type PeopleSearch } from '../model.ts';
 import { directoryQuery } from '../queries.ts';
 import { DIRECTORY_COLUMNS } from './directoryColumns.tsx';
-import { EmptyList } from './EmptyList.tsx';
+import { emptyCardOf } from './emptyCard.ts';
 import { PeopleTable } from './PeopleTable.tsx';
 import { usePeopleList } from './usePeopleList.ts';
 
@@ -44,6 +44,7 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
       {tiles}
       <PeopleTable
         heading={PEOPLE.cards.directory}
+        info={PEOPLE.cards.info.directory}
         caption={PEOPLE.directory.caption}
         columns={DIRECTORY_COLUMNS}
         list={list}
@@ -51,15 +52,13 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
         rowHref={(p) => personHref(p.id)}
         page={filters.page}
         onPage={toPage}
-        empty={
-          <EmptyList
-            filtered={isFiltered(filters)}
-            noMatch={PEOPLE.directory.noMatch}
-            empty={{ title: PEOPLE.directory.empty.title, body: admin ? PEOPLE.directory.empty.admin : PEOPLE.directory.empty.other }}
-            onClear={() => setSearch({ q: undefined, department: undefined, state: undefined })}
-            {...(admin ? { add: { label: PEOPLE.admin.add, onPress: onAdd, ...viewOnlyProps(viewOnly) } } : {})}
-          />
-        }
+        empty={emptyCardOf({
+          filtered: isFiltered(filters),
+          noMatch: PEOPLE.directory.noMatch,
+          empty: { title: PEOPLE.directory.empty.title, body: admin ? PEOPLE.directory.empty.admin : PEOPLE.directory.empty.other },
+          onClear: () => setSearch({ q: undefined, department: undefined, state: undefined }),
+          ...(admin && !viewOnly ? { add: { label: PEOPLE.admin.add, onPress: onAdd } } : {}),
+        })}
       />
     </Dash>
   );

@@ -260,7 +260,9 @@ describe('SCR-05: the record and its acknowledgement', () => {
     await press(AMEND.submit('Engineer C'));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027')));
     expect(sent(worker, 'POST', '/amend')[0]?.body).toMatchObject({ reasonCode: 'correction' });
-    expect(screen.getByText(`${RECORD.by('you')} · ${RECORD.version(2)}`)).toBeTruthy();
+    const summary = screen.getByRole('group', { name: RECORD.summary });
+    expect(summary.textContent).toContain('you'); // written by
+    expect(summary.textContent).toContain(`${RECORD.versionLabel}2`);
     expect(sent(worker, 'GET', IDS.record)).toHaveLength(1); // the amend's answer was shown: no read after it
   });
 });

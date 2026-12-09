@@ -11,6 +11,17 @@
     letter-spacing: var(--text-section-title-tracking);
   }
 
+  /* a question's words over its answer, inside a card: muted, 13 */
+  .questionTitle {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+  }
+
   .muted {
     margin: 0;
     color: var(--color-text-muted);

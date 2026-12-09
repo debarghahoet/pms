@@ -16,9 +16,8 @@ export function FeedbackCard({ overview, search }: OverviewProps): ReactNode {
   const f = overview?.feedback;
   const waiting = overview === null ? 0 : pendingFeedback(overview.items);
   const summary = f === undefined || f.asked === 0 ? F.none : F.summary(f.responded, f.asked);
-  // ADOPT: Card info tooltip for the 90-day window in place of a subtitle
   return (
-    <Card as="section" fixed className="motion-rise" icon="message" heading={F.title}>
+    <Card as="section" fixed className="motion-rise" icon="message" heading={F.title} info={F.info}>
       <div className={styles.ringBody}>
         <Ghost ready={f !== undefined}>
           <Donut label={F.chart} value={f?.responseRate ?? 0} valueText={percentOrDash(f?.responseRate ?? null)} caption={F.caption} summary={summary} tone="accent" />

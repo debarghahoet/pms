@@ -8,7 +8,7 @@ import { PEOPLE_SKELETON_COLUMNS } from './columnSpecs.ts';
 export function PeopleLoading(): ReactNode {
   return (
     <DashRow height="chart" columns="1" tour="insights.list">
-      <Card as="section" fixed padding="sm" icon="chart" heading={INSIGHTS.people.cardTitle}>
+      <Card as="section" fixed padding="sm" icon="chart" heading={INSIGHTS.people.cardTitle} info={INSIGHTS.people.info}>
         <DataTable flush truncate density="regular" caption={INSIGHTS.people.caption} columns={PEOPLE_SKELETON_COLUMNS} rows={[]} rowKey={() => ''} loading />
       </Card>
     </DashRow>

@@ -21,10 +21,10 @@ const ROSTER = columnsOf(['person', 'department', 'manager', 'state', 'actions']
 const DEPARTMENTS = columnsOf(['name', 'parent', 'head', 'people'], PEOPLE.departments.columns);
 
 const TABLES = {
-  directory: { heading: PEOPLE.cards.directory, caption: PEOPLE.directory.caption, columns: DIRECTORY },
-  admin: { heading: PEOPLE.cards.admin, caption: PEOPLE.admin.caption, columns: ROSTER },
-  departments: { heading: PEOPLE.cards.departments, caption: PEOPLE.departments.caption, columns: DEPARTMENTS },
-} as const satisfies Record<PeopleView, { heading: string; caption: string; columns: Skeleton[] }>;
+  directory: { heading: PEOPLE.cards.directory, info: PEOPLE.cards.info.directory, caption: PEOPLE.directory.caption, columns: DIRECTORY },
+  admin: { heading: PEOPLE.cards.admin, info: PEOPLE.cards.info.admin, caption: PEOPLE.admin.caption, columns: ROSTER },
+  departments: { heading: PEOPLE.cards.departments, info: PEOPLE.cards.info.departments, caption: PEOPLE.departments.caption, columns: DEPARTMENTS },
+} as const satisfies Record<PeopleView, { heading: string; info: string; caption: string; columns: Skeleton[] }>;
 
 export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filters: ListFilters; tiles?: ReactNode }): ReactNode {
   const table = TABLES[view];
@@ -44,7 +44,7 @@ export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filte
         />
       )}
       {view === 'departments' ? null : tiles}
-      <TableCard heading={table.heading} caption={table.caption} columns={table.columns} rows={[]} rowKey={() => ''} loading />
+      <TableCard heading={table.heading} info={table.info} caption={table.caption} columns={table.columns} rows={[]} rowKey={() => ''} loading />
     </Dash>
   );
 }

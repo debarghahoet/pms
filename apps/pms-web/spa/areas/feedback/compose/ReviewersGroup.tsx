@@ -1,6 +1,6 @@
 // The new-request form's reviewers: pick a person and their relationship, add them, and see who is chosen. It holds
 // nothing of its own: the form keeps the list, so a person picked but not yet added still counts when it is sent.
-import { Button, InlineMessage, Select, SelectItem, StatusChip } from '@pms/ui';
+import { Button, InlineMessage, Select, SelectItem } from '@pms/ui';
 import { type ReactNode, useId } from 'react';
 import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { Block } from '../common/Block.tsx';
@@ -61,7 +61,7 @@ export function ReviewersGroup({ reviewers, count, max, candidate, relationship,
         <ReviewerList label={FEEDBACK.newRequest.reviewers}>
           {reviewers.map((chosen) => (
             <ReviewerRow key={chosen.person.id} name={chosen.person.displayName}>
-              <StatusChip>{FEEDBACK.relationship[chosen.relationship]}</StatusChip>
+              <span className={text.muted}>{FEEDBACK.relationship[chosen.relationship]}</span>
               <Button size="sm" variant="quiet" aria-label={FEEDBACK.newRequest.remove(chosen.person.displayName)} onPress={() => onRemove(chosen.person.id)}>
                 {FEEDBACK.newRequest.removeLabel}
               </Button>

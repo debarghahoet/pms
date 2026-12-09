@@ -67,7 +67,9 @@ describe('People: the directory', () => {
   it('says nobody matches, with one action that clears the filters', async () => {
     const worker = signedIn({}, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf() });
     await open('/people?q=zzz', worker, PEOPLE.directory.noMatch.title);
-    expect(within(main()).getByRole('heading', { level: 3 }).textContent).toBe(PEOPLE.directory.noMatch.title); // under the card's h2
+    // the empty card keeps the table card's header (its h2) and says it in one line: no heading of its own
+    expect(within(main()).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([PEOPLE.cards.directory]);
+    expect(within(main()).getByText(new RegExp(PEOPLE.directory.noMatch.title))).toBeTruthy();
     await press(PEOPLE.filters.clear);
     expect(await screen.findByText('Tech Engineer A')).toBeTruthy();
   });
@@ -75,18 +77,18 @@ describe('People: the directory', () => {
   it('says there is nobody yet, with nothing to press for someone who cannot add people', async () => {
     const worker = signedIn({}, { ...directoryOf([]), ...departmentsOf([]) });
     await open('/people', worker, PEOPLE.directory.empty.title);
-    expect(screen.getByText(PEOPLE.directory.empty.other)).toBeTruthy();
+    expect(screen.getByText(PEOPLE.directory.empty.other, { exact: false })).toBeTruthy();
     expect(within(main()).queryByRole('button', { name: PEOPLE.admin.add })).toBeNull();
   });
 
   it('gives an admin one primary action, in the header and in the empty state, which opens the add drawer', async () => {
     const worker = signedIn(ADMIN, { ...directoryOf([]), ...departmentsOf([]), ...rosterOf([]) });
     const { router } = await open('/people', worker, PEOPLE.directory.empty.title);
-    expect(screen.getByText(PEOPLE.directory.empty.admin)).toBeTruthy();
+    expect(screen.getByText(PEOPLE.directory.empty.admin, { exact: false })).toBeTruthy();
     const buttons = screen.getAllByRole('button', { name: PEOPLE.admin.add });
     expect(buttons).toHaveLength(2);
     // one filled button, in the header: the empty state's is quiet
-    expect(buttons.map((button) => button.getAttribute('data-variant'))).toEqual(['primary', 'secondary']);
+    expect(buttons.map((button) => button.getAttribute('data-variant'))).toEqual(['primary', 'quiet']);
     expect(document.querySelectorAll('[data-tour="people.primary"]')).toHaveLength(1);
     act(() => fireEvent.click(buttons[0] as HTMLElement));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ add: 'one' }));
@@ -203,7 +205,7 @@ describe('People: the admin table', () => {
     await open('/people', worker); // the directory, not the admin table: the figures are above all three views
     const strip = (label: string) => screen.getByRole('group', { name: label });
     expect(strip(PEOPLE.admin.tiles.active.label).textContent).toContain(PEOPLE.admin.tiles.of(3));
-    expect(strip(PEOPLE.admin.tiles.invited.label).textContent).toContain(PEOPLE.admin.tiles.invited.helper);
+    expect(within(strip(PEOPLE.admin.tiles.invited.label)).getByRole('button', { name: `About ${PEOPLE.admin.tiles.invited.label}` })).toBeTruthy(); // the definition is in the info tooltip, not a line under the figure
     expect(strip(PEOPLE.admin.tiles.departments.label).textContent).toContain(PEOPLE.admin.tiles.departments.largest('Technology', 2));
     const links = (name: string) => within(main()).getByRole('link', { name }).getAttribute('href');
     expect(links(PEOPLE.admin.tiles.active.see)).toBe('/people?view=admin&state=active');
@@ -410,7 +412,8 @@ describe('People: the admin table', () => {
   it('says there is nobody yet, with one action that adds a person', async () => {
     const worker = signedIn(ADMIN, { ...directoryOf([]), ...departmentsOf([]), ...rosterOf([]) });
     await open('/people?view=admin', worker, PEOPLE.admin.empty.title);
-    const empty = within(main()).getByText(PEOPLE.admin.empty.title).closest('[data-component="empty-state"]') as HTMLElement;
+    const empty = main().querySelector('[data-component="empty-card"]') as HTMLElement;
+    expect(within(empty).getByText(new RegExp(PEOPLE.admin.empty.title))).toBeTruthy();
     expect(within(empty).getByRole('button', { name: PEOPLE.admin.add })).toBeTruthy();
   });
 
@@ -718,7 +721,8 @@ describe('People: departments', () => {
   it('says there are none yet, with one action that adds one', async () => {
     const worker = signedIn(ADMIN, { ...directoryOf([]), ...departmentsOf([]), ...rosterOf([]) });
     await open('/people?view=departments', worker, PEOPLE.departments.empty.title);
-    const empty = within(main()).getByText(PEOPLE.departments.empty.title).closest('[data-component="empty-state"]') as HTMLElement;
+    const empty = main().querySelector('[data-component="empty-card"]') as HTMLElement;
+    expect(within(empty).getByText(new RegExp(PEOPLE.departments.empty.title))).toBeTruthy();
     expect(within(empty).getByRole('button', { name: PEOPLE.departments.add })).toBeTruthy();
   });
 });
@@ -776,7 +780,7 @@ describe("People: a person's own page", () => {
     await screen.findByRole('heading', { level: 1, name: 'Tech Engineer A' });
     const header = document.querySelector('[data-component="page-header"]') as HTMLElement;
     expect(within(header).getByRole('button', { name: PEOPLE.actions.edit })).toBeTruthy();
-    expect(within(header).getByText(PEOPLE.admin.states.active)).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: PEOPLE.details.summary })).getByText(PEOPLE.admin.states.active)).toBeTruthy(); // the state is in the summary row, once
   });
 
   it('is "Page not found" for a person nobody may see', async () => {

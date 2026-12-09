@@ -24,20 +24,6 @@
     padding-inline-start: var(--space-5);
   }
 
-  /* the acknowledgement's card: 1 + 20 inset (12 CMP-49 "Card (12, inset 21)") */
-  .panel {
-    display: grid;
-    align-content: start;
-    gap: var(--space-4);
-    padding: var(--space-5);
-    border: var(--size-border) solid var(--color-border);
-    border-radius: var(--radius-card);
-  }
-
-  .panel p {
-    margin: 0;
-  }
-
   /*
    * The card's body keeps its box (LS-6): the form and, once it is acknowledged, the confirmation share one grid cell, so
    * the card is as tall as the taller of the two and nothing moves when one takes the other's place. The form stays in

@@ -106,6 +106,12 @@ export const PEOPLE = {
     admin: 'People and invitations',
     departments: 'Departments',
     more: 'More for people and invitations',
+    /** What each table is, in the card's info tooltip (a definition, never a subtitle). */
+    info: {
+      directory: 'Everyone who is still here, by name. Open a person to see who they report to and who reports to them.',
+      admin: 'Everyone, with their state and whether their invitation email went out. Only admins see this table.',
+      departments: 'The departments people belong to, where each sits, and who heads it. Only admins see this table.',
+    },
   },
 
   directory: {
@@ -141,15 +147,16 @@ export const PEOPLE = {
     noMatch: { title: 'No one matches', body: 'Try a different search, or clear the filters.' },
     tiles: {
       label: 'People figures',
-      invited: { label: 'Invited', see: 'Show invited people', helper: 'Not signed in yet', none: 'Everyone invited has signed in' },
-      active: { label: 'Active', see: 'Show active people', helper: 'Signed in at least once' },
+      invited: { label: 'Invited', see: 'Show invited people', info: 'People who have been added but have not signed in yet.', none: 'Everyone invited has signed in' },
+      active: { label: 'Active', see: 'Show active people', info: 'People who have signed in at least once.' },
       departments: {
         label: 'Departments',
         see: 'Show departments',
+        info: 'The departments people belong to.',
         none: 'None set up yet',
         largest: (name: string, people: number): string => `Largest: ${name} (${people === 1 ? '1 person' : `${formatCount(people)} people`})`,
       },
-      deactivated: { label: 'Deactivated', see: 'Show deactivated people', helper: 'No longer sign in' },
+      deactivated: { label: 'Deactivated', see: 'Show deactivated people', info: 'People who have left or been deactivated. They can no longer sign in.' },
       of: (n: number): string => `of ${formatCount(n)}`,
     },
     states: { all: 'All people', invited: 'Invited', active: 'Active', deactivated: 'Deactivated' },
@@ -281,6 +288,7 @@ export const PEOPLE = {
     reportsHeading: 'Direct reports',
     reportsMore: (more: number): string => `and ${more} more`,
     page: { back: { href: '/people', label: 'People' } },
+    summary: 'Person summary',
   },
 
   departments: {

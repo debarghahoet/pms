@@ -47,11 +47,11 @@ describe('Feedback: the results a subject reads', () => {
     expect(screen.queryByText('Peer P1')).toBeNull();
   });
 
-  it('keeps its headings in order: one h1, each section an h2 and each card in it an h3', async () => {
+  it('keeps its headings in order: one h1, then each card an h2', async () => {
     await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...on(WS_FEEDBACK_ENDPOINTS['API-263'], () => SUMMARY) }), `/feedback/results/${REQ.about}`);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: FEEDBACK.results.ratings.title })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: QUESTIONS[0]?.text ?? '' })).toBeTruthy();
+    expect(screen.getByText(QUESTIONS[0]?.text ?? '')).toBeTruthy(); // a question names its bars; it is not a heading of its own
     const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
     levels.forEach((level, index) => expect(level - (levels[index - 1] ?? 0), `heading ${String(index)}`).toBeLessThanOrEqual(1));
   });
@@ -66,7 +66,7 @@ describe('Feedback: the results a subject reads', () => {
     };
     await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...on(WS_FEEDBACK_ENDPOINTS['API-263'], () => full) }), `/feedback/results/${REQ.about}`);
     expect(screen.getByRole('button', { name: FEEDBACK.results.download })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3, name: 'Peer P1' })).toBeTruthy();
+    expect(screen.getByText('Peer P1')).toBeTruthy();
   });
 
   it('is "Page not found" for a request the person has no basis to read', async () => {

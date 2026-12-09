@@ -23,15 +23,14 @@ export function ActivityCard({ overview }: Pick<OverviewProps, 'overview'>): Rea
   const goals = overview?.goals.weekly ?? SKELETON_WEEKS;
   const meetings = overview?.oneOnOnes.weekly ?? SKELETON_WEEKS;
   const ends = weekEnds(today);
-  // ADOPT: Card info tooltip for "what counts as an update" in place of a subtitle
   return (
-    <Card as="section" fixed className="motion-rise" icon="line-chart" heading={A.title}>
+    <Card as="section" fixed className="motion-rise" icon="line-chart" heading={A.title} info={A.info}>
       <div className={styles.chartBody}>
         <ChartLegend
           className={cx(styles.legend)}
           items={[
-            { label: overview === null ? A.goals : `${A.goals} ${count(sum(goals))}`, tone: 'primary', shape: 'line' },
-            { label: overview === null ? A.meetings : `${A.meetings} ${count(sum(meetings))}`, tone: 'secondary', shape: 'line' },
+            { label: A.goals, tone: 'primary', shape: 'line', ...(overview === null ? {} : { total: count(sum(goals)) }) },
+            { label: A.meetings, tone: 'secondary', shape: 'line', ...(overview === null ? {} : { total: count(sum(meetings)) }) },
           ]}
         />
         <Ghost ready={overview !== null}>

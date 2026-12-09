@@ -73,7 +73,7 @@
     }
   }
 
-  /* an item's row: its words, then what is known about it, with its menu at the end */
+  /* an item's row: its words, then what is known about it, with its menu at the end; no lines between rows */
   .items {
     display: grid;
     margin: 0;
@@ -88,12 +88,7 @@
     align-items: start;
     gap: var(--space-2);
     padding-block: var(--space-2);
-    border-block-end: var(--size-border) solid var(--color-border);
     min-inline-size: 0;
-  }
-
-  .item:last-child {
-    border-block-end: 0;
   }
 
   .itemMain {

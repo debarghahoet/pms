@@ -23,9 +23,8 @@ const ATTENTION: readonly { figure: InsightsFigure; icon: IconName; urgency?: Ur
 ];
 
 export function AttentionCard({ overview, search }: OverviewProps): ReactNode {
-  // ADOPT: Card info tooltip for "what most needs a conversation" in place of a subtitle
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="tasks" heading={INSIGHTS.attention.title}>
+    <Card as="section" fixed className="motion-rise" padding="sm" icon="tasks" heading={INSIGHTS.attention.title} info={INSIGHTS.attention.info}>
       <ul className={styles.rows} role="list">
         {ATTENTION.map((line) => {
           const n = overview === null ? null : line.count(overview);

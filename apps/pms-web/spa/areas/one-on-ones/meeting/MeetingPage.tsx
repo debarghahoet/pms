@@ -10,7 +10,7 @@ import { Page, PageError } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
-import layout from '../components/components.module.css';
+import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { StateChip } from '../components/StateChip.tsx';
 import { ONE_ON_ONES } from '../copy.ts';
 import { otherPerson, shortDate, sideOf } from '../model.ts';
@@ -18,7 +18,6 @@ import { ActionsCard } from './ActionsCard.tsx';
 import { AdminView } from './AdminView.tsx';
 import { AgendaCard } from './AgendaCard.tsx';
 import { MeetingDialogs } from './MeetingDialogs.tsx';
-import styles from './meeting.module.css';
 import { NotesCard } from './NotesCard.tsx';
 import { SeriesNav } from './SeriesNav.tsx';
 
@@ -82,35 +81,34 @@ export function MeetingPage(): ReactNode {
       {content === null ? (
         <AdminView meeting={meeting} today={today} />
       ) : (
-        <div className={layout.stack}>
+        <Dash>
           <SeriesNav previous={content.previous} next={content.next} today={today} />
-          <div className={styles.columns}>
-            <div className={styles.column}>
-              <AgendaCard
-                meeting={meeting}
-                side={side}
-                viewOnly={viewOnly}
-                items={content.agenda}
-                onEdit={(id) => overlay.open(`item:${id}`)}
-                onRemove={(item) => overlay.open(`remove:${item.id}`)}
-              />
-              <ActionsCard
-                meeting={meeting}
-                side={side}
-                today={today}
-                viewOnly={viewOnly}
-                items={content.actions}
-                onAdd={() => overlay.open('action')}
-                onEdit={(id) => overlay.open(`item:${id}`)}
-                onRemove={(item) => overlay.open(`remove:${item.id}`)}
-              />
-            </div>
-            <div className={styles.column}>
-              <NotesCard meeting={meeting} side={side} viewOnly={viewOnly} visibility="shared" notes={content.notes} />
-              <NotesCard meeting={meeting} side={side} viewOnly={viewOnly} visibility="private" notes={content.notes} />
-            </div>
-          </div>
-        </div>
+          <DashRow height="chart" columns="1-1">
+            <AgendaCard
+              meeting={meeting}
+              side={side}
+              viewOnly={viewOnly}
+              items={content.agenda}
+              onAdd={() => overlay.open('point')}
+              onEdit={(id) => overlay.open(`item:${id}`)}
+              onRemove={(item) => overlay.open(`remove:${item.id}`)}
+            />
+            <ActionsCard
+              meeting={meeting}
+              side={side}
+              today={today}
+              viewOnly={viewOnly}
+              items={content.actions}
+              onAdd={() => overlay.open('action')}
+              onEdit={(id) => overlay.open(`item:${id}`)}
+              onRemove={(item) => overlay.open(`remove:${item.id}`)}
+            />
+          </DashRow>
+          <DashRow height="panel" columns="1-1">
+            <NotesCard meeting={meeting} side={side} viewOnly={viewOnly} visibility="shared" notes={content.notes} />
+            <NotesCard meeting={meeting} side={side} viewOnly={viewOnly} visibility="private" notes={content.notes} />
+          </DashRow>
+        </Dash>
       )}
       {participant && !viewOnly ? (
         <MeetingDialogs meeting={meeting} content={content} side={side} today={today} doing={overlay.value} canChange={canChange} onOpenChange={overlay.onOpenChange} onClose={overlay.close} />

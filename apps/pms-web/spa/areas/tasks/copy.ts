@@ -13,7 +13,7 @@ export const TASKS = {
   empty: 'Nothing to do right now.',
   emptyBody: 'When a check-in opens for you, it shows here with its due date.',
   /** The card the tasks sit in, the filter over it, and how a row says when. */
-  card: { heading: 'Open tasks', more: 'More for open tasks', filterLabel: 'Show tasks', sharedFoot: (context: string) => `All from ${context}` },
+  card: { heading: 'Open tasks', info: 'Check-ins to hold and to acknowledge, the most urgent first.', more: 'More for open tasks', filterLabel: 'Show tasks', sharedFoot: (context: string) => `All from ${context}` },
   filters: { all: 'All', overdue: 'Overdue', thisWeek: 'This week', later: 'Later' } as const,
   row: {
     today: 'Today',
@@ -33,7 +33,6 @@ export const TASKS = {
     laterHelp: 'More than a week away',
     label: 'Task figures',
     nothingHere: 'Nothing in this group',
-    nothingHereBody: 'Choose All to see every open task.',
     ofOpen: (total: number): string => `of ${total}`,
   },
   /** No list could be read on this visit *(proposal)*. */

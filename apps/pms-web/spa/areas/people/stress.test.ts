@@ -33,6 +33,7 @@ const roster = (items: WsPeopleAdminRow[]) =>
 
 /** The one fixed-height card the table sits in, in the dashboard's chart row. */
 const tableCard = (): HTMLElement => {
+  // an empty card is the kit's EmptyCard: the same fixed card, with one muted line
   const found = main().querySelector<HTMLElement>('[data-tour="people.list"] [data-component="card"][data-fixed]');
   expect(found, 'the table is in a fixed-height card').not.toBeNull();
   return found as HTMLElement;
@@ -94,15 +95,14 @@ describe('People with no one: the card keeps its box', () => {
   it('keeps the fixed card, with the empty state inside it, in the directory, the admin table and the departments', async () => {
     const worker = signedIn(ADMIN, { ...directory([]), ...departmentsOf([]), ...roster([]) });
     const { go } = await open('/people', worker, PEOPLE.directory.empty.title);
-    expect(within(tableCard()).getByText(PEOPLE.directory.empty.title)).toBeTruthy();
+    expect(within(tableCard()).getByText(new RegExp(PEOPLE.directory.empty.title))).toBeTruthy();
     expect(within(tableCard()).getByRole('heading', { level: 2 }).textContent).toBe(PEOPLE.cards.directory);
     await go('/people?view=admin');
-    await screen.findByText(PEOPLE.admin.empty.title);
-    expect(within(tableCard()).getByText(PEOPLE.admin.empty.title)).toBeTruthy();
+    await screen.findByText(new RegExp(PEOPLE.admin.empty.title));
+    expect(within(tableCard()).getByText(new RegExp(PEOPLE.admin.empty.title))).toBeTruthy();
     await go('/people?view=departments');
-    await screen.findByText(PEOPLE.departments.empty.title);
-    expect(within(tableCard()).getByText(PEOPLE.departments.empty.title)).toBeTruthy();
-    expect(within(tableCard()).getByRole('status').textContent).toBe(''); // no range for no rows, and the pager's box stays
+    await screen.findByText(new RegExp(PEOPLE.departments.empty.title));
+    expect(within(tableCard()).getByText(new RegExp(PEOPLE.departments.empty.title))).toBeTruthy();
   });
 
   it('keeps the fixed card when the read fails: the message is inside it', async () => {

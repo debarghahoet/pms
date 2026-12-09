@@ -1,13 +1,12 @@
 // The three figures above the list: the next meeting, the action items still open and the meetings held in the last
-// 30 days, each with its comparison and the way to the records behind it. The skeleton shares them, so the loading
-// page stands in the same boxes.
+// 30 days, each with its comparison. The skeleton shares them, so the loading page stands in the same boxes. They only read;
+// the tabs below choose. No figure here is good or bad on its own, so the values stay in the neutral ink.
 import type { WsMeetingFigures } from '@pms/contracts/api';
-import { Delta, KpiStrip } from '@pms/ui';
+import { KpiStrip, KpiStripItem } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { daysBetween } from '../../../format.ts';
-import { Kpi } from '../../_kit/Kpi.tsx';
 import { ONE_ON_ONES } from '../copy.ts';
-import { listHref, meetingHref, otherPerson, whenOf } from '../model.ts';
+import { meetingHref, otherPerson, whenOf } from '../model.ts';
 
 /** The words for how far off a day is: "Today", "Tomorrow", "In 5 days". */
 function whenWords(date: string, today: string): string {
@@ -21,43 +20,41 @@ export interface TilesProps {
   figures: WsMeetingFigures | null;
   today: string;
   me: string;
-  /** An administrator viewing as someone cannot schedule, so the first tile does not point at the form. */
-  viewOnly?: boolean;
 }
 
-export function Tiles({ figures, today, me, viewOnly = false }: TilesProps): ReactNode {
+export function Tiles({ figures, today, me }: TilesProps): ReactNode {
   const loading = figures === null;
   const next = figures?.next ?? null;
   const held = figures?.completedLast30 ?? 0;
   const before = figures?.completedPrevious30 ?? 0;
   const overdue = figures?.overdueActionItems ?? 0;
-  const nextLink = next !== null ? { href: meetingHref(next.id), linkText: ONE_ON_ONES.tiles.openNext } : viewOnly ? {} : { href: listHref({ schedule: 'new' }), linkText: ONE_ON_ONES.tiles.scheduleOne };
+  const t = ONE_ON_ONES.tiles;
   return (
-    <KpiStrip>
-      <Kpi
-        label={ONE_ON_ONES.tiles.next}
-        value={next === null ? ONE_ON_ONES.tiles.nextNone : whenWords(next.scheduledOn, today)}
+    <KpiStrip aria-label={t.label}>
+      <KpiStripItem
+        label={t.next}
+        info={t.nextInfo}
+        value={next === null ? t.nextNone : whenWords(next.scheduledOn, today)}
         loading={loading}
-        helper={next === null ? ONE_ON_ONES.tiles.nextEmpty : ONE_ON_ONES.tiles.nextWith(otherPerson(next, me).displayName, whenOf(next, today))}
-        {...nextLink}
+        helper={next === null ? t.nextEmpty : t.nextWith(otherPerson(next, me).displayName, whenOf(next, today))}
+        {...(next === null ? {} : { href: meetingHref(next.id), linkText: t.openNext })}
       />
-      <Kpi
-        label={ONE_ON_ONES.tiles.actions}
+      <KpiStripItem
+        label={t.actions}
+        info={t.actionsInfo}
         value={figures?.openActionItems ?? 0}
-        unit={ONE_ON_ONES.tiles.actionsUnit}
-        tone={overdue > 0 ? 'warning' : 'neutral'}
+        countUp
+        unit={t.actionsUnit}
         loading={loading}
-        helper={overdue > 0 ? ONE_ON_ONES.tiles.overdue(overdue) : ONE_ON_ONES.tiles.noneOverdue}
-        href={listHref({ tab: 'actions' })}
-        linkText={ONE_ON_ONES.tiles.showActions}
+        helper={overdue > 0 ? t.overdue(overdue) : t.noneOverdue}
       />
-      <Kpi
-        label={ONE_ON_ONES.tiles.completed}
+      <KpiStripItem
+        label={t.completed}
+        info={t.completedInfo}
         value={held}
+        countUp
         loading={loading}
-        helper={before === 0 ? ONE_ON_ONES.tiles.noEarlier : <Delta value={held - before} period={ONE_ON_ONES.tiles.vsEarlier} />}
-        href={listHref({ tab: 'past' })}
-        linkText={ONE_ON_ONES.tiles.showPast}
+        {...(before === 0 ? { helper: t.noEarlier } : { delta: { value: held - before, period: t.vsEarlier } })}
       />
     </KpiStrip>
   );

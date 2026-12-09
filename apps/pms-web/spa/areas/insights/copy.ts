@@ -57,6 +57,7 @@ export const INSIGHTS = {
   figures: { dash: '–', percent: (n: number): string => `${n}%` },
   attention: {
     title: 'Needs attention',
+    info: 'What most needs a conversation, and the people behind it.',
     more: 'More for needs attention',
     /** A row's link name: what it counts, how many, and where it goes. */
     rowName: (line: string, n: number): string => `${line}: ${n}. See the people.`,
@@ -73,18 +74,22 @@ export const INSIGHTS = {
   tiles: {
     label: 'Insight figures',
     goals: 'Active goals',
+    goalsInfo: 'Goals that are active now, for everyone in view.',
     stale: (n: number): string => (n === 0 ? 'All updated' : `${short(n)} not updated`),
     noGoals: 'No goals yet',
     aligned: 'Aligned to a company goal',
+    alignedInfo: 'Active goals that are a company goal or sit under one, as a share of all active goals.',
     unaligned: (n: number): string => (n === 0 ? 'All aligned' : `${short(n)} unaligned`),
     showUnaligned: 'See the people with goals that are not aligned',
     targets: 'Target achievement',
+    targetsInfo: 'The average achievement of active targets whose period includes today.',
     behind: (behind: number, count: number): string => `${short(behind)} of ${short(count)} behind`,
     showBehind: 'See the people with targets behind pace',
     noTargets: 'No targets yet',
     /** The unit of a share, written beside its figure. */
     percent: '%',
     meetings: 'One-on-ones in 30 days',
+    meetingsInfo: 'One-on-ones held in the last 30 days, each counted once, against the 30 days before.',
     vsBefore: 'vs prior',
     noMeetings: 'None in 30 days',
     showHeld: 'See who held a one-on-one',
@@ -93,6 +98,7 @@ export const INSIGHTS = {
   /** The weekly chart: goal updates and one-on-ones held, side by side over the last 8 weeks. */
   activity: {
     title: 'Activity each week',
+    info: 'Updates to key results and one-on-ones held, in each of the last 8 weeks. A week is the 7 days up to its date.',
     chart: 'Goal updates and one-on-ones held each week, last 8 weeks',
     goals: 'Goal updates',
     meetings: 'One-on-ones held',
@@ -102,6 +108,7 @@ export const INSIGHTS = {
   },
   goals: {
     title: 'Goals by status',
+    info: 'Active goals by how their owners last said they are going.',
     chart: 'Active goals by status',
     empty: 'No active goals yet.',
     more: 'More for goals by status',
@@ -110,6 +117,7 @@ export const INSIGHTS = {
   },
   feedback: {
     title: 'Feedback',
+    info: 'The share of feedback answers that have come back, for requests made in the last 90 days.',
     chart: 'Feedback answered',
     caption: 'answered',
     none: 'No feedback asked in the last 90 days.',
@@ -119,9 +127,9 @@ export const INSIGHTS = {
   },
   reviews: {
     title: 'Reviews',
+    info: 'Where each person is in the current review cycle, from what has been submitted.',
     chart: 'People at each stage of the review',
-    noCycle: 'No review cycle is running.',
-    noCycleBody: 'When one starts, its progress shows here.',
+    noCycle: 'No review cycle is running. When one starts, its progress shows here.',
     more: 'More for reviews',
     cycleName: (name: string): string => name,
     cycleStates: { draft: 'Draft', self_review: 'Self review', manager_review: 'Manager review', calibration: 'Calibration', published: 'Published', closed: 'Closed' } as const,
@@ -141,16 +149,16 @@ export const INSIGHTS = {
     } as const satisfies Record<WsInsightsReviewStage, string>,
   },
   empty: {
-    title: 'Nothing to measure yet',
-    body: 'Figures appear as the people you lead set goals, take on targets, hold one-on-ones and answer feedback.',
+    message: 'Nothing to measure yet. Figures appear as the people you lead set goals, take on targets, hold one-on-ones and answer feedback.',
     action: 'Open goals',
   },
   people: {
     caption: 'Insights by person',
     cardTitle: 'People',
+    info: 'Each person in view, with their goals, one-on-ones, feedback and review. A column heading sorts the list.',
     more: 'More for people',
     pager: { range: (from: number, to: number, total: number): string => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },
-    none: { title: 'No one to show', body: 'No one matches this department.', action: 'Show all departments', addTitle: 'No people yet', addBody: 'Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
+    none: { message: 'No one matches this department.', action: 'Show all departments', addMessage: 'No people yet. Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
     noValue: 'None yet',
     never: 'Never',
     columns: {

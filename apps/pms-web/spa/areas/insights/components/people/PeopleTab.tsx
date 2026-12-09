@@ -33,10 +33,10 @@ export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartme
   const dir = search.dir ?? 'asc';
   const column = columnOfSort(sort);
   const page = rows.slice(start, start + PEOPLE_PAGE);
-  if (rows.length === 0 && search.department !== undefined) {
+  if (rows.length === 0) {
     return (
       <DashRow height="chart" columns="1" tour="insights.list">
-        <NoneInDepartment onShowAll={onShowAllDepartments} />
+        {search.department !== undefined ? <NoneInDepartment onShowAll={onShowAllDepartments} /> : <NoPeopleYet onAdd={onAddPeople} />}
       </DashRow>
     );
   }
@@ -49,6 +49,7 @@ export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartme
         padding="sm"
         icon="chart"
         heading={INSIGHTS.people.cardTitle}
+        info={INSIGHTS.people.info}
         {...(rows.length > PEOPLE_PAGE ? { footer: <Pager start={start} pageSize={PEOPLE_PAGE} total={rows.length} onChange={setStart} labels={INSIGHTS.people.pager} /> } : {})}
       >
         <DataTable
@@ -67,7 +68,6 @@ export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartme
             const wanted = SORT_OF_COLUMN[next.id];
             onSort({ sort: wanted === 'name' ? undefined : wanted, dir: wanted === sort && dir === 'asc' ? 'desc' : undefined });
           }}
-          empty={<NoPeopleYet onAdd={onAddPeople} />}
         />
       </Card>
     </DashRow>

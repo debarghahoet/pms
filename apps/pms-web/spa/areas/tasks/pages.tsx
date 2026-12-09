@@ -30,17 +30,18 @@ export function TasksPage(): ReactNode {
   const readOnly = useSyncExternalStore(system.subscribe, () => system.getSnapshot().notice) === 'read-only';
   const [today] = useState(istToday);
   const tryAgain = <TryAgain run={() => router.invalidate()} label={TASKS.reload} pendingLabel={TASKS.reloading} />;
+  const reload = { label: TASKS.reload, onPress: () => void router.invalidate() };
 
   const shown = tasks === null ? [] : due === undefined ? tasks : tasks.filter((task) => groupOf(task, today) === due);
   const shared = sharedContext(shown);
   const rows = shown.map((task) => rowOf(task, today, shared));
   const message =
     tasks === null
-      ? { title: TASKS.failed, action: tryAgain }
+      ? { text: TASKS.failed, action: reload }
       : tasks.length === 0
-        ? { title: TASKS.empty, body: TASKS.emptyBody }
+        ? { text: `${TASKS.empty} ${TASKS.emptyBody}` }
         : shown.length === 0
-          ? { title: TASKS.tiles.nothingHere, body: TASKS.tiles.nothingHereBody }
+          ? { text: TASKS.tiles.nothingHere }
           : undefined;
   return (
     <Page title={TASKS.title}>

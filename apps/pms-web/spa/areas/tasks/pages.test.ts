@@ -58,6 +58,7 @@ const LATER_DELEGATED: Task = {
 };
 
 const reads = (worker: { calls: string[] }) => worker.calls.filter((call) => call === 'GET /api/v1/me/tasks').length;
+const startsWith = (text: string) => (content: string) => content.startsWith(text);
 const link = (name: string) => screen.getByRole('link', { name });
 const described = (element: Element) =>
   (element.getAttribute('aria-describedby') ?? '')
@@ -166,17 +167,17 @@ describe('SCR-02: the list', () => {
 
   it('says there is nothing to do, with no list, when API-007 sends none', async () => {
     await openTasks(signedIn());
-    expect(screen.getByText(TASKS.empty)).toBeTruthy();
-    // the card's heading is the h2 and the empty state its h3, so the outline has no level missing
-    expect(headingLevels()).toEqual([1, 2, 3]);
+    expect(screen.getByText(startsWith(TASKS.empty))).toBeTruthy();
+    // the card's heading is the h2 and its empty line has none, so the outline has no level missing
+    expect(headingLevels()).toEqual([1, 2]);
     expect(within(card()).queryByRole('list')).toBeNull();
   });
 
   it('keeps the card, and says so, when the filter opens a group that has nothing in it', async () => {
     const worker = checkinWorker({ assignment: 'pending', otherTasks: [] });
     await openTasks(worker, '/tasks?due=overdue');
-    expect(headingLevels()).toEqual([1, 2, 3]);
-    expect(screen.getByRole('heading', { level: 3, name: TASKS.tiles.nothingHere })).toBeTruthy();
+    expect(headingLevels()).toEqual([1, 2]);
+    expect(within(card()).getByText(TASKS.tiles.nothingHere)).toBeTruthy();
   });
 
   it('has an h1, then the card as an h2, with no heading level missing', async () => {
@@ -233,7 +234,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
-    expect(screen.getByText(TASKS.empty)).toBeTruthy();
+    expect(screen.getByText(startsWith(TASKS.empty))).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
     expect(announced().filter((said) => said === TASKS.title)).toHaveLength(1);
   });
@@ -246,7 +247,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     expect(screen.getByText(TASKS.failed)).toBeTruthy();
     up = true;
     await press(TASKS.reload);
-    expect(await screen.findByText(TASKS.empty)).toBeTruthy();
+    expect(await screen.findByText(startsWith(TASKS.empty))).toBeTruthy();
     expect(screen.queryByText(TASKS.failed)).toBeNull();
   });
 
@@ -336,7 +337,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'))).toBeTruthy();
     expect(await showsDuring(HOLD, () => go('/tasks'))).toBe(false);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title);
-    expect(screen.getByText(TASKS.empty)).toBeTruthy();
+    expect(screen.getByText(startsWith(TASKS.empty))).toBeTruthy();
     expect(reads(worker)).toBe(2); // read again on arrival
   });
 
@@ -349,7 +350,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     await press(ACKNOWLEDGE.button);
     expect(await screen.findByText(ACKNOWLEDGE.done('Wed 24 Feb 2027', false), { selector: 'p' })).toBeTruthy();
     expect(await showsDuring('Acknowledge your check-in', () => go('/tasks'))).toBe(false);
-    expect(screen.getByText(TASKS.empty)).toBeTruthy();
+    expect(screen.getByText(startsWith(TASKS.empty))).toBeTruthy();
     expect(reads(worker)).toBe(2);
   });
 });
