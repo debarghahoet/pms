@@ -85,7 +85,7 @@ export const TARGETS = {
       title: 'No targets yet',
       body: 'Your manager sets your targets. Once one is set, it appears here with its progress and your entries.',
       bodyForManager:
-        'Your manager sets your targets. Once one is set, it appears here with its progress and your entries. You can also set targets for your team. Open Team targets to start.',
+        'Your manager sets your targets. Once one is set, it appears here with its progress and your entries. You can also set targets for your team. Open team targets to start.',
       teamAction: 'Open team targets',
       past: { title: 'No past targets', body: 'Targets whose period has ended are listed here.' },
       archived: { title: 'No archived targets', body: 'Archived targets are listed here, with their entries.' },
@@ -107,7 +107,7 @@ export const TARGETS = {
     },
   },
   menu: { addEntry: 'Add entry', edit: 'Edit target', archive: 'Archive target' },
-  viewOnly: 'You are viewing as someone else, so nothing can be changed.',
+  viewOnly: 'You’re viewing as someone else. Nothing can be changed.',
 
   entry: {
     title: 'Add entry',

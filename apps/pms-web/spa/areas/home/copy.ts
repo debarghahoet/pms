@@ -58,7 +58,7 @@ export const HOME_PAGE = {
     showFewer: 'Show fewer',
     empty: {
       title: 'Nothing needs you right now',
-      body: 'Feedback you are asked for, reviews, goal updates and one-on-ones appear here as they come due.',
+      body: 'Feedback requests, reviews, goal updates and 1:1s appear here as they come due.',
       action: 'Open your goals',
     },
     /** The kind's chip. */
@@ -129,11 +129,11 @@ export const HOME_PAGE = {
       first_goal: { title: 'Set your first goal', hint: 'Say what you want to achieve this quarter.', action: 'Set a goal' },
       key_result: { title: 'Add a key result', hint: 'Make the goal measurable, with a number to reach.', action: 'Add a key result' },
       progress_update: { title: 'Update your progress', hint: 'Record where a key result stands today.', action: 'Update progress' },
-      one_on_one: { title: 'Schedule a one-on-one', hint: 'Put time in the diary with your manager or someone you manage.', action: 'Schedule one' },
+      one_on_one: { title: 'Schedule a 1:1', hint: 'Put time in the diary with your manager or someone you manage.', action: 'Schedule one' },
       feedback: { title: 'Give a piece of feedback', hint: 'Tell a colleague what they did well, or what would help.', action: 'Give feedback' },
       approve_goal: { title: 'Approve a goal', hint: 'Goals your reports send you wait for your decision.', action: 'Open goals' },
       set_target: { title: 'Set a target for a report', hint: 'A number to reach over a period, such as calls made.', action: 'Set a target' },
-      meet_reports: { title: 'Hold a one-on-one with each report', hint: 'One conversation with every person who reports to you.', action: 'Open one-on-ones' },
+      meet_reports: { title: 'Hold a 1:1 with each report', hint: 'One conversation with every person who reports to you.', action: 'Open 1:1s' },
       add_people: { title: 'Add people', hint: 'Everyone who will use the workspace, and who they report to.', action: 'Add people' },
       departments: { title: 'Create departments', hint: 'So goals and people can be grouped.', action: 'Add a department' },
       company_goal: { title: 'Set a company objective', hint: 'The goal everyone else can align to.', action: 'Set an objective' },
@@ -256,7 +256,7 @@ export const HOME_PAGE = {
       returned > 0 ? `${plural(total, 'draft', 'drafts')}, ${returned} sent back` : plural(total, 'draft', 'drafts'),
     empty: {
       title: 'No goals in this period',
-      body: 'Set a goal with key results, and its progress shows up here.',
+      body: 'Set a goal with key results. Its progress shows up here.',
       action: 'Set a goal',
     },
   },
@@ -275,17 +275,17 @@ export const HOME_PAGE = {
   },
 
   oneOnOnes: {
-    title: 'One-on-ones',
-    all: 'All one-on-ones',
-    heldWord: (n: number) => (n === 1 ? 'one-on-one held' : 'one-on-ones held'),
+    title: '1:1s',
+    all: 'All 1:1s',
+    heldWord: (n: number) => (n === 1 ? '1:1 held' : '1:1s held'),
     upNext: 'Up next',
     overdue: (n: number) => `${n} overdue`,
     with: (name: string) => `With ${name}`,
     actions: (n: number) => plural(n, 'action item', 'action items'),
     empty: {
-      title: 'No one-on-ones booked',
+      title: 'No 1:1s booked',
       body: 'Book one with your manager or a report. It shows up here.',
-      action: 'Schedule a one-on-one',
+      action: 'Schedule a 1:1',
     },
   },
 

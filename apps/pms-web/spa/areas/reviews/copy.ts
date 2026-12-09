@@ -87,7 +87,7 @@ export const REVIEWS = {
       wait: {
         self_review: 'Your self review is in. Your manager writes theirs next.',
         manager_review: 'Your manager is writing their assessment.',
-        calibration: 'Final grades are being settled. You will see yours when they are published.',
+        calibration: 'Final grades are being settled. You’ll see yours when they’re published.',
         draft: 'This cycle has not started.',
         published: 'Your review is not part of the published grades.',
         closed: 'This cycle is closed.',
@@ -202,7 +202,7 @@ export const REVIEWS = {
     },
     drawer: {
       title: 'Review cycle',
-      missing: 'This cycle is not available. It may have been removed.',
+      missing: 'This cycle isn’t available. It may have been removed.',
       failed: "This cycle couldn't be loaded.",
       stage: 'Stage',
       period: 'Period',
@@ -227,7 +227,7 @@ export const REVIEWS = {
         action: 'Publish grades',
         title: (name: string) => `Publish grades for "${name}"?`,
         body: (graded: number, without: number) =>
-          `${plural(graded, 'person sees', 'people see')} their final grade and their manager's comments now.${without > 0 ? ` ${plural(without, 'person has', 'people have')} no final grade yet and ${without === 1 ? 'is' : 'are'} not published.` : ''} This cannot be undone.`,
+          `${plural(graded, 'person sees', 'people see')} their final grade and their manager's comments now.${without > 0 ? ` ${plural(without, 'person has', 'people have')} no final grade yet and ${without === 1 ? 'is' : 'are'} not published.` : ''} This can’t be undone.`,
         done: (published: number) => `Grades published for ${plural(published, 'person', 'people')}`,
       },
       published: { action: 'Close the cycle', title: (name: string) => `Close "${name}"?`, body: 'People can no longer acknowledge their results. Grades stay visible in their history.', done: 'The cycle is closed' },
@@ -264,7 +264,7 @@ export const REVIEWS = {
     tiles: {
       label: 'Calibration figures',
       inCycle: 'In the cycle',
-      inCycleInfo: 'Everyone in the cycle except you: your own review is not counted or listed here, and another admin sets its grade.',
+      inCycleInfo: 'Everyone in the cycle except you. Your own review isn’t counted or listed here, and another admin sets its grade.',
       graded: 'Graded',
       proposed: 'Proposed',
       published: 'Published',
@@ -346,7 +346,7 @@ export const REVIEWS = {
     },
     drawer: {
       title: (name: string) => `Calibrate ${name}`,
-      missing: 'This review is not available.',
+      missing: 'This review isn’t available.',
       failed: "This review couldn't be loaded.",
       self: 'Self review',
       selfNone: 'Not sent yet.',
@@ -377,7 +377,7 @@ export const REVIEWS = {
     },
     empty: {
       title: 'Nothing to calibrate yet',
-      body: 'Calibration opens after managers have written their assessments. Move a cycle on from the Cycles page when they are done.',
+      body: 'Calibration opens after managers have written their assessments. Move a cycle on from the Cycles page when they’re done.',
       action: 'Go to cycles',
     },
   },
@@ -408,7 +408,7 @@ export const REVIEWS = {
     added: (place: number) => `Grade ${place} added`,
     fields: { label: 'Name', description: 'What it means', band: 'Performance band', share: 'Expected share (%)' },
     bandHelp: 'Where this grade sits when performance is set against potential.',
-    shareHelp: 'New cycles copy this scale; a cycle already made keeps its own. A share is the part of the people a grade is expected for: leave every share empty, or make them add to 100.',
+    shareHelp: 'New cycles copy this scale. A cycle already made keeps its own. A share is the part of people a grade is expected for. Leave every share empty, or make them add up to 100.',
     gradeN: (n: number) => `Grade ${n}`,
     total: (sum: number) => `Expected shares add up to ${sum}%`,
     totalNone: 'No expected shares set',
@@ -451,9 +451,9 @@ export const REVIEWS = {
       noManager: 'No manager recorded',
       grade: 'Final grade',
     },
-    viewOnly: 'You are viewing this review as someone else, so nothing here can be changed.',
+    viewOnly: 'You’re viewing this review as someone else. Nothing here can be changed.',
     notOpen: {
-      self: 'The self review is not open. It can be written while the cycle is in self review.',
+      self: 'The self review isn’t open yet. You can write it while the cycle is in self review.',
       manager: 'The assessment opens when the cycle moves to manager review.',
     },
     self: {

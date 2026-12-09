@@ -16,9 +16,9 @@ export const TRY_AGAIN = {
  */
 export const NOTICE_TEXT = {
   paused:
-    'The PMS is paused until 05:30 IST because it reached its daily usage limit. Deadlines that fall in the pause will be extended.',
+    'The PMS is paused until 05:30 IST, because it reached its daily usage limit. Deadlines during the pause will be extended.',
   'read-only':
-    'The PMS is read-only for maintenance. You can read everything you normally can; changes are paused. Your drafts are safe.',
+    'The PMS is read-only for maintenance. You can still read what you normally can. Changes are paused, and your drafts are safe.',
   network: "We can't reach the PMS right now.",
 } as const satisfies Record<NonNullable<SystemState['notice']>, string>;
 
@@ -43,7 +43,7 @@ export const PERSON_MENU = {
   /** ... and for someone who holds no role grant and has no reports. */
   noRole: 'Team member',
   /** A sign-out the API refused (a failure the notice bar does not already say). */
-  signOutFailed: "You couldn't be signed out. Try again.",
+  signOutFailed: "We couldn't sign you out. Try again.",
 } as const;
 
 export const SHELL = {
