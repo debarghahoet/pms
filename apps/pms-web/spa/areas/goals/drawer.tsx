@@ -8,7 +8,7 @@ import {
   type WsOkrKeyResult,
   type WsOkrObjectiveDetail,
 } from '@pms/contracts/api';
-import { Button, Dialog, Drawer, InlineMessage, Menu, PlainText, ProgressBar, SkeletonBar, SummaryList, Tabs, TextArea, Timeline, toast, type TimelineEntry } from '@pms/ui';
+import { Button, cx, Dialog, Drawer, InlineMessage, Menu, PlainText, ProgressBar, SkeletonBar, SummaryList, Tabs, TextArea, Timeline, toast, type TimelineEntry } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../apiClient.ts';
@@ -408,7 +408,7 @@ function Details({ detail, viewOnly, onHop, setMode, onRemove, onAlign }: Detail
 /** A goal named in the drawer, which opens it in place of this one: a button, so the move replaces the history entry. */
 function HopButton({ id, onHop, children }: { id: string; onHop: (id: string) => void; children: ReactNode }): ReactNode {
   return (
-    <Button variant="quiet" size="sm" onPress={() => onHop(id)}>
+    <Button variant="quiet" size="sm" className={cx(styles.hop)} onPress={() => onHop(id)}>
       {children}
     </Button>
   );

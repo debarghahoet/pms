@@ -5,6 +5,7 @@
   /* header to content: 24, as on My tasks */
   .page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
     min-inline-size: 0;
   }
@@ -22,6 +23,7 @@
   /* section to section: 32 */
   .body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);                    /* the one column shrinks with the page: a wide child (a row of tabs) scrolls itself */
     gap: var(--space-8);
     min-inline-size: 0;
   }

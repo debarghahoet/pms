@@ -15,6 +15,8 @@ export interface ViewAsButtonProps {
   person: { readonly id: string; readonly displayName: string };
   /** The button's look; a row action is `quiet`. */
   variant?: 'secondary' | 'quiet';
+  /** Say only "View as" on the button (a table row, where the name is already in the row); its accessible name still has the person's. */
+  compact?: boolean;
 }
 
 function reasonError(reason: string): string | undefined {
@@ -24,7 +26,7 @@ function reasonError(reason: string): string | undefined {
   return undefined;
 }
 
-export function ViewAsButton({ person, variant = 'secondary' }: ViewAsButtonProps): ReactElement | null {
+export function ViewAsButton({ person, variant = 'secondary', compact = false }: ViewAsButtonProps): ReactElement | null {
   const { api, session } = useWorkspace();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -49,8 +51,8 @@ export function ViewAsButton({ person, variant = 'secondary' }: ViewAsButtonProp
   const refused = start.error instanceof ApiError && start.error.kind === 'rejected';
   return (
     <>
-      <Button variant={variant} size="sm" onPress={() => setOpen(true)}>
-        {VIEW_AS.button.open(person.displayName)}
+      <Button variant={variant} size="sm" onPress={() => setOpen(true)} {...(compact ? { 'aria-label': VIEW_AS.button.open(person.displayName) } : {})}>
+        {compact ? VIEW_AS.button.short : VIEW_AS.button.open(person.displayName)}
       </Button>
       <Dialog
         variant="form"

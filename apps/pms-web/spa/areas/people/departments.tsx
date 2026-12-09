@@ -27,9 +27,9 @@ export interface DepartmentsViewProps {
 export function DepartmentsView({ departments, peopleHref, onAdd, onEdit }: DepartmentsViewProps): ReactNode {
   const viewOnly = useViewOnly();
   const columns: DataTableColumn<WsPeopleDepartment>[] = [
-    { id: 'name', header: PEOPLE.departments.columns.name, cell: (d) => <span className={styles.name}>{d.name}</span>, width: '28%' },
-    { id: 'parent', header: PEOPLE.departments.columns.parent, cell: (d) => <span className={styles.text}>{d.parent?.name ?? PEOPLE.departments.topLevel}</span> },
-    { id: 'head', header: PEOPLE.departments.columns.head, cell: (d) => (d.head === null ? <span className={styles.muted}>{PEOPLE.departments.noHead}</span> : <PersonCell name={d.head.displayName} />) },
+    { id: 'name', header: PEOPLE.departments.columns.name, cell: (d) => <span className={styles.name}>{d.name}</span>, width: '22%' },
+    { id: 'parent', header: PEOPLE.departments.columns.parent, cell: (d) => <span className={styles.text}>{d.parent?.name ?? PEOPLE.departments.topLevel}</span>, width: '18%' },
+    { id: 'head', header: PEOPLE.departments.columns.head, cell: (d) => (d.head === null ? <span className={styles.muted}>{PEOPLE.departments.noHead}</span> : <PersonCell name={d.head.displayName} />), width: '28%' },
     {
       id: 'people',
       header: PEOPLE.departments.columns.people,
@@ -46,8 +46,8 @@ export function DepartmentsView({ departments, peopleHref, onAdd, onEdit }: Depa
       hideHeader: true,
       align: 'end',
       cell: (d) => (
-        <Button variant="quiet" size="sm" {...viewOnlyProps(viewOnly)} onPress={() => onEdit(d.id)}>
-          {PEOPLE.departments.editLabel(d.name)}
+        <Button variant="quiet" size="sm" aria-label={PEOPLE.departments.editLabel(d.name)} {...viewOnlyProps(viewOnly)} onPress={() => onEdit(d.id)}>
+          {PEOPLE.departments.editShort}
         </Button>
       ),
     },

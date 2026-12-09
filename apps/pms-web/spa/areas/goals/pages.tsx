@@ -343,7 +343,7 @@ function Approvals({ items, search, viewOnly }: { items: readonly WsOkrObjective
       <Dialog
         variant="form"
         title={GOALS.approvals.returnTitle}
-        description={returning === null ? undefined : `${GOALS.approvals.returnBody} ${returning.title}`}
+        description={returning === null ? undefined : `${GOALS.approvals.returnBody} ${GOALS.approvals.returnGoal(returning.title)}`}
         isOpen={returning !== null}
         onOpenChange={(open) => {
           if (!open) setReturning(null);

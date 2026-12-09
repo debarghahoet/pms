@@ -136,6 +136,19 @@ function PendingRows(): ReactElement {
   );
 }
 
+/** The navigation's scroll area: when the window is too short for every item, the current item is brought into view as the page changes. */
+function NavScroll({ watch, children }: { watch: unknown; children: ReactNode }): ReactElement {
+  const area = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    area.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [watch]);
+  return (
+    <div ref={area} className={styles.scroll}>
+      {children}
+    </div>
+  );
+}
+
 /**
  * CMP-64: the page frame around every route. A dashboard: from 1024 px a fixed sidebar (the mark, the navigation in
  * groups, the tour, the collapse control, the person) beside a content column (banners, a slim sticky top bar, the one
@@ -179,7 +192,7 @@ export function AppShell(props: AppShellProps): ReactElement {
           </AriaButton>
         ) : null}
       </div>
-      <div className={styles.scroll}>{variant === 'pending' ? <PendingRows /> : nav}</div>
+      <NavScroll watch={section}>{variant === 'pending' ? <PendingRows /> : nav}</NavScroll>
       {variant === 'pending' ? null : (
         <div className={styles.footer}>
           {/* the row is held whether or not a tour can start yet (the tours are known a moment after the page), so the foot never changes height */}

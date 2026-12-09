@@ -244,6 +244,7 @@
   @media (min-width: 600px) {
     .gradeFields {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: end;                                       /* the band's select and the share's input sit on one line, whatever the help above each */
     }
 
     .span {

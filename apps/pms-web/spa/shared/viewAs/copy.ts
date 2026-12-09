@@ -19,6 +19,7 @@ export const VIEW_AS = {
   },
   button: {
     open: (name: string) => `View as ${name}`,
+    short: 'View as',
   },
   dialog: {
     title: (name: string) => `View as ${name}`,

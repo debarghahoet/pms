@@ -182,7 +182,7 @@ export function CalibrationTab({ data, outOfDate, tabs, search }: CalibrationTab
         />
       </CardGrid>
 
-      <div className={styles.pair}>
+      <div className={styles.panel}>
         <Section title={C.distribution.heading} note={C.distribution.note}>
           <div className={styles.stack}>
             <BarChart

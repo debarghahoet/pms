@@ -230,6 +230,7 @@ export const PEOPLE = {
     topLevel: 'Top level',
     noHead: 'No head',
     editLabel: (name: string): string => `Edit ${name}`,
+    editShort: 'Edit',
     empty: {
       title: 'No departments yet',
       body: 'Create the departments people belong to. Filters and reports follow them.',

@@ -3,7 +3,7 @@
 // every overlay (a person's details, the add and edit drawers, the department dialog) has a key of its own, so any state
 // of the page can be bookmarked, shared and returned to with Back.
 import { type WsPeopleAdminRow, type WsPeopleCard } from '@pms/contracts/api';
-import { Button, cx, DataTable, type DataTableColumn, EmptyState, Menu, StatusChip, Tabs } from '@pms/ui';
+import { Button, Card, cx, DataTable, type DataTableColumn, EmptyState, Menu, StatusChip, Tabs } from '@pms/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef } from 'react';
@@ -257,7 +257,7 @@ function AdminView({ search, departments, setSearch, actions, personHref, onAdd,
   useLastPage(read.isPlaceholderData ? undefined : read.data?.total, filters.page, setSearch);
 
   const columns: DataTableColumn<WsPeopleAdminRow>[] = [
-    { id: 'person', header: PEOPLE.admin.columns.person, cell: (p) => <PersonCell name={p.displayName} line={p.workEmail} />, width: '28%' },
+    { id: 'person', header: PEOPLE.admin.columns.person, cell: (p) => <PersonCell name={p.displayName} line={p.workEmail} />, width: '34%' },
     { id: 'department', header: PEOPLE.admin.columns.department, cell: (p) => <span className={styles.text}>{p.department?.name ?? PEOPLE.noDepartment}</span> },
     { id: 'manager', header: PEOPLE.admin.columns.manager, cell: (p) => <span className={styles.text}>{p.manager?.displayName ?? PEOPLE.noManager}</span> },
     {
@@ -282,7 +282,7 @@ function AdminView({ search, departments, setSearch, actions, personHref, onAdd,
         <span className={styles.rowActions}>
           {p.state === 'deactivated' || p.id === session.person.id ? null : (
             <span data-tour={rows[0]?.id === p.id ? 'people.viewas' : undefined}>
-              <ViewAsButton person={{ id: p.id, displayName: p.displayName }} variant="quiet" />
+              <ViewAsButton person={{ id: p.id, displayName: p.displayName }} variant="quiet" compact />
             </span>
           )}
           <Menu label={PEOPLE.actions.menuLabel} items={actions.items(asTarget(p))} variant="quiet" size="sm" align="end" />
@@ -399,7 +399,9 @@ export function PersonPage(): ReactNode {
       }
     >
       {outOfDate ? <PageError variant="warning" /> : null}
-      <PersonBody data={data} admin={admin ? (row ?? null) : undefined} hrefOf={(target) => `/people/${target}`} />
+      <Card>
+        <PersonBody data={data} admin={admin ? (row ?? null) : undefined} hrefOf={(target) => `/people/${target}`} />
+      </Card>
       {actions.dialogs}
     </Page>
   );

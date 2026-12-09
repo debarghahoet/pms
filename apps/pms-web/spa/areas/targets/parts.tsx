@@ -143,11 +143,11 @@ export function PersonCell({ name, designation }: { name: string; designation: s
 
 /** The team table's columns, without their cells: the loaded table adds them, the skeleton leaves them empty. */
 export const TEAM_COLUMNS = [
-  { id: 'person', header: TARGETS.team.columns.person, width: '22%' },
-  { id: 'target', header: TARGETS.team.columns.target, width: '18%' },
-  { id: 'achievement', header: TARGETS.team.columns.achievement, width: '14%' },
+  { id: 'person', header: TARGETS.team.columns.person, width: '20%' },
+  { id: 'target', header: TARGETS.team.columns.target, width: '17%' },
+  { id: 'achievement', header: TARGETS.team.columns.achievement, width: '12%' },
   { id: 'status', header: TARGETS.team.columns.status, width: '14%' },
-  { id: 'actual', header: TARGETS.team.columns.actual, width: '14%', align: 'end' },
+  { id: 'actual', header: TARGETS.team.columns.actual, width: '13%', align: 'end' },
   { id: 'last', header: TARGETS.team.columns.last, width: '10%' },
-  { id: 'actions', header: TARGETS.team.columns.actions, width: '8%', align: 'end', hideHeader: true },
+  { id: 'actions', header: TARGETS.team.columns.actions, width: '14%', align: 'end', hideHeader: true },
 ] as const;

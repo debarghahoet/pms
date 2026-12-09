@@ -86,6 +86,9 @@
     flex: none;
     color: var(--color-accent);                               /* a selected mark (D91); 3:1 or better on accent-subtle-bg */
   }
+  .value .tick {
+    display: none;                                            /* the button shows the chosen option's content: the tick is for the list */
+  }
   .option:not([data-selected]) .tick {
     visibility: hidden;                                       /* reserved, so choosing changes no width */
   }

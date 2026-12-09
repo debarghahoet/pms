@@ -123,6 +123,7 @@ export const GOALS = {
     returnedBody: 'The owner can change it and submit it again.',
     returnTitle: 'Return this goal',
     returnBody: 'Say what to change. The owner sees your note and can submit the goal again.',
+    returnGoal: (title: string): string => `Goal: “${title}”.`,
     returnNote: 'What should change',
     returnNoteHelp: 'Up to 500 characters.',
     returnConfirm: 'Return goal',

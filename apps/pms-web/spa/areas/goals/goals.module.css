@@ -33,6 +33,13 @@
     overflow-wrap: anywhere;
   }
 
+  /* a goal named in a row of the drawer: a quiet button that reads as its value, starting where the other values start */
+  .hop[data-variant="quiet"] {
+    place-items: center start;
+    margin-inline-start: calc(-1 * var(--space-3));
+    text-align: start;
+  }
+
   .muted {
     color: var(--color-text-muted);
     font-family: var(--text-help-family);
@@ -173,7 +180,11 @@
   .comment {
     display: grid;
     gap: var(--space-2);
-    justify-items: start;
+  }
+
+  /* the field takes the drawer's width; the button after it keeps its own */
+  .comment > :last-child {
+    justify-self: start;
   }
 
   .commentBody {

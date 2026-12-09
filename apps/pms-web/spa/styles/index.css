@@ -47,9 +47,18 @@
 
   /* A dashboard of cards: the kit's surfaces lift off the tinted canvas by a hairline and the card shadow. No kit surface sets a shadow of its own. */
   [data-component="card"],
-  [data-component="stat-tile"],
+  [data-component="stat-tile"][data-surface="card"],
   [data-component="data-table"],
   [data-component="empty-state"][data-bordered] {
     box-shadow: var(--shadow-1);
+  }
+}
+
+@layer components {
+  /* An empty state inside a table is the table's own body: the table's frame is its only border, not a second card inside it. */
+  [data-component="data-table"] [data-component="empty-state"][data-bordered] {
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
   }
 }

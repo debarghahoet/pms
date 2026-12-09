@@ -67,7 +67,7 @@ export function PersonBody({ data, admin, hrefOf }: PersonBodyProps): ReactNode 
           <ul className={styles.people} role="list">
             {directReports.map((report) => (
               <li key={report.id} className={styles.personRow}>
-                <Link href={hrefOf(report.id)}>
+                <Link href={hrefOf(report.id)} variant="standalone">
                   <PersonCell name={report.displayName} line={PEOPLE.role(report.designation, report.department?.name ?? null)} />
                 </Link>
               </li>

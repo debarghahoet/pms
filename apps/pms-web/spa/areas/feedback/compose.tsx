@@ -150,7 +150,7 @@ export function NewRequestDrawer(): ReactNode {
           <h3 className={styles.fieldTitle} id="feedback-reviewers">
             {FEEDBACK.newRequest.reviewers}
           </h3>
-          <p className={styles.muted}>{FEEDBACK.newRequest.reviewersHelp(total, WS_FEEDBACK_MAX_REVIEWERS)}</p>
+          <p className={styles.muted}>{FEEDBACK.newRequest.reviewersHelp(all.length, WS_FEEDBACK_MAX_REVIEWERS)}</p>
           <div className={styles.addRow}>
             <PersonPicker
               label={FEEDBACK.newRequest.addPerson}
