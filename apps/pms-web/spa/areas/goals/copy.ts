@@ -205,6 +205,7 @@ export const GOALS = {
     progress: 'Progress',
     status: 'Status',
     updated: 'Last update',
+    summaryLabel: 'Goal summary',
     progressText: (p: number): string => `${p}%`,
     returnedNote: (who: string, note: string): string => `${who} returned this goal: ${note}`,
     waiting: 'This goal is waiting for approval. Its owner can change it again once it is approved or returned.',

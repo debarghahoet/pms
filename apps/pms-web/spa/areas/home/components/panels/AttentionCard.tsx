@@ -1,10 +1,10 @@
 // "Needs your attention": the page's list of what is due, most urgent first (UX rule 1). Each row is one link; the list scrolls
 // inside its card, and the card is the chart row's height whether it holds one row or twelve. Empty, it says so, centred.
-import { Button, Card, EmptyState } from '@pms/ui';
+import { Button, Card } from '@pms/ui';
 import { type ReactNode, useId, useState } from 'react';
 import { HOME_PAGE } from '../../copy.ts';
 import type { AttentionRow } from '../../route.ts';
-import { NavButton } from '../NavButton.tsx';
+import { HomeEmptyCard } from '../HomeEmptyCard.tsx';
 import { AttentionItem } from '../attention/AttentionItem.tsx';
 import attention from '../attention/attention.module.css';
 
@@ -17,6 +17,9 @@ export function AttentionCard({ rows }: { rows: readonly AttentionRow[] }): Reac
   const listId = useId();
   const [all, setAll] = useState(false);
   const more = rows.length > ATTENTION_FIRST;
+  if (rows.length === 0) {
+    return <HomeEmptyCard icon="tasks" heading={A.title} message={A.empty.title} action={{ href: '/goals?view=mine', label: A.empty.action }} />;
+  }
   return (
     <Card
       as="section"
@@ -44,17 +47,12 @@ export function AttentionCard({ rows }: { rows: readonly AttentionRow[] }): Reac
       }}
     >
       <div data-tour="home.list" className={attention.list}>
-        {rows.length === 0 ? (
-          <EmptyState size="compact" title={A.empty.title} action={<NavButton href="/goals?view=mine">{A.empty.action}</NavButton>}>
-            {A.empty.body}
-          </EmptyState>
-        ) : (
+
           <ul id={listId} className={attention.rows} role="list">
             {(all ? rows : rows.slice(0, ATTENTION_FIRST)).map((row) => (
               <AttentionItem key={row.key} row={row} />
             ))}
           </ul>
-        )}
       </div>
     </Card>
   );

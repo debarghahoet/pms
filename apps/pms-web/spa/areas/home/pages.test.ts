@@ -269,7 +269,7 @@ describe('Home: the data', () => {
     expect(within(team).getByRole('button', { name: H.team.more })).toBeTruthy(); // Insights is in the card's menu
     expect(hrefOf(H.linkName(H.team.approvals, '2'), team)).toBe('/goals?view=team');
     expect(within(section(H.attention.title)).getByLabelText(/2 goals are waiting for your approval/)).toBeTruthy();
-    expect(screen.queryByRole('region', { name: H.setup.title })).toBeNull();
+    expect(screen.queryByRole('group', { name: H.setup.title })).toBeNull();
     expect(screen.getByRole('group', { name: H.kpis.progress })).toBeTruthy();
   });
 
@@ -336,7 +336,7 @@ describe('Home: the empty workspace', () => {
     expect(within(start).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([H.gettingStarted.audience.everyone, H.gettingStarted.audience.admin]);
     fireEvent.click(within(start).getByRole('tab', { name: H.gettingStarted.audience.admin }));
     expect(within(start).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/people?add=one', '/people?dept=new', '/goals?new=company', '/reviews?tab=cycles&new=1']);
-    expect(within(section(H.setup.title)).getByText(H.setup.cannotInvite)).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: H.setup.title })).getByText(H.setup.cannotInvite)).toBeTruthy();
   });
 
   it('shows progress as "2 of 5" and hides the list once every step is done', async () => {
@@ -498,7 +498,7 @@ describe('Home: accessibility', () => {
     expect(within(team).getByRole('link', { name: H.linkName(H.team.behind, '1') }).getAttribute('href')).toBe('/targets?view=team&pace=behind');
     cleanup();
     await openHome(signedIn({}, dashboard(() => ADMIN_NEW)));
-    const setup = section(H.setup.title);
+    const setup = screen.getByRole('group', { name: H.setup.title });
     expect(within(setup).getByRole('link', { name: H.linkName(H.setup.people, '1') }).getAttribute('href')).toBe('/people?view=admin');
     expect(within(setup).getByRole('link', { name: H.linkName(H.setup.cycle, H.setup.cycleNone) })).toBeTruthy();
   });

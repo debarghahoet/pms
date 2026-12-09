@@ -155,31 +155,8 @@
     }
   }
 
-  /* the set-up's five counts in a row from 900 px, two or three across below */
-  .setupFacts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3) var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  @media (width >= 600px) {
-    .setupFacts {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  @media (width >= 1024px) {
-    .setupFacts {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-  }
-
   /* a label that wraps in one fact must not lift its figure above the others: the figure sits at the foot of the row */
-  .teamFacts .fact,
-  .setupFacts .fact {
+  .teamFacts .fact {
     align-content: space-between;
   }
 }

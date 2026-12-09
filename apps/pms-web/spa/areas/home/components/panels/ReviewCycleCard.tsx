@@ -1,10 +1,10 @@
 // "Review cycle": how far the latest cycle has got, as a gauge, over the reviews the person may see (an admin's: everyone's).
 // Counts only. A person with no cycle yet sees a short, centred empty state in the same card.
 import type { WsHome } from '@pms/contracts/api';
-import { Card, EmptyState, Gauge } from '@pms/ui';
+import { Card, Gauge } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { HOME_PAGE } from '../../copy.ts';
-import { NavButton } from '../NavButton.tsx';
+import { HomeEmptyCard } from '../HomeEmptyCard.tsx';
 import styles from './panels.module.css';
 
 const R = HOME_PAGE.cycle;
@@ -15,6 +15,9 @@ export function cycleCompletion(cycle: NonNullable<WsHome['cycle']>): number {
 }
 
 export function ReviewCycleCard({ cycle, isAdmin }: { cycle: WsHome['cycle']; isAdmin: boolean }): ReactNode {
+  if (cycle === null) {
+    return <HomeEmptyCard icon="cycle" heading={R.title} message={R.empty.title} action={{ href: '/reviews', label: isAdmin ? R.empty.adminAction : R.empty.action }} />;
+  }
   return (
     <Card
       as="section"
@@ -25,11 +28,7 @@ export function ReviewCycleCard({ cycle, isAdmin }: { cycle: WsHome['cycle']; is
       heading={R.title}
       more={{ label: R.more, items: [{ id: 'open', label: R.open, href: '/reviews' }] }}
     >
-      {cycle === null ? (
-        <EmptyState size="compact" title={R.empty.title} action={<NavButton href="/reviews">{isAdmin ? R.empty.adminAction : R.empty.action}</NavButton>}>
-          {isAdmin ? R.empty.adminBody : R.empty.body}
-        </EmptyState>
-      ) : (
+
         <div className={styles.gaugeBody}>
           <Gauge
             label={R.gauge}
@@ -48,7 +47,6 @@ export function ReviewCycleCard({ cycle, isAdmin }: { cycle: WsHome['cycle']; is
             </div>
           </dl>
         </div>
-      )}
     </Card>
   );
 }

@@ -9,6 +9,7 @@ import { downloadCsv } from '../../_kit/csv.ts';
 import { formatDate } from '../../../format.ts';
 import { GOALS, type GoalsView } from '../copy.ts';
 import { goalsHref, type GoalsSearch } from '../model.ts';
+import { EmptyGoals } from './EmptyGoals.tsx';
 import { GoalsList } from './GoalsList.tsx';
 import styles from './list.module.css';
 
@@ -32,6 +33,13 @@ function csvRows(items: readonly WsOkrObjectiveSummary[]): (string | number)[][]
 
 export function GoalsCard({ view, data, search, context, onCreate }: GoalsCardProps): ReactNode {
   const weight = view === 'mine' ? data.summary.weightTotal : null;
+  if (data.items.length === 0) {
+    return (
+      <DashRow height="panel" columns="1" tour="goals.list">
+        <EmptyGoals view={view} heading={T.heading[view]} period={data.periodKey} search={search} context={context} filteredOut={search.status !== undefined && data.summary.total > 0} onCreate={onCreate} />
+      </DashRow>
+    );
+  }
   return (
     <DashRow height="panel" columns="1" tour="goals.list">
       <Card
@@ -55,7 +63,7 @@ export function GoalsCard({ view, data, search, context, onCreate }: GoalsCardPr
             })}
       >
         <div className={styles.listBody}>
-          <GoalsList view={view} items={data.items} summaryTotal={data.summary.total} period={data.periodKey} search={search} context={context} truncated={data.truncated} onCreate={onCreate} />
+          <GoalsList view={view} items={data.items} search={search} truncated={data.truncated} />
         </div>
       </Card>
     </DashRow>

@@ -382,6 +382,7 @@ export const REVIEWS = {
   },
 
   grades: {
+    heading: 'Grades, best first',
     save: 'Save grade scale',
     saving: 'Saving…',
     saved: 'Grade scale saved',

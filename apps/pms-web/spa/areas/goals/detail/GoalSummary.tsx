@@ -1,7 +1,7 @@
 // The top of a goal's details: the summary row (owner, quarter, progress, status, last update), what the approval is waiting
 // on, where it aligns and its description. One status chip: a goal under way shows how it is going, the others where they are.
 import type { WsOkrObjectiveDetail } from '@pms/contracts/api';
-import { InlineMessage, PlainText, ProgressBar, SummaryList } from '@pms/ui';
+import { InlineMessage, PlainText, SummaryList, SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { PersonCell } from '../components/cells.tsx';
 import { BAR_TONE, StagePill, StatusPill } from '../components/chips.tsx';
@@ -9,9 +9,7 @@ import { Muted } from '../components/text.tsx';
 import { GOALS } from '../copy.ts';
 import { updatedOn } from '../model.ts';
 import { Block } from './Block.tsx';
-import styles from './detail.module.css';
 import { HopButton } from './HopButton.tsx';
-import { SummaryRow } from './SummaryRow.tsx';
 
 export function GoalSummary({ detail, onHop }: { detail: WsOkrObjectiveDetail; onHop: (id: string) => void }): ReactNode {
   const o = detail.objective;
@@ -19,12 +17,13 @@ export function GoalSummary({ detail, onHop }: { detail: WsOkrObjectiveDetail; o
   return (
     <Block>
       <SummaryRow
-        cells={[
-          { term: GOALS.drawer.owner, value: <PersonCell name={o.owner.displayName} /> },
-          { term: GOALS.drawer.period, value: GOALS.period(o.periodKey) },
-          { term: GOALS.drawer.progress, value: <><span>{GOALS.drawer.progressText(o.progress)}</span><span className={styles.summaryBar}><ProgressBar label={GOALS.drawer.progress} hideLabel hideValue value={o.progress} valueText={GOALS.drawer.progressText(o.progress)} tone={BAR_TONE[o.status]} size="sm" /></span></> },
-          { term: GOALS.drawer.status, value: o.state === 'active' ? <StatusPill status={o.status} /> : <StagePill goal={o} /> },
-          { term: GOALS.drawer.updated, value: updatedOn(o.updatedAt) },
+        aria-label={GOALS.drawer.summaryLabel}
+        columns={[
+          { id: 'owner', label: GOALS.drawer.owner, value: <PersonCell name={o.owner.displayName} /> },
+          { id: 'period', label: GOALS.drawer.period, value: GOALS.period(o.periodKey) },
+          { id: 'progress', label: GOALS.drawer.progress, value: GOALS.drawer.progressText(o.progress), bar: { value: o.progress, label: GOALS.drawer.progress, tone: BAR_TONE[o.status] } },
+          { id: 'status', label: GOALS.drawer.status, value: o.state === 'active' ? <StatusPill status={o.status} /> : <StagePill goal={o} /> },
+          { id: 'updated', label: GOALS.drawer.updated, value: updatedOn(o.updatedAt) },
         ]}
       />
       {returned ? <InlineMessage variant="warning">{GOALS.drawer.returnedNote(o.decidedBy?.displayName ?? '', o.decisionNote ?? '')}</InlineMessage> : null}

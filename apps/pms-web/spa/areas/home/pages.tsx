@@ -89,13 +89,11 @@ export function HomePage(): ReactNode {
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
         {data.team === null ? null : (
-          <DashRow height="panel" columns={data.setup === null ? '1' : '1-1'}>
+          <DashRow height="panel" columns="1">
             <TeamCard data={data.team} />
-            {data.setup === null ? null : <SetupCard data={data.setup} />}
           </DashRow>
         )}
-        {/* an admin's set-up alone is a card of its own height, never a row's: its five counts wrap to three lines on a phone */}
-        {data.team !== null || data.setup === null ? null : <SetupCard data={data.setup} alone />}
+        {data.setup === null ? null : <SetupCard data={data.setup} />}
       </Dash>
     </Page>
   );

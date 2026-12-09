@@ -3,7 +3,7 @@
 // and removed; "Add a grade" opens a new one. The header's one primary action saves the scale. A cycle that has been made keeps
 // the scale it was made with.
 import type { WsGrade } from '@pms/contracts/api';
-import { announce, Button, DataTable, InlineMessage } from '@pms/ui';
+import { announce, Button, Card, DataTable } from '@pms/ui';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { PageError } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
@@ -96,8 +96,7 @@ export function GradesTab(): ReactNode {
     },
     meaning: (draft) => draft.description,
     band: (draft) => REVIEWS.band[draft.band],
-    share: (draft) => (draft.share === null ? G.noShare : `${draft.share}%`),
-  };
+    share: (draft) => (draft.share === null ? G.noShare : `${draft.share}%`),  };
   const sum = drafts.reduce<number>((total, draft) => total + (draft.share ?? 0), 0);
   const anyShare = drafts.some((draft) => draft.share !== null);
   const action = (
@@ -109,25 +108,26 @@ export function GradesTab(): ReactNode {
   return (
     <ReviewsFrame tabs={tabs} current="grades" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
-      {/* ADOPT: Card info (the message at the foot is a definition, which the kit's info tooltip will hold) */}
       <div data-tour="reviews.list">
         <Stack>
-          <DataTable<GradeDraft>
-            caption={G.caption}
-            density="compact"
-            rows={drafts}
-            rowKey={(draft) => draft.id}
-            rowHref={(draft) => reviewsHref(search, { tab: 'grades', grade: draft.id })}
-            columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
-          />
-          <ButtonRow>
-            {drafts.length >= GRADES_MAX ? null : <Button onPress={add}>{G.add}</Button>}
-            <Muted aria-live="polite">{anyShare ? G.total(sum) : G.totalNone}</Muted>
-          </ButtonRow>
-          <InlineMessage variant="info">{G.shareHelp}</InlineMessage>
-          <WriteError message={shown?.shares} />
-          <WriteError message={shown?.count} />
-          <WriteError message={writeMessage(save.error)} />
+          <Card
+            as="section"
+            icon="chart"
+            heading={G.heading}
+            info={G.shareHelp}
+            footer={<ButtonRow>{drafts.length >= GRADES_MAX ? null : <Button variant="quiet" onPress={add}>{G.add}</Button>}<Muted aria-live="polite">{anyShare ? G.total(sum) : G.totalNone}</Muted></ButtonRow>}
+          >
+            <DataTable<GradeDraft>
+              flush
+              caption={G.caption}
+              density="compact"
+              rows={drafts}
+              rowKey={(draft) => draft.id}
+              rowHref={(draft) => reviewsHref(search, { tab: 'grades', grade: draft.id })}
+              columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
+            />
+          </Card>
+          <WriteError message={shown?.shares ?? shown?.count ?? writeMessage(save.error)} />
         </Stack>
       </div>
       <GradeDrawer
