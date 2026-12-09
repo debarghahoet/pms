@@ -34,6 +34,10 @@ const EDITOR_TITLE = EDITOR.title('Engineer C', 'Tech growth check-ins');
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 const type = (label: string, value: string) => act(() => fireEvent.change(input(label), { target: { value } }));
 const press = (name: string, scope: HTMLElement = document.body) => act(() => fireEvent.click(within(scope).getByRole('button', { name })));
+/** The form is shown a part at a time: on to the last part, where the send is. */
+const toLast = async () => {
+  while (screen.queryByRole('button', { name: 'Next' }) !== null) await press('Next');
+};
 const statusLine = () => within(screen.getByRole('group', { name: FORM_ACTIONS })).getByRole('status').textContent;
 const sent = (worker: { requests: Array<{ url: string; init: RequestInit; body: unknown }> }, method: string, path: string) =>
   worker.requests.filter((r) => (r.init.method ?? 'GET') === method && r.url.endsWith(path));
@@ -51,8 +55,10 @@ describe('SCR-04: starting and the draft', () => {
     expect(document.title).toBe('Check-in · PMS'); // no person's name in a tab title
     expect(input('Date held (IST)').value).toBe('2027-02-24');
     expect(screen.getByText(/^Visible to: you · Engineer C · Future managers/)).toBeTruthy();
+    await press(RECORD.actions); // the carried items are in their own part
     const carried = screen.getByRole('radiogroup', { name: 'Pair with QA before release' });
     expect((within(carried).getByRole('radio', { name: EDITOR.itemChoices.open }) as HTMLInputElement).checked).toBe(true); // UX-04
+    await toLast(); // and the concern in the last
     const concern = screen.getByRole('radiogroup', { name: 'Concern raised?' });
     expect((within(concern).getByRole('radio', { name: EDITOR.concernNo }) as HTMLInputElement).checked).toBe(true);
   });
@@ -92,6 +98,8 @@ describe('SCR-04: starting and the draft', () => {
   it('lists what stops a submit, in its frame, focuses the summary, and sends nothing', async () => {
     const worker = checkinWorker();
     await openApp(RECORD_PATH, worker);
+    expect(screen.queryByRole('button', { name: EDITOR.submit('Engineer C') })).toBeNull(); // the send is on the last part
+    await toLast();
     await press(EDITOR.submit('Engineer C'));
     const summary = screen.getByRole('group', { name: ERROR_SUMMARY });
     expect(document.activeElement).toBe(summary);
@@ -106,6 +114,7 @@ describe('SCR-04: starting and the draft', () => {
     const { router } = await openApp(RECORD_PATH, worker);
     type('Pointer 1 of 3', 'Shipped the billing retry fix');
     type('Pointer 2 of 3', 'Led the design review');
+    await toLast();
     await press(EDITOR.submit('Engineer C'));
     const title = RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027');
     const h1 = await heading(title);
@@ -159,11 +168,12 @@ describe('SCR-04: starting and the draft', () => {
     const session = { ...SESSION, person: { ...PEOPLE.manager, status: 'active' as const }, mode: 'read_only' as const };
     const worker = checkinWorker({ answers: { 'GET /api/v1/session': () => json(session) } });
     await openApp(RECORD_PATH, worker);
+    type('Pointer 1 of 3', 'Kept on the page');
+    await toLast();
     const submit = screen.getByRole('button', { name: EDITOR.submit('Engineer C') });
     expect(submit.getAttribute('aria-disabled')).toBe('true');
     const reasons = (submit.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
     expect(reasons).toContain(EDITOR.readOnly);
-    type('Pointer 1 of 3', 'Kept on the page');
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(sent(worker, 'PUT', '/draft')).toEqual([]);
   });
@@ -205,7 +215,10 @@ describe('SCR-04: a session that ends while the draft is open (09 §4.1)', () =>
     const { router, history } = await openApp(RECORD_PATH, worker);
     type('Pointer 1 of 3', 'Shipped the billing retry fix');
     type('Pointer 2 of 3', 'Led the design review');
-    if (ends === SUBMIT) await press(EDITOR.submit('Engineer C'));
+    if (ends === SUBMIT) {
+      await toLast();
+      await press(EDITOR.submit('Engineer C'));
+    }
     else await act(() => vi.advanceTimersByTimeAsync(10_000));
     await waitFor(() => expect(router.state.location.pathname).toBe(path));
     await act(() => vi.advanceTimersByTimeAsync(60_000)); // an autosave's interval and more
@@ -254,6 +267,7 @@ describe('SCR-05: the record and its acknowledgement', () => {
     const worker = checkinWorker({ record: submittedRecord() });
     await openApp(`${RECORD_PATH}/amend`, worker);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(AMEND.title('Engineer C'));
+    await toLast();
     await press(AMEND.submit('Engineer C'));
     expect(within(screen.getByRole('group', { name: ERROR_SUMMARY })).getByRole('link', { name: MESSAGES.reasonMissing })).toBeTruthy();
     act(() => fireEvent.click(screen.getByRole('radio', { name: AMEND.reasons.correction })));
@@ -261,7 +275,7 @@ describe('SCR-05: the record and its acknowledgement', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027')));
     expect(sent(worker, 'POST', '/amend')[0]?.body).toMatchObject({ reasonCode: 'correction' });
     const summary = screen.getByRole('group', { name: RECORD.summary });
-    expect(summary.textContent).toContain('you'); // written by
+    expect(summary.textContent).toContain('You'); // written by
     expect(summary.textContent).toContain(`${RECORD.versionLabel}2`);
     expect(sent(worker, 'GET', IDS.record)).toHaveLength(1); // the amend's answer was shown: no read after it
   });

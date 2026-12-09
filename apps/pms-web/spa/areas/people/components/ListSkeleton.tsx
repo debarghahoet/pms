@@ -3,6 +3,7 @@
 // it, so the page never moves when either ends. It is imported by ../skeleton.tsx, so it is in the eager bundle.
 import { Button, type DataTableColumn, Toolbar } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { PAGE_STATES } from '../../../shared/copy.ts';
 import { Dash } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
 import type { PeopleView } from '../model.ts';
@@ -40,7 +41,7 @@ export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filte
           state={filters.state}
           showState={view === 'admin'}
           departments={[]}
-          {...(view === 'admin' ? { actions: <Button isDisabled>{PEOPLE.admin.addMany}</Button> } : {})}
+          {...(view === 'admin' ? { actions: <Button isPending pendingLabel={PAGE_STATES.reloading}>{PEOPLE.admin.addMany}</Button> } : {})}
           onChange={() => undefined}
         />
       )}

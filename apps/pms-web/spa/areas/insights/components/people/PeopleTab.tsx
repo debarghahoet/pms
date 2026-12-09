@@ -37,9 +37,17 @@ export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartme
   const column = columnOfSort(sort);
   const page = rows.slice(start, start + PEOPLE_PAGE);
   if (rows.length === 0) {
+    const none =
+      searching && onClearSearch !== undefined ? (
+        <NoSearchMatch onClear={onClearSearch} />
+      ) : search.department !== undefined ? (
+        <NoneInDepartment onShowAll={onShowAllDepartments} />
+      ) : (
+        <NoPeopleYet onAdd={onAddPeople} />
+      );
     return (
       <DashRow height="chart" columns="1" tour="insights.list">
-        {searching && onClearSearch !== undefined ? <NoSearchMatch onClear={onClearSearch} /> : search.department !== undefined ? <NoneInDepartment onShowAll={onShowAllDepartments} /> : <NoPeopleYet onAdd={onAddPeople} />}
+        {none}
       </DashRow>
     );
   }

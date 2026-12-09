@@ -22,6 +22,9 @@ describe('Feedback: the response form', () => {
     const { router } = await openFeedback(worker, `/feedback/respond/${REQ.give}`);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(FEEDBACK.respond.title('Report A1'));
     expect(screen.getByText(FEEDBACK.respond.visibleAnonymous('Report A1'))).toBeTruthy();
+    // one question at a time: the send is on the last part, and a send with something missing goes back to the first part that has it
+    expect(screen.queryByRole('button', { name: FEEDBACK.respond.submit })).toBeNull();
+    for (let step = 1; step < QUESTIONS.length; step++) await press('Next');
     await press(FEEDBACK.respond.submit);
     expect((await screen.findAllByText(FEEDBACK.respond.ratingRequired)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(FEEDBACK.respond.textRequired).length).toBeGreaterThan(0);
@@ -29,8 +32,10 @@ describe('Feedback: the response form', () => {
 
     const group = screen.getByRole('radiogroup', { name: new RegExp(QUESTIONS[0]?.text ?? '') });
     await act(() => fireEvent.click(within(group).getByRole('radio', { name: '4' })));
+    await press('Next');
     const keep = screen.getByRole('textbox', { name: QUESTIONS[1]?.text ?? '' });
     await act(() => fireEvent.change(keep, { target: { value: 'Keeps shipping on time' } }));
+    for (let step = 2; step < QUESTIONS.length; step++) await press('Next');
     await press(FEEDBACK.respond.submit);
     expect((await screen.findAllByText(FEEDBACK.respond.submitted)).length).toBeGreaterThan(0);
     const [sent] = posts(worker, `/api/v1/feedback/requests/${REQ.give}/respond`);

@@ -24,6 +24,10 @@ export const EDITOR = {
   pointerGuidance: "One specific thing, in a sentence. Example: 'Shipped the billing retry fix; next, pair with QA earlier.'",
   /** 09 §9.4: always shown. */
   count: (used: number, max: number) => `${used} of ${max} characters`,
+  /** The step list's names for the parts that have no question of their own. */
+  concernPart: 'Concern',
+  datePart: 'Date',
+  stepsLabel: 'Parts of this check-in',
   carriedHeading: 'Actions carried forward',
   /** 09's "No earlier check-ins or open actions" claims what the record doesn't say, so *(proposal)*. */
   noneCarried: 'No open action items from earlier check-ins.',
@@ -200,6 +204,8 @@ export const AMEND = {
   title: (subject: string) => `Amend the check-in with ${subject}`, // *(proposal)*
   documentTitle: 'Amend check-in', // *(proposal)*
   back: 'Check-in',
+  reasonPart: 'Reason',
+  stepsLabel: 'Parts of this amendment',
   reasonLabel: 'Why are you changing it?', // *(proposal)*
   reasons: { correction: 'To correct a mistake', added_detail: 'To add detail', other: 'Another reason' }, // *(proposal)*
   noteLabel: 'Reason (optional)', // *(proposal)*

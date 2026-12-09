@@ -280,9 +280,8 @@ export const FEEDBACK = {
   },
 
   respond: {
-    outlineLabel: 'Questions',
-    outlineProgress: (done: number, total: number): string => `${String(done)} of ${String(total)} answered`,
-    outlineStatus: 'Nothing is sent until you submit.',
+    part: (n: number): string => `Question ${String(n)}`,
+    stepsLabel: 'Questions',
     title: (name: string): string => `Feedback for ${name}`,
     titleLoading: 'Give feedback',
     back: 'Feedback',

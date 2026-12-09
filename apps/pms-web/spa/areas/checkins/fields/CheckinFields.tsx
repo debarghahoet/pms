@@ -7,6 +7,7 @@ import checkins from '../checkins.module.css';
 import { EDITOR, RECORD } from '../copy.ts';
 import { errorProps } from '../form.ts';
 import { ItemList } from '../components/ItemList.tsx';
+import type { StepPart } from '../../_kit/useSteps.ts';
 import { FIELD_IDS, ownerName } from '../model.ts';
 import { CarriedItems } from './CarriedItems.tsx';
 import { ContentField } from './ContentField.tsx';
@@ -48,23 +49,40 @@ function ConcernField({ model, values, onChange, errors }: CheckinFieldsProps): 
   );
 }
 
-export function CheckinFields(props: CheckinFieldsProps): ReactNode {
-  const { model, values, onChange, errors, record, today, me, amend = false } = props;
+/** The date held: asked first, in the first part. */
+function DateField({ model, values, onChange, errors, today }: CheckinFieldsProps): ReactNode {
   return (
-    <>
-      <DateInput
-        id={FIELD_IDS.date}
-        label={EDITOR.dateLabel(model.date?.label ?? EDITOR.defaultDateLabel)}
-        max={today}
-        description={EDITOR.dateDescription}
-        value={values.recordOn}
-        onChange={(recordOn) => onChange({ recordOn })}
-        {...errorProps(errors, FIELD_IDS.date)}
-      />
-      {model.content.map((question) => (
-        <ContentField key={question.id} question={question} {...props} />
-      ))}
-      {model.actionItems === null ? null : amend ? (
+    <DateInput
+      id={FIELD_IDS.date}
+      label={EDITOR.dateLabel(model.date?.label ?? EDITOR.defaultDateLabel)}
+      max={today}
+      description={EDITOR.dateDescription}
+      value={values.recordOn}
+      onChange={(recordOn) => onChange({ recordOn })}
+      {...errorProps(errors, FIELD_IDS.date)}
+    />
+  );
+}
+
+/**
+ * The check-in as parts, one shown at a time (the kit's FormSteps): each content question, then the action items, then the concern.
+ * The date goes first, in the first part. An amend lists the version's items as they are, and adds none. `extra` is a last part of the
+ * caller's own (the amend's reason).
+ */
+export function checkinParts(props: CheckinFieldsProps, extra: readonly StepPart[] = []): StepPart[] {
+  const { model, values, record, me, amend = false } = props;
+  const parts: StepPart[] = model.content.map((question) => ({
+    id: question.id,
+    label: question.label,
+    owns: (fieldId) => fieldId === FIELD_IDS.text(question.id) || fieldId.startsWith(`${FIELD_IDS.text(question.id)}-`),
+    content: <ContentField question={question} {...props} />,
+  }));
+  if (model.actionItems !== null) {
+    parts.push({
+      id: 'items',
+      label: RECORD.actions,
+      owns: (fieldId) => fieldId.startsWith('checkin-new-item-'),
+      content: amend ? (
         <section className={styles.group}>
           <h2 className={checkins.sectionTitle}>{RECORD.actions}</h2>
           <ItemList items={values.existing.map(({ item, state }) => ({ ...item, state }))} owner={(item) => ownerName(item.owner, record, me)} />
@@ -74,8 +92,32 @@ export function CheckinFields(props: CheckinFieldsProps): ReactNode {
           <CarriedItems {...props} />
           <NewItems {...props} max={model.actionItems.maxItems} />
         </>
-      )}
-      <ConcernField {...props} />
-    </>
-  );
+      ),
+    });
+  }
+  const concern = model.concern;
+  if (concern !== null) {
+    const content = <ConcernField {...props} />;
+    parts.push({ id: 'concern', label: EDITOR.concernPart, owns: (fieldId) => fieldId === FIELD_IDS.concernNote(concern.id), content });
+  }
+  const first = parts[0];
+  const dateField = <DateField {...props} />;
+  const onDate = (fieldId: string): boolean => fieldId === FIELD_IDS.date;
+  const withDate: StepPart[] =
+    first === undefined
+      ? [{ id: 'date', label: EDITOR.datePart, owns: onDate, content: dateField }]
+      : [
+          {
+            ...first,
+            owns: (fieldId) => onDate(fieldId) || first.owns(fieldId),
+            content: (
+              <>
+                {dateField}
+                {first.content}
+              </>
+            ),
+          },
+          ...parts.slice(1),
+        ];
+  return [...withDate, ...extra];
 }

@@ -1,7 +1,7 @@
 // The order of the people table.
 import type { WsInsightsPerson } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
-import { sortItems } from './sort.ts';
+import { searchItems, sortItems } from './sort.ts';
 
 const person = (n: number, name: string, more: Partial<WsInsightsPerson> = {}): WsInsightsPerson => ({
   person: { id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, displayName: name, designation: null, department: null },
@@ -33,5 +33,16 @@ describe('sorting', () => {
     expect(sortItems(items, 'aligned', 'asc').map((i) => i.person.displayName)).toEqual(['B', 'D', 'C', 'A']);
     expect(sortItems(items, 'aligned', 'desc').map((i) => i.person.displayName)).toEqual(['C', 'B', 'D', 'A']);
     expect(sortItems(items).map((i) => i.person.displayName)).toEqual(['A', 'B', 'C', 'D']);
+  });
+});
+
+describe('searching', () => {
+  const items = [person(1, 'Asha Rao', { person: { id: '00000000-0000-4000-8000-000000000001', displayName: 'Asha Rao', designation: 'Engineer', department: { id: '00000000-0000-4000-8000-0000000000d1', name: 'Technology' } } }), person(2, 'Ben Das')];
+
+  it('keeps everyone for no words, and matches name or role in any case, every word', () => {
+    expect(searchItems(items, '  ')).toHaveLength(2);
+    expect(searchItems(items, 'ASHA').map((i) => i.person.displayName)).toEqual(['Asha Rao']);
+    expect(searchItems(items, 'engineer tech').map((i) => i.person.displayName)).toEqual(['Asha Rao']);
+    expect(searchItems(items, 'asha das')).toEqual([]);
   });
 });

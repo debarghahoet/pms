@@ -333,6 +333,8 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     expect(editor.textContent).toBe(EDITOR.title('Engineer C', 'Tech growth check-ins'));
     type('Pointer 1 of 3', 'Shipped the billing retry fix');
     type('Pointer 2 of 3', 'Led the design review');
+    // the check-in is shown a part at a time: the send is on the last
+    while (screen.queryByRole('button', { name: 'Next' }) !== null) await press('Next');
     await press(EDITOR.submit('Engineer C'));
     expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'))).toBeTruthy();
     expect(await showsDuring(HOLD, () => go('/tasks'))).toBe(false);
