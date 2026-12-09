@@ -130,6 +130,27 @@ describe('signing out (API-003; UX-30, AZ-51)', () => {
   });
 });
 
+describe('the person block in the collapsed rail', () => {
+  beforeEach(() => window.localStorage.setItem('pms.nav.collapsed', '1'));
+  afterEach(() => window.localStorage.clear());
+
+  it('is the avatar alone in a square, named by the person\'s name, with the name as a tooltip beside it', async () => {
+    await openApp('/tasks', signedIn());
+    expect(trigger().closest('[data-component="sidebar"]')).not.toBeNull();
+    expect(trigger().getAttribute('data-collapsed')).toBe('true');
+    expect(trigger().getAttribute('aria-label')).toBe(NAME);
+    expect(trigger().textContent).not.toContain(NAME); // the avatar's initials only: no name, role or chevron
+    expect([...trigger().children].map((child) => child.getAttribute('data-component'))).toEqual(['avatar']);
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      trigger().focus();
+    });
+    const tip = await screen.findByRole('tooltip');
+    expect(within(tip).getByText(NAME)).toBeTruthy();
+    expect(tip.dataset['placement']).toBe('right');
+  });
+});
+
 describe('the top bar\'s avatar, on a narrow screen', () => {
   it('has the person\'s name as its label and as a tooltip on keyboard focus, as the rail\'s does', async () => {
     const query = (media: string) => ({ matches: false, media, addEventListener: () => {}, removeEventListener: () => {} });

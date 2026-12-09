@@ -7,7 +7,7 @@ import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './RoleNav.module.css';
 
 export interface SidebarItemProps {
-  /** What it does, in words: "Take the tour". In the collapsed rail it is the tooltip, and the button keeps it as its name. */
+  /** What it does, in words: "Take the tour". In the collapsed rail it is the tooltip and the button's `aria-label`, the button being its icon alone. */
   label: string;
   icon: IconName;
   onPress: () => void;
@@ -19,14 +19,20 @@ export interface SidebarItemProps {
 
 /**
  * A button that looks like a navigation item, for the sidebar's footer: the same row, icon and label as RoleNav's
- * links, and in the collapsed rail the same tooltip. It acts; it never navigates.
+ * links, and in the collapsed rail the same compact square and tooltip. It acts; it never navigates.
  */
 export function SidebarItem({ label, icon, onPress, ...rest }: SidebarItemProps): ReactElement {
   const shell = useShell();
   const button = (
-    <Button className={cx(styles.link)} onPress={onPress} data-collapsed={shell.collapsed ? 'true' : 'false'} {...rest}>
+    <Button
+      className={cx(styles.link)}
+      onPress={onPress}
+      data-collapsed={shell.collapsed ? 'true' : 'false'}
+      {...(shell.collapsed ? { 'aria-label': label } : {})}
+      {...rest}
+    >
       <Icon name={icon} />
-      <span className={styles.label}>{label}</span>
+      {shell.collapsed ? null : <span className={styles.label}>{label}</span>}
     </Button>
   );
   return shell.collapsed ? <Tooltip content={label} placement="end">{button}</Tooltip> : button;

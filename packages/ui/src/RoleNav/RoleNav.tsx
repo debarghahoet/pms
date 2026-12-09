@@ -1,5 +1,5 @@
 import { type ReactElement, useId } from 'react';
-import { Link } from 'react-aria-components';
+import { Link, VisuallyHidden } from 'react-aria-components';
 import { NAV_MENU, useShell } from '../AppShell/shell.ts';
 import { cx } from '../cx.ts';
 import { Icon, type IconName } from '../Icon/Icon.tsx';
@@ -36,13 +36,15 @@ export { NAV_MENU };
 
 /**
  * CMP-65: the sidebar's navigation, in groups under small headings, each item an icon and a label. Links navigate
- * through the app's RouterProvider. It reads the shell's state: in the collapsed rail the labels fade out (opacity, so
- * every link keeps its name) and each item gets a tooltip; in the narrow screen's panel the current item takes focus
+ * through the app's RouterProvider. It reads the shell's state: in the collapsed rail every item is a compact square
+ * holding only its icon (the label is the link's `aria-label`, the group's heading stays in the page for assistive tech
+ * and is drawn as a hairline) and gets a tooltip beside it; in the narrow screen's panel the current item takes focus
  * and following a link closes the panel. There is one `<nav>`, and it holds only the links.
  */
 export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
   const shell = useShell();
   const prefix = useId();
+  const rail = shell.collapsed;
 
   const mark = (item: RoleNavItem): { 'aria-current'?: 'page' | 'true' } => {
     const at = current?.id === item.id ? current.at : undefined;
@@ -61,7 +63,7 @@ export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
           return (
             <li key={group.id} className={styles.group}>
               <p id={headingId} className={styles.heading}>
-                <span className={styles.headingText}>{group.label}</span>
+                {rail ? <VisuallyHidden elementType="span">{group.label}</VisuallyHidden> : <span className={styles.headingText}>{group.label}</span>}
               </p>
               <ul className={styles.items} role="list" aria-labelledby={headingId}>
                 {group.items.map((item) => {
@@ -69,15 +71,17 @@ export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
                     <Link
                       href={item.href}
                       className={cx(styles.link)}
+                      data-collapsed={rail ? 'true' : 'false'}
+                      {...(rail ? { 'aria-label': item.label } : {})}
                       autoFocus={shell.panel && item === first}
                       {...(shell.panel ? { onPress: shell.close } : {})}
                       {...mark(item)}
                     >
                       <Icon name={item.icon} />
-                      <span className={styles.label}>{item.label}</span>
+                      {rail ? null : <span className={styles.label}>{item.label}</span>}
                     </Link>
                   );
-                  return <li key={item.id}>{shell.collapsed ? <Tooltip content={item.label} placement="end">{link}</Tooltip> : link}</li>;
+                  return <li key={item.id}>{rail ? <Tooltip content={item.label} placement="end">{link}</Tooltip> : link}</li>;
                 })}
               </ul>
             </li>

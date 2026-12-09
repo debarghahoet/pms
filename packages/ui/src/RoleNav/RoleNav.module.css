@@ -1,5 +1,6 @@
-/* CMP-65 RoleNav: the sidebar's groups and items (11 §8.2). Every item is the same box in both states, an icon and a
-   label, so collapsing to the rail changes the sidebar's width and fades the words (opacity): nothing re-wraps. */
+/* CMP-65 RoleNav: the sidebar's groups and items (11 §8.2). Expanded, an item is a row: an icon and a label. In the rail
+   it is a compact square, the icon alone (its name is an aria-label, its words a tooltip), so nothing in the rail is wider
+   than the rail. The sidebar's body is exactly one square wide there (the shell's rail width less its padding and edge). */
 @layer components {
   .root {
     display: block;
@@ -8,6 +9,7 @@
 
   .groups {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);                    /* the column is the box's width, never its widest content */
     gap: var(--space-4);                                      /* group to group */
     margin: 0;
     padding: 0;
@@ -17,6 +19,7 @@
   .group {
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);                                      /* the heading to its items, and item to item */
     min-inline-size: 0;
   }
@@ -38,13 +41,14 @@
 
   .items {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
     margin: 0;
     padding: 0;
     list-style-type: none;
   }
 
-  /* an item: 40 high (44 below 600 px, in tokens.css), the icon 12 in; in the rail the same box is 44 wide with the icon centred */
+  /* an item: 40 high (44 below 600 px, in tokens.css), the icon 12 in; in the rail it is the compact square below */
   .link {
     box-sizing: border-box;
     display: flex;
@@ -81,9 +85,6 @@
 
   .label {
     min-inline-size: 0;
-    transition-property: opacity;
-    transition-duration: var(--motion-fast);
-    transition-timing-function: var(--motion-ease);
   }
 
   /* the current item: a tint, ink, and a 2 px accent bar that takes no space; never colour alone (11 §8.2, §11.13) */
@@ -101,13 +102,18 @@
     outline-offset: calc(-1 * var(--size-focus-ring));        /* inside: the sidebar clips an outward ring */
   }
 
-  /* the rail: the words are there for assistive tech and for the width coming back, only transparent */
-  .root[data-collapsed="true"] .label,
-  .root[data-collapsed="true"] .headingText,
-  .link[data-collapsed="true"] .label {
-    opacity: 0;
+  /* the rail: a 44 square holding the icon alone, centred; the current item's tint and bar are this square (the same rule as
+     above), and the name is the link's aria-label. The words are not drawn, so there is no width in them to overflow. */
+  .link[data-collapsed="true"] {
+    flex: none;
+    justify-content: center;
+    inline-size: var(--size-control-touch);
+    min-block-size: var(--size-control-touch);
+    margin-inline: auto;
+    padding-inline: 0;
   }
-  /* in the rail a group's heading becomes a hairline, so the groups still read as groups */
+
+  /* in the rail a group's heading becomes a hairline (its words stay in the page, visually hidden, as the list's name), so the groups still read as groups */
   .root[data-collapsed="true"] .heading {
     position: relative;
   }
@@ -120,11 +126,5 @@
   }
   .root[data-collapsed="true"] .group:first-child .heading::before {
     border-block-start-color: transparent;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .label {
-      transition-property: none;
-    }
   }
 }

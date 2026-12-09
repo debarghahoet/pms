@@ -5,7 +5,7 @@ import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../Button/Button.tsx';
 import { declarations, moduleCss } from '../testing/moduleCss.ts';
-import { Tooltip } from './Tooltip.tsx';
+import { TOOLTIP_OFFSET, Tooltip } from './Tooltip.tsx';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -80,5 +80,12 @@ describe('Tooltip', () => {
     expect(tip()?.style.zIndex).toBe('var(--z-popover)');
     expect(css.match(/transition-property:\s*([^;]+);/g)?.every((d) => /:\s*(opacity|transform)(, (opacity|transform))?;/.test(d))).toBe(true);
     expect(declarations(css, '.root[data-exiting]').join()).toContain('var(--motion-ease-exit)');
+  });
+
+  it('opens beside its trigger for `end` and `start` (the sidebar rail\'s squares), with a wider gap that clears the rail\'s edge', () => {
+    render(h(Tooltip, { content: 'Calibration', placement: 'end', children: h(Button, { 'aria-label': 'Calibration', children: 'C' }) }));
+    focusByKeyboard(screen.getByRole('button', { name: 'Calibration' }));
+    expect(tip()?.dataset['placement']).toBe('right');
+    expect(TOOLTIP_OFFSET).toEqual({ vertical: 8, beside: 12 }); // --space-2 above or below, --space-3 beside
   });
 });

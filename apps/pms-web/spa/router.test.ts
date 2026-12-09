@@ -284,7 +284,8 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
       expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull(); // not in the page until the panel opens
       const menu = screen.getByRole('button', { name: 'Menu' });
       expect(menu.getAttribute('aria-expanded')).toBe('false');
-      expect(within(screen.getAllByRole('banner')[0] as HTMLElement).getByText('Goals')).toBeTruthy(); // the bar names the section
+      // the bar names the section only when that adds to the page's own heading ("Goals" is the heading here)
+      expect(within(screen.getAllByRole('banner')[0] as HTMLElement).queryByText('Goals')).toBeNull();
       await act(async () => {
         fireEvent.click(menu);
       });
@@ -300,7 +301,7 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
       const h1 = await heading('Targets');
       expect(router.state.location.pathname).toBe('/targets');
       await waitFor(() => expect(document.activeElement).toBe(h1));
-      expect(within(screen.getAllByRole('banner')[0] as HTMLElement).getByText('Targets')).toBeTruthy();
+      expect(within(screen.getAllByRole('banner')[0] as HTMLElement).queryByText('Targets')).toBeNull(); // the heading names it
     } finally {
       vi.unstubAllGlobals();
     }

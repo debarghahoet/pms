@@ -12,13 +12,13 @@
     background-color: var(--color-bg-subtle);                 /* the canvas the cards sit on */
   }
 
-  /* 256 expanded; the rail is 44 for the icon and 8 each side, 60 */
+  /* 256 expanded; the rail is a 44 square with 8 each side and the sidebar's 1 px edge, 61: the body inside is exactly one square wide */
   @media (width >= 1024px) {
     .root:is([data-variant="signed-in"], [data-variant="pending"]) {
       --layout-sidebar-size: calc(var(--space-16) * 4);
     }
     .root:is([data-variant="signed-in"], [data-variant="pending"])[data-nav="collapsed"] {
-      --layout-sidebar-size: calc(var(--space-12) + var(--space-4) - var(--space-1));
+      --layout-sidebar-size: calc(var(--size-control-touch) + var(--space-4) + var(--size-border));
     }
   }
 
@@ -59,7 +59,7 @@
     inline-size: var(--layout-sidebar-size);
     border-inline-end: var(--size-border) solid var(--color-border);
     background-color: var(--color-bg-canvas);
-    overflow: hidden;                                         /* the rail clips the words it has faded out */
+    overflow: hidden;                                         /* nothing in either state is wider than its box; this is the last guard */
   }
 
   .body {
@@ -121,6 +121,19 @@
     letter-spacing: var(--text-caption-tracking);
   }
 
+  /* in the rail the mark alone, in a 44 square (the 32 mark centred), like every item under it */
+  .brand[data-collapsed="true"] {
+    flex: none;
+    justify-content: center;
+    inline-size: var(--size-control-touch);
+    min-block-size: var(--size-control-touch);
+    padding-inline: 0;
+  }
+  .root[data-nav="collapsed"] .brandRow {
+    justify-content: center;
+    min-block-size: var(--size-control-touch);
+  }
+
   .brandName {
     min-inline-size: 0;
     color: var(--color-text);
@@ -130,19 +143,15 @@
     line-height: var(--text-card-title-lh);
     letter-spacing: var(--text-card-title-tracking);
     white-space: nowrap;
-    transition-property: opacity;
-    transition-duration: var(--motion-fast);
-    transition-timing-function: var(--motion-ease);
-  }
-  .root[data-nav="collapsed"] .brandName {
-    opacity: 0;
   }
 
   /* the navigation scrolls inside the sidebar when the window is short; the foot stays in view */
   .scroll {
     flex: 1 1 auto;
     min-block-size: 0;
-    overflow-y: auto;
+    min-inline-size: 0;
+    overflow-x: hidden;                                       /* never a sideways scrollbar; the content is no wider than the box */
+    overflow-y: auto;                                         /* a vertical one only when the items truly do not fit the window's height */
     overscroll-behavior: contain;
     scrollbar-width: thin;
     /* a hairline shadow at the edge that has more behind it (the covers move with the content, the shadows stay), so a
@@ -166,6 +175,11 @@
   .tourSlot {
     display: grid;
     min-block-size: var(--size-control-lg);
+  }
+  /* in the rail every row is a 44 square, so the stand-ins and the tour's place are the same height */
+  .root[data-nav="collapsed"] .tourSlot,
+  .root[data-nav="collapsed"] .pendingRow {
+    min-block-size: var(--size-control-touch);
   }
 
   /* while the session loads: bars where the items will be */

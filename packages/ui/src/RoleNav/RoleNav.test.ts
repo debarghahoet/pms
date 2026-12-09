@@ -89,14 +89,33 @@ describe('RoleNav (CMP-65)', () => {
   });
 
   describe('in the collapsed rail', () => {
-    it('keeps every link and its name, and says it is collapsed', () => {
+    const railLinks = () => screen.getAllByRole('link');
+
+    it('keeps every link and its name (the aria-label), and says it is collapsed', () => {
       render(inShell({ collapsed: true }, h(RoleNav, { groups: GROUPS })));
       expect(screen.getByRole('navigation', { name: 'Main' }).dataset['collapsed']).toBe('true');
-      expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Tasks', 'Me', 'Team']);
+      expect(railLinks().map((a) => a.getAttribute('aria-label'))).toEqual(['Tasks', 'Me', 'Team']);
       expect(screen.getByRole('link', { name: 'Me' })).toBeTruthy();
+      expect(railLinks().map((a) => a.getAttribute('href'))).toEqual(['/tasks', '/me', '/team?view=all']);
     });
 
-    it('shows each item\'s name as a tooltip on focus, and none when expanded', async () => {
+    it('draws each item as its icon alone: no label in the box, so nothing is as wide as its words', () => {
+      render(inShell({ collapsed: true }, h(RoleNav, { groups: GROUPS })));
+      for (const link of railLinks()) {
+        expect(link.dataset['collapsed']).toBe('true');
+        expect(link.textContent).toBe('');
+        expect([...link.children].map((child) => child.getAttribute('data-component'))).toEqual(['icon']);
+      }
+    });
+
+    it('keeps each group\'s heading in the page, visually hidden, as the list\'s name; the hairline is drawn instead', () => {
+      render(inShell({ collapsed: true }, h(RoleNav, { groups: GROUPS })));
+      const nav = screen.getByRole('navigation', { name: 'Main' });
+      expect(within(nav).getAllByRole('list', { name: /.+/ }).map((list) => document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent)).toEqual(['Work', 'More']);
+      expect(nav.querySelector('[class*="headingText"]')).toBeNull(); // the visible words are not rendered
+    });
+
+    it('shows every item\'s name as a tooltip on focus, beside it (placement end), and none when expanded', async () => {
       const { rerender } = render(h(RoleNav, { groups: GROUPS }));
       await act(async () => {
         screen.getByRole('link', { name: 'Me' }).focus();
@@ -104,18 +123,53 @@ describe('RoleNav (CMP-65)', () => {
       expect(screen.queryByRole('tooltip')).toBeNull();
       rerender(inShell({ collapsed: true }, h(RoleNav, { groups: GROUPS })));
       // a keyboard (focus-visible) opens it at once; React Aria decides by the last input, so press a key first
-      await act(async () => {
-        fireEvent.keyDown(document.body, { key: 'Tab' });
-        screen.getByRole('link', { name: 'Me' }).focus();
-      });
-      expect(within(await screen.findByRole('tooltip')).getByText('Me')).toBeTruthy();
+      for (const name of ['Tasks', 'Me', 'Team']) {
+        await act(async () => {
+          fireEvent.keyDown(document.body, { key: 'Tab' });
+          screen.getByRole('link', { name }).focus();
+        });
+        const tip = await screen.findByRole('tooltip');
+        expect(within(tip).getByText(name)).toBeTruthy();
+        expect(tip.dataset['placement']).toBe('right'); // `end` in a left-to-right page
+        await act(async () => {
+          screen.getByRole('link', { name }).blur();
+        });
+      }
     });
 
-    it('fades the words by opacity, so they stay in the page for assistive tech and for the width coming back', async () => {
+    it('sets every item as a square the size of the rail\'s body, the icon centred, and the current item\'s highlight is that square', async () => {
       const source = await css();
-      const faded = /\.root\[data-collapsed="true"\] \.label,[^{]*{([^}]*)}/.exec(source)?.[1] ?? '';
-      expect(faded).toMatch(/opacity:\s*0;/);
-      expect(faded).not.toMatch(/display|visibility|font-size|inline-size/);
+      const square = /\.link\[data-collapsed="true"\]\s*{([^}]*)}/.exec(source)?.[1] ?? '';
+      expect(square).toMatch(/inline-size:\s*var\(--size-control-touch\);/);
+      expect(square).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
+      expect(square).toMatch(/padding-inline:\s*0;/);
+      expect(square).toMatch(/justify-content:\s*center;/);
+      expect(square).toMatch(/margin-inline:\s*auto;/);
+      // the tint and the bar are the link's own background and shadow, so in the rail they fill the square
+      expect(/\.link\[aria-current\]\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/background-color:\s*var\(--color-accent-subtle-bg\)/);
+    });
+
+    it('lets no column grow to its widest content', async () => {
+      const source = await css();
+      for (const selector of ['.groups', '.group', '.items']) {
+        expect(new RegExp(`${selector.replace('.', '\\.')}\\s*{([^}]*)}`).exec(source)?.[1]).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\);/);
+      }
+    });
+  });
+
+  describe('expanded', () => {
+    it('is unchanged: a row of an icon and its label, named by its content, with no tooltip and no aria-label', async () => {
+      render(h(RoleNav, { groups: GROUPS }));
+      const links = screen.getAllByRole('link');
+      expect(links.map((a) => a.textContent)).toEqual(['Tasks', 'Me', 'Team']);
+      for (const link of links) {
+        expect(link.dataset['collapsed']).toBe('false');
+        expect(link.hasAttribute('aria-label')).toBe(false);
+        expect([...link.children].map((child) => child.tagName.toLowerCase())).toEqual(['svg', 'span']);
+      }
+      expect(screen.getByRole('navigation', { name: 'Main' }).dataset['collapsed']).toBe('false');
+      expect(Array.from(document.querySelectorAll('p')).map((p) => p.textContent)).toEqual(['Work', 'More']);
+      expect(/\.link\s*{([^}]*)}/.exec(await css())?.[1]).toMatch(/inline-size:\s*100%;/);
     });
   });
 
@@ -180,10 +234,9 @@ describe('RoleNav (CMP-65)', () => {
       expect(marked).not.toMatch(/(^|[\s;])(border|padding|margin|font-weight|font-size|inline-size|block-size)/);
     });
 
-    it('moves nothing but opacity when the words fade, and nothing at all under reduced motion', async () => {
+    it('has no motion of its own: the rail is a change of shape, not a fade, so nothing moves under reduced motion either', async () => {
       source = await css();
-      expect(rule('.label')).toMatch(/transition-property:\s*opacity;/);
-      expect(source).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{\s*\.label\s*{\s*transition-property:\s*none;/);
+      expect(source).not.toMatch(/transition|animation|transform|opacity/);
     });
   });
 });
@@ -200,11 +253,21 @@ describe('SidebarItem', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('is its label and icon, with no aria-label, when expanded', () => {
+    render(h(SidebarItem, { label: 'Take the tour', icon: 'play', onPress: () => {} }));
+    const button = screen.getByRole('button', { name: 'Take the tour' });
+    expect(button.hasAttribute('aria-label')).toBe(false);
+    expect(button.textContent).toBe('Take the tour');
+    expect(button.dataset['collapsed']).toBe('false');
+  });
+
   it('carries a tooltip with its label in the collapsed rail, and keeps its name', async () => {
     render(inShell({ collapsed: true }, h(SidebarItem, { label: 'Collapse menu', icon: 'collapse', onPress: () => {}, 'aria-expanded': true })));
     const button = screen.getByRole('button', { name: 'Collapse menu' });
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.dataset['collapsed']).toBe('true');
+    expect(button.getAttribute('aria-label')).toBe('Collapse menu');
+    expect(button.textContent).toBe(''); // the icon alone, in its square
     await act(async () => {
       fireEvent.keyDown(document.body, { key: 'Tab' });
       button.focus();

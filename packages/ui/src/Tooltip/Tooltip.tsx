@@ -4,6 +4,9 @@ import { cx } from '../cx.ts';
 import { STACKING } from '../stacking.ts';
 import styles from './Tooltip.module.css';
 
+/** The gap between a tooltip and what it describes: 8 (--space-2) above or below it, 12 (--space-3) beside it, which clears the sidebar rail's edge. */
+export const TOOLTIP_OFFSET = { vertical: 8, beside: 12 } as const;
+
 export interface TooltipProps {
   /** The words: a name for an icon button, or the whole of a truncated text. Short, plain text. */
   content: ReactNode;
@@ -14,7 +17,7 @@ export interface TooltipProps {
   children: ReactElement;
   /** Makes a plain element a stop in the tab order, so keyboard users get the tooltip as well. Off for a Button or Link. */
   focusable?: boolean;
-  /** Where it opens, away from the edge when there is no room. top by default. */
+  /** Where it opens, away from the edge when there is no room. top by default. `start` and `end` sit beside the trigger, centred on it, as the sidebar rail's squares need. */
   placement?: 'top' | 'bottom' | 'start' | 'end';
   /** How long a pointer rests before it opens, in ms. 500 by default; focus opens it at once. */
   delay?: number;
@@ -30,7 +33,7 @@ export function Tooltip({ content, children, focusable = false, placement = 'top
   return (
     <TooltipTrigger delay={delay} closeDelay={0}>
       {focusable ? <Focusable>{children as ReactElement<DOMAttributes<FocusableElement>, string>}</Focusable> : children}
-      <AriaTooltip placement={placement} offset={8} className={cx(styles.root, className)} style={STACKING} data-component="tooltip">
+      <AriaTooltip placement={placement} offset={placement === 'start' || placement === 'end' ? TOOLTIP_OFFSET.beside : TOOLTIP_OFFSET.vertical} className={cx(styles.root, className)} style={STACKING} data-component="tooltip">
         {content}
       </AriaTooltip>
     </TooltipTrigger>

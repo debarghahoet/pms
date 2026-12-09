@@ -19,6 +19,12 @@ async function css(): Promise<string> {
   return source.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
+/** The declarations of the first rule whose selector is exactly this one. */
+const rule = (source: string, selector: string): string => {
+  const escaped = selector.replace(/[.():[\]]/g, '\\$&');
+  return new RegExp(`(?:^|[\\s}])${escaped}\\s*{([^}]*)}`).exec(source)?.[1] ?? '';
+};
+
 /** A ResizeObserver whose callbacks run when the test says the boxes changed. */
 class FakeResizeObserver {
   static all: FakeResizeObserver[] = [];
@@ -263,6 +269,87 @@ describe('AppShell (CMP-64)', () => {
       expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy();
     });
 
+    describe('the rail holds compact squares', () => {
+      const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
+      const tourItem = () => h(SidebarItem, { label: 'Take the tour', icon: 'play', onPress: () => {} });
+
+      it('draws the mark alone as a link named "PMS", with a tooltip beside it, and the product word only when expanded', async () => {
+        const { unmount } = render(signedIn());
+        expect(sidebar().textContent).toContain('Performance');
+        unmount();
+        window.localStorage.setItem(NAV_STORAGE_KEY, '1');
+        render(signedIn());
+        expect(sidebar().textContent).not.toContain('Performance');
+        const brand = screen.getByRole('link', { name: 'PMS' });
+        expect(brand.dataset['collapsed']).toBe('true');
+        expect([...brand.children].map((child) => child.textContent)).toEqual(['PMS']);
+        await act(async () => {
+          fireEvent.keyDown(document.body, { key: 'Tab' });
+          brand.focus();
+        });
+        const tip = await screen.findByRole('tooltip');
+        expect(within(tip).getByText('PMS')).toBeTruthy();
+        expect(tip.dataset['placement']).toBe('right');
+      });
+
+      it('makes every control in the sidebar an icon-only item with a name, and a tooltip on focus, beside it', async () => {
+        window.localStorage.setItem(NAV_STORAGE_KEY, '1');
+        render(signedIn({ tour: tourItem() }));
+        const controls = [...sidebar().querySelectorAll<HTMLElement>('a, button')].filter((el) => el.dataset['person'] === undefined);
+        // the mark, two links, the tour, the expand control
+        expect(controls.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['PMS', 'Tasks', 'Goals', 'Take the tour', SIDEBAR_TOGGLE.expand]);
+        for (const el of controls) {
+          expect(el.dataset['collapsed']).toBe('true');
+          if (el.tagName === 'BUTTON') expect(el.textContent).toBe('');
+          await act(async () => {
+            fireEvent.keyDown(document.body, { key: 'Tab' });
+            el.focus();
+          });
+          const tip = await screen.findByRole('tooltip');
+          expect(tip.dataset['placement']).toBe('right');
+          await act(async () => {
+            el.blur();
+          });
+        }
+      });
+
+      it('keeps the expanded sidebar as it was: the words are in every item, and there are no tooltips', () => {
+        render(signedIn({ tour: tourItem() }));
+        expect(sidebar().textContent).toContain('Tasks');
+        expect(screen.getByRole('button', { name: 'Take the tour' }).textContent).toBe('Take the tour');
+        expect(screen.getByRole('button', { name: SIDEBAR_TOGGLE.collapse }).textContent).toBe(SIDEBAR_TOGGLE.collapse);
+        expect(screen.queryByRole('tooltip')).toBeNull();
+      });
+
+      it('has a scroller that never scrolls sideways, and only up and down when the items do not fit the height', async () => {
+        const scroll = rule(await css(), '.scroll');
+        expect(scroll).toMatch(/overflow-x:\s*hidden;/);
+        expect(scroll).toMatch(/overflow-y:\s*auto;/);
+        expect(scroll).toMatch(/min-inline-size:\s*0;/);
+      });
+
+      it("makes the rail's body exactly one square wide: 44 + 8 each side + the 1 px edge", async () => {
+        const source = await css();
+        expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--size-control-touch\) \+ var\(--space-4\) \+ var\(--size-border\)\);/);
+        expect(rule(source, '.sidebar')).toMatch(/box-sizing:\s*border-box;/);
+        expect(rule(source, '.sidebar')).toMatch(/border-inline-end:\s*var\(--size-border\) solid/);
+        expect(rule(source, '.body')).toMatch(/padding-inline:\s*var\(--space-2\);/);
+      });
+
+      it('gives the mark a square and the stand-ins and the tour\'s place the square\'s height in the rail, so nothing moves when the items arrive', async () => {
+        const source = await css();
+        const brand = /\.brand\[data-collapsed="true"\]\s*{([^}]*)}/.exec(source)?.[1] ?? '';
+        expect(brand).toMatch(/inline-size:\s*var\(--size-control-touch\);/);
+        expect(brand).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
+        expect(/\.root\[data-nav="collapsed"\] \.tourSlot,\s*\.root\[data-nav="collapsed"\] \.pendingRow\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
+      });
+
+      it('adds no motion in the rail: the stylesheet moves only the scrim and the panel, by opacity and transform', async () => {
+        const source = await css();
+        expect(source).not.toMatch(/\.brandName\s*{[^}]*transition/);
+      });
+    });
+
     it('opens expanded again on press, and forgets the choice', () => {
       window.localStorage.setItem(NAV_STORAGE_KEY, '1');
       render(signedIn());
@@ -480,11 +567,6 @@ describe('AppShell (CMP-64)', () => {
   });
 
   describe('geometry (11 §8.2, §11.4, §11.7)', () => {
-    const rule = (source: string, selector: string): string => {
-      const escaped = selector.replace(/[.():[\]]/g, '\\$&');
-      return new RegExp(`(?:^|[\\s}])${escaped}\\s*{([^}]*)}`).exec(source)?.[1] ?? '';
-    };
-
     it('wraps every rule in the components layer', async () => {
       expect((await css()).trim().startsWith('@layer components {')).toBe(true);
     });
@@ -527,11 +609,11 @@ describe('AppShell (CMP-64)', () => {
     });
 
     describe("the content column's insets", () => {
-      it('is as wide as the sidebar is, set in CSS from the collapsed state and only from 1024 px: 256 expanded, 60 in the rail', async () => {
+      it('is as wide as the sidebar is, set in CSS from the collapsed state and only from 1024 px: 256 expanded, 61 in the rail (a 44 square, 8 each side and the edge)', async () => {
         const source = await css();
         expect(rule(source, '.root')).toMatch(/--layout-sidebar-size:\s*0px;/);
         expect(source).toMatch(/@media \(width >= 1024px\)\s*{\s*\.root:is\(\[data-variant="signed-in"\], \[data-variant="pending"\]\)\s*{\s*--layout-sidebar-size:\s*calc\(var\(--space-16\) \* 4\);\s*}/);
-        expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--space-12\) \+ var\(--space-4\) - var\(--space-1\)\);/);
+        expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--size-control-touch\) \+ var\(--space-4\) \+ var\(--size-border\)\);/);
       });
 
       it('keeps the column clear of the fixed sidebar, which takes exactly that width', async () => {

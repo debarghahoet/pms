@@ -22,7 +22,7 @@ export interface PersonMenuProps {
   session: Session;
   /**
    * Where it is drawn. `sidebar` (the default): a block at the foot of the sidebar, an avatar, the name and the main
-   * role, which is only the avatar in the collapsed rail. `bar`: the avatar alone at the top bar's end, below 1024 px.
+   * role; in the collapsed rail it is the avatar alone, in a square. `bar`: the avatar alone at the top bar's end, below 1024 px.
    * The shell puts one of them in the page, never both.
    */
   placement?: 'sidebar' | 'bar';
@@ -61,13 +61,17 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
     ) : (
       <Button className={cx(styles.block)} aria-label={displayName} isPending={pending} data-collapsed={collapsed ? 'true' : 'false'} data-tour="shell.person">
         <Avatar name={displayName} />
-        <span className={styles.blockText}>
-          <span className={styles.blockName}>{displayName}</span>
-          <span className={styles.blockRole}>{roleLine}</span>
-        </span>
-        <span className={styles.blockChevron}>
-          <Icon name="chevron" size="sm" direction="up" />
-        </span>
+        {collapsed ? null : (
+          <>
+            <span className={styles.blockText}>
+              <span className={styles.blockName}>{displayName}</span>
+              <span className={styles.blockRole}>{roleLine}</span>
+            </span>
+            <span className={styles.blockChevron}>
+              <Icon name="chevron" size="sm" direction="up" />
+            </span>
+          </>
+        )}
       </Button>
     );
 
