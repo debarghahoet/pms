@@ -1,0 +1,162 @@
+# UI standards
+
+Every screen and component follows these rules. Where this file and `dashboard-ux-analysis.md` disagree, this file wins; `voice-and-tone.md` covers the words. Each rule says how it is checked:
+
+- **lint**: stylelint or eslint fails the build;
+- **test**: a unit or layout test fails;
+- **review**: whoever checks the screenshot compares it with the rule before the screen ships.
+
+When the owner corrects a screen, the correction becomes a rule here before the fix is made, so it applies everywhere and not only to the screen that prompted it.
+
+## The outcome
+
+The owner's feedback during the optimization run (9–10 Dec 2026) points one way. The product is a calm, dense dashboard that can be read at a glance:
+
+- hierarchy comes from size, ink and space, never from weight, decoration or repetition;
+- each kind of thing has one look everywhere, and things of different rank never look alike;
+- each card answers one question;
+- nothing is said twice;
+- numbers and charts get the attention, and the frame around them stays quiet.
+
+Five checks before anything ships:
+
+1. **Squint.** Blur the screenshot. The groups must still show, from spacing alone.
+2. **One look.** Two things of the same kind look the same. A header and a list item never look alike.
+3. **Count.** One main number or one chart per card. At most three text sizes in a card and two in a list row.
+4. **Repeat.** No fact, label or action appears twice on screen at once.
+5. **Real screen.** With demo data, the screen looks like a product in daily use, not a test page.
+
+## 1. Type
+
+| Rule | Check |
+|---|---|
+| 1.1 One family, Manrope, set only through the type tokens. | lint |
+| 1.2 Weight 400 everywhere. 500 only for a KPI tile's value and the current navigation item. Nothing heavier, and headings are never bold. | lint, test |
+| 1.3 Sizes come from this scale only. 16 is for long text people read, such as feedback and notes. 18 and 24 are not used on screens. | lint |
+| 1.4 Three inks: `--color-text` for values and titles; `--color-text-muted` for labels, meta lines and secondary text; `--color-text-faint` for axis ticks, placeholders and disabled text. A label is never darker than the value it labels. | review |
+| 1.5 A list row uses at most two sizes and two inks. A card uses at most three sizes. | review |
+| 1.6 Numbers use tabular figures. A unit (%, pts, ₹) is smaller and muted, and sits on the number's baseline. | test |
+| 1.7 Titles, table headers, chips and buttons stay on one line. Overflow ends in an ellipsis, and the full text is shown in a tooltip. | test |
+
+| Size | Token | Used for |
+|---|---|---|
+| 12 | `--text-xs` | meta lines, axis labels, table headers, chip text |
+| 13 | `--text-sm` | secondary text in rows, helper text |
+| 14 | `--text-ui` | default UI text, list and table primary text, controls |
+| 15 | `--text-md` | card titles |
+| 20 | `--text-xl` | section titles, drawer titles |
+| 28 | `--text-3xl` | page title |
+| 36 | `--text-4xl` | KPI tile values |
+
+## 2. Spacing is hierarchy
+
+Grouping reads from space before colour or lines. Each level's gap is strictly larger than the gap inside it, and no gap is used at two levels. **test** (the ladder test reads the tokens each kit style uses).
+
+| Level | Gap | Token |
+|---|---|---|
+| Lines of one item (title to meta line, label to value) | 4 | `--space-1` |
+| Inside one item (icon to label, value to unit, avatar to name) | 8 | `--space-2` |
+| Items in a list or card (rows, fields, legend entries) | 12 | `--space-3` |
+| Card header to card body | 16 | `--space-4` |
+| Card padding, the same for every card | 20 | `--space-5` |
+| Cards in a grid. Never less than the card padding, so cards never sit closer to each other than to their own content | 20 | `--space-5` |
+| Page header to toolbar to content, and between page sections | 32 | `--space-8` |
+
+- Don't draw a line where space already separates. Lines are kept only between table rows and under a sticky header that content scrolls beneath. **review**
+- Controls in one toolbar sit 8 apart; the toolbar's two ends are pushed apart. **review**
+
+## 3. Layout
+
+| Rule | Check |
+|---|---|
+| 3.1 Every page has the same parts, in this order: the page header (title on the left, at most one main action on the right); the toolbar (view switch on the left, filters on the right, one row); the KPI strip (optional, at most four tiles); then the content. | review |
+| 3.2 A 12-column grid. Cards span 3, 4, 6, 8 or 12 columns. At most three cards in a row at 1440 wide. | review |
+| 3.3 Cards in a row share one height, set by a token for each row type. Content that does not fit scrolls in a ScrollArea or pages inside the card; the card never grows. | test |
+| 3.4 A fixed-height card of stacked rows spreads them with space-between: top row at the top, bottom row at the bottom, the value centred. Value baselines and bottom rows line up across a strip, with or without a unit. | test |
+| 3.5 At 1440×900 the page header, toolbar, KPI strip and the first row of cards fit without scrolling. | test |
+| 3.6 Filters are compact selects in the toolbar, with the label inside the control ("Period: Current"). A label is never stacked above. More than three filters go behind one "Filters" button. | review |
+| 3.7 No native scrollbars. Every scrolling area is the kit's ScrollArea, and `overflow: auto` or `scroll` appears only in its styles. | lint |
+| 3.8 Details live behind a click: a drawer for one item, an expanding row for a breakdown, a dialog only to confirm. The default view shows the summary. | review |
+
+## 4. One look for each kind of thing
+
+### Icons have four roles, and each role has one look
+
+| Role | Look | Where it may appear |
+|---|---|---|
+| **Card header** | A 32 square with `--radius-8`, accent tint, holding a 16 glyph in accent ink. | Only in a card's header, at most one per card, and optional. |
+| **List item** | A bare 16 glyph with no tile and no fill, in muted ink. It takes the item's status colour when the item is urgent (amber when due, red when overdue). It lines up with the first line of text. | List rows and menu items. |
+| **Inline** | A 14 or 16 glyph in the colour of the text beside it. | Inside buttons, links and chips. |
+| **Person** | An avatar circle, 24 in rows and 32 in headers. | People only. |
+
+- A tinted tile never appears inside a list, table or chip, so headers and items can never be confused. **test** (IconTile renders only in the Card header slot)
+- A list does not repeat its card header's icon on every row. If every row would carry the same glyph, the rows carry none. **review**
+
+### Other kinds
+
+| Kind | The one look | Check |
+|---|---|---|
+| Card | Surface fill, `--radius-card`, 20 padding. Header: optional icon tile, a 15 title, then an overflow menu or one quiet action on the right. | test |
+| KPI tile | A label with an optional sparkline, the value (36, weight 500), then a delta chip and its comparison text. Laid out with space-between (3.4). Every KPI strip on every page uses separate white tiles like Home's. There is no grey-track strip, no selected tile, and no accent bar beside a label. Tiles are not filters. | test |
+| Chip | Tinted fill, text in the same hue, 24 high, 12 text and an optional 12 glyph. One status chip per item; a second chip only for a different fact not shown elsewhere in that item. | review |
+| Button | One filled button per page, in the page header. Actions inside cards and rows are quiet: a ghost button, an icon button, or a menu item. Never a bordered button repeated in every card. | review |
+| List row | 44 high for one line, 56 for two. A leading list icon or avatar, a 14 primary line, a 12 muted meta line, and a trailing value or chevron. No borders between rows. At most 7 rows per card, then "View all". | test |
+| Table | Built with the kit's DataTable. The header row is 12 muted text, one line, in sentence case. Rows are 44, or 32 when compact. Text is left-aligned; numbers are right-aligned in tabular figures; status uses chips. Fixed widths for each column type. The header stays visible in a ScrollArea. Pages of 10 or 25 rows sit in the footer. Clicking a row opens its drawer. | test |
+| Segmented control | A grey track with a white active pill, used for switching views. Tabs are not used for this. | review |
+| Progress against pace | One bar: the fill shows achievement and a tick marks where the pace says it should be. Never two bars. | review |
+
+### States: no hover states
+
+The owner's rule (10 Dec): no hover states.
+
+- Cards, KPI tiles, list rows, table rows and chart areas look the same whether or not the pointer is over them: no lift, shadow, ring, border, tint or accent bar. **lint** (no `:hover` rule in kit or screen styles, except the control exception below)
+- Nothing appears only on hover. Every action is visible, or sits in a menu. **review**
+- Controls (buttons, links, menu items, navigation items, segmented options) may darken their own fill or ink by one step on hover, so they read as clickable. They don't lift, gain a shadow, or change border or size. This is the only exception. **lint**
+- Keyboard focus shows a 2 ring on `:focus-visible` only; that is for access, not hover. **test**
+- Selected states live only in controls: the current navigation item, the active segment, checked rows. Content blocks are never shown as selected. **review**
+- Chart tooltips and the crosshair on hover are data, not a hover state, and they stay. **review**
+
+### Colour carries meaning only
+
+- Accent marks what is interactive, what is selected, and the main data series.
+- Green means on track or good, amber means at risk, behind or due, and red means off track or overdue. Grey means done or inactive. Status colours are never decoration. **review**
+- The 9-box uses three zones. Green: high/medium, high/high, medium/high. Amber: the diagonal (high/low, medium/medium, low/high). Red: medium/low, low/low, low/medium. Each cell has a light tint of its zone with a stronger border; the cell label is smaller and lighter than the count. **test**
+
+## 5. Low cognitive load
+
+| Rule | Check |
+|---|---|
+| 5.1 One question per card, and the title says what it is. | review |
+| 5.2 One main number or chart per card, with at most one line of supporting text. | review |
+| 5.3 No fact shown twice. "3 of 4" beside "75% of targets" is the same fact twice: keep one. | review |
+| 5.4 Context is stated once. When every item on a screen shares a period, owner or unit, it is said once in the toolbar or header, not on each item. | review |
+| 5.5 Actions are stated once. An action repeated on every card becomes a quiet icon, a hover action or a menu item. The page keeps one main action. | review |
+| 5.6 Screens open on what most people need (their own items, the current period), with filters already set. | review |
+| 5.7 Density limits at 1440 wide: up to four KPI tiles, three cards in a row, and seven rows per card. | review |
+
+## 6. Numbers and charts get the attention
+
+- Chart cards have a one-line title and no subtitle unless it adds a fact. Legends are inline. Callouts stay inside the plot. Gridlines are faint, and axis text is 12 faint. **review**
+- Sparklines show a trend only: no axes, at most 96×24, in the card's status colour. **review**
+- Values shown must be the real values in their units. The database stores amounts in thousandths, and demo data must be written that way too. **test**
+
+## 7. Screens for review and export
+
+- Captures for design review use the staging demo data, at 1440×900, in the light theme.
+- Captures hide the "Staging — synthetic data" banner (`[data-staging-only]`). The live staging site keeps it.
+- Every finished screen, component and foundation is exported to `ui-screens/` as SVG with editable text (`<text>` and `<tspan>`). Run `npm run export:ui`.
+
+## 8. Worked example: Targets
+
+The Targets page before this standard broke rules 2, 3.4, 3.6, 4, 5.3, 5.4 and 5.5, and the Goals KPI strip broke 4 and 5.3. The changes:
+
+- **Header and toolbar.** One "Add entry" button in the header opens a picker of targets. My targets / Team targets is a segmented control at the left of the toolbar; Period and Status are compact selects at the right, with their labels inside the controls. The stacked "Show" and "Status" labels, the divider and the "Show breakdown" link go. The breakdown becomes an expanding row under the KPI strip.
+- **KPI strip.** The kit's KPI tiles, four of them, each with one value and one line: average achievement with its delta against pace, then on track, behind pace and entry due, each as "3 of 4". The "% of targets" lines go (rule 5.3). The underline bar goes.
+- **Target cards.** The period is said once, in the toolbar (rule 5.4); a card shows a period only when it differs. Each card has:
+  - a title and one status chip on the first line;
+  - the value "11.6 of 20" with achievement at the right;
+  - one bar, with a pace tick, in place of the Achievement and Time gone bars;
+  - a footer with "Last entry 1 Dec" (amber when an entry is due, replacing the "Entry due" chip) and a quiet add-entry icon button in place of the bordered button.
+  - The sparkline stays, small, beside the value.
+- **Goals KPI strip.** The same correction applies: separate white tiles, no selected first tile, no accent bar, and no "33% of goals" under "2 of 6".
+- **Values.** "0.01 of 0.02" came from demo data written without the thousandths scale. Fix the demo data, and keep the test that an entry of 12 is shown as 12.
