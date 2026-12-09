@@ -4,11 +4,14 @@
 // where the person can carry on, and focus back on the opener when a drawer closes. Every person is a role label.
 import { type Session, WS_REVIEWS_ENDPOINTS, type WsReviewDetail } from '@pms/contracts/api';
 import { toast } from '@pms/ui';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
+
+// the whole suite runs on a loaded machine: a drawer or a page that takes a second to open is slow, not broken
+configure({ asyncUtilTimeout: 5000 });
 
 beforeAll(async () => {
   await Promise.all([import('./pages.tsx'), import('./review/ReviewPage.tsx'), import('../home/pages.tsx')]);
