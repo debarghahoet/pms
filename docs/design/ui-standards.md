@@ -139,7 +139,7 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 ### Colour carries meaning only
 
 - Accent marks what is interactive, what is selected, and the main data series.
-- Green means on track or good, amber means at risk, behind or due, and red means off track or overdue. Grey means done or inactive. Status colours are never decoration. **review**
+- Status colours follow the six families below and are never decoration. **review**
 - **Status numbers carry their status colour** (the owner's rule, 10 Dec). Only the big value of a KPI tile is coloured, with its unit. The label, the "of 6", the delta chip and the line below stay neutral. The text shades are `--green-700`, `--amber-700` and `--red-700` (or the tokens' text equivalents), which pass 3:1 contrast at 36. **test**
   | Tile | Colour of the value |
   |---|---|
@@ -149,6 +149,33 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
   | An average (average progress, average achievement, goal progress, target achievement) | Compared with the share of the period gone: green within 10 points of it or ahead; amber 10 to 25 points behind; red more than 25 behind. This is the targets' pace rule (`PACE_MARGIN`, 10), plus a red band. |
   | Counts with no good or bad meaning (1:1s held, feedback received, people) | neutral ink |
   | Any count of 0, and any value before its period starts | neutral ink |
+- **Every state has its own colour family and glyph** (the owner's rule, 10 Dec). A chip's colour tells what kind of state it is before the word is read. Within one column or one filter, two states share a colour only when they mean the same kind of thing. Each family also has its own glyph, so colour is never the only signal. Every chip gets its tone from one shared map in the SPA (`stateTone`), typed so that every state value in the contracts must have an entry. Screens never pick chip colours themselves. **test**
+
+  | Family | Meaning | Hue (never the accent) | Glyph |
+  |---|---|---|---|
+  | Not started or ended | Nothing is happening, or it ended with no result | grey | dashed circle |
+  | In progress | Live and moving | sky blue | half-filled circle |
+  | Waiting on someone else | Someone else must act or decide | purple | hourglass |
+  | Done or good | Finished well, or on track | green | check |
+  | Needs attention | At risk, behind, due, or returned for changes | amber | triangle |
+  | Problem | Off track, overdue, or failed | red | cross in a circle |
+
+  | Where | Grey | Sky | Purple | Green | Amber | Red |
+  |---|---|---|---|---|---|---|
+  | Goal stage (approval) | Draft | | Waiting for approval | Approved | Returned | |
+  | Goal state | Cancelled | Active | | Closed | | |
+  | Goal and key result progress | | | | On track | At risk | Off track |
+  | Key result | Cancelled | Active | | | | |
+  | Target | Archived | Active | | | | |
+  | Target pace | | | | Ahead, On pace | Behind, Entry due | Overdue |
+  | 1:1 | Cancelled | Scheduled | | Completed | Action item due | Action item overdue |
+  | Feedback request | Closed | Open | | Released | | |
+  | Feedback reviewer | Declined | | Pending | Submitted | | |
+  | Review cycle | Draft, Closed | Self review, Manager review | Calibration | Published | | |
+  | A person's review | | Awaiting self review, Awaiting manager | In calibration | Published, Acknowledged | Your action needed | Overdue |
+  | Person | Deactivated | | Invited | Active | | |
+  | Invitation email | Not set up | | | Sent | | Failed |
+
 - The 9-box uses three zones. Green: high/medium, high/high, medium/high. Amber: the diagonal (high/low, medium/medium, low/high). Red: medium/low, low/low, low/medium. Each cell has a light tint of its zone with a stronger border; the cell label is smaller and lighter than the count. **test**
 
 ## 5. Low cognitive load
