@@ -1,5 +1,5 @@
 // Every word the signed-in frame shows that is not an outcome page's (those are routeOutcomes.ts): the notice bar,
-// the person menu, the top bar's Help menu and view-as chip, and the "Try again" button. Plain words, sentence case.
+// the person menu (with the tours and Help), and the "Try again" button. Plain words, sentence case.
 // The staging banner's words are not here: they must exist only in the staging build (routing/shell.tsx).
 import type { Role } from '@pms/contracts/api';
 import type { SystemState } from '../apiClient.ts';
@@ -47,10 +47,6 @@ export const PERSON_MENU = {
 } as const;
 
 export const SHELL = {
-  tour: 'Take the tour',
+  /** The person menu's section of guided tours. */
   help: 'Help',
-  /** The Help menu while no tour can start: nothing is hidden, the reason is said. */
-  noTours: 'No guided tours are available right now.',
-  /** The top bar's chip while an admin views as someone: the name, and that it is view only. */
-  viewing: (name: string) => `${name} (view only)`,
 } as const;

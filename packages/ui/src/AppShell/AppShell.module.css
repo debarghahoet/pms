@@ -141,8 +141,22 @@
   .root[data-nav="collapsed"] .brandRow {
     min-block-size: var(--size-control-touch);
   }
+  /* the pin button has no room beside the mark in the rail, so the row stacks: the mark, then the pin button, each a 44 square. The
+     row stacks the same way while the rail is open over the page, so the pin button stays where it was and nothing moves as it opens. */
+  .root[data-nav="collapsed"] .brandRow {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: var(--space-1);
+  }
   .root[data-nav="collapsed"]:not([data-peek="true"]) .brandRow {
-    justify-content: center;
+    align-items: center;
+  }
+  /* the pin button: an icon button at the control size; a 44 square in the rail, like every item there */
+  .pin[data-compact="true"],
+  .root[data-nav="collapsed"] .pendingButton {
+    min-inline-size: var(--size-control-touch);
+    min-block-size: var(--size-control-touch);
   }
 
   .brandName {
@@ -164,21 +178,14 @@
     min-inline-size: 0;
   }
 
+  /* the person block alone: the body's 12 gap sets it apart from the navigation, so there is no rule and no padding of its own (ui-standards 2,
+     3.7b: that is 13 of the 800 the sidebar fits in) */
   .footer {
     display: grid;
     flex: none;
-    gap: var(--space-1);
-    padding-block-start: var(--space-3);
-    border-block-start: var(--size-border) solid var(--color-border);
   }
 
-  /* the tour row's place: an item high whether or not there is a tour to offer yet */
-  .tourSlot {
-    display: grid;
-    min-block-size: var(--size-control-lg);
-  }
-  /* in the rail every row is a 44 square, so the stand-ins and the tour's place are the same height */
-  .root[data-nav="collapsed"] .tourSlot,
+  /* in the rail every row is a 44 square, so the stand-ins are the same height */
   .root[data-nav="collapsed"] .pendingRow {
     min-block-size: var(--size-control-touch);
   }

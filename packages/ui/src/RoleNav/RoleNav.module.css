@@ -142,7 +142,7 @@
     inset-inline-start: var(--space-3);
   }
   .link[data-nested="true"] {
-    min-block-size: var(--size-control-md);
+    min-block-size: var(--size-control-sm);                   /* 32: the links under Admin are the compact rows, so the open group fits 800 high (ui-standards 3.7b) */
     padding-inline-start: var(--space-6);
     font-weight: var(--font-weight-regular);
   }
