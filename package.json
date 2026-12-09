@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "tokens": "node --disable-warning=ExperimentalWarning design/build_tokens.ts design/DESIGN.md packages/ui/src",
-    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.spa.json && tsc -p e2e/tsconfig.json && tsc -p design/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.spa.json && tsc -p e2e/tsconfig.json && tsc -p design/tsconfig.json && tsc -p tools/ui-export/tsconfig.json",
     "lint": "eslint .",
     "lint:css": "stylelint \"apps/**/*.css\" \"packages/**/*.css\"",
     "depcruise": "depcruise apps packages modules --config .dependency-cruiser.cjs",
@@ -34,7 +34,8 @@
     "dev:web": "vite --config apps/pms-web/vite.config.ts",
     "dev:jobs": "wrangler dev --config apps/pms-jobs/wrangler.toml --test-scheduled",
     "e2e": "tsc -p e2e/tsconfig.json && playwright test",
-    "e2e:install": "playwright install chromium"
+    "e2e:install": "playwright install chromium",
+    "export:ui": "node tools/ui-export/export-ui.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

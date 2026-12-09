@@ -42,4 +42,22 @@ export default defineConfig(
   { files: ['packages/platform/log/**', '**/*.test.ts'], rules: { 'no-restricted-globals': 'off' } },
   { files: ['packages/platform/time/**', '**/*.test.ts'], rules: { 'no-restricted-syntax': 'off' } },
   { files: ['**/*.{js,cjs,mjs}'], languageOptions: { globals: nodeGlobals } },
+  {
+    // The UI exporter: a script that runs in the browser (serialize.js, and the callbacks the driver sends to the page) and Node scripts.
+    files: ['tools/ui-export/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        getComputedStyle: 'readonly',
+        requestAnimationFrame: 'readonly',
+        setTimeout: 'readonly',
+        fetch: 'readonly',
+        FileReader: 'readonly',
+        Image: 'readonly',
+        ImageData: 'readonly',
+        Buffer: 'readonly',
+      },
+    },
+  },
 );
