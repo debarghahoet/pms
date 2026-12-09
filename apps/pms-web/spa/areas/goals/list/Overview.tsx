@@ -86,7 +86,8 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
   const title = GOALS.tiles.average;
   const rows = weekly;
   const series: AreaSeries[] = [{ id: 'main', label: title, tone: 'primary', values: rows?.all ?? [] }];
-  const legend = series.map((s) => ({ label: s.label, tone: s.tone, shape: 'line' as const }));
+  const lastWeek = [...(rows?.all ?? [])].reverse().find((value) => value !== null);
+  const legend = series.map((s) => ({ label: s.label, tone: s.tone, shape: 'line' as const, ...(lastWeek === undefined || lastWeek === null ? {} : { total: GOALS.chart.percent(lastWeek) }) }));
   return (
     <>
       {figures}

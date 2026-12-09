@@ -267,7 +267,7 @@ describe('Home: the data', () => {
     expect(within(team).getByText('Tech Engineer B')).toBeTruthy();
     expect(hrefOf('Tech Engineer B', team)).toBe(`/people?person=${fakeId(2)}`); // a compact table: the row is the link
     expect(within(team).getByRole('button', { name: H.team.more })).toBeTruthy(); // Insights is in the card's menu
-    expect(hrefOf(H.linkName(H.team.approvals, '2'), team)).toBe('/goals?view=team');
+    expect(hrefOf(H.linkName(H.team.approvals, '2'), screen.getByRole('group', { name: H.team.figures }))).toBe('/goals?view=team');
     expect(within(section(H.attention.title)).getByLabelText(/2 goals are waiting for your approval/)).toBeTruthy();
     expect(screen.queryByRole('group', { name: H.setup.title })).toBeNull();
     expect(screen.getByRole('group', { name: H.kpis.progress })).toBeTruthy();
@@ -493,7 +493,7 @@ describe('Home: accessibility', () => {
 
   it("names a count that is a link by what it counts, in the manager's and the admin's blocks", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
-    const team = section(H.team.title);
+    const team = screen.getByRole('group', { name: H.team.figures });
     expect(within(team).getByRole('link', { name: H.linkName(H.team.approvals, '2') }).getAttribute('href')).toBe('/goals?view=team');
     expect(within(team).getByRole('link', { name: H.linkName(H.team.behind, '1') }).getAttribute('href')).toBe('/targets?view=team&pace=behind');
     cleanup();

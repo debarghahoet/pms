@@ -190,7 +190,8 @@ describe('My targets: the toolbar and the cards\' period', () => {
   it('narrows the list to the quarter in the address, and reads nothing again for it', async () => {
     const worker = signedIn({}, mine([CAMPAIGN, SPEND, OTHER]));
     const { go } = await openTargets(worker, '/targets?period=2026-Q1');
-    expect(screen.getByRole('heading', { level: 2, name: TARGETS.noMatch.title })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: TARGETS.mine.empty.title })).toBeTruthy(); // none in that quarter: no dead "Clear filters"
+    expect(screen.queryByRole('button', { name: TARGETS.noMatch.action })).toBeNull();
     const before = reads(worker, '/api/v1/targets/mine');
     await go('/targets?period=2026-Q4');
     expect(await screen.findByRole('link', { name: 'Quarterly pipeline' })).toBeTruthy();
@@ -698,5 +699,30 @@ describe('accessibility', () => {
       expect(button.getAttribute('aria-disabled')).toBe('true');
       expect(button.getAttribute('aria-describedby')).toContain(VIEW_ONLY_REASON_ID);
     }
+  });
+});
+
+describe('My targets: the quarter and the two reads', () => {
+  const ENDED = target(30, { metricName: 'September pipeline', periodLabel: 'Q3 2026', periodFrom: '2026-07-01', periodTo: '2026-09-30' });
+  const both = (current: readonly WsTarget[], past: readonly WsTarget[]) => on(WS_TARGETS_ENDPOINTS['API-220'], ({ query }) => ({ items: query.scope === 'past' ? [...past] : query.scope === 'current' ? [...current] : [], truncated: false }));
+
+  it('shows a target that ended in an earlier quarter only under that quarter, and offers no entry for the quarter shown on an ended one', async () => {
+    const { go } = await openTargets(signedIn({}, both([CAMPAIGN], [ENDED])));
+    expect(screen.queryByRole('link', { name: 'September pipeline' })).toBeNull();
+    // the header's picker lists the quarter's targets only
+    await act(() => fireEvent.click(primary()));
+    const dialog = await screen.findByRole('dialog', { name: TARGETS.entry.title });
+    expect(within(dialog).queryByText('September pipeline')).toBeNull();
+    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: TARGETS.entry.cancel })));
+    await go('/targets?period=2026-Q3');
+    expect(await screen.findByRole('link', { name: 'September pipeline' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Qualified leads' })).toBeNull();
+  });
+
+  it('offers "Clear filters" only when a filter is set', async () => {
+    const { go } = await openTargets(signedIn({}, both([CAMPAIGN], [])), '/targets?pace=behind');
+    expect(screen.getByRole('button', { name: TARGETS.noMatch.action })).toBeTruthy();
+    await go('/targets');
+    expect(screen.queryByRole('button', { name: TARGETS.noMatch.action })).toBeNull();
   });
 });

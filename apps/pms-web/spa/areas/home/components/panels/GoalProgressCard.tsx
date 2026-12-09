@@ -15,9 +15,18 @@ export const CHART_HEIGHT = 334;
 export function GoalProgressCard({ series }: { series: WsHome['goals']['series'] }): ReactNode {
   const [kind, setKind] = useState<'area' | 'columns'>('area');
   const compareName = series.compare === null ? null : G.compare[series.compare.kind];
+  // the legend carries each line's latest figure, so the chart's end is not read off the plot
+  const latest = (values: readonly (number | null)[]): string | undefined => {
+    const last = [...values].reverse().find((value) => value !== null);
+    return last === undefined || last === null ? undefined : HOME_PAGE.percent(Math.round(last));
+  };
+  const totalOf = (values: readonly (number | null)[]): { total?: string } => {
+    const total = latest(values);
+    return total === undefined ? {} : { total };
+  };
   const legend = [
-    { label: G.mine, tone: 'primary' as const, shape: 'line' as const },
-    ...(compareName === null ? [] : [{ label: compareName, tone: 'secondary' as const, shape: 'line' as const }]),
+    { label: G.mine, tone: 'primary' as const, shape: 'line' as const, ...totalOf(series.mine) },
+    ...(compareName === null || series.compare === null ? [] : [{ label: compareName, tone: 'secondary' as const, shape: 'line' as const, ...totalOf(series.compare.values) }]),
   ];
   return (
     <Card

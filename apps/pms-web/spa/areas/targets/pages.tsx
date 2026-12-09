@@ -12,7 +12,7 @@ import { TARGETS } from './copy.ts';
 import { PrimaryAction } from './list/PrimaryAction.tsx';
 import { headerAction } from './list/listModel.ts';
 import { type TargetsActions, TargetsView } from './list/TargetsView.tsx';
-import { takesEntries, targetsAccess, targetsHref, type TargetsMode } from './model.ts';
+import { overlapsQuarter, quarterOf, takesEntries, targetsAccess, targetsHref, type TargetsMode } from './model.ts';
 import { OverlayBoundary } from './overlays/OverlayBoundary.tsx';
 import { useOverlays } from './overlays/useOverlays.ts';
 
@@ -40,7 +40,10 @@ export function TargetsPage(): ReactNode {
   const team = view === 'team';
   // what can take an entry today: active, and its period started
   const today = istToday();
-  const enterable = data.items.filter((target) => takesEntries(target, today));
+  // only the quarter shown: the live targets of every quarter are read (a target's period is free), the page narrows them
+  const period = search.period ?? quarterOf(today);
+  const inQuarter = data.items.filter((target) => overlapsQuarter(target, period));
+  const enterable = inQuarter.filter((target) => takesEntries(target, today));
   const go = (href: string, replace = false): void => void router.navigate({ href, ...(replace ? { replace } : {}) });
 
   const actions: TargetsActions = {
@@ -53,7 +56,7 @@ export function TargetsPage(): ReactNode {
   };
   const setMode = (mode: TargetsMode | undefined): void => go(targetsHref(search, { do: mode }), true);
 
-  const action = headerAction({ team, scope, hasTargets: data.items.length > 0, enterable: enterable.length });
+  const action = headerAction({ team, scope, hasTargets: inQuarter.length > 0, enterable: enterable.length });
   const press = (): void => {
     if (action === 'setTarget') overlays.openCreate();
     else overlays.openEntry({ targets: enterable, initialId: (enterable.find((target) => target.entryDue) ?? enterable[0])?.id });

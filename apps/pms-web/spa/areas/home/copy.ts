@@ -332,6 +332,7 @@ export const HOME_PAGE = {
   },
 
   team: {
+    figures: 'Team figures',
     title: 'Your team',
     more: 'More for your team',
     note: 'The people who report to you, at any level.',

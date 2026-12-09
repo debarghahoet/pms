@@ -50,7 +50,7 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
     <ListEmpty
       team={team}
       scope={scope}
-      hasTargets={data.items.length > 0}
+      hasTargets={all.length > 0}
       access={access}
       viewOnly={viewOnly}
       onAction={(action) => (action === 'setTarget' ? actions.setTarget() : actions.openTeam())}
