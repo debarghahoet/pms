@@ -8,6 +8,8 @@ export const TOUR = {
     manager: 'Tour for managers',
     /** An admin's one tour is their "Take the tour": it holds the essentials of the others. */
     admin: 'Take the tour',
+    /** The employee tour, for an admin, who has the combined one as "Take the tour". Never offered unasked. */
+    everyoneForAdmin: 'Tour of the basics',
   },
   /** The small dialog that offers a tour. It never starts one unasked. */
   offer: {

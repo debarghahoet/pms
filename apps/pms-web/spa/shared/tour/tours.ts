@@ -103,12 +103,13 @@ export const TOURS: Readonly<Record<TourId, TourDef>> = {
 };
 
 /**
- * The tours a person may take from the person menu, in order. An admin's first tour is the combined one; the managers' tour is theirs too
- * when they have reports. Everyone else: the first tour, then the managers' for a manager.
+ * The tours a person may take from the person menu, in order. An admin's first tour is the combined one; the employee tour stays
+ * available to them on request (Home's getting-started list offers it on its everyone tab), and the managers' tour when they have reports.
+ * Everyone else: the first tour, then the managers' for a manager.
  */
 export function toursFor(capabilities: readonly Capability[]): readonly TourDef[] {
   const manager = capabilities.includes('workspace.manager') ? [TOURS.manager] : [];
-  return capabilities.includes('workspace.admin') ? [TOURS.admin, ...manager] : [TOURS.everyone, ...manager];
+  return capabilities.includes('workspace.admin') ? [TOURS.admin, TOURS.everyone, ...manager] : [TOURS.everyone, ...manager];
 }
 
 /**

@@ -221,8 +221,8 @@ describe('offering a tour', () => {
   it('earns the manager and admin tours by capability alone; the menu lists them all, the admin\'s combined one first', () => {
     expect(toursFor(EVERYONE).map((t) => t.id)).toEqual(['everyone']);
     expect(toursFor(MANAGER).map((t) => t.id)).toEqual(['everyone', 'manager']);
-    expect(toursFor(ADMIN).map((t) => t.id)).toEqual(['admin']);
-    expect(toursFor([...MANAGER, ...ADMIN]).map((t) => t.id)).toEqual(['admin', 'manager']);
+    expect(toursFor(ADMIN).map((t) => t.id)).toEqual(['admin', 'everyone']); // the employee tour on request, never offered unasked
+    expect(toursFor([...MANAGER, ...ADMIN]).map((t) => t.id)).toEqual(['admin', 'everyone', 'manager']);
   });
 
   it('offers the admins\' combined tour again once, to an admin who saw the old, separate admin tour (the version moved on)', () => {
@@ -405,6 +405,14 @@ describe('running the tour', () => {
     await act(() => run.router.navigate({ href: '/people?view=departments' }));
     await waitFor(() => expect(document.querySelector('nav[aria-label="Main"] a[href="/people"]')).not.toBeNull());
     window.localStorage.clear();
+  });
+});
+
+describe('an admin\'s menu', () => {
+  it('lists the combined tour as "Take the tour" and the employee tour under its own words', async () => {
+    await open({ capabilities: ADMIN, prefs: () => ({ prefs: { 'tour.admin': { version: 2, outcome: 'finished' } } }) });
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Tour entries' })).toBeTruthy());
+    expect(within(screen.getByRole('list', { name: 'Tour entries' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take the tour', 'Tour of the basics']);
   });
 });
 
