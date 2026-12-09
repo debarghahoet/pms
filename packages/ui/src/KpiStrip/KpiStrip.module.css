@@ -20,11 +20,22 @@
   }
 
   /* more than four figures, or a phone: the figures sit in one row in a sideways ScrollArea, and a tile never gets narrower than --layout-kpi-min.
-     The room around the track (the shadow's) is padding, since the scroller clips what is outside it; previous and next arrows sit at the edges
-     that have more beyond them, over the fades, and take no room of their own. */
+     The room around the track (the shadow's) is padding, since the scroller clips what is outside it. Previous and next arrows are a row of
+     their own above it, at its end, so they cover no figure; each holds its room (a square) while it is not needed, so nothing moves. */
   .scroller {
-    position: relative;
+    display: grid;
+    gap: var(--space-2);
     min-inline-size: 0;
+  }
+  .arrows {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+  .arrowRoom {
+    display: block;
+    min-inline-size: var(--size-control-sm);
+    min-block-size: var(--size-control-sm);
   }
   .track {
     box-sizing: border-box;
@@ -34,23 +45,6 @@
     gap: var(--space-grid);
     min-inline-size: 0;
     padding-block: var(--space-2);
-  }
-  .arrow {
-    position: absolute;
-    inset-block: 0;                                           /* as tall as the strip, the button centred in it; only the button takes a press */
-    z-index: var(--z-sticky);
-    display: grid;
-    align-content: center;
-    pointer-events: none;
-  }
-  .arrow > * {
-    pointer-events: auto;
-  }
-  .arrow[data-direction="previous"] {
-    inset-inline-start: var(--space-2);
-  }
-  .arrow[data-direction="next"] {
-    inset-inline-end: var(--space-2);
   }
 
   .item {

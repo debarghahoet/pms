@@ -50,7 +50,8 @@ export const KPI_STRIP_LABELS = { region: 'Key figures', previous: 'Show previou
  * Below 1024 px the tiles sit two across and wrap.
  *
  * More than four tiles, or any number on a phone (below 600 px), scroll sideways in a ScrollArea instead: a tile never gets narrower
- * than `--layout-kpi-min` (280), and previous and next arrow buttons appear at the edge that has more figures beyond it.
+ * than `--layout-kpi-min` (280). Previous and next arrow buttons sit in a row above the tiles, at its end, each shown while there are
+ * more figures that way; the row keeps its height, so they appearing moves nothing.
  *
  * Usage: `<KpiStrip><KpiStripItem label="Goals" value={12} delta={{ value: 3, unit: 'pts', period: 'vs last quarter' }} /> ...</KpiStrip>`
  */
@@ -108,25 +109,28 @@ function ScrollingStrip({ children, className, label, count }: ScrollingStripPro
   };
   return (
     <div className={cx(styles.scroller, className)} data-component="kpi-strip" data-scrolling="" role="group" aria-label={label ?? KPI_STRIP_LABELS.region}>
+      {/* the arrows sit in a row of their own above the tiles, at the end: they cover no figure, and their room is held while one is not needed */}
+      <div className={styles.arrows}>
+        {edges.start ? (
+          <Button variant="secondary" size="sm" shape="icon" aria-label={KPI_STRIP_LABELS.previous} onPress={() => step(-1)}>
+            <Icon name="chevron" direction="left" />
+          </Button>
+        ) : (
+          <span className={styles.arrowRoom} aria-hidden="true" />
+        )}
+        {edges.end ? (
+          <Button variant="secondary" size="sm" shape="icon" aria-label={KPI_STRIP_LABELS.next} onPress={() => step(1)}>
+            <Icon name="chevron" direction="right" />
+          </Button>
+        ) : (
+          <span className={styles.arrowRoom} aria-hidden="true" />
+        )}
+      </div>
       <ScrollArea axis="x" aria-label={label ?? KPI_STRIP_LABELS.region} viewRef={view} surface="subtle">
         <div className={styles.track} data-count={count}>
           {children}
         </div>
       </ScrollArea>
-      {edges.start ? (
-        <span className={styles.arrow} data-direction="previous">
-          <Button variant="secondary" size="sm" shape="icon" aria-label={KPI_STRIP_LABELS.previous} onPress={() => step(-1)}>
-            <Icon name="chevron" direction="left" />
-          </Button>
-        </span>
-      ) : null}
-      {edges.end ? (
-        <span className={styles.arrow} data-direction="next">
-          <Button variant="secondary" size="sm" shape="icon" aria-label={KPI_STRIP_LABELS.next} onPress={() => step(1)}>
-            <Icon name="chevron" direction="right" />
-          </Button>
-        </span>
-      ) : null}
     </div>
   );
 }

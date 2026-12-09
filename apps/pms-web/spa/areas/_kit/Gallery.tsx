@@ -34,6 +34,32 @@ const COLUMNS: readonly DataTableColumn<Row>[] = [
   { id: 'progress', header: 'Progress', cell: (r) => r.progress, align: 'end', width: '20%' },
 ];
 
+/** The legend, with each series' total, over the chart: at the card's height, and larger in its drawer. */
+function chart(kind: 'area' | 'columns', height: number): ReactNode {
+  return (
+    <>
+      <ChartLegend
+        items={[
+          { label: 'Mine', tone: 'primary', shape: 'line', total: '57%' },
+          { label: 'Team', tone: 'secondary', shape: 'line', total: '66%' },
+        ]}
+      />
+      <AreaChart
+        label="Goal progress over time"
+        kind={kind}
+        height={height}
+        categories={WEEKS}
+        max={100}
+        format={(v) => `${Math.round(v)}%`}
+        series={[
+          { id: 'mine', label: 'Mine', tone: 'primary', values: MINE },
+          { id: 'team', label: 'Team', tone: 'secondary', values: COMPANY },
+        ]}
+      />
+    </>
+  );
+}
+
 function ProgressCard(): ReactNode {
   const [kind, setKind] = useState<'area' | 'columns'>('area');
   return (
@@ -57,28 +83,12 @@ function ProgressCard(): ReactNode {
       }
       expand={{
         label: 'Expand Goal progress over time',
+        content: chart(kind, 380),
         table: <DataTable caption="Goal progress by week" columns={[{ id: 'week', header: 'Week of', cell: (w: string) => w }, { id: 'mine', header: 'Mine', align: 'end', cell: (w: string) => `${MINE[WEEKS.indexOf(w)]}%` }, { id: 'team', header: 'Team', align: 'end', cell: (w: string) => `${COMPANY[WEEKS.indexOf(w)]}%` }]} rows={WEEKS} rowKey={(w) => w} />,
       }}
       more={{ label: 'More for Goal progress over time', items: [{ id: 'open', label: 'Open goals' }, { id: 'csv', label: 'Download CSV' }] }}
     >
-      <ChartLegend
-        items={[
-          { label: 'Mine', tone: 'primary', shape: 'line', total: '57%' },
-          { label: 'Team', tone: 'secondary', shape: 'line', total: '66%' },
-        ]}
-      />
-      <AreaChart
-        label="Goal progress over time"
-        kind={kind}
-        height={260}
-        categories={WEEKS}
-        max={100}
-        format={(v) => `${Math.round(v)}%`}
-        series={[
-          { id: 'mine', label: 'Mine', tone: 'primary', values: MINE },
-          { id: 'team', label: 'Team', tone: 'secondary', values: COMPANY },
-        ]}
-      />
+      {chart(kind, 260)}
     </Card>
   );
 }

@@ -244,10 +244,17 @@ describe('KpiStrip: more than four tiles scroll sideways', () => {
     expect(/--layout-kpi-min:\s*(\d+)px/.exec(tokens)?.[1]).toBe('280');
   });
 
-  it('puts the arrows over the strip without giving them room, so showing one moves nothing', async () => {
+  it('keeps the arrows in a row of their own above the tiles, covering no figure, with each one\'s room held while it is not needed', async () => {
     const source = await css();
-    expect(rule(source, '.arrow')).toMatch(/position:\s*absolute;/);
-    expect(rule(source, '.arrow')).toMatch(/pointer-events:\s*none;/); // only the button inside takes a press
+    expect(source).not.toMatch(/\.arrow\s*{[^}]*position:\s*absolute/);
+    expect(rule(source, '.arrows')).toMatch(/justify-content:\s*flex-end;/);
+    expect(rule(source, '.arrowRoom')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
+    layout({ scrollLeft: 0, scrollWidth: 2200, clientWidth: 1000 });
+    render(h(KpiStrip, null, ...tiles(7)));
+    const row = document.querySelector('[class*="arrows"]') as HTMLElement;
+    expect(row.children).toHaveLength(2); // the next arrow, and the room where the previous one will be
+    expect(row.querySelector('[class*="arrowRoom"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(row.nextElementSibling?.getAttribute('data-component')).toBe('scroll-area');
   });
 });
 
