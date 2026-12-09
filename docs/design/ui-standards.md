@@ -78,6 +78,7 @@ Grouping reads from space before colour or lines. Each level's gap is strictly l
 | 3.7 No native scrollbars. Every scrolling area is the kit's ScrollArea, and `overflow: auto` or `scroll` appears only in its styles. Dialogs, popovers, the tour, tabs that overflow, and the forms in drawers use it too. | lint |
 | 3.7a The ScrollArea's look: a 4 thumb, inset 4 from the edge, fully rounded, in ink at 20%. There is no track. It shows while the content scrolls and fades out 800 ms after; it never appears on hover. At rest, a soft fade at the edge signals that there is more content. | test |
 | 3.7b The sidebar fits without scrolling at 1440×800 and taller. It scrolls only on shorter screens. | test |
+| 3.7c The sidebar holds navigation only. The guided tours and Help live in the person menu; the pin is an icon button beside the mark. | review |
 | 3.8 Details live behind a click: a drawer for one item, an expanding row for a breakdown, a dialog only to confirm. The default view shows the summary. | review |
 
 ## 4. One look for each kind of thing
@@ -112,7 +113,8 @@ Rules:
 - Definitions live in the info tooltip, never in a subtitle line. **review**
 - A chart legend carries the totals, which are not repeated elsewhere in the card. **review**
 - Deltas are coloured by meaning. Each metric declares whether up is good; its delta chip is green for a good change, red for a bad one, and neutral for none. **test**
-- A KPI strip of more than four tiles scrolls sideways in a ScrollArea with a next arrow; tiles never shrink below their minimum width. **test**
+- A KPI strip of more than four tiles scrolls sideways in a ScrollArea with a next arrow; tiles never shrink below their minimum width (`--layout-kpi-min`, 280). The arrows sit in a row above the tiles and never cover a figure. **test**
+- Below 600 wide every KPI strip scrolls sideways, one tile at a time, rather than stacking or squeezing. **test**
 - Chart and table cards may expand into a full-width drawer, with the chart larger and its data as a table. **review**
 
 ### Other kinds

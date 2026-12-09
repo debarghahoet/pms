@@ -291,8 +291,10 @@ async function tourOverlay(page) {
       await capture(page, 'overlay-tour-offer');
       await page.getByRole('button', { name: /start the tour/i }).click();
     } else {
-      // a person who has already answered the offer starts the tour from the sidebar instead
-      await page.locator('[data-tour="shell.tour"]').first().click();
+      // a person who has already answered the offer starts the tour from the person menu's Help section instead
+      await page.locator('[data-tour="shell.person"]').first().click();
+      await page.waitForTimeout(300);
+      await page.getByRole('menu').getByRole('menuitem').filter({ hasText: /tour/i }).first().click();
     }
     await page.waitForTimeout(600);
     await capture(page, 'overlay-tour-step');
@@ -422,6 +424,11 @@ for (const [name, key] of [
   await step('feedback-settings', async () => {
     await go(page, '/feedback/settings');
     await capture(page, 'feedback-settings');
+  });
+  await step('kit-gallery', async () => {
+    // every card, KPI strip, bar list and summary row variant on one page (staging builds only), so each is harvested
+    await go(page, '/_kit');
+    await capture(page, 'kit-gallery');
   });
   await step('outcome-not-found', async () => {
     await go(page, '/no-such-page');
