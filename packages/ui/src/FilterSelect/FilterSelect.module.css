@@ -29,7 +29,7 @@
   }
   .popover {
     min-inline-size: calc(var(--space-16) * 3);               /* 192 */
-    max-inline-size: calc(100vw - 2 * var(--space-4));
+    max-inline-size: min(calc(var(--space-16) * 6), calc(100vw - 2 * var(--space-4))); /* 384 at most: a long name fades, the list never spans the screen */
   }
   .panel {
     display: grid;
