@@ -30,7 +30,7 @@ export const TASKS = {
   /** No list could be read on this visit *(proposal)*. */
   failed: "Your tasks couldn't be loaded.",
   /** SCR-02's error state: the last list stays, with this note *(proposal: the words around "may be out of date")*. */
-  outOfDate: "This list may be out of date: it couldn't be refreshed.",
+  outOfDate: "This list may be out of date. It couldn't be refreshed.",
   /**
    * Reads the list again. Not "Try again": the notice bar's, which may show at the same time, only asks whether the
    * PMS answers *(proposal)*.
