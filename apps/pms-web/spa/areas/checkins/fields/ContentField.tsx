@@ -25,7 +25,8 @@ export function ContentField({ question, values, onChange, errors }: CheckinFiel
   const pointers = values.pointers[question.id] ?? [];
   return (
     <fieldset className={styles.group}>
-      <legend className={checkins.sectionTitle}>{question.label}</legend>
+      {/* the part's own name (the step list, or "Part 1 of 3" on a phone) says what it is, so the legend is for assistive technology: it keeps a phone's part from scrolling */}
+      <legend className={checkins.visuallyHidden}>{question.label}</legend>
       {pointers.map((pointer, index) => {
         const count = EDITOR.count(length(pointer), question.maxChars);
         return (

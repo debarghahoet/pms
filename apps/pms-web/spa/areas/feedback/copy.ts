@@ -206,9 +206,8 @@ export const FEEDBACK = {
 
   newRequest: {
     title: 'New feedback request',
-    description: 'Choose who it is about and who should answer.',
     about: 'Who is it about?',
-    aboutYouHelp: 'You can ask for feedback about yourself. Managers can also ask about the people who report to them.',
+    aboutYouHelp: 'You can ask for feedback about yourself.',
     aboutRequired: 'Choose the person this feedback is about.',
     reviewers: 'Reviewers',
     reviewersHelp: (count: number, max: number): string => `${String(count)} of ${String(max)} chosen.`,

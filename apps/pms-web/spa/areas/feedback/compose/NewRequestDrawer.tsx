@@ -11,6 +11,7 @@ import type { PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
+import { STEP_SHEET } from '../../_kit/StepBody.tsx';
 import { addDaysTo } from '../common/dates.ts';
 import { announceProblems } from '../common/fields.ts';
 import { useFeedbackRoles } from '../common/useFeedbackRoles.ts';
@@ -92,8 +93,8 @@ export function NewRequestDrawer(): ReactNode {
   return (
     <Drawer
       title={FEEDBACK.newRequest.title}
-      description={FEEDBACK.newRequest.description}
       size="lg"
+      className={STEP_SHEET}
       isOpen={overlay.value === 'request'}
       onOpenChange={overlay.onOpenChange}
       isDismissable={!send.isPending}

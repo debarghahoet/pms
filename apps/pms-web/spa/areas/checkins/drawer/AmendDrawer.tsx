@@ -7,6 +7,7 @@ import { type ReactNode, useState } from 'react';
 import { ApiError } from '../../../apiClient.ts';
 import type { SearchOverlay } from '../../../shared/overlay.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
+import { STEP_SHEET } from '../../_kit/StepBody.tsx';
 import { DrawerNotice, DrawerPending } from '../../_kit/DrawerFrame.tsx';
 import { AMEND, EDITOR, WRITE } from '../copy.ts';
 import { recordQuery } from '../queries.ts';
@@ -56,7 +57,7 @@ export function AmendDrawer({ overlay }: { overlay: SearchOverlay }): ReactNode 
   // closing the drawer (Escape, the scrim, Cancel, Back) unmounts the form, so what was typed is kept here until the amend is sent
   const [kept, setKept] = useState<Kept | null>(null);
   return (
-    <Drawer title={AMEND.drawerTitle} size="lg" fill isOpen={id !== undefined} onOpenChange={overlay.onOpenChange}>
+    <Drawer title={AMEND.drawerTitle} size="lg" fill className={STEP_SHEET} isOpen={id !== undefined} onOpenChange={overlay.onOpenChange}>
       {id === undefined ? null : <AmendContent key={id} id={id} overlay={overlay} kept={kept} onKept={setKept} />}
     </Drawer>
   );

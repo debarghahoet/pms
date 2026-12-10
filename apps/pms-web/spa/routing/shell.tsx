@@ -7,7 +7,6 @@ import {
   createRootRouteWithContext,
   createRoute,
   useLocation,
-  useRouter,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -105,7 +104,6 @@ function SignedInLayout(): ReactNode {
   const { api, system, queryClient, session } = signedInLayout.useRouteContext();
   const state = useSyncExternalStore(system.subscribe, system.getSnapshot);
   const location = useLocation();
-  const router = useRouter();
   const items = useMemo(() => navFor(session.capabilities), [session]);
   const groups = useMemo(() => navGroupsFor(session.capabilities), [session]);
   const current = currentNavItem(items, location.pathname, location.searchStr);

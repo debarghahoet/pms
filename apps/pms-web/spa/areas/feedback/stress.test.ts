@@ -4,7 +4,7 @@
 // structure that keeps it: a page of rows and no more, long text in a cell that fades out, and a card of fixed height whether it is
 // full or empty.
 import type { WsFeedbackOverview } from '@pms/contracts/api';
-import { screen, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { FEEDBACK } from './copy.ts';
