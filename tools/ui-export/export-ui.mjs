@@ -161,7 +161,7 @@ const probe = (page) =>
       return bottom + window.scrollY;
     };
     const range = document.createRange();
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(document.body, window.NodeFilter.SHOW_TEXT);   // the page's own global: this runs in the browser
     let lowest = 0;
     let texts = 0;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
