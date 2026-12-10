@@ -64,7 +64,7 @@ export function TeamTab(): ReactNode {
             cycles={cycles}
             value={cycle.id}
             onChange={(id) => go(reviewsHref({ tab: 'team' }, { cycle: id }))}
-            start={
+            filter={
               <FilterSelect
                 label={T.show}
                 allLabel={T.showAll}

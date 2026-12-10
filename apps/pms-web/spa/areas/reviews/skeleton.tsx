@@ -54,7 +54,7 @@ export function ReviewsPending(): ReactNode {
   const manager = session.capabilities.includes('workspace.manager') || session.capabilities.includes('workspace.admin');
   const tiles = (labels: readonly string[]) => <KpiStrip>{labels.map((label) => <Kpi key={label} label={label} value={0} helper="" loading />)}</KpiStrip>;
   let body: ReactNode;
-  const cycleToolbar = (label: string, start?: ReactNode) => <CycleToolbar label={label} cycles={[]} value="" onChange={NO_CELL} {...(start === undefined ? {} : { start })} />;
+  const cycleToolbar = (label: string, filter?: ReactNode) => <CycleToolbar label={label} cycles={[]} value="" onChange={NO_CELL} {...(filter === undefined ? {} : { filter })} />;
   if (current === 'team') {
     body = (
       <>

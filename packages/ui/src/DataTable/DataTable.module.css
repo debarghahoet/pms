@@ -1,7 +1,7 @@
 /* DataTable: DESIGN.md table-container, a card that clips its table (table-container-header: clip, so no nest pair).
    Row equation: 31 content + 2 × 6 padding + 1 rule = 44 (compact 24 + 2 × 3.5 + 1 = 32; control 32 + 15 + 1 = 48). The regular row pads 6, not 9.5, with a
    31 content box: a one-line row is still 44, but a two-line cell (42) makes 55, not 62, so four of them fit a fixed-height table card.
-   Cell ladder 6 < 12. Below 600 px each row is a stacked card: 8 between its lines < 12 × 16 padding. */
+   Cell ladder 6 < 12. Below 600 px each row is a stacked card: 8 between its lines < 12 × 16 padding; label and value 12 apart. */
 @layer components {
   .root {
     --columns: 1;                                             /* set inline: how many lines a stacked row has */
@@ -208,7 +208,8 @@
     }
     .row {
       display: grid;
-      gap: var(--space-2);
+      grid-template-columns: fit-content(40%) minmax(0, 1fr);  /* the label column fits the longest label (never narrower than its longest word), up to two fifths; the value gets the rest */
+      gap: var(--space-2) var(--space-3);
       padding: var(--space-3) var(--space-4);
       border-block-end: var(--size-border) solid var(--color-border);
     }
@@ -217,9 +218,9 @@
     }
     .cell {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);   /* a narrow label column (a quarter); the value gets the rest */
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;                         /* every line shares the row's two columns, so every value starts at the same x */
       align-items: start;
-      gap: var(--space-3);
       padding: 0;
       border: 0;
       text-align: start;
@@ -234,6 +235,7 @@
       display: block;
       padding-block: var(--space-0-5);                        /* a 20 px line centred on the 24 px content box */
       color: var(--color-text-muted);
+      overflow-wrap: normal;                                  /* a label breaks between words, never inside one */
     }
     .cell[data-align="end"] {
       text-align: start;
@@ -251,14 +253,15 @@
       flex-wrap: wrap;
       overflow: visible;
     }
-    .cell:is([data-row-header], [data-header="hidden"]) {
-      grid-template-columns: minmax(0, 1fr);
+    .cell:is([data-row-header], [data-header="hidden"]) > .content {
+      grid-column: 1 / -1;                                    /* the title line, and a line without a label, use the full width */
     }
     .cell:is([data-row-header], [data-header="hidden"]) > .cellLabel {
       display: none;
     }
     .emptyCell {
       display: block;
+      grid-column: 1 / -1;
     }
     .row[data-empty] {
       padding: 0;

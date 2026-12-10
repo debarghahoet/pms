@@ -188,10 +188,15 @@ describe('DataTable', () => {
     });
   });
 
-  it('stacks below 600 px with a narrow label column, and lets a value wrap instead of fading out', async () => {
+  it('stacks below 600 px with a label column that fits its labels, never breaks a word, and lets a value wrap instead of fading out', async () => {
     const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
     const stacked = /@media \(width < 600px\) {([\s\S]*)}\s*}\s*$/.exec(source)?.[1] ?? '';
-    expect(stacked).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 3fr\);/); // value column three times the label's
+    const block = (selector: string) => new RegExp(`\\n    ${selector.replace(/[.[\]="()>]/g, '\\$&')} {([^}]*)}`).exec(stacked)?.[1] ?? '';
+    expect(block('.row')).toMatch(/grid-template-columns:\s*fit-content\(40%\) minmax\(0, 1fr\);/); // as wide as the longest label, up to two fifths
+    expect(block('.cell')).toMatch(/grid-template-columns:\s*subgrid;/);                        // every value in a card starts at the same x
+    expect(block('.cell')).toMatch(/grid-column:\s*1 \/ -1;/);
+    expect(block('.cellLabel')).toMatch(/overflow-wrap:\s*normal;/);                              // "Assessment", never "Assess / ment"
+    expect(block('.emptyCell')).toMatch(/grid-column:\s*1 \/ -1;/);
     const value = /\.root\[data-truncate\] \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) {([^}]*)}/.exec(stacked)?.[1] ?? '';
     expect(value).toMatch(/white-space:\s*normal;/);
     expect(value).toMatch(/mask-image:\s*none;/);

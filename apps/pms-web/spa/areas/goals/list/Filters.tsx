@@ -26,25 +26,25 @@ export function Filters({ search, period, periods, current }: FiltersProps): Rea
     <Toolbar
       className={cx(styles.toolbar)}
       aria-label={GOALS.filters.label}
-      start={
-        <FilterSelect
-          label={GOALS.filters.status}
-          allLabel={GOALS.filters.allStatuses}
-          options={STATUS_OPTIONS}
-          value={search.status}
-          onChange={(id) => go({ status: id === undefined ? undefined : asStatusFilter(id) })}
-        />
-      }
       end={
-        <PeriodPicker
-          aria-label={GOALS.filters.period}
-          value={period}
-          onChange={(key) => go({ period: key })}
-          periods={keys.map((key) => ({ key, label: GOALS.period(key), year: key.slice(0, 4) }))}
-          {...(current === undefined ? {} : { current })}
-          valueLabel={period === '' ? '' : GOALS.period(period)}
-          labels={GOALS.periodPicker}
-        />
+        <>
+          <FilterSelect
+            label={GOALS.filters.status}
+            allLabel={GOALS.filters.allStatuses}
+            options={STATUS_OPTIONS}
+            value={search.status}
+            onChange={(id) => go({ status: id === undefined ? undefined : asStatusFilter(id) })}
+          />
+          <PeriodPicker
+            aria-label={GOALS.filters.period}
+            value={period}
+            onChange={(key) => go({ period: key })}
+            periods={keys.map((key) => ({ key, label: GOALS.period(key), year: key.slice(0, 4) }))}
+            {...(current === undefined ? {} : { current })}
+            valueLabel={period === '' ? '' : GOALS.period(period)}
+            labels={GOALS.periodPicker}
+          />
+        </>
       }
     />
   );

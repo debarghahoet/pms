@@ -1,5 +1,5 @@
 // The row under the tabs of the Team and Calibration screens: which review cycle, as a PeriodPicker (cycles are a series that
-// grows, so they are never a row of chips), and at the start the one filter the screen has. The picker keeps its width whatever
+// grows, so they are never a row of chips), with the one filter the screen has before it at the end, as every toolbar's filters are (ui-standards 3.1). The picker keeps its width whatever
 // the number of cycles or the length of their names, and is there with one cycle (its arrows rest) so the row never changes.
 import type { WsReviewCycleBrief } from '@pms/contracts/api';
 import { PeriodPicker, Toolbar } from '@pms/ui';
@@ -13,25 +13,27 @@ export interface CycleToolbarProps {
   /** The cycle shown. */
   value: string;
   onChange: (id: string) => void;
-  /** The screen's own filter, at the start. */
-  start?: ReactNode;
+  /** The screen's own filter, before the picker. */
+  filter?: ReactNode;
 }
 
-export function CycleToolbar({ label, cycles, value, onChange, start }: CycleToolbarProps): ReactNode {
+export function CycleToolbar({ label, cycles, value, onChange, filter }: CycleToolbarProps): ReactNode {
   const ordered = [...cycles].sort((a, b) => a.periodFrom.localeCompare(b.periodFrom) || a.id.localeCompare(b.id));
   return (
     <Toolbar
       aria-label={label}
-      {...(start === undefined ? {} : { start })}
       end={
-        <PeriodPicker
-          aria-label={REVIEWS.cyclePicker.label}
-          value={value}
-          onChange={onChange}
-          periods={ordered.map((cycle) => ({ key: cycle.id, label: cycle.name, year: cycle.periodFrom.slice(0, 4) }))}
-          {...(ordered.length === 0 ? { valueLabel: '' } : {})}
-          labels={REVIEWS.cyclePicker.words}
-        />
+        <>
+          {filter}
+          <PeriodPicker
+            aria-label={REVIEWS.cyclePicker.label}
+            value={value}
+            onChange={onChange}
+            periods={ordered.map((cycle) => ({ key: cycle.id, label: cycle.name, year: cycle.periodFrom.slice(0, 4) }))}
+            {...(ordered.length === 0 ? { valueLabel: '' } : {})}
+            labels={REVIEWS.cyclePicker.words}
+          />
+        </>
       }
     />
   );
