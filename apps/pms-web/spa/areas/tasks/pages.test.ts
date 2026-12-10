@@ -9,13 +9,13 @@ import { ROUTE_OUTCOMES } from '../../routing/routeOutcomes.ts';
 import { announced, heading, mountAnnouncer, mountApp, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
 import { SESSION, apiError, json, signedIn, type Answer, type FakeWorker } from '../../testing/fakeWorker.ts';
-import { ACKNOWLEDGE, EDITOR, RECORD } from '../checkins/copy.ts';
+import { ACKNOWLEDGE, EDITOR, RECORD, WRITE } from '../checkins/copy.ts';
 import { SESSION_ENDED_PAGE, SIGN_IN_PAGE } from '../sign-in/copy.ts';
 import { TASKS } from './copy.ts';
 
 // The chunks these tests visit, imported before them: on a busy machine a first import can outlast a findBy's second.
 beforeAll(async () => {
-  await Promise.all([import('./pages.tsx'), import('../checkins/start/StartPage.tsx'), import('../checkins/record/RecordPage.tsx'), import('../checkins/editor/Editor.tsx'), import('../sign-in/pages.tsx')]);
+  await Promise.all([import('./pages.tsx'), import('../checkins/start/StartPage.tsx'), import('../checkins/record/RecordPage.tsx'), import('../checkins/drawer/WriteDrawer.tsx'), import('../checkins/drawer/WriteForm.tsx'), import('../sign-in/pages.tsx')]);
 });
 
 beforeEach(() => {
@@ -33,6 +33,7 @@ afterEach(() => {
 const PROGRAMME = { id: IDS.programme, title: 'Tech growth check-ins' };
 const HOLD = TASKS.hold(PEOPLE.subject.displayName);
 const RECORD_PATH = `/check-ins/${IDS.record}`;
+const WRITE_PATH = `/tasks?write=${IDS.record}`;
 
 /** The manager's own check-in of Fri 29 Jan, still to acknowledge, overdue (D88: it stays until it's done). */
 const OVERDUE_ACKNOWLEDGEMENT: Task = {
@@ -181,10 +182,10 @@ describe('SCR-02: the list', () => {
     expect(reads(worker)).toBeGreaterThanOrEqual(1);
   });
 
-  it('opens a draft in progress at its record, marked as a draft', async () => {
+  it('opens a draft in progress in its drawer over this list, marked as a draft, keeping the list as it is shown', async () => {
     await openTasks(checkinWorker());
     const hold = link(HOLD);
-    expect(hold.getAttribute('href')).toBe(RECORD_PATH);
+    expect(hold.getAttribute('href')).toBe(`/tasks?write=${IDS.record}`);
     expect(described(hold)).toMatch(/^Draft · /);
     expect(hold.textContent).toContain(TASKS.row.glyph.in_progress); // a draft is the one row that says its state in words
   });
@@ -217,7 +218,7 @@ describe('SCR-02: the list', () => {
     await openTasks(worker);
     expect(screen.queryByRole('link', { name: startsWithName(HOLD) })).toBeNull();
     expect(screen.getByRole('group', { name: HOLD })).toBeTruthy();
-    expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/check-ins/${draftId}`);
+    expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/tasks?write=${draftId}`);
   });
 });
 
@@ -234,7 +235,7 @@ describe('SCR-02: while an admin views as the person (view only)', () => {
     const held = screen.getByRole('group', { name: HOLD });
     expect(described(held)).toContain('Not started');
     expect(described(held)).toContain('view only');
-    expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/check-ins/${draftId}`);
+    expect(link(TASKS.hold('Engineer F')).getAttribute('href')).toBe(`/tasks?write=${draftId}`);
   });
 });
 
@@ -350,21 +351,77 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
 });
 
 describe('the loop: hold a check-in from My tasks, then acknowledge it from My tasks', () => {
-  it("the manager starts it from the list and submits it; back on My tasks, it's gone, and the old list never showed", async () => {
+  it("the manager starts it from the list and submits it in the drawer; back on My tasks, it's gone, and the old list never showed", async () => {
     const worker = checkinWorker({ assignment: 'pending' });
-    const { go } = await openTasks(worker);
-    const editor = await go(link(HOLD).getAttribute('href') ?? '');
-    expect(editor.textContent).toBe(EDITOR.title('Engineer C', 'Tech growth check-ins'));
+    const { go, router } = await openTasks(worker);
+    await go(link(HOLD).getAttribute('href') ?? ''); // the start address starts it and opens the draft's drawer over this list
+    const drawer = await screen.findByRole('dialog', { name: WRITE.title });
+    expect(router.state.location.pathname).toBe('/tasks');
+    expect(router.state.location.search).toMatchObject({ write: IDS.record });
+    expect(within(drawer).getByText(EDITOR.title('Engineer C', 'Tech growth check-ins'))).toBeTruthy();
     type('Pointer 1 of 3', 'Shipped the billing retry fix');
     type('Pointer 2 of 3', 'Led the design review');
-    // the check-in is shown a part at a time: the send is on the last
-    while (screen.queryByRole('button', { name: 'Next' }) !== null) await press('Next');
     await press(EDITOR.submit('Engineer C'));
     expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'))).toBeTruthy();
+    expect(router.state.location.pathname).toBe(RECORD_PATH);
     expect(await showsDuring(HOLD, () => go('/tasks'))).toBe(false);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title);
     expect(screen.getByText(startsWith(TASKS.empty))).toBeTruthy();
     expect(reads(worker)).toBe(2); // read again on arrival
+  });
+
+  it("opens a draft's drawer from its address over the list, without reading the list again, and the list's filter stays", async () => {
+    const worker = checkinWorker();
+    const { router } = await openTasks(worker, `/tasks?due=thisWeek&write=${IDS.record}`);
+    const drawer = await screen.findByRole('dialog', { name: WRITE.title });
+    expect(within(drawer).getByText(EDITOR.title('Engineer C', 'Tech growth check-ins'))).toBeTruthy();
+    expect(reads(worker)).toBe(1);
+    expect(router.state.location.search).toMatchObject({ due: 'thisWeek', write: IDS.record });
+    // closing leaves the page as it was, and the address without the key
+    await act(() => fireEvent.keyDown(drawer, { key: 'Escape' }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('write'));
+    expect(router.state.location.search).toMatchObject({ due: 'thisWeek' });
+    await waitFor(() => expect(reads(worker)).toBe(2)); // closing reads the list again: the draft may have been started or changed
+  });
+
+  it("a draft's own record address, and the old start address, both open the drawer over this list in place of their own history entry", async () => {
+    const { router, history } = await openTasks(checkinWorker(), RECORD_PATH);
+    await screen.findByRole('dialog', { name: WRITE.title });
+    expect([router.state.location.pathname, history.length]).toEqual(['/tasks', 1]);
+    cleanup();
+    const started = await openTasks(checkinWorker({ assignment: 'pending' }), `/check-ins/${IDS.assignment}/edit`);
+    await screen.findByRole('dialog', { name: WRITE.title });
+    expect(started.router.state.location.search).toMatchObject({ write: IDS.record });
+    expect(started.history.length).toBe(1);
+  });
+
+  it('starts a check-in from a filtered list and opens its drawer over that list, with the filter kept', async () => {
+    const worker = checkinWorker({ assignment: 'pending' });
+    const { router } = await openTasks(worker, '/tasks?due=thisWeek');
+    const href = link(HOLD).getAttribute('href') ?? '';
+    expect(href).toBe(`/check-ins/${IDS.assignment}/edit?over=${encodeURIComponent('/tasks?due=thisWeek')}`);
+    await act(() => router.navigate({ href }));
+    await screen.findByRole('dialog', { name: WRITE.title });
+    expect(router.state.location.search).toMatchObject({ due: 'thisWeek', write: IDS.record });
+  });
+
+  it('follows only the pages a draft may open over: any other `over` is My tasks', async () => {
+    const { router } = await openTasks(checkinWorker({ assignment: 'pending' }), `/check-ins/${IDS.assignment}/edit?over=${encodeURIComponent('https://example.org/x')}`);
+    await screen.findByRole('dialog', { name: WRITE.title });
+    expect(router.state.location.pathname).toBe('/tasks');
+  });
+
+  it('discards the draft from the drawer: it closes over the list, which is read again with the task not started', async () => {
+    const worker = checkinWorker();
+    const { router } = await openTasks(worker, WRITE_PATH);
+    const drawer = await screen.findByRole('dialog', { name: WRITE.title });
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: EDITOR.discard })));
+    const confirm = await screen.findByRole('alertdialog');
+    await act(() => fireEvent.click(within(confirm).getByRole('button', { name: 'Discard draft' })));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('write'));
+    expect(router.state.location.pathname).toBe('/tasks');
+    await waitFor(() => expect(reads(worker)).toBe(2));
+    expect(worker.state.record.state).toBe('discarded');
   });
 
   it('the employee opens it from their list and acknowledges it; back on My tasks, it has gone', async () => {

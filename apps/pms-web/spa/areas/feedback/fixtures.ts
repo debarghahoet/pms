@@ -24,7 +24,7 @@ export function useFeedbackTestSetup(): void {
       import('./detail/RequestDrawer.tsx'),
       import('./compose/NewRequestDrawer.tsx'),
       import('./compose/GiveDrawer.tsx'),
-      import('./respond/RespondPage.tsx'),
+      import('./respond/RespondDrawer.tsx'),
       import('./results/ResultsPage.tsx'),
       import('./settings/SettingsPage.tsx'),
     ]);

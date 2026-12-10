@@ -64,6 +64,22 @@ export const EDITOR = {
   readOnly: "The PMS is read-only for maintenance, so you can't submit now. Your draft is safe.", // *(proposal)*, from 09 §3.8
 } as const;
 
+/** The drawer a check-in is written in (over My tasks or Home): its name, and what it says when the draft can't be opened. */
+export const WRITE = {
+  title: 'Write a check-in',
+  /** Why the footer's buttons are held while the draft is read. */
+  loading: 'Loading the check-in',
+  /** The footer's primary while it is read. */
+  submitHeld: 'Submit',
+  close: 'Close',
+  tryAgain: 'Try again',
+  /** A draft that isn't there, isn't the person's, or was discarded: it never says which *(proposal)*. */
+  missing: "This draft can't be opened. It may have been discarded or moved. Check My tasks.",
+  failed: "The draft couldn't be read just now.",
+  /** An admin viewing as the author: a draft is private writing, and a view writes nothing *(proposal)*. */
+  viewOnly: "You're viewing as someone else, which is view only. A draft is its author's private writing, so it isn't shown.",
+} as const;
+
 /** 12 CMP-22: the action bar's group. */
 export const FORM_ACTIONS = 'Form actions';
 
@@ -209,6 +225,10 @@ export const VERSIONS = {
 
 /** API-018's reasons as the author picks them; `returned` is the resubmission after HR's return, never offered. */
 export const AMEND = {
+  /** The drawer's name; who the check-in is with is the first line of its body. */
+  drawerTitle: 'Amend a check-in', // *(proposal)*
+  done: 'Amendment submitted', // *(proposal)*
+  missing: "This check-in can't be amended. Only its author can, once it is shared.", // *(proposal)*
   title: (subject: string) => `Amend the check-in with ${subject}`, // *(proposal)*
   documentTitle: 'Amend check-in', // *(proposal)*
   back: 'Check-in',

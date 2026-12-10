@@ -36,7 +36,7 @@ describe('Check-ins: its own chunk', () => {
     expect(outside.filter(({ target }) => !ALLOWED_OUTSIDE.some((allowed) => allowed.test(target)))).toEqual([]);
   });
 
-  it('keeps the eager route files light: area.ts reaches only the route facts, the queries, the skeleton, the words and the editor’s lazy loader', () => {
+  it('keeps the eager route files light: area.ts reaches only the route facts, the queries, the skeleton and the words', () => {
     const seen = new Set<string>();
     const walk = (path: string): void => {
       const file = FILES.find((candidate) => candidate.replace(/\.tsx?$/, '') === path.replace(/\.(tsx?|css)$/, '') && !candidate.endsWith('.css'));
@@ -46,16 +46,25 @@ describe('Check-ins: its own chunk', () => {
     };
     importsOf(join(ROOT, 'area.ts')).filter((target) => target.startsWith(`${ROOT}/`)).forEach(walk);
     const eager = [...seen].map(rel).sort();
-    // the three screens and the editor are reached by `import()`: nothing eager may pull them in
-    expect(eager.filter((file) => /^(start|record|amend|editor|fields|components)\//.test(file) && file !== 'record/lazyEditor.ts')).toEqual([]);
-    expect(eager).toEqual(['copy.ts', 'queries.ts', 'record/lazyEditor.ts', 'route.ts', 'skeleton.tsx']);
+    // the two screens and the drawers are reached by `import()`: nothing eager may pull them in
+    expect(eager.filter((file) => /^(start|record|drawer|amend|editor|fields|components)\//.test(file))).toEqual([]);
+    expect(eager).toEqual(['copy.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
   });
 });
 
 describe('Check-ins: components', () => {
-  it('loads the editor by import(), a chunk of its own, and nothing else imports it statically', () => {
-    expect(read(join(ROOT, 'record/lazyEditor.ts'))).toContain("import('../editor/Editor.tsx')");
-    for (const file of FILES) expect(importsOf(file).map(rel), rel(file)).not.toContain('editor/Editor.tsx');
+  it('loads the two drawers by import() from the shared door the pages keep, a chunk of their own, and nothing imports them statically', () => {
+    const door = read(resolve(ROOT, '../../shared/CheckinOverlays.tsx'));
+    expect(door).toContain("import('../areas/checkins/drawer/WriteDrawer.tsx')");
+    expect(door).toContain("import('../areas/checkins/drawer/AmendDrawer.tsx')");
+    for (const file of FILES) expect(importsOf(file).map(rel), rel(file)).not.toEqual(expect.arrayContaining(['drawer/WriteDrawer.tsx']));
+    for (const file of FILES) expect(importsOf(file).map(rel), rel(file)).not.toEqual(expect.arrayContaining(['drawer/AmendDrawer.tsx']));
+  });
+
+  it('draws writing and amending in a Drawer that fills with a FormShell in its drawer layout, and no page of its own', () => {
+    for (const name of ['WriteDrawer', 'AmendDrawer']) expect(read(join(ROOT, `drawer/${name}.tsx`)), name).toMatch(/<Drawer\b[^>]*\bfill\b/);
+    for (const name of ['WriteForm', 'AmendForm']) expect(read(join(ROOT, `drawer/${name}.tsx`)), name).toMatch(/<FormShell[\s\S]*?layout="drawer"/);
+    expect(FILES.map(rel).filter((file) => /^(editor\/Editor\.tsx|amend\/AmendPage)/.test(file))).toEqual([]);
   });
 
   it('has no component of more than 150 lines', () => {

@@ -4,13 +4,23 @@ import type { Task } from '@pms/contracts/api';
 import { daysBetween, formatDate } from '../format.ts';
 import { TASK_WORDS } from './copy.ts';
 
+/** The page a task is listed on, and so the page its check-in drawer opens over; `query` is that page's own query string, kept. */
+export interface TaskPage {
+  page: 'tasks' | 'home';
+  query?: string;
+}
+
 /**
- * Where a task opens (09 §3.4). A check-in not started opens at SCR-04's address, whose loader starts it (API-012);
- * a draft, which API-012 can't start again, and a shared check-in open at their record.
+ * Where a task opens (09 §3.4). A check-in not started opens at SCR-04's address, whose loader starts it (API-012) and opens the draft's
+ * drawer over the page the task was on; a draft, which API-012 can't start again, opens its drawer over that page at once (`?write=`),
+ * keeping the page's own query string, so nothing behind the drawer changes. A shared check-in to acknowledge opens at its record.
  */
-export function taskHref(task: Task): string {
+export function taskHref(task: Task, from: TaskPage): string {
   if (task.kind === 'acknowledge_checkin') return `/check-ins/${task.recordId}`;
-  return task.recordId === null ? `/check-ins/${task.assignmentId}/edit` : `/check-ins/${task.recordId}`;
+  const page = `/${from.page}${from.query ? `?${from.query}` : ''}`;
+  // the start address goes back to this page as it is now (its filter, its period), and opens the draft over it
+  if (task.recordId === null) return `/check-ins/${task.assignmentId}/edit${page === '/tasks' ? '' : `?over=${encodeURIComponent(page)}`}`;
+  return `/${from.page}?${[from.query ?? '', `write=${task.recordId}`].filter((part) => part !== '').join('&')}`;
 }
 
 /** The task's verb and object, which is its link's name (09 §3.4). */

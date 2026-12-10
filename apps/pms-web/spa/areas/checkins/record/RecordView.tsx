@@ -1,8 +1,8 @@
 // SCR-05, the shared check-in (09 SCR-05, W-04): the version being read, locked, for everyone the policy shows it to,
 // then the acknowledgement and the versions.
 import type { RecordFull, RecordVersion } from '@pms/contracts/api';
-import { announce, SummaryRow } from '@pms/ui';
-import { type ReactNode, useEffect } from 'react';
+import { SummaryRow } from '@pms/ui';
+import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { NotFoundPage } from '../../../routing/outcomes.tsx';
 import { Page } from '../../../shared/layout.tsx';
@@ -22,25 +22,10 @@ export interface RecordViewProps {
   /** `?v=`: an earlier version, or null for the current one. */
   version: RecordVersion | null;
   me: string;
-  /** The editor's submit became this page in place: focus and the announcement follow it, as on a route change. */
-  arrivedBySubmit: boolean;
 }
 
-/** After a submit that became this page in place: the new h1 is focused and announced, as on a route change. */
-function useArrivalFocus(arrived: boolean): void {
-  useEffect(() => {
-    if (!arrived) return;
-    const heading = document.querySelector<HTMLElement>('main h1');
-    if (!heading) return;
-    if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-    heading.focus();
-    announce(heading.textContent ?? '');
-  }, [arrived]);
-}
-
-export function RecordView({ record, version, me, arrivedBySubmit }: RecordViewProps): ReactNode {
+export function RecordView({ record, version, me }: RecordViewProps): ReactNode {
   const viewOnly = useViewOnly();
-  useArrivalFocus(arrivedBySubmit);
   const shown = version ?? (record.current ? { ...record.current, recordOn: record.recordOn } : null);
   if (!shown) return <NotFoundPage />; // a draft that isn't the viewer's; the loader has refused it already
   const subjectViewing = record.subject.id === me;

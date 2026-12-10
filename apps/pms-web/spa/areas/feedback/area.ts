@@ -1,16 +1,15 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, redirect } from '@tanstack/react-router';
 import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { type FeedbackTab, parseStatus, parseTab, type RequestStatus } from './common/search.ts';
 import { FEEDBACK } from './copy.ts';
-import { loadDetail, loadOverview, loadResults, loadSettings } from './queries.ts';
-import { FeedbackPending, RespondPending, ResultsPending, SettingsPending } from './skeleton.tsx';
+import { loadOverview, loadResults, loadSettings } from './queries.ts';
+import { FeedbackPending, ResultsPending, SettingsPending } from './skeleton.tsx';
 
-// A chunk for each screen (D80): the lists and their overlays, the response form, the results with their charts, and the
-// admin's question settings are each fetched only when the person goes there.
+// A chunk for each screen (D80): the lists and their overlays (the response form is one of them), the results with their charts, and
+// the admin's question settings are each fetched only when the person goes there.
 const FeedbackPage = lazyPage(() => import('./list/FeedbackPage.tsx'), 'FeedbackPage');
-const RespondPage = lazyPage(() => import('./respond/RespondPage.tsx'), 'RespondPage');
 const ResultsPage = lazyPage(() => import('./results/ResultsPage.tsx'), 'ResultsPage');
 const SettingsPage = lazyPage(() => import('./settings/SettingsPage.tsx'), 'SettingsPage');
 
@@ -19,6 +18,8 @@ export type FeedbackSearch = {
   request?: string | undefined;
   new?: 'request' | 'feedback' | undefined;
   status?: RequestStatus | undefined;
+  /** The request the response drawer answers. */
+  respond?: string | undefined;
 };
 
 /** Every key is returned, set or undefined (exactOptionalPropertyTypes): a refused value never reaches the page. */
@@ -28,6 +29,7 @@ function feedbackSearch(search: Record<string, unknown>): FeedbackSearch {
     request: typeof search.request === 'string' && search.request !== '' ? search.request : undefined,
     new: search.new === 'request' || search.new === 'feedback' ? search.new : undefined,
     status: parseStatus(search.status),
+    respond: typeof search.respond === 'string' && search.respond !== '' ? search.respond : undefined,
   };
 }
 
@@ -44,13 +46,17 @@ const feedbackRoute = createRoute({
   component: FeedbackPage,
 });
 
+/**
+ * The old response page's address, kept for bookmarks and links: answering is a drawer over the To give tab
+ * (`/feedback?tab=give&respond=<request id>`), so the address goes there, in the place of its own history entry.
+ */
 const respondRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/feedback/respond/$id',
   staticData: { title: FEEDBACK.respond.titleLoading },
-  loader: { handler: ({ context, params }) => loadDetail(context.queryClient, context.api, params.id), staleReloadMode: 'blocking' },
-  pendingComponent: RespondPending,
-  component: RespondPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/feedback', search: { tab: 'give', respond: params.id }, replace: true });
+  },
 });
 
 const resultsRoute = createRoute({

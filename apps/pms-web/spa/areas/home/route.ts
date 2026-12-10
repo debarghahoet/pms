@@ -11,10 +11,15 @@ const QUARTER = /^\d{4}-Q[1-4]$/;
  */
 export interface HomeSearch {
   period?: string | undefined;
+  /** The record a draft check-in is written in: opens its drawer over Home. Not a loader dependency. */
+  write?: string | undefined;
 }
 
 export function homeSearch(search: Record<string, unknown>): HomeSearch {
-  return { period: typeof search.period === 'string' && QUARTER.test(search.period) ? search.period : undefined };
+  return {
+    period: typeof search.period === 'string' && QUARTER.test(search.period) ? search.period : undefined,
+    write: typeof search.write === 'string' && search.write !== '' ? search.write : undefined,
+  };
 }
 
 /** The address of Home at a quarter; the current quarter is the address with no `period`. */

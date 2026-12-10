@@ -37,13 +37,13 @@ A run takes about ten minutes, because it stays under the API's rate limit. A pe
 
 The run refuses a wrong capture instead of saving it, lists every refusal in its summary, and exits 1 if there is one:
 
-- a `*-drawer` capture must contain a `Drawer` or `Dialog` group (a role="dialog" popover, such as the person menu, is not a drawer);
+- a `*-drawer` capture must contain a `Drawer` or `Dialog` group (a role="dialog" popover, such as the person menu, is not a drawer); so must `check-in-draft`, `check-in-amend`, `check-in-amend-errors` and `feedback-respond`, which are forms in a drawer over their page;
 - no capture may show "Page not found" or another error page's words (only the `outcome-*` screens may);
 - a screen must not be mostly blank (fewer than three runs of text, or, when taller than 1200 px, content that ends before half of its height).
 
 Two things in the captures depend on where the pointer rests. The icon rail opens over the page when the pointer is on it, so the exporter parks the pointer on the page's top edge, clear of the rail, before it presses a link or captures a screen (the chart tooltip, which is a hover, is the exception). A card that scrolls inside a fixed box, such as the Goals alignment tree, asks the exporter for a window taller than the page can use; the capture is cut back to the content (not below 900 px).
 
-`check-in-amend` is captured as the person who wrote a shared check-in (the manager's own check-ins are written by others and offer no Amend). If no check-in can be amended, that step is listed as a failure, not saved as a Page not found.
+`check-in-draft` is the draft's drawer over My tasks (`?write=`), `check-in-amend` and `check-in-amend-errors` the amend drawer over the record (`?amend=`), and `feedback-respond` the response drawer over To give (`?respond=`); each is captured once the drawer's loading bars have gone. `check-in-amend` is captured as the person who wrote a shared check-in (the manager's own check-ins are written by others and offer no Amend). If no check-in can be amended, that step is listed as a failure, not saved as a Page not found.
 
 Check the result against the app: `PMS_BASE_URL=... node tools/ui-export/compare.mjs ui-screens/screens/home-admin.svg` draws the SVG, compares it with its screenshot and writes a side-by-side image.
 

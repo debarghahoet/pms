@@ -2,7 +2,7 @@
 // which getting-started lists show.
 import type { Task, WsHomeAttention, WsHomeChecklist } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
-import { attentionHref, attentionRows, checklistView, dueText, firstName, urgencyOf, whenText } from './model.ts';
+import { attentionHref, attentionRows, checklistView, dueText, firstName, taskRow, urgencyOf, whenText } from './model.ts';
 import { homeHref, homeSearch } from './route.ts';
 
 const TODAY = '2026-12-09';
@@ -23,11 +23,17 @@ describe('the address', () => {
     expect(homeHref('2026-Q3')).toBe('/home?period=2026-Q3');
     expect(homeHref(undefined)).toBe('/home');
   });
+
+  it('keeps the record a draft check-in is written in (`write`), which opens its drawer over Home, and drops an empty one', () => {
+    expect(homeSearch({ period: '2026-Q3', write: id(7) })).toEqual({ period: '2026-Q3', write: id(7) });
+    expect(homeSearch({ write: '' })).toEqual({ period: undefined, write: undefined });
+    expect(homeSearch({ write: 7 })).toEqual({ period: undefined, write: undefined });
+  });
 });
 
 describe('where an attention item opens', () => {
   it('opens the record, or the list when a group of them is one item', () => {
-    expect(attentionHref(item({ kind: 'feedback_to_give' }))).toBe(`/feedback/respond/${id(1)}`);
+    expect(attentionHref(item({ kind: 'feedback_to_give' }))).toBe(`/feedback?tab=give&respond=${id(1)}`);
     expect(attentionHref(item({ kind: 'feedback_to_give', id: null }))).toBe('/feedback?tab=give');
     expect(attentionHref(item({ kind: 'target_behind', id: null }))).toBe('/targets?pace=behind');
     expect(attentionHref(item({ kind: 'approvals_waiting' }))).toBe('/goals?view=team');
@@ -139,5 +145,28 @@ describe('the getting-started lists', () => {
 describe('the greeting', () => {
   it('takes the first name', () => {
     expect(firstName('  Tech   Engineer A ')).toBe('Tech');
+  });
+});
+
+describe('where a check-in task opens', () => {
+  const task = (recordId: string | null): Task => ({
+    kind: 'hold_checkin',
+    state: recordId === null ? 'pending' : 'in_progress',
+    assignmentId: id(40),
+    recordId,
+    programme: { id: id(41), title: 'Tech growth check-ins' },
+    cycle: { id: id(42), periodKey: '2026-12' },
+    subject: { id: id(2), displayName: 'Tech Engineer B' },
+    onBehalfOf: null,
+    dueOn: '2026-12-11',
+    closesOn: '2026-12-18',
+  });
+
+  it('starts one not begun at the start address, with `over` so its drawer opens over Home as it is, and opens a draft over Home with the period kept', () => {
+    expect(taskRow(task(null), TODAY).href).toBe(`/check-ins/${id(40)}/edit?over=%2Fhome`);
+    expect(taskRow(task(null), TODAY, 'period=month').href).toBe(`/check-ins/${id(40)}/edit?over=%2Fhome%3Fperiod%3Dmonth`);
+    expect(taskRow(task(id(5)), TODAY).href).toBe(`/home?write=${id(5)}`);
+    expect(taskRow(task(id(5)), TODAY, 'period=month').href).toBe(`/home?period=month&write=${id(5)}`);
+    expect(attentionRows([], [task(id(5))], TODAY, 'period=year')[0]?.href).toBe(`/home?period=year&write=${id(5)}`);
   });
 });

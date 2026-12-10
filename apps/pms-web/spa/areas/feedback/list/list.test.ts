@@ -31,7 +31,7 @@ describe('Feedback: the data', () => {
     expect(within(table).getByText(FEEDBACK.relationship.peer)).toBeTruthy();
     expect(within(table).getByText(FEEDBACK.status.reviewer.pending)).toBeTruthy();
     // the link names whom it is for, so a column of them is not a column of the same words
-    expect(within(table).getByRole('link', { name: FEEDBACK.table.answerFor(FEEDBACK.table.answer, 'Report A1') }).getAttribute('href')).toBe(`/feedback/respond/${REQ.give}`);
+    expect(within(table).getByRole('link', { name: FEEDBACK.table.answerFor(FEEDBACK.table.answer, 'Report A1') }).getAttribute('href')).toBe(`/feedback?tab=give&respond=${REQ.give}`);
 
     for (const landmark of ['feedback.primary', 'feedback.views', 'feedback.list']) expect(document.querySelector(`[data-tour="${landmark}"]`), landmark).not.toBeNull();
     expect(screen.getByRole('button', { name: FEEDBACK.actions.newRequest }).getAttribute('data-tour')).toBe('feedback.primary');

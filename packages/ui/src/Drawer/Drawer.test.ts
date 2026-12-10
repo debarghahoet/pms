@@ -160,3 +160,15 @@ describe('Drawer', () => {
     expect(declarations(css, '.body').join()).toContain('overflow: hidden');
   });
 });
+
+describe('Drawer with fill', () => {
+  it('lets its children bring their own body and footer: it draws neither of its own, and the header stays', () => {
+    render(goal({ isOpen: true, fill: true, children: h('p', null, 'The form is here') }));
+    const drawer = screen.getByRole('dialog', { name: 'Reach 500 sign-ups' });
+    expect(within(drawer).getByText('The form is here')).toBeTruthy();
+    expect(drawer.querySelector('[data-component="scroll-area"]')).toBeNull();
+    expect(within(drawer).queryByRole('button', { name: 'Save goal' })).toBeNull(); // `footer` is not drawn: the children's own is
+    expect(within(drawer).getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+});
+

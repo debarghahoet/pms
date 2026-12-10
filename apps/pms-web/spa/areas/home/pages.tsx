@@ -6,6 +6,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Icon, Toolbar, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { CheckinOverlays } from '../../shared/CheckinOverlays.tsx';
 import { Page, PageError } from '../../shared/layout.tsx';
 import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { Dash, DashRow } from '../_kit/dash.tsx';
@@ -79,7 +80,7 @@ export function HomePage(): ReactNode {
         <HomeKpis data={data} />
         <DashRow height="chart" columns="2-1">
           <GoalProgressCard series={data.goals.series} />
-          <AttentionCard rows={attentionRows(data.attention, tasks, data.today)} />
+          <AttentionCard rows={attentionRows(data.attention, tasks, data.today, search.period === undefined ? '' : `period=${search.period}`)} />
         </DashRow>
         <DashRow height="panel" columns="1-1-1">
           <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} />
@@ -95,6 +96,7 @@ export function HomePage(): ReactNode {
         )}
         {data.setup === null ? null : <SetupCard data={data.setup} />}
       </Dash>
+      <CheckinOverlays open="write" />
     </Page>
   );
 }

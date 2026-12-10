@@ -9,6 +9,7 @@ import checkins from '../checkins.module.css';
 import { EDITOR, RECORD } from '../copy.ts';
 import { errorProps } from '../form.ts';
 import { ItemList } from '../components/ItemList.tsx';
+import { stepFields } from '../../_kit/StepBody.tsx';
 import type { StepPart } from '../../_kit/useSteps.ts';
 import { FIELD_IDS, ownerName } from '../model.ts';
 import { CarriedItems } from './CarriedItems.tsx';
@@ -108,11 +109,11 @@ export function checkinParts(props: CheckinFieldsProps, extra: readonly StepPart
       id: 'concern',
       label: EDITOR.concernAndDatePart,
       owns: (fieldId) => onDate(fieldId) || fieldId === FIELD_IDS.concernNote(concern.id),
-      content: (
+      content: stepFields(
         <>
           <ConcernField {...props} />
           {dateField}
-        </>
+        </>,
       ),
     });
   }

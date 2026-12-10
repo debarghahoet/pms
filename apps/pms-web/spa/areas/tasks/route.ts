@@ -5,13 +5,20 @@
 export const GROUP_ORDER = ['overdue', 'thisWeek', 'later'] as const;
 export type GroupKey = (typeof GROUP_ORDER)[number];
 
-/** The page's query string: the group a figure above the list opens, so a view can be shared and Back returns to it. */
+/**
+ * The page's query string: the group a figure above the list opens, so a view can be shared and Back returns to it; and `write`, the
+ * record a draft check-in is written in, which opens its drawer over the list. Neither is a loader dependency: the list is not read again.
+ */
 export interface TasksSearch {
   due?: GroupKey | undefined;
+  write?: string | undefined;
 }
 
 export function tasksSearch(search: Record<string, unknown>): TasksSearch {
-  return { due: GROUP_ORDER.find((key) => key === search.due) };
+  return {
+    due: GROUP_ORDER.find((key) => key === search.due),
+    write: typeof search.write === 'string' && search.write !== '' ? search.write : undefined,
+  };
 }
 
 /** The address of the page showing one group, or all of them. */

@@ -7,4 +7,19 @@
     max-inline-size: var(--layout-measure);                   /* forms read best at the reading measure (12, proposal) */
     margin: 0;
   }
+
+  /* in a drawer: the form is the drawer's body and footer, filling the panel under its header */
+  .drawer {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-block-size: 0;
+    margin: 0;
+  }
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);                                      /* between field groups: 20, as in a page */
+    min-inline-size: 0;
+  }
 }

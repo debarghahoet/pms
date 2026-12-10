@@ -1,0 +1,38 @@
+/* The body of a form that is not shown in steps: its parts one under the other. Tokens only. */
+@layer components {
+  /* parts that are groups of fields: 20 apart, as steps are */
+  .groups {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  /* parts that are single fields: 12 apart, as fields are */
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* a step's own fields: the step list puts its children 20 apart, which is for groups; fields in a step are 12 */
+  .step {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* the drawer's loading body: the same gaps the loaded form has */
+  .pending {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+  .pendingGroup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+}
