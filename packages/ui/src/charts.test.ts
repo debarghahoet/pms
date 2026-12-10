@@ -51,7 +51,7 @@ describe('chart geometry', () => {
 });
 
 describe('the x labels of a column chart', () => {
-  it('break at their spaces into up to three lines and are never cut', () => {
+  it('break at their spaces into up to two lines and are never cut', () => {
     const grades = ['Outstanding', 'Exceeds expectations', 'Meets', 'Partially meets', 'Needs improvement'];
     const wide = fitLabels(grades, 220); // room for 32 characters: whole, one line each
     expect(wide.labels).toEqual(grades.map((g) => [g]));
@@ -60,7 +60,7 @@ describe('the x labels of a column chart', () => {
     expect(narrow.labels).toEqual([['Outstanding'], ['Exceeds', 'expectations'], ['Meets'], ['Partially', 'meets'], ['Needs', 'improvement']]);
     expect(narrow.rows).toBe(2);
     for (const lines of narrow.labels) for (const line of lines ?? []) expect(line).not.toContain('…');
-    expect(fitLabels(['one two three four five'], 30).labels[0]).toHaveLength(3); // never more than three lines: the rest joins the last
+    expect(fitLabels(['one two three four five'], 30).labels[0]).toHaveLength(2); // never more than two lines: the rest joins the last
   });
 
   it('are thinned only when a single word is wider than its slot, and whole', () => {
@@ -68,6 +68,8 @@ describe('the x labels of a column chart', () => {
     expect(fitLabels(months, 40).labels).toEqual(months.map((m) => [m]));
     const thin = fitLabels(['Outstanding', 'Exceeds', 'Meets', 'Partially', 'Needs'], 20);
     expect(thin.labels.filter((label) => label !== null).length).toBeLessThan(5);
+    expect(thin.thinned).toBe(true); // reported on the chart as data-labels-thinned, never silent
+    expect(fitLabels(months, 40).thinned).toBe(false);
   });
 });
 
@@ -94,7 +96,7 @@ describe('ColumnChart', () => {
     try {
       for (const width of [264, 360, 900]) {
         Element.prototype.getBoundingClientRect = () => ({ width, height: 232, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 232, toJSON: () => ({}) }) as DOMRect;
-        render(h(ColumnChart, { ...props, categories: ['Needs improvement', 'Partially meets', 'Meets', 'Exceeds', 'Outstanding'], names: ['Needs improvement', 'Partially meets', 'Meets expectations', 'Exceeds expectations', 'Outstanding'], values: [20, 30, 40, 20, 10], markers: [10, 20, 30, 20, 10], reference: undefined, max: 40 }));
+        render(h(ColumnChart, { label: 'Grades', categories: ['Needs improvement', 'Partially meets', 'Meets', 'Exceeds', 'Outstanding'], names: ['Needs improvement', 'Partially meets', 'Meets expectations', 'Exceeds expectations', 'Outstanding'], values: [20, 30, 40, 20, 10], markers: [10, 20, 30, 20, 10], max: 40 }));
         const frame = document.querySelector('[role="application"]') as HTMLElement;
         act(() => frame.focus());
         for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'End']) {
@@ -113,7 +115,7 @@ describe('ColumnChart', () => {
   });
 
   it('reserves the room of its wrapped x labels from the data, so the plot does not move with the pointer', () => {
-    render(h(ColumnChart, { ...props, categories: ['Needs improvement', 'Partially meets expectations', 'Meets', 'Exceeds', 'Outstanding'], values: [1, 2, 3, 4, 5], reference: undefined, max: 5 }));
+    render(h(ColumnChart, { label: 'Grades', categories: ['Needs improvement', 'Partially meets expectations', 'Meets', 'Exceeds', 'Outstanding'], values: [1, 2, 3, 4, 5], max: 5 }));
     const lines = document.querySelectorAll('text tspan');
     expect(lines.length).toBeGreaterThan(5); // some labels take more than one line
     const frame = document.querySelector('[role="application"]') as HTMLElement;

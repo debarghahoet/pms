@@ -46,16 +46,16 @@ const LABEL_CHAR_W = 6.5;
 const LABEL_GAP = 6;
 
 /** The most lines an x label wraps to, and one line's height (12 px text). */
-export const LABEL_MAX_LINES = 3;
+export const LABEL_MAX_LINES = 2;
 const LABEL_LINE = 16;
 
 /**
- * The x labels as the columns' width allows (one label never touches the next): each label breaks at its spaces into up to three
+ * The x labels as the columns' width allows (one label never touches the next): each label breaks at its spaces into up to two
  * centred lines of what fits the slot, and is never cut. Only when a single word is wider than the slot are labels thinned (every
  * second, third... one, whole); the full names stay in the callout and the summary. `rows` is the most lines any drawn label takes, so
  * the chart can reserve their room from the data alone.
  */
-export function fitLabels(categories: readonly string[], slot: number): { labels: (string[] | null)[]; rows: number } {
+export function fitLabels(categories: readonly string[], slot: number): { labels: (string[] | null)[]; rows: number; thinned: boolean } {
   const room = Math.max(1, Math.floor((slot - LABEL_GAP) / LABEL_CHAR_W));
   const wrap = (label: string): string[] => {
     const words = label.split(/\s+/).filter(Boolean);
@@ -64,7 +64,7 @@ export function fitLabels(categories: readonly string[], slot: number): { labels
       const last = lines.length - 1;
       if (last >= 0 && (lines[last] as string).length + 1 + word.length <= room) lines[last] = `${lines[last]} ${word}`;
       else if (lines.length < LABEL_MAX_LINES) lines.push(word);
-      else lines[last] = `${lines[last]} ${word}`;                // a fourth line is joined onto the third, never dropped
+      else lines[last] = `${lines[last]} ${word}`;                // a third line is joined onto the second, never dropped
     }
     return lines.length > 0 ? lines : [label];
   };
@@ -72,7 +72,7 @@ export function fitLabels(categories: readonly string[], slot: number): { labels
   const longestWord = Math.max(0, ...wrapped.flat().flatMap((line) => line.split(' ')).map((word) => word.length));
   const step = longestWord > room ? Math.ceil((longestWord * LABEL_CHAR_W + LABEL_GAP) / Math.max(1, slot)) : 1;
   const labels = wrapped.map((lines, i) => (i % step === 0 ? lines : null));
-  return { labels, rows: Math.max(1, ...labels.map((lines) => lines?.length ?? 0)) };
+  return { labels, rows: Math.max(1, ...labels.map((lines) => lines?.length ?? 0)), thinned: step > 1 };
 }
 const CALLOUT_PAD = 28;
 const CALLOUT_ROOM = 44;
@@ -143,7 +143,7 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
   const place = clampCallout(x, calloutW, plot.x + plot.w, 0, plot.x);
 
   return (
-    <div {...rootProps} role="group" aria-label={label} aria-describedby={`${uid}-d`}>
+    <div {...rootProps} role="group" aria-label={label} aria-describedby={`${uid}-d`} data-labels-thinned={fitted.thinned || undefined}>
       <VisuallyHidden elementType="span" id={`${uid}-d`}>{summary ?? autoSummary}</VisuallyHidden>
       <div
         ref={wrap}

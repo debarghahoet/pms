@@ -66,10 +66,10 @@
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);
   }
-  /* React Aria focuses the panel itself when nothing inside takes focus: the kit's ring, drawn inside the edge */
-  .surface:focus-visible {
-    outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: calc(-1 * var(--size-focus-ring));
+  /* the panel is no control: focus goes to the title or a field, so the panel's edge never draws a ring (the title is no control either: focused from code, read out, never a tab stop) */
+  .surface:focus-visible,
+  .title:focus-visible {
+    outline: var(--size-border) solid transparent;           /* no ring: nothing here is a control */
   }
 
   .header {

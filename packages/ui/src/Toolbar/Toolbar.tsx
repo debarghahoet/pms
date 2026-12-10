@@ -59,8 +59,8 @@ export function Toolbar({ start, end, children, className, filtersLabel = 'Filte
                 <Icon name="chevron" direction="down" />
               </span>
             </Button>
-            <Popover placement="bottom end" className={styles.popover}>
-              <Dialog aria-label={filtersLabel} className={styles.filters}>{end}</Dialog>
+            <Popover placement="bottom end" className={cx(styles.popover)}>
+              <Dialog aria-label={filtersLabel} className={cx(styles.filters)}>{end}</Dialog>
             </Popover>
           </DialogTrigger>
         </div>

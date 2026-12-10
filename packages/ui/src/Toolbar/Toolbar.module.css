@@ -34,7 +34,7 @@
     align-items: stretch;
     gap: var(--space-3);
     padding: var(--space-3);
-    outline: none;
+    outline: var(--size-border) solid transparent;           /* no ring: nothing here is a control */
   }
   /* below 600 px the toolbar is one row: the view switch, then the one Filters button at the end */
   @media (width < 600px) {
