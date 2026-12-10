@@ -81,6 +81,21 @@ describe('FormSteps', () => {
     expect(css).not.toMatch(/overflow:\s*(auto|scroll)/);
   });
 
+  it('shows "Part 2 of 6" and no row of pills at any width when there are more than four parts', async () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, label: `Question ${i + 1}`, content: h('p', null, `Body ${i + 1}`) }));
+    render(h(FormSteps, { 'aria-label': 'Parts', steps: many, current: 1, onCurrentChange: () => undefined, labels: LABELS }));
+    expect(list().querySelector('[data-part="position"]')?.textContent).toBe('Part 2 of 6');
+    expect(list().hasAttribute('data-compact')).toBe(true);
+    expect(list().querySelector('ol')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Question 1' })).toBeNull();
+    const css = await moduleCss(new URL('./FormSteps.module.css', import.meta.url));
+    expect(declarations(css, '.nav[data-compact] .position').join()).toMatch(/display:\s*block/);
+    cleanup();
+    render(page()); // four or fewer: still the list
+    expect(list().hasAttribute('data-compact')).toBe(false);
+    expect(list().querySelector('ol')).not.toBeNull();
+  });
+
   it('clamps a step the caller moves out of range, so there is always a part', () => {
     render(h(FormSteps, { 'aria-label': 'Parts', steps: steps(), current: 9, onCurrentChange: () => undefined, labels: LABELS }));
     expect(screen.getByRole('textbox', { name: 'Field Three' })).toBeTruthy();

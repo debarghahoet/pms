@@ -1,5 +1,5 @@
 /* FormSteps: the step list (a row of named parts, ticked when done), the current part, and Previous and Next. Tokens only. A part's name and
-   its fields are 24 apart; the nav buttons sit 8 apart. Below 600 px the list is "Part 2 of 4". */
+   its fields are 24 apart; the nav buttons sit 8 apart. Below 600 px, or with more than four parts, the list is "Part 2 of 4". */
 @layer components {
   .root {
     display: flex;
@@ -91,6 +91,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  /* more than four parts: never a row of pills, at any width */
+  .nav[data-compact] .position {
+    display: block;
   }
 
   @media (width < 600px) {
