@@ -18,8 +18,8 @@ export interface ColumnChartProps {
   names?: readonly string[];
   /** One value per column; `null` is no data (a short empty stub). */
   values: readonly (number | null)[];
-  /** The column that is the current one, solid at rest: the last by default. Hover and the keyboard move the solid one. */
-  current?: number;
+  /** The column that is the current one, solid at rest, with its callout: the last by default. `null`: none, so nothing is solid and no callout is drawn at rest (a figure the page already shows); the pointer and the arrow keys still show them. Hover and the keyboard move the solid one. */
+  current?: number | null;
   /** A dashed line across the columns with its label ("Target 100%"). */
   reference?: { value: number; label: string };
   /** One dashed tick per column, level with a value of its own (the share a grade is expected for). */
@@ -87,7 +87,7 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
   const uid = useId().replace(/:/g, '');
   const [wrap, measured] = useElementWidth<HTMLDivElement>(480);
   const n = categories.length;
-  const rest = current ?? n - 1;
+  const rest: number | null = current === null ? null : current ?? n - 1;
   const [hover, setHover] = useState<number | null>(null);
   const active = hover ?? rest;
 
@@ -120,7 +120,7 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
     setHover(Math.min(n - 1, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * n))));
   };
   const key = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const next = event.key === 'ArrowRight' ? active + 1 : event.key === 'ArrowLeft' ? active - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? n - 1 : null;
+    const next = event.key === 'ArrowRight' ? (active ?? -1) + 1 : event.key === 'ArrowLeft' ? (active ?? n) - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? n - 1 : null;
     if (event.key === 'Escape') setHover(null);
     if (next === null) return;
     event.preventDefault();
@@ -133,13 +133,14 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
     const name = names?.[i] ?? categories[i];
     return m == null ? `${name}: ${valueText(i)}` : `${name}: ${valueText(i)} (${markerLabel.toLowerCase()} ${format(m)})`;
   };
-  const autoSummary = `${names?.[rest] ?? categories[rest] ?? ''}: ${valueText(rest)}.${reference ? ` ${reference.label}.` : ''}`;
+  const summaryAt = rest ?? n - 1;                                    // no resting column: the words still say the latest
+  const autoSummary = `${names?.[summaryAt] ?? categories[summaryAt] ?? ''}: ${valueText(summaryAt)}.${reference ? ` ${reference.label}.` : ''}`;
   const hatch = `${uid}-hatch`;
-  const x = xAt(active);
-  const vActive = values[active];
+  const x = xAt(active ?? 0);
+  const vActive = active === null ? undefined : values[active];
   // the callout stays inside the plot (never over the y labels, never past the right edge): it leans in at the first and last column, its
   // pointer still on the bar, and wraps when it is wider than the plot
-  const calloutW = Math.min(callout(active).length * CHAR_W + CALLOUT_PAD, plot.w);
+  const calloutW = Math.min((active === null ? 0 : callout(active).length) * CHAR_W + CALLOUT_PAD, plot.w);
   const place = clampCallout(x, calloutW, plot.x + plot.w, 0, plot.x);
 
   return (
@@ -201,7 +202,7 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
           )))}
           <rect className={styles.hit} x={plot.x} y={0} width={plot.w} height={height} onPointerMove={move} onPointerDown={move} />
         </svg>
-        {vActive === undefined ? null : (
+        {active === null || vActive === undefined ? null : (
           <div
             className={styles.callout}
             data-below={yAt(vActive ?? 0) < CALLOUT_ROOM ? '' : undefined}

@@ -126,6 +126,23 @@ describe('ColumnChart', () => {
     expect(grid()).toBe(before);
   });
 
+  it('draws no solid column and no callout at rest when `current` is null, and shows them on the arrow keys', () => {
+    render(h(ColumnChart, { ...props, current: null }));
+    expect(document.querySelector('[data-component="callout"]')).toBeNull();
+    expect(document.querySelectorAll('path[class*="columnOn"]')).toHaveLength(0);
+    expect(screen.getByRole('group', { name: 'Targets by month' }).textContent).toContain('Oct: 120'); // the words still say the latest
+    const frame = document.querySelector('[role="application"]') as HTMLElement;
+    act(() => frame.focus());
+    expect(document.querySelector('[data-component="callout"]')).toBeNull(); // focus alone shows nothing either
+    fireEvent.keyDown(frame, { key: 'ArrowRight' });
+    expect(document.querySelector('[data-component="callout"]')?.textContent).toContain('Jul: 10');
+    fireEvent.keyDown(frame, { key: 'Escape' });
+    expect(document.querySelector('[data-component="callout"]')).toBeNull();
+    cleanup();
+    render(h(ColumnChart, props)); // undefined stays the last column
+    expect(document.querySelector('[data-component="callout"]')?.textContent).toContain('Oct: 120');
+  });
+
   it('shows the empty text, in the box, when there is nothing to draw', () => {
     render(h(ColumnChart, { ...props, values: [null, null, null, null], emptyText: 'No grades yet.' }));
     expect(screen.getByText('No grades yet.')).toBeTruthy();
