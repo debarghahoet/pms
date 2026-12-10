@@ -4,6 +4,7 @@ import { type ReactElement, createElement as h } from 'react';
 import { createPortal } from 'react-dom';
 import { RouterProvider } from 'react-aria-components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moduleCss } from '../testing/moduleCss.ts';
 import { SKELETON_DELAY_MS, SKELETON_ROWS } from '../Skeleton/Skeleton.tsx';
 import { DataTable, type DataTableColumn, type DataTableProps, columnOrderViolations } from './DataTable.tsx';
 
@@ -185,5 +186,28 @@ describe('DataTable', () => {
       const bad = [columns[1]!, columns[0]!];
       expect(() => render(h(DataTable<{ n: string }>, { caption: 'Goals', columns: bad, rows: [{ n: 'A' }], rowKey: (r) => r.n }))).toThrow(/numeric columns go last/);
     });
+  });
+
+  it('stacks below 600 px with a narrow label column, and lets a value wrap instead of fading out', async () => {
+    const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+    const stacked = /@media \(width < 600px\) {([\s\S]*)}\s*}\s*$/.exec(source)?.[1] ?? '';
+    expect(stacked).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 3fr\);/); // value column three times the label's
+    const value = /\.root\[data-truncate\] \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) {([^}]*)}/.exec(stacked)?.[1] ?? '';
+    expect(value).toMatch(/white-space:\s*normal;/);
+    expect(value).toMatch(/mask-image:\s*none;/);
+    expect(value).toMatch(/overflow:\s*visible;/);
+    expect(stacked).toMatch(/> \.content {[^}]*flex-wrap:\s*wrap;/);
+  });
+
+  it('pads a regular row 6 around a 31 content box, so a one-line row is 44 and a two-line cell makes 55, with compact at 32 and control at 48', async () => {
+    const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+    const rule = (selector: string) => new RegExp(`(?:^|\\n)  ${selector.replace(/[.[\]="()]/g, '\\$&')} {([^}]*)}`).exec(source)?.[1] ?? '';
+    expect(rule('.cell')).toMatch(/padding:\s*var\(--space-1-5\) var\(--space-3\);/);
+    expect(rule('.content')).toMatch(/min-block-size:\s*calc\(var\(--size-row-regular\) - var\(--size-border\) - 2 \* var\(--space-1-5\)\);/);
+    expect(rule('.root[data-density="compact"] .cell')).toMatch(/padding-block:\s*var\(--size-row-compact-padding-block\);/);
+    expect(rule('.root[data-density="compact"] .content')).toMatch(/min-block-size:\s*var\(--size-chip\);/);
+    expect(rule('.root[data-density="control"] .cell')).toMatch(/padding-block:\s*var\(--size-row-control-padding-block\);/);
+    expect(rule('.root[data-density="control"] .content')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
+    expect(rule('.headCell')).toMatch(/padding:\s*var\(--size-row-regular-padding-block\) var\(--space-3\);/); // the header row keeps its own
   });
 });

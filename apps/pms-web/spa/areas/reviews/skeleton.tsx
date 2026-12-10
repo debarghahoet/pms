@@ -1,14 +1,13 @@
 // Reviews while its read loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300 ms. The
 // page's own header and tabs, then the boxes of the tab's content (figures, a table or cards) with bars where the data's
 // words will be, in the same boxes. Imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Card, DataTable, KpiStrip, SkeletonBar, SummaryRow, Toolbar } from '@pms/ui';
+import { Card, DataTable, FilterSelect, KpiStrip, SkeletonBar, SummaryRow, Toolbar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, Section, SkeletonCards } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
-import { FilterChip } from '../_kit/FilterChip.tsx';
 import { CycleToolbar } from './components/CycleToolbar.tsx';
 import { ChipRow, Muted, Note, Stack } from './components/layout.tsx';
 import { ReviewsFrame } from './components/ReviewsFrame.tsx';
@@ -59,7 +58,7 @@ export function ReviewsPending(): ReactNode {
   if (current === 'team') {
     body = (
       <>
-        {cycleToolbar(REVIEWS.team.filtersLabel, <FilterChip label={REVIEWS.team.show} value={REVIEWS.team.showAll} icon="filter" options={[]} onChange={NO_CELL} />)}
+        {cycleToolbar(REVIEWS.team.filtersLabel, <FilterSelect label={REVIEWS.team.show} allLabel={REVIEWS.team.showAll} options={[]} value={undefined} onChange={NO_CELL} />)}
         {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written])}
         <Card as="section" icon="users" heading={REVIEWS.team.heading}>
           <DataTable flush caption={REVIEWS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />

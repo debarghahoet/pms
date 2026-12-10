@@ -41,6 +41,8 @@ export const TARGETS = {
     due: 'Entry due',
     department: 'Department',
     allDepartments: 'All departments',
+    /** The department list's search field and its empty answer (a long list gets one). */
+    departmentSearch: { search: 'Find department', noMatches: 'No departments match' },
   },
   truncated: 'Only the first targets are shown. Narrow the list with the filters above.',
   noMatch: { title: 'No targets match', body: 'Nothing fits these filters. Clear them to see every target.', action: 'Clear filters' },

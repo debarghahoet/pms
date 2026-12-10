@@ -1,12 +1,11 @@
-// The toolbar row under the page header: the status as a filter chip at the start, and the quarter as a PeriodPicker at the end
+// The toolbar row under the page header: the status as a FilterSelect at the start, and the quarter as a PeriodPicker at the end
 // (where every page keeps its period). Both are in the URL: a change reads the list again, and Back returns to the one before.
-import { PeriodPicker, Toolbar, cx } from '@pms/ui';
+import { FilterSelect, PeriodPicker, Toolbar, cx } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { FilterChip } from '../../_kit/FilterChip.tsx';
 import { GOALS } from '../copy.ts';
 import { goalsHref, type GoalsSearch } from '../model.ts';
-import { asStatusFilter, STATUS_FILTER_OPTIONS } from '../options.ts';
+import { asStatusFilter, STATUS_OPTIONS } from '../options.ts';
 import styles from './list.module.css';
 
 export interface FiltersProps {
@@ -23,12 +22,19 @@ export function Filters({ search, period, periods, current }: FiltersProps): Rea
   const router = useRouter();
   const go = (change: Partial<GoalsSearch>): void => void router.navigate({ href: goalsHref(search, { objective: undefined, new: undefined, parent: undefined, ...change }) });
   const keys = period === '' || periods.includes(period) ? periods : [...periods, period];
-  const status = STATUS_FILTER_OPTIONS.find((option) => option.id === (search.status ?? 'all'))?.name ?? GOALS.filters.allStatuses;
   return (
     <Toolbar
       className={cx(styles.toolbar)}
       aria-label={GOALS.filters.label}
-      start={<FilterChip label={GOALS.filters.status} value={status} icon="filter" options={STATUS_FILTER_OPTIONS} onChange={(id) => go({ status: asStatusFilter(id) })} />}
+      start={
+        <FilterSelect
+          label={GOALS.filters.status}
+          allLabel={GOALS.filters.allStatuses}
+          options={STATUS_OPTIONS}
+          value={search.status}
+          onChange={(id) => go({ status: id === undefined ? undefined : asStatusFilter(id) })}
+        />
+      }
       end={
         <PeriodPicker
           aria-label={GOALS.filters.period}

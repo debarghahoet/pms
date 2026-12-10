@@ -1,4 +1,4 @@
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { Autocomplete, Menu as AriaMenu, MenuItem, MenuTrigger, Text, useFilter } from 'react-aria-components';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
@@ -46,6 +46,18 @@ export interface FilterSelectProps {
 /** A list of more options than this gets a search field. */
 export const FILTER_SEARCH_MIN = 8;
 
+/** The room the popover keeps from the window's edges: the `space-4` its CSS width cap also leaves (100vw - 2 x 16). */
+export const FILTER_EDGE = 16;
+
+/**
+ * Which edge of the trigger the popover lines up with. A trigger in the right half of the window opens its list from its right edge, growing
+ * leftwards, so a list wider than the trigger never runs off the window's right edge (React Aria's own nudge would leave it hanging past the
+ * trigger instead); one in the left half opens from its left edge. The window's edge still wins: the popover flips and shifts inside `FILTER_EDGE`.
+ */
+export function filterPlacement(trigger: { left: number; width: number }, windowWidth: number): 'bottom start' | 'bottom end' {
+  return trigger.left + trigger.width / 2 > windowWidth / 2 ? 'bottom end' : 'bottom start';
+}
+
 const ALL = '__all__';
 const LABELS: FilterSelectLabels = { search: 'Search', noMatches: 'No matches' };
 
@@ -66,6 +78,13 @@ export function FilterSelect(props: FilterSelectProps): ReactElement {
   const search = searchable === 'auto' ? options.length > FILTER_SEARCH_MIN : searchable;
   const rows = useMemo(() => [{ id: ALL, name: allLabel }, ...options], [allLabel, options]);
   const key = chosen === undefined ? ALL : chosen.id;
+  const root = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<'bottom start' | 'bottom end'>('bottom start');
+  /** Read as the list opens, where the trigger is then (the window may have been resized or the toolbar wrapped since). */
+  const place = (open: boolean): void => {
+    const box = open ? root.current?.getBoundingClientRect() : undefined;
+    if (box !== undefined) setPlacement(filterPlacement(box, window.innerWidth));
+  };
   const list = (
     <ScrollArea aria-label={label} className={cx(styles.scroll)} tabStop={false}>
       <AriaMenu
@@ -90,15 +109,15 @@ export function FilterSelect(props: FilterSelectProps): ReactElement {
     </ScrollArea>
   );
   return (
-    <div className={cx(styles.root, className)} data-component="filter-select" {...(tour === undefined ? {} : { 'data-tour': tour })}>
-      <MenuTrigger>
+    <div ref={root} className={cx(styles.root, className)} data-component="filter-select" {...(tour === undefined ? {} : { 'data-tour': tour })}>
+      <MenuTrigger onOpenChange={place}>
         <Button variant="secondary" size="md" className={cx(styles.trigger)} aria-label={`${label}: ${words}`}>
           <span className={cx(styles.words)}>
             {label}: {words}
           </span>
           <Icon name="chevron" direction="down" />
         </Button>
-        <Popover placement="bottom start" className={cx(styles.popover)}>
+        <Popover placement={placement} shouldFlip containerPadding={FILTER_EDGE} className={cx(styles.popover)}>
           <div className={cx(styles.panel)} data-searchable={search || undefined}>
             {search ? (
               <Autocomplete filter={contains}>
