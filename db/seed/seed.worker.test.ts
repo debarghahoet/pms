@@ -504,7 +504,7 @@ describe('the content tier', () => {
       expect(detail.self?.answers[0]?.text?.length).toBeGreaterThan(20);
       expect(detail.self?.suggestedGrade).toBeTruthy();
       expect(detail.assessment?.comments.length).toBeGreaterThan(20);
-      expect(detail.proposedGrade?.key).toBe(review.grade);
+      expect(detail.proposedGrade).toBe(review.grade);
       expect(detail.proposedPotential).toBe(review.potential);
       expect(detail.promotion?.recommended).toBe(review.promotion === 1);
       if (review.promotion === 1) expect(detail.promotion?.note.length).toBeGreaterThan(20);
