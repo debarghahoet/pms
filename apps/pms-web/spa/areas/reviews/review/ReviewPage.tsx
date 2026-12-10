@@ -52,9 +52,10 @@ export function ReviewPage(): ReactNode {
     >
       {outOfDate ? <PageError variant="warning" /> : null}
       {viewOnly && (can.writeSelf || can.writeManager || can.acknowledge) ? <InlineMessage variant="info">{R.viewOnly}</InlineMessage> : null}
+      {/* full width above the two columns: beside the period's figures its six facts would be cut short */}
+      <ReviewSummary detail={data} today={today} finalVisible={finalVisible} />
       <div className={styles.layout}>
         <Stack gap="section">
-          <ReviewSummary detail={data} today={today} finalVisible={finalVisible} />
           <SelfSection detail={data} viewOnly={viewOnly} />
           {privileged || (viewer.self && data.assessment !== null) ? <ManagerSection detail={data} viewOnly={viewOnly} /> : null}
           {finalVisible || can.calibrate ? <ResultSection detail={data} /> : null}

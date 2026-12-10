@@ -1,5 +1,6 @@
 // Who and when, at the top of a review, as the kit's summary row: the person, their manager, the period, the two due dates and, once
-// it may be seen, the final grade. One row, so the part being written fits the screen under it.
+// it may be seen, the final grade. One row across the page, above the review and the period's figures, so the part being written fits
+// the screen under it.
 import type { WsReviewDetail } from '@pms/contracts/api';
 import { SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';

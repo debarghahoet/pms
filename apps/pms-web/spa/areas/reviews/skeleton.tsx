@@ -130,9 +130,9 @@ export function ReviewPending(): ReactNode {
   const R = REVIEWS.review;
   return (
     <Page title={R.title} back={{ href: '/reviews', label: R.back }} status={<ChipRow />} busy>
+      <SummaryRow aria-label={R.summary.heading} columns={SUMMARY_IDS.map((id) => ({ id, label: R.summary[id], value: <SkeletonBar width="60%" /> }))} />
       <div className={reviewStyles.layout}>
         <Stack gap="section">
-          <SummaryRow aria-label={R.summary.heading} columns={SUMMARY_IDS.map((id) => ({ id, label: R.summary[id], value: <SkeletonBar width="60%" /> }))} />
           <Section title={R.self.heading}>
             <SkeletonLines lines={['70%', '55%']} />
           </Section>
