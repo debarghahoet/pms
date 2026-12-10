@@ -110,9 +110,8 @@ export const REVIEWS = {
     grade: 'Final grade',
     selfSubmitted: (date: string) => `Self review sent ${date}`,
     empty: {
-      title: 'No reviews yet',
-      body: 'When your organisation starts a review cycle, your self review appears here.',
-      admin: 'Start the first review cycle, and each person in it gets their review here.',
+      title: 'Your self review appears here once a review cycle starts.',
+      admin: 'No review has started yet.',
       action: 'Create a review cycle',
     },
   },
@@ -139,11 +138,9 @@ export const REVIEWS = {
     columns: { person: 'Person', self: 'Self review', assessment: 'Assessment', grade: 'Proposed grade', due: 'Due' },
     self: { submitted: 'Sent', waiting: 'Not sent' },
     assessment: { submitted: 'Written', open: 'To write', waiting: 'Not open yet', missed: 'Not written', above: 'Their manager writes it' },
-    noMatch: { title: 'Nothing to write', body: 'Every assessment you can write is done.', action: 'Show everyone' },
+    noMatch: { title: 'Every assessment you can write is done.', action: 'Show everyone' },
     empty: {
-      title: 'No reviews for your team yet',
-      body: 'The people who report to you appear here once a review cycle includes them, with their self reviews and your assessments.',
-      action: 'See my reviews',
+      title: 'People who report to you appear here once a review cycle includes them.',
     },
   },
 
@@ -167,9 +164,7 @@ export const REVIEWS = {
     progress: (done: number, total: number) => `${done} of ${total}`,
     dues: (self: string | null, manager: string | null) => [self === null ? null : `Self ${self}`, manager === null ? null : `Manager ${manager}`].filter(Boolean).join(' · '),
     empty: {
-      title: 'No review cycles yet',
-      body: 'A cycle asks everyone in it for a self review, then their manager for an assessment, then settles the final grades.',
-      action: 'Create a review cycle',
+      title: 'No review cycles yet.',
     },
     new: {
       title: 'New review cycle',
@@ -285,6 +280,7 @@ export const REVIEWS = {
       promotion: 'Recommended for promotion',
       show: 'Show them',
       allSet: 'Every active person has a final grade',
+      nobody: 'Nobody is in this cycle yet.',
       toSettle: 'Needs a final grade before publishing',
       share: (percent: number): string => `${percent}% of the cycle`,
       stillToGrade: (count: number) => `${plural(count, 'person', 'people')} not published yet`,
@@ -296,6 +292,7 @@ export const REVIEWS = {
       people: 'People',
       expectedLegend: 'Expected share',
       expected: 'Expected',
+      barValue: (count: number, expected: number): string => `${count}, ${expected} expected`,
       summary: (rows: readonly { label: string; count: number; expected: number | null }[]): string =>
         rows.map((row) => `${row.label}: ${row.count}${row.expected === null ? '' : `, expected ${row.expected}`}`).join('; ') + '.',
       note: 'People by final grade, or the proposed grade where none is final yet.',
@@ -340,7 +337,7 @@ export const REVIEWS = {
       people: (count: number) => plural(count, 'person', 'people'),
     },
     table: {
-      heading: 'Everyone in the cycle',
+      heading: 'Reviews to calibrate',
       todoHeading: 'Needs a final grade',
       more: 'More for the calibration list',
       download: 'Download CSV',
@@ -385,8 +382,7 @@ export const REVIEWS = {
       potentialRequired: 'Choose a final potential.',
     },
     empty: {
-      title: 'Nothing to calibrate yet',
-      body: "Calibration opens after managers have written their assessments. Move a cycle on from the Cycles page when they're done.",
+      title: 'Calibration opens once managers have written their assessments.',
       action: 'Go to cycles',
     },
   },

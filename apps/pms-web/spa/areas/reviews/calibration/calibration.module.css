@@ -76,7 +76,7 @@
   }
 
   /* a cell is a button, tinted by what it means (its zone: good, steady or attention) with a stronger edge of the same hue; an empty cell
-     keeps its zone at the lighter step. The count is the cell's main thing; its name is small and quiet under it. */
+     keeps its zone's tint at the lighter step and the same edge. The count is the cell's main thing; its name is small and quiet under it. */
   .cell {
     box-sizing: border-box;
     display: flex;
@@ -107,16 +107,14 @@
     border-color: var(--color-zone-attention-border);
     background-color: var(--color-zone-attention);
   }
+  /* an empty cell keeps its zone's tint and the same stronger edge: the border is never the lighter step */
   .cell[data-zone="good"][data-empty] {
-    border-color: var(--color-zone-good-empty-border);
     background-color: var(--color-zone-good-empty);
   }
   .cell[data-zone="steady"][data-empty] {
-    border-color: var(--color-zone-steady-empty-border);
     background-color: var(--color-zone-steady-empty);
   }
   .cell[data-zone="attention"][data-empty] {
-    border-color: var(--color-zone-attention-empty-border);
     background-color: var(--color-zone-attention-empty);
   }
   .cell:focus-visible {
@@ -132,10 +130,11 @@
     font-variant-numeric: var(--font-numeric);
   }
 
+  /* the name wraps between words and is never cut: a cell is wide enough for its longest word */
   .cellName {
     min-inline-size: 0;
-    overflow: hidden;
-    white-space: nowrap;
+    overflow-wrap: normal;
+    hyphens: manual;
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     line-height: var(--text-xs-lh);

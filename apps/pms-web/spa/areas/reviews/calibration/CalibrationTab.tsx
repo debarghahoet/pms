@@ -44,13 +44,11 @@ export function CalibrationTab(): ReactNode {
         <PageEmpty
           title={C.empty.title}
           action={
-            <Button variant="primary" data-tour="reviews.primary" onPress={() => go(reviewsHref({}, { tab: 'cycles' }))}>
+            <Button variant="quiet" data-tour="reviews.primary" onPress={() => go(reviewsHref({}, { tab: 'cycles' }))}>
               {C.empty.action}
             </Button>
           }
-        >
-          {C.empty.body}
-        </PageEmpty>
+        />
       </ReviewsFrame>
     );
   }

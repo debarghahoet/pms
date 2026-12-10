@@ -26,10 +26,10 @@ export function ReviewCard({ item, today }: { item: WsReviewMineItem; today: str
       headingLevel={3}
       heading={item.cycle.name}
       href={reviewHref(item.id)}
-      description={REVIEWS.period(formatDate(item.cycle.periodFrom, { dense: true, today }), formatDate(item.cycle.periodTo, { dense: true, today }))}
       className="motion-press"
     >
       <div className={styles.cardBody}>
+        <Muted as="p">{REVIEWS.period(formatDate(item.cycle.periodFrom, { dense: true, today }), formatDate(item.cycle.periodTo, { dense: true, today }))}</Muted>
         <ChipRow>
           <StageChip state={item.cycle.state} />
           {needsYou(item) ? <StateChip kind="reviewNext" state={item.next}>{REVIEWS.mine.next[item.next]}</StateChip> : null}

@@ -33,17 +33,15 @@ export function MineTab(): ReactNode {
       <MineTiles items={items} team={loaded.team} today={today} />
       {items.length === 0 ? (
         <PageEmpty
-          title={REVIEWS.mine.empty.title}
+          title={admin ? REVIEWS.mine.empty.admin : REVIEWS.mine.empty.title}
           action={
             admin ? (
-              <Button variant="primary" data-tour="reviews.primary" onPress={() => go(reviewsHref({}, { tab: 'cycles', new: '1' }))}>
+              <Button variant="quiet" data-tour="reviews.primary" onPress={() => go(reviewsHref({}, { tab: 'cycles', new: '1' }))}>
                 {REVIEWS.mine.empty.action}
               </Button>
             ) : null
           }
-        >
-          {admin ? REVIEWS.mine.empty.admin : REVIEWS.mine.empty.body}
-        </PageEmpty>
+        />
       ) : (
         <Section title={REVIEWS.mine.heading} tour="reviews.list">
           <CardGrid columns={2} as="list" className={STAGGER}>

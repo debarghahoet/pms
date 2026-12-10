@@ -102,7 +102,7 @@ export function ReviewsPending(): ReactNode {
   } else if (current === 'grades') {
     body = (
       <Card as="section" icon="chart" heading={REVIEWS.grades.heading}>
-        <DataTable flush truncate caption={REVIEWS.grades.caption} density="compact" columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+        <DataTable flush truncate caption={REVIEWS.grades.caption} columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
       </Card>
     );
   } else {

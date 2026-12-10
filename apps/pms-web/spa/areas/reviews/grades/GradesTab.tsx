@@ -121,7 +121,6 @@ export function GradesTab(): ReactNode {
               flush
               truncate
               caption={G.caption}
-              density="compact"
               rows={drafts}
               rowKey={(draft) => draft.id}
               rowHref={(draft) => reviewsHref(search, { tab: 'grades', grade: draft.id })}

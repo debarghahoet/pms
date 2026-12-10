@@ -52,7 +52,6 @@ export function CycleBody({ detail, summary, today, viewOnly }: CycleBodyProps):
       <DrawerSection title={D.people} note={D.peopleNote}>
         <DataTable
           caption={D.peopleCaption}
-          density="compact"
           loading={detail === null}
           rows={detail?.people ?? []}
           rowKey={(row) => row.id}
