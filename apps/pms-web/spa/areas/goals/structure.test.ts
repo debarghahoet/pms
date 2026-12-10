@@ -138,7 +138,7 @@ describe('Goals: one look (ui-standards 4 and 5.3)', () => {
     expect(overview).toMatch(/GOALS\.chart\.change\(change\)/);
     expect(overview).not.toMatch(/GOALS\.chart\.percent\(lastWeek\)/);
     // and a chart with nothing to draw names no series
-    expect(overview).toMatch(/drawn \?/);
+    expect(overview).toMatch(/drawn \? series\.map/); // an empty `items` list draws no legend (the kit's ChartLegend)
   });
 
   it('puts no button in an empty card but the filter reset: "New goal" is the header\'s alone', () => {

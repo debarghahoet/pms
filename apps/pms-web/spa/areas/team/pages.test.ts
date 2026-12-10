@@ -191,12 +191,12 @@ describe('My team: the page', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([TEAM.people.title, TEAM.attention.title, TEAM.progress.title, TEAM.standing.title]);
   });
 
-  it('puts the filter at the toolbar\'s start and the quarter at its end', async () => {
+  it('puts the filter and the quarter in the toolbar\'s end, and nothing in its start (ui-standards 3.1)', async () => {
     await openTeam(signedIn(MANAGER, team(() => TEAM_DATA)));
     const toolbar = document.querySelector('[data-component="toolbar"]') as HTMLElement;
-    const start = toolbar.querySelector('[data-slot="start"]') as HTMLElement;
     const end = toolbar.querySelector('[data-slot="end"]') as HTMLElement;
-    expect(start.textContent).toContain(`${TEAM.filter.label}: ${TEAM.filter.everyone}`);
+    expect(toolbar.querySelector('[data-slot="start"]')?.textContent ?? '').toBe('');
+    expect(end.textContent).toContain(`${TEAM.filter.label}: ${TEAM.filter.everyone}`);
     expect(end.querySelector('[data-component="period-picker"]')).not.toBeNull();
     expect(toolbar.querySelectorAll('[data-component="period-picker"]')).toHaveLength(1);
   });

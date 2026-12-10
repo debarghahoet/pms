@@ -99,7 +99,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
           more={{ label: GOALS.chart.more, items: [{ id: 'alignment', label: GOALS.chart.open, href: goalsHref(search, { view: 'alignment', status: undefined, objective: undefined, new: undefined, parent: undefined }) }] }}
         >
           <div className={styles.chartBody}>
-            {drawn ? <ChartLegend className={cx(styles.legend)} items={legend} /> : <div className={cx(styles.legend)} aria-hidden="true" />}
+            <ChartLegend className={cx(styles.legend)} items={legend} />
             <AreaChart
               label={GOALS.chart.title(title)}
               height={CHART_HEIGHT}

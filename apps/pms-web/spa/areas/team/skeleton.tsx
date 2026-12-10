@@ -54,7 +54,7 @@ export function TeamPending(): ReactNode {
   return (
     <Page title={TEAM.title} meta={<SkeletonBar width="20%" />} busy>
       <Dash>
-        <Toolbar aria-label={TEAM.toolbar} className={cx(styles.toolbar)} start={<ShowFilter value={undefined} />} end={<PeriodControl period={period} periods={[]} />} />
+        <Toolbar aria-label={TEAM.toolbar} className={cx(styles.toolbar)} end={<><ShowFilter value={undefined} /><PeriodControl period={period} periods={[]} /></>} />
         <KpiStrip>
           <FigureSkeleton label={TEAM.kpi.progress} />
           <FigureSkeleton label={TEAM.kpi.achievement} />
