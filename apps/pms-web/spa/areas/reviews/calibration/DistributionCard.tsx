@@ -63,7 +63,7 @@ export function DistributionCard({ calibration, picked }: { calibration: WsRevie
           // five grade names do not fit across a phone: one bar for each grade, its whole name beside it
           <BarChart
             label={D.heading}
-            data={rows.map((row, i) => ({ label: shortGrade(row.label), value: values[i] ?? 0, valueText: expected[i] === null ? `${values[i] ?? 0}` : D.barValue(values[i] ?? 0, expected[i] ?? 0) }))}
+            data={empty ? [] : rows.map((row, i) => ({ label: shortGrade(row.label), value: values[i] ?? 0, valueText: expected[i] === null ? `${values[i] ?? 0}` : D.barValue(values[i] ?? 0, expected[i] ?? 0) }))}
             max={Math.max(1, ...values, ...expected.map((count) => count ?? 0))}
             emptyText={D.empty}
             summary={empty ? D.empty : D.summary(rows.map((row, i) => ({ label: row.label, count: countOf(row), expected: expected[i] ?? null })))}
@@ -74,9 +74,10 @@ export function DistributionCard({ calibration, picked }: { calibration: WsRevie
             height={CHART_HEIGHT}
             categories={rows.map((row) => shortGrade(row.label))}
             names={rows.map((row) => row.label)}
-            values={values}
+            // no grades yet: no columns, no scale of zeros, just the one line
+            values={empty ? values.map(() => null) : values}
             current={largest < 0 ? 0 : largest}
-            markers={expected}
+            {...(empty ? {} : { markers: expected })}
             markerLabel={D.expected}
             emptyText={D.empty}
             summary={empty ? D.empty : D.summary(rows.map((row, i) => ({ label: row.label, count: countOf(row), expected: expected[i] ?? null })))}
