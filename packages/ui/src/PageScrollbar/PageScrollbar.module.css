@@ -1,0 +1,21 @@
+/* PageScrollbar: the ScrollArea's thumb (its own styles: 4 wide, fully rounded, ink at a fifth of full, shown only while the page
+   scrolls) for the document. The track is fixed to the window's end edge, 4 px in from it, with no fill, so it takes no layout space and
+   nothing moves when the thumb shows. It never answers hover. Tokens only. */
+@layer components {
+  .track {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: var(--space-1);
+    inline-size: var(--space-1);
+    z-index: var(--z-sticky);
+    pointer-events: none;
+  }
+  .thumb {
+    inline-size: 100%;
+  }
+  @media print {
+    .track {
+      display: none;
+    }
+  }
+}

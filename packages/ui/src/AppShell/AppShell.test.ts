@@ -172,6 +172,23 @@ describe('AppShell (CMP-64)', () => {
     expect(document.querySelector('[data-component="sidebar"]')).toBeNull();
   });
 
+  it("mounts the page's own scrollbar once, in every variant, hidden from assistive technology and out of the flow", () => {
+    Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 800 });
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 2400 });
+    for (const variant of ['minimal', 'pending'] as const) {
+      render(h(AppShell, { variant, homeHref: '/tasks' }, variant === 'minimal' ? h('h1', null, 'Sign in') : undefined));
+      const bars = document.querySelectorAll('[data-component="page-scrollbar"]');
+      expect(bars, variant).toHaveLength(1);
+      expect(bars[0]?.getAttribute('aria-hidden')).toBe('true');
+      expect(bars[0]?.closest('[data-component="app-shell"]')).not.toBeNull();
+      cleanup();
+    }
+    render(signedIn());
+    expect(document.querySelectorAll('[data-component="page-scrollbar"]')).toHaveLength(1);
+    Reflect.deleteProperty(document.documentElement, 'clientHeight');
+    Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+  });
+
   it("is the signed-in frame's shape, with nothing in it yet, while the session loads: the sidebar's rows as stand-ins, one <main>", () => {
     render(h(AppShell, { variant: 'pending', homeHref: '/tasks' }));
     expect(root().getAttribute('data-variant')).toBe('pending');

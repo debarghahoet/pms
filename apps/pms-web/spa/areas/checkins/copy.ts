@@ -142,7 +142,7 @@ export const CLOSED = {
 export const RECORD = {
   title: (date: string) => `Check-in · ${date}`,
   titleFor: (subject: string, date: string) => `Check-in with ${subject} · ${date}`,
-  backSubject: { href: '/me', label: 'Me' },
+  backSubject: { href: '/home', label: 'Home' },
   backOther: { href: '/tasks', label: 'My tasks' },
   by: (author: string) => `by ${author}`,
   byOnBehalf: (author: string, manager: string) => `by ${author} on behalf of ${manager}`,

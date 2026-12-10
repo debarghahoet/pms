@@ -1,4 +1,4 @@
-import { Avatar, Icon } from '@pms/ui';
+import { Avatar, Icon, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { PREVIEW } from './copy.ts';
 import styles from './preview.module.css';
@@ -19,7 +19,7 @@ function hasNext(rows: readonly Row[], index: number): boolean {
 export function PreviewGoals(): ReactNode {
   const { title, rows } = PREVIEW.goals;
   return (
-    <div className={styles.card}>
+    <div className={cx(styles.card, styles.goalsCard)}>
       <p className={styles.cardTitle}>{title}</p>
       <ul className={styles.goals} role="list">
         {rows.map((row, index) => (

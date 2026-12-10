@@ -8,7 +8,6 @@ import { feedbackArea } from './areas/feedback/area.ts';
 import { goalsArea } from './areas/goals/area.ts';
 import { homeArea } from './areas/home/area.ts';
 import { insightsArea } from './areas/insights/area.ts';
-import { meArea } from './areas/me/area.ts';
 import { oneOnOnesArea } from './areas/one-on-ones/area.ts';
 import { peopleArea } from './areas/people/area.ts';
 import { reviewsArea } from './areas/reviews/area.ts';
@@ -29,15 +28,26 @@ export const AREAS = [homeArea, goalsArea, targetsArea, oneOnOnesArea, feedbackA
 
 /**
  * Areas no navigation item leads to, reached from tasks, records and links instead (09 §3.2): their chunks are
- * prefetched for everyone signed in. Check-ins' routes take ids; Me (`/me`) lost its item to the workspace's and
- * keeps its route.
+ * prefetched for everyone signed in. Check-ins' routes take ids.
  */
-export const LINKED_AREAS = [checkinsArea, meArea] as const;
+export const LINKED_AREAS = [checkinsArea] as const;
 
 /** `/` is Home, the workspace's dashboard, for every role. It replaces, so Back never lands on the redirect. */
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: SITE_HOME, replace: true });
+  },
+});
+
+/**
+ * `/me` had a page of its own once, a pointer to Home. The page is gone but old bookmarks and links still open it, so the address goes to
+ * Home, replacing the entry so Back never lands on it. It sits under the signed-in layout: a signed-out visit signs in first, then arrives.
+ */
+const meRoute = createRoute({
+  getParentRoute: () => signedInLayout,
+  path: '/me',
   beforeLoad: () => {
     throw redirect({ to: SITE_HOME, replace: true });
   },
@@ -69,7 +79,7 @@ const routeTree = rootRoute.addChildren([
     ...insightsArea.routes,
     ...peopleArea.routes,
     ...tasksArea.routes,
-    ...meArea.routes,
+    meRoute,
     ...checkinsArea.routes,
     ...kitRoutes,
     notFoundRoute,

@@ -98,3 +98,33 @@ describe('Sign-in: components', () => {
     for (const file of COMPONENTS) expect(read(file), rel(file)).not.toMatch(/\bapi\.request\(/);
   });
 });
+
+describe('Sign-in: the product preview at every width (O-29)', () => {
+  const css = read(join(ROOT, 'landing/preview.module.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const ladder = new Set(['--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-8']);
+
+  it('is never hidden outright: the preview is a grid at every width, with no display: none on it', () => {
+    const rule = /\.preview\s*{([^}]*)}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/display:\s*grid;/);
+    expect(rule).not.toMatch(/display:\s*none/);
+    expect(css).not.toMatch(/@media\s*\(width\s*>=\s*600px\)\s*{\s*\.preview/);
+  });
+
+  it('below 600 keeps the first figure and the progress chart in one column, and drops the other tiles and the goal tree', () => {
+    const phone = css.slice(css.indexOf('@media (width < 600px)'));
+    expect(phone).toMatch(/\.kpis\s*{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+    expect(phone).toMatch(/\.kpis > :nth-child\(n \+ 2\),\s*\.row > \.goalsCard\s*{\s*display:\s*none;/);
+  });
+
+  it('spaces its cards on the ladder (4, 8, 12, 16, 20, 32)', () => {
+    const used = [...css.matchAll(/gap:\s*var\((--space-[\w-]+)\)/g)].map((match) => match[1] as string);
+    expect(used.length).toBeGreaterThan(0);
+    for (const token of used) expect(ladder.has(token), token).toBe(true);
+  });
+
+  it('draws the chart card in two text sizes: its title and its callout and ticks', () => {
+    const chart = (source: string): string[] => [...source.matchAll(/font-size:\s*var\((--text-[\w-]+)\)/g)].map((match) => match[1] as string);
+    const rules = ['.cardTitle', '.callout', '.ticks'].map((name) => new RegExp(`\\${name}\\s*{([^}]*)}`).exec(css)?.[1] ?? '');
+    expect(new Set(rules.flatMap(chart))).toEqual(new Set(['--text-card-title', '--text-caption']));
+  });
+});

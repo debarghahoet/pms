@@ -36,9 +36,10 @@
   }
 
   html {
-    /* The scrollbar's gutter is reserved whether or not the page overflows (11 §11.14, LS-7). */
-    scrollbar-gutter: stable;
-    /* the tinted canvas the cards sit on, so the scrollbar's gutter and an overscroll match the page (AppShell) */
+    /* The page scrolls natively (scroll restoration, the keyboard, find in page and anchors all work) with the platform's bar hidden, as the
+       kit's ScrollArea hides its own: no bar and so no gutter takes width (11 §11.14, LS-7). The kit's PageScrollbar draws the thumb. */
+    scrollbar-width: none;
+    /* the tinted canvas the cards sit on, so an overscroll matches the page (AppShell) */
     background-color: var(--color-bg-subtle);
     color: var(--color-text);
     /* 14/20 is the page's text; figures are tabular wherever they appear */
@@ -48,6 +49,10 @@
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);
     font-variant-numeric: var(--font-numeric);
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
   }
 
   /* The focus ring, on every focusable element and never removed (09 §10.2, 11 §7.1). Components refine it in their layer. */

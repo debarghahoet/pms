@@ -245,7 +245,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
       answer = resolve;
     });
     const worker = checkinWorker({ assignment: 'pending', answers: { 'GET /api/v1/me/tasks': () => ready.then(() => json({ tasks: [] })) } });
-    const { router } = await openApp('/me', worker);
+    const { router } = await openApp('/nowhere', worker);
     act(() => {
       void router.navigate({ to: '/tasks' });
     });
@@ -280,7 +280,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     const tasks: Answer = () => (up ? json({ tasks: [LATER_DELEGATED] }) : Promise.reject(new TypeError('Failed to fetch')));
     const { go } = await openTasks(checkinWorker({ assignment: 'pending', answers: { 'GET /api/v1/me/tasks': tasks } }));
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
-    await go('/me');
+    await go('/nowhere');
     up = false;
     await go('/tasks');
     expect(screen.getByText(TASKS.outOfDate)).toBeTruthy();
@@ -336,7 +336,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     const { worker, end } = ending(code);
     const { go, router, queryClient } = await openTasks(worker);
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
-    await go('/me');
+    await go('/nowhere');
     end();
     const shown = await shownDuring(ON_THE_WAY, async () => {
       await act(() => router.navigate({ to: '/tasks' }));

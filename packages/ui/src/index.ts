@@ -66,7 +66,7 @@ export type { RoleNavGroup, RoleNavItem, RoleNavMenu, RoleNavProps } from './Rol
 export { SidebarItem } from './RoleNav/SidebarItem.tsx';
 export type { SidebarItemProps } from './RoleNav/SidebarItem.tsx';
 // The workspace's data display: surfaces, figures, status, tables, history and hierarchy. Appended, not sorted.
-export { AVATAR_TINTS, Avatar, initialsOf, tintOf } from './Avatar/Avatar.tsx';
+export { Avatar, initialsOf } from './Avatar/Avatar.tsx';
 export type { AvatarProps } from './Avatar/Avatar.tsx';
 export { Card } from './Card/Card.tsx';
 export type { CardExpand, CardProps } from './Card/Card.tsx';
@@ -147,6 +147,7 @@ export type { AvatarStackProps } from './AvatarStack/AvatarStack.tsx';
 export { niceTicks, monotonePath, shareOf } from './chartMath.ts';
 export { ScrollArea, THUMB_LINGER_MS } from './ScrollArea/ScrollArea.tsx';
 export type { ScrollAreaProps } from './ScrollArea/ScrollArea.tsx';
+export { PageScrollbar } from './PageScrollbar/PageScrollbar.tsx';
 export { PeriodPicker } from './PeriodPicker/PeriodPicker.tsx';
 export type { PeriodOption, PeriodPickerLabels, PeriodPickerProps } from './PeriodPicker/PeriodPicker.tsx';
 export { Pager } from './Pager/Pager.tsx';

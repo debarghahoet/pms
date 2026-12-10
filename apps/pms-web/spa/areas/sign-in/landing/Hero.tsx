@@ -1,5 +1,5 @@
 // The top of SCR-01: the headline, one line under it, the invited-only note and the sign-in, with the product preview
-// beside them from 600 px. The sign-in's own controls come in as `actions`, so staging can add its persona picker there.
+// beside them from 600 px, and a compact one below it. The sign-in's own controls come in as `actions`, so staging can add its persona picker there.
 import type { ReactNode } from 'react';
 import { SIGN_IN_PAGE } from '../copy.ts';
 import { Preview } from './Preview.tsx';

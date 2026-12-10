@@ -83,13 +83,30 @@ describe('router (08 §2.6, 09 §3.2)', () => {
     expect(router.state.location.search).toEqual({ return: '/home' });
   });
 
-  it("has a route at each navigation item's place, in the navigation's order, and keeps Me and the check-ins", async () => {
+  it("has a route at each navigation item's place, in the navigation's order, and keeps the check-ins", async () => {
     expect(NAV_PAGES.map(pathOf)).toEqual(['/home', '/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/insights', '/people', '/tasks']);
     // the sidebar groups its items, so its order is not the areas'; the places are the same
     expect(navFor(['tasks.checkins', 'workspace.manager']).map((item) => item.href).sort()).toEqual(NAV_PAGES.map(pathOf).sort());
-    const { router } = await open('/me');
-    expect((await heading()).textContent).toBe('My performance');
+    const { router } = await open('/home');
     expect(Object.keys(router.routesByPath)).toContain('/check-ins/$recordId');
+  });
+
+  it('has no Me page: the old address /me goes to Home, replacing the entry so Back never lands on it', async () => {
+    const { router, history } = await open('/me');
+    expect((await heading()).textContent).toBe('Home');
+    expect(router.state.location.pathname).toBe('/home');
+    expect(history.length).toBe(1);
+    expect(document.title).toBe('Home · PMS');
+    expect(PAGES.map(pathOf)).not.toContain('/me');
+    expect(navFor(['tasks.checkins', 'workspace.manager', 'workspace.admin']).map((item) => item.href)).not.toContain('/me');
+    expect(screen.queryByText('My performance')).toBeNull();
+  });
+
+  it('sends /me?tab=ratings to Home too, and a link from a page to /me lands on Home with one step back', async () => {
+    const { go, router, history } = await open('/tasks?status=overdue');
+    await go('/me?tab=ratings');
+    expect(router.state.location.href).toBe('/home');
+    expect(history.length).toBe(2); // /tasks, then Home in the place of /me
   });
 
   it.each(STATIC_PAGES.map((route) => [pathOf(route), route.options.staticData?.title] as const))(
@@ -165,7 +182,7 @@ describe('router (08 §2.6, 09 §3.2)', () => {
 describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
   it('reads the session once per page load, not on each navigation', async () => {
     const { go, worker } = await open('/tasks');
-    await go('/me');
+    await go('/home');
     await go('/nowhere');
     await go('/tasks');
     expect(sessionCalls(worker.calls)).toBe(1);
@@ -250,7 +267,7 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
 
 describe('the signed-in shell (CMP-64, CMP-65)', () => {
   it('puts the skip link first and one <main> on the page, with "PMS" going to Home', async () => {
-    await open('/me');
+    await open('/tasks');
     const focusable = document.querySelectorAll('a[href], button');
     expect(focusable[0]?.textContent).toBe('Skip to main content');
     expect(document.querySelectorAll('main')).toHaveLength(1);
@@ -352,27 +369,27 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
   });
 
   it('replaces an open page with maintenance like a route change, and brings it back with its name (11 §11.7 rule 5)', async () => {
-    const { worker } = await open('/me');
+    const { worker } = await open('/nowhere');
     act(() => worker.system.report({ answered: true, ok: false, write: true, failure: 'maintenance' }));
     const h1 = await heading('The PMS is temporarily unavailable');
     expect(document.activeElement).toBe(h1);
     expect(document.title).toBe('The PMS is temporarily unavailable · PMS');
     await waitFor(() => expect(announced()).toEqual(['The PMS is temporarily unavailable']));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await heading('My performance')).toBeTruthy();
-    expect(document.title).toBe('My performance · PMS');
+    expect(await heading('Page not found')).toBeTruthy();
+    expect(document.title).toBe('Page not found · PMS');
   });
 
   it('names maintenance, not the route beneath it, when the person navigates while it is up', async () => {
     const { worker, go } = await open('/tasks');
     act(() => worker.system.report({ answered: true, ok: false, write: true, failure: 'maintenance' }));
     await heading('The PMS is temporarily unavailable');
-    const h1 = await go('/me');
+    const h1 = await go('/nowhere');
     expect(h1.textContent).toBe('The PMS is temporarily unavailable');
     expect(document.activeElement).toBe(h1);
     expect(document.title).toBe('The PMS is temporarily unavailable · PMS');
     await waitFor(() => expect(announced()).toContain('The PMS is temporarily unavailable'));
-    expect(announced()).not.toContain('My performance');
+    expect(announced()).not.toContain('Page not found');
   });
 
   it('shows a call with no answer in the notice bar, whose Try again asks the health check (09 §3.10)', async () => {
@@ -409,12 +426,12 @@ describe('route changes (11 §15.2)', () => {
 
   it('after an SPA navigation, focuses the new h1 and announces the page by name', async () => {
     const { go } = await open('/tasks');
-    const h1 = await go('/me');
-    expect(h1.textContent).toBe('My performance');
+    const h1 = await go('/home');
+    expect(h1.textContent).toBe('Home');
     expect(document.activeElement).toBe(h1);
     expect(h1.getAttribute('tabindex')).toBe('-1');
-    expect(announced()).toEqual(['My performance']);
-    expect(document.title).toBe('My performance · PMS');
+    expect(announced()).toEqual(['Home']);
+    expect(document.title).toBe('Home · PMS');
   });
 
   it('does the same for a page that is not found', async () => {
@@ -466,7 +483,7 @@ describe('route changes (11 §15.2)', () => {
   it('writes nothing to browser storage while navigating or leaving the page (AZ-51)', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     const { go } = await open('/');
-    await go('/me');
+    await go('/home');
     await go('/nowhere');
     window.dispatchEvent(new Event('pagehide'));
     expect(setItem).not.toHaveBeenCalled();

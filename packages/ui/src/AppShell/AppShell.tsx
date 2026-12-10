@@ -4,6 +4,7 @@ import { BannerStack } from '../Banner/Banner.tsx';
 import { NoticeBar } from '../Banner/Notice.tsx';
 import { useBlockSizeProperty } from '../blockSize.ts';
 import { cx } from '../cx.ts';
+import { PageScrollbar } from '../PageScrollbar/PageScrollbar.tsx';
 import styles from './AppShell.module.css';
 import { SidebarBody } from './SidebarBody.tsx';
 import { NAV_MENU, ShellContext, type ShellPlacement, type ShellState, readPinned, useWide, writePinned } from './shell.ts';
@@ -177,6 +178,8 @@ export function AppShell(props: AppShellProps): ReactElement {
           </ModalOverlay>
         </ShellContext>
       ) : null}
+      {/* the page's own scrollbar: the ScrollArea's thumb for the document, on every variant (signed in, pending, sign-in and outcome pages) */}
+      <PageScrollbar />
     </div>
   );
 }

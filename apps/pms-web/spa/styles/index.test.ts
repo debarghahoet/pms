@@ -83,9 +83,12 @@ describe('the SPA stylesheet (11 §13.1)', () => {
     expect(selectors).toEqual(expect.arrayContaining(['body', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p']));
   });
 
-  it("reserves the scrollbar's gutter on the root and draws the focus ring from tokens", () => {
+  it('keeps the document as the scroller with no native bar and no gutter (the kit draws the thumb), and draws the focus ring from tokens', () => {
     const base = statements.find((s) => s.head === '@layer base')?.body ?? '';
-    expect(base).toMatch(/html\s*\{[^}]*scrollbar-gutter:\s*stable;/);
+    expect(base).not.toMatch(/scrollbar-gutter/);
+    expect(base).toMatch(/html\s*\{[^}]*scrollbar-width:\s*none;/);
+    expect(base).toMatch(/html::-webkit-scrollbar\s*\{\s*display:\s*none;\s*\}/);
+    expect(base).not.toMatch(/html\s*\{[^}]*overflow/); // the document itself scrolls: no inner scroller replaces it
     expect(base).toMatch(/:focus-visible\s*\{[^}]*outline:\s*var\(--size-focus-ring\) solid var\(--color-focus-ring\);/);
   });
 
