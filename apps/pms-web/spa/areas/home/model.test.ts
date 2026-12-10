@@ -2,7 +2,7 @@
 // which getting-started lists show.
 import type { Task, WsHomeAttention, WsHomeChecklist } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
-import { attentionHref, attentionRows, checklistView, dueText, firstName, relativeOf, whenText } from './model.ts';
+import { attentionHref, attentionRows, checklistView, dueText, firstName, urgencyOf, whenText } from './model.ts';
 import { homeSearch, periodOf } from './route.ts';
 
 const TODAY = '2026-12-09';
@@ -33,9 +33,13 @@ describe('dates in words', () => {
     expect(dueText('2026-12-08', TODAY)).toBe('Overdue since Tue 8 Dec');
     expect(dueText(TODAY, TODAY)).toBe('Due today');
     expect(dueText('2026-12-12', TODAY)).toBe('Due Sat 12 Dec');
-    expect(relativeOf('2026-12-07', TODAY)).toEqual({ relative: '2 days late', urgency: 'overdue' });
-    expect(relativeOf('2026-12-10', TODAY)).toEqual({ relative: 'in 1 day', urgency: 'soon' });
-    expect(relativeOf('2026-12-14', TODAY)).toEqual({ relative: 'in 5 days', urgency: null });
+  });
+
+  it('colours a date by how urgent it is, so urgency is the glyph and the date is said once', () => {
+    expect(urgencyOf('2026-12-07', TODAY)).toBe('overdue');
+    expect(urgencyOf(TODAY, TODAY)).toBe('soon');
+    expect(urgencyOf('2026-12-11', TODAY)).toBe('soon');
+    expect(urgencyOf('2026-12-12', TODAY)).toBeNull();
   });
 
   it('says today, tomorrow or the date, with the time in IST when there is one', () => {
@@ -76,8 +80,25 @@ describe('the attention list', () => {
 
   it('never counts a meeting as overdue, and shows no date for a target that is behind', () => {
     const [meeting, target] = attentionRows([item({ kind: 'meeting_soon', dueOn: '2026-12-08' }), item({ kind: 'target_behind', dueOn: '2026-12-31' })], [], TODAY);
-    expect(meeting).toMatchObject({ urgency: null, relative: null, meta: '1:1 · Tue 8 Dec' });
-    expect(target).toMatchObject({ urgency: null, relative: null, meta: 'Target' });
+    expect(meeting).toMatchObject({ urgency: null, meta: '1:1 · Tue 8 Dec' });
+    expect(target).toMatchObject({ urgency: null, meta: 'Target' });
+  });
+
+  it('gives each row one form of its date and no second one: the date in the meta line, the urgency in the glyph', () => {
+    const rows = attentionRows(
+      [item({ id: id(1), dueOn: '2026-12-21' }), item({ kind: 'action_items_due', id: id(2), dueOn: '2026-12-07' })],
+      [task({ dueOn: '2026-12-11' })],
+      TODAY,
+    );
+    expect(rows.map((row) => [row.meta, row.urgency])).toEqual([
+      ['1:1 · Overdue since Mon 7 Dec', 'overdue'],
+      ['Goal · Due Mon 21 Dec', null],
+      ['Check-in · Due Fri 11 Dec', 'soon'],
+    ]);
+    for (const row of rows) {
+      expect(row).not.toHaveProperty('relative');
+      expect(row.meta).not.toMatch(/ in \d+ days?|days? (late|overdue)|was due/);
+    }
   });
 
   it('holds at most twelve rows', () => {

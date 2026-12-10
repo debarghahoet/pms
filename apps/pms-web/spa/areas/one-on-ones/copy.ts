@@ -17,7 +17,8 @@ export const ONE_ON_ONES = {
     today: 'Today',
     tomorrow: 'Tomorrow',
     inDays: (days: number) => `In ${days} days`,
-    nextWith: (name: string, when: string) => `With ${name}, ${when}`,
+    /** The line under "Today" or "In 3 days": who, and the time when there is one. The day is the figure above it, and is not said again as a date. */
+    nextWith: (name: string, time: string | null) => (time === null ? `With ${name}` : `With ${name}, ${time}`),
     nextEmpty: 'Nothing is booked yet.',
     nextInfo: 'The next meeting you have booked with someone, and how far off it is.',
     actionsInfo: 'Action items from your meetings that are not ticked off yet, whoever owns them.',
@@ -30,7 +31,8 @@ export const ONE_ON_ONES = {
     noneOverdue: 'None overdue',
     showActions: 'Show your action items',
     completed: 'Held in the last 30 days',
-    vsEarlier: 'Compared with the 30 days before',
+    /** After the change, on one line at a phone's tile width (the chip, then this). */
+    vsEarlier: 'vs prior 30 days',
     noEarlier: 'No earlier period',
     showPast: 'Show past meetings',
   },
@@ -43,7 +45,7 @@ export const ONE_ON_ONES = {
     and: (a: string, b: string) => `${a} and ${b}`,
     more: 'Only the first 100 are shown.',
     everyoneNote: 'You can see that these meetings exist, who they are between and when. Only the two people can see what is said in them.',
-    when: { label: 'Show', upcoming: 'Upcoming', past: 'Past' },
+    when: { label: 'When', upcoming: 'Upcoming', past: 'Past' },
     filtersLabel: 'Meeting filters',
     card: { upcoming: 'Upcoming meetings', past: 'Past meetings', everyone: 'All meetings', actions: 'Action items', info: { upcoming: 'Meetings you have booked, soonest first.', past: 'Meetings you completed or cancelled, latest first. Their agenda and notes are kept.', actions: 'Action items from all your meetings: who owns each, when it is due and the meeting it came from.' }, more: (label: string) => `More for ${label}` },
     foot: { more: 'Only the first 100 are shown.', range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },

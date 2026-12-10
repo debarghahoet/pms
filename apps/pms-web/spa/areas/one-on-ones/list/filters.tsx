@@ -1,6 +1,6 @@
 // The toolbar above a list, one row: the filters at its end, each a compact select with its label inside ("Owner: Me"). The skeleton
 // shows them with the URL's values and no `onChange`, so the card below does not move when it arrives.
-import { FilterSelect, SegmentedControl, Toolbar } from '@pms/ui';
+import { FilterSelect, Toolbar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { ONE_ON_ONES } from '../copy.ts';
 import type { ActionOwner, ActionState, EveryoneWhen } from '../model.ts';
@@ -50,17 +50,24 @@ export function ActionFilters({
   );
 }
 
-/** The tab of everyone's meetings: which meetings. */
+/**
+ * The tab of everyone's meetings: which meetings, upcoming or past. It filters the list, so it is a FilterSelect at the toolbar's end ("When: Upcoming"),
+ * not a second Upcoming / Past switch beside the page's own tabs; its first choice, the one that filters nothing, is Upcoming.
+ */
 export function EveryoneFilters({ when, onChange }: { when: EveryoneWhen; onChange?: (when: EveryoneWhen) => void }): ReactNode {
   const words = ONE_ON_ONES.list;
-  const options = [
-    { id: 'upcoming', name: words.when.upcoming },
-    { id: 'past', name: words.when.past },
-  ];
   return (
     <Toolbar
       aria-label={words.filtersLabel}
-      end={<SegmentedControl aria-label={words.when.label} options={options.map((option) => ({ id: option.id, label: option.name }))} value={when} onChange={onChange === undefined ? none : (id) => onChange(id === 'past' ? 'past' : 'upcoming')} />}
+      end={
+        <FilterSelect
+          label={words.when.label}
+          allLabel={words.when.upcoming}
+          options={[{ id: 'past', name: words.when.past }]}
+          value={when === 'past' ? 'past' : undefined}
+          onChange={onChange === undefined ? none : (id) => onChange(id === 'past' ? 'past' : 'upcoming')}
+        />
+      }
     />
   );
 }

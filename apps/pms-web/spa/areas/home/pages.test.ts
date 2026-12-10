@@ -167,13 +167,21 @@ describe('Home: the data', () => {
       `/goals?objective=${fakeId(12)}`,
       '/targets?pace=behind',
     ]);
-    // what to do, said once; the kind and the date under it; how soon at the end. The whole text is the link's name.
-    const name = (n: number): string => items[n]?.querySelector('a')?.getAttribute('aria-label') ?? '';
-    expect(name(0)).toBe('2 action items due with Tech Manager A. 1:1 · Overdue since Tue 8 Dec, 1 day late');
-    expect(name(1)).toBe('Q4 peer view. Feedback · Due Sat 12 Dec, in 3 days');
-    expect(name(2)).toBe('Renewal rate needs an update. Goal');
-    expect(name(3)).toBe('4 targets are behind pace. Target');
+    // what to do, said once; the kind and the one form of the date under it. The words shown are the link's whole name: it has no label of
+    // its own that could differ from them (WCAG 2.5.3, axe's label-content-name-mismatch), and no second "in 3 days" or "1 day late" beside the date.
+    const name = (n: number): string => items[n]?.querySelector('a')?.textContent ?? '';
+    expect(name(0)).toBe('2 action items due with Tech Manager A 1:1 · Overdue since Tue 8 Dec');
+    expect(name(1)).toBe('Q4 peer view Feedback · Due Sat 12 Dec');
+    expect(name(2)).toBe('Renewal rate needs an update Goal');
+    expect(name(3)).toBe('4 targets are behind pace Target');
+    for (const [n, item] of items.entries()) {
+      expect(item.querySelector('a')?.hasAttribute('aria-label')).toBe(false);
+      expect(within(item).getByRole('link', { name: name(n) })).toBeTruthy();
+    }
     expect(items[1]?.textContent).not.toContain('Tech Engineer B'); // the person is named once, in the request's own title
+    // urgency is the glyph's colour, not a third ink: the late row's glyph says so, and no row has a word at its end for it
+    expect(items[0]?.querySelector('[data-urgency="overdue"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(items[1]?.querySelector('[data-urgency]')).toBeNull();
   });
 
   it('shows the four figures with their changes against the last period, each with its small chart, and every figure opens its records', async () => {
@@ -241,6 +249,9 @@ describe('Home: the data', () => {
     const months = section(H.byMonth.title);
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
+    // a chart card's legend line, with its total: the latest month's figure (December's 55), as the progress chart's legend carries its latest
+    const legend = months.querySelector('[data-component="chart-legend"]') as HTMLElement;
+    expect(legend.textContent).toBe(`${H.byMonth.series}55%`);
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
     expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
@@ -256,7 +267,8 @@ describe('Home: the data', () => {
     const items = within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(5);
     const task = items.at(-1);
-    expect(task?.querySelector('a')?.getAttribute('aria-label')).toContain('Hold the check-in with Tech Engineer B');
+    expect(task?.querySelector('a')?.textContent).toContain('Hold the check-in with Tech Engineer B');
+    expect(task?.querySelector('a')?.textContent).toMatch(/^Hold the check-in with Tech Engineer B Check-in · (Due|Overdue since) \w{3} \d+ \w{3}$/); // one form of the date
     expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit`);
     expect(within(section(H.attention.title)).queryByRole('button', { name: /^View all/ })).toBeNull();
   });
@@ -268,7 +280,7 @@ describe('Home: the data', () => {
     expect(hrefOf('Tech Engineer B', team)).toBe(`/people?person=${fakeId(2)}`); // a compact table: the row is the link
     expect(within(team).getByRole('button', { name: H.team.more })).toBeTruthy(); // Insights is in the card's menu
     expect(hrefOf(H.linkName(H.team.approvals, '2'), screen.getByRole('group', { name: H.team.figures }))).toBe('/goals?view=team');
-    expect(within(section(H.attention.title)).getByLabelText(/2 goals are waiting for your approval/)).toBeTruthy();
+    expect(within(section(H.attention.title)).getByRole('link', { name: /2 goals are waiting for your approval/ })).toBeTruthy();
     expect(screen.queryByRole('group', { name: H.setup.title })).toBeNull();
     expect(screen.getByRole('group', { name: H.kpis.progress })).toBeTruthy();
   });
@@ -358,7 +370,7 @@ describe('Home: the empty workspace', () => {
     expect(within(start).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([H.gettingStarted.audience.everyone, H.gettingStarted.audience.admin]);
     fireEvent.click(within(start).getByRole('tab', { name: H.gettingStarted.audience.admin }));
     expect(within(start).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/people?add=one', '/people?dept=new', '/goals?new=company', '/reviews?tab=cycles&new=1']);
-    expect(within(screen.getByRole('group', { name: H.setup.title })).getByText(H.setup.cannotInvite)).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: H.setup.title })).getByText('Share the link yourself')).toBeTruthy(); // plain words, not "Not set up: share the link"
   });
 
   it('shows progress as "2 of 5" and hides the list once every step is done', async () => {
@@ -421,7 +433,7 @@ describe('Home: loading and errors', () => {
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
-    expect(screen.getByLabelText(/Q4 peer view/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Q4 peer view/ })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
     expect(announced().filter((said) => said === H.title)).toHaveLength(1);
   });
@@ -598,7 +610,7 @@ describe('Home: a lot of data, and none', () => {
     const attention = section(H.attention.title);
     expect(within(attention).getAllByRole('listitem').length).toBeLessThanOrEqual(7);
     expect(within(attention).getByText(H.attention.viewAll(12))).toBeTruthy();
-    expect(within(attention).getAllByRole('link')[0]?.getAttribute('aria-label')).toContain(LONG.slice(0, 55));
+    expect(within(attention).getAllByRole('link')[0]?.textContent).toContain(LONG.slice(0, 55)); // the words are whole in the page; the row only fades them out
     // the strip keeps its four tiles and the team block its four rows, whatever the numbers
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(within(section(H.team.lookFirst)).getAllByRole('row').length).toBeLessThanOrEqual(5);

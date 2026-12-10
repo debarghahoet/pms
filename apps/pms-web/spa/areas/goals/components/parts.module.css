@@ -10,7 +10,7 @@
 
   .words {
     display: grid;
-    gap: var(--space-0-5);
+    gap: var(--space-1);                                      /* the lines of one item */
     min-inline-size: 0;
   }
 
@@ -27,6 +27,15 @@
     line-height: var(--text-help-lh);
     letter-spacing: var(--text-help-tracking);
     overflow-wrap: anywhere;
+  }
+
+  /* the quiet line under a name is a list row's meta line: 12 muted (a note on its own stays 13) */
+  .words > .muted {
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
   }
 
   .numbers {

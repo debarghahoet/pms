@@ -23,9 +23,15 @@ describe('One-on-ones: the list', () => {
     expect(document.title).toBe('1:1s · PMS');
     // the figures: each with its comparison
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain(ONE_ON_ONES.tiles.inDays(3));
-    expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain('With Tech Manager A');
+    // the next 1:1 says how far off it is once ("In 3 days") and not again as a date; its line is who and the time
+    const nextTile = screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent ?? '';
+    expect(nextTile).toContain('With Tech Manager A, 15:30 IST');
+    expect(nextTile).not.toMatch(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\b/);
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.actions }).textContent).toContain(ONE_ON_ONES.tiles.overdue(1));
+    // the change is one short line at a phone's tile width: the chip, then "vs prior 30 days"
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.completed }).textContent).toContain('+2');
+    expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.completed }).textContent).toContain(ONE_ON_ONES.tiles.vsEarlier);
+    expect(ONE_ON_ONES.tiles.vsEarlier.length).toBeLessThanOrEqual(20);
     // each figure opens what it counts
     expect(screen.getByRole('link', { name: ONE_ON_ONES.tiles.openNext }).getAttribute('href')).toBe(`/one-on-ones/meetings/${next.id}`);
     expect(within(screen.getByRole('group', { name: ONE_ON_ONES.tiles.label })).getAllByRole('link')).toHaveLength(1); // the tabs choose, not the tiles
@@ -86,6 +92,25 @@ describe('One-on-ones: the list', () => {
     expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Tech Manager B and Tech Engineer B');
     expect(screen.getByText(ONE_ON_ONES.list.everyoneNote)).toBeTruthy();
     expect(within(table).queryByText(/talking point/)).toBeNull();
+  });
+
+  it("filters an administrator's every-meeting tab with a FilterSelect, not a second Upcoming / Past switch beside the page's own tabs", async () => {
+    const hidden = meeting(4, { access: 'admin', open: null, organizer: wsPerson(7, 'Tech Manager B'), participant: wsPerson(8, 'Tech Engineer B') });
+    const worker = signedIn({ capabilities: ['workspace.admin'] }, on(WS_MEETINGS_ENDPOINTS['API-240'], () => list([hidden])));
+    await openApp('/one-on-ones?tab=everyone', worker);
+    await waitSettled();
+    expect(screen.queryByRole('radio')).toBeNull();
+    const filter = screen.getByRole('button', { name: `${ONE_ON_ONES.list.when.label}: ${ONE_ON_ONES.list.when.upcoming}` });
+    await act(async () => {
+      fireEvent.click(filter);
+    });
+    const choices = within(await screen.findByRole('menu')).getAllByRole('menuitemradio');
+    expect(choices.map((choice) => choice.textContent)).toEqual([ONE_ON_ONES.list.when.upcoming, ONE_ON_ONES.list.when.past]);
+    await act(async () => {
+      fireEvent.click(choices[1] as HTMLElement);
+    });
+    await waitFor(() => expect(reads(worker).some((call) => call.includes('when=past') || call.includes('view=past'))).toBe(true));
+    expect(screen.getByRole('button', { name: `${ONE_ON_ONES.list.when.label}: ${ONE_ON_ONES.list.when.past}` })).toBeTruthy();
   });
 });
 

@@ -61,6 +61,20 @@ describe('the overview', () => {
     expect(screen.getByText(CLOSING.footer).tagName).toBe('FOOTER');
   });
 
+  it("builds the preview's KPI strip from the kit's tile and Delta, so a good rise is green as in the app", async () => {
+    await openApp('/sign-in', signedOut());
+    const preview = document.querySelector('[data-component="landing-preview"]') as HTMLElement;
+    const tiles = [...preview.querySelectorAll('[data-component="kpi-strip-item"]')];
+    expect(tiles).toHaveLength(PREVIEW.kpis.length);
+    expect(preview.querySelectorAll('[data-component="delta"]')).toHaveLength(PREVIEW.kpis.length);
+    // every change in the preview is a rise in a measure where more is better: the kit colours it by meaning, green
+    expect([...preview.querySelectorAll('[data-component="delta"]')].map((delta) => [delta.getAttribute('data-direction'), delta.getAttribute('data-tone')])).toEqual(
+      PREVIEW.kpis.map(() => ['up', 'positive']),
+    );
+    expect(tiles[0]?.getAttribute('data-tone')).toBe('positive'); // goal progress, a status number: its value takes the colour
+    expect(preview.textContent).toContain(PREVIEW.period);
+  });
+
   it('draws the preview from invented names and numbers', () => {
     const owners = PREVIEW.goals.rows.map((row) => row.meta).join(' ');
     expect(owners).not.toMatch(/@|\d/);

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { on, signedIn } from '../../testing/fakeWorker.ts';
 import { GOALS } from './copy.ts';
 import { CONTEXT, goal, installAreaHooks, listOf, openGoals } from './fixtures.ts';
+import { GOALS_PAGE } from './list/GoalsCard.tsx';
 
 installAreaHooks();
 
@@ -32,6 +33,14 @@ describe('Goals with a lot of data', () => {
     expect(document.querySelectorAll('[data-component="card"]')).toHaveLength(2); // the chart and the goals
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(screen.getAllByText(`${TITLE.slice(0, 55)}00000`).length).toBeGreaterThan(0);
+  });
+
+  it('pages the goals table by ten, the standard page of a table, not by three', async () => {
+    await openGoals(signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf(many(37))), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) }));
+    const table = await screen.findByRole('table', { name: GOALS.tableCaption.mine });
+    expect(within(table).getAllByRole('row')).toHaveLength(11); // the header and ten goals
+    expect(screen.getByText('1–10 of 37')).toBeTruthy();
+    expect(GOALS_PAGE).toBe(10);
   });
 
   it('pages 200 goals waiting for approval by ten', async () => {

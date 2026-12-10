@@ -1,6 +1,8 @@
 // "Needs attention": what most needs a conversation, six rows in a card of the chart row's height. A row is one compact line, 44
 // high: a bare muted 16 glyph, what it counts, and how many, the count in its status colour. A row with people behind
-// it is one link to them; a row of none is plain muted words, so nothing links to an empty drawer. No lines between rows.
+// it is one link to them; a row of none is plain muted words, so nothing links to an empty drawer. No lines between rows. A link's name starts
+// with the words and the figure it shows, then says where it goes (WCAG 2.5.3, axe's label-content-name-mismatch), and the visible label and
+// figure are read as two words by a space between them.
 import type { WsInsightsOverview } from '@pms/contracts/api';
 import { Card, Icon, type IconName, Link, SkeletonBar, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
@@ -49,7 +51,7 @@ export function AttentionCard({ overview, search }: OverviewProps): ReactNode {
               <span className={styles.glyph} aria-hidden="true">
                 <Icon name={line.icon} size="sm" />
               </span>
-              <span className={styles.label}>{line.label}</span>
+              <span className={styles.label}>{line.label}</span>{' '}
               <span className={styles.number} data-tone={countTone(line.state, n)}>{count(n)}</span>
             </>
           );

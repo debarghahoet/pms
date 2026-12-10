@@ -47,7 +47,7 @@ describe('My tasks at scale', () => {
     const links = within(found).getAllByRole('link');
     expect(links.length).toBeGreaterThanOrEqual(200);
     // every row's name carries the whole title, however long
-    expect(links.some((link) => (link.getAttribute('aria-label') ?? '').includes(SUBJECT(7)))).toBe(true);
+    expect(links.some((link) => (link.textContent ?? '').includes(SUBJECT(7)))).toBe(true);
     // the figures hold their seven digits: three tiles, one line each
     expect(document.querySelectorAll('main [data-component="kpi-strip-item"]')).toHaveLength(3);
   });

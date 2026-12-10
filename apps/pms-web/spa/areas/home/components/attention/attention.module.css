@@ -1,6 +1,6 @@
 /* The attention list: its card's rows, each one link over the whole row. A row is 56 high (--size-row-list), set by the list's grid, so a
-   long title never changes it: a bare 16 glyph, two lines that do not wrap (14 over 13, 20 line each), how soon, a chevron. A line that
-   is too long fades out at its edge. No lines between rows; the loading row has the same boxes. Tokens only. */
+   long title never changes it: a bare 16 glyph, two lines that do not wrap (14 over 12), a chevron. A line that
+   is too long fades out at its edge. Two inks in a row (ink and muted); how urgent it is shows in the glyph's colour. No lines between rows; the loading row has the same boxes. Tokens only. */
 @layer components {
   .list {
     min-inline-size: 0;
@@ -44,7 +44,7 @@
 
   .row .rowLink[data-variant="standalone"] {
     display: grid;
-    grid-template-columns: var(--size-icon-sm) minmax(0, 1fr) auto var(--size-icon-md);
+    grid-template-columns: var(--size-icon-sm) minmax(0, 1fr) var(--size-icon-md);
     align-content: center;
     align-items: center;
     gap: var(--space-3);
@@ -65,7 +65,7 @@
     outline-offset: calc(var(--size-focus-ring) * -1);
   }
 
-  /* the kind as a bare 16 glyph in muted ink, level with the first line; amber when it is due soon, red when late */
+  /* the kind as a bare 16 glyph in muted ink, level with the first line; amber when it is due within two days, red when late (the one place urgency shows) */
   .glyph {
     display: grid;
     align-self: start;
@@ -85,6 +85,7 @@
 
   .words {
     display: grid;
+    gap: var(--space-1);                                      /* the lines of one item */
     min-inline-size: 0;
   }
 
@@ -106,26 +107,9 @@
 
   .meta {
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
     font-variant-numeric: var(--font-numeric);
-  }
-
-  /* how soon: small and muted, amber within two days, red when late */
-  .relative {
-    color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
-    font-variant-numeric: var(--font-numeric);
-    white-space: nowrap;
-  }
-
-  .relative[data-urgency="soon"] {
-    color: var(--color-warning-text);
-  }
-
-  .relative[data-urgency="overdue"] {
-    color: var(--color-danger-text);
   }
 
   .go {

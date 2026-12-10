@@ -9,8 +9,8 @@ import { Page } from '../../../shared/layout.tsx';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { SubmittedChip } from '../components/SubmittedChip.tsx';
-import { CHECKIN, RECORD, VISIBLE_TO } from '../copy.ts';
-import { editorModel, visibleToParts } from '../model.ts';
+import { CHECKIN, RECORD } from '../copy.ts';
+import { editorModel, visibleToText } from '../model.ts';
 import { Acknowledgement } from './Acknowledgement.tsx';
 import { Answers } from './Answers.tsx';
 import { byLine } from './byLine.ts';
@@ -69,7 +69,7 @@ export function RecordView({ record, version, me, arrivedBySubmit }: RecordViewP
             ...(ackWords === null ? [] : [{ id: 'ack', label: RECORD.ackLabel, value: ackWords }]),
           ]}
         />
-        <Answers model={model} record={record} shown={shown} me={me} visibleTo={`${VISIBLE_TO.label} ${visibleToParts(record.visibleTo, me, record.subject).join(' · ')}`} />
+        <Answers model={model} record={record} shown={shown} me={me} visibleTo={visibleToText(record.visibleTo, me, record.subject)} />
         <DashRow height="panel" columns="1-1">
           {version ? null : <Acknowledgement record={record} me={me} />}
           <Versions record={record} shownSeq={shown.seq} me={me} />

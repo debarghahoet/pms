@@ -7,6 +7,17 @@
     min-inline-size: 0;
   }
 
+  /* a tile's line that must stay one line: it fades out at its end, and its whole words are in the page */
+  .oneLine {
+    display: block;
+    flex: 1 1 auto;                                           /* as wide as the line allows, so the fade lands at the tile's edge and words that fit are not faded */
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+  }
+
   /* a person: an avatar beside a name and a muted line */
   .person {
     display: flex;
@@ -17,7 +28,7 @@
 
   .words {
     display: grid;
-    gap: var(--space-0-5);
+    gap: var(--space-1);                                      /* the lines of one item */
     min-inline-size: 0;
   }
 
@@ -60,6 +71,15 @@
     line-height: var(--text-help-lh);
     letter-spacing: var(--text-help-tracking);
     overflow-wrap: anywhere;
+  }
+
+  /* the quiet line under a name is a list row's meta line: 12 muted (a muted cell value on its own stays as large as its row's other cells) */
+  .words > .muted {
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
   }
 
   /* a cell holding a figure or a short run of words, with a chip beside it when there is one */
@@ -121,11 +141,11 @@
     align-items: center;
     gap: var(--space-1) var(--space-3);
     color: var(--color-text-muted);
-    font-family: var(--text-help-family);
-    font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
-    line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
     /* the checkbox's box is 16 px and its gap 8: the line sits under the words */
     padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
     min-inline-size: 0;

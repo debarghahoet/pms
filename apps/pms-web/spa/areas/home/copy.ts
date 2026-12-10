@@ -31,10 +31,6 @@ export const HOME_PAGE = {
     dueToday: 'Due today',
     /** "Due Fri 11 Dec". */
     due: (date: string): string => `Due ${date}`,
-    /** The row's end: "in 2 days", "today", "3 days late". */
-    inDays: (days: number): string => `in ${plural(days, 'day', 'days')}`,
-    todayShort: 'today',
-    late: (days: number): string => `${plural(days, 'day', 'days')} late`,
     today: 'Today',
     tomorrow: 'Tomorrow',
     /** "Tomorrow at 15:30 IST". */
@@ -175,7 +171,8 @@ export const HOME_PAGE = {
 
   /** The progress chart: mine against my team's (or the company's). */
   progress: {
-    title: 'Goal progress over time',
+    /** Short enough to sit whole beside the view switch and the menu in a phone's card header (118 px at 15, in 129). */
+    title: 'Progress over time',
     more: 'More for goal progress',
     open: 'Open goals',
     chartType: 'Chart type',
@@ -215,6 +212,8 @@ export const HOME_PAGE = {
   /** The target achievement columns. */
   byMonth: {
     title: 'Achievement by month',
+    /** The legend's name for the columns; its figure is the latest month's. */
+    series: 'Achievement',
     more: 'More for target achievement',
     open: 'Open targets',
     reference: 'Target 100%',
@@ -379,7 +378,7 @@ export const HOME_PAGE = {
     cycleStarted: 'Started and finished',
     cycleNone: 'Not started',
     canInvite: 'Can be sent from here',
-    cannotInvite: 'Not set up: share the link',
+    cannotInvite: 'Share the link yourself',
     managePeople: 'Manage people',
   },
 } as const;

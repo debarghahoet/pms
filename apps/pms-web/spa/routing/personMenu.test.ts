@@ -24,7 +24,9 @@ afterEach(() => {
 });
 
 const NAME = SESSION.person.displayName;
-const trigger = () => screen.getByRole('button', { name: NAME });
+// the button is named by what it shows: the full name first, then (with the words showing) the role; alone, the avatar carries the name
+const startsWithName = (accessible: string): boolean => accessible.startsWith(NAME);
+const trigger = () => screen.getByRole('button', { name: startsWithName });
 const openMenu = () => act(() => fireEvent.click(trigger()));
 const signOut = () => act(() => fireEvent.click(screen.getByRole('menuitem', { name: PERSON_MENU.signOut })));
 const sessionReads = (calls: string[]) => calls.filter((call) => call === 'GET /api/v1/session').length;
@@ -47,7 +49,17 @@ describe('the person menu (09 §3.1)', () => {
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone, PERSON_MENU.signOut]);
   });
 
-  it('shows the avatar, the name and the main role in the sidebar block, and the name stays the button\'s name', async () => {
+  it('is named by what it shows, with no label of its own that could differ from the initials and name (WCAG 2.5.3, axe label-content-name-mismatch)', async () => {
+    await openApp('/tasks', signedIn({ capabilities: ['workspace.admin'] }));
+    expect(trigger().hasAttribute('aria-label')).toBe(false);
+    expect(trigger().hasAttribute('aria-labelledby')).toBe(false);
+    // the full name first, then the role: a screen reader still hears who it is
+    expect(screen.getByRole('button', { name: `${NAME} ${PERSON_MENU.admin}` })).toBe(trigger());
+    // the avatar's initials are decoration here: the name is written beside them
+    expect(trigger().querySelector('[data-component="avatar"]')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows the avatar, the name and the main role in the sidebar block, and the name starts the button\'s name', async () => {
     await openApp('/tasks', signedIn({ roles: [{ role: 'hr_admin', validTo: null }, { role: 'programme_owner', validTo: null }], capabilities: ['workspace.admin'] }));
     expect(trigger().textContent).toContain(NAME);
     expect(trigger().textContent).toContain(PERSON_MENU.admin); // an admin says Admin; the menu lists the roles held
@@ -96,7 +108,7 @@ describe('signing out (API-003; UX-30, AZ-51)', () => {
     expect(router.state.location.pathname).toBe('/signed-out');
     expect(history.length).toBe(1); // replaced: Back doesn't return to the signed-in page
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: NAME })).toBeNull();
+    expect(screen.queryByRole('button', { name: startsWithName })).toBeNull();
     // the next signed-in page asks who is signed in again
     expect(sessionReads(worker.calls)).toBe(1);
     await act(() => router.navigate({ to: '/tasks' }));
@@ -143,7 +155,10 @@ describe('the person block in the collapsed rail', () => {
     await openApp('/tasks', signedIn());
     expect(trigger().closest('[data-component="sidebar"]')).not.toBeNull();
     expect(trigger().getAttribute('data-collapsed')).toBe('true');
-    expect(trigger().getAttribute('aria-label')).toBe(NAME);
+    // no label on the button itself (it would differ from the initials it shows); the avatar is the image that names it
+    expect(trigger().hasAttribute('aria-label')).toBe(false);
+    expect(within(trigger()).getByRole('img', { name: NAME })).toBeTruthy();
+    expect(screen.getByRole('button', { name: NAME })).toBe(trigger());
     expect(trigger().textContent).not.toContain(NAME); // the avatar's initials only: no name, role or chevron
     expect([...trigger().children].map((child) => child.getAttribute('data-component'))).toEqual(['avatar']);
     await act(async () => {
@@ -162,7 +177,9 @@ describe('the top bar\'s avatar, on a narrow screen', () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(query as never);
     await openApp('/tasks', signedIn());
     const avatar = screen.getAllByRole('banner')[0]?.querySelector('[data-tour="shell.person"]') as HTMLElement;
-    expect(avatar.getAttribute('aria-label')).toBe(NAME);
+    expect(avatar.hasAttribute('aria-label')).toBe(false);
+    expect(within(avatar).getByRole('img', { name: NAME })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: NAME }).includes(avatar)).toBe(true);
     await act(async () => {
       fireEvent.keyDown(document.body, { key: 'Tab' });
       avatar.focus();

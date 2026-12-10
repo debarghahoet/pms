@@ -37,6 +37,21 @@ describe('Goals: names', () => {
     expect(within(drawer).getByRole('button', { name: GOALS.close })).toBeTruthy();
   });
 
+  it('shows the drawer’s top strip whole: owner, quarter, progress, status and the last update, in one group, none of them in a masked or clipped box', async () => {
+    const { worker } = withDetail();
+    await openGoals(worker, `/goals?objective=${fakeId(1)}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Ship the billing rewrite' });
+    const strip = within(drawer).getByRole('group', { name: GOALS.drawer.summaryLabel });
+    expect(strip.getAttribute('data-component')).toBe('drawer-summary');
+    const labels = [...strip.querySelectorAll('dt')].map((term) => term.textContent);
+    expect(labels).toEqual([GOALS.drawer.owner, GOALS.drawer.period, GOALS.drawer.progress, GOALS.drawer.status, GOALS.drawer.updated]);
+    // the status chip and the date are plain content of their column: no title attribute standing in for text that is cut
+    const values = [...strip.querySelectorAll('dd')];
+    expect(values.length).toBeGreaterThanOrEqual(5);
+    expect(values.every((value) => !value.hasAttribute('title'))).toBe(true);
+    expect(strip.querySelector('[data-component="summary-row"]')).toBeNull();
+  });
+
   it('names a comment’s Delete for its author, and "your comment" for the person’s own', async () => {
     const { worker } = withDetail({
       ...on(WS_OKR_ENDPOINTS['API-212'], () => ({

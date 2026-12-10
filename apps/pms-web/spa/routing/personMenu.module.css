@@ -2,7 +2,7 @@
    section's label. Its list and items are menuList.module.css, shared with the Help menu. */
 @layer components {
   /* the sidebar's block: the avatar, the name over the main role, and a chevron. In the rail only the avatar is drawn, in a
-     44 square like every item there; the name is the button's aria-label and its tooltip. */
+     44 square like every item there; the name is the avatar's label and the button's tooltip. */
   .block {
     box-sizing: border-box;
     display: flex;

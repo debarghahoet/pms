@@ -11,7 +11,7 @@ import { VisibleToLine } from '../components/VisibleToLine.tsx';
 import { CHECKIN, DIALOGS, EDITOR } from '../copy.ts';
 import { useSteps } from '../../_kit/useSteps.ts';
 import { checkinParts } from '../fields/CheckinFields.tsx';
-import { visibleToParts } from '../model.ts';
+import { visibleToText } from '../model.ts';
 import { EditorDialogs } from './EditorDialogs.tsx';
 import { useEditorDraft } from './useEditorDraft.ts';
 
@@ -50,7 +50,7 @@ export function Editor({ record, onShared }: EditorProps): ReactNode {
         variant="draft"
         draft={draft.draft}
         onSave={draft.onSave}
-        visibleTo={<VisibleToLine parts={visibleToParts(record.visibleTo, draft.me, record.subject)} />}
+        visibleTo={<VisibleToLine text={visibleToText(record.visibleTo, draft.me, record.subject)} />}
         errors={draft.errors}
         {...steps.shell}
         submitLabel={EDITOR.submit(record.subject.displayName)}

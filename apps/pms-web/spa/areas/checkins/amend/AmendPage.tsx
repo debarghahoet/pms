@@ -17,7 +17,7 @@ import { VisibleToLine } from '../components/VisibleToLine.tsx';
 import { AMEND, EDITOR } from '../copy.ts';
 import { useSteps } from '../../_kit/useSteps.ts';
 import { checkinParts } from '../fields/CheckinFields.tsx';
-import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, visibleToParts } from '../model.ts';
+import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, visibleToText } from '../model.ts';
 import { amendRecord, recordQuery, showNext } from '../queries.ts';
 import { type Refusal, refusalOf } from '../refusal.ts';
 import { ReasonFields } from './ReasonFields.tsx';
@@ -82,7 +82,7 @@ function AmendForm({ record }: { record: RecordFull }): ReactNode {
     <Page width="measure" title={AMEND.title(record.subject.displayName)} documentTitle={AMEND.documentTitle} back={{ href: recordHref, label: AMEND.back }}>
       <FormShell
         variant="submit-only"
-        visibleTo={<VisibleToLine parts={visibleToParts(record.visibleTo, me, record.subject)} />}
+        visibleTo={<VisibleToLine text={visibleToText(record.visibleTo, me, record.subject)} />}
         errors={errors}
         {...steps.shell}
         submitLabel={AMEND.submit(record.subject.displayName)}

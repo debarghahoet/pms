@@ -59,15 +59,14 @@ export function taskKey(task: Task): string {
 
 export type Urgency = 'soon' | 'overdue';
 
-/** One row of the list, worked out from the task: its words, how soon, and the whole sentence a screen reader gets with the link. */
+/** One row of the list, worked out from the task: its words, how urgent it is, and the whole sentence a screen reader gets with the link. */
 export interface TaskRowData {
   key: string;
   href: string;
   title: string;
-  /** Under the title: what differs from row to row, then the due date. */
+  /** Under the title: what differs from row to row, then the due date, said once. */
   meta: string;
-  /** At the row's end: "In 2 days", "19 days overdue". */
-  relative: string;
+  /** Past its date, or due within two days: it colours the row's glyph red or amber (as Home's), and no word at the row's end repeats the date. */
   urgency: Urgency | undefined;
   /** The row's glyph: a draft is half drawn, a check-in to acknowledge is ticked. */
   glyph: 'circle' | 'half-circle' | 'check-circle';
@@ -94,7 +93,6 @@ export function rowOf(task: Task, today: string, shared: readonly string[]): Tas
     href: taskHref(task),
     title: taskTitle(task, today),
     meta: [...(state === 'in_progress' ? [glyphLabel] : []), ...own, days < 0 ? TASKS.row.wasDueOn(date) : TASKS.row.dueOn(date)].join(SEPARATOR),
-    relative: days < 0 ? TASKS.row.lateBy(-days) : days === 0 ? TASKS.row.today : TASKS.row.inDays(days),
     urgency,
     glyph,
     glyphLabel,
