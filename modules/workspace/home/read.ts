@@ -27,12 +27,12 @@ export interface Window {
   readonly monthsFromAt: string;
 }
 
-const GOAL_COLUMNS = `o.id, o.title, o.status, o.state, o.weight, o.created_at,
+export const GOAL_COLUMNS = `o.id, o.title, o.status, o.state, o.weight, o.created_at,
        k.id AS kr_id, k.metric, k.start_value, k.target_value, k.current_value, k.weight AS kr_weight, k.created_at AS kr_created_at`;
-const GOAL_FROM = `ws_objective o LEFT JOIN ws_key_result k ON k.objective_id = o.id AND k.state = 'active'`;
+export const GOAL_FROM = `ws_objective o LEFT JOIN ws_key_result k ON k.objective_id = o.id AND k.state = 'active'`;
 const GOAL_ORDER = `ORDER BY o.weight DESC, o.title, o.id, k.ordinal, k.id`;
 
-const TARGET_COLUMNS = `t.id, t.metric_name, t.period_label, t.period_from, t.period_to, t.target_value, t.direction, t.aggregation`;
+export const TARGET_COLUMNS = `t.id, t.metric_name, t.period_label, t.period_from, t.period_to, t.target_value, t.direction, t.aggregation`;
 const MY_TARGETS = `t.subject_person_id = :me AND t.period_from <= :to AND t.period_to >= :previousFrom AND (t.state = 'active' OR t.period_to < :from)`;
 
 const NOT_CANCELLED_WITH_ME = `m.state <> 'cancelled' AND (m.organizer_person_id = :me OR m.participant_person_id = :me)`;

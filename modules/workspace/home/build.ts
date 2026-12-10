@@ -51,14 +51,14 @@ export function canSendInvitations(env: Readonly<Record<string, unknown>>): bool
   return smtp || ['GMAIL_SENDER', 'GMAIL_REFRESH_TOKEN', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET'].every((key) => present(env[key]));
 }
 
-interface GoalRecord extends GoalFacts {
+export interface GoalRecord extends GoalFacts {
   readonly periodFrom: string;
   readonly periodTo: string;
   readonly ownerId: string;
 }
 
 /** The goal rows (one a key result) as goals with their key results, in the order they came. */
-function goalsFrom(rows: readonly WsRow[]): GoalRecord[] {
+export function goalsFrom(rows: readonly WsRow[]): GoalRecord[] {
   const byId = new Map<string, { goal: Omit<GoalRecord, 'keyResults'>; keyResults: GoalFacts['keyResults'][number][] }>();
   for (const r of rows) {
     const id = text(r.id);
@@ -95,7 +95,7 @@ function goalsFrom(rows: readonly WsRow[]): GoalRecord[] {
   return [...byId.values()].map((e) => ({ ...e.goal, keyResults: e.keyResults }));
 }
 
-const targetOf = (r: WsRow): TargetFacts => ({
+export const targetOf = (r: WsRow): TargetFacts => ({
   id: text(r.id),
   metricName: text(r.metric_name),
   periodLabel: text(r.period_label),

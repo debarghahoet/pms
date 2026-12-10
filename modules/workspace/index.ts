@@ -12,6 +12,7 @@ import { peopleEndpoints } from './people/endpoints.ts';
 import { prefsEndpoints } from './prefs/endpoints.ts';
 import { reviewsEndpoints } from './reviews/endpoints.ts';
 import { targetsEndpoints } from './targets/endpoints.ts';
+import { teamEndpoints } from './team/endpoints.ts';
 import { viewAsEndpoints } from './viewas/endpoints.ts';
 
 export type { WsActor, WsContext, WsRoute } from './core/index.ts';
@@ -29,4 +30,5 @@ export const WORKSPACE_ENDPOINTS: readonly WsRoute[] = [
   ...peopleEndpoints,
   ...homeEndpoints,
   ...insightsEndpoints,
+  ...teamEndpoints,
 ];

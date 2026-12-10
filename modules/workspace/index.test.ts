@@ -12,6 +12,7 @@ import {
   WS_PEOPLE_ENDPOINTS,
   WS_REVIEWS_ENDPOINTS,
   WS_TARGETS_ENDPOINTS,
+  WS_TEAM_ENDPOINTS,
   type WsEndpoint,
 } from '@pms/contracts/api';
 import { orgEndpoints } from './core/orgEndpoints.ts';
@@ -25,6 +26,7 @@ import { okrEndpoints } from './okr/endpoints.ts';
 import { peopleEndpoints } from './people/endpoints.ts';
 import { reviewsEndpoints } from './reviews/endpoints.ts';
 import { targetsEndpoints } from './targets/endpoints.ts';
+import { teamEndpoints } from './team/endpoints.ts';
 
 interface Module {
   readonly name: string;
@@ -44,6 +46,7 @@ const MODULES: readonly Module[] = [
   { name: 'people', contracts: WS_PEOPLE_ENDPOINTS, served: peopleEndpoints, from: 300, to: 329, root: /^\/api\/v1\/people(\/|$)/ },
   { name: 'home', contracts: WS_HOME_ENDPOINTS, served: homeEndpoints, from: 330, to: 339, root: /^\/api\/v1\/home(\/|$)/ },
   { name: 'insights', contracts: WS_INSIGHTS_ENDPOINTS, served: insightsEndpoints, from: 350, to: 359, root: /^\/api\/v1\/insights(\/|$)/ },
+  { name: 'team', contracts: WS_TEAM_ENDPOINTS, served: teamEndpoints, from: 360, to: 369, root: /^\/api\/v1\/team(\/|$)/ },
   { name: 'org', contracts: WS_ORG_ENDPOINTS, served: orgEndpoints, from: 340, to: 349, root: /^\/api\/v1\/org\// },
 ];
 

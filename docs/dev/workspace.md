@@ -18,6 +18,7 @@ reviews, people, home, insights). The shared code is `modules/workspace/core`; t
 | home | `ws-home.ts` | `WS_HOME_ENDPOINTS` | `homeEndpoints` | API-330 to 339 | `/api/v1/home` | `WsHome` |
 | (core) | `ws-org.ts` | `WS_ORG_ENDPOINTS` | `orgEndpoints` | API-340 to 349 | `/api/v1/org/*` | `Ws` |
 | insights | `ws-insights.ts` | `WS_INSIGHTS_ENDPOINTS` | `insightsEndpoints` | API-350 to 359 | `/api/v1/insights/*` | `WsInsights` |
+| team | `ws-team.ts` | `WS_TEAM_ENDPOINTS` | `teamEndpoints` | API-360 to 369 | `/api/v1/team`, `/api/v1/team/people/*` | `WsTeam` |
 
 Inside the org range, API-345 and API-346 (preferences, `/api/v1/org/prefs`, contract `ws-prefs.ts`, server
 `modules/workspace/prefs`) and API-347 and API-348 (admin view-as, `/api/v1/org/view-as`, contract `ws-viewas.ts`,

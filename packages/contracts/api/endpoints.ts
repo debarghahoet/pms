@@ -18,6 +18,7 @@ import { WS_PEOPLE_ENDPOINTS } from './ws-people.ts';
 import { WS_PREFS_ENDPOINTS } from './ws-prefs.ts';
 import { WS_REVIEWS_ENDPOINTS } from './ws-reviews.ts';
 import { WS_TARGETS_ENDPOINTS } from './ws-targets.ts';
+import { WS_TEAM_ENDPOINTS } from './ws-team.ts';
 import { WS_VIEWAS_ENDPOINTS } from './ws-viewas.ts';
 
 export const API_ENDPOINTS = {
@@ -29,7 +30,7 @@ export const API_ENDPOINTS = {
   ...CYCLE_ENDPOINTS,
   ...TEAM_ENDPOINTS,
   ...SCORECARD_ENDPOINTS,
-  // The workspace (docs/dev/workspace.md): API-200 to API-359, each module's table from its own file.
+  // The workspace (docs/dev/workspace.md): API-200 to API-369, each module's table from its own file.
   ...WS_OKR_ENDPOINTS,
   ...WS_TARGETS_ENDPOINTS,
   ...WS_MEETINGS_ENDPOINTS,
@@ -41,5 +42,6 @@ export const API_ENDPOINTS = {
   ...WS_PREFS_ENDPOINTS,
   ...WS_VIEWAS_ENDPOINTS,
   ...WS_INSIGHTS_ENDPOINTS,
+  ...WS_TEAM_ENDPOINTS,
 } as const;
 export type ApiEndpointId = keyof typeof API_ENDPOINTS;

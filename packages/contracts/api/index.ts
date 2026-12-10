@@ -26,3 +26,4 @@ export * from './ws-insights.ts';
 export * from './ws-prefs.ts';
 export * from './ws-viewas.ts';
 export * from './endpoints.ts';
+export * from './ws-team.ts';
