@@ -132,6 +132,7 @@ colors:
   chart-secondary-fill: "{colors.mint-400}"
   chart-secondary-soft: "{colors.mint-200}"
   chart-grid: "{colors.gray-200}"
+  chart-axis: "{colors.gray-500}"       # axis numbers: the lightest grey still read at 4.5:1, so the frame stays quiet and every tick is legible
   chart-dot: "{colors.gray-200}"
   chart-hatch: "{colors.gray-300}"
   callout-bg: "{colors.gray-900}"
@@ -715,6 +716,7 @@ contrast_pairs:
   focus-waiting-bg: "{colors.focus-ring} on {colors.waiting-bg} min 3"
   text-watermark: "{colors.text} on {colors.watermark} over {colors.bg-canvas} min 4.5"
   text-watermark-print: "{colors.print-text} on {colors.watermark-print} over {colors.bg-canvas} min 4.5"
+  chart-axis-canvas: "{colors.chart-axis} on {colors.bg-canvas} min 4.5"
   muted-canvas: "{colors.text-muted} on {colors.bg-canvas} min 4.5"
   muted-subtle: "{colors.text-muted} on {colors.bg-subtle} min 4.5"
   muted-hover: "{colors.text-muted} on {colors.bg-hover} min 4.5"

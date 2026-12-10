@@ -103,7 +103,7 @@ Each component has one skeleton. A variant changes what goes in a slot, never th
 |---|---|---|
 | Card | Header: title (15) and an optional info icon whose tooltip gives the definition, on the left; on the right, in this order: a small view switch (two or three options), search or filter (table cards only), then an expand or overflow button. Below it the body, then an optional footer (pagination or "View all"). | KPI tile, chart card, table card, list card, bar list, summary row |
 | KPI tile | Label (with an optional info icon); value; delta row. Optional sparkline along the bottom edge, at most 24 high. | Standard; with a sparkline |
-| Chart card | A legend line above the plot: dot, label and each series' total. Faint dashed gridlines and 12 faint axis text. | Area, bar, stacked bar, line |
+| Chart card | A legend line above the plot: dot, label and each series' total. Faint dashed gridlines and 12 axis text in the chart-axis ink, the lightest grey that still reads at 4.5:1, so the frame stays quiet and every number on an axis is legible. | Area, bar, stacked bar, line |
 | Table card | A header with search and a fixed filter set; sortable columns show a sort arrow. Rows as in the Table row below. | Standard; compact |
 | Bar list | Label, thin bar, right-aligned number. At most five rows, then "View all". | — |
 | Summary row | Up to six label-over-value columns; a column may hold an inline bar or sparkline. Used at the top of detail pages. | — |
@@ -222,7 +222,7 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 
 ## 6. Numbers and charts get the attention
 
-- Chart cards have a one-line title and no subtitle unless it adds a fact. Legends are inline. Callouts stay inside the plot. Gridlines are faint, and axis text is 12 faint. **review**
+- Chart cards have a one-line title and no subtitle unless it adds a fact. Legends are inline. Callouts stay inside the plot. Gridlines are faint and dashed; axis text is 12 in the chart-axis ink (4.5:1, never the decoration-only faint ink). **review**
 - Sparklines show a trend only: no axes, at most 96×24, in the card's status colour. **review**
 - Values shown must be the real values in their units. The database stores amounts in thousandths, and demo data must be written that way too. **test**
 

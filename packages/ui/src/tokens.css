@@ -114,6 +114,7 @@
   --color-chart-secondary-fill: var(--mint-400);
   --color-chart-secondary-soft: var(--mint-200);
   --color-chart-grid: var(--gray-200);
+  --color-chart-axis: var(--gray-500);
   --color-chart-dot: var(--gray-200);
   --color-chart-hatch: var(--gray-300);
   --color-callout-bg: var(--gray-900);

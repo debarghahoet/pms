@@ -132,7 +132,7 @@ describe('the chart frame (ui-standards: chart card)', () => {
     expect(grid).toMatch(/stroke:\s*var\(--color-chart-grid\);/);
     expect(grid).toMatch(/stroke-dasharray:\s*2 3;/);
     const axis = declarations(source, '.tick,\n  .xLabel').join('\n');
-    expect(axis).toMatch(/fill:\s*var\(--color-text-faint\);/);
+    expect(axis).toMatch(/fill:\s*var\(--color-chart-axis\);/); // quiet, yet 4.5:1: DESIGN.md's chart-axis-canvas pair
     expect(axis).toMatch(/font-size:\s*var\(--text-xs\);/);
   });
 

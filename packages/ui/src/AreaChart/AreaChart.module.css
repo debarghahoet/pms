@@ -43,7 +43,7 @@
   }
   .tick,
   .xLabel {
-    fill: var(--color-text-faint);                            /* axis text: 12, faint ink. SVG text, which axe's color-contrast does not check */
+    fill: var(--color-chart-axis);                            /* axis text: 12, the lightest grey that still reads at 4.5:1 (DESIGN.md chart-axis) */
     font-size: var(--text-xs);
     font-variant-numeric: var(--font-numeric);
   }
