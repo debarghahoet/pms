@@ -1,9 +1,9 @@
 /* The cycles screen's own parts: two fields side by side, and the scrolling list of people to give more time. Tokens only. */
 @layer components {
-  /* a row of two fields that sit side by side on a wide screen and stack on a narrow one */
+  /* a row of two fields that sit side by side on a wide screen and stack on a narrow one: 12 apart, as one field is from the next */
   .pair {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
   }
 

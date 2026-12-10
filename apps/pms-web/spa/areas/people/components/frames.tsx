@@ -10,7 +10,7 @@ export interface FormStackProps {
   children: ReactNode;
 }
 
-/** A form's fields, 16 apart. Checked by the screen, not the browser, so every message is in the screen's words. */
+/** A form's fields, 12 apart. Checked by the screen, not the browser, so every message is in the screen's words. */
 export function FormStack({ id, onSubmit, children }: FormStackProps): ReactNode {
   return (
     <form id={id} className={styles.form} onSubmit={onSubmit} noValidate>

@@ -3,13 +3,13 @@
   .root {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);                                      /* the revealed field sits a group's gap below (DESIGN.md page form: 16) */
+    gap: var(--space-3);                                      /* the revealed field sits a field's gap below the group: 12 (items of a card) */
     min-inline-size: 0;
   }
   .options {
     display: flex;
     flex-wrap: wrap;
-    column-gap: var(--space-4);
+    column-gap: var(--space-3);                               /* options are items: 12 apart (the label to the options is the Field's own gap) */
   }
   [data-layout="stacked"] .options {
     flex-direction: column;

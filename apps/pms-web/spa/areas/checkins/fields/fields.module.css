@@ -1,18 +1,24 @@
-/* The check-in editor's fields (09 SCR-04): groups of fields, 16 between them, and a new action item's card. */
+/* The check-in editor's fields (09 SCR-04): groups of fields, 12 between the fields of one, and a new action item's card. */
 @layer components {
+  /* a group of fields: its fields, items and cards 12 apart (items of a card) */
   .group {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
     margin: 0;
     padding: 0;
     border: 0;
   }
 
+  /* a group's heading sits 16 above its block (header to body): the group's 12 and 4 more */
+  .group > h2 {
+    margin-block-end: var(--space-1);
+  }
+
   /* a new action item: a card, 1 + 16 inset (its fields have the control radius, 6 ≤ 12 − 1) */
   .newItem {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
     margin: 0;
     padding: var(--space-4);

@@ -24,10 +24,10 @@
     overflow-wrap: anywhere;
   }
 
-  /* comments of one question: 16 apart */
+  /* comments of one question: 12 apart (items of a list), inside the 20 between questions */
   .commentList {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;

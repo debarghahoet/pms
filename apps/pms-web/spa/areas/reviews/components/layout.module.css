@@ -1,4 +1,4 @@
-/* The small blocks every reviews screen is built from: a stack at one of three gaps, two muted text sizes and a row of
+/* The small blocks every reviews screen is built from: a stack at one of four gaps, two muted text sizes and a row of
    buttons. Tokens only. */
 @layer components {
   .stack {
@@ -11,9 +11,14 @@
     gap: var(--space-8);
   }
 
-  /* 16 apart: the parts of one block */
-  .stack[data-gap='block'] {
+  /* 16 apart: a heading and its block (header to body) */
+  .stack[data-gap='body'] {
     gap: var(--space-4);
+  }
+
+  /* 12 apart: the items of a block, its fields, rows and messages */
+  .stack[data-gap='block'] {
+    gap: var(--space-3);
   }
 
   /* 8 apart: a heading and its line, a grade and its note */

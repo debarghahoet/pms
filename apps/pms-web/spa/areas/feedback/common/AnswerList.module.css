@@ -1,8 +1,9 @@
 /* answers: each question over what was answered */
 @layer components {
+  /* the answers: 12 apart (items of a list); a question and its answer are 4 apart, below */
   .answers {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     margin: 0;
   }
 

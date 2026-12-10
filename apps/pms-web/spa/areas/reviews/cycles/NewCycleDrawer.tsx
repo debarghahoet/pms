@@ -64,7 +64,7 @@ export function NewCycleDrawer(): ReactNode {
         </>
       }
     >
-      <Stack gap="section">
+      <Stack gap="block">
         <TextField label={N.fields.name} description={requiredHelp()} value={values.name} onChange={(value) => set('name', value)} isRequired autoFocus {...fieldError(shown.name)} />
         <RadioGroup label={N.fields.scope} value={values.scope} onChange={(value) => set('scope', value === 'departments' ? 'departments' : 'everyone')} layout="stacked" {...fieldError(shown.scope ?? server.scope)}>
           <Radio value="everyone">{options.data ? N.fields.everyone(options.data.everyone) : N.fields.everyoneWord}</Radio>

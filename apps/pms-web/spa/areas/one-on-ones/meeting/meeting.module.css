@@ -16,10 +16,10 @@
     margin-inline-start: auto;
   }
 
-  /* a card's body: its list, its messages and its form, 16 apart */
+  /* a card's body: its list, its messages and its form, 12 apart (items of a card) */
   .body {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
   }
 

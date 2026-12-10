@@ -2,17 +2,18 @@
    fields; a titled block. Nothing here sets a size that changes with state, so nothing moves when data arrives. The
    skeleton (../skeleton.tsx) draws the same boxes. */
 @layer components {
-  /* forms in a drawer or a dialog: 16 apart, two to a row from 600 px where the fields are short */
+  /* forms in a drawer or a dialog: fields 12 apart (items of a card), two to a row from 600 px where the fields are short */
   .form {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
   }
 
+  /* two fields in a row: 12 apart, as one field is from the next */
   .pair {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   @media (width >= 600px) {
