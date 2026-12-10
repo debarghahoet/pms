@@ -28,7 +28,7 @@ export function TargetsMonthCard({ months }: { months: WsHome['targets']['byMont
           height={PANEL_CHART_HEIGHT}
           categories={months.map((m) => shortMonth(m.month))}
           values={months.map((m) => m.achievement)}
-          current={months.length}
+          current={null}
           reference={{ value: 100, label: T.reference }}
           max={120}
           format={(v) => `${Math.round(v)}%`}

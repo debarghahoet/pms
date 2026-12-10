@@ -75,7 +75,7 @@ describe('stress: KpiStrip with seven tiles of seven-digit values', () => {
     expect(screen.getAllByText('12,34,567')).toHaveLength(7);
     expect(document.querySelector('[data-scrolling]')).not.toBeNull();
     const source = await moduleCss(new URL('./KpiStrip/KpiStrip.module.css', import.meta.url));
-    expect(last(source, '.value')).toMatch(/white-space:\s*nowrap;/);
+    expect(last(source, '.value', 'first')).toMatch(/white-space:\s*nowrap;/);
     expect(last(source, '.figure')).toMatch(/overflow:\s*hidden;/);
     expect(last(source, '.track')).toMatch(/minmax\(var\(--layout-kpi-min\), 1fr\)/);
     expect(last(source, '.label')).toMatch(/overflow-wrap:\s*anywhere;/); // a long label wraps, never truncates, in the top row
@@ -107,9 +107,9 @@ describe('stress: BarList and SummaryRow with long labels', () => {
     expect(screen.getAllByText('12,34,567')).toHaveLength(1);
     expect(within(screen.getAllByRole('listitem')[0] as HTMLElement).getByText(LONG_TITLE).getAttribute('title')).toBe(LONG_TITLE);
     const source = await moduleCss(new URL('./BarList/BarList.module.css', import.meta.url));
-    expect(last(source, '.label')).toMatch(/white-space:\s*nowrap;/);
-    expect(last(source, '.label')).toMatch(/overflow:\s*hidden;/);
-    expect(last(source, '.value')).toMatch(/white-space:\s*nowrap;/);
+    expect(last(source, '.label', 'first')).toMatch(/white-space:\s*nowrap;/); // one line wider than a phone; on a phone it wraps above its bar
+    expect(last(source, '.label', 'first')).toMatch(/overflow:\s*hidden;/);
+    expect(last(source, '.value', 'first')).toMatch(/white-space:\s*nowrap;/);
     expect(last(source, '.row')).toMatch(/calc\(var\(--space-12\) \+ var\(--space-6\)\)/); // 72: seven digits at 14 fit
   });
 

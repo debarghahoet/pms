@@ -70,6 +70,17 @@ describe('BarList', () => {
     expect(row$).toMatch(/min-block-size:\s*var\(--size-row-regular\);/); // a list row is 44 high
   });
 
+  it('on a phone puts the label whole on its own line above its bar and number, never cut', async () => {
+    const source = await moduleCss(new URL('./BarList.module.css', import.meta.url));
+    const phone = /@media \(width < 600px\)\s*{([\s\S]*?)\n {2}}\n/.exec(source)?.[1] ?? '';
+    const label = /\.label\s*{([^}]*)}/.exec(phone)?.[1] ?? '';
+    expect(label).toMatch(/grid-column:\s*1 \/ -1;/);
+    expect(label).toMatch(/white-space:\s*normal;/);
+    expect(label).toMatch(/mask-image:\s*none;/);
+    expect(/\.track\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/grid-row:\s*2;/);
+    expect(/\.value\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/grid-row:\s*2;/);
+  });
+
   it('uses one weight and one size in a row, and no hover or border between rows', async () => {
     const source = await moduleCss(new URL('./BarList.module.css', import.meta.url));
     expect(source).not.toMatch(/:hover|\[data-hovered\]|border-block|border-bottom|font-weight-medium/);

@@ -58,6 +58,32 @@
     text-align: end;
     white-space: nowrap;
   }
+  /* on a phone the label and the bar cannot share a row: the label takes the row's first line whole (it wraps, never cut), the bar and the
+     number share the second. Wider than a phone, a row stays one line at 44 and a long label fades. */
+  @media (width < 600px) {
+    .row {
+      grid-template-columns: minmax(0, 1fr) calc(var(--space-12) + var(--space-6));
+      row-gap: var(--space-1);                                /* lines of one item */
+      align-content: center;
+      padding-block: var(--space-2);
+      min-block-size: calc(var(--size-row-regular) + var(--space-3));
+    }
+    .label {
+      grid-column: 1 / -1;
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      mask-image: none;
+    }
+    .track {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .value {
+      grid-column: 2;
+      grid-row: 2;
+    }
+  }
   .foot {
     display: flex;
     justify-content: flex-start;
