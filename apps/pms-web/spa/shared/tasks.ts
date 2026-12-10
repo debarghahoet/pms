@@ -17,7 +17,9 @@ export interface TaskPage {
  */
 export function taskHref(task: Task, from: TaskPage): string {
   if (task.kind === 'acknowledge_checkin') return `/check-ins/${task.recordId}`;
-  if (task.recordId === null) return `/check-ins/${task.assignmentId}/edit${from.page === 'home' ? '?over=home' : ''}`;
+  const page = `/${from.page}${from.query ? `?${from.query}` : ''}`;
+  // the start address goes back to this page as it is now (its filter, its period), and opens the draft over it
+  if (task.recordId === null) return `/check-ins/${task.assignmentId}/edit${page === '/tasks' ? '' : `?over=${encodeURIComponent(page)}`}`;
   return `/${from.page}?${[from.query ?? '', `write=${task.recordId}`].filter((part) => part !== '').join('&')}`;
 }
 

@@ -4,7 +4,7 @@
 import type { RecordFull } from '@pms/contracts/api';
 import { Button, FormShell, toast } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
-import { type ReactNode, useId, useMemo, useState } from 'react';
+import { type ReactNode, useId, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../../apiClient.ts';
 import { istToday } from '../../../format.ts';
 import { VIEW_AS, useViewOnly } from '../../../shared/viewAs/index.ts';
@@ -18,18 +18,28 @@ import { VisibleToLine } from '../components/VisibleToLine.tsx';
 import { AMEND, EDITOR } from '../copy.ts';
 import { checkinParts } from '../fields/CheckinFields.tsx';
 import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, visibleToText } from '../model.ts';
-import { amendRecord, showNext } from '../queries.ts';
+import { CHECKIN_KEYS, amendRecord } from '../queries.ts';
 import { type Refusal, refusalOf } from '../refusal.ts';
 import styles from './drawer.module.css';
+
+/** What was typed in an amend and not sent: kept by the drawer's owner, which outlives a close, until the amend is sent. */
+export interface AmendTyped {
+  values: CheckinValues;
+  reason: AmendReasonValue;
+}
 
 export interface AmendFormProps {
   /** The shared record, in the author's `full` view. */
   record: RecordFull;
   /** Closes the drawer without amending. */
   onCancel: () => void;
+  /** What was typed in an earlier opening of this version, or null: the form starts from it, not from the version's own answers. */
+  typed: AmendTyped | null;
+  /** Each change, so a close does not lose what was typed; null once the amend is sent. */
+  onTyped: (typed: AmendTyped | null) => void;
 }
 
-export function AmendForm({ record, onCancel }: AmendFormProps): ReactNode {
+export function AmendForm({ record, onCancel, typed, onTyped }: AmendFormProps): ReactNode {
   const { api, queryClient, session } = useWorkspace();
   const router = useRouter();
   const viewOnly = useViewOnly();
@@ -37,8 +47,15 @@ export function AmendForm({ record, onCancel }: AmendFormProps): ReactNode {
   const me = session.person.id;
   const [today] = useState(istToday);
   const model = useMemo(() => editorModel(record.form), [record.form]);
-  const [values, setValues] = useState(() => amendValues(model, record));
-  const [reason, setReason] = useState<AmendReasonValue>({ code: null, note: '' });
+  const [values, setValues] = useState(() => typed?.values ?? amendValues(model, record));
+  const [reason, setReason] = useState<AmendReasonValue>(() => typed?.reason ?? { code: null, note: '' });
+  const latest = useRef<AmendTyped>({ values, reason });
+  const change = (patch: Partial<AmendTyped>): void => {
+    latest.current = { ...latest.current, ...patch };
+    setValues(latest.current.values);
+    setReason(latest.current.reason);
+    onTyped(latest.current);
+  };
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
 
@@ -51,7 +68,8 @@ export function AmendForm({ record, onCancel }: AmendFormProps): ReactNode {
   const onSubmit = async () => {
     try {
       const data = await amendRecord(api, record.id, amendBody(model, values, reason));
-      showNext(queryClient, data); // the page behind shows the new version: it reads nothing more
+      queryClient.setQueryData(CHECKIN_KEYS.record(record.id), data); // the page behind shows the new version, as this visit has it
+      onTyped(null); // sent: nothing is left to keep
       toast.success(AMEND.done);
       await router.navigate({ to: '/check-ins/$recordId', params: { recordId: record.id }, search: {}, replace: true });
     } catch (error) {
@@ -64,9 +82,9 @@ export function AmendForm({ record, onCancel }: AmendFormProps): ReactNode {
     id: 'reason',
     label: AMEND.reasonPart,
     owns: (fieldId: string) => fieldId === FIELD_IDS.reason || fieldId === FIELD_IDS.reasonNote,
-    content: <ReasonFields reason={reason} onChange={(patch) => setReason((current) => ({ ...current, ...patch }))} errors={errors} />,
+    content: <ReasonFields reason={reason} onChange={(patch) => change({ reason: { ...latest.current.reason, ...patch } })} errors={errors} />,
   };
-  const parts = checkinParts({ model, values, onChange: (patch: Partial<CheckinValues>) => setValues((current) => ({ ...current, ...patch })), errors, record, today, me, amend: true }, [reasonPart]);
+  const parts = checkinParts({ model, values, onChange: (patch: Partial<CheckinValues>) => change({ values: { ...latest.current.values, ...patch } }), errors, record, today, me, amend: true }, [reasonPart]);
   const steps = useSteps(oneStepIfShort(parts, 'groups'), check, onSubmit);
   return (
     <FormShell

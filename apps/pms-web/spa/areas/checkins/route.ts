@@ -38,10 +38,19 @@ export function versionSearch(search: Record<string, unknown>): { v?: number | u
   return { v: typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 9999 ? v : undefined, amend: keyOf(search.amend) };
 }
 
+/** The pages a draft may open over, with the query string they were listed under (a filter, a period): nothing else is followed. */
+const OVER = /^\/(tasks|home)(\?[A-Za-z0-9=&_-]*)?$/;
+
 /**
- * The old start address's query string: `?over=home` says the person started from Home's attention list, so the draft opens over Home
- * and not over My tasks, the default.
+ * The old start address's query string: `?over=/home?period=month` names the page the person started from (Home's attention list, or My
+ * tasks under a filter), so the draft opens over that page, as it was, and not over My tasks without its filter, the default.
  */
-export function startSearch(search: Record<string, unknown>): { over?: 'home' | undefined } {
-  return { over: search.over === 'home' ? 'home' : undefined };
+export function startSearch(search: Record<string, unknown>): { over?: string | undefined } {
+  return { over: typeof search.over === 'string' && OVER.test(search.over) ? search.over : undefined };
+}
+
+/** The address of the page a draft opens over: where the start came from (or My tasks), with `write=` the draft's record. */
+export function writeAddress(over: string | undefined, recordId: string): string {
+  const page = over ?? '/tasks';
+  return `${page}${page.includes('?') ? '&' : '?'}write=${recordId}`;
 }

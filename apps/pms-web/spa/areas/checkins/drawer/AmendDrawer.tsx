@@ -3,16 +3,29 @@
 // an address, so it asks what the old route's loader asked. It reads the record the page has just read (no second audited read).
 import { Drawer, InlineMessage } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ApiError } from '../../../apiClient.ts';
 import type { SearchOverlay } from '../../../shared/overlay.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { DrawerNotice, DrawerPending } from '../../_kit/DrawerFrame.tsx';
 import { AMEND, EDITOR, WRITE } from '../copy.ts';
 import { recordQuery } from '../queries.ts';
-import { AmendForm } from './AmendForm.tsx';
+import { AmendForm, type AmendTyped } from './AmendForm.tsx';
 
-function AmendContent({ id, overlay }: { id: string; overlay: SearchOverlay }): ReactNode {
+/** What was typed in an amend of one version of one record. */
+interface Kept extends AmendTyped {
+  id: string;
+  version: number;
+}
+
+interface ContentProps {
+  id: string;
+  overlay: SearchOverlay;
+  kept: Kept | null;
+  onKept: (kept: Kept | null) => void;
+}
+
+function AmendContent({ id, overlay, kept, onKept }: ContentProps): ReactNode {
   const { api, session } = useWorkspace();
   const read = useQuery(recordQuery(api, id));
   const record = read.data;
@@ -34,14 +47,17 @@ function AmendContent({ id, overlay }: { id: string; overlay: SearchOverlay }): 
       </DrawerNotice>
     );
   }
-  return <AmendForm record={record} onCancel={overlay.close} />;
+  const typed = kept !== null && kept.id === id && kept.version === record.version ? kept : null;
+  return <AmendForm record={record} onCancel={overlay.close} typed={typed} onTyped={(next) => onKept(next === null ? null : { ...next, id, version: record.version })} />;
 }
 
 export function AmendDrawer({ overlay }: { overlay: SearchOverlay }): ReactNode {
   const id = overlay.value;
+  // closing the drawer (Escape, the scrim, Cancel, Back) unmounts the form, so what was typed is kept here until the amend is sent
+  const [kept, setKept] = useState<Kept | null>(null);
   return (
     <Drawer title={AMEND.drawerTitle} size="lg" fill isOpen={id !== undefined} onOpenChange={overlay.onOpenChange}>
-      {id === undefined ? null : <AmendContent key={id} id={id} overlay={overlay} />}
+      {id === undefined ? null : <AmendContent key={id} id={id} overlay={overlay} kept={kept} onKept={setKept} />}
     </Drawer>
   );
 }

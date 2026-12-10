@@ -5,7 +5,7 @@ import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { AMEND, CHECKIN } from './copy.ts';
 import { arriveAtRecord, showNext, startCheckin, versionQuery } from './queries.ts';
-import { closedBy, idOrNotFound, startSearch, versionSearch } from './route.ts';
+import { closedBy, idOrNotFound, startSearch, versionSearch, writeAddress } from './route.ts';
 import { CheckinPending } from './skeleton.tsx';
 
 // One chunk for each of the two screens. Writing and amending are drawers over a page (./drawer), a chunk of their own that the
@@ -18,7 +18,8 @@ const RecordPage = lazyPage(() => import('./record/RecordPage.tsx'), 'RecordPage
 
 /**
  * SCR-04's entry from a task (09 §3.2 `/check-ins/:assignmentId/edit`), kept for bookmarks and the old links: API-012 starts the
- * assignment, and the draft opens as a drawer over My tasks (`/tasks?write=<record id>`; over Home with `?over=home`), where a reload or a
+ * assignment, and the draft opens as a drawer over the page it was started from (`?over=`, the page and its query string; My tasks by
+ * default: `/tasks?write=<record id>`), where a reload or a
  * later visit finds it (a started assignment can't start again). The page shows only when the editor won't open.
  */
 export const startRoute = createRoute({
@@ -43,7 +44,7 @@ export const startRoute = createRoute({
       }
       // the start's answer is the draft the drawer shows: it reads nothing more when it opens
       showNext(context.queryClient, record);
-      throw redirect(deps.over === 'home' ? { to: '/home', search: { write: record.id }, replace: true } : { to: '/tasks', search: { write: record.id }, replace: true });
+      throw redirect({ href: writeAddress(deps.over, record.id), replace: true });
     },
     staleReloadMode: 'blocking', // a return waits for its answer, as a first visit does (see ../tasks/area.ts)
   },

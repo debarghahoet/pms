@@ -10,6 +10,7 @@ import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { DrawerNotice, DrawerPending } from '../../_kit/DrawerFrame.tsx';
 import { EDITOR, WRITE } from '../copy.ts';
+import { showNext } from '../queries.ts';
 import { WriteForm } from './WriteForm.tsx';
 import { useArrivalRecord } from './useArrival.ts';
 
@@ -17,7 +18,7 @@ import { useArrivalRecord } from './useArrival.ts';
 const refused = (error: unknown): boolean => error instanceof ApiError && error.kind === 'rejected';
 
 function WriteContent({ id, leave }: { id: string; leave: () => void }): ReactNode {
-  const { session } = useWorkspace();
+  const { session, queryClient } = useWorkspace();
   const router = useRouter();
   const viewOnly = useViewOnly();
   const read = useArrivalRecord(id, !viewOnly);
@@ -25,8 +26,10 @@ function WriteContent({ id, leave }: { id: string; leave: () => void }): ReactNo
   // a draft that was shared meanwhile (another tab) is the record now: the drawer leaves for it
   const shared = record?.state === 'submitted';
   useEffect(() => {
-    if (shared) void router.navigate({ to: '/check-ins/$recordId', params: { recordId: id }, replace: true });
-  }, [shared, id, router]);
+    if (record === undefined || !shared) return;
+    showNext(queryClient, record); // the record page shows what the drawer just read
+    void router.navigate({ to: '/check-ins/$recordId', params: { recordId: id }, replace: true });
+  }, [record, shared, id, router, queryClient]);
 
   const pending = <DrawerPending label={WRITE.title} reason={WRITE.loading} action={WRITE.submitHeld} end={EDITOR.discard} hint={EDITOR.submitHint} status />;
   if (viewOnly) {

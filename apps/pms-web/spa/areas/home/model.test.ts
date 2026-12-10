@@ -155,8 +155,9 @@ describe('where a check-in task opens', () => {
     closesOn: '2026-12-18',
   });
 
-  it('starts one not begun at the start address, with `over=home` so its drawer opens over Home, and opens a draft over Home with the period kept', () => {
-    expect(taskRow(task(null), TODAY).href).toBe(`/check-ins/${id(40)}/edit?over=home`);
+  it('starts one not begun at the start address, with `over` so its drawer opens over Home as it is, and opens a draft over Home with the period kept', () => {
+    expect(taskRow(task(null), TODAY).href).toBe(`/check-ins/${id(40)}/edit?over=%2Fhome`);
+    expect(taskRow(task(null), TODAY, 'period=month').href).toBe(`/check-ins/${id(40)}/edit?over=%2Fhome%3Fperiod%3Dmonth`);
     expect(taskRow(task(id(5)), TODAY).href).toBe(`/home?write=${id(5)}`);
     expect(taskRow(task(id(5)), TODAY, 'period=month').href).toBe(`/home?period=month&write=${id(5)}`);
     expect(attentionRows([], [task(id(5))], TODAY, 'period=year')[0]?.href).toBe(`/home?period=year&write=${id(5)}`);

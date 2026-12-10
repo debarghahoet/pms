@@ -395,6 +395,22 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     expect(started.history.length).toBe(1);
   });
 
+  it('starts a check-in from a filtered list and opens its drawer over that list, with the filter kept', async () => {
+    const worker = checkinWorker({ assignment: 'pending' });
+    const { router } = await openTasks(worker, '/tasks?due=thisWeek');
+    const href = link(HOLD).getAttribute('href') ?? '';
+    expect(href).toBe(`/check-ins/${IDS.assignment}/edit?over=${encodeURIComponent('/tasks?due=thisWeek')}`);
+    await act(() => router.navigate({ href }));
+    await screen.findByRole('dialog', { name: WRITE.title });
+    expect(router.state.location.search).toMatchObject({ due: 'thisWeek', write: IDS.record });
+  });
+
+  it('follows only the pages a draft may open over: any other `over` is My tasks', async () => {
+    const { router } = await openTasks(checkinWorker({ assignment: 'pending' }), `/check-ins/${IDS.assignment}/edit?over=${encodeURIComponent('https://example.org/x')}`);
+    await screen.findByRole('dialog', { name: WRITE.title });
+    expect(router.state.location.pathname).toBe('/tasks');
+  });
+
   it('discards the draft from the drawer: it closes over the list, which is read again with the task not started', async () => {
     const worker = checkinWorker();
     const { router } = await openTasks(worker, WRITE_PATH);

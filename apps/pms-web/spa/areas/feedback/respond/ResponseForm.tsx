@@ -3,7 +3,7 @@
 // a time (the kit's FormSteps), the step list ticking each once it has an answer, so the person always sees what is left.
 import type { WsFeedbackDetail } from '@pms/contracts/api';
 import { Button, type FormError, FormShell, InlineMessage, toast } from '@pms/ui';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { writeMessage } from '../../../shared/write.ts';
 import { oneStepIfShort, StepBody } from '../../_kit/StepBody.tsx';
 import { useSteps } from '../../_kit/useSteps.ts';
@@ -21,10 +21,20 @@ export interface ResponseFormProps {
   mine: NonNullable<WsFeedbackDetail['mine']>;
   /** The answers were sent, or the request declined, and the lists are read again: leave the drawer. */
   onDone: () => void;
+  /** What was typed and not sent, from an earlier opening of this request: the form starts from it, not from the saved answers. */
+  typed: Draft | null;
+  /** Each change to the answers, so a close does not lose them (the drawer's owner keeps them until they are sent). */
+  onTyped: (draft: Draft) => void;
 }
 
-export function ResponseForm({ detail, mine, onDone }: ResponseFormProps): ReactNode {
-  const [draft, setDraft] = useState<Draft>(() => draftOf(mine.answers));
+export function ResponseForm({ detail, mine, onDone, typed, onTyped }: ResponseFormProps): ReactNode {
+  const [draft, setDraft] = useState<Draft>(() => typed ?? draftOf(mine.answers));
+  const latest = useRef(draft);
+  const change = (update: (prev: Draft) => Draft): void => {
+    latest.current = update(latest.current);
+    setDraft(latest.current);
+    onTyped(latest.current);
+  };
   const [errors, setErrors] = useState<FormError[]>([]);
   const [declining, setDeclining] = useState(false);
   const editing = mine.state === 'submitted';
@@ -53,8 +63,8 @@ export function ResponseForm({ detail, mine, onDone }: ResponseFormProps): React
         rating={draft.ratings[question.id] ?? null}
         text={draft.texts[question.id] ?? ''}
         error={errors.find((entry) => entry.fieldId === fieldId(question.id))?.message}
-        onRating={(rating) => setDraft((prev) => ({ ...prev, ratings: { ...prev.ratings, [question.id]: rating } }))}
-        onText={(value) => setDraft((prev) => ({ ...prev, texts: { ...prev.texts, [question.id]: value } }))}
+        onRating={(rating) => change((prev) => ({ ...prev, ratings: { ...prev.ratings, [question.id]: rating } }))}
+        onText={(value) => change((prev) => ({ ...prev, texts: { ...prev.texts, [question.id]: value } }))}
       />
     ),
   }));

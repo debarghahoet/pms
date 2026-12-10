@@ -65,6 +65,28 @@ describe('Feedback: the response drawer', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: T.titleLoading })).toBeNull());
   });
 
+  it('keeps what was typed when the drawer is closed and opened again, and forgets it once the answers are sent', async () => {
+    const worker = signedIn({}, base());
+    const { router } = await openFeedback(worker, OPEN);
+    let panel = await drawer();
+    const keep = await within(panel).findByRole('textbox', { name: QUESTIONS[1]?.text ?? '' });
+    await act(() => fireEvent.change(keep, { target: { value: 'Keeps shipping on time' } }));
+    await act(() => fireEvent.click(within(within(panel).getByRole('radiogroup', { name: new RegExp(QUESTIONS[0]?.text ?? '') })).getByRole('radio', { name: '4' })));
+    await act(() => fireEvent.keyDown(panel, { key: 'Escape' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: T.titleLoading })).toBeNull());
+    expect(posts(worker, `/api/v1/feedback/requests/${REQ.give}/respond`)).toHaveLength(0);
+    await act(() => router.navigate({ href: OPEN }));
+    panel = await drawer();
+    await waitFor(() => expect((within(panel).getByRole('textbox', { name: QUESTIONS[1]?.text ?? '' }) as HTMLTextAreaElement).value).toBe('Keeps shipping on time'));
+    expect((within(panel).getByRole('radio', { name: '4' }) as HTMLInputElement).checked).toBe(true);
+    await press(T.submit);
+    await waitFor(() => expect(posts(worker, `/api/v1/feedback/requests/${REQ.give}/respond`)).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: T.titleLoading })).toBeNull());
+    await act(() => router.navigate({ href: OPEN }));
+    panel = await drawer();
+    expect((await within(panel).findByRole('textbox', { name: QUESTIONS[1]?.text ?? '' }) as HTMLTextAreaElement).value).toBe(''); // sent: nothing is kept
+  });
+
   it('a long request comes a question at a time: the send is on the last, and a send with a gap goes back to it', async () => {
     const worker = signedIn({}, { ...overview(() => OVERVIEW), ...detail(() => LONG), ...sendsOk });
     await openFeedback(worker, OPEN);

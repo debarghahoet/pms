@@ -85,8 +85,11 @@ describe('the write drawer: its address', () => {
     expect(await screen.findByText(RECORD.metadataOnly)).toBeTruthy();
     cleanup();
     // shared since (another tab): the drawer goes to the record
-    const { router } = await openApp(WRITE_PATH, checkinWorker({ record: submittedRecord() }));
+    const shared = checkinWorker({ record: submittedRecord() });
+    const { router } = await openApp(WRITE_PATH, shared);
     await waitFor(() => expect(router.state.location.pathname).toBe(RECORD_PATH));
+    await screen.findByText(RECORD.locked('Wed 24 Feb 2027 16:40 IST'), { exact: false });
+    expect(reads(shared)).toBe(1); // the drawer's read is the record page's: no second, audited read
   });
 });
 
@@ -125,6 +128,17 @@ describe('the write drawer: focus, and what it reads', () => {
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(screen.queryByRole('alertdialog')).toBeNull(); // the save went with the version the read gave
     expect(worker.state.ifMatch.at(-1)).not.toBeNull();
+  });
+
+  it('saves a changed draft at once when the drawer is closed, without waiting for the 10 seconds', async () => {
+    const worker = checkinWorker();
+    await openApp(WRITE_PATH, worker);
+    const drawer = await writeDrawer();
+    type('Pointer 1 of 3', 'Shipped the billing retry fix');
+    expect(worker.calls.some((call) => call.startsWith('PUT'))).toBe(false);
+    await act(() => fireEvent.keyDown(drawer, { key: 'Escape' }));
+    await waitFor(() => expect(worker.calls.some((call) => call.startsWith('PUT') && call.endsWith('/draft'))).toBe(true));
+    expect(worker.state.record.draft?.answers).toContainEqual({ type: 'pointers', questionId: 'pointers', value: ['Shipped the billing retry fix'] });
   });
 
   it('is the same box while the draft loads as when it has loaded: panel, one scrolling body, and the footer with its save line and buttons', async () => {
@@ -193,6 +207,25 @@ describe('the amend drawer', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: AMEND.drawerTitle })).toBeNull());
     expect(router.state.location.search).not.toHaveProperty('amend');
     await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('keeps what was typed when it is closed and opened again, and the next visit to the record reads it afresh once an amend is sent', async () => {
+    const worker = checkinWorker({ record: submittedRecord() });
+    const { router } = await openApp(AMEND_PATH, worker);
+    const drawer = await amendDrawer();
+    type('Pointer 1 of 3', 'Reworded in the amend');
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: AMEND.cancel })));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: AMEND.drawerTitle })).toBeNull());
+    await act(() => router.navigate({ href: AMEND_PATH }));
+    await amendDrawer();
+    await waitFor(() => expect((screen.getByLabelText('Pointer 1 of 3') as HTMLInputElement).value).toBe('Reworded in the amend'));
+    act(() => fireEvent.click(screen.getByRole('radio', { name: AMEND.reasons.correction })));
+    await press(AMEND.submit('Engineer C'));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('amend'));
+    expect(reads(worker)).toBe(1); // the amend's answer was shown: no read after it
+    await act(() => router.navigate({ href: '/tasks' }));
+    await act(() => router.navigate({ href: RECORD_PATH }));
+    await waitFor(() => expect(reads(worker)).toBe(2)); // a later arrival reads afresh: nothing the amend left makes it skip that read
   });
 
   it('is for the author of a shared record only: the subject is told so, and the old address is "Page not found" for them and for a draft', async () => {

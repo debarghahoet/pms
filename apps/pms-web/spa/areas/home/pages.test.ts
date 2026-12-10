@@ -271,16 +271,16 @@ describe('Home: the data', () => {
     const task = items.at(-1);
     expect(task?.querySelector('a')?.textContent).toContain('Hold the check-in with Tech Engineer B');
     expect(task?.querySelector('a')?.textContent).toMatch(/^Hold the check-in with Tech Engineer B Check-in · (Due|Overdue since) \w{3} \d+ \w{3}$/); // one form of the date
-    expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit?over=home`);
+    expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit?over=%2Fhome`);
     expect(within(section(H.attention.title)).queryByRole('button', { name: /^View all/ })).toBeNull();
   });
 
   it("opens a check-in's drawer over Home when it was started from here, and its address keeps Home as it is", async () => {
     const worker = checkinWorker({ assignment: 'pending', answers: dashboard(() => BUSY) });
-    const { router, history } = await openApp(`/check-ins/${IDS.assignment}/edit?over=home`, worker);
+    const { router, history } = await openApp(`/check-ins/${IDS.assignment}/edit?over=${encodeURIComponent('/home?period=month')}`, worker);
     await screen.findByRole('dialog', { name: WRITE.title });
     expect(router.state.location.pathname).toBe('/home');
-    expect(router.state.location.search).toMatchObject({ write: IDS.record });
+    expect(router.state.location.search).toMatchObject({ period: 'month', write: IDS.record });
     expect(history.length).toBe(1);
     expect(reads(worker)).toHaveLength(1); // Home was read once, with the drawer open over it
     expect(document.querySelector('main h1')).not.toBeNull();

@@ -1,6 +1,6 @@
 // What fills a form's drawer while the form is not there yet: the same body and footer the form has (the same boxes, so nothing moves
 // when it arrives), as bars and held buttons, or as a message with Close. Both sit in a `Drawer` with `fill`.
-import { ActionBar, Button, DrawerBody, DrawerFooter, SkeletonBar } from '@pms/ui';
+import { ActionBar, Button, DrawerBody, DrawerFooter, SkeletonBar, useSkeleton } from '@pms/ui';
 import { type ReactNode, useId } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import styles from './steps.module.css';
@@ -22,10 +22,11 @@ export interface DrawerPendingProps {
 /** The loading state: a line, a field and a block, as bars, over the footer the form will have, its buttons held. */
 export function DrawerPending({ label, reason, action, end, hint, status = false }: DrawerPendingProps): ReactNode {
   const reasonId = useId();
+  const skeleton = useSkeleton(true); // the bars show after 300 ms, as every skeleton's do; the boxes are there from the first paint
   return (
     <>
       <DrawerBody label={label}>
-        <div className={styles.pending} aria-busy="true" data-part="drawer-pending">
+        <div className={styles.pending} data-part="drawer-pending" {...skeleton}>
           <VisuallyHidden elementType="span" id={reasonId}>
             {reason}
           </VisuallyHidden>

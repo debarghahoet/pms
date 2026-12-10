@@ -14,6 +14,7 @@ import { AnswerList } from '../common/AnswerList.tsx';
 import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
 import { useRequestDetail } from '../queries.ts';
+import type { Draft } from './answers.ts';
 import { ResponseForm } from './ResponseForm.tsx';
 
 const T = FEEDBACK.respond;
@@ -37,7 +38,13 @@ function Closed({ detail, mine }: { detail: WsFeedbackDetail; mine: NonNullable<
   );
 }
 
-function RespondContent({ id }: { id: string }): ReactNode {
+/** What a reviewer typed and has not sent: kept by the drawer's owner, which outlives a close, until it is sent. */
+interface Typed {
+  id: string;
+  draft: Draft;
+}
+
+function RespondContent({ id, typed, onTyped }: { id: string; typed: Draft | null; onTyped: (draft: Draft | null) => void }): ReactNode {
   const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const read = useRequestDetail(viewOnly ? undefined : id);
@@ -45,7 +52,10 @@ function RespondContent({ id }: { id: string }): ReactNode {
   // replace what the person has typed, and a cached copy from before an earlier answer is not what they start from
   const [opened, setOpened] = useState<WsFeedbackDetail | null>(null);
   if (opened === null && read.data !== undefined && !read.isFetching) setOpened(read.data);
-  const toGive = (): void => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, tab: 'give' as const, request: undefined, respond: undefined }), replace: true });
+  const toGive = (): void => {
+    onTyped(null); // sent or declined: nothing is left to keep
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, tab: 'give' as const, request: undefined, respond: undefined }), replace: true });
+  };
 
   if (viewOnly) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;
   if (read.isError && opened === null) return <Said><InlineMessage variant={isMissing(read.error) ? 'info' : 'error'}>{isMissing(read.error) ? FEEDBACK.drawer.missing : T.failed}</InlineMessage></Said>;
@@ -54,14 +64,16 @@ function RespondContent({ id }: { id: string }): ReactNode {
   if (mine === null) return <Said><InlineMessage variant="info">{`${T.notReviewer.title}. ${T.notReviewer.body}`}</InlineMessage></Said>;
   if (mine.withheld) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;
   if (opened.state !== 'open') return <Closed detail={opened} mine={mine} />;
-  return <ResponseForm detail={opened} mine={mine} onDone={toGive} />;
+  return <ResponseForm detail={opened} mine={mine} onDone={toGive} typed={typed} onTyped={onTyped} />;
 }
 
 export function RespondDrawer({ overlay }: { overlay: SearchOverlay }): ReactNode {
   const id = overlay.value;
+  // closing the drawer (Escape, the scrim, Back) unmounts the form, so what was typed is kept here, for that request, until it is sent
+  const [typed, setTyped] = useState<Typed | null>(null);
   return (
     <Drawer title={T.titleLoading} size="lg" fill isOpen={id !== undefined} onOpenChange={overlay.onOpenChange}>
-      {id === undefined ? null : <RespondContent key={id} id={id} />}
+      {id === undefined ? null : <RespondContent key={id} id={id} typed={typed?.id === id ? typed.draft : null} onTyped={(draft) => setTyped(draft === null ? null : { id, draft })} />}
     </Drawer>
   );
 }

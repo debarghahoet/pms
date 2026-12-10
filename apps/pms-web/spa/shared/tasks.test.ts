@@ -31,7 +31,9 @@ function acknowledge(dueOn: string): Task {
 describe('each task (09 §3.4)', () => {
   it('opens a check-in not started at its start address, a draft in its drawer and a shared check-in at its record', () => {
     expect(taskHref(hold('2027-02-26'), { page: 'tasks' })).toBe('/check-ins/7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f/edit');
-    expect(taskHref(hold('2027-02-26'), { page: 'home' })).toBe('/check-ins/7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f/edit?over=home');
+    expect(taskHref(hold('2027-02-26'), { page: 'home' })).toBe('/check-ins/7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f/edit?over=%2Fhome');
+    expect(taskHref(hold('2027-02-26'), { page: 'home', query: 'period=month' })).toBe('/check-ins/7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f/edit?over=%2Fhome%3Fperiod%3Dmonth');
+    expect(taskHref(hold('2027-02-26'), { page: 'tasks', query: 'due=overdue' })).toBe('/check-ins/7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f/edit?over=%2Ftasks%3Fdue%3Doverdue');
     const draft = hold('2027-02-26', { state: 'in_progress', recordId: '3f2a9c1e-8b7d-4e6f-9a1b-2c3d4e5f6a7b' });
     expect(taskHref(draft, { page: 'tasks' })).toBe('/tasks?write=3f2a9c1e-8b7d-4e6f-9a1b-2c3d4e5f6a7b');
     expect(taskHref(acknowledge('2027-02-26'), { page: 'tasks' })).toBe('/check-ins/3f2a9c1e-8b7d-4e6f-9a1b-2c3d4e5f6a7b');
