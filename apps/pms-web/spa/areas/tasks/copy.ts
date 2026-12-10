@@ -12,6 +12,17 @@ export const TASKS = {
    */
   empty: 'Nothing to do right now.',
   emptyBody: 'When a check-in opens for you, it shows here with its due date.',
+  /** The card the tasks sit in, the filter over it, and how a row says when. */
+  card: { heading: 'Open tasks', info: 'Check-ins to hold and to acknowledge, the most urgent first.', more: 'More for open tasks', filterLabel: 'Show tasks', sharedFoot: (context: string) => `All from ${context}` },
+  filters: { all: 'All', overdue: 'Overdue', thisWeek: 'This week', later: 'Later' } as const,
+  row: {
+    today: 'Today',
+    inDays: (days: number): string => (days === 1 ? 'Tomorrow' : `In ${days} days`),
+    lateBy: (days: number): string => `${days} ${days === 1 ? 'day' : 'days'} overdue`,
+    dueOn: (date: string): string => `Due ${date}`,
+    wasDueOn: (date: string): string => `Was due ${date}`,
+    glyph: { pending: 'Not started', in_progress: 'Draft', acknowledge: 'To acknowledge' },
+  },
   tiles: {
     overdue: 'Overdue',
     overdueSome: 'Past their due date',
@@ -20,10 +31,7 @@ export const TASKS = {
     thisWeekHelp: 'In the next 7 days',
     later: 'Later',
     laterHelp: 'More than a week away',
-    showOverdue: 'Show overdue tasks',
-    showThisWeek: 'Show tasks due this week',
-    showLater: 'Show later tasks',
-    showAll: 'Show all tasks',
+    label: 'Task figures',
     nothingHere: 'Nothing in this group',
     ofOpen: (total: number): string => `of ${total}`,
   },
@@ -42,7 +50,5 @@ export const TASKS = {
   acknowledge: TASK_WORDS.acknowledge,
   /** A delegate's task: the manager they run it for (SCR-02, "for [manager]"). */
   forManager: (person: string) => `for ${person}`,
-  /** 09 §3.5's chips for a check-in still to hold. */
-  status: { pending: 'Not started', in_progress: 'Draft' },
 } as const;
 

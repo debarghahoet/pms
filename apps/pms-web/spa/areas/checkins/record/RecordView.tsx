@@ -1,15 +1,15 @@
 // SCR-05, the shared check-in (09 SCR-05, W-04): the version being read, locked, for everyone the policy shows it to,
 // then the acknowledgement and the versions.
 import type { RecordFull, RecordVersion } from '@pms/contracts/api';
-import { announce } from '@pms/ui';
+import { announce, SummaryRow } from '@pms/ui';
 import { type ReactNode, useEffect } from 'react';
 import { formatDate } from '../../../format.ts';
 import { NotFoundPage } from '../../../routing/outcomes.tsx';
 import { Page } from '../../../shared/layout.tsx';
+import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { SubmittedChip } from '../components/SubmittedChip.tsx';
-import { VisibleToLine } from '../components/VisibleToLine.tsx';
-import { CHECKIN, RECORD } from '../copy.ts';
+import { CHECKIN, RECORD, VISIBLE_TO } from '../copy.ts';
 import { editorModel, visibleToParts } from '../model.ts';
 import { Acknowledgement } from './Acknowledgement.tsx';
 import { Answers } from './Answers.tsx';
@@ -46,20 +46,35 @@ export function RecordView({ record, version, me, arrivedBySubmit }: RecordViewP
   const subjectViewing = record.subject.id === me;
   const date = formatDate(shown.recordOn);
   const amender = record.author.id === me || record.onBehalfOf?.id === me;
+  const model = editorModel(record.form);
+  const concern = model.concern ? shown.answers.find((entry) => entry.questionId === model.concern?.id) : undefined;
+  const ackWords = record.ack.state === 'acknowledged' ? RECORD.ackDone : record.ack.state === 'none' ? null : RECORD.ackWaiting;
   return (
     <Page
-      width="measure"
+      width="wide"
       title={subjectViewing ? RECORD.title(date) : RECORD.titleFor(record.subject.displayName, date)}
       documentTitle={CHECKIN}
       back={subjectViewing ? RECORD.backSubject : RECORD.backOther}
       status={record.state === 'submitted' ? <SubmittedChip /> : null}
-      meta={`${byLine(record.author, record.onBehalfOf, me)} · ${RECORD.version(shown.seq)}`}
     >
-      <Notices record={record} version={version} canAmend={amender && !viewOnly} />
-      <VisibleToLine parts={visibleToParts(record.visibleTo, me, record.subject)} />
-      <Answers model={editorModel(record.form)} record={record} shown={shown} me={me} />
-      {version ? null : <Acknowledgement record={record} me={me} />}
-      <Versions record={record} shownSeq={shown.seq} me={me} />
+      <Dash>
+        <Notices record={record} version={version} canAmend={amender && !viewOnly} />
+        <SummaryRow
+          aria-label={RECORD.summary}
+          columns={[
+            { id: 'held', label: RECORD.held, value: date },
+            { id: 'author', label: RECORD.writtenBy, value: byLine(record.author, record.onBehalfOf, me).replace(/^by /, '').replace(/^you/, 'You') },
+            { id: 'version', label: RECORD.versionLabel, value: String(shown.seq) },
+            ...(concern?.type === 'concern_flag' ? [{ id: 'concern', label: RECORD.concernLabel, value: concern.value ? RECORD.yes : RECORD.no }] : []),
+            ...(ackWords === null ? [] : [{ id: 'ack', label: RECORD.ackLabel, value: ackWords }]),
+          ]}
+        />
+        <Answers model={model} record={record} shown={shown} me={me} visibleTo={`${VISIBLE_TO.label} ${visibleToParts(record.visibleTo, me, record.subject).join(' · ')}`} />
+        <DashRow height="panel" columns="1-1">
+          {version ? null : <Acknowledgement record={record} me={me} />}
+          <Versions record={record} shownSeq={shown.seq} me={me} />
+        </DashRow>
+      </Dash>
     </Page>
   );
 }

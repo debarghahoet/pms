@@ -2,7 +2,7 @@
 // cancelled meeting takes no new ones, but its open ones can still be ticked off, so none stays open for good. An item
 // that has moved on to the next meeting is history here: its copy there is the one to tick.
 import type { WsMeetingItem } from '@pms/contracts/api';
-import { Avatar, Button, Card, EmptyState, Menu, type MenuAction, StatusChip } from '@pms/ui';
+import { Avatar, Button, Card, EmptyCard, Menu, type MenuAction } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { writeMessage } from '../../../shared/write.ts';
 import layout from '../components/components.module.css';
@@ -30,16 +30,22 @@ export function ActionsCard({ meeting, side, today, viewOnly, items, onAdd, onEd
   const words = ONE_ON_ONES.items;
   const canAdd = meeting.state !== 'cancelled' && !viewOnly;
   const ticks = useTickItem();
+  if (items.length === 0)
+    return <EmptyCard heading={words.actionsTitle} info={words.actionsInfo} icon="tasks" message={words.actionsEmpty.body} {...(canAdd ? { action: { label: words.addAction, onPress: onAdd } } : {})} />;
   return (
-    <Card heading={words.actionsTitle} className="motion-rise">
+    <Card
+      as="section"
+      fixed
+      padding="sm"
+      className="motion-rise"
+      icon="tasks"
+      heading={words.actionsTitle}
+      info={words.actionsInfo}
+      {...(canAdd ? { footer: <Button variant="quiet" size="sm" onPress={onAdd}>{words.addAction}</Button> } : {})}
+    >
       <div className={styles.body}>
         <WriteError message={writeMessage(ticks.refusal)} />
-        {items.length === 0 ? (
-          <EmptyState title={words.actionsEmpty.title} headingLevel={3}>
-            {words.actionsEmpty.body}
-          </EmptyState>
-        ) : (
-          <ul className={layout.items} role="list">
+        <ul className={layout.items} role="list">
             {items.map((item) => {
               const mine = item.authorId === side.me;
               const live = !viewOnly && !item.carriedForward;
@@ -66,14 +72,15 @@ export function ActionsCard({ meeting, side, today, viewOnly, items, onAdd, onEd
                       </span>
                       <span>{item.dueOn === null ? words.noDue : words.dueOn(shortDate(item.dueOn, today))}</span>
                       {late ? <StateChip kind="meeting" state="action_overdue">{words.overdue}</StateChip> : null}
-                      {item.carriedOver ? <StatusChip>{ONE_ON_ONES.agenda.carried}</StatusChip> : null}
+                      {item.carriedOver ? <span>{ONE_ON_ONES.agenda.carried}</span> : null}
                     </>
                   }
                   menu={
                     live ? (
                       <Menu
+                        kind="more"
                         label={words.menu}
-                        variant="quiet"
+                        accessibleName={`${words.menu}: ${item.text}`}
                         size="sm"
                         align="end"
                         items={menu}
@@ -87,13 +94,7 @@ export function ActionsCard({ meeting, side, today, viewOnly, items, onAdd, onEd
                 />
               );
             })}
-          </ul>
-        )}
-        {canAdd ? (
-          <div>
-            <Button onPress={onAdd}>{words.addAction}</Button>
-          </div>
-        ) : null}
+        </ul>
       </div>
     </Card>
   );

@@ -27,7 +27,7 @@ const PERSON: WsPeoplePerson = {
 };
 
 describe('People: the heading outline', () => {
-  it("never skips a level in the directory: the empty state is an <h2> under the page's one <h1>", async () => {
+  it("never skips a level in the directory: the table's card is an <h2> under the page's one <h1>, empty or not, and an empty card has no heading of its own", async () => {
     const worker = signedIn({}, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf() });
     await open('/people?q=zzz', worker, PEOPLE.directory.noMatch.title);
     expect(outline(main())).toEqual([1, 2]);
@@ -75,7 +75,7 @@ describe('People: what the list says to a screen reader', () => {
     expect(polite().textContent).not.toContain(PEOPLE.pager.none);
     act(() => fireEvent.change(within(main()).getByRole('searchbox'), { target: { value: 'zzz' } }));
     await waitFor(() => expect(polite().textContent).toContain(PEOPLE.pager.none));
-    expect(within(main()).getByRole('status').textContent).toBe(''); // the empty state is the visible words; nothing is said twice on screen
+    expect(within(main()).queryByRole('status')).toBeNull(); // the empty card is the visible words, and it has no range; nothing is said twice on screen
   });
 
   it('reads out that the list could not be read, offers to try again, and does not also say there is no one', async () => {

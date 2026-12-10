@@ -67,12 +67,13 @@ describe('One-on-ones: the meeting page', () => {
     );
     await openApp(`/one-on-ones/meetings/${data.meeting.id}`, worker);
     await waitSettled();
+    await press(ONE_ON_ONES.agenda.addButton); // opens the dialog
     act(() => fireEvent.change(screen.getByRole('textbox', { name: ONE_ON_ONES.agenda.add }), { target: { value: 'Rota for the holidays' } }));
-    await press(ONE_ON_ONES.agenda.addButton);
+    act(() => fireEvent.click(screen.getAllByRole('button', { name: ONE_ON_ONES.agenda.addButton }).at(-1) as HTMLElement)); // the dialog's own
     expect(await screen.findByRole('checkbox', { name: 'Rota for the holidays' })).toBeTruthy();
     expect((await screen.findAllByText(ONE_ON_ONES.items.pointAdded)).length).toBeGreaterThan(0); // said politely, for those who cannot see the list change
     expect(worker.requests.find((r) => r.url.endsWith('/items'))?.body).toEqual({ kind: 'talking_point', text: 'Rota for the holidays' });
-    expect((screen.getByRole('textbox', { name: ONE_ON_ONES.agenda.add }) as HTMLInputElement).value).toBe('');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: ONE_ON_ONES.agenda.add })).toBeNull()); // the dialog has closed
   });
 
   it('asks before completing, says what moves on, and toasts the next step', async () => {
@@ -153,7 +154,7 @@ describe('One-on-ones: the meeting page', () => {
     await go(`/one-on-ones/meetings/${data.meeting.id}`);
     await waitSettled();
     // Point 1's menu is the first of the agenda's
-    act(() => fireEvent.click(screen.getAllByRole('button', { name: ONE_ON_ONES.items.menu })[0] as HTMLElement));
+    act(() => fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${ONE_ON_ONES.items.menu}`) })[0] as HTMLElement));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: ONE_ON_ONES.items.remove })));
     const dialog = await screen.findByRole('alertdialog', { name: ONE_ON_ONES.items.removeTitle('Point 1') });
     expect(router.state.location.search).toMatchObject({ do: `remove:${fakeId(201)}` });
@@ -225,7 +226,7 @@ describe('One-on-ones: the meeting page', () => {
     await openApp(`/one-on-ones/meetings/${data.meeting.id}`, worker);
     await waitSettled();
     const move = async (): Promise<void> => {
-      act(() => fireEvent.click(screen.getAllByRole('button', { name: ONE_ON_ONES.items.menu })[0] as HTMLElement));
+      act(() => fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${ONE_ON_ONES.items.menu}`) })[0] as HTMLElement));
       act(() => fireEvent.click(screen.getByRole('menuitem', { name: ONE_ON_ONES.items.moveDown })));
     };
     await move();
@@ -239,8 +240,11 @@ describe('One-on-ones: the meeting page', () => {
     const data = page();
     await openApp(`/one-on-ones/meetings/${data.meeting.id}`, signedIn({}, on(WS_MEETINGS_ENDPOINTS['API-243'], () => data)));
     await waitSettled();
+    await press(ONE_ON_ONES.agenda.addButton);
     expect(screen.getByText(ONE_ON_ONES.agenda.addHelp)).toBeTruthy();
     expect(screen.getByRole('textbox', { name: ONE_ON_ONES.agenda.add }).getAttribute('aria-required')).toBe('true');
+    await act(() => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: ONE_ON_ONES.agenda.add })).toBeNull());
     const notes = screen.getByRole('textbox', { name: ONE_ON_ONES.notes.yours });
     act(() => fireEvent.change(notes, { target: { value: 'x'.repeat(WS_MEETING_LIMITS.noteBody + 1) } }));
     // the message is the field's own (described by it, and the field invalid), not only a line beside the button
@@ -273,7 +277,7 @@ describe('One-on-ones: the meeting page', () => {
     const worker = signedIn({}, { ...on(WS_MEETINGS_ENDPOINTS['API-240'], () => list([data.meeting])), ...on(WS_MEETINGS_ENDPOINTS['API-243'], () => data) });
     const { router } = await openApp(`/one-on-ones/meetings/${data.meeting.id}`, worker);
     await waitSettled();
-    const trigger = screen.getAllByRole('button', { name: ONE_ON_ONES.items.menu })[0] as HTMLElement;
+    const trigger = screen.getAllByRole('button', { name: new RegExp(`^${ONE_ON_ONES.items.menu}`) })[0] as HTMLElement;
     act(() => trigger.focus());
     act(() => fireEvent.click(trigger));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: ONE_ON_ONES.items.edit })));
@@ -281,7 +285,7 @@ describe('One-on-ones: the meeting page', () => {
     act(() => fireEvent.keyDown(within(dialog).getByRole('textbox'), { key: 'Escape' }));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('do', expect.anything()));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement?.textContent).toContain(ONE_ON_ONES.items.menu);
+    expect(document.activeElement?.getAttribute('aria-label')).toContain(ONE_ON_ONES.items.menu);
     expect(document.activeElement?.tagName).toBe('BUTTON');
   });
 });

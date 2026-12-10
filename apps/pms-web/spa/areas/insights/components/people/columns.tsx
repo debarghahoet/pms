@@ -3,7 +3,7 @@ import { type DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../../format.ts';
 import { INSIGHTS } from '../../copy.ts';
-import { count, countOrDash } from '../../format.ts';
+import { compactCount as count, countOrDash } from '../../format.ts';
 import { Muted } from '../Muted.tsx';
 import { type PeopleColumnId, PEOPLE_COLUMN_SPECS } from './columnSpecs.ts';
 import { PersonCell } from './PersonCell.tsx';
@@ -14,7 +14,7 @@ const num = (text: string): ReactNode => <span className={styles.numbers}>{text}
 
 /** What each column shows for a person. */
 const CELLS: Record<PeopleColumnId, (row: WsInsightsPerson) => ReactNode> = {
-  person: (row) => <PersonCell person={row.person} />,
+  person: (row) => <PersonCell person={row.person} compact />,
   goals: (row) => num(count(row.goals)),
   updated: (row) => num(count(row.goals - row.goalsStale)),
   offTrack: (row) => num(count(row.goalsOffTrack)),
@@ -27,4 +27,8 @@ const CELLS: Record<PeopleColumnId, (row: WsInsightsPerson) => ReactNode> = {
     row.reviewStage === null ? <Muted>{INSIGHTS.people.noReview}</Muted> : <StateChip kind="personReview" state={row.reviewStage}>{INSIGHTS.reviews.stageShort[row.reviewStage]}</StateChip>,
 };
 
-export const PEOPLE_COLUMNS: readonly DataTableColumn<WsInsightsPerson>[] = PEOPLE_COLUMN_SPECS.map((spec) => ({ ...spec, cell: CELLS[spec.id] }));
+export const PEOPLE_COLUMNS: readonly DataTableColumn<WsInsightsPerson>[] = PEOPLE_COLUMN_SPECS.map((spec) => ({
+  ...spec,
+  cell: CELLS[spec.id],
+  ...(spec.id === 'feedback' ? { title: (row: WsInsightsPerson) => INSIGHTS.people.feedbackTitle(row.feedbackGiven, row.feedbackReceived) } : {}),
+}));

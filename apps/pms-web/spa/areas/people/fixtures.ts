@@ -101,6 +101,6 @@ export const posts = (worker: FakeWorker, path: string) => worker.requests.filte
 export async function open(path: string, worker: FakeWorker, firstRow = 'Tech Engineer A') {
   const app = await openApp(path, worker);
   await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull());
-  await screen.findAllByText(firstRow); // the same name may also be a drawer's title
+  await screen.findAllByText(firstRow, { exact: false }); // the same name may also be a drawer's title; an empty card's line is a title and a sentence
   return app;
 }

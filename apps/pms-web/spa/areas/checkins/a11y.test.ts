@@ -117,6 +117,8 @@ describe('while an admin views as the person (view only)', () => {
 
   it('holds the amend’s Submit with the reason, since the amend is a write', async () => {
     await openApp(`${RECORD_PATH}/amend`, checkinWorker({ record: submittedRecord(), answers: viewedAs(PEOPLE.manager) }));
+    await screen.findByRole('button', { name: 'Next' });
+    while (screen.queryByRole('button', { name: 'Next' }) !== null) act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
     const submit = await screen.findByRole('button', { name: /^Submit the amendment/ });
     const reasons = (submit.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
     expect(reasons.join(' ')).toMatch(/view only/i);

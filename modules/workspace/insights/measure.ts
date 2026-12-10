@@ -32,7 +32,7 @@ function actualOf(t: TargetFacts): number | null {
 }
 
 /** The share of the period gone by `today`, a whole percent. */
-function elapsedOf(t: TargetFacts, today: string): number {
+export function elapsedOf(t: TargetFacts, today: string): number {
   const total = daysBetween(t.periodFrom as IsoDate, t.periodTo as IsoDate) + 1;
   const passed = Math.min(total, Math.max(0, daysBetween(t.periodFrom as IsoDate, today as IsoDate) + 1));
   return Math.round((passed * 100) / total);

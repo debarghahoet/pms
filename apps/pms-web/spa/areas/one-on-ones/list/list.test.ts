@@ -3,7 +3,6 @@
 import { WS_MEETINGS_ENDPOINTS, WS_ORG_ENDPOINTS, type WsMeetingActionRow, type WsMeetingFigures, type WsMeetingItem, type WsMeetingSummary } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { PAGE_STATES } from '../../../shared/copy.ts';
 import { openApp } from '../../../testing/app.ts';
 import { ORG_ME, apiError, fakeId, on, signedIn, wsPerson } from '../../../testing/fakeWorker.ts';
 import { ONE_ON_ONES } from '../copy.ts';
@@ -21,18 +20,17 @@ describe('One-on-ones: the list', () => {
     await openApp('/one-on-ones', worker);
     await waitSettled();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(ONE_ON_ONES.title);
-    expect(document.title).toBe('One-on-ones · PMS');
+    expect(document.title).toBe('1:1s · PMS');
     // the figures: each with its comparison
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain(ONE_ON_ONES.tiles.inDays(3));
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain('With Tech Manager A');
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.actions }).textContent).toContain(ONE_ON_ONES.tiles.overdue(1));
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.completed }).textContent).toContain('+2');
     // each figure opens what it counts
-    expect(screen.getByRole('link', { name: ONE_ON_ONES.tiles.showActions }).getAttribute('href')).toBe('/one-on-ones?tab=actions');
     expect(screen.getByRole('link', { name: ONE_ON_ONES.tiles.openNext }).getAttribute('href')).toBe(`/one-on-ones/meetings/${next.id}`);
-    expect(screen.getByRole('link', { name: ONE_ON_ONES.tiles.showPast }).getAttribute('href')).toBe('/one-on-ones?tab=past');
+    expect(within(screen.getByRole('group', { name: ONE_ON_ONES.tiles.label })).getAllByRole('link')).toHaveLength(1); // the tabs choose, not the tiles
     // the tabs, with their counts; no tab of everyone's meetings for someone who is not an administrator
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Upcoming1', 'Past', 'My action items3']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Upcoming', 'Past', 'My action items']);
     // the list
     const table = screen.getByRole('table', { name: ONE_ON_ONES.list.caption.upcoming });
     const row = within(table).getAllByRole('row')[1] as HTMLElement;
@@ -58,10 +56,11 @@ describe('One-on-ones: the list', () => {
   it('has an empty state with one way forward, and the figures still in their boxes', async () => {
     await openApp('/one-on-ones', signedIn({}, answers([])));
     await waitSettled();
-    expect(screen.getByRole('heading', { level: 2, name: ONE_ON_ONES.empty.upcoming.title })).toBeTruthy();
+    expect(screen.getByText(ONE_ON_ONES.empty.upcoming.message)).toBeTruthy();
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain(ONE_ON_ONES.tiles.nextNone);
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.completed }).textContent).toContain(ONE_ON_ONES.tiles.noEarlier);
     expect(screen.getAllByRole('button', { name: ONE_ON_ONES.schedule }).length).toBeGreaterThan(0);
+    expect(document.body.textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
   });
 
   it('says it could not load, and its button reads again', async () => {
@@ -70,7 +69,7 @@ describe('One-on-ones: the list', () => {
     await openApp('/one-on-ones', worker);
     expect(await screen.findByText(ONE_ON_ONES.failed)).toBeTruthy();
     up = true;
-    await press(PAGE_STATES.reload);
+    await press(ONE_ON_ONES.list.tryAgain);
     expect(await screen.findByRole('table', { name: ONE_ON_ONES.list.caption.upcoming })).toBeTruthy();
   });
 
@@ -189,7 +188,7 @@ describe('One-on-ones: action items across meetings', () => {
       '/one-on-ones?tab=actions',
       signedIn({}, { ...on(WS_MEETINGS_ENDPOINTS['API-240'], () => list([])), ...on(WS_MEETINGS_ENDPOINTS['API-241'], () => ({ items: [], hasMore: false })) }),
     );
-    expect(await screen.findByText(ONE_ON_ONES.empty.actions.body)).toBeTruthy();
+    expect(await screen.findByText(ONE_ON_ONES.empty.actions.message)).toBeTruthy();
   });
 });
 

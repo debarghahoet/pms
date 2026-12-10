@@ -1,24 +1,25 @@
-// The two empty states a page of people can show, for both tabs, each with one clear action. Only the page's own
-// navigation is passed in, so these draw and do not decide.
-import { Button } from '@pms/ui';
+// The empty states of the page, each the kit's EmptyCard: the card's own header and its row's height, one muted line and at most one
+// quiet button. Only the page's own navigation is passed in, so these draw and do not decide.
+import { EmptyCard } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { PageEmpty } from '../../../shared/layout.tsx';
 import { INSIGHTS } from '../copy.ts';
+
+/** Nothing to measure yet: the figures stay, and this card says what makes them appear. */
+export function EmptyInsights({ action }: { action: { label: string; onPress: () => void } }): ReactNode {
+  return <EmptyCard heading={INSIGHTS.tabs.overview} info={INSIGHTS.activity.info} icon="line-chart" message={INSIGHTS.empty.message} action={action} />;
+}
 
 /** A department with nobody in it (a stale link, or one outside a manager's reach): the way out is every department. */
 export function NoneInDepartment({ onShowAll }: { onShowAll: () => void }): ReactNode {
-  return (
-    <PageEmpty title={INSIGHTS.people.none.title} reserveRows={6} action={<Button onPress={onShowAll}>{INSIGHTS.people.none.action}</Button>}>
-      {INSIGHTS.people.none.body}
-    </PageEmpty>
-  );
+  return <EmptyCard heading={INSIGHTS.people.cardTitle} info={INSIGHTS.people.info} icon="chart" message={INSIGHTS.people.none.message} action={{ label: INSIGHTS.people.none.action, onPress: onShowAll }} />;
 }
 
 /** Nobody yet: an admin may add the first people; while viewing as someone nothing can be added, so no action is offered. */
 export function NoPeopleYet({ onAdd }: { onAdd: (() => void) | undefined }): ReactNode {
-  return (
-    <PageEmpty title={INSIGHTS.people.none.addTitle} reserveRows={6} {...(onAdd === undefined ? {} : { action: <Button onPress={onAdd}>{INSIGHTS.people.none.add}</Button> })}>
-      {INSIGHTS.people.none.addBody}
-    </PageEmpty>
-  );
+  return <EmptyCard heading={INSIGHTS.people.cardTitle} info={INSIGHTS.people.info} icon="chart" message={INSIGHTS.people.none.addMessage} {...(onAdd === undefined ? {} : { action: { label: INSIGHTS.people.none.add, onPress: onAdd } })} />;
+}
+
+/** A search that matches no one: the way out is to clear it. */
+export function NoSearchMatch({ onClear }: { onClear: () => void }): ReactNode {
+  return <EmptyCard heading={INSIGHTS.people.cardTitle} info={INSIGHTS.people.info} icon="chart" message={INSIGHTS.people.none.noMatch} action={{ label: INSIGHTS.people.none.clear, onPress: onClear }} />;
 }

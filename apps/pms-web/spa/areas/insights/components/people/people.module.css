@@ -9,17 +9,23 @@
 
   .words {
     display: grid;
+    flex: 1 1 auto;
     gap: var(--space-0-5);
     min-inline-size: 0;
   }
 
-  .name {
-    font-weight: var(--font-weight-regular);
-    overflow-wrap: anywhere;
+  /* one line each, so a row is the same height whatever the name: the table's cell fades what does not fit */
+  .name,
+  .words > span:last-child {
+    display: block;
+    min-inline-size: 0;
+    padding-inline-end: var(--space-6);                       /* the room the fade lands on: words that fit end before it and are not faded */
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
   }
 
   .numbers {
     font-variant-numeric: var(--font-numeric);
-    overflow-wrap: anywhere;
   }
 }

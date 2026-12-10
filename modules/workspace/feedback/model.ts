@@ -115,6 +115,8 @@ export function questionsOf(row: Pick<RequestRow, 'questions_json'>): WsQuestion
   } catch {
     throw new AppError('INTERNAL', { reason: 'feedback_questions_unreadable' });
   }
+  // a request made with no questions (an old or imported one) reads as an empty set, not as a fault: its page shows no questions
+  if (Array.isArray(raw) && raw.length === 0) return [];
   const parsed = QuestionSetSchema.safeParse(raw);
   if (!parsed.success) throw new AppError('INTERNAL', { reason: 'feedback_questions_invalid' });
   return parsed.data.filter((question) => question.id !== SHARED_MARKER_ID);

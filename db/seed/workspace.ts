@@ -1,0 +1,340 @@
+// The workspace's demo data (the 1:1s, feedback and invitation screens): people who were invited and have not signed in yet, with
+// the invitation email as it went; 1:1 meetings between a manager and their people, with talking points, action items and notes;
+// and 360 feedback requests in each state, with their questions and answers. Synthetic: role labels only. The free text is sealed,
+// so it is in the content tier; what holds none is plain. Deterministic, and idempotent like every row of the seed.
+import { seedId } from './ids.ts';
+import type { Org } from './org.ts';
+import { SEED_INVITED } from './roster.ts';
+import { type DayNumber, isoDate, ist } from './time.ts';
+import { sealedRow, type SeedWriter } from './writer.ts';
+
+/** The one invitation whose email failed to send; the rest went out. */
+const FAILED_INVITE = 'marketing.intern.01';
+
+const FEEDBACK_QUESTIONS = [
+  { id: 'delivers', kind: 'rating', text: 'Delivers what they commit to, on time and to a good standard.', required: true },
+  { id: 'collaborates', kind: 'rating', text: 'Works well with others and makes the people around them more effective.', required: true },
+  { id: 'communicates', kind: 'rating', text: 'Communicates clearly, listens, and keeps people informed.', required: true },
+  { id: 'owns', kind: 'rating', text: 'Takes ownership, including when things go wrong.', required: true },
+  { id: 'keep_doing', kind: 'text', text: 'What should this person keep doing? Give one or two examples.', required: true },
+  { id: 'do_differently', kind: 'text', text: 'What is one thing they could do differently to be more effective?', required: false },
+] as const;
+const KEEP = [
+  'Explains the reasoning behind a change, so reviews go faster.',
+  'Picks up the hard incidents calmly and writes them up well.',
+  'Shares what they learn at the end of each sprint.',
+  'Helps newer colleagues without being asked.',
+];
+const DIFFERENTLY = ['Raise delivery risks a little earlier.', 'Say no more often when the plate is full.', 'Write the design note before starting the work.'];
+
+const TALKING_POINTS = [
+  'Goals for the quarter and where we are',
+  'The hiring plan for the next two months',
+  'Review of last week’s incident',
+  'Learning budget and the course you wanted to take',
+  'Handover plan before the holidays',
+  'How the new joiner is settling in',
+  'Workload and what can wait',
+  'Feedback from the last release',
+];
+const ACTION_ITEMS = [
+  'Share the revised plan with the team',
+  'Book time for the incident review',
+  'Send the learning budget request',
+  'Write up the handover notes',
+  'Reply to the open design question',
+  'Draft the goals for next quarter',
+];
+const SHARED_NOTES = [
+  'We agreed to start with the plan, then the incident review.\nBring the numbers next time.',
+  'Good progress on the main goal. The open risk is the release date.',
+  'Agreed to keep the weekly slot and move the review to Thursday.',
+];
+const PRIVATE_NOTES = ['Ask about the team rota. Check how the newest joiner is settling in.', 'Raise the promotion conversation after the next review cycle.', 'Follow up on the workload point.'];
+
+/** [organizer, participant, how often]: a manager and each of their people, and a few managers and their manager. */
+const PAIRS: readonly (readonly [string, string, 'weekly' | 'fortnightly' | 'monthly'])[] = [
+  ['tech.manager.a', 'tech.engineer.07', 'fortnightly'],
+  ['tech.manager.a', 'tech.engineer.01', 'fortnightly'],
+  ['tech.manager.b', 'tech.engineer.08', 'weekly'],
+  ['tech.manager.c', 'tech.engineer.13', 'fortnightly'],
+  ['tech.head', 'tech.manager.a', 'monthly'],
+  ['product.manager.a', 'product.member.01', 'fortnightly'],
+  ['product.head', 'product.manager.a', 'monthly'],
+  ['pod.manager.a', 'pod.a.member.01', 'weekly'],
+  ['marketing.content.lead', 'marketing.content.01', 'fortnightly'],
+  ['marketing.head', 'marketing.content.lead', 'monthly'],
+  ['people.hr.admin.a', 'tech.manager.a', 'monthly'],
+  ['people.hr.sponsor', 'people.hr.admin.a', 'weekly'],
+];
+
+export function writeWorkspace(w: SeedWriter, org: Org): void {
+  const A: DayNumber = org.asOf;
+  const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
+  writeInvitations(w, org, A, at);
+  writeMeetings(w, org, A, at);
+  writeFeedback(w, org, A, at);
+}
+
+function writeInvitations(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
+  const by = org.id('people.hr.admin.a');
+  for (const [i, key] of SEED_INVITED.entries()) {
+    const person = org.get(key);
+    const invited = at(A - 6 + (i % 3), 11, 10 + i);
+    const failed = key === FAILED_INVITE;
+    w.insert('ws_invitation', {
+      id: seedId('ws_invitation', key),
+      person_id: person.id,
+      email: `${key}@synthetic.example`,
+      invited_by_person_id: by,
+      invited_at: invited,
+      last_sent_at: failed ? null : invited,
+      send_state: failed ? 'failed' : 'sent',
+      accepted_at: null,
+    });
+  }
+}
+
+function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
+  for (const [p, [organizer, participant, cadence]] of PAIRS.entries()) {
+    const step = cadence === 'weekly' ? 7 : cadence === 'fortnightly' ? 14 : 28;
+    const series = seedId('ws_series', organizer, participant);
+    const orgId = org.id(organizer);
+    const partId = org.id(participant);
+    // two behind it (completed, the earlier one with a note), one ahead (scheduled); one pair has a cancelled one in the middle
+    const slots: readonly { n: number; day: DayNumber; state: 'completed' | 'cancelled' | 'scheduled' }[] = [
+      { n: 0, day: A - 2 * step - (p % 3), state: 'completed' },
+      { n: 1, day: A - step - (p % 3), state: p === 4 ? 'cancelled' : 'completed' },
+      { n: 2, day: A + 1 + ((p * 2) % step > 9 ? 9 : (p * 2) % 9), state: 'scheduled' },
+    ];
+    for (const slot of slots) {
+      const id = seedId('ws_meeting', organizer, participant, slot.n);
+      const when = at(slot.day, 10, 30);
+      w.insert('ws_meeting', {
+        id,
+        organizer_person_id: orgId,
+        participant_person_id: partId,
+        scheduled_on: isoDate(slot.day),
+        start_time: ['10:30', '11:00', '15:00', '16:30'][p % 4] ?? '10:30',
+        cadence,
+        series_id: series,
+        state: slot.state,
+        completed_at: slot.state === 'completed' ? at(slot.day, 11, 20) : null,
+        created_at: at(slot.day - 7, 10),
+        updated_at: slot.state === 'scheduled' ? at(A - 1, 9) : when,
+      });
+      if (slot.state === 'cancelled') continue;
+      const done = slot.state === 'completed';
+      const created = at(slot.day - 3, 9);
+      const businessDay = isoDate(slot.day - 3);
+      const points = 2 + ((p + slot.n) % 3);
+      for (let k = 0; k < points; k++) {
+        const itemId = seedId('ws_meeting_item', id, 'point', k);
+        w.insert(
+          'ws_meeting_item',
+          {
+            id: itemId,
+            meeting_id: id,
+            kind: 'talking_point',
+            text_ct: sealedRow('ws_meeting_item', 'text_ct', itemId, 1, TALKING_POINTS[(p + slot.n * 3 + k) % TALKING_POINTS.length] ?? '', businessDay),
+            author_person_id: k % 2 === 0 ? orgId : partId,
+            owner_person_id: null,
+            due_on: null,
+            done: done || (k === 0 && slot.n === 2 && p % 2 === 0) ? 1 : 0,
+            ordinal: k,
+            carried_from_item_id: null,
+            created_at: created,
+            updated_at: created,
+          },
+          'content',
+        );
+      }
+      const actions = done ? 1 : 2;
+      for (let k = 0; k < actions; k++) {
+        const itemId = seedId('ws_meeting_item', id, 'action', k);
+        const owner = k % 2 === 0 ? partId : orgId;
+        // on the next meeting, one action is a few days late and one is still ahead
+        const due = done ? slot.day + 5 : k === 0 && p % 3 === 0 ? A - 2 : A + 5 + k * 4;
+        w.insert(
+          'ws_meeting_item',
+          {
+            id: itemId,
+            meeting_id: id,
+            kind: 'action_item',
+            text_ct: sealedRow('ws_meeting_item', 'text_ct', itemId, 1, ACTION_ITEMS[(p * 2 + slot.n + k) % ACTION_ITEMS.length] ?? '', businessDay),
+            author_person_id: orgId,
+            owner_person_id: owner,
+            due_on: isoDate(due),
+            done: done ? 1 : 0,
+            ordinal: points + k,
+            carried_from_item_id: null,
+            created_at: created,
+            updated_at: created,
+          },
+          'content',
+        );
+      }
+      // a shared note on every meeting that has happened or is coming; a private one from the organizer on most
+      const sharedId = seedId('ws_meeting_note', id, 'shared');
+      w.insert(
+        'ws_meeting_note',
+        {
+          id: sharedId,
+          meeting_id: id,
+          author_person_id: orgId,
+          visibility: 'shared',
+          body_ct: sealedRow('ws_meeting_note', 'body_ct', sharedId, 1, SHARED_NOTES[(p + slot.n) % SHARED_NOTES.length] ?? '', businessDay),
+          created_at: created,
+          updated_at: created,
+        },
+        'content',
+      );
+      if ((p + slot.n) % 3 !== 2) {
+        const privateId = seedId('ws_meeting_note', id, 'private', 'organizer');
+        w.insert(
+          'ws_meeting_note',
+          {
+            id: privateId,
+            meeting_id: id,
+            author_person_id: orgId,
+            visibility: 'private',
+            body_ct: sealedRow('ws_meeting_note', 'body_ct', privateId, 1, PRIVATE_NOTES[(p + slot.n) % PRIVATE_NOTES.length] ?? '', businessDay),
+            created_at: created,
+            updated_at: created,
+          },
+          'content',
+        );
+      }
+    }
+  }
+}
+
+interface Reviewer {
+  readonly key: string;
+  readonly relationship: 'self' | 'manager' | 'peer' | 'report' | 'other';
+  readonly state: 'pending' | 'submitted' | 'declined';
+}
+
+function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
+  const questions = JSON.stringify(FEEDBACK_QUESTIONS);
+  const request = (n: string, subject: string, by: string, title: string, state: 'open' | 'released' | 'closed', anonymity: 'anonymous' | 'named', created: DayNumber, due: DayNumber, reviewers: readonly Reviewer[]): void => {
+    const id = seedId('ws_feedback_request', n);
+    const released = state === 'released';
+    w.insert('ws_feedback_request', {
+      id,
+      subject_person_id: org.id(subject),
+      requested_by_person_id: org.id(by),
+      kind: 'request',
+      title,
+      questions_json: questions,
+      due_on: isoDate(due),
+      anonymity,
+      state,
+      released_at: released ? at(A - 3, 16) : null,
+      released_by_person_id: released ? org.id(by) : null,
+      created_at: at(created, 10),
+      updated_at: released ? at(A - 3, 16) : at(created + 2, 10),
+    });
+    for (const [i, reviewer] of reviewers.entries()) {
+      const rid = seedId('ws_feedback_reviewer', n, reviewer.key);
+      const base = { id: rid, request_id: id, reviewer_person_id: org.id(reviewer.key), relationship: reviewer.relationship, state: reviewer.state, created_at: at(created, 10), updated_at: at(created + 3 + i, 12) };
+      if (reviewer.state === 'submitted') {
+        const answers = FEEDBACK_QUESTIONS.map((q, qi) =>
+          q.kind === 'rating'
+            ? { questionId: q.id, rating: 3 + ((i + qi) % 3), text: null }
+            : q.id === 'keep_doing'
+              ? { questionId: q.id, rating: null, text: KEEP[i % KEEP.length] ?? '' }
+              : { questionId: q.id, rating: null, text: DIFFERENTLY[i % DIFFERENTLY.length] ?? '' },
+        );
+        w.insert(
+          'ws_feedback_reviewer',
+          {
+            ...base,
+            answers_ct: sealedRow('ws_feedback_reviewer', 'answers_ct', rid, 1, JSON.stringify(answers), isoDate(created + 3 + i)),
+            decline_reason: null,
+            submitted_at: at(created + 3 + i, 12),
+          },
+          'content',
+        );
+      } else {
+        w.insert('ws_feedback_reviewer', { ...base, answers_ct: null, decline_reason: reviewer.state === 'declined' ? 'I have not worked with them closely enough.' : null, submitted_at: null });
+      }
+    }
+  };
+
+  // released: everyone answered, so the subject reads the summary (three peers, so that group shows)
+  request('released-1', 'tech.engineer.07', 'tech.manager.a', 'Feedback for Tech Engineer 07', 'released', 'anonymous', A - 24, A - 8, [
+    { key: 'tech.engineer.07', relationship: 'self', state: 'submitted' },
+    { key: 'tech.manager.a', relationship: 'manager', state: 'submitted' },
+    { key: 'tech.engineer.01', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.02', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.03', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.04', relationship: 'peer', state: 'declined' },
+  ]);
+  request('released-2', 'product.member.01', 'product.manager.a', 'Feedback for Product Member 01', 'released', 'named', A - 30, A - 12, [
+    { key: 'product.member.01', relationship: 'self', state: 'submitted' },
+    { key: 'product.manager.a', relationship: 'manager', state: 'submitted' },
+    { key: 'product.member.02', relationship: 'peer', state: 'submitted' },
+    { key: 'product.member.03', relationship: 'peer', state: 'submitted' },
+  ]);
+  // open: some answers in, some still owed, one due soon, one a little late
+  request('open-1', 'tech.engineer.08', 'tech.manager.b', 'Feedback for Tech Engineer 08', 'open', 'anonymous', A - 4, A + 9, [
+    { key: 'tech.manager.b', relationship: 'manager', state: 'submitted' },
+    { key: 'tech.engineer.09', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.10', relationship: 'peer', state: 'pending' },
+    { key: 'people.hr.admin.a', relationship: 'peer', state: 'pending' },
+  ]);
+  request('open-2', 'pod.a.member.01', 'pod.manager.a', 'Feedback for Pod A Member 01', 'open', 'named', A - 12, A - 1, [
+    { key: 'pod.manager.a', relationship: 'manager', state: 'submitted' },
+    { key: 'pod.a.member.02', relationship: 'peer', state: 'pending' },
+    { key: 'people.hr.admin.a', relationship: 'peer', state: 'pending' },
+  ]);
+  request('open-3', 'tech.manager.a', 'tech.head', 'Feedback for Tech Manager A', 'open', 'anonymous', A - 2, A + 12, [
+    { key: 'tech.head', relationship: 'manager', state: 'pending' },
+    { key: 'tech.engineer.07', relationship: 'report', state: 'pending' },
+    { key: 'tech.engineer.01', relationship: 'report', state: 'submitted' },
+  ]);
+  // given without being asked: one note, named, shared with the manager
+  const given = (n: string, subject: string, by: string, relationship: 'manager' | 'peer' | 'report', shared: boolean, day: DayNumber, note: string): void => {
+    const id = seedId('ws_feedback_request', n);
+    const rid = seedId('ws_feedback_reviewer', n, by);
+    const qs = JSON.stringify([
+      { id: 'note', kind: 'text', text: 'Feedback', required: true },
+      ...(shared ? [{ id: 'shared_with_manager', kind: 'text', text: 'Shared with the manager', required: false }] : []),
+    ]);
+    w.insert('ws_feedback_request', {
+      id,
+      subject_person_id: org.id(subject),
+      requested_by_person_id: org.id(by),
+      kind: 'given',
+      title: 'Feedback given',
+      questions_json: qs,
+      due_on: null,
+      anonymity: 'named',
+      state: 'released',
+      released_at: at(day, 15),
+      released_by_person_id: org.id(by),
+      created_at: at(day, 15),
+      updated_at: at(day, 15),
+    });
+    w.insert(
+      'ws_feedback_reviewer',
+      {
+        id: rid,
+        request_id: id,
+        reviewer_person_id: org.id(by),
+        relationship,
+        state: 'submitted',
+        answers_ct: sealedRow('ws_feedback_reviewer', 'answers_ct', rid, 1, JSON.stringify([{ questionId: 'note', rating: null, text: note }]), isoDate(day)),
+        decline_reason: null,
+        submitted_at: at(day, 15),
+        created_at: at(day, 15),
+        updated_at: at(day, 15),
+      },
+      'content',
+    );
+  };
+  given('given-1', 'tech.engineer.07', 'people.hr.admin.a', 'peer', true, A - 5, 'Thank you for the careful review last week. It saved us a late fix.');
+  given('given-2', 'tech.engineer.01', 'tech.engineer.07', 'peer', false, A - 9, 'The pairing session on the migration was really useful.');
+  given('given-3', 'tech.manager.a', 'tech.engineer.07', 'report', true, A - 14, 'The weekly notes make it easy to know what is expected of us.');
+}

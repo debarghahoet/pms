@@ -17,6 +17,7 @@ import {
   type ProgrammeKey,
   REHIRE_KEY,
   ROSTER,
+  SEED_INVITED,
 } from './roster.ts';
 import { type DayNumber, ist, isoDate, parseIsoDate } from './time.ts';
 import type { SeedWriter } from './writer.ts';
@@ -208,7 +209,11 @@ export function writeOrg(w: SeedWriter, { asOf: A, goLiveFileSha256, goLiveFileN
       created_at: created,
       updated_at: created,
     });
-    w.insert('identity_link', { person_id: p.id, google_sub: null, bound_email: null, state: 'unbound', created_at: created, updated_at: created });
+    // most people have signed in with their work account; the few added more recently have not (they have an invitation: workspace.ts)
+    const signedIn = !SEED_INVITED.includes(s.key);
+    w.insert('identity_link', signedIn
+      ? { person_id: p.id, google_sub: `seed-sub-${s.key}`, bound_email: emailOf(s.key), state: 'active', bound_at: at(createdOn(p) + 1, 9), created_at: created, updated_at: created }
+      : { person_id: p.id, google_sub: null, bound_email: null, state: 'unbound', created_at: created, updated_at: created });
     w.insert('person_ref', { ref: seedId('person_ref', s.key), person_id: p.id, created_at: created });
   }
 

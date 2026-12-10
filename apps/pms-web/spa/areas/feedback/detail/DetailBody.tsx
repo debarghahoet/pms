@@ -1,11 +1,11 @@
 // The request drawer's body: its facts as a list, then what the signed-in person's part is and, for the manager chain,
 // the reviewers' progress. While it loads: the same rows with bars where the words will be, so nothing moves on arrival.
 import type { WsFeedbackDetail } from '@pms/contracts/api';
-import { InlineMessage, SkeletonBar, StatusChip, SummaryList } from '@pms/ui';
+import { InlineMessage, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate, istDateOf } from '../../../format.ts';
 import { dueText } from '../common/dates.ts';
-import { RequestStateChip, SharingChip } from '../common/StateChips.tsx';
+import { RequestStateChip } from '../common/StateChips.tsx';
 import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
 import styles from './detail.module.css';
@@ -45,7 +45,6 @@ export function DetailBody({ detail }: { detail: WsFeedbackDetail }): ReactNode 
     <div className={styles.body} data-motion="fade">
       <div className={styles.chips}>
         <RequestStateChip state={detail.state} />
-        {given ? <SharingChip shared={detail.sharedWithManager} /> : <StatusChip>{FEEDBACK.status.anonymity[detail.anonymity]}</StatusChip>}
       </div>
       <SummaryList
         items={[
@@ -53,6 +52,7 @@ export function DetailBody({ detail }: { detail: WsFeedbackDetail }): ReactNode 
           { term: given ? FEEDBACK.drawer.givenFrom : FEEDBACK.drawer.requestedBy, value: detail.requestedBy.displayName },
           ...(given ? [] : [{ term: FEEDBACK.drawer.due, value: dueText(detail.dueOn) }]),
           ...(detail.mine === null || given ? [] : [{ term: FEEDBACK.drawer.yourRole, value: FEEDBACK.relationship[detail.mine.relationship] }]),
+          { term: given ? FEEDBACK.table.sharing : FEEDBACK.drawer.answers, value: given ? (detail.sharedWithManager ? FEEDBACK.status.shared : FEEDBACK.status.notShared) : FEEDBACK.status.anonymity[detail.anonymity] },
           ...(detail.releasedAt === null ? [] : [{ term: FEEDBACK.table.released, value: formatDate(istDateOf(detail.releasedAt)) }]),
         ]}
       />

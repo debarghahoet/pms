@@ -5,7 +5,6 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
-import text from '../common/text.module.css';
 import { useFeedbackRoles } from '../common/useFeedbackRoles.ts';
 import { FEEDBACK } from '../copy.ts';
 import { QuestionsForm } from './QuestionsForm.tsx';
@@ -43,11 +42,13 @@ export function SettingsPage(): ReactNode {
       </Page>
     );
   }
-  return (
-    <Page title={FEEDBACK.settings.title} width="measure" back={back} meta={FEEDBACK.settings.visibleTo}>
-      {outOfDate ? <PageError variant="warning" /> : null}
-      <p className={text.note}>{FEEDBACK.settings.intro}</p>
-      {viewOnly ? <InlineMessage variant="info">{FEEDBACK.viewOnly}</InlineMessage> : <QuestionsForm initial={data.questions} />}
-    </Page>
-  );
+  if (viewOnly) {
+    return (
+      <Page title={FEEDBACK.settings.title} width="measure" back={back} meta={FEEDBACK.settings.visibleTo}>
+        {outOfDate ? <PageError variant="warning" /> : null}
+        <InlineMessage variant="info">{FEEDBACK.viewOnly}</InlineMessage>
+      </Page>
+    );
+  }
+  return <QuestionsForm initial={data.questions} back={back} banner={outOfDate ? <PageError variant="warning" /> : null} />;
 }

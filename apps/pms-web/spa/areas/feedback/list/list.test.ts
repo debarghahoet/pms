@@ -3,7 +3,6 @@
 // the tour landmarks, each tab's empty state, the skeleton in the page's own frame, and a failed read.
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { PAGE_STATES } from '../../../shared/copy.ts';
 import { openApp } from '../../../testing/app.ts';
 import { apiError, signedIn } from '../../../testing/fakeWorker.ts';
 import { FEEDBACK } from '../copy.ts';
@@ -18,16 +17,13 @@ describe('Feedback: the data', () => {
     expect(document.title).toBe('Feedback · PMS');
     const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.getAttribute('aria-labelledby'));
     expect(tiles).toHaveLength(4); // a manager sees the in-progress figure too
-    expect(screen.getByText(FEEDBACK.tiles.dueSoon(0))).toBeTruthy();
-        // each figure opens what it counts, and the in-progress figure says how many of those asked have answered
-    const strip = within(screen.getByRole('main'));
-    expect(strip.getByRole('link', { name: FEEDBACK.tiles.openGive }).getAttribute('href')).toBe('/feedback?tab=give');
-    expect(strip.getByRole('link', { name: FEEDBACK.tiles.openAbout }).getAttribute('href')).toBe('/feedback?tab=about');
-    expect(strip.getByRole('link', { name: FEEDBACK.tiles.openRequested }).getAttribute('href')).toBe('/feedback?tab=requested&status=open');
-    expect(screen.getByRole('group', { name: FEEDBACK.tiles.requested }).textContent).toMatch(/\d+ of \d+ responses? in/);
+    expect(screen.getByText(FEEDBACK.tiles.dueSoon(0, 1))).toBeTruthy();
+    // the figures only read: the tabs choose. A manager's last figure says how many answers are in, out of those asked
+    expect(within(screen.getByRole('group', { name: FEEDBACK.tiles.label })).queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByRole('group', { name: FEEDBACK.tiles.requested }).textContent).toMatch(/of \d+/);
 
     const tabs = within(screen.getByRole('tablist', { name: FEEDBACK.tabs.label })).getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['To give1', 'About me2', 'Requested2', 'Given1']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['To give', 'About me', 'Requested', 'Given']);
     const table = screen.getByRole('table', { name: FEEDBACK.table.give });
     expect(within(table).getByText('Report A1')).toBeTruthy();
     expect(within(table).getByText(FEEDBACK.relationship.peer)).toBeTruthy();
@@ -67,8 +63,9 @@ describe('Feedback: the empty state', () => {
   it('gives every tab one action: To give offers Give feedback, which opens its drawer', async () => {
     const worker = signedIn({}, overview(() => EMPTY));
     const { router } = await openFeedback(worker);
-    expect(screen.getByRole('heading', { level: 2, name: FEEDBACK.empty.give.title })).toBeTruthy();
+    expect(screen.getByText(FEEDBACK.empty.give.message)).toBeTruthy();
     expect(screen.getByText(FEEDBACK.tiles.overdueNone)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
     for (const landmark of ['feedback.primary', 'feedback.views', 'feedback.list']) expect(document.querySelector(`[data-tour="${landmark}"]`), landmark).not.toBeNull();
     const panel = screen.getByRole('tabpanel');
     await act(() => fireEvent.click(within(panel).getByRole('button', { name: FEEDBACK.empty.give.action })));
@@ -78,7 +75,7 @@ describe('Feedback: the empty state', () => {
 
   it('says so in About me, with the action that fills it', async () => {
     await openFeedback(signedIn({}, overview(() => EMPTY)), '/feedback?tab=about');
-    expect(screen.getByRole('heading', { level: 2, name: FEEDBACK.empty.about.title })).toBeTruthy();
+    expect(screen.getByText(FEEDBACK.empty.about.message)).toBeTruthy();
     expect(within(screen.getByRole('tabpanel')).getByRole('button', { name: FEEDBACK.empty.about.action })).toBeTruthy();
   });
 
@@ -142,7 +139,7 @@ describe('Feedback: loading and errors', () => {
     await openFeedback(worker);
     expect(screen.getByText(FEEDBACK.failed)).toBeTruthy();
     up = true;
-    await press(PAGE_STATES.reload);
+    await press(FEEDBACK.card.tryAgain);
     expect(await screen.findByRole('table', { name: FEEDBACK.table.give })).toBeTruthy();
   });
 });

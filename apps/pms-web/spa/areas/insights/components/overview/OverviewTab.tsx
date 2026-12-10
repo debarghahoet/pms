@@ -1,12 +1,13 @@
-// The Overview tab for a loaded answer: the figures, or the designed empty state when there is nothing to measure.
+// The Overview tab for a loaded answer: the figures, or, when there is nothing to measure, the same figures at zero and one empty
+// card in the chart row's height with the one thing to do.
 import type { WsInsightsOverview } from '@pms/contracts/api';
-import { Button } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { PageEmpty } from '../../../../shared/layout.tsx';
+import { DashRow } from '../../../_kit/dash.tsx';
 import { INSIGHTS } from '../../copy.ts';
 import type { InsightsSearch } from '../../search.ts';
-import { NoneInDepartment } from '../NoPeople.tsx';
+import { EmptyInsights, NoneInDepartment } from '../NoPeople.tsx';
 import { OverviewBody } from './OverviewBody.tsx';
+import { Tiles } from './Tiles.tsx';
 
 export interface OverviewTabProps {
   data: WsInsightsOverview;
@@ -23,18 +24,25 @@ function isBare(o: WsInsightsOverview): boolean {
 }
 
 export function OverviewTab({ data, search, onAddPeople, onOpenGoals, onShowAllDepartments }: OverviewTabProps): ReactNode {
-  if (search.department !== undefined && data.people === 0) return <NoneInDepartment onShowAll={onShowAllDepartments} />;
+  if (search.department !== undefined && data.people === 0) {
+    return (
+      <DashRow height="chart" columns="1" tour="insights.list">
+        <NoneInDepartment onShowAll={onShowAllDepartments} />
+      </DashRow>
+    );
+  }
   if (!isBare(data)) return <OverviewBody overview={data} search={search} />;
   // on their own, an admin's first step is to add people; everyone else's is a goal
   const action =
-    onAddPeople !== undefined && data.people <= 1 ? (
-      <Button onPress={onAddPeople}>{INSIGHTS.people.none.add}</Button>
-    ) : (
-      <Button onPress={onOpenGoals}>{INSIGHTS.empty.action}</Button>
-    );
+    onAddPeople !== undefined && data.people <= 1
+      ? { label: INSIGHTS.people.none.add, onPress: onAddPeople }
+      : { label: INSIGHTS.empty.action, onPress: onOpenGoals };
   return (
-    <PageEmpty title={INSIGHTS.empty.title} action={action}>
-      {INSIGHTS.empty.body}
-    </PageEmpty>
+    <>
+      <Tiles overview={data} search={search} />
+      <DashRow height="chart" columns="1" tour="insights.list">
+        <EmptyInsights action={action} />
+      </DashRow>
+    </>
   );
 }

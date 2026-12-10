@@ -1,8 +1,0 @@
-/* What a tab holds: a bar, then the figures or the table, 24 apart. */
-@layer components {
-  .stack {
-    display: grid;
-    gap: var(--space-6);
-    min-inline-size: 0;
-  }
-}

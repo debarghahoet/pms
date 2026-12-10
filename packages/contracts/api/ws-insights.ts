@@ -96,6 +96,8 @@ export const WsInsightsOverview = z.strictObject({
     count: Count,
     behind: Count,
     averageAchievement: Achievement.nullable(),
+    /** The mean share of the targets' periods gone: what the average achievement is judged against. */
+    averageElapsed: Percent.nullable(),
   }),
   oneOnOnes: z.strictObject({
     /** Held in the last `WS_INSIGHTS_MEETING_DAYS` days, each counted once, and in the same number of days before. */

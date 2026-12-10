@@ -89,13 +89,31 @@ export const PEOPLE = {
   filters: {
     label: 'Directory filters',
     adminLabel: 'People admin filters',
-    search: 'Search by name',
-    searchAdmin: 'Search by name or work email',
+    departmentsLabel: 'Department actions',
+    /** The directory matches names only; the admin table, which shows addresses, matches those too. */
+    search: 'Search names',
+    searchAdmin: 'Search name or email',
     department: 'Department',
-    allDepartments: 'All departments',
+    allDepartments: 'All',
+    /** The department list's search field and its empty answer. */
+    departmentSearch: { search: 'Find department', noMatches: 'No departments match' },
     state: 'State',
-    allStates: 'All people',
+    allStates: 'All',
     clear: 'Clear filters',
+  },
+
+  /** The card each table sits in. */
+  cards: {
+    directory: 'All people',
+    admin: 'People and invitations',
+    departments: 'Departments',
+    more: 'More for people and invitations',
+    /** What each table is, in the card's info tooltip (a definition, never a subtitle). */
+    info: {
+      directory: 'Everyone who is still here, by name. Open a person to see who they report to and who reports to them.',
+      admin: 'Everyone, with their state and whether their invitation email went out. Only admins see this table.',
+      departments: 'The departments people belong to, where each sits, and who heads it. Only admins see this table.',
+    },
   },
 
   directory: {
@@ -113,37 +131,45 @@ export const PEOPLE = {
     label: 'Pages of people',
     shown: (from: number, to: number, total: number): string => `${formatCount(from)}–${formatCount(to)} of ${formatCount(total)}`,
     none: 'No people to show',
-    previous: 'Previous',
-    next: 'Next',
+    previous: 'Previous page',
+    next: 'Next page',
+    first: 'This is the first page',
+    last: 'This is the last page',
   },
 
   admin: {
     caption: 'People and their invitations',
     add: 'Add person',
     addMany: 'Add several people',
-    columns: { person: 'Person', department: 'Department', manager: 'Manager', state: 'State', actions: 'Actions' },
+    columns: { person: 'Person', email: 'Work email', department: 'Department', manager: 'Manager', state: 'State', invitation: 'Invitation', actions: 'Actions' },
     empty: {
       title: 'Nobody has been added yet',
       body: 'Add people by their work email. Each gets an invitation to sign in with their work Google account.',
     },
     noMatch: { title: 'No one matches', body: 'Try a different search, or clear the filters.' },
     tiles: {
-      invited: { label: 'Invited', see: 'Show invited people', helper: 'Not signed in yet', none: 'Everyone invited has signed in' },
-      active: { label: 'Active', see: 'Show active people', helper: (percent: number): string => `${percent}% of everyone` },
+      label: 'People figures',
+      invited: { label: 'Invited', see: 'Show invited people', info: 'People who have been added but have not signed in yet.', none: 'Everyone invited has signed in' },
+      active: { label: 'Active', see: 'Show active people', info: 'People who have signed in at least once.' },
       departments: {
         label: 'Departments',
         see: 'Show departments',
+        info: 'The departments people belong to.',
         none: 'None set up yet',
         largest: (name: string, people: number): string => `Largest: ${name} (${people === 1 ? '1 person' : `${formatCount(people)} people`})`,
       },
-      deactivated: { label: 'Deactivated', see: 'Show deactivated people', helper: 'No longer sign in' },
+      deactivated: { label: 'Deactivated', see: 'Show deactivated people', info: 'People who have left or been deactivated. They can no longer sign in.' },
       of: (n: number): string => `of ${formatCount(n)}`,
     },
     states: { all: 'All people', invited: 'Invited', active: 'Active', deactivated: 'Deactivated' },
     adminChip: 'Admin',
+    /** The invitation email's send state, as a chip. */
+    sendStates: { not_configured: 'Email not set up', sent: 'Sent', failed: 'Failed' },
     sentOn: (date: string): string => `Invitation sent ${date}`,
     invitation: { not_configured: "Not sent: email isn't set up", sent: 'Invitation sent', failed: 'Invitation not sent: it failed' },
     invitationNone: 'No invitation on record',
+    /** The admin table's invitation column where there is no invitation to show. */
+    noInvitation: { notInvited: '–', none: 'None yet' },
     testEmail: {
       action: 'Send a test email',
       sending: 'Sending…',
@@ -259,9 +285,12 @@ export const PEOPLE = {
     left: 'Left',
     invitation: 'Invitation',
     state: 'State',
+    role: 'Role',
+    roles: { admin: 'Admin', member: 'Member' },
     reportsHeading: 'Direct reports',
     reportsMore: (more: number): string => `and ${more} more`,
     page: { back: { href: '/people', label: 'People' } },
+    summary: 'Person summary',
   },
 
   departments: {

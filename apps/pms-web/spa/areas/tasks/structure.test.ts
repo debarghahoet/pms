@@ -46,9 +46,9 @@ describe('My tasks: its own chunk', () => {
     };
     importsOf(join(ROOT, 'area.ts')).filter((target) => target.startsWith(`${ROOT}/`)).forEach(walk);
     const eager = [...seen].map(rel).sort();
-    // the page and its rows are reached by `import()`: nothing eager may pull them in
-    expect(eager.filter((file) => /^(pages\.tsx|components\/Task(Row|Group)\.tsx)$/.test(file))).toEqual([]);
-    expect(eager).toEqual(['components/Tiles.tsx', 'copy.ts', 'model.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
+    // the page is reached by `import()`: nothing eager may pull it in
+    expect(eager.filter((file) => file === 'pages.tsx')).toEqual([]);
+    expect(eager).toEqual(['components/Filter.tsx', 'components/TaskRow.tsx', 'components/TasksCard.tsx', 'components/Tiles.tsx', 'copy.ts', 'model.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
   });
 });
 

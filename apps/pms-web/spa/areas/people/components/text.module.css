@@ -14,6 +14,14 @@
     min-inline-size: 0;
   }
 
+  /* a name, and beside it a quiet word: one line, the name giving way first */
+  .nameLine {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
   .name {
     font-weight: var(--font-weight-regular);
     overflow-wrap: anywhere;

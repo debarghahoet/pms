@@ -1,5 +1,7 @@
-// SCR-04's fields, in 09 §10.3's tab order: the date held, the content questions, the carried items' three-way
-// choices, the new items, then the concern. The editor and the amend share them; an amend changes the answers only,
+// SCR-04's fields as parts of a form shown one at a time (the kit's FormSteps): each content question, the action items (the carried
+// items' three-way choices, then the new items), then the concern with the date held. The date moved from first to last: it is held
+// today unless changed, so the first part is the one to write in, and the form fits a screen at 1440 by 900 (09 §10.3's order is for
+// a long page). The editor and the amend share them; an amend changes the answers only,
 // so it lists the version's items as they are and adds none (B-08).
 import { DateInput, Radio, RadioGroup, TextField } from '@pms/ui';
 import type { ReactNode } from 'react';
@@ -7,6 +9,7 @@ import checkins from '../checkins.module.css';
 import { EDITOR, RECORD } from '../copy.ts';
 import { errorProps } from '../form.ts';
 import { ItemList } from '../components/ItemList.tsx';
+import type { StepPart } from '../../_kit/useSteps.ts';
 import { FIELD_IDS, ownerName } from '../model.ts';
 import { CarriedItems } from './CarriedItems.tsx';
 import { ContentField } from './ContentField.tsx';
@@ -48,23 +51,40 @@ function ConcernField({ model, values, onChange, errors }: CheckinFieldsProps): 
   );
 }
 
-export function CheckinFields(props: CheckinFieldsProps): ReactNode {
-  const { model, values, onChange, errors, record, today, me, amend = false } = props;
+/** The date held: asked first, in the first part. */
+function DateField({ model, values, onChange, errors, today }: CheckinFieldsProps): ReactNode {
   return (
-    <>
-      <DateInput
-        id={FIELD_IDS.date}
-        label={EDITOR.dateLabel(model.date?.label ?? EDITOR.defaultDateLabel)}
-        max={today}
-        description={EDITOR.dateDescription}
-        value={values.recordOn}
-        onChange={(recordOn) => onChange({ recordOn })}
-        {...errorProps(errors, FIELD_IDS.date)}
-      />
-      {model.content.map((question) => (
-        <ContentField key={question.id} question={question} {...props} />
-      ))}
-      {model.actionItems === null ? null : amend ? (
+    <DateInput
+      id={FIELD_IDS.date}
+      label={EDITOR.dateLabel(model.date?.label ?? EDITOR.defaultDateLabel)}
+      max={today}
+      description={EDITOR.dateDescription}
+      value={values.recordOn}
+      onChange={(recordOn) => onChange({ recordOn })}
+      {...errorProps(errors, FIELD_IDS.date)}
+    />
+  );
+}
+
+/**
+ * The check-in as parts, one shown at a time (the kit's FormSteps): each content question, then the action items, then the concern.
+ * The date goes last: with the concern, or in a part of its own. An amend lists the version's items as they are, and adds none. `extra` is a last part of the
+ * caller's own (the amend's reason).
+ */
+export function checkinParts(props: CheckinFieldsProps, extra: readonly StepPart[] = []): StepPart[] {
+  const { model, values, record, me, amend = false } = props;
+  const parts: StepPart[] = model.content.map((question) => ({
+    id: question.id,
+    label: question.label,
+    owns: (fieldId) => fieldId === FIELD_IDS.text(question.id) || fieldId.startsWith(`${FIELD_IDS.text(question.id)}-`),
+    content: <ContentField question={question} {...props} />,
+  }));
+  if (model.actionItems !== null) {
+    parts.push({
+      id: 'items',
+      label: RECORD.actions,
+      owns: (fieldId) => fieldId.startsWith('checkin-new-item-'),
+      content: amend ? (
         <section className={styles.group}>
           <h2 className={checkins.sectionTitle}>{RECORD.actions}</h2>
           <ItemList items={values.existing.map(({ item, state }) => ({ ...item, state }))} owner={(item) => ownerName(item.owner, record, me)} />
@@ -74,8 +94,27 @@ export function CheckinFields(props: CheckinFieldsProps): ReactNode {
           <CarriedItems {...props} />
           <NewItems {...props} max={model.actionItems.maxItems} />
         </>
-      )}
-      <ConcernField {...props} />
-    </>
-  );
+      ),
+    });
+  }
+  // the date is held today unless changed, so it goes last: with the concern when there is one, else in a part of its own
+  const dateField = <DateField {...props} />;
+  const onDate = (fieldId: string): boolean => fieldId === FIELD_IDS.date;
+  const concern = model.concern;
+  if (concern === null) {
+    parts.push({ id: 'date', label: EDITOR.datePart, owns: onDate, content: dateField });
+  } else {
+    parts.push({
+      id: 'concern',
+      label: EDITOR.concernAndDatePart,
+      owns: (fieldId) => onDate(fieldId) || fieldId === FIELD_IDS.concernNote(concern.id),
+      content: (
+        <>
+          <ConcernField {...props} />
+          {dateField}
+        </>
+      ),
+    });
+  }
+  return [...parts, ...extra];
 }

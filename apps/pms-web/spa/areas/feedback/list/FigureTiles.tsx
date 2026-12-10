@@ -1,61 +1,28 @@
-// The page's headline figures, each one a link to the records it counts. A figure is a bar while the lists load, in the
-// same boxes, so nothing moves when they arrive.
-import { KpiStrip } from '@pms/ui';
+// The page's headline figures: what is owed, what is late, what is waiting to be read and, for a manager, how many answers are in.
+// A figure is a bar while the lists load, in the same boxes, so nothing moves when they arrive. They only read; the tabs choose.
+import { KpiStrip, KpiStripItem } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { Kpi } from '../../_kit/Kpi.tsx';
-import { tabHref } from '../common/search.ts';
+import { countTone } from '../../../shared/status/kpiTone.ts';
 import { FEEDBACK } from '../copy.ts';
 import type { Figures } from './figures.ts';
 
 export interface FigureTilesProps {
   /** Null while the lists load. */
   figures: Figures | null;
-  /** A manager sees the in-progress figure too. */
+  /** A manager sees the responses figure too. */
   manager: boolean;
 }
 
 export function FigureTiles({ figures, manager }: FigureTilesProps): ReactNode {
   const f = figures;
   const loading = f === null;
+  const t = FEEDBACK.tiles;
   return (
-    <KpiStrip>
-      <Kpi
-        label={FEEDBACK.tiles.toGive}
-        value={f?.toGive ?? 0}
-        loading={loading}
-        tone={f !== null && f.dueSoon > 0 ? 'warning' : 'neutral'}
-        helper={f ? FEEDBACK.tiles.dueSoon(f.dueSoon) : ''}
-        href={tabHref('give')}
-        linkText={FEEDBACK.tiles.openGive}
-      />
-      <Kpi
-        label={FEEDBACK.tiles.overdue}
-        value={f?.overdue ?? 0}
-        loading={loading}
-        tone={f !== null && f.overdue > 0 ? 'danger' : 'neutral'}
-        helper={f ? (f.overdue > 0 ? FEEDBACK.tiles.overdueSome : FEEDBACK.tiles.overdueNone) : ''}
-        href={tabHref('give')}
-        linkText={FEEDBACK.tiles.showOverdue}
-      />
-      <Kpi
-        label={FEEDBACK.tiles.about}
-        value={f?.counts.about ?? 0}
-        loading={loading}
-        helper={f ? FEEDBACK.tiles.aboutReady(f.aboutReleased) : ''}
-        href={tabHref('about')}
-        linkText={FEEDBACK.tiles.openAbout}
-      />
-      {manager ? (
-        <Kpi
-          label={FEEDBACK.tiles.requested}
-          value={f?.inProgress ?? 0}
-          loading={loading}
-          meter={{ value: f === null || f.invitedIn === 0 ? 0 : (f.responsesIn / f.invitedIn) * 100, label: FEEDBACK.tiles.requested }}
-          helper={f ? FEEDBACK.tiles.requestedIn(f.responsesIn, f.invitedIn) : ''}
-          href={`${tabHref('requested')}&status=open`}
-          linkText={FEEDBACK.tiles.openRequested}
-        />
-      ) : null}
+    <KpiStrip aria-label={t.label}>
+      <KpiStripItem label={t.toGive} info={t.toGiveInfo} value={f?.toGive ?? 0} countUp loading={loading} helper={f ? t.dueSoon(f.dueSoon, f.toGive) : ''} />
+      <KpiStripItem label={t.overdue} info={t.overdueInfo} value={f?.overdue ?? 0} countUp loading={loading} tone={countTone('overdue', f?.overdue)} helper={f ? (f.overdue > 0 ? t.overdueSome : t.overdueNone) : ''} />
+      <KpiStripItem label={t.about} info={t.aboutInfo} value={f?.counts.about ?? 0} countUp loading={loading} helper={f ? t.aboutReady(f.aboutReleased, f.counts.about) : ''} />
+      {manager ? <KpiStripItem label={t.requested} info={t.requestedInfo} value={f?.responsesIn ?? 0} countUp {...((f?.invitedIn ?? 0) === 0 ? {} : { unit: t.of(f?.invitedIn ?? 0) })} loading={loading} helper={f ? t.requestedOpen(f.inProgress) : ''} /> : null}
     </KpiStrip>
   );
 }

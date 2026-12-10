@@ -2,7 +2,7 @@
 // check-in's answers again, with a reason, as a new version that opens the acknowledgement again (D87). Its items stay
 // as the version listed them. Nothing is saved before the submit: the shared version stands meanwhile.
 import type { RecordFull } from '@pms/contracts/api';
-import { FormShell, Link } from '@pms/ui';
+import { FormShell, FormSteps, Link } from '@pms/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useId, useMemo, useState } from 'react';
@@ -15,8 +15,9 @@ import checkins from '../checkins.module.css';
 import { RefusalDialog } from '../components/RefusalDialog.tsx';
 import { VisibleToLine } from '../components/VisibleToLine.tsx';
 import { AMEND, EDITOR } from '../copy.ts';
-import { CheckinFields } from '../fields/CheckinFields.tsx';
-import { type AmendReasonValue, type CheckinValues, type FieldError, amendBody, amendValues, editorModel, validateAmend, visibleToParts } from '../model.ts';
+import { useSteps } from '../../_kit/useSteps.ts';
+import { checkinParts } from '../fields/CheckinFields.tsx';
+import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, visibleToParts } from '../model.ts';
 import { amendRecord, recordQuery, showNext } from '../queries.ts';
 import { type Refusal, refusalOf } from '../refusal.ts';
 import { ReasonFields } from './ReasonFields.tsx';
@@ -62,14 +63,28 @@ function AmendForm({ record }: { record: RecordFull }): ReactNode {
     }
   };
 
+  const steps = useSteps(
+    checkinParts(
+      { model, values, onChange: (patch: Partial<CheckinValues>) => setValues((current) => ({ ...current, ...patch })), errors, record, today, me, amend: true },
+      [
+        {
+          id: 'reason',
+          label: AMEND.reasonPart,
+          owns: (fieldId) => fieldId === FIELD_IDS.reason || fieldId === FIELD_IDS.reasonNote,
+          content: <ReasonFields reason={reason} onChange={(patch) => setReason((current) => ({ ...current, ...patch }))} errors={errors} />,
+        },
+      ],
+    ),
+    check,
+    onSubmit,
+  );
   return (
     <Page width="measure" title={AMEND.title(record.subject.displayName)} documentTitle={AMEND.documentTitle} back={{ href: recordHref, label: AMEND.back }}>
       <FormShell
         variant="submit-only"
         visibleTo={<VisibleToLine parts={visibleToParts(record.visibleTo, me, record.subject)} />}
         errors={errors}
-        validate={check}
-        onSubmit={onSubmit}
+        {...steps.shell}
         submitLabel={AMEND.submit(record.subject.displayName)}
         pendingLabel={AMEND.submitting}
         hint={EDITOR.submitHint}
@@ -80,17 +95,7 @@ function AmendForm({ record }: { record: RecordFull }): ReactNode {
         }
         {...(viewOnly ? { blockedReasonId: blockedId } : {})}
       >
-        <CheckinFields
-          model={model}
-          values={values}
-          onChange={(patch: Partial<CheckinValues>) => setValues((current) => ({ ...current, ...patch }))}
-          errors={errors}
-          record={record}
-          today={today}
-          me={me}
-          amend
-        />
-        <ReasonFields reason={reason} onChange={(patch) => setReason((current) => ({ ...current, ...patch }))} errors={errors} />
+        <FormSteps aria-label={AMEND.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={EDITOR.steps} />
       </FormShell>
       {/* the reason a blocked Submit names: view only, as the bar above the page says */}
       <span id={blockedId} className={checkins.visuallyHidden}>

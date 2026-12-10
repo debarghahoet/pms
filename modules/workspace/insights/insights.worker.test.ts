@@ -39,7 +39,7 @@ describe('an empty database', () => {
     expect(names(got)).toEqual(['Department Head A', 'HR Admin A', 'Manager A', 'Manager B', 'Report A1', 'Report A2', 'Report B1']);
     expect(got.departments.map((d) => d.name)).toEqual(['Department A', 'Department B']);
     expect(got.goals).toMatchObject({ active: 0, stale: 0, alignedPercent: null, weekly: [0, 0, 0, 0, 0, 0, 0, 0] });
-    expect(got.targets).toEqual({ count: 0, behind: 0, averageAchievement: null });
+    expect(got.targets).toEqual({ count: 0, behind: 0, averageAchievement: null, averageElapsed: null });
     expect(got.oneOnOnes).toMatchObject({ held: 0, previousHeld: 0, peopleWithNone: 7 });
     expect(got.feedback).toEqual({ asked: 0, responded: 0, responseRate: null });
     expect(got.reviews).toMatchObject({ cycle: null, total: 0, managerDonePercent: null });
@@ -219,7 +219,8 @@ describe('the figures of a seeded organisation', () => {
     expect(a1).toMatchObject({ goals: 3, goalsAtRisk: 1, goalsStale: 1, goalsAligned: 1, alignedPercent: 33, targets: 1, targetsBehind: 1, targetAchievement: 10 });
     const a2 = row(got, 'Report A2');
     expect(a2).toMatchObject({ goals: 2, goalsOffTrack: 1, goalsAligned: 2, alignedPercent: 100, goalsAwaitingApproval: 1, targets: 1, targetsBehind: 0, targetAchievement: 100 });
-    expect(got.targets).toEqual({ count: 2, behind: 1, averageAchievement: 55 });
+    expect(got.targets).toMatchObject({ count: 2, behind: 1, averageAchievement: 55 });
+    expect(got.targets.averageElapsed).toBeGreaterThanOrEqual(0); // the mean share of the periods gone, for the figure's colour
 
     expect(a1).toMatchObject({ oneOnOnesHeld: 1, lastOneOnOneOn: addDays(TODAY, -29) });
     expect(a2).toMatchObject({ oneOnOnesHeld: 0, lastOneOnOneOn: addDays(TODAY, -31) });

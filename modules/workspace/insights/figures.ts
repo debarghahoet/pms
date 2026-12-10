@@ -2,7 +2,7 @@
 // and the people behind it always agree. Pure code, no I/O.
 import { WS_INSIGHTS_WEEKS, type WsInsightsOverview, type WsInsightsPerson, type WsInsightsReviewStage } from '@pms/contracts/api';
 import { toPerson, type WsRow } from '../core/index.ts';
-import { achievementOf, isBehind } from './measure.ts';
+import { achievementOf, elapsedOf, isBehind } from './measure.ts';
 import type { RawFigures, Reach } from './reads.ts';
 
 const num = (row: WsRow | undefined, key: string): number => Number(row?.[key] ?? 0);
@@ -26,8 +26,8 @@ function weekly(rows: readonly WsRow[]): number[] {
 }
 
 /** A person's targets worked out: how many, how many behind pace and the mean achievement. */
-function targetFigures(raw: RawFigures, today: string): Map<string, { count: number; behind: number; achievements: number[] }> {
-  const out = new Map<string, { count: number; behind: number; achievements: number[] }>();
+function targetFigures(raw: RawFigures, today: string): Map<string, { count: number; behind: number; achievements: number[]; elapsed: number[] }> {
+  const out = new Map<string, { count: number; behind: number; achievements: number[]; elapsed: number[] }>();
   for (const row of raw.targets) {
     const facts = {
       direction: row.direction === 'lower' ? ('lower' as const) : ('higher' as const),
@@ -40,10 +40,12 @@ function targetFigures(raw: RawFigures, today: string): Map<string, { count: num
       latest: row.latest === null || row.latest === undefined ? null : Number(row.latest),
     };
     const id = String(row.person_id);
-    const mine = out.get(id) ?? { count: 0, behind: 0, achievements: [] };
+    const mine = out.get(id) ?? { count: 0, behind: 0, achievements: [], elapsed: [] };
     mine.count += 1;
     mine.behind += isBehind(facts, today) ? 1 : 0;
-    mine.achievements.push(achievementOf(facts));
+    // as the Targets page averages them: each target counted up to 100
+    mine.achievements.push(Math.min(100, achievementOf(facts)));
+    mine.elapsed.push(elapsedOf(facts, today));
     out.set(id, mine);
   }
   return out;
@@ -96,6 +98,7 @@ export function buildOverview(raw: RawFigures, reach: Reach, department: string 
   const reviewed = items.filter((item) => item.reviewStage !== null).length;
   const managerDone = stageCount('in_calibration') + stageCount('published') + stageCount('acknowledged');
   const allAchievements = [...targets.values()].flatMap((t) => t.achievements);
+  const allElapsed = [...targets.values()].flatMap((t) => t.elapsed);
   const asked = sum(raw.feedback, (row) => num(row, 'asked'));
   const responded = sum(raw.feedback, (row) => num(row, 'responded'));
   const activeGoals = sum(items, (item) => item.goals);
@@ -121,6 +124,8 @@ export function buildOverview(raw: RawFigures, reach: Reach, department: string 
       count: sum(items, (item) => item.targets),
       behind: sum(items, (item) => item.targetsBehind),
       averageAchievement: mean(allAchievements),
+      /** The mean share of their periods gone, which the average is judged against. */
+      averageElapsed: mean(allElapsed),
     },
     oneOnOnes: {
       held: num(raw.meetingsTeam, 'held'),

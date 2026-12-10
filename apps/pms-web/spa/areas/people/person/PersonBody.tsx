@@ -4,9 +4,11 @@
 import type { WsPeopleAdminRow, WsPeoplePerson } from '@pms/contracts/api';
 import { Avatar, Link, SkeletonBar, type SummaryItem, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate } from '../../../format.ts';
+import { formatDate, istDateOf } from '../../../format.ts';
 import { Name, Wrap } from '../components/text.tsx';
-import { StateChips } from '../components/StateChips.tsx';
+import { ChipRow } from '../components/frames.tsx';
+import { SendChip, StateChip } from '../components/StateChips.tsx';
+import { Muted } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './person.module.css';
 import { ReportsList } from './ReportsList.tsx';
@@ -24,17 +26,29 @@ export interface PersonBodyProps {
 
 const bar = (width: `${number}%`): ReactNode => <SkeletonBar width={width} />;
 
-/** What only an admin sees, as rows: a bar where each value will be while the admin's read is on its way. */
-function adminItems(admin: WsPeopleAdminRow | null): SummaryItem[] {
+/** The invitation: its send state as a chip, and when it went; or that there is none on record. */
+function InvitationValue({ admin }: { admin: WsPeopleAdminRow }): ReactNode {
+  if (admin.invitation === null) return invitationWords(admin);
+  return (
+    <ChipRow>
+      <SendChip state={admin.invitation.sendState} />
+      {admin.invitation.sendState === 'sent' && admin.invitation.lastSentAt !== null ? <Muted>{formatDate(istDateOf(admin.invitation.lastSentAt))}</Muted> : null}
+    </ChipRow>
+  );
+}
+
+/** What only an admin sees, as rows (on the person's page, the rows its summary row does not hold): a bar where each value will be while the admin's read is on its way. */
+export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'page'): SummaryItem[] {
   const words = PEOPLE.details;
   const items: SummaryItem[] = [
-    { term: words.state, value: admin === null ? bar('30%') : <StateChips state={admin.state} isAdmin={admin.isAdmin} /> },
+    // the person's own page says state and role in its summary row, once
+    ...(where === 'page' ? [] : [{ term: words.state, value: admin === null ? bar('30%') : <StateChip state={admin.state} /> }, { term: words.role, value: admin === null ? bar('25%') : admin.isAdmin ? words.roles.admin : words.roles.member }]),
     { term: words.email, value: admin === null ? bar('60%') : <Wrap>{admin.workEmail}</Wrap> },
     { term: words.employment, value: admin === null ? bar('35%') : PEOPLE.form.types[admin.employmentType] },
     { term: words.joined, value: admin === null ? bar('40%') : admin.joinedOn === null ? PEOPLE.noValue : formatDate(admin.joinedOn) },
   ];
   if (admin !== null && admin.exitedOn !== null) items.push({ term: words.left, value: formatDate(admin.exitedOn) });
-  items.push({ term: words.invitation, value: admin === null ? bar('50%') : invitationWords(admin) });
+  items.push({ term: words.invitation, value: admin === null ? bar('50%') : <InvitationValue admin={admin} /> });
   return items;
 }
 
@@ -45,7 +59,7 @@ export function PersonBody({ data, admin, hrefOf, headingLevel }: PersonBodyProp
     { term: PEOPLE.details.department, value: person.department?.name ?? PEOPLE.noDepartment },
     { term: PEOPLE.details.manager, value: manager === null ? PEOPLE.noManager : <Link href={hrefOf(manager.id)}>{manager.displayName}</Link> },
     { term: PEOPLE.details.reports, value: reportCount === 0 ? PEOPLE.details.reportsNone : PEOPLE.count(reportCount) },
-    ...(admin === undefined ? [] : adminItems(admin)),
+    ...(admin === undefined ? [] : adminItems(admin, 'drawer')),
   ];
   return (
     <div className={styles.details}>

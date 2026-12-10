@@ -42,8 +42,18 @@ export function NotesCard({ meeting, side, viewOnly, visibility, notes }: NotesC
   });
   const statusId = `notes-status-${visibility}`;
 
+  const foot = editable && !(isPrivate && viewOnly) ? (
+    <span className={styles.noteSave}>
+      <span id={statusId} className={layout.muted}>
+        {tooLong ? words.fixFirst : dirty ? words.unsaved : words.saved}
+      </span>
+      <Button variant="quiet" size="sm" isPending={save.isPending} pendingLabel={words.saving} {...(dirty && !tooLong ? {} : { disabledReasonId: statusId })} onPress={() => save.mutate(text.trim())}>
+        {words.save}
+      </Button>
+    </span>
+  ) : undefined;
   return (
-    <Card heading={isPrivate ? words.privateTitle : words.sharedTitle} description={isPrivate ? words.privateHelp : words.sharedHelp} className="motion-rise">
+    <Card as="section" fixed padding="sm" className="motion-rise" icon={isPrivate ? 'user' : 'users'} heading={isPrivate ? words.privateTitle : words.sharedTitle} info={isPrivate ? words.privateHelp : words.sharedHelp} {...(foot === undefined ? {} : { footer: foot })}>
       <div className={styles.body}>
         {isPrivate && viewOnly ? (
           <InlineMessage variant="locked">{ONE_ON_ONES.meeting.privateHidden}</InlineMessage>
@@ -55,19 +65,6 @@ export function NotesCard({ meeting, side, viewOnly, visibility, notes }: NotesC
               onChange={setDraft}
               {...(tooLong ? { errorMessage: words.tooLong(WS_MEETING_LIMITS.noteBody) } : {})}
             />
-            <div className={styles.noteSave}>
-              <Button
-                isPending={save.isPending}
-                pendingLabel={words.saving}
-                {...(dirty && !tooLong ? {} : { disabledReasonId: statusId })}
-                onPress={() => save.mutate(text.trim())}
-              >
-                {words.save}
-              </Button>
-              <span id={statusId} className={layout.muted}>
-                {tooLong ? words.fixFirst : dirty ? words.unsaved : words.saved}
-              </span>
-            </div>
             <WriteError message={writeMessage(save.error)} />
           </>
         ) : mine ? (

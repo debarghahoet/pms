@@ -1,0 +1,9 @@
+/* The header's one button while the page loads: its box, so the title's row is as high loading as loaded. */
+@layer components {
+  .hold {
+    display: grid;
+    align-items: center;
+    inline-size: calc(var(--space-12) * 2);
+    min-block-size: var(--size-control-md);
+  }
+}

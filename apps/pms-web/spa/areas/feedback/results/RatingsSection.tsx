@@ -1,9 +1,9 @@
-// Each rating question as a bar per relationship group, out of 5. A bar has its value in words, and a group with too
-// few answers is named as withheld, never drawn.
+// Each rating question as a bar per relationship group, out of 5, in one card of the chart row's height: the questions scroll inside
+// it. A bar has its value in words, and a group with too few answers is named as withheld, never drawn.
 import type { WsFeedbackResults } from '@pms/contracts/api';
-import { BarChart, type BarDatum, Card, cx } from '@pms/ui';
+import { BarChart, type BarDatum, Card } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { CardGrid, Section } from '../../../shared/layout.tsx';
+import { DashRow } from '../../_kit/dash.tsx';
 import { FEEDBACK } from '../copy.ts';
 import styles from './results.module.css';
 
@@ -20,24 +20,25 @@ function barsOf(rating: WsFeedbackResults['ratings'][number]): BarDatum[] {
 
 export function RatingsSection({ data }: { data: WsFeedbackResults }): ReactNode {
   return (
-    <Section title={FEEDBACK.results.ratings.title} note={FEEDBACK.results.ratings.note}>
-      <CardGrid columns={2} as="list">
-        {data.ratings.map((rating) => {
-          const label = data.questions.find((entry) => entry.id === rating.questionId)?.text ?? rating.questionId;
-          return (
-            <li key={rating.questionId} className={cx('motion-rise', styles.item)}>
-              <Card heading={label} headingLevel={3}>
+    <DashRow height="chart" columns="1">
+      <Card as="section" fixed padding="sm" className="motion-rise" icon="chart" heading={FEEDBACK.results.ratings.title} info={FEEDBACK.results.ratings.note}>
+        <ul className={styles.questions} role="list">
+          {data.ratings.map((rating) => {
+            const label = data.questions.find((entry) => entry.id === rating.questionId)?.text ?? rating.questionId;
+            return (
+              <li key={rating.questionId} className={styles.question}>
+                <p className={styles.questionText}>{label}</p>
                 <BarChart
                   label={FEEDBACK.results.chartLabel(label)}
                   data={barsOf(rating)}
                   max={5}
                   {...(rating.overall.average === null ? {} : { summary: FEEDBACK.results.chartSummary(ONE_DECIMAL.format(rating.overall.average / 1000)) })}
                 />
-              </Card>
-            </li>
-          );
-        })}
-      </CardGrid>
-    </Section>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </DashRow>
   );
 }

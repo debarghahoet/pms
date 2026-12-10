@@ -6,6 +6,7 @@ import { Button, InlineMessage, toast } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, PageError } from '../../../shared/layout.tsx';
+import { Dash } from '../../_kit/dash.tsx';
 import { RequestStateChip } from '../common/StateChips.tsx';
 import { FEEDBACK } from '../copy.ts';
 import { CommentsSection } from './CommentsSection.tsx';
@@ -48,13 +49,15 @@ export function ResultsPage(): ReactNode {
       actions={full ? <Button onPress={download}>{FEEDBACK.results.download}</Button> : null}
     >
       {outOfDate ? <PageError variant="warning" /> : null}
-      {hasRatings ? <ResultTiles data={data} full={full} /> : null}
-      {data.withheldGroups.length > 0 ? (
-        <InlineMessage variant="warning">{FEEDBACK.results.withheld(data.withheldGroups.map((group) => FEEDBACK.relationshipGroup[group]).join(', '), WS_FEEDBACK_MIN_GROUP)}</InlineMessage>
-      ) : null}
-      {!full && data.anonymity === 'anonymous' && data.withheldGroups.length === 0 ? <InlineMessage variant="info">{FEEDBACK.results.anonymousNote}</InlineMessage> : null}
-      {hasRatings ? <RatingsSection data={data} /> : null}
-      {full ? <ResponsesSection data={data} /> : <CommentsSection data={data} />}
+      <Dash>
+        {hasRatings ? <ResultTiles data={data} full={full} /> : null}
+        {data.withheldGroups.length > 0 ? (
+          <InlineMessage variant="warning">{FEEDBACK.results.withheld(data.withheldGroups.map((group) => FEEDBACK.relationshipGroup[group]).join(', '), WS_FEEDBACK_MIN_GROUP)}</InlineMessage>
+        ) : null}
+        {!full && data.anonymity === 'anonymous' && data.withheldGroups.length === 0 ? <InlineMessage variant="info">{FEEDBACK.results.anonymousNote}</InlineMessage> : null}
+        {hasRatings ? <RatingsSection data={data} /> : null}
+        {full ? <ResponsesSection data={data} /> : <CommentsSection data={data} />}
+      </Dash>
     </Page>
   );
 }

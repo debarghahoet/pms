@@ -1,11 +1,11 @@
-// The filters above a list: whose action items and which, and which of everyone's meetings. The skeleton shows them
-// with the URL's values and no `onChange`, so the table below does not move when it arrives.
-import { cx, Select, SelectItem, Toolbar } from '@pms/ui';
+// The toolbar above a list, one row: the filters at its end, each a compact select with its label inside ("Owner: Me"). The skeleton
+// shows them with the URL's values and no `onChange`, so the card below does not move when it arrives.
+import { FilterSelect, SegmentedControl, Toolbar } from '@pms/ui';
 import type { ReactNode } from 'react';
-import cell from '../components/components.module.css';
 import { ONE_ON_ONES } from '../copy.ts';
 import type { ActionOwner, ActionState, EveryoneWhen } from '../model.ts';
-import styles from './list.module.css';
+
+const none = (): void => undefined;
 
 export function ActionFilters({
   owner,
@@ -17,58 +17,50 @@ export function ActionFilters({
   onChange?: (change: { owner?: ActionOwner; state?: ActionState }) => void;
 }): ReactNode {
   const words = ONE_ON_ONES.actions;
+  const owners = [
+    { id: 'me', name: words.owner.me },
+    { id: 'them', name: words.owner.them },
+  ];
+  const states = [
+    { id: 'open', name: words.state.open },
+    { id: 'done', name: words.state.done },
+  ];
   return (
-    <Toolbar aria-label={words.filtersLabel}>
-      <Select<{ id: ActionOwner; name: string }>
-        className={cx(styles.filter)}
-        label={words.owner.label}
-        items={[
-          { id: 'me', name: words.owner.me },
-          { id: 'them', name: words.owner.them },
-          { id: 'all', name: words.owner.all },
-        ]}
-        value={owner}
-        onChange={(key) => onChange?.({ owner: key === 'them' || key === 'all' ? key : 'me' })}
-      >
-        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-      </Select>
-      <Select<{ id: ActionState; name: string }>
-        className={cx(styles.filter)}
-        label={words.state.label}
-        items={[
-          { id: 'open', name: words.state.open },
-          { id: 'done', name: words.state.done },
-          { id: 'all', name: words.state.all },
-        ]}
-        value={state}
-        onChange={(key) => onChange?.({ state: key === 'done' || key === 'all' ? key : 'open' })}
-      >
-        {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-      </Select>
-    </Toolbar>
+    <Toolbar
+      aria-label={words.filtersLabel}
+      end={
+        <>
+          <FilterSelect
+            label={words.owner.label}
+            allLabel={words.owner.all}
+            options={owners}
+            value={owner === 'all' ? undefined : owner}
+            onChange={onChange === undefined ? none : (id) => onChange({ owner: id === 'them' ? 'them' : id === undefined ? 'all' : 'me' })}
+          />
+          <FilterSelect
+            label={words.state.label}
+            allLabel={words.state.all}
+            options={states}
+            value={state === 'all' ? undefined : state}
+            onChange={onChange === undefined ? none : (id) => onChange({ state: id === 'done' ? 'done' : id === undefined ? 'all' : 'open' })}
+          />
+        </>
+      }
+    />
   );
 }
 
-/** The tab of everyone's meetings: which meetings, and the line that says what an administrator sees of them. */
+/** The tab of everyone's meetings: which meetings. */
 export function EveryoneFilters({ when, onChange }: { when: EveryoneWhen; onChange?: (when: EveryoneWhen) => void }): ReactNode {
   const words = ONE_ON_ONES.list;
+  const options = [
+    { id: 'upcoming', name: words.when.upcoming },
+    { id: 'past', name: words.when.past },
+  ];
   return (
-    <>
-      <Toolbar aria-label={words.filtersLabel}>
-        <Select<{ id: EveryoneWhen; name: string }>
-          className={cx(styles.filter)}
-          label={words.when.label}
-          items={[
-            { id: 'upcoming', name: words.when.upcoming },
-            { id: 'past', name: words.when.past },
-          ]}
-          value={when}
-          onChange={(key) => onChange?.(key === 'past' ? 'past' : 'upcoming')}
-        >
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
-      </Toolbar>
-      <p className={cell.muted}>{words.everyoneNote}</p>
-    </>
+    <Toolbar
+      aria-label={words.filtersLabel}
+      end={<SegmentedControl aria-label={words.when.label} options={options.map((option) => ({ id: option.id, label: option.name }))} value={when} onChange={onChange === undefined ? none : (id) => onChange(id === 'past' ? 'past' : 'upcoming')} />}
+    />
   );
 }

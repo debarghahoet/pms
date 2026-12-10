@@ -9,6 +9,14 @@ type AmendReason = Exclude<(typeof AMEND_REASONS)[number], 'returned'>;
 export const CHECKIN = 'Check-in';
 
 export const EDITOR = {
+  /** The step list's words, for the form shown a part at a time. */
+  steps: {
+    position: (current: number, total: number): string => `Part ${current} of ${total}`,
+    previous: 'Previous',
+    next: 'Next',
+    first: 'This is the first part',
+    done: 'done',
+  },
   title: (subject: string, programme: string) => `Check-in with ${subject} · ${programme}`,
   back: { href: '/tasks', label: 'My tasks' },
   /** 09 SCR-04 "Delegated": the attribution preview. */
@@ -24,6 +32,10 @@ export const EDITOR = {
   pointerGuidance: "One specific thing, in a sentence. Example: 'Shipped the billing retry fix; next, pair with QA earlier.'",
   /** 09 §9.4: always shown. */
   count: (used: number, max: number) => `${used} of ${max} characters`,
+  /** The step list's names for the parts that have no question of their own. */
+  datePart: 'Date',
+  concernAndDatePart: 'Concern and date',
+  stepsLabel: 'Parts of this check-in',
   carriedHeading: 'Actions carried forward',
   /** 09's "No earlier check-ins or open actions" claims what the record doesn't say, so *(proposal)*. */
   noneCarried: 'No open action items from earlier check-ins.',
@@ -139,8 +151,20 @@ export const RECORD = {
   locked: (at: string) => `Submitted ${at}. It's locked.`,
   lockedAmend: "To correct it, choose Amend. You'll need to give a reason.",
   amend: 'Amend',
+  heading: 'Check-in',
+  summary: 'Check-in summary',
+  held: 'Held on',
+  writtenBy: 'Written by',
+  versionLabel: 'Version',
+  concernLabel: 'Concern raised',
+  concernNote: 'About the concern',
+  ackLabel: 'Acknowledgement',
+  ackDone: 'Acknowledged',
+  ackWaiting: 'Waiting',
+  yes: 'Yes',
+  no: 'No',
   pointers: 'Pointers',
-  actions: 'Actions',
+  actions: 'Action items',
   noActions: 'No action items.', // *(proposal)*
   concern: (raised: boolean) => `Concern raised: ${raised ? 'Yes' : 'No'}`,
   notAnswered: 'Not answered', // 12 CMP-52 *(proposal)*
@@ -188,6 +212,8 @@ export const AMEND = {
   title: (subject: string) => `Amend the check-in with ${subject}`, // *(proposal)*
   documentTitle: 'Amend check-in', // *(proposal)*
   back: 'Check-in',
+  reasonPart: 'Reason',
+  stepsLabel: 'Parts of this amendment',
   reasonLabel: 'Why are you changing it?', // *(proposal)*
   reasons: { correction: 'To correct a mistake', added_detail: 'To add detail', other: 'Another reason' }, // *(proposal)*
   noteLabel: 'Reason (optional)', // *(proposal)*

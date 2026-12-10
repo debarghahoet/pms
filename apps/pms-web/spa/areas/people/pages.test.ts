@@ -15,6 +15,17 @@ import { ADMIN, adminRow, AT, DEPARTMENTS, departmentsOf, directoryOf, main, ope
 
 usePeopleTestSetup();
 
+/** The row menus of the admin table: a quiet round button for each person, named "Actions: <name>". */
+const rowMenus = () => screen.getAllByRole('button', { name: new RegExp(`^${PEOPLE.actions.menuLabel}: `) });
+/** Opens the table card's own menu, where the test email is. */
+const openCardMenu = () => act(() => fireEvent.click(screen.getByRole('button', { name: PEOPLE.cards.more })));
+/** Chooses "Send a test email" from the card's menu. */
+async function sendTestEmail(): Promise<void> {
+  openCardMenu();
+  const item = await screen.findByRole('menuitem', { name: PEOPLE.admin.testEmail.action });
+  act(() => fireEvent.click(item));
+}
+
 describe('People: the directory', () => {
   it('shows everyone the people, each with their designation, department and manager, and no address', async () => {
     const worker = signedIn({}, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf() });
@@ -56,7 +67,9 @@ describe('People: the directory', () => {
   it('says nobody matches, with one action that clears the filters', async () => {
     const worker = signedIn({}, { ...directoryOf(PEOPLE_CARDS), ...departmentsOf() });
     await open('/people?q=zzz', worker, PEOPLE.directory.noMatch.title);
-    expect(within(main()).getByRole('heading', { level: 2 }).textContent).toBe(PEOPLE.directory.noMatch.title);
+    // the empty card keeps the table card's header (its h2) and says it in one line: no heading of its own
+    expect(within(main()).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([PEOPLE.cards.directory]);
+    expect(within(main()).getByText(new RegExp(PEOPLE.directory.noMatch.title))).toBeTruthy();
     await press(PEOPLE.filters.clear);
     expect(await screen.findByText('Tech Engineer A')).toBeTruthy();
   });
@@ -64,17 +77,20 @@ describe('People: the directory', () => {
   it('says there is nobody yet, with nothing to press for someone who cannot add people', async () => {
     const worker = signedIn({}, { ...directoryOf([]), ...departmentsOf([]) });
     await open('/people', worker, PEOPLE.directory.empty.title);
-    expect(screen.getByText(PEOPLE.directory.empty.other)).toBeTruthy();
+    expect(screen.getByText(PEOPLE.directory.empty.other, { exact: false })).toBeTruthy();
     expect(within(main()).queryByRole('button', { name: PEOPLE.admin.add })).toBeNull();
   });
 
   it('gives an admin one primary action, in the header and in the empty state, which opens the add drawer', async () => {
     const worker = signedIn(ADMIN, { ...directoryOf([]), ...departmentsOf([]), ...rosterOf([]) });
     const { router } = await open('/people', worker, PEOPLE.directory.empty.title);
-    expect(screen.getByText(PEOPLE.directory.empty.admin)).toBeTruthy();
+    expect(screen.getByText(PEOPLE.directory.empty.admin, { exact: false })).toBeTruthy();
     const buttons = screen.getAllByRole('button', { name: PEOPLE.admin.add });
     expect(buttons).toHaveLength(2);
+    // one filled button, in the header: the empty state's is quiet
+    expect(buttons.map((button) => button.getAttribute('data-variant'))).toEqual(['primary', 'quiet']);
     expect(document.querySelectorAll('[data-tour="people.primary"]')).toHaveLength(1);
+    expect(main().textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
     act(() => fireEvent.click(buttons[0] as HTMLElement));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ add: 'one' }));
     expect(await screen.findByRole('dialog', { name: PEOPLE.form.addTitle })).toBeTruthy();
@@ -171,7 +187,7 @@ describe('People: the admin table', () => {
     expect(rows[0]?.textContent).toContain('tech.manager.a@synthetic.example');
     expect(rows[0]?.textContent).toContain(PEOPLE.admin.adminChip);
     expect(rows[1]?.textContent).toContain('Invited');
-    expect(rows[1]?.textContent).toContain(PEOPLE.admin.invitation.not_configured);
+    expect(rows[1]?.textContent).toContain(PEOPLE.admin.sendStates.not_configured); // the invitation's send state is its own chip
     expect(rows[2]?.textContent).toContain('Deactivated');
     expect(document.querySelectorAll('[data-tour="people.list"]')).toHaveLength(1);
     expect(document.querySelector('[data-tour="people.bulk"]')).not.toBeNull();
@@ -190,7 +206,7 @@ describe('People: the admin table', () => {
     await open('/people', worker); // the directory, not the admin table: the figures are above all three views
     const strip = (label: string) => screen.getByRole('group', { name: label });
     expect(strip(PEOPLE.admin.tiles.active.label).textContent).toContain(PEOPLE.admin.tiles.of(3));
-    expect(strip(PEOPLE.admin.tiles.invited.label).textContent).toContain(PEOPLE.admin.tiles.invited.helper);
+    expect(within(strip(PEOPLE.admin.tiles.invited.label)).getByRole('button', { name: `About ${PEOPLE.admin.tiles.invited.label}` })).toBeTruthy(); // the definition is in the info tooltip, not a line under the figure
     expect(strip(PEOPLE.admin.tiles.departments.label).textContent).toContain(PEOPLE.admin.tiles.departments.largest('Technology', 2));
     const links = (name: string) => within(main()).getByRole('link', { name }).getAttribute('href');
     expect(links(PEOPLE.admin.tiles.active.see)).toBe('/people?view=admin&state=active');
@@ -201,7 +217,7 @@ describe('People: the admin table', () => {
   it('offers each person the actions that fit their state', async () => {
     const worker = adminWorker();
     await open('/people?view=admin', worker);
-    const menus = screen.getAllByRole('button', { name: PEOPLE.actions.menuLabel });
+    const menus = rowMenus();
     expect(menus).toHaveLength(3);
     const labelsFor = async (button: HTMLElement) => {
       act(() => fireEvent.click(button));
@@ -310,7 +326,7 @@ describe('People: the admin table', () => {
       }),
     });
     await open('/people?view=admin', worker);
-    act(() => fireEvent.click(screen.getAllByRole('button', { name: PEOPLE.actions.menuLabel })[1] as HTMLElement));
+    act(() => fireEvent.click(rowMenus()[1] as HTMLElement));
     const item = await screen.findByRole('menuitem', { name: PEOPLE.actions.deactivate });
     act(() => fireEvent.click(item));
     const dialog = await screen.findByRole('alertdialog', { name: PEOPLE.actions.deactivateConfirm.title('Tech Engineer A') });
@@ -330,7 +346,7 @@ describe('People: the admin table', () => {
       ...on(WS_PEOPLE_ENDPOINTS['API-307'], () => apiError('CONFLICT_STATE', 409, { refusal: 'last_admin' })),
     });
     await open('/people?view=admin', worker);
-    act(() => fireEvent.click(screen.getAllByRole('button', { name: PEOPLE.actions.menuLabel })[0] as HTMLElement));
+    act(() => fireEvent.click(rowMenus()[0] as HTMLElement));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: PEOPLE.actions.removeAdmin })));
     const dialog = await screen.findByRole('alertdialog');
     act(() => fireEvent.click(within(dialog).getByRole('button', { name: PEOPLE.actions.removeAdminConfirm.confirm })));
@@ -339,7 +355,7 @@ describe('People: the admin table', () => {
 
   /** Opens the actions of the invited person's row (the second) and chooses one. */
   async function chooseForInvited(name: string): Promise<void> {
-    act(() => fireEvent.click(screen.getAllByRole('button', { name: PEOPLE.actions.menuLabel })[1] as HTMLElement));
+    act(() => fireEvent.click(rowMenus()[1] as HTMLElement));
     const item = await screen.findByRole('menuitem', { name });
     act(() => fireEvent.click(item));
   }
@@ -397,7 +413,8 @@ describe('People: the admin table', () => {
   it('says there is nobody yet, with one action that adds a person', async () => {
     const worker = signedIn(ADMIN, { ...directoryOf([]), ...departmentsOf([]), ...rosterOf([]) });
     await open('/people?view=admin', worker, PEOPLE.admin.empty.title);
-    const empty = within(main()).getByText(PEOPLE.admin.empty.title).closest('[data-component="empty-state"]') as HTMLElement;
+    const empty = main().querySelector('[data-component="empty-card"]') as HTMLElement;
+    expect(within(empty).getByText(new RegExp(PEOPLE.admin.empty.title))).toBeTruthy();
     expect(within(empty).getByRole('button', { name: PEOPLE.admin.add })).toBeTruthy();
   });
 
@@ -424,8 +441,9 @@ describe('People: the admin table', () => {
     const add = screen.getByRole('button', { name: PEOPLE.admin.add });
     expect(add.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByRole('button', { name: PEOPLE.admin.addMany }).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByRole('button', { name: PEOPLE.admin.testEmail.action }).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.queryByRole('button', { name: /View as/ })).toBeNull();
+    openCardMenu();
+    expect((await screen.findByRole('menuitem', { name: PEOPLE.admin.testEmail.action })).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.queryByRole('menuitem', { name: /View as/ })).toBeNull();
   });
 });
 
@@ -436,20 +454,20 @@ describe('People: the test email', () => {
   it('sends one and says it went', async () => {
     const worker = setup({ result: 'sent', step: null, code: null });
     await open('/people?view=admin', worker);
-    await press(PEOPLE.admin.testEmail.action);
+    await sendTestEmail();
     expect((await screen.findAllByText(PEOPLE.admin.testEmail.sent)).length).toBeGreaterThan(0);
     expect(posts(worker, '/api/v1/people/test-email')).toHaveLength(1);
   });
 
   it('says when email is not set up, with no code', async () => {
     await open('/people?view=admin', setup({ result: 'not_configured', step: null, code: null }));
-    await press(PEOPLE.admin.testEmail.action);
+    await sendTestEmail();
     expect((await screen.findAllByText(PEOPLE.admin.testEmail.notConfigured)).length).toBeGreaterThan(0);
   });
 
   it("gives the server's reply code in plain words when it refuses", async () => {
     await open('/people?view=admin', setup({ result: 'failed', step: 'auth', code: 535 }));
-    await press(PEOPLE.admin.testEmail.action);
+    await sendTestEmail();
     expect((await screen.findAllByText(PEOPLE.admin.testEmail.failed)).length).toBeGreaterThan(0);
     expect((await screen.findAllByText(testEmailFailure('auth', 535))).length).toBeGreaterThan(0);
     expect(testEmailFailure('auth', 535)).toBe('The mail server refused the sign-in (reply 535). Check the username and password.');
@@ -704,7 +722,8 @@ describe('People: departments', () => {
   it('says there are none yet, with one action that adds one', async () => {
     const worker = signedIn(ADMIN, { ...directoryOf([]), ...departmentsOf([]), ...rosterOf([]) });
     await open('/people?view=departments', worker, PEOPLE.departments.empty.title);
-    const empty = within(main()).getByText(PEOPLE.departments.empty.title).closest('[data-component="empty-state"]') as HTMLElement;
+    const empty = main().querySelector('[data-component="empty-card"]') as HTMLElement;
+    expect(within(empty).getByText(new RegExp(PEOPLE.departments.empty.title))).toBeTruthy();
     expect(within(empty).getByRole('button', { name: PEOPLE.departments.add })).toBeTruthy();
   });
 });
@@ -736,8 +755,9 @@ describe("People: a person's own page", () => {
     });
     await openApp(`/people/${fakeId(2)}`, worker);
     expect(await screen.findByText('tech.engineer.a@synthetic.example')).toBeTruthy();
-    expect(screen.getByText(/Invitation sent/)).toBeTruthy();
+    expect(screen.getByText(PEOPLE.admin.sendStates.sent)).toBeTruthy(); // the send state is a chip
     expect(screen.getByRole('button', { name: /View as/ })).toBeTruthy();
+    expect(screen.getByText(PEOPLE.details.roles.member)).toBeTruthy();
   });
 
   it("reads an admin's row with the page, so the state and the actions are there at first paint", async () => {
@@ -761,7 +781,7 @@ describe("People: a person's own page", () => {
     await screen.findByRole('heading', { level: 1, name: 'Tech Engineer A' });
     const header = document.querySelector('[data-component="page-header"]') as HTMLElement;
     expect(within(header).getByRole('button', { name: PEOPLE.actions.edit })).toBeTruthy();
-    expect(within(header).getByText(PEOPLE.admin.states.active)).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: PEOPLE.details.summary })).getByText(PEOPLE.admin.states.active)).toBeTruthy(); // the state is in the summary row, once
   });
 
   it('is "Page not found" for a person nobody may see', async () => {

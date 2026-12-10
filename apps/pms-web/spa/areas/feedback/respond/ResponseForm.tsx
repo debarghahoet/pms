@@ -1,12 +1,12 @@
 // The response form (rule 17: long writing gets a page of its own): a reviewer answers the request's questions, submits,
-// and may come back to change the answers until the request is closed. Or declines, with a reason. The outline beside it
-// ticks each question once it has an answer, so the person always sees what is left.
+// and may come back to change the answers until the request is closed. Or declines, with a reason. The questions come one at a
+// time (the kit's FormSteps), the step list ticking each once it has an answer, so the person always sees what is left.
 import type { WsFeedbackDetail } from '@pms/contracts/api';
-import { Button, type FormError, FormShell, InlineMessage, toast } from '@pms/ui';
+import { Button, type FormError, FormShell, FormSteps, InlineMessage, toast } from '@pms/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { writeMessage } from '../../../shared/write.ts';
-import { Outlined, SectionOutline } from '../../_kit/parts.tsx';
+import { useSteps } from '../../_kit/useSteps.ts';
 import { DeclineDialog } from '../common/DeclineDialog.tsx';
 import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
@@ -35,14 +35,32 @@ export function ResponseForm({ detail, mine }: { detail: WsFeedbackDetail; mine:
 
   const refused = writeMessage(send.error);
   const name = detail.subject.displayName;
-  const outline = detail.questions.map((question) => ({ id: fieldId(question.id), label: question.text, done: isAnswered(question, draft) }));
+  const steps = useSteps(
+    detail.questions.map((question, index) => ({
+      id: question.id,
+      label: FEEDBACK.respond.part(index + 1),
+      done: isAnswered(question, draft),
+      owns: (id: string) => id === fieldId(question.id),
+      content: (
+        <QuestionField
+          question={question}
+          rating={draft.ratings[question.id] ?? null}
+          text={draft.texts[question.id] ?? ''}
+          error={errors.find((entry) => entry.fieldId === fieldId(question.id))?.message}
+          onRating={(rating) => setDraft((prev) => ({ ...prev, ratings: { ...prev.ratings, [question.id]: rating } }))}
+          onText={(value) => setDraft((prev) => ({ ...prev, texts: { ...prev.texts, [question.id]: value } }))}
+        />
+      ),
+    })),
+    validate,
+    () => send.mutateAsync({ answers: answersOf(detail.questions, draft) }),
+  );
   return (
-    <Outlined outline={<SectionOutline label={FEEDBACK.respond.outlineLabel} items={outline} progress={FEEDBACK.respond.outlineProgress} status={FEEDBACK.respond.outlineStatus} />}>
+    <>
       <FormShell
         variant="submit-only"
         errors={errors}
-        validate={validate}
-        onSubmit={() => send.mutateAsync({ answers: answersOf(detail.questions, draft) })}
+        {...steps.shell}
         submitLabel={editing ? FEEDBACK.respond.update : FEEDBACK.respond.submit}
         pendingLabel={editing ? FEEDBACK.respond.updating : FEEDBACK.respond.submitting}
         hint={FEEDBACK.respond.hint}
@@ -61,19 +79,9 @@ export function ResponseForm({ detail, mine }: { detail: WsFeedbackDetail; mine:
             {refused}
           </InlineMessage>
         ) : null}
-        {detail.questions.map((question) => (
-          <QuestionField
-            key={question.id}
-            question={question}
-            rating={draft.ratings[question.id] ?? null}
-            text={draft.texts[question.id] ?? ''}
-            error={errors.find((entry) => entry.fieldId === fieldId(question.id))?.message}
-            onRating={(rating) => setDraft((prev) => ({ ...prev, ratings: { ...prev.ratings, [question.id]: rating } }))}
-            onText={(value) => setDraft((prev) => ({ ...prev, texts: { ...prev.texts, [question.id]: value } }))}
-          />
-        ))}
+        <FormSteps aria-label={FEEDBACK.respond.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={FEEDBACK.respond.steps} />
       </FormShell>
       <DeclineDialog requestId={detail.id} isOpen={declining} onOpenChange={setDeclining} onDone={toGive} />
-    </Outlined>
+    </>
   );
 }

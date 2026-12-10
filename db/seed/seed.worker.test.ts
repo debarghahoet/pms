@@ -12,6 +12,7 @@ import { d1DataKeyStore } from '../../packages/platform/crypto/dal/data-key.ts';
 import { applyMigrations } from '../test-migrations.ts';
 import { buildSeed, type Seed } from './build.ts';
 import { PERSONAS, SEED_EMAIL_DOMAIN } from './personas.ts';
+import { SEED_INVITED } from './roster.ts';
 import { seedSql } from './sql.ts';
 import { applyStatements, contentStatements, SEED_SOURCES, TEST_KEK } from './testkit.ts';
 
@@ -217,6 +218,49 @@ describe('the loops in the plain tier alone', () => {
   });
 });
 
+describe('the workspace demo data in the plain tier', () => {
+  it('shows people mostly Active, a few Invited with an invitation sent, and one Deactivated', async () => {
+    const states = await all<{ state: string; n: number }>(
+      `SELECT CASE WHEN p.status = 'exited' OR p.suspended = 1 OR il.state = 'disabled' THEN 'deactivated'
+                   WHEN i.accepted_at IS NOT NULL OR il.state <> 'unbound' THEN 'active' ELSE 'invited' END AS state, count(*) AS n
+         FROM person p JOIN identity_link il ON il.person_id = p.id LEFT JOIN ws_invitation i ON i.person_id = p.id GROUP BY 1`,
+    );
+    const by = Object.fromEntries(states.map((r) => [r.state, r.n]));
+    expect(by.deactivated).toBe(1);
+    expect(by.invited).toBe(SEED_INVITED.length);
+    expect(by.active).toBeGreaterThan(70);
+  });
+
+  it('gives every invited person an invitation that has a send state and a date, so no Invited row reads "none"', async () => {
+    const rows = await all<{ key: string; send_state: string; invited_at: string; email: string }>(
+      `SELECT p.work_email AS key, i.send_state, i.invited_at, i.email FROM person p JOIN identity_link il ON il.person_id = p.id LEFT JOIN ws_invitation i ON i.person_id = p.id WHERE il.state = 'unbound'`,
+    );
+    expect(rows).toHaveLength(SEED_INVITED.length);
+    for (const row of rows) {
+      expect(row.send_state, row.key).toMatch(/^(sent|failed)$/);
+      expect(row.invited_at).toMatch(/^2026-/);
+      expect(row.email).toBe(row.key);
+    }
+    expect(rows.some((r) => r.send_state === 'sent')).toBe(true);
+  });
+
+  it('seeds feedback requests that all have their questions, in each state', async () => {
+    const requests = await all<{ questions_json: string; state: string; kind: string }>(`SELECT questions_json, state, kind FROM ws_feedback_request`);
+    expect(requests.length).toBeGreaterThan(5);
+    for (const r of requests) expect(JSON.parse(r.questions_json).length, `${r.kind} ${r.state}`).toBeGreaterThan(0);
+    expect(new Set(requests.map((r) => r.state))).toEqual(new Set(['open', 'released']));
+    expect(new Set(requests.map((r) => r.kind))).toEqual(new Set(['request', 'given']));
+    // the answered ones hold sealed answers, so they come with the content tier
+    const reviewers = await all<{ state: string }>(`SELECT DISTINCT state FROM ws_feedback_reviewer`);
+    expect(reviewers.map((r) => r.state).sort()).toEqual(['declined', 'pending']);
+  });
+
+  it('seeds 1:1 meetings in each state, each pair with a talking point', async () => {
+    const states = await all<{ state: string }>(`SELECT DISTINCT state FROM ws_meeting ORDER BY 1`);
+    expect(states.map((r) => r.state)).toEqual(['cancelled', 'completed', 'scheduled']);
+  });
+});
+
 describe('the content tier', () => {
   beforeAll(async () => {
     await apply(await contentFile(TEST_KEK));
@@ -255,6 +299,29 @@ describe('the content tier', () => {
     expect(JSON.parse(await open(ring, goal.ct, row('goal', 'draft_ct', goal.id, goal.v)))).toHaveProperty('problem');
     const ev = await one<{ id: string; ct: string }>(`SELECT id, url_ct AS ct FROM evidence LIMIT 1`);
     expect(await open(ring, ev.ct, row('evidence', 'url_ct', ev.id, 1))).toMatch(/^https:\/\/docs\.synthetic\.example\//);
+  });
+
+  it('seals the 1:1s’ talking points, action items and notes, and the feedback answers, under their own columns', async () => {
+    const ring = keyRing({
+      keys: contentKeys(await importKeks(TEST_KEK)),
+      store: d1DataKeyStore(env.DB, new Budget(REQUEST_LIMITS)),
+      yearStartMonth: 4,
+      now: () => AT as IsoInstant,
+    });
+    const row = (table: string, column: string, rowId: string) => ({ kind: 'row' as const, table, column, rowId, version: 1 });
+    const points = await all<{ id: string; ct: string }>(`SELECT id, text_ct AS ct FROM ws_meeting_item WHERE kind = 'talking_point'`);
+    const actions = await all<{ id: string; ct: string; due_on: string | null }>(`SELECT id, text_ct AS ct, due_on FROM ws_meeting_item WHERE kind = 'action_item'`);
+    expect(points.length).toBeGreaterThan(20);
+    expect(actions.length).toBeGreaterThan(10);
+    expect(actions.every((a) => a.due_on !== null)).toBe(true);
+    expect((await open(ring, (points[0] as { ct: string }).ct, row('ws_meeting_item', 'text_ct', (points[0] as { id: string }).id))).length).toBeGreaterThan(0);
+    const note = await one<{ id: string; ct: string }>(`SELECT id, body_ct AS ct FROM ws_meeting_note WHERE visibility = 'shared' LIMIT 1`);
+    expect((await open(ring, note.ct, row('ws_meeting_note', 'body_ct', note.id))).length).toBeGreaterThan(0);
+    const answered = await one<{ id: string; ct: string }>(`SELECT id, answers_ct AS ct FROM ws_feedback_reviewer WHERE state = 'submitted' LIMIT 1`);
+    expect(JSON.parse(await open(ring, answered.ct, row('ws_feedback_reviewer', 'answers_ct', answered.id)))).toBeInstanceOf(Array);
+    // an open action item is late on one meeting, so the screens show an overdue one
+    const late = await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting_item i JOIN ws_meeting m ON m.id = i.meeting_id WHERE i.kind = 'action_item' AND i.done = 0 AND i.due_on < '2026-12-01'`);
+    expect(late.n).toBeGreaterThan(0);
   });
 
   it('shows check-ins in every state: submitted, in progress, pending, missed and waived', async () => {

@@ -24,28 +24,28 @@ describe('Feedback: the question settings', () => {
     expect(worker.calls).not.toContain('GET /api/v1/feedback/settings');
   });
 
-  it('keeps its headings in order, one h1 and a labelled group for each question, and every field has its label', async () => {
+  it('lists the questions as compact rows in one card, with one h1 and the card as an h2', async () => {
     await openFeedback(signedIn(ADMIN, settings()), '/feedback/settings');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    for (const [index] of QUESTIONS.entries()) {
-      const group = screen.getByRole('region', { name: FEEDBACK.settings.question(index + 1) });
-      expect(within(group).getByRole('textbox', { name: FEEDBACK.settings.text })).toBeTruthy();
-      expect(within(group).getByRole('checkbox', { name: FEEDBACK.settings.required })).toBeTruthy();
-    }
+    const table = screen.getByRole('table', { name: FEEDBACK.settings.card });
+    expect(within(table).getAllByRole('row')).toHaveLength(QUESTIONS.length + 1);
+    expect(within(table).getByText(FEEDBACK.settings.kinds.rating)).toBeTruthy();
     const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
     levels.forEach((level, index) => expect(level - (levels[index - 1] ?? 0), `heading ${String(index)}`).toBeLessThanOrEqual(1));
   });
 
-  it('saves the reworded questions, and refuses one longer than the contract allows', async () => {
+  it('rewords a question in a dialog, refuses one longer than the contract allows, and saves from the page header', async () => {
     const worker = signedIn(ADMIN, { ...settings(), ...save() });
     await openFeedback(worker, '/feedback/settings');
-    const first = screen.getAllByRole('textbox', { name: FEEDBACK.settings.text })[0] as HTMLInputElement;
-    await act(() => fireEvent.change(first, { target: { value: 'x'.repeat(QUESTION_MAX + 1) } }));
-    await press(FEEDBACK.settings.save);
+    await act(() => fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${FEEDBACK.settings.actions}`) })[0] as HTMLElement));
+    const edit = await screen.findByRole('menuitem', { name: FEEDBACK.settings.edit });
+    await act(() => fireEvent.click(edit));
+    const field = (await screen.findByRole('textbox', { name: FEEDBACK.settings.text })) as HTMLInputElement;
+    await act(() => fireEvent.change(field, { target: { value: 'x'.repeat(QUESTION_MAX + 1) } }));
+    await press(FEEDBACK.settings.done);
     expect((await screen.findAllByText(FEEDBACK.settings.textTooLong)).length).toBeGreaterThan(0);
-    expect(posts(worker, '/api/v1/feedback/settings')).toHaveLength(0);
-
-    await act(() => fireEvent.change(first, { target: { value: 'Delivers on commitments.' } }));
+    await act(() => fireEvent.change(field, { target: { value: 'Delivers on commitments.' } }));
+    await press(FEEDBACK.settings.done);
     await press(FEEDBACK.settings.save);
     expect((await screen.findAllByText(FEEDBACK.settings.saved)).length).toBeGreaterThan(0);
     const [sent] = posts(worker, '/api/v1/feedback/settings');

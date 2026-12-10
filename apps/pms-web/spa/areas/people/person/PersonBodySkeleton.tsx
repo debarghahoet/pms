@@ -6,19 +6,23 @@ import type { ReactNode } from 'react';
 import { PEOPLE } from '../copy.ts';
 import styles from './person.module.css';
 
-const BAR_WIDTHS = ['55%', '45%', '35%', '30%', '60%', '35%', '40%', '50%'] as const;
+const BAR_WIDTHS = ['55%', '45%', '35%', '30%', '25%', '60%', '35%', '40%', '50%'] as const;
 
-export function PersonBodySkeleton({ admin }: { admin: boolean }): ReactNode {
+/** `drawer`: the head and every row; `page`: only the admin's rows the summary row does not hold. */
+export function PersonBodySkeleton({ admin, where = 'drawer' }: { admin: boolean; where?: 'drawer' | 'page' }): ReactNode {
   const words = PEOPLE.details;
-  const terms = [words.department, words.manager, words.reports, ...(admin ? [words.state, words.email, words.employment, words.joined, words.invitation] : [])];
+  const page = where === 'page';
+  const terms = [...(page ? [] : [words.department, words.manager, words.reports]), ...(admin ? [...(page ? [] : [words.state, words.role]), words.email, words.employment, words.joined, words.invitation] : [])];
   return (
     <div className={styles.details} aria-busy="true">
-      <div className={styles.head}>
-        <Avatar name="" size="lg" />
-        <span className={styles.headText}>
-          <SkeletonBar width="40%" />
-        </span>
-      </div>
+      {page ? null : (
+        <div className={styles.head}>
+          <Avatar name="" size="lg" />
+          <span className={styles.headText}>
+            <SkeletonBar width="40%" />
+          </span>
+        </div>
+      )}
       <SummaryList items={terms.map((term, index) => ({ term, value: <SkeletonBar width={BAR_WIDTHS[index] ?? '50%'} /> }))} />
     </div>
   );

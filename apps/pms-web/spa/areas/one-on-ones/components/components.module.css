@@ -30,8 +30,25 @@
     overflow-wrap: anywhere;
   }
 
-  /* an item that is done: the same words, muted (its chip says so in words) */
+  /* an item that is done: the same words, muted (its mark says so) */
   .name[data-done="true"] {
+    color: var(--color-text-muted);
+  }
+
+  /* the state of an item that cannot be ticked: a muted mark in a box of its own, so open and done rows line up */
+  .markedRow {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  /* as tall as the words' first line, so the mark sits on it whatever the words' length */
+  .mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-block-size: var(--text-ui-lh);
     color: var(--color-text-muted);
   }
 
@@ -73,7 +90,7 @@
     }
   }
 
-  /* an item's row: its words, then what is known about it, with its menu at the end */
+  /* an item's row: its words, then what is known about it, with its menu at the end; no lines between rows */
   .items {
     display: grid;
     margin: 0;
@@ -88,12 +105,7 @@
     align-items: start;
     gap: var(--space-2);
     padding-block: var(--space-2);
-    border-block-end: var(--size-border) solid var(--color-border);
     min-inline-size: 0;
-  }
-
-  .item:last-child {
-    border-block-end: 0;
   }
 
   .itemMain {

@@ -2,24 +2,6 @@
    fields; a titled block. Nothing here sets a size that changes with state, so nothing moves when data arrives. The
    skeleton (../skeleton.tsx) draws the same boxes. */
 @layer components {
-  /* the views' content: 24 apart, as the page's header is from its body */
-  .stack {
-    display: grid;
-    gap: var(--space-6);
-    min-inline-size: 0;
-  }
-
-  /* a table that is still loading, failed or empty is as tall as the rows it will hold, so nothing below it moves */
-  .listBox {
-    min-block-size: calc(var(--size-row-regular) * 6);
-  }
-
-  .listState {
-    display: grid;
-    align-content: start;
-    min-block-size: calc(var(--size-row-regular) * 6);
-  }
-
   /* forms in a drawer or a dialog: 16 apart, two to a row from 600 px where the fields are short */
   .form {
     display: grid;
