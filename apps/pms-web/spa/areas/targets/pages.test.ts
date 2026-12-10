@@ -191,7 +191,7 @@ describe('My targets: the toolbar and the cards\' period', () => {
   it('narrows the list to the quarter in the address, and reads nothing again for it', async () => {
     const worker = signedIn({}, mine([CAMPAIGN, SPEND, OTHER]));
     const { go } = await openTargets(worker, '/targets?period=2026-Q1');
-    expect(screen.getByRole('heading', { level: 2, name: TARGETS.mine.empty.title })).toBeTruthy(); // none in that quarter: no dead "Clear filters"
+    expect(screen.getByText(TARGETS.mine.empty.current)).toBeTruthy(); // none in that quarter: no dead "Clear filters"
     expect(screen.queryByRole('button', { name: TARGETS.noMatch.action })).toBeNull();
     const before = reads(worker, '/api/v1/targets/mine');
     await go('/targets?period=2026-Q4');
@@ -217,8 +217,7 @@ describe('My targets: the toolbar and the cards\' period', () => {
 describe('My targets: the empty state', () => {
   it('says there are none yet and who sets them, with nothing to press, to a person with no team', async () => {
     await openTargets(signedIn({}, mine([])));
-    expect(screen.getByRole('heading', { level: 2, name: TARGETS.mine.empty.title })).toBeTruthy();
-    expect(screen.getByText(TARGETS.mine.empty.body)).toBeTruthy();
+    expect(screen.getByText(TARGETS.mine.empty.current)).toBeTruthy();
     expect(within(screen.getByRole('main')).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
     // the figures keep their place, as the skeleton drew them, and say there is nothing to open
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
@@ -244,8 +243,13 @@ describe('My targets: the empty state', () => {
     expect(screen.getByRole('radiogroup', { name: TARGETS.views.label })).toBeTruthy();
     await press(TARGETS.mine.empty.teamAction);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: 'team' }));
-    expect(await screen.findByRole('heading', { level: 2, name: TARGETS.team.empty.title })).toBeTruthy();
-    expect(screen.getByRole('button', { name: TARGETS.setTarget })).toBeTruthy();
+    expect(await screen.findByText(TARGETS.team.empty.current)).toBeTruthy();
+    // the header keeps its one filled action, and the empty card is one line with no button
+    const set = screen.getAllByRole('button', { name: TARGETS.setTarget });
+    expect(set).toHaveLength(1);
+    expect(set[0]?.getAttribute('data-variant')).toBe('primary');
+    expect(set[0]?.closest('[data-component="page-header"]')).not.toBeNull();
+    expect(within(screen.getByRole('table', { name: TARGETS.team.caption }).closest('section') as HTMLElement).queryByRole('button', { name: TARGETS.setTarget })).toBeNull();
   });
 });
 
@@ -592,7 +596,7 @@ describe('review: what the drawer and the cards offer', () => {
     expect(within(screen.getByRole('main')).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
     expect(primary()).toBeNull();
     const drawer = await screen.findByRole('dialog', { name: next.metricName });
-    await within(drawer).findByText(TARGETS.details.entriesEmpty.body);
+    await within(drawer).findByText(TARGETS.details.entriesEmpty);
     expect(within(drawer).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
   });
 

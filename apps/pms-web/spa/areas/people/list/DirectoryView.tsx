@@ -51,7 +51,7 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
         empty={emptyCardOf({
           filtered: isFiltered(filters),
           noMatch: PEOPLE.directory.noMatch,
-          empty: admin ? PEOPLE.directory.empty.admin : PEOPLE.directory.empty.other,
+          empty: PEOPLE.directory.empty,
           onClear: () => setSearch({ q: undefined, department: undefined, state: undefined }),
         })}
       />
