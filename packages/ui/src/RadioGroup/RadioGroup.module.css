@@ -60,7 +60,7 @@
   }
 
   .option[data-hovered] .circle {
-    border-color: var(--color-accent);
+    background-color: var(--color-bg-hover);                  /* one step of fill; the border never changes on hover */
   }
   .option[data-pressed] .circle {
     background-color: var(--color-bg-pressed);

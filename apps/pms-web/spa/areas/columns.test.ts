@@ -24,7 +24,7 @@ const TABLES: Record<string, readonly { id: string; align?: 'start' | 'end' | un
   'insights: people': PEOPLE_COLUMN_SPECS,
   'one-on-ones: my meetings': meetingColumns('mine', '2026-12-09', 'me'),
   'one-on-ones: everyone': meetingColumns('everyone', '2026-12-09', 'me'),
-  'one-on-ones: action items': actionColumns({ today: '2026-12-09', me: 'me', viewOnly: false, isDone: () => false, onTick: none }),
+  'one-on-ones: action items': actionColumns({ today: '2026-12-09', me: 'me', owner: 'all', state: 'open', viewOnly: false, isDone: () => false, onTick: none }),
   'people: departments': departmentColumns({ peopleHref: () => '' }),
   'people: admin': adminColumns({ actions: {} as never, selfId: 'me', firstId: undefined }),
   'people: directory': DIRECTORY_COLUMNS,

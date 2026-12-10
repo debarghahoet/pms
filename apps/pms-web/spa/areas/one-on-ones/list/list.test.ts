@@ -63,7 +63,7 @@ describe('One-on-ones: the list', () => {
   it('has an empty state with one way forward, and the figures still in their boxes', async () => {
     await openApp('/one-on-ones', signedIn({}, answers([])));
     await waitSettled();
-    expect(screen.getByText(ONE_ON_ONES.empty.upcoming.message)).toBeTruthy();
+    expect(screen.getByText(ONE_ON_ONES.empty.upcoming)).toBeTruthy();
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.next }).textContent).toContain(ONE_ON_ONES.tiles.nextNone);
     expect(screen.getByRole('group', { name: ONE_ON_ONES.tiles.completed }).textContent).toContain(ONE_ON_ONES.tiles.noEarlier);
     expect(screen.getAllByRole('button', { name: ONE_ON_ONES.schedule }).length).toBeGreaterThan(0);
@@ -351,11 +351,17 @@ describe('One-on-ones: a row is one line, 44 high', () => {
     await go('/one-on-ones?tab=everyone');
     const everyone = await screen.findByRole('table', { name: ONE_ON_ONES.list.caption.everyone });
     expect(expectOneLineRows(everyone)).toHaveLength(1);
-    await go('/one-on-ones?tab=actions');
+    await go('/one-on-ones?tab=actions&owner=all');
     const actions = await screen.findByRole('table', { name: ONE_ON_ONES.actions.caption });
     // the owner is the viewer: "You" follows the name on the same line; the overdue chip follows the date
     const [row] = expectOneLineRows(actions, { inline: [ONE_ON_ONES.actions.columns.owner, ONE_ON_ONES.actions.columns.due] });
     expect(row?.textContent).toContain(ONE_ON_ONES.actions.you);
     expect(row?.textContent).toContain(ONE_ON_ONES.actions.overdue);
+    // with "Owner: Me" every row's owner is the viewer: the filter says it, and the column and its "You" go
+    await go('/one-on-ones?tab=actions');
+    const mine = await screen.findByRole('table', { name: ONE_ON_ONES.actions.caption });
+    expect(within(mine).queryByRole('columnheader', { name: ONE_ON_ONES.actions.columns.owner })).toBeNull();
+    expect(within(mine).queryByText(ONE_ON_ONES.actions.you)).toBeNull();
+    expect(within(mine).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([ONE_ON_ONES.actions.columns.item, ONE_ON_ONES.actions.columns.due, ONE_ON_ONES.actions.columns.from]);
   });
 });

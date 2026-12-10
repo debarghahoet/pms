@@ -106,10 +106,10 @@
     position: relative;
     min-inline-size: 0;
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);                                /* a tile has three sizes: 12 (label, unit, comparison), 20 (the percent sign) and 36 (the figure) */
+    line-height: var(--text-xs-lh);
     font-weight: var(--text-label-weight);
-    letter-spacing: var(--text-help-tracking);
+    letter-spacing: var(--text-xs-tracking);
     overflow-wrap: anywhere;                                  /* long labels wrap, never truncate (1.4.12) */
   }
   .chart {
@@ -161,10 +161,10 @@
   .unit {
     margin-inline-start: var(--space-1-5);                    /* "12 of 40" */
     color: var(--color-text-muted);
-    font-size: var(--text-ui);
-    line-height: var(--text-ui-lh);
-    font-weight: var(--text-ui-weight);
-    letter-spacing: var(--text-ui-tracking);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
   }
   .unit[data-flush] {
     margin-inline-start: 0;                                   /* "49%": the percent sign is part of the figure */
@@ -184,10 +184,10 @@
     align-items: center;
     min-block-size: var(--size-chip);                         /* one chip line: the comparison row is the same height in every figure */
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
-    font-weight: var(--text-help-weight);
-    letter-spacing: var(--text-help-tracking);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
     font-variant-numeric: var(--font-numeric);
     overflow-wrap: anywhere;
   }
