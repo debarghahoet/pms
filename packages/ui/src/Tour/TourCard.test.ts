@@ -12,10 +12,12 @@ const card = (extra: Partial<TourCardProps> = {}): ReactElement =>
   h(TourCard, {
     ref: null,
     labels: TOUR_LABELS,
+    words: [
+      { title: 'Your home', body: 'Everything that needs you is here.' },
+      { title: 'Your goals', body: 'Objectives and key results live here.' },
+      { title: 'Feedback', body: 'Ask for it, and give it.' },
+    ],
     index: 1,
-    total: 3,
-    title: 'Your goals',
-    body: 'Objectives and key results live here.',
     placement: 'bottom',
     onSkip: () => undefined,
     onBack: () => undefined,
@@ -34,7 +36,7 @@ describe('TourCard', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('false');
     expect(dialog.dataset['placement']).toBe('bottom');
     expect(dialog.textContent).toContain(TOUR_LABELS.step(2, 3));
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Your goals');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Your goals'); // the other steps' headings are hidden
   });
 
   it('offers Skip, Back and Next from a middle step, each a real button that calls its own handler', () => {

@@ -129,7 +129,12 @@ const press = (name: string) => act(() => fireEvent.click(screen.getByRole('butt
 const entries = () => within(screen.getByRole('list', { name: 'Tour entries' }));
 const entry = (name: string) => entries().getByRole('button', { name });
 const pressEntry = (name: string) => act(() => fireEvent.click(entry(name)));
-const stepText = () => screen.getByRole('dialog', { name: 'Guided tour' }).textContent ?? '';
+/** What the card says: its text without the other steps' words, which it keeps hidden so its size never changes. */
+const stepText = () => {
+  const copy = screen.getByRole('dialog', { name: 'Guided tour' }).cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return copy.textContent ?? '';
+};
 /** The step has shown: its words are on the card and the spotlight is open on it (between steps Next does nothing). */
 const onStep = (words: string) =>
   waitFor(() => {

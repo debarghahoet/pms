@@ -6,14 +6,18 @@ import type { TourPlacement } from './geometry.ts';
 import styles from './Tour.module.css';
 import type { TourLabels } from './tourTypes.ts';
 
+/** One step's words. */
+export interface TourCardWords {
+  title: string;
+  body: string;
+}
+
 export interface TourCardProps {
   ref: Ref<HTMLDivElement>;
   labels: TourLabels;
-  /** The step's place, counting from 0, and how many steps there are. */
+  /** Every step's words, in order, and the step on the card, counting from 0. */
+  words: readonly TourCardWords[];
   index: number;
-  total: number;
-  title: string;
-  body: string;
   placement: TourPlacement;
   /** Faded out (and 8 px lower) between steps; it stays in the page, so a button that has focus keeps it. */
   away?: boolean;
@@ -24,8 +28,16 @@ export interface TourCardProps {
   onNext: () => void;
 }
 
-/** The small card beside the spotlight: the step's place, its words, and Skip, Back and Next (Done on the last). It holds no state and calls the API of nothing. */
-export function TourCard({ ref, labels, index, total, title, body, placement, away = false, hidden = false, onSkip, onBack, onNext }: TourCardProps): ReactElement {
+/**
+ * The small card beside the spotlight: the step's place, its words, and Skip, Back and Next (Done on the last). It
+ * holds no state and calls the API of nothing.
+ *
+ * It never changes size between steps (ui-standards, Guided tour): every step's words share one grid cell, the others
+ * hidden but keeping their box (11 §11.12's swap), so the card is as tall as its tallest step and Skip, Back and Next
+ * stay where they are; Next and Done share one cell the same way, so Back does not move on the last step.
+ */
+export function TourCard({ ref, labels, words, index, placement, away = false, hidden = false, onSkip, onBack, onNext }: TourCardProps): ReactElement {
+  const total = words.length;
   const last = index === total - 1;
   return (
     <div
@@ -42,11 +54,15 @@ export function TourCard({ ref, labels, index, total, title, body, placement, aw
     >
       {/* a long step scrolls here, in the kit's ScrollArea, with Skip, Back and Next kept in view */}
       <div className={styles.words}>
-        <ScrollArea aria-label={title}>
-          <div className={styles.text}>
-            <p className={styles.progress}>{labels.step(index + 1, total)}</p>
-            <h2 className={styles.title}>{title}</h2>
-            <p className={styles.body}>{body}</p>
+        <ScrollArea aria-label={words[index]?.title ?? labels.region}>
+          <div className={styles.stack}>
+            {words.map((step, i) => (
+              <div key={i} className={styles.text} aria-hidden={i === index ? undefined : true} data-current={i === index ? '' : undefined}>
+                <p className={styles.progress}>{labels.step(i + 1, total)}</p>
+                <h2 className={styles.title}>{step.title}</h2>
+                <p className={styles.body}>{step.body}</p>
+              </div>
+            ))}
           </div>
         </ScrollArea>
       </div>
@@ -61,7 +77,10 @@ export function TourCard({ ref, labels, index, total, title, body, placement, aw
             </Button>
           ) : null}
           <Button variant="primary" onPress={onNext}>
-            {last ? labels.done : labels.next}
+            <span className={styles.swap}>
+              <span aria-hidden={last ? true : undefined}>{labels.next}</span>
+              <span aria-hidden={last ? undefined : true}>{labels.done}</span>
+            </span>
           </Button>
         </div>
       </div>

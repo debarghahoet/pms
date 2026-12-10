@@ -81,7 +81,12 @@ const card = (): HTMLElement => screen.getByRole('dialog', { name: 'Guided tour'
 const press = (name: string): void => {
   act(() => fireEvent.click(within(card()).getByRole('button', { name })));
 };
-const text = (): string => card().textContent ?? '';
+/** What the card says to a person: its text without the parts hidden from assistive technology (the other steps' words). */
+const text = (): string => {
+  const copy = card().cloneNode(true) as HTMLElement;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return copy.textContent ?? '';
+};
 /** The step has shown: its words are on the card and the spotlight is open on its target. */
 const at = (step: string, options?: { timeout: number }): Promise<void> =>
   waitFor(() => {
@@ -393,6 +398,31 @@ describe('Tour', () => {
     setTimeout(() => page('b-wide'), 150);
     await at('Step 2 of 3', { timeout: 1500 });
     expect(run.indexes).toEqual([1]);
+  });
+
+  it('keeps one size from step to step: every step\'s words share one cell, only the current one shown', async () => {
+    page('a', 'b-wide', 'c');
+    start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    const items = (): HTMLElement[] => [...card().querySelectorAll<HTMLElement>('[class*="text"]')].filter((n) => n.querySelector('h2'));
+    expect(items()).toHaveLength(3);
+    expect(items().map((n) => n.getAttribute('aria-hidden'))).toEqual([null, 'true', 'true']);
+    expect(within(card()).getAllByRole('heading')).toHaveLength(1);
+    // Next and Done share one cell: the button keeps its size on the last step, and its name is the visible one
+    const primary = within(card()).getByRole('button', { name: 'Next' });
+    expect(primary.textContent).toContain('Done');
+    const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
+    expect(css).toMatch(/\.text\[aria-hidden="true"\]\s*\{\s*visibility:\s*hidden/);
+    expect(css).toMatch(/\.swap > \[aria-hidden="true"\]\s*\{\s*visibility:\s*hidden/);
+  });
+
+  it('puts the spotlight on whole pixels, edges rounded, so the closed cut-out meets the dim without a seam', async () => {
+    const box = page('a');
+    (box.firstElementChild as HTMLElement).dataset['box'] = '100.4,60.6,120.4,35.8';
+    start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    const root = document.querySelector<HTMLElement>('[data-component="tour"]');
+    expect(['--tour-x', '--tour-y', '--tour-width', '--tour-height'].map((name) => root?.style.getPropertyValue(name))).toEqual(['100px', '61px', '121px', '35px']); // right 220.8 → 221, bottom 96.4 → 96
   });
 
   it('opens on the element it found and stays on it: a leftover match of the selectors does not take the spotlight', async () => {

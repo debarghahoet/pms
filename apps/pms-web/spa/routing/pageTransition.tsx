@@ -13,13 +13,18 @@ type LocationChange = Parameters<Extract<ViewTransitionOptions['types'], (...arg
 /** The transition type a page change runs under, for a stylesheet that wants to tell it apart. */
 export const PAGE_TRANSITION_TYPE = 'page';
 
+/** A guided tour is on the screen (the kit's Tour, in a portal of its own). */
+const tourShowing = (): boolean => typeof document !== 'undefined' && document.querySelector('[data-component="tour"]') !== null;
+
 /**
  * Whether a navigation cross-fades. A change of page does. The first page of a visit doesn't (there is nothing to
  * fade from), and neither does a change of query string or hash alone: a tab, a filter or a panel over the page
- * changes the page in place, and has its own motion where it has any.
+ * changes the page in place, and has its own motion where it has any. Nor does any change while a guided tour is on
+ * the screen: the browser draws a view transition's pictures above everything, the tour's dim included, so the page
+ * would flash bright under it; the tour fades its own spotlight and card between steps instead.
  */
 export function pageTransitionTypes({ fromLocation, pathChanged }: { fromLocation?: LocationChange['fromLocation'] | undefined; pathChanged: boolean }): string[] | false {
-  return fromLocation !== undefined && pathChanged ? [PAGE_TRANSITION_TYPE] : false;
+  return fromLocation !== undefined && pathChanged && !tourShowing() ? [PAGE_TRANSITION_TYPE] : false;
 }
 
 /** The router's `defaultViewTransition` (router.tsx's ROUTER_OPTIONS). */

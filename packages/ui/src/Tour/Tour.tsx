@@ -1,10 +1,18 @@
 import { type CSSProperties, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import '../motion.css';
+import type { TourBox } from './geometry.ts';
 import styles from './Tour.module.css';
 import { TourCard } from './TourCard.tsx';
 import type { TourProps } from './tourTypes.ts';
 import { useTour } from './useTour.ts';
+
+/** A box on whole pixels, its edges rounded rather than its size, so that it never drifts by one. */
+const snap = (box: TourBox): TourBox => {
+  const left = Math.round(box.left);
+  const top = Math.round(box.top);
+  return { left, top, width: Math.round(box.left + box.width) - left, height: Math.round(box.top + box.height) - top };
+};
 
 /** `data-swap="out"` for the motion utility, or no attribute at all when in. */
 const out = (isOut: boolean): 'out' | undefined => (isOut ? 'out' : undefined);
@@ -31,13 +39,13 @@ export function Tour(props: TourProps): ReactElement | null {
   const { shown, away, content, position, labels, cardRef, finish, go } = useTour(props);
 
   if (!isOpen) return null;
-  const at = steps[content];
-  if (at === undefined) return null;
+  if (steps[content] === undefined) return null;
   // Back and Next act on the step on show; while the card is away (faded out, between steps) they do nothing, so a
   // second press cannot count from the wrong step. Skip tour always works.
   const from = shown?.index ?? content;
   const last = content === steps.length - 1;
-  const box = shown?.box;
+  // whole pixels: the cover then meets the dim edge to edge, with no half-covered seam between them, and the ring is crisp
+  const box = shown === null ? undefined : snap(shown.box);
   const vars = {
     ...(box === undefined ? {} : { '--tour-x': `${box.left}px`, '--tour-y': `${box.top}px`, '--tour-width': `${box.width}px`, '--tour-height': `${box.height}px` }),
     ...(position === null ? {} : { '--tour-card-x': `${position.left}px`, '--tour-card-y': `${position.top}px` }),
@@ -53,10 +61,8 @@ export function Tour(props: TourProps): ReactElement | null {
       <TourCard
         ref={cardRef}
         labels={labels}
+        words={steps}
         index={content}
-        total={steps.length}
-        title={at.title}
-        body={at.body}
         placement={position?.placement ?? 'bottom'}
         away={away}
         hidden={shown === null}

@@ -52,7 +52,9 @@
 | The card, the spotlight | yes | fixed position in a portal | neither takes space in the page |
 | Following a target, going to the next step | yes | both are moved by `translate` from a corner that never moves; the spotlight is sized by its right and bottom insets | a layout box that does not move is not a layout shift; a test reads the CSS for it, and the tour recording shows no shift entry from the tour |
 | A sheet with more words | yes | pinned at `top: 100%` and lifted by `translate: 0 -100%` | it grows upward without its box moving |
-| A step's content | no | the card is a fixed width; Back keeps the right edge for Next | the buttons do not move |
+| A step's content | no | the card is a fixed width, and every step's words share one grid cell (the others hidden by visibility, keeping their box, 11 §11.12), so the card is as tall as its tallest step; Next and Done share one cell the same way; Back keeps the right edge for Next | the card never changes size between steps, so Skip, Back and Next never move, even while it is faded out (the browser counts a shift at opacity 0 too) |
+| The spotlight's box | yes | whole pixels, edges rounded | the closed cover meets the dim edge to edge, with no half-covered seam |
+| A page change during a tour | yes | no cross-fade while a tour is on screen (routing/pageTransition.tsx) | a view transition draws the page above everything, the dim included |
 | The page under a step that is arriving | yes | the step shows only once its target has kept one box for 3 frames, and the spotlight follows the element it opened on, never another match of the selectors | it opens once, where the target rests: no stale spotlight on the old page and no second jump |
 
 ## 8. Nesting

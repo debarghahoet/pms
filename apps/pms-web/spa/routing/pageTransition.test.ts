@@ -54,6 +54,18 @@ describe('which navigations cross-fade', () => {
     expect(PAGE_TRANSITION.types).toBe(pageTransitionTypes);
   });
 
+  it('none while a guided tour is on the screen: a view transition would draw the page over the tour\'s dim', () => {
+    const tour = document.createElement('div');
+    tour.dataset['component'] = 'tour';
+    document.body.append(tour);
+    try {
+      expect(pageTransitionTypes({ fromLocation: at('/home'), pathChanged: true })).toBe(false);
+    } finally {
+      tour.remove();
+    }
+    expect(pageTransitionTypes({ fromLocation: at('/home'), pathChanged: true })).toEqual([PAGE_TRANSITION_TYPE]);
+  });
+
   it('runs a change of page inside one view transition, and nothing else', async () => {
     const started = stubViewTransitions();
     const { router, go } = await openApp('/tasks', signedIn());
