@@ -6,6 +6,7 @@ import { env } from 'cloudflare:test';
 import { contentKeys, importKeks, keyRing, open } from '@pms/platform/crypto/content';
 import { Budget, REQUEST_LIMITS } from '@pms/platform/quota';
 import type { IsoInstant } from '@pms/platform/time';
+import { WsQuestionSet } from '@pms/contracts/api';
 import { readCompanySettingsRow } from '@pms/programme';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { d1DataKeyStore } from '../../packages/platform/crypto/dal/data-key.ts';
@@ -242,6 +243,12 @@ describe('the workspace demo data in the plain tier', () => {
       expect(row.email).toBe(row.key);
     }
     expect(rows.some((r) => r.send_state === 'sent')).toBe(true);
+  });
+
+  it('seeds review cycles whose questions pass the contract, so every read of a cycle parses', async () => {
+    const cycles = await all<{ questions_json: string; state: string }>(`SELECT questions_json, state FROM ws_review_cycle`);
+    expect(cycles.length).toBeGreaterThan(0);
+    for (const c of cycles) expect(WsQuestionSet.safeParse(JSON.parse(c.questions_json)).success, c.state).toBe(true);
   });
 
   it('seeds feedback requests that all have their questions, in each state', async () => {
