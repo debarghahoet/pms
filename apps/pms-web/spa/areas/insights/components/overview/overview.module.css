@@ -100,6 +100,19 @@
     color: var(--color-waiting-text);
   }
 
+  /* the reviews card's body: the cycle's state as a chip on a line of its own (a chip high, with or without one), then the stages */
+  .cycleBody {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .cycleState {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-chip);
+  }
+
   /* a chart card's body: the legend at the end of one line, then the chart */
   .chartBody {
     display: grid;

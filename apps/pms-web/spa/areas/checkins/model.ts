@@ -330,15 +330,21 @@ export function ownerName(owner: ItemOwner, record: Pick<RecordView, 'subject' |
   return nameFor(ownerOf(owner, record), viewerId);
 }
 
+/** "a", "a and b", "a, b and c". */
+function listOf(parts: readonly string[]): string {
+  return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${VISIBLE_TO.and} ${parts[parts.length - 1]}`;
+}
+
 /**
- * 09 §3.6's "Visible to" line, after the label: the API's named people (never worked out here, UX-02), the viewer
+ * 09 §3.6's "Visible to" line, as sentences: the API's named people (never worked out here, UX-02), the viewer
  * as "you" and first, then a check-in's fixed clauses. `VisibleToLine` renders it.
  */
-export function visibleToParts(entries: z.output<typeof VisibleTo>, viewerId: string, subject: { id: string; displayName: string }): string[] {
+export function visibleToText(entries: z.output<typeof VisibleTo>, viewerId: string, subject: { id: string; displayName: string }): string {
   const named = entries.map(({ relation, person, until, department }) =>
     person.id === viewerId ? VISIBLE_TO.you : VISIBLE_TO.relation[relation](person.displayName, until ? formatDate(until) : null, department?.name ?? null),
   );
   const you = named.filter((part) => part === VISIBLE_TO.you).slice(0, 1);
   const others = named.filter((part) => part !== VISIBLE_TO.you);
-  return [...you, ...others, ...VISIBLE_TO.checkin(nameFor(subject, viewerId))];
+  const people = [...you, ...others];
+  return [...(people.length === 0 ? [] : [VISIBLE_TO.seenBy(listOf(people))]), ...VISIBLE_TO.checkin(nameFor(subject, viewerId))].join(' ');
 }

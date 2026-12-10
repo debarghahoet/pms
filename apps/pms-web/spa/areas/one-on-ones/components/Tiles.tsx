@@ -1,12 +1,14 @@
 // The three figures above the list: the next meeting, the action items still open and the meetings held in the last
 // 30 days, each with its comparison. The skeleton shares them, so the loading page stands in the same boxes. They only read;
-// the tabs below choose. No figure here is good or bad on its own, so the values stay in the neutral ink.
+// the tabs below choose. No figure here is good or bad on its own, so the values stay in the neutral ink. Each tile's line is one line at a
+// phone's tile width (a name that does not fit fades out), so the tiles stay 136 high and their figures share a baseline.
 import type { WsMeetingFigures } from '@pms/contracts/api';
 import { KpiStrip, KpiStripItem } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { daysBetween } from '../../../format.ts';
 import { ONE_ON_ONES } from '../copy.ts';
-import { meetingHref, otherPerson, whenOf } from '../model.ts';
+import { meetingHref, otherPerson } from '../model.ts';
+import styles from './components.module.css';
 
 /** The words for how far off a day is: "Today", "Tomorrow", "In 5 days". */
 function whenWords(date: string, today: string): string {
@@ -36,7 +38,7 @@ export function Tiles({ figures, today, me }: TilesProps): ReactNode {
         info={t.nextInfo}
         value={next === null ? t.nextNone : whenWords(next.scheduledOn, today)}
         loading={loading}
-        helper={next === null ? t.nextEmpty : t.nextWith(otherPerson(next, me).displayName, whenOf(next, today))}
+        helper={next === null ? t.nextEmpty : <span className={styles.oneLine}>{t.nextWith(otherPerson(next, me).displayName, next.startTime === null ? null : ONE_ON_ONES.time(next.startTime))}</span>}
         {...(next === null ? {} : { href: meetingHref(next.id), linkText: t.openNext })}
       />
       <KpiStripItem

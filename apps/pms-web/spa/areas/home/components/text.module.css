@@ -12,18 +12,18 @@
   .detail {
     min-block-size: 1lh;
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
-    font-weight: var(--text-help-weight);
-    letter-spacing: var(--text-help-tracking);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
     overflow-wrap: anywhere;
   }
 
   .meta {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
     font-variant-numeric: var(--font-numeric);
   }
 

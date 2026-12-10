@@ -129,9 +129,10 @@ describe('Insights: the overview', () => {
     expect(lines).toHaveLength(expected.length);
     lines.forEach((line, index) => {
       const [label, count] = expected[index] as [string, string];
-      expect(line.textContent?.startsWith(`${label}${count}`), label).toBe(true);
-      // the whole row is the link: its name says what it counts, how many, and where it goes
-      expect(within(line).getByRole('link', { name: INSIGHTS.attention.rowName(label, Number(count)) })).toBeTruthy();
+      expect(line.textContent?.startsWith(`${label} ${count}`), label).toBe(true);
+      // the whole row is the link: its name starts with the words and figure it shows (WCAG 2.5.3), then says where it goes
+      const row = within(line).getByRole('link', { name: INSIGHTS.attention.rowName(label, Number(count)) });
+      expect(row.getAttribute('aria-label')?.startsWith(row.textContent ?? '|'), label).toBe(true);
     });
     // four tiles; a figure with people behind it is the link to them, and its line adds a fact the value does not say
     for (const label of [INSIGHTS.tiles.goals, INSIGHTS.tiles.aligned, INSIGHTS.tiles.targets, INSIGHTS.tiles.meetings]) {
@@ -139,6 +140,9 @@ describe('Insights: the overview', () => {
     }
     const strip = within(screen.getByRole('group', { name: INSIGHTS.tiles.label }));
     expect(strip.getByText(INSIGHTS.tiles.stale(1))).toBeTruthy();
+    // the average's line says what the average is over, not how many are behind: that is the attention list's row, so it is said once
+    expect(strip.getByText(INSIGHTS.tiles.across(2))).toBeTruthy();
+    expect(strip.queryByText(/\d+ (of \d+ )?behind/)).toBeNull();
     expect(strip.getByRole('link', { name: INSIGHTS.tiles.showUnaligned }).getAttribute('href')).toBe('/insights?figure=goals_unaligned');
     expect(strip.getByRole('link', { name: INSIGHTS.tiles.showBehind }).getAttribute('href')).toBe('/insights?figure=targets_behind');
     expect(strip.getByRole('link', { name: INSIGHTS.tiles.showHeld }).getAttribute('href')).toBe('/insights?figure=meetings_held');
@@ -151,7 +155,11 @@ describe('Insights: the overview', () => {
     expect(main().getByRole('img', { name: INSIGHTS.feedback.chart })).toBeTruthy();
     expect(main().getByRole('list', { name: INSIGHTS.reviews.chart })).toBeTruthy();
     // the cycle's state is the card's one chip, its name the foot
-    expect(within(screen.getByRole('region', { name: INSIGHTS.reviews.cycleName('Second half 2026') })).getByText(INSIGHTS.reviews.cycleStates.manager_review)).toBeTruthy();
+    const cycle = screen.getByRole('region', { name: INSIGHTS.reviews.cycleName('Second half 2026') });
+    const chip = within(cycle).getByText(INSIGHTS.reviews.cycleStates.manager_review);
+    // ... which sits in the card's body: a chip is not one of the header's slots (title, info, view switch, filter, expand, menu)
+    expect(cycle.querySelector('[data-slot="actions"]')).toBeNull();
+    expect(cycle.firstElementChild?.contains(chip)).toBe(false); // the card's first child is its header
     expect(reads(worker)).toBe(1);
   });
 
@@ -167,7 +175,7 @@ describe('Insights: the overview', () => {
     await openInsights(signedIn(MANAGER, read(() => ({ ...OVERVIEW, goals: { ...OVERVIEW.goals, stale: 0 } }))));
     const row = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getByText(INSIGHTS.attention.rows.goals_stale).closest('li') as HTMLElement;
     expect(within(row).queryByRole('link')).toBeNull();
-    expect(row.textContent).toBe(`${INSIGHTS.attention.rows.goals_stale}0`);
+    expect(row.textContent).toBe(`${INSIGHTS.attention.rows.goals_stale} 0`);
     // only the average achievement is coloured (by pace, as the Targets page colours it): no count here is good or bad on its own
     const coloured = [...document.querySelectorAll('[data-component="kpi-strip-item"][data-tone]')];
     expect(coloured).toHaveLength(1);

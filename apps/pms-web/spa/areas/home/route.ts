@@ -24,10 +24,8 @@ export interface AttentionRow {
   readonly href: string;
   /** What to do, said once: "Give feedback on Tech Engineer 07". */
   readonly title: string;
-  /** The line under it: the kind and when, "Feedback · Due Sat 12 Dec". */
+  /** The line under it: the kind and the date, said once, "Feedback · Due Sat 12 Dec". */
   readonly meta: string;
-  /** How soon, in a few words at the row's end ("in 2 days", "3 days late"); null for an item with no date. */
-  readonly relative: string | null;
-  /** `overdue` past its date; `soon` within two days; null otherwise. It only tints `relative`; the words say it. */
+  /** `overdue` past its date; `soon` within two days; null otherwise. It colours the row's glyph (red, amber); the words give the date. */
   readonly urgency: 'overdue' | 'soon' | null;
 }

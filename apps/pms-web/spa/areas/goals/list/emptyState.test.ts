@@ -44,3 +44,10 @@ describe('the empty state of a tab', () => {
     expect(emptyPlan('alignment', 'Q4 2026', context({ company: true })).action?.level).toBe('company');
   });
 });
+
+describe('the weekly chart with nothing to draw', () => {
+  it('says what shows there and when, in the product voice, not a log line', () => {
+    expect(GOALS.chart.empty).toBe('Weekly progress shows here once goals have updates.');
+    expect(GOALS.chart.empty).not.toMatch(/No weekly history/);
+  });
+});

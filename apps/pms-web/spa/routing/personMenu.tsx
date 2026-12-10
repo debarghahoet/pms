@@ -52,19 +52,22 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
   const collapsed = placement === 'sidebar' && shell.collapsed;
   // the avatar alone, in the rail or in the top bar, has no visible words: its name is a tooltip as well as its label
   const nameless = placement === 'bar' || collapsed;
-  // the name stays the button's name whatever else it shows; the role line is a second line of the same block
+  // The button has no aria-label of its own: a label that differs from what the button shows (the initials, then the name) fails WCAG 2.5.3
+  // (axe's label-content-name-mismatch). With the words showing, the name is read from them, the full name then the role, and the avatar is
+  // decoration. Alone (the rail, the top bar) its visible text is the initials, so the avatar is the image that names the button: it carries
+  // the full name for a screen reader and the button's name is read from it, with no label to disagree with the initials.
   const trigger =
     placement === 'bar' ? (
-      <Button className={cx(styles.avatarButton)} aria-label={displayName} isPending={pending} data-tour="shell.person">
-        <Avatar name={displayName} />
+      <Button className={cx(styles.avatarButton)} isPending={pending} data-tour="shell.person">
+        <Avatar name={displayName} label={displayName} />
       </Button>
     ) : (
-      <Button className={cx(styles.block)} aria-label={displayName} isPending={pending} data-collapsed={collapsed ? 'true' : 'false'} data-tour="shell.person">
-        <Avatar name={displayName} />
+      <Button className={cx(styles.block)} isPending={pending} data-collapsed={collapsed ? 'true' : 'false'} data-tour="shell.person">
+        <Avatar name={displayName} {...(collapsed ? { label: displayName } : {})} />
         {collapsed ? null : (
           <>
             <span className={styles.blockText}>
-              <span className={styles.blockName}>{displayName}</span>
+              <span className={styles.blockName}>{displayName}</span>{' '}
               <span className={styles.blockRole}>{roleLine}</span>
             </span>
             <span className={styles.blockChevron}>

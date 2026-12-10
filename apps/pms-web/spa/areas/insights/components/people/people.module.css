@@ -10,8 +10,16 @@
   .words {
     display: grid;
     flex: 1 1 auto;
-    gap: var(--space-0-5);
+    gap: var(--space-1);                                      /* the lines of one item */
     min-inline-size: 0;
+  }
+
+  /* the line of role under a name: a list row's meta line, 12 muted */
+  .role {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
   }
 
   /* one line each, so a row is the same height whatever the name: the table's cell fades what does not fit */

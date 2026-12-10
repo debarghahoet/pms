@@ -1,7 +1,6 @@
 import type { WsInsightsPerson } from '@pms/contracts/api';
 import { Avatar } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { Muted } from '../Muted.tsx';
 import styles from './people.module.css';
 import { roleLine } from './role.ts';
 
@@ -12,7 +11,7 @@ export function PersonCell({ person, compact = false }: { person: WsInsightsPers
       <Avatar name={person.displayName} size="sm" />
       <span className={styles.words}>
         <span className={styles.name}>{person.displayName}</span>
-        {compact ? null : <Muted>{roleLine(person)}</Muted>}
+        {compact ? null : <span className={styles.role}>{roleLine(person)}</span>}
       </span>
     </span>
   );

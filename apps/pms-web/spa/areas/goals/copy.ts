@@ -14,7 +14,7 @@ export const GOALS = {
     more: 'More for the weekly chart',
     open: 'Open alignment',
     weekOf: (day: string): string => `Week ending ${day}`,
-    empty: 'No weekly history for this view yet.',
+    empty: 'Weekly progress shows here once goals have updates.',
     /** A value on the y axis: "60%". */
     percent: (value: number): string => `${Math.round(value)}%`,
     count: (value: number): string => `${Math.round(value)}`,

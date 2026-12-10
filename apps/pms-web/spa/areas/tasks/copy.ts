@@ -13,12 +13,10 @@ export const TASKS = {
   empty: 'Nothing to do right now.',
   emptyBody: 'When a check-in opens for you, it shows here with its due date.',
   /** The card the tasks sit in, the filter over it, and how a row says when. */
-  card: { heading: 'Open tasks', info: 'Check-ins to hold and to acknowledge, the most urgent first.', more: 'More for open tasks', filterLabel: 'Show tasks', sharedFoot: (context: string) => `All from ${context}` },
-  filters: { all: 'All', overdue: 'Overdue', thisWeek: 'This week', later: 'Later' } as const,
+  card: { heading: 'Open tasks', info: 'Check-ins to hold and to acknowledge, the most urgent first.', more: 'More for open tasks', filterLabel: 'Task filters', sharedFoot: (context: string) => `All from ${context}` },
+  /** The due filter: its label sits inside the control ("Due: All"), its first choice filters nothing. */
+  filters: { label: 'Due', all: 'All', overdue: 'Overdue', thisWeek: 'This week', later: 'Later' } as const,
   row: {
-    today: 'Today',
-    inDays: (days: number): string => (days === 1 ? 'Tomorrow' : `In ${days} days`),
-    lateBy: (days: number): string => `${days} ${days === 1 ? 'day' : 'days'} overdue`,
     dueOn: (date: string): string => `Due ${date}`,
     wasDueOn: (date: string): string => `Was due ${date}`,
     glyph: { pending: 'Not started', in_progress: 'Draft', acknowledge: 'To acknowledge' },

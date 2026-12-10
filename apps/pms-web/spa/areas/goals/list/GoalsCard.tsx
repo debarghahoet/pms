@@ -32,8 +32,8 @@ function csvRows(items: readonly WsOkrObjectiveSummary[]): (string | number)[][]
   ];
 }
 
-/** Rows to a page: three of two lines fit the card under its header, so the goals are counted at its foot ("1–4 of 6") and never scrolled out of sight. */
-export const GOALS_PAGE = 3;
+/** Rows to a page: ten, the standard's page of a table (ui-standards 4, "Table"). The card keeps its row's height, so what does not fit under its header scrolls in the card, with the range counted at its foot ("1–10 of 37"). */
+export const GOALS_PAGE = 10;
 
 export function GoalsCard({ view, data, search, context, onCreate }: GoalsCardProps): ReactNode {
   const weight = view === 'mine' ? data.summary.weightTotal : null;

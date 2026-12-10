@@ -53,7 +53,7 @@ describe('SCR-04: starting and the draft', () => {
     expect(sent(worker, 'GET', IDS.record)).toEqual([]); // the start's answer was shown: no second, audited read
     expect(header(sent(worker, 'POST', '/start')[0], 'Idempotency-Key')).toBeTruthy();
     expect(document.title).toBe('Check-in · PMS'); // no person's name in a tab title
-    expect(screen.getByText(/^Visible to: you · Engineer C · Future managers/)).toBeTruthy();
+    expect(screen.getByText(/^Seen by you and Engineer C\. Future managers see only/)).toBeTruthy();
     await press(RECORD.actions); // the carried items are in their own part
     const carried = screen.getByRole('radiogroup', { name: 'Pair with QA before release' });
     expect((within(carried).getByRole('radio', { name: EDITOR.itemChoices.open }) as HTMLInputElement).checked).toBe(true); // UX-04

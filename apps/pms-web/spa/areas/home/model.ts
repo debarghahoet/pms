@@ -2,7 +2,7 @@
 // getting-started lists show. (The route's own facts, which are eager, are in ./route.ts.) Words come from ./copy.ts.
 import type { Task, WsHome, WsHomeAttention, WsHomeChecklist, WsHomeChecklistAudience, WsHomeChecklistStep } from '@pms/contracts/api';
 import { daysBetween, formatDate } from '../../format.ts';
-import { dueBadge, taskHref, taskTitle } from '../../shared/tasks.ts';
+import { taskHref, taskTitle } from '../../shared/tasks.ts';
 import { HOME_PAGE as H } from './copy.ts';
 import type { AttentionRow } from './route.ts';
 
@@ -62,40 +62,37 @@ export function whenText(date: string, today: string, startTime: string | null):
   return startTime === null ? day : H.when.at(day, startTime);
 }
 
-/** How soon a date is, in a few words for the row's end, and whether it is late or near. */
-export function relativeOf(date: string, today: string): { relative: string; urgency: AttentionRow['urgency'] } {
+/** How urgent a date is, for the row's glyph: `overdue` once it has passed, `soon` within two days, null otherwise. The words give the date, once. */
+export function urgencyOf(date: string, today: string): AttentionRow['urgency'] {
   const days = daysBetween(today, date);
-  if (days < 0) return { relative: H.when.late(-days), urgency: 'overdue' };
-  return { relative: days === 0 ? H.when.todayShort : H.when.inDays(days), urgency: days <= 2 ? 'soon' : null };
+  return days < 0 ? 'overdue' : days <= 2 ? 'soon' : null;
 }
 
 /** A check-in task from API-007 as a row, in the words and at the address the tasks page uses. */
 export function taskRow(task: Task, today: string): AttentionRow {
-  const badge = dueBadge(task, today);
-  const rel = relativeOf(task.dueOn, today);
   return {
     key: `task:${task.kind}:${task.kind === 'hold_checkin' ? task.assignmentId : task.recordId}`,
     kind: 'checkin',
     href: taskHref(task),
     title: taskTitle(task, today),
-    meta: `${H.attention.kind.checkin} · ${badge.text}`,
-    relative: rel.relative,
-    urgency: badge.overdue ? 'overdue' : rel.urgency,
+    meta: `${H.attention.kind.checkin} · ${dueText(task.dueOn, today)}`,
+    urgency: urgencyOf(task.dueOn, today),
   };
 }
 
 const rowOf = (item: WsHomeAttention, today: string): AttentionRow => {
   const meeting = item.kind === 'meeting_soon';
-  const when = item.dueOn === null || item.kind === 'target_behind' ? null : meeting ? whenText(item.dueOn, today, null) : dueText(item.dueOn, today);
-  const rel = item.dueOn === null || item.kind === 'target_behind' ? null : relativeOf(item.dueOn, today);
+  // a target that is behind has no date to show
+  const date = item.kind === 'target_behind' ? null : item.dueOn;
+  const when = date === null ? null : meeting ? whenText(date, today, null) : dueText(date, today);
   return {
     key: `${item.kind}:${item.id ?? 'group'}`,
     kind: item.kind,
     href: attentionHref(item),
     title: H.attention.heading(item),
     meta: when === null ? H.attention.kind[item.kind] : `${H.attention.kind[item.kind]} · ${when}`,
-    relative: rel === null || meeting ? null : rel.relative,
-    urgency: rel === null || meeting ? null : rel.urgency,
+    // a meeting is never late, so its glyph keeps the muted ink
+    urgency: date === null || meeting ? null : urgencyOf(date, today),
   };
 };
 

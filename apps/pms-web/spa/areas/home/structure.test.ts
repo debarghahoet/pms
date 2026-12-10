@@ -52,6 +52,28 @@ describe('Home: its own chunk', () => {
   });
 });
 
+describe('Home: the chart card at a narrow width', () => {
+  const css = read(join(ROOT, 'components/panels/panels.module.css'));
+
+  it("keeps the progress chart's header on one line, so its plot below keeps the room the row gives it", () => {
+    expect(read(join(ROOT, 'components/panels/GoalProgressCard.tsx'))).toMatch(/cx\('motion-rise', styles\.chartCard\)/);
+    // the header is the card's first child; its title block (the header's second child) may shrink to nothing, and the title fades out
+    expect(css).toMatch(/\.chartCard > :first-child \{\s*flex-wrap: nowrap;/);
+    expect(css).toMatch(/\.chartCard > :first-child > :nth-child\(2\) \{\s*min-inline-size: 0;/);
+  });
+
+  it('gives its list and panel cards three text sizes each, and its list rows 12 px meta lines', () => {
+    // review cycle: the label and the value of a fact are the same size (13); up next: the when line is 12
+    expect(css).toMatch(/\.fact \{[^}]*font-size: var\(--text-help\);/);
+    expect(css).not.toMatch(/\.fact dd \{[^}]*font-size/);
+    expect(css).toMatch(/\.personWhen \{[^}]*font-size: var\(--text-xs\);/);
+    expect(read(join(ROOT, 'components/attention/attention.module.css'))).toMatch(/\.meta \{[^}]*font-size: var\(--text-xs\);/);
+    expect(read(join(ROOT, 'components/text.module.css'))).toMatch(/\.meta \{[^}]*font-size: var\(--text-xs\);/);
+    // a row has two inks: no urgency word at the row's end, only the glyph's colour
+    expect(read(join(ROOT, 'components/attention/attention.module.css'))).not.toMatch(/\.relative/);
+  });
+});
+
 describe('Home: components', () => {
   it('has no component of more than 150 lines', () => {
     const long = FILES.filter((file) => file.endsWith('.tsx')).map((file) => [rel(file), read(file).split('\n').length] as const).filter(([, lines]) => lines > 150);

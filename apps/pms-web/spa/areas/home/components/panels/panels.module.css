@@ -27,9 +27,15 @@
     min-block-size: var(--space-5);
   }
 
-  .columnsBody {
+  /* the chart card's header keeps its title, view switch and menu on one line at any width, so the plot below always has its room: a title
+     that does not fit fades out at its edge (ui-standards 1.7) and is whole in its tooltip, where the controls would have wrapped to a second line.
+     The header is the card's first child and its title block the header's second. */
+  .chartCard > :first-child {
+    flex-wrap: nowrap;
+  }
+
+  .chartCard > :first-child > :nth-child(2) {
     min-inline-size: 0;
-    padding-block-start: var(--space-1);
   }
 
   /* the gauge card: the gauge, then two small facts under it, centred in the body */
@@ -43,14 +49,14 @@
   .facts {
     display: flex;
     justify-content: center;
-    gap: var(--space-6);
+    gap: var(--space-8);
     margin: 0;
   }
 
   .fact {
     display: grid;
     justify-items: center;
-    gap: 0;
+    gap: var(--space-1);                                      /* the lines of one item */
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-help);
@@ -58,18 +64,17 @@
     font-variant-numeric: var(--font-numeric);
   }
 
+  /* the value is the ink and the label the muted one; both are 13, so the card has three sizes (title 15, figure 36, this) */
   .fact dd {
     margin: 0;
     color: var(--color-text);
-    font-size: var(--text-ui);
-    line-height: var(--text-ui-lh);
   }
 
   .fact dt {
     margin: 0;
   }
 
-  /* the people of the next one-on-ones: an avatar, a link of a name and when, a chevron; rows 60 high, hairlines between */
+  /* the people of the next one-on-ones: an avatar, a link of a name and when (14 over 12), a chevron; list rows, 56 high, no lines between */
   .people {
     display: grid;
     margin: 0;
@@ -84,16 +89,11 @@
     align-items: center;
     gap: var(--space-3);
     min-block-size: var(--size-row-list);
-    border-block-start: var(--size-border) solid var(--color-border-subtle);
-  }
-
-  .person:first-child {
-    border-block-start: 0;
   }
 
   .personLink[data-variant="standalone"] {
     display: grid;
-    gap: 0;
+    gap: var(--space-1);                                      /* the lines of one item */
     min-inline-size: 0;
     color: var(--color-text);
     text-decoration-line: none;
@@ -114,8 +114,8 @@
 
   .personWhen {
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
     font-variant-numeric: var(--font-numeric);
   }
 

@@ -16,7 +16,7 @@ import {
   editorModel,
   validate,
   validateAmend,
-  visibleToParts,
+  visibleToText,
 } from './model.ts';
 
 const model = editorModel(TECH_FORM);
@@ -191,21 +191,29 @@ describe('the "Visible to" line (09 §3.6)', () => {
     { relation: 'department_head', person: PEOPLE.departmentHead, until: null, department: { id: IDS.programme, name: 'Tech' } },
   ] as const;
 
-  it("names the API's people with their relations, the employee's own view starting with you", () => {
-    expect(visibleToParts([...entries], PEOPLE.subject.id, PEOPLE.subject)).toEqual([
-      'you',
-      'Manager B (manager)',
-      'Delegate D (delegate until Wed 31 Mar 2027)',
-      'Department head E (Tech department head)',
-      'Future managers see shared notes and released outcomes only',
-      'HR only through an open case, and you would be told',
-      'Not visible to System admins',
-    ]);
+  it("names the API's people with their relations, the employee's own view starting with you, in sentences", () => {
+    expect(visibleToText([...entries], PEOPLE.subject.id, PEOPLE.subject)).toBe(
+      'Seen by you, Manager B (manager), Delegate D (delegate until Wed 31 Mar 2027) and Department head E (Tech department head). ' +
+        'Future managers see only the shared notes and released outcomes. ' +
+        'HR sees it only through an open case, and you would be told. ' +
+        "System admins can't see it.",
+    );
   });
 
-  it("puts the manager first as you, and names the employee who would be told", () => {
-    const parts = visibleToParts([...entries], PEOPLE.manager.id, PEOPLE.subject);
-    expect(parts.slice(0, 2)).toEqual(['you', 'Engineer C']);
-    expect(parts).toContain('HR only through an open case, and Engineer C would be told');
+  it('puts the manager first as you, and names the employee who would be told', () => {
+    const text = visibleToText([...entries], PEOPLE.manager.id, PEOPLE.subject);
+    expect(text.startsWith('Seen by you, Engineer C, ')).toBe(true);
+    expect(text).toContain('HR sees it only through an open case, and Engineer C would be told.');
+  });
+
+  it('reads as plain sentences: no label, no dots between clauses, no "Not visible to"', () => {
+    const text = visibleToText([...entries], PEOPLE.subject.id, PEOPLE.subject);
+    expect(text).not.toMatch(/Visible to|·|Not visible/);
+  });
+
+  it('joins two people with "and", and says only the clauses when the API names nobody', () => {
+    const two = [entries[0], entries[1]] as const;
+    expect(visibleToText([...two], PEOPLE.subject.id, PEOPLE.subject).startsWith('Seen by you and Manager B (manager). ')).toBe(true);
+    expect(visibleToText([], PEOPLE.subject.id, PEOPLE.subject).startsWith('Future managers see only')).toBe(true);
   });
 });

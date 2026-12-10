@@ -53,10 +53,13 @@ export const CLOSING = {
 
 /** The hero's product preview: decorative, so none of it is in the accessibility tree. */
 export const PREVIEW = {
+  /** What each change is against, as the product words it on Home. */
+  period: 'vs last month',
+  /** Each tile's figure and its change; every change is a rise in a measure where more is better, so the kit's Delta draws it green. */
   kpis: [
-    { label: 'Goal progress', value: '68', unit: '%', tone: 'good', delta: '6 pts', note: 'since last month' },
-    { label: '1:1s held', value: '14', unit: '', tone: 'neutral', delta: '3', note: 'since last month' },
-    { label: 'Feedback given', value: '23', unit: '', tone: 'neutral', delta: '8', note: 'since last month' },
+    { label: 'Goal progress', value: 68, unit: '%', tone: 'positive', delta: 6, deltaUnit: 'pts' },
+    { label: '1:1s held', value: 14, unit: '', tone: 'neutral', delta: 3, deltaUnit: '' },
+    { label: 'Feedback given', value: 23, unit: '', tone: 'neutral', delta: 8, deltaUnit: '' },
   ],
   goals: {
     title: 'Goal alignment',

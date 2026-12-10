@@ -34,6 +34,8 @@ afterEach(() => {
 });
 
 const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
+/** The person's button: named by what it shows, the full name first (then the role, with the words showing); it has no label that could differ from them (WCAG 2.5.3). */
+const PERSON_BUTTON = { name: (accessible: string) => accessible.startsWith(SESSION.person.displayName) };
 /** The shell's own top bar: a direct child of the content column. On a wide screen it exists only for a state chip or search. */
 const topbar = () => document.querySelector<HTMLElement>('[data-component="app-shell"] > div > header');
 const links = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link');
@@ -139,8 +141,8 @@ describe("the sidebar's navigation (09 §3.1)", () => {
     expect(within(sidebar()).getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
     expect(within(sidebar()).getByRole('button', { name: 'Unpin menu' })).toBeTruthy();
     // the person's block is the only one: the top bar's avatar is for narrow screens
-    expect(screen.getAllByRole('button', { name: SESSION.person.displayName })).toHaveLength(1);
-    expect(within(sidebar()).getByRole('button', { name: SESSION.person.displayName })).toBeTruthy();
+    expect(screen.getAllByRole('button', PERSON_BUTTON)).toHaveLength(1);
+    expect(within(sidebar()).getByRole('button', PERSON_BUTTON)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Menu$/ })).toBeNull();
   });
 });
@@ -176,7 +178,7 @@ describe('the person menu in the collapsed rail', () => {
   it('opens through its tooltip wrapper, and signs out from the same menu', async () => {
     window.localStorage.setItem(STORAGE_KEY, '1');
     await openApp('/home', signedIn({ roles: [{ role: 'hr_admin', validTo: null }] }));
-    const trigger = within(sidebar()).getByRole('button', { name: SESSION.person.displayName });
+    const trigger = within(sidebar()).getByRole('button', PERSON_BUTTON);
     expect(trigger.getAttribute('data-collapsed')).toBe('true');
     act(() => fireEvent.click(trigger));
     const menu = await screen.findByRole('menu');
@@ -187,7 +189,7 @@ describe('the person menu in the collapsed rail', () => {
   it('shows the person\'s name as a tooltip on keyboard focus', async () => {
     window.localStorage.setItem(STORAGE_KEY, '1');
     await openApp('/home', signedIn());
-    const trigger = within(sidebar()).getByRole('button', { name: SESSION.person.displayName });
+    const trigger = within(sidebar()).getByRole('button', PERSON_BUTTON);
     await act(async () => {
       fireEvent.keyDown(document.body, { key: 'Tab' });
       trigger.focus();
@@ -198,7 +200,7 @@ describe('the person menu in the collapsed rail', () => {
 
 describe('Help, the tour and the view-as state', () => {
   const openPersonMenu = async (): Promise<HTMLElement> => {
-    act(() => fireEvent.click(within(sidebar()).getByRole('button', { name: SESSION.person.displayName })));
+    act(() => fireEvent.click(within(sidebar()).getByRole('button', PERSON_BUTTON)));
     return screen.findByRole('menu');
   };
 
@@ -212,7 +214,7 @@ describe('Help, the tour and the view-as state', () => {
   it('lists the tours this person may take under Help in the person menu, above Sign out, and starts the one chosen', async () => {
     await openApp('/home', signedIn());
     await waitFor(() => expect(sidebar().querySelector('[data-tour="shell.person"]')).not.toBeNull());
-    await within(sidebar()).findByRole('button', { name: SESSION.person.displayName });
+    await within(sidebar()).findByRole('button', PERSON_BUTTON);
     // the tours are published once the host has read the preferences
     await waitFor(async () => {
       const menu = await openPersonMenu();

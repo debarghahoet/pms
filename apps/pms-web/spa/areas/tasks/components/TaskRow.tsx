@@ -1,6 +1,7 @@
-// One task of the list (12 CMP-47), one compact row 56 high: a bare 16 glyph for where the task stands, its verb and object as the
-// row's one link over a muted line of what differs from row to row, and how soon at the end. Neither line wraps: a long one fades out
-// at its edge, and the link's name and description carry the whole text. Shared by the page and its skeleton, so both have the same boxes.
+// One task of the list (12 CMP-47), one compact row 56 high: a bare 16 glyph for where the task stands (amber when it is due within two
+// days, red when late, as on Home), its verb and object as the row's one link over a muted line of what differs from row to row and the
+// due date, said once. Neither line wraps: a long one fades out at its edge. The link is named by what it shows (WCAG 2.5.3) and
+// described by the whole sentence. Shared by the page and its skeleton, so both have the same boxes.
 import { Icon, Link, SkeletonBar, cx } from '@pms/ui';
 import { type ReactNode, useId } from 'react';
 import type { TaskRowData } from '../model.ts';
@@ -38,15 +39,13 @@ export function TaskRow({ row, canStart, heldReasonId }: TaskRowProps): ReactNod
   const opens = canStart || !row.starts;
   const words = (
     <>
-      <span className={styles.glyph} aria-hidden="true">
+      <span className={styles.glyph} data-urgency={row.urgency} aria-hidden="true">
         <Icon name={row.glyph} size="sm" />
       </span>
+      {/* the space between the lines is how axe's label-content-name-mismatch reads the visible words as two */}
       <span className={styles.words}>
-        <span className={styles.title}>{row.title}</span>
+        <span className={styles.title}>{row.title}</span>{' '}
         <span className={styles.meta}>{row.meta}</span>
-      </span>
-      <span className={styles.relative} data-urgency={row.urgency} aria-hidden="true">
-        {row.relative}
       </span>
     </>
   );
@@ -56,7 +55,7 @@ export function TaskRow({ row, canStart, heldReasonId }: TaskRowProps): ReactNod
         {row.description}
       </span>
       {opens ? (
-        <Link variant="standalone" href={row.href} aria-label={row.title} aria-describedby={descriptionId} className={cx(styles.rowLink)}>
+        <Link variant="standalone" href={row.href} aria-describedby={descriptionId} className={cx(styles.rowLink)}>
           {words}
         </Link>
       ) : (

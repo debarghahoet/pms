@@ -225,9 +225,11 @@ export const AMEND = {
 /** Reasons as the version list writes them, `returned` included. */
 export const AMEND_REASON_WORDS = { ...AMEND.reasons, returned: 'Returned for edit' } as const;
 
-/** 09 §3.6's line: the named people from the API, then the clauses a check-in always has. */
+/** 09 §3.6's line, as sentences: who sees it (the named people from the API), then the clauses a check-in always has. */
 export const VISIBLE_TO = {
-  label: 'Visible to:',
+  /** "Seen by you, Manager B (manager) and Delegate D (delegate)." The people come from the API; `list` joins them. */
+  seenBy: (list: string): string => `Seen by ${list}.`,
+  and: 'and',
   you: 'you',
   relation: {
     subject: (name: string) => name,
@@ -240,8 +242,8 @@ export const VISIBLE_TO = {
     skip_level: (name: string) => `${name} (skip-level)`,
   } satisfies Record<Relation, (name: string, until: string | null, department: string | null) => string>,
   checkin: (told: string) => [
-    'Future managers see shared notes and released outcomes only',
-    `HR only through an open case, and ${told} would be told`,
-    'Not visible to System admins',
+    'Future managers see only the shared notes and released outcomes.',
+    `HR sees it only through an open case, and ${told} would be told.`,
+    "System admins can't see it.",
   ],
 } as const;
