@@ -88,7 +88,7 @@
     font-weight: var(--text-label-weight);
   }
   .row:last-child > .cell {
-    border-block-end-width: 0;                                /* the container's own edge closes the table */
+    border-block-end-color: transparent;                      /* the container's own edge closes the table; the rule's 1 px stays, so the last row is 44 like the rest */
   }
   .cell[data-align="end"] {
     text-align: end;
@@ -183,20 +183,20 @@
     cursor: pointer;
   }
 
-  /* the empty body keeps the 5 skeleton rows' height: 5 × 40 less the last row's rule */
+  /* the empty body keeps the 5 skeleton rows' height: 5 × 44 (each row, the last one too, carries its 1 px rule) */
   .emptyCell {
     padding: 0;
   }
   .emptyBox {
     display: grid;
     align-content: center;
-    min-block-size: calc(var(--size-row-regular) * 5 - var(--size-border));
+    min-block-size: calc(var(--size-row-regular) * 5);
   }
   .root[data-density="compact"] .emptyBox {
-    min-block-size: calc(var(--size-row-compact) * 5 - var(--size-border));
+    min-block-size: calc(var(--size-row-compact) * 5);
   }
   .root[data-density="control"] .emptyBox {
-    min-block-size: calc(var(--size-row-control) * 5 - var(--size-border));
+    min-block-size: calc(var(--size-row-control) * 5);
   }
   /* An empty state in the table's body is part of the table: the table's frame is its only border, not a card in a card. */
   .emptyBox [data-component="empty-state"][data-bordered] {

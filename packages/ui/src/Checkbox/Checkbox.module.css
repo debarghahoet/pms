@@ -26,6 +26,10 @@
     letter-spacing: var(--text-ui-tracking);
     cursor: default;
   }
+  /* in a table cell the row is the cell's 32 content box (a small control), so a row holding a checkbox is 44 like the rest; 32 still meets 2.5.8's 24, and below 600 it is the touch 44 */
+  [data-component="data-table"] .option {
+    min-block-size: var(--size-control-sm);
+  }
   .box {
     box-sizing: border-box;
     display: block;

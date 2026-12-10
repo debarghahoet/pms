@@ -358,6 +358,8 @@ describe('Home: the empty workspace', () => {
       '/one-on-ones?schedule=new',
       '/feedback?new=feedback',
     ]);
+    // each step still to do is one link named by its title: no second action link beside it (a row keeps two inks, rule 1.5)
+    expect(within(start).getAllByRole('link').map((link) => link.textContent)).toEqual(WS_HOME_CHECKLIST_STEPS.everyone.map((id) => H.gettingStarted.step[id].title));
   });
 
   it('offers the guided tour from the list, for the list that is showing', async () => {
@@ -386,6 +388,9 @@ describe('Home: the empty workspace', () => {
     expect(within(start).queryByRole('progressbar')).toBeNull();
     act(() => fireEvent.click(within(start).getByRole('button', { name: H.gettingStarted.unfold })));
     expect(within(start).getByRole('progressbar').getAttribute('aria-valuetext')).toBe(H.gettingStarted.progress(2, 5));
+    // a done step is its tick, named "Done", and plain words; only the three still to do are links
+    expect(within(start).getAllByRole('img', { name: H.gettingStarted.done })).toHaveLength(2);
+    expect(within(start).getAllByRole('link')).toHaveLength(3);
     cleanup();
     const all = { ...BUSY, checklists: [list('everyone', WS_HOME_CHECKLIST_STEPS.everyone)] };
     await openHome(signedIn({}, dashboard(() => all)));

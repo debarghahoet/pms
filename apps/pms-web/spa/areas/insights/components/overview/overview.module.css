@@ -142,6 +142,15 @@
     min-inline-size: 0;
   }
 
+  /* the line under the ring is 12 whether it is words or a link, so the card keeps three sizes (15 title, 20 figure, 12) and the line one height */
+  .ringLink[data-variant="standalone"] {
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
+  }
+
   /* the card's foot: a fact said once, in muted words that fade at the end when long */
   .shared {
     display: block;

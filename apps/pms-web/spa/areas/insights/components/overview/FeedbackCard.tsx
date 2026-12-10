@@ -1,4 +1,4 @@
-import { Card, Donut, Link, SkeletonBar } from '@pms/ui';
+import { Card, Donut, Link, SkeletonBar, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { INSIGHTS } from '../../copy.ts';
 import { pendingFeedback } from '../../figures.ts';
@@ -28,7 +28,7 @@ export function FeedbackCard({ overview, search }: OverviewProps): ReactNode {
           ) : waiting === 0 ? (
             <Muted>{F.waiting(0)}</Muted>
           ) : (
-            <Link variant="standalone" href={insightsHref(search, { figure: 'feedback_pending', person: undefined })}>
+            <Link variant="standalone" href={insightsHref(search, { figure: 'feedback_pending', person: undefined })} className={cx(styles.ringLink)}>
               {F.waiting(waiting)}
             </Link>
           )}

@@ -14,8 +14,9 @@
   }
 
   .step {
+    position: relative;                                       /* a step still to do is one link, the row's width */
     display: grid;
-    grid-template-columns: var(--size-icon-md) minmax(0, 1fr) auto;
+    grid-template-columns: var(--size-icon-md) minmax(0, 1fr);
     align-items: start;
     gap: var(--space-3);
     min-block-size: var(--size-row-control);
@@ -60,20 +61,25 @@
     min-inline-size: 0;
   }
 
-  .action {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--size-target-min);
+  /* the step's title is its link: the row's ink, as Home's other row links, so the row keeps two inks */
+  .stepLink[data-variant="standalone"] {
+    justify-self: start;
+    max-inline-size: 100%;
+    min-block-size: 0;
+    color: var(--color-text);
+    text-decoration-line: none;
   }
 
-  @media (width < 600px) {
-    .step {
-      grid-template-columns: var(--size-icon-md) minmax(0, 1fr);
-    }
+  /* the whole row is the link */
+  .stepLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
 
-    .action {
-      grid-column: 2;
-    }
+  .step:has(.stepLink[data-focus-visible]) {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
   }
 
   /* what remains once the list is hidden: one line, one button, as tall as a control */

@@ -254,6 +254,12 @@ describe('DataTable', () => {
     expect(rule('.root[data-density="control"] .cell')).toMatch(/padding-block:\s*var\(--size-row-control-padding-block\);/);
     expect(rule('.root[data-density="control"] .content')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
     expect(rule('.headCell')).toMatch(/padding:\s*var\(--size-row-regular-padding-block\) var\(--space-3\);/); // the header row keeps its own
+    // the last row keeps its 1 px rule, unseen, so it is 44 like the rest (a one-row table is 44, not 43)
+    expect(rule('.row:last-child > .cell')).toMatch(/border-block-end-color:\s*transparent;/);
+    expect(rule('.row:last-child > .cell')).not.toMatch(/border-block-end-width/);
+    // so the empty body, five rows high, is exactly five rows: no rule to take off
+    expect(rule('.emptyBox')).toMatch(/min-block-size:\s*calc\(var\(--size-row-regular\) \* 5\);/);
+    expect(rule('.root[data-density="compact"] .emptyBox')).toMatch(/min-block-size:\s*calc\(var\(--size-row-compact\) \* 5\);/);
   });
 
   describe('one line to a cell', () => {

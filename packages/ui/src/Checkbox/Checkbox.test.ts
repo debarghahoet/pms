@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { type ReactElement, createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { Checkbox, CheckboxGroup, type CheckboxGroupProps, type CheckboxProps } from './Checkbox.tsx';
 
 afterEach(cleanup);
@@ -14,6 +15,12 @@ function share(extra: Partial<CheckboxProps> = {}): ReactElement {
 }
 
 describe('Checkbox', () => {
+  it('sits on a 36 row on its own, and on the 32 content box of a table cell, so a row holding one is 44 like the rest', async () => {
+    const source = await moduleCss(new URL('./Checkbox.module.css', import.meta.url));
+    expect(declarations(source, '.option').join('\n')).toMatch(/min-block-size:\s*var\(--size-control-md\);/);
+    expect(declarations(source, '[data-component="data-table"] .option').join('\n')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
+  });
+
   it('is a native checkbox named by its words, which are part of the target', () => {
     render(share());
     const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Share with my manager' });

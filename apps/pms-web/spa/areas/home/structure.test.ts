@@ -66,8 +66,8 @@ describe('Home: the chart card at a narrow width', () => {
   });
 
   it('gives its list and panel cards three text sizes each, and its list rows 12 px meta lines', () => {
-    // review cycle: the label and the value of a fact are the same size (13); up next: the when line is 12
-    expect(css).toMatch(/\.fact \{[^}]*font-size: var\(--text-help\);/);
+    // review cycle: the label and the value of a fact are the same size (12, the gauge caption's, so the card keeps three sizes); up next: the when line is 12
+    expect(css).toMatch(/\.fact \{[^}]*font-size: var\(--text-xs\);/);
     expect(css).not.toMatch(/\.fact dd \{[^}]*font-size/);
     expect(css).toMatch(/\.personWhen \{[^}]*font-size: var\(--text-xs\);/);
     expect(read(join(ROOT, 'components/attention/attention.module.css'))).toMatch(/\.meta \{[^}]*font-size: var\(--text-xs\);/);
