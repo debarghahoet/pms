@@ -737,6 +737,10 @@ describe('People: departments', () => {
     await press(PEOPLE.departments.add);
     const dialog = await screen.findByRole('dialog', { name: PEOPLE.departments.dialog.addTitle });
     expect(router.state.location.search).toMatchObject({ dept: 'new' });
+    // where it sits is one department picked from data: a searchable combobox that starts at top level, never a plain select
+    const parent = within(dialog).getByRole<HTMLInputElement>('combobox', { name: PEOPLE.departments.dialog.parent });
+    expect(parent.value).toBe(PEOPLE.departments.topLevel);
+    expect(within(dialog).queryByRole('button', { name: new RegExp(`^${PEOPLE.departments.dialog.parent}`) })).toBeNull();
     act(() => fireEvent.change(within(dialog).getByLabelText(PEOPLE.departments.dialog.name, { exact: false }), { target: { value: 'Design' } }));
     act(() => fireEvent.click(within(dialog).getByRole('button', { name: PEOPLE.departments.dialog.add })));
     expect((await screen.findAllByText(PEOPLE.departments.dialog.added('Design'))).length).toBeGreaterThan(0);

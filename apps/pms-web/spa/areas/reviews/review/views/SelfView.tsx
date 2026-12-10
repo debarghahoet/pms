@@ -21,7 +21,7 @@ export function SelfView({ detail }: { detail: WsReviewDetail }): ReactNode {
   });
   return (
     <Stack>
-      <Muted as="p">{self.submittedAt === null ? S.draftNote : S.sentOn(formatDateTime(self.submittedAt))}</Muted>
+      <Muted as="p">{self.submittedAt === null ? (stageIndex(cycle.state) > stageIndex('self_review') ? S.draftClosed : S.draftNote) : S.sentOn(formatDateTime(self.submittedAt))}</Muted>
       <SummaryList
         emptyValue={REVIEWS.none}
         items={[...items, { id: 'suggested', term: S.suggested, value: <GradeChip label={labelOf(cycle.gradeScale, self.suggestedGrade)} tier={tierOf(cycle.gradeScale, self.suggestedGrade)} /> }]}

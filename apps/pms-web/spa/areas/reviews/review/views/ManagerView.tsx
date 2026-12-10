@@ -32,7 +32,7 @@ export function ManagerView({ detail }: { detail: WsReviewDetail }): ReactNode {
   ].filter((item) => item.value !== null);
   return (
     <Stack>
-      <Muted as="p">{assessment.submittedAt === null ? M.draftNote : M.submittedOn(formatDateTime(assessment.submittedAt))}</Muted>
+      <Muted as="p">{assessment.submittedAt === null ? (stageIndex(cycle.state) > stageIndex('manager_review') ? M.draftClosed : M.draftNote) : M.submittedOn(formatDateTime(assessment.submittedAt))}</Muted>
       <PlainText text={assessment.comments} empty={REVIEWS.none} />
       {items.length === 0 ? null : <SummaryList items={items} />}
     </Stack>

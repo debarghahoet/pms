@@ -485,6 +485,8 @@ export const REVIEWS = {
       /** The self review's stage is over and none was sent. */
       notSentClosed: 'No self review was sent.',
       draftNote: 'This is your draft. Nobody else can see it until you send it.',
+      /** The draft of a self review whose stage is over: it can no longer be sent. */
+      draftClosed: 'This draft was never sent. Nobody else can see it.',
       required: 'Answer this question.',
       gradeRequired: 'Choose the grade you suggest.',
     },
@@ -511,6 +513,8 @@ export const REVIEWS = {
       /** The assessment's stage is over and none was written. */
       notWrittenClosed: 'No assessment was written.',
       draftNote: 'This is your draft. Nobody else can see it until you submit it.',
+      /** The draft of an assessment whose stage is over: it can no longer be submitted. */
+      draftClosed: 'This draft was never submitted. Nobody else can see it.',
       commentsRequired: 'Write your assessment.',
       gradeRequired: 'Choose a proposed grade.',
       potentialRequired: 'Choose a potential.',

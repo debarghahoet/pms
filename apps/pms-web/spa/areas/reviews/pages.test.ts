@@ -20,6 +20,7 @@ import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
+import { sharedDueNote } from './team/TeamTiles.tsx';
 import { addDays, cycleDefaults, keyFor, reviewsHref, reviewsSearch, tabsFor, tierOf } from './model.ts';
 
 // the whole suite runs on a loaded machine: a drawer or a page that takes a second to open is slow, not broken
@@ -272,6 +273,26 @@ describe('Team reviews', () => {
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toContain(REVIEWS.team.columns.due);
     const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.textContent ?? '');
     expect(tiles.join(' ')).not.toContain(REVIEWS.due('').trim());
+  });
+
+  it('says the shared due date at every stage, so with the column gone it is stated once whatever the stage and whoever is done', () => {
+    const everyone = team().items;
+    const done = everyone.map((item) => ({ ...item, selfSubmitted: true, managerSubmitted: true }));
+    for (const state of ['self_review', 'manager_review', 'calibration', 'published', 'closed'] as const) {
+      expect(sharedDueNote(done, state, '2026-12-10')).toMatch(/^Due /); // all 8 of 8 done, in calibration too: still stated, not dropped
+      expect(sharedDueNote(everyone, state, '2026-12-10')).toMatch(/^Due /);
+    }
+    expect(sharedDueNote(everyone, 'manager_review', '2027-02-01')).toMatch(/^Overdue since /); // an unwritten assessment past its date
+    expect(sharedDueNote(done, 'calibration', '2027-02-01')).toMatch(/^Due /); // everything written: it was on time
+    expect(sharedDueNote([...done, { ...(done[0] as WsReviewTeam['items'][number]), managerDueOn: '2027-01-17' }], 'calibration', '2026-12-10')).toBe(''); // the rows differ: the column says it
+  });
+
+  it('keeps the table in a fixed card of the chart row, with its page of ten and the pager in its foot', async () => {
+    const worker = signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-281'], () => team()));
+    await openApp('/reviews?tab=team', worker);
+    const card = screen.getByRole('region', { name: REVIEWS.team.heading });
+    expect(card.hasAttribute('data-fixed')).toBe(true);
+    expect(card.closest('[data-tour="reviews.list"]')?.getAttribute('data-height')).toBe('chart');
   });
 
   it('says there is nothing for the team yet, with one way on', async () => {
@@ -725,6 +746,35 @@ describe('One review', () => {
     const later = await open('calibration');
     expect(later).not.toContain(REVIEWS.review.notOpen.self);
     expect(later).toContain(REVIEWS.review.self.notSentClosed);
+  });
+
+  it('says what each written part is at every stage of the cycle, to the person and to their manager: never "not open yet" once it has been', async () => {
+    const STAGES = ['draft', 'self_review', 'manager_review', 'calibration', 'published', 'closed'] as const;
+    const R = REVIEWS.review;
+    const read = async (state: (typeof STAGES)[number], viewer: WsReviewDetail['viewer'], own: Parameters<typeof reviewDetail>[0] = {}): Promise<string> => {
+      const detail = reviewDetail({ cycleState: state, viewer, ...own });
+      await openApp(`/reviews/${fakeId(201)}`, signedIn(viewer.self ? {} : MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+      const text = screen.getByRole('main').textContent ?? '';
+      cleanup();
+      return text;
+    };
+    for (const state of STAGES) {
+      const index = STAGES.indexOf(state);
+      // the person, with no self review: "not open yet" only before its stage; "no self review was sent" only after it
+      const person = await read(state, { self: true, manager: false, recordedManager: false, admin: false });
+      expect(person.includes(R.notOpen.self), `self note at ${state}`).toBe(index < 1);
+      expect(person.includes(R.self.notSentClosed), `self closed at ${state}`).toBe(index > 1);
+      // the recorded manager, with no assessment: "opens when the cycle moves to manager review" only before that stage
+      const manager = await read(state, { self: false, manager: true, recordedManager: true, admin: false });
+      expect(manager.includes(R.notOpen.manager), `manager note at ${state}`).toBe(index < 2);
+      expect(manager.includes(R.manager.notWrittenClosed), `manager closed at ${state}`).toBe(index > 2);
+    }
+    // a draft nobody can send any more says so, not "until you send it"
+    const draft = { answers: [], suggestedGrade: null, submittedAt: null };
+    expect(await read('calibration', { self: true, manager: false, recordedManager: false, admin: false }, { self: draft })).toContain(R.self.draftClosed);
+    expect(await read('self_review', { self: true, manager: false, recordedManager: false, admin: false }, { self: draft })).toContain(R.self.draftNote);
+    const note = { comments: 'Steady.', submittedAt: null };
+    expect(await read('published', { self: false, manager: true, recordedManager: true, admin: false }, { assessment: note })).toContain(R.manager.draftClosed);
   });
 
   it("is 'Page not found' for a review the API says is not there", async () => {

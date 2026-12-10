@@ -97,3 +97,13 @@ describe('Reviews: components', () => {
     expect(callers).toEqual(['mutations.ts', 'queries.ts']);
   });
 });
+
+describe('Reviews: spacing sits on the ladder', () => {
+  // ui-standards 2: 4, 8, 12, 16, 20, 32. The 2, 6 and 24 gaps are not levels.
+  const OFF_LADDER = /var\(--space-(0-5|1-5|6)\)/;
+  it('keeps the section stack at 32 and the calibration styles free of 2 and 6 gaps', () => {
+    expect(read(join(ROOT, 'components/layout.module.css'))).not.toMatch(OFF_LADDER);
+    expect(read(join(ROOT, 'calibration/calibration.module.css'))).not.toMatch(OFF_LADDER);
+    expect(read(join(ROOT, 'components/layout.module.css'))).toMatch(/data-gap='section'\]\s*\{\s*gap: var\(--space-8\)/);
+  });
+});

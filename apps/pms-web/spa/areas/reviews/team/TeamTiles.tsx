@@ -12,12 +12,13 @@ import { isOverdue, reviewsHref, type ReviewsSearch, sharedDue } from '../model.
 
 const T = REVIEWS.team.tiles;
 
-/** The line under a figure for the date everyone shares: "Due Mon 14 Dec", or "Overdue since Mon 14 Dec" while a step of it is not done. Nothing once the step is over and done. */
+/**
+ * The line under a figure for the date everyone shares: "Due Mon 14 Dec", or "Overdue since Mon 14 Dec" while a step of it is not done. It is
+ * said at every stage, since with the column gone this is the one place the date is: the table showed it in each row at every stage too.
+ */
 export function sharedDueNote(items: WsReviewTeam['items'], state: WsReviewState, today: string): string {
   const { shared, due, done } = sharedDue(items, state);
   if (!shared || due === null) return '';
-  const open = state === 'self_review' || state === 'manager_review';
-  if (!open && done) return '';
   const words = formatDate(due, { dense: true, today });
   return !done && isOverdue(due, today) ? REVIEWS.overdue(words) : REVIEWS.due(words);
 }
