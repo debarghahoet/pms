@@ -7,7 +7,7 @@ import { toast } from '@pms/ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
-import { VIEW_ONLY_REASON_ID } from '../../shared/viewAs/index.ts';
+import { VIEW_AS } from '../../shared/viewAs/index.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, SESSION, apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
 import { IDS, checkinWorker } from '../../testing/checkins.ts';
@@ -157,6 +157,12 @@ async function openHome(worker: FakeWorker, path = '/home') {
 
 const press = (name: string | RegExp) => act(() => fireEvent.click(screen.getByRole('button', { name })));
 const section = (name: string) => screen.getByRole('region', { name });
+/** Opens a card's overflow menu ("More for …") and chooses one of its items. */
+const choose = async (card: HTMLElement, menu: string, item: string | RegExp) => {
+  await act(() => fireEvent.click(within(card).getByRole('button', { name: menu })));
+  const entry = await screen.findByRole('menuitem', { name: item });
+  await act(() => fireEvent.click(entry));
+};
 const hrefOf = (name: string | RegExp, within_: HTMLElement | null = null) =>
   (within_ ? within(within_) : screen).getByRole('link', { name }).getAttribute('href');
 
@@ -177,7 +183,7 @@ describe('Home: the data', () => {
     // what to do, said once; the kind and the one form of the date under it. The words shown are the link's whole name: it has no label of
     // its own that could differ from them (WCAG 2.5.3, axe's label-content-name-mismatch), and no second "in 3 days" or "1 day late" beside the date.
     const name = (n: number): string => items[n]?.querySelector('a')?.textContent ?? '';
-    expect(name(0)).toBe('2 action items due with Tech Manager A 1:1 · Overdue since Tue 8 Dec');
+    expect(name(0)).toBe('2 action items with Tech Manager A 1:1 · Was due Tue 8 Dec');
     expect(name(1)).toBe('Q4 peer view Feedback · Due Sat 12 Dec');
     expect(name(2)).toBe('Renewal rate needs an update Goal');
     expect(name(3)).toBe('4 targets are behind pace Target');
@@ -256,9 +262,9 @@ describe('Home: the data', () => {
     const months = section(H.byMonth.title);
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
-    // a chart card's legend line, with its total: the latest month's figure (December's 55), as the progress chart's legend carries its latest
+    // a chart card's legend line, with its total: how far the latest month moved (58 to 55), not the achievement tile's own figure (rule 5.3)
     const legend = months.querySelector('[data-component="chart-legend"]') as HTMLElement;
-    expect(legend.textContent).toBe(`${H.byMonth.series}55%`);
+    expect(legend.textContent).toBe(`${H.byMonth.series}${H.byMonth.change(-3)}`);
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
     expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
@@ -275,7 +281,7 @@ describe('Home: the data', () => {
     expect(items).toHaveLength(5);
     const task = items.at(-1);
     expect(task?.querySelector('a')?.textContent).toContain('Hold the check-in with Tech Engineer B');
-    expect(task?.querySelector('a')?.textContent).toMatch(/^Hold the check-in with Tech Engineer B Check-in · (Due|Overdue since) \w{3} \d+ \w{3}$/); // one form of the date
+    expect(task?.querySelector('a')?.textContent).toMatch(/^Hold the check-in with Tech Engineer B Check-in · (Due|Was due) \w{3} \d+ \w{3}$/); // one form of the date
     expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit?over=%2Fhome`);
     expect(within(section(H.attention.title)).queryByRole('button', { name: /^View all/ })).toBeNull();
   });
@@ -303,6 +309,23 @@ describe('Home: the data', () => {
     expect(screen.getByRole('group', { name: H.kpis.progress })).toBeTruthy();
   });
 
+  it("puts one filled action in the header and the other in a quiet \"More actions\" menu", async () => {
+    await openHome(signedIn({}, dashboard(() => BUSY)));
+    const header = document.querySelector('header') as HTMLElement;
+    expect(within(header).getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'))).toEqual([H.primary.updateProgress, H.moreActions]);
+    await act(() => fireEvent.click(within(header).getByRole('button', { name: H.moreActions })));
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([H.secondary]);
+    expect(screen.getByRole('menuitem', { name: H.secondary }).getAttribute('href')).toBe('/one-on-ones?schedule=new');
+  });
+
+  it("states the progress chart's lines by how far they moved, never by the figure the tile above already shows (rule 5.3)", async () => {
+    await openHome(signedIn({}, dashboard(() => MANAGER)));
+    const legend = within(section(H.progress.title)).getByRole('list');
+    expect(legend.textContent).toMatch(/pts vs last week|No change vs last week/);
+    expect(legend.textContent).not.toContain(`${MANAGER.goals.averageProgress}%`);
+    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(String(MANAGER.goals.averageProgress));
+  });
+
   it('marks the three tour landmarks', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
     expect(document.querySelector('[data-tour="home.primary"]')?.textContent).toBe(H.primary.updateProgress);
@@ -314,26 +337,33 @@ describe('Home: the data', () => {
 
 describe('Home: the empty workspace', () => {
   it('looks finished: every card says what goes there and links to the action, and nothing needs anyone', async () => {
-    const { router } = await openHome(signedIn({}, dashboard(() => EMPTY)));
+    await openHome(signedIn({}, dashboard(() => EMPTY)));
     const attention = section(H.attention.title);
-    expect(within(attention).getByText(H.attention.empty.title)).toBeTruthy();
+    expect(within(attention).getByText(H.attention.empty)).toBeTruthy();
     expect(within(attention).queryByRole('list')).toBeNull();
 
-    for (const [name, title, action] of [
-      [H.cycle.title, H.cycle.empty.title, H.cycle.empty.action],
-      [H.byMonth.title, H.byMonth.empty.title, H.byMonth.empty.action],
-      [H.upNext.title, H.upNext.empty.title, H.upNext.empty.action],
+    // each empty card is one muted line, and nothing to press: the person cannot fix it, or the header offers the action
+    for (const [name, message] of [
+      [H.cycle.title, H.cycle.empty],
+      [H.byMonth.title, H.byMonth.empty],
+      [H.upNext.title, H.upNext.empty],
+      [H.attention.title, H.attention.empty],
     ] as const) {
       const card = section(name);
-      expect(within(card).getByText(title)).toBeTruthy();
-      // the card's own menu aside, its one button is the action
-      expect(within(card).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual([action]);
+      expect(within(card).getByText(message)).toBeTruthy();
+      expect(within(card).queryAllByRole('button').filter((button) => (button.textContent ?? '') !== '')).toEqual([]);
     }
     // an average over nothing is a dash with its reason in words, not a zero (ui-standards 4)
     expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.kpis.noGoals);
     expect(screen.getByRole('group', { name: H.kpis.achievement }).textContent).toContain(H.kpis.noTargets);
+  });
 
-    await press(H.cycle.empty.action);
+  it('gives an admin the one quiet button an empty review cycle card may have: to start a cycle', async () => {
+    const { router } = await openHome(signedIn({}, dashboard(() => ({ ...EMPTY, isAdmin: true }))));
+    const card = section(H.cycle.title);
+    expect(within(card).getByText(H.cycle.empty)).toBeTruthy();
+    expect(within(card).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual([H.cycle.startCycle]);
+    await press(H.cycle.startCycle);
     await waitFor(() => expect(router.state.location.pathname).toBe('/reviews'));
   });
 
@@ -375,12 +405,18 @@ describe('Home: the empty workspace', () => {
     expect(within(start).getAllByRole('link').map((link) => link.textContent)).toEqual(WS_HOME_CHECKLIST_STEPS.everyone.map((id) => H.gettingStarted.step[id].title));
   });
 
-  it('offers the guided tour from the list, for the list that is showing', async () => {
+  it("offers the guided tour in the card's menu, for the list that is showing", async () => {
     await openHome(signedIn({ capabilities: ['workspace.admin'] }, dashboard(() => ADMIN_NEW)));
     const start = section(H.gettingStarted.title);
-    expect(await within(start).findByRole('button', { name: H.gettingStarted.tour })).toBeTruthy();
+    const items = async () => {
+      await act(() => fireEvent.click(within(start).getByRole('button', { name: H.gettingStarted.more })));
+      const names = (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+      await act(() => fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' }));
+      return names;
+    };
+    expect(await items()).toContain(H.gettingStarted.tour);
     fireEvent.click(within(start).getByRole('tab', { name: H.gettingStarted.audience.admin }));
-    expect(await within(start).findByRole('button', { name: H.gettingStarted.tour })).toBeTruthy();
+    expect(await items()).toContain(H.gettingStarted.tour);
   });
 
   it('leads an admin of a new workspace to add people, with the admin list beside their own', async () => {
@@ -397,9 +433,11 @@ describe('Home: the empty workspace', () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
     // something is ticked, so the steps are folded: the card says how far it is, and "Show steps" opens them
     const start = section(H.gettingStarted.title);
-    expect(within(start).getByText(H.gettingStarted.progress(2, 5))).toBeTruthy();
+    // the header holds only its title and the overflow menu: no "2 of 5 done" subtitle, no loose text actions
+    expect(within(start).queryByText(H.gettingStarted.progress(2, 5))).toBeNull();
+    expect(within(start).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([H.gettingStarted.more]);
     expect(within(start).queryByRole('progressbar')).toBeNull();
-    act(() => fireEvent.click(within(start).getByRole('button', { name: H.gettingStarted.unfold })));
+    await choose(start, H.gettingStarted.more, H.gettingStarted.unfold);
     expect(within(start).getByRole('progressbar').getAttribute('aria-valuetext')).toBe(H.gettingStarted.progress(2, 5));
     // a done step is its tick, named "Done", and plain words; only the three still to do are links
     expect(within(start).getAllByRole('img', { name: H.gettingStarted.done })).toHaveLength(2);
@@ -430,8 +468,9 @@ describe('Home: the period', () => {
     expect(group.getAttribute('data-tour')).toBe('home.views');
     expect(trigger.textContent).toBe('Q4 2026');
     expect(toolbar.textContent).not.toMatch(/This (month|quarter|year)/);
-    // the range line stays beside it
-    expect(toolbar.textContent).toContain('1 Oct');
+    // the picker is the one statement of the period: no second line of dates beside it (rule 5.3)
+    expect(toolbar.textContent).not.toContain('1 Oct');
+    expect(document.querySelector('header')?.textContent).not.toContain('1 Oct');
   });
 
   it('keeps the quarter in the address and reads again for it; the current quarter leaves it out', async () => {
@@ -573,7 +612,7 @@ describe('Home: hiding the getting-started list', () => {
       },
     );
     await openHome(worker);
-    await press(H.gettingStarted.hide);
+    await choose(section(H.gettingStarted.title), H.gettingStarted.more, H.gettingStarted.hide);
     expect(screen.queryByRole('region', { name: H.gettingStarted.title })).toBeNull();
     expect((await screen.findAllByText(H.gettingStarted.hiddenToast)).length).toBeGreaterThan(0);
     expect(worker.requests.find((r) => r.url?.includes('/home/checklist'))?.body).toEqual({ audience: 'everyone', dismissed: true });
@@ -591,7 +630,7 @@ describe('Home: hiding the getting-started list', () => {
       },
     );
     await openHome(worker);
-    await press(H.gettingStarted.hide);
+    await choose(section(H.gettingStarted.title), H.gettingStarted.more, H.gettingStarted.hide);
     expect((await screen.findAllByText(H.gettingStarted.failed)).length).toBeGreaterThan(0);
     expect(screen.getByRole('region', { name: H.gettingStarted.title })).toBeTruthy();
   });
@@ -609,6 +648,7 @@ describe('Home: view-only', () => {
     expect(document.querySelector('[data-tour="home.primary"]')?.textContent).toBe(H.primary.openGoals);
     // a person's own cards stay; nothing here can write, and the secondary action (schedule a 1:1) is not offered
     expect(screen.queryByRole('button', { name: H.secondary })).toBeNull();
+    expect(screen.queryByRole('button', { name: H.moreActions })).toBeNull();
   });
 });
 
@@ -658,29 +698,29 @@ describe('Home: accessibility', () => {
       },
     );
     await openHome(worker);
-    screen.getByRole('button', { name: H.gettingStarted.hide }).focus();
-    await press_(H.gettingStarted.hide);
+    await choose(section(H.gettingStarted.title), H.gettingStarted.more, H.gettingStarted.hide);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.show })));
     await press_(H.gettingStarted.show);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.hide })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.more })));
   });
 
-  it('puts focus back on "Hide this list" when the server refuses to hide it', async () => {
+  it("puts focus back on the card's menu button when the server refuses to hide the list", async () => {
     const worker = signedIn({}, { ...dashboard(() => EMPTY), ...on(WS_HOME_ENDPOINTS['API-331'], () => apiError('INTERNAL', 500)) });
     await openHome(worker);
-    await press_(H.gettingStarted.hide);
+    await choose(section(H.gettingStarted.title), H.gettingStarted.more, H.gettingStarted.hide);
     await screen.findAllByText(H.gettingStarted.failed);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.hide })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: H.gettingStarted.more })));
   });
 
-  it('disables "Hide this list" while viewing as someone, and points at the reason', async () => {
+  it('disables "Hide this list" in the card\'s menu while viewing as someone, and says why', async () => {
     const VIEWING: Partial<Session> = { viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } };
     const worker = signedIn(VIEWING, dashboard(() => EMPTY));
     await openHome(worker);
-    const hide = screen.getByRole('button', { name: H.gettingStarted.hide });
+    await act(() => fireEvent.click(within(section(H.gettingStarted.title)).getByRole('button', { name: H.gettingStarted.more })));
+    const hide = await screen.findByRole('menuitem', { name: new RegExp(H.gettingStarted.hide) });
     expect(hide.getAttribute('aria-disabled')).toBe('true');
-    expect(hide.getAttribute('aria-describedby')).toContain(VIEW_ONLY_REASON_ID);
-    await press_(H.gettingStarted.hide);
+    expect(hide.textContent).toContain(VIEW_AS.viewOnly);
+    await act(() => fireEvent.click(hide));
     expect(worker.requests.some((request) => request.url?.includes('/home/checklist'))).toBe(false);
   });
 });

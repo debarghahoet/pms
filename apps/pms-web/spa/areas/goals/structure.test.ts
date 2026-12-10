@@ -124,3 +124,25 @@ const EAGER = [
   'skeleton.tsx',
   'tabs.ts',
 ];
+
+describe('Goals: one look (ui-standards 4 and 5.3)', () => {
+  const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
+
+  it("keeps every table row at 44 and draws a key result's menu as the one icon row menu", () => {
+    for (const file of sources(ROOT)) expect(readFileSync(file, 'utf8'), relative(ROOT, file)).not.toMatch(/density=/);
+    expect(read('detail/KeyResultRow.tsx')).toMatch(/<Menu[^>]*kind="more"/s);
+  });
+
+  it("states the weekly chart's legend as the week's move, so the average-progress tile's figure is not on the page twice", () => {
+    const overview = read('list/Overview.tsx');
+    expect(overview).toMatch(/GOALS\.chart\.change\(change\)/);
+    expect(overview).not.toMatch(/GOALS\.chart\.percent\(lastWeek\)/);
+    // and a chart with nothing to draw names no series
+    expect(overview).toMatch(/drawn \? series\.map/); // an empty `items` list draws no legend (the kit's ChartLegend)
+  });
+
+  it('puts no button in an empty card but the filter reset: "New goal" is the header\'s alone', () => {
+    expect(read('list/EmptyGoals.tsx').match(/action=/g)).toHaveLength(1);
+    expect(read('components/PanelEmpty.tsx')).not.toMatch(/children|secondaryAction/);
+  });
+});

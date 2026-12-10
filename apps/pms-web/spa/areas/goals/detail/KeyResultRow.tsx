@@ -36,8 +36,7 @@ export function KeyResultRow({ kr, canEdit, onEdit, onRemove, onUpdate }: KeyRes
           <Menu
             label={GOALS.kr.menu}
             accessibleName={GOALS.kr.menuLabel(kr.title)}
-            variant="quiet"
-            size="sm"
+            kind="more"
             align="end"
             items={[
               { id: 'edit', label: GOALS.kr.edit, ...lock },

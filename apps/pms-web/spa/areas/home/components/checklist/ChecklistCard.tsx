@@ -1,12 +1,12 @@
-// The getting-started card: a compact header (how far the person is, the tour, "Hide this list") over the steps, which
+// The getting-started card: a header (title and an overflow menu holding "Hide steps", the tour and "Hide this list") over the steps, which
 // are open while nothing is ticked and folded away once something is, so the page is not given over to a list that has
 // started to be done. The steps are a list (or a tab per audience). Presentational: the lists, what the actions do and
 // the view-only state are given. Never a modal and never forced.
 import type { WsHomeChecklist, WsHomeChecklistAudience } from '@pms/contracts/api';
-import { Button, Card, Tabs } from '@pms/ui';
-import { type ReactNode, type Ref, useId, useState } from 'react';
+import { Card, Tabs } from '@pms/ui';
+import { type ReactNode, useId, useState } from 'react';
 import { HOME_PAGE } from '../../copy.ts';
-import { viewOnlyProps } from '../../../../shared/viewAs/index.ts';
+import { VIEW_AS } from '../../../../shared/viewAs/index.ts';
 import { ChecklistSteps } from './ChecklistSteps.tsx';
 
 const G = HOME_PAGE.gettingStarted;
@@ -20,11 +20,9 @@ export interface ChecklistCardProps {
   onHide: (audience: WsHomeChecklistAudience) => void;
   /** Hiding is a write: disabled, with the reason, while an admin views as someone. */
   viewOnly: boolean;
-  /** On "Hide this list", so focus can come back to it when a list returns. */
-  hideRef?: Ref<HTMLButtonElement>;
 }
 
-export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly, hideRef }: ChecklistCardProps): ReactNode {
+export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly }: ChecklistCardProps): ReactNode {
   const [picked, setPicked] = useState<WsHomeChecklistAudience>(lists[0]?.audience ?? 'everyone');
   const steps = lists.flatMap((list) => list.steps);
   const done = steps.filter((step) => step.done).length;
@@ -39,22 +37,14 @@ export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly, hideRe
       padding="sm"
       className="motion-rise"
       heading={G.title}
-      description={G.progress(done, steps.length)}
-      actions={
-        <>
-          <Button variant="quiet" aria-expanded={open} aria-controls={bodyId} aria-label={open ? G.fold : G.unfold} onPress={() => setOpen(!open)}>
-            {G.stepsShort}
-          </Button>
-          {hasTour(shown.audience) ? (
-            <Button variant="quiet" aria-label={G.tour} onPress={() => onTour(shown.audience)}>
-              {G.tourShort}
-            </Button>
-          ) : null}
-          <Button variant="quiet" aria-label={G.hide} {...viewOnlyProps(viewOnly)} {...(hideRef === undefined ? {} : { ref: hideRef })} onPress={() => onHide(shown.audience)}>
-            {G.hideShort}
-          </Button>
-        </>
-      }
+      more={{
+        label: G.more,
+        items: [
+          { id: 'fold', label: open ? G.fold : G.unfold, onAction: () => setOpen(!open) },
+          ...(hasTour(shown.audience) ? [{ id: 'tour', label: G.tour, onAction: () => onTour(shown.audience) }] : []),
+          { id: 'hide', label: G.hide, ...(viewOnly ? { disabledReason: VIEW_AS.viewOnly } : { onAction: () => onHide(shown.audience) }) },
+        ],
+      }}
     >
       {open ? (
         <div id={bodyId}>

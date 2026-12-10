@@ -48,7 +48,7 @@ export const STEP_HREF: Readonly<Record<WsHomeChecklistStep, string>> = {
   review_cycle: '/reviews?tab=cycles&new=1',
 };
 
-/** The date of something due: "Due Sat 12 Dec", "Due today" or "Overdue since Thu 10 Dec". */
+/** The date of something due: "Due Sat 12 Dec", "Due today" or "Was due Thu 10 Dec". */
 export function dueText(dueOn: string, today: string): string {
   const days = daysBetween(today, dueOn);
   if (days === 0) return H.when.dueToday;
@@ -146,3 +146,10 @@ export function primaryOf(home: WsHome): { action: PrimaryAction; href: string }
 
 /** The first name, for the greeting. */
 export const firstName = (displayName: string): string => displayName.trim().split(/\s+/)[0] ?? displayName;
+
+/** How far a weekly or monthly series moved in its latest step, in points; null when either of its last two values is missing. */
+export function latestChange(values: readonly (number | null)[]): number | null {
+  const last = values[values.length - 1];
+  const before = values[values.length - 2];
+  return last === null || last === undefined || before === null || before === undefined ? null : Math.round(last) - Math.round(before);
+}

@@ -22,18 +22,13 @@ export interface KeyResultActions {
 export function KeyResultsPanel({ detail, actions }: { detail: WsOkrObjectiveDetail; actions: KeyResultActions }): ReactNode {
   const viewOnly = useViewOnly();
   const { can, keyResults } = detail;
-  const add = can.addKeyResult ? (
-    <Button size="sm" data-focus-key={FOCUS_KEYS.addKeyResult} onPress={actions.onAdd} {...viewOnlyProps(viewOnly)}>
-      {GOALS.kr.add}
-    </Button>
-  ) : null;
-  if (keyResults.length === 0) {
-    return (
-      <PanelEmpty title={GOALS.kr.empty.title} action={add}>
-        {can.addKeyResult ? GOALS.kr.empty.bodyCan : GOALS.kr.empty.body}
-      </PanelEmpty>
-    );
-  }
+  const add = (variant: 'secondary' | 'quiet'): ReactNode =>
+    can.addKeyResult ? (
+      <Button size="sm" variant={variant} data-focus-key={FOCUS_KEYS.addKeyResult} onPress={actions.onAdd} {...viewOnlyProps(viewOnly)}>
+        {GOALS.kr.add}
+      </Button>
+    ) : null;
+  if (keyResults.length === 0) return <PanelEmpty title={can.addKeyResult ? GOALS.kr.empty.title : GOALS.kr.empty.cannot} action={add('quiet')} />;
   return (
     <div className={styles.block}>
       <ul className={styles.krList} role="list">
@@ -41,7 +36,7 @@ export function KeyResultsPanel({ detail, actions }: { detail: WsOkrObjectiveDet
           <KeyResultRow key={kr.id} kr={kr} canEdit={can.edit} onEdit={() => actions.onEdit(kr)} onRemove={() => actions.onRemove(kr)} onUpdate={() => actions.onUpdate(kr)} />
         ))}
       </ul>
-      {add === null ? null : <div>{add}</div>}
+      {can.addKeyResult ? <div>{add('secondary')}</div> : null}
     </div>
   );
 }

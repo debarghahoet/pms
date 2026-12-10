@@ -12,7 +12,7 @@ export function LogPanel({ id }: { id: string }): ReactNode {
   const entries: TimelineEntry[] = (read.data?.items ?? []).map((entry) => ({ id: entry.id, title: entry.summary, meta: GOALS.meta(entry.actor.displayName, formatDateTime(entry.createdAt)) }));
   return (
     <PanelState read={read} failed={GOALS.log.failed}>
-      <Timeline label={GOALS.log.label} entries={entries} empty={<PanelEmpty title={GOALS.log.empty.title}>{GOALS.log.empty.body}</PanelEmpty>} />
+      <Timeline label={GOALS.log.label} entries={entries} empty={<PanelEmpty title={GOALS.log.empty} />} />
     </PanelState>
   );
 }

@@ -62,7 +62,7 @@ export function GoalsPage(): ReactNode {
         selectedKey={view}
         onSelectionChange={(key) => void navigate({ href: goalsHref(search, { view: key as GoalsView, objective: undefined, new: undefined, parent: undefined }) })}
       >
-        <ViewBody view={view} search={search} data={data} context={context.data} approvals={approvals?.data} manager={manager} onCreate={creating.open} />
+        <ViewBody view={view} search={search} data={data} context={context.data} approvals={approvals?.data} manager={manager} />
       </Tabs>
       <Suspense fallback={null}>
         <ObjectiveDrawer

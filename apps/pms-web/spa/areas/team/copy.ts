@@ -74,7 +74,7 @@ const KPI = {
 const ATTENTION = {
   title: 'Needs your attention',
   more: 'More for needs your attention',
-  empty: 'Nothing needs you right now',
+  empty: 'Nothing needs you right now.',
   viewAll: (count: number): string => `View all ${count}`,
   showFewer: 'Show fewer',
   kind: {
@@ -90,10 +90,8 @@ export const TEAM = {
   failed: "Your team couldn't be loaded.",
   /** The header's one line: how many people. */
   meta: (count: number): string => plural(count, 'person', 'people'),
-  empty: {
-    title: 'No one reports to you yet.',
-    body: 'The people who report to you appear here, with their goals, targets and 1:1s, once they are set up under you in the people directory.',
-  },
+  /** One plain line: the person can't fix it, so there is no button. */
+  empty: 'No one reports to you yet.',
   toolbar: 'Team filters',
   filter: {
     label: 'Show',
@@ -122,6 +120,8 @@ export const TEAM = {
   progress: {
     title: 'Team progress over time',
     series: 'Team',
+    /** The legend's figure: how far the team moved in the latest week, so it is not the goal progress tile's (ui-standards 5.3). */
+    change: (points: number): string => (points === 0 ? 'No change vs last week' : `${points > 0 ? '+' : '−'}${Math.abs(points)} pts vs last week`),
     empty: 'No goal progress recorded this quarter yet.',
     weekOf: (day: string): string => `Week to ${day}`,
     chartType: 'Chart type',
@@ -201,7 +201,6 @@ export const PERSON = {
       empty: 'You have no 1:1s with this person yet.',
       scheduled: 'Scheduled',
       completed: 'Completed',
-      held: 'Held this quarter',
       lastHeld: 'Last held',
       openActions: 'Open action items',
       overdueActions: 'Overdue action items',
@@ -221,7 +220,6 @@ export const PERSON = {
     },
     reviews: {
       title: 'Reviews',
-      current: 'Current cycle',
       grades: 'Past grades',
       noCycle: 'No review in the running cycle.',
       noGrades: 'No published grades yet.',
@@ -230,7 +228,6 @@ export const PERSON = {
     },
     feedback: {
       title: 'Feedback',
-      received: 'Received',
       requested: 'Requested',
       given: 'Given',
       more: 'More for feedback',

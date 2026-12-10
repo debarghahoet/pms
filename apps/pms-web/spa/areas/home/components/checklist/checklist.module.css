@@ -1,5 +1,10 @@
 /* Getting started: the steps of a list and the line that remains when the list is hidden. Tokens only. */
 @layer components {
+  /* the card's wrapper, so focus can find the card's menu button: no box of its own */
+  .host {
+    display: contents;
+  }
+
   .body {
     display: grid;
     gap: var(--space-4);

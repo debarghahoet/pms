@@ -18,7 +18,7 @@ export function UpdatesPanel({ id }: { id: string }): ReactNode {
   }));
   return (
     <PanelState read={read} failed={GOALS.updates.failed}>
-      <Timeline label={GOALS.updates.label} entries={entries} empty={<PanelEmpty title={GOALS.updates.empty.title}>{GOALS.updates.empty.body}</PanelEmpty>} />
+      <Timeline label={GOALS.updates.label} entries={entries} empty={<PanelEmpty title={GOALS.updates.empty} />} />
     </PanelState>
   );
 }
