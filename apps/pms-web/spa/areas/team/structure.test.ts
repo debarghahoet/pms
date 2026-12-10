@@ -178,3 +178,30 @@ describe('My team: the page\'s parts, from its source', () => {
     expect(read(join(ROOT, 'components/PeopleCard.tsx'))).toMatch(/PEOPLE_COLUMNS/);
   });
 });
+
+describe('My team: one look (ui-standards 1.4, 2 and 5.3)', () => {
+  const css = read(join(ROOT, 'components/team.module.css'));
+  const code = (file: string): string => read(join(ROOT, file));
+
+  it("draws the drawer's labels in the muted ink, as the person page does", () => {
+    expect(css).toMatch(/\.drawerBody dt \{[^}]*color: var\(--color-text-muted\);/);
+    expect(css).toMatch(/\.fact dt \{[^}]*color: var\(--color-text-muted\);/);
+  });
+
+  it('starts the goals-by-status bars at the top of the card body (16 under the header), not centred in it', () => {
+    const standing = /\.standing \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(standing).toMatch(/align-content: start;/);
+    expect(standing).not.toMatch(/min-block-size: 100%|align-content: center/);
+  });
+
+  it("gives the 'Last 1:1' column a width that fits a date and its suffix", () => {
+    expect(code('columns.ts')).toMatch(/id: 'lastOneOnOne'[^}]*width: '(\d+rem|\d+ch)'/);
+  });
+
+  it('states what the tiles say once: the progress legend carries the weekly move, and the person page repeats no tile figure', () => {
+    expect(code('components/ProgressCard.tsx')).toMatch(/G\.change\(change\)/);
+    expect(code('components/ProgressCard.tsx')).not.toMatch(/\bactions=/);
+    const cards = code('person/FactsCards.tsx');
+    expect(cards).not.toMatch(/c\.held\b|c\.received\b|c\.current\b/);
+  });
+});

@@ -41,9 +41,9 @@ describe('where an attention item opens', () => {
 });
 
 describe('dates in words', () => {
-  it('says how late, today, or the date with how far off', () => {
-    expect(dueText('2026-12-07', TODAY)).toBe('Overdue since Mon 7 Dec');
-    expect(dueText('2026-12-08', TODAY)).toBe('Overdue since Tue 8 Dec');
+  it('says when it was due, today, or the date with how far off', () => {
+    expect(dueText('2026-12-07', TODAY)).toBe('Was due Mon 7 Dec');
+    expect(dueText('2026-12-08', TODAY)).toBe('Was due Tue 8 Dec');
     expect(dueText(TODAY, TODAY)).toBe('Due today');
     expect(dueText('2026-12-12', TODAY)).toBe('Due Sat 12 Dec');
   });
@@ -104,7 +104,7 @@ describe('the attention list', () => {
       TODAY,
     );
     expect(rows.map((row) => [row.meta, row.urgency])).toEqual([
-      ['1:1 · Overdue since Mon 7 Dec', 'overdue'],
+      ['1:1 · Was due Mon 7 Dec', 'overdue'],
       ['Goal · Due Mon 21 Dec', null],
       ['Check-in · Due Fri 11 Dec', 'soon'],
     ]);

@@ -43,7 +43,7 @@ export function TeamPage(): ReactNode {
     return (
       <Page title={TEAM.title}>
         {outOfDate ? <PageError variant="warning" /> : null}
-        <PageEmpty title={TEAM.empty.title}>{TEAM.empty.body}</PageEmpty>
+        <PageEmpty title={TEAM.empty} />
       </Page>
     );
   }
@@ -58,8 +58,13 @@ export function TeamPage(): ReactNode {
         <Toolbar
           className={cx(styles.toolbar)}
           aria-label={TEAM.toolbar}
-          start={<ShowFilter value={search.show} onChange={(show) => go({ show })} />}
-          end={<PeriodControl period={search.period ?? current} periods={team.periods.quarters} current={current} onChange={(period) => go({ period })} />}
+          {...(search.show === undefined ? {} : { filtersSet: 1 })}
+          end={
+            <>
+              <ShowFilter value={search.show} onChange={(show) => go({ show })} />
+              <PeriodControl period={search.period ?? current} periods={team.periods.quarters} current={current} onChange={(period) => go({ period })} />
+            </>
+          }
         />
         <TeamKpis data={team} />
         <DashRow height="chart" columns="2-1">
