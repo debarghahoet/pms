@@ -28,9 +28,9 @@ const T = PERSON.cards.targets.columns;
 
 /** A person's goals: the goal, its status, then its progress. */
 export const GOAL_COLUMNS: readonly Cell<GoalRow>[] = [
-  { id: 'goal', header: G.goal, width: '42%' },
-  { id: 'status', header: G.status, width: '24%' },
-  { id: 'progress', header: G.progress, width: '34%', align: 'end' },
+  { id: 'goal', header: G.goal, width: '48%' }, // a goal's name is the longest cell: a usual one fits whole, a longer one fades
+  { id: 'status', header: G.status, width: '22%' },
+  { id: 'progress', header: G.progress, width: '30%', align: 'end' },
 ];
 
 /** A person's targets: the target, its pace, then its achievement. */
