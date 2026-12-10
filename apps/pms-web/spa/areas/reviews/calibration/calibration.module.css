@@ -71,6 +71,11 @@
     justify-content: center;
   }
 
+  /* the empty corner of the axis row, kept only on a phone (see below) */
+  .corner {
+    display: none;
+  }
+
   .rowHead {
     padding-inline-end: var(--space-2);
   }
@@ -148,9 +153,27 @@
       letter-spacing: var(--text-xl-tracking);
     }
 
-    /* the sides are the least, so the longest name ("Developing") fits a cell's width whole */
+    /* the sides are the least, so the longest name ("Developing") fits a cell's width whole: the axis title sits over the row names in the
+       top row and adds nothing to their column's width, and the gaps are 4 */
     .cell {
       padding: var(--space-1);
+    }
+
+    .matrix {
+      gap: var(--space-1);
+    }
+
+    .performanceTitle {
+      grid-column: 1;
+      grid-row: 1;
+      contain: inline-size;
+      white-space: nowrap;
+    }
+
+    .corner {
+      display: block;
+      grid-column: 1;
+      grid-row: 2;
     }
   }
 

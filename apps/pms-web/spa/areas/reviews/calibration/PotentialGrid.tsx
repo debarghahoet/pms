@@ -87,6 +87,7 @@ export function PotentialGrid({ calibration, onOpen }: PotentialGridProps): Reac
       <div className={styles.matrix} role="group" aria-label={G.caption} onKeyDown={move}>
         <span className={styles.potentialTitle} aria-hidden="true">{G.potential}</span>
         <span className={styles.performanceTitle} aria-hidden="true">{G.axis}</span>
+        <span className={styles.corner} aria-hidden="true" />
         {POTENTIALS.map((potential) => (
           <span key={potential} className={styles.colHead} aria-hidden="true">
             {REVIEWS.potentialShort[potential]}

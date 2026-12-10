@@ -84,7 +84,8 @@ export const INSIGHTS = {
     label: 'Insight figures',
     goals: 'Active goals',
     goalsInfo: 'Goals that are active now, for everyone in view.',
-    stale: (n: number): string => (n === 0 ? 'All updated' : `${short(n)} not updated`),
+    /** The line under the active goals: how many were updated, not how many were not (the attention list says that). */
+    stale: (n: number, active: number): string => (n === 0 ? 'All updated' : `${short(active - n)} updated in 14 days`),
     noGoals: 'No goals yet',
     aligned: 'Aligned to a company goal',
     alignedInfo: 'Active goals that are a company goal or sit under one, as a share of all active goals.',
@@ -134,7 +135,8 @@ export const INSIGHTS = {
     caption: 'answered',
     none: 'No feedback asked in the last 90 days.',
     summary: (responded: number, asked: number): string => (asked === 0 ? `${responded} answers back, for requests in the last 90 days` : `${responded} of ${asked} ${plural(asked, 'answer', 'answers')} back, for requests in the last 90 days`),
-    waiting: (n: number): string => (n === 0 ? 'No answers waiting' : `${n} ${plural(n, 'answer', 'answers')} still waiting`),
+    /** The line under the ring: what the share is over. The answers still waiting are the attention list's row, so they are not said here too. */
+    asked: (n: number): string => `${n.toLocaleString('en-IN')} ${plural(n, 'answer', 'answers')} asked for`,
     more: 'More for feedback',
   },
   reviews: {

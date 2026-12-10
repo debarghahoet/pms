@@ -25,7 +25,7 @@ export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
   const heldNone = o !== null && o.oneOnOnes.held === 0 && o.oneOnOnes.previousHeld === 0;
   return (
     <KpiStrip aria-label={INSIGHTS.tiles.label}>
-      <KpiStripItem label={INSIGHTS.tiles.goals} info={INSIGHTS.tiles.goalsInfo} value={figure(o?.goals.active ?? 0)} {...(typeof figure(o?.goals.active ?? 0) === 'number' ? { countUp: true } : {})} loading={loading} helper={o === null ? '' : o.goals.active === 0 ? INSIGHTS.tiles.noGoals : INSIGHTS.tiles.stale(o.goals.stale)} />
+      <KpiStripItem label={INSIGHTS.tiles.goals} info={INSIGHTS.tiles.goalsInfo} value={figure(o?.goals.active ?? 0)} {...(typeof figure(o?.goals.active ?? 0) === 'number' ? { countUp: true } : {})} loading={loading} helper={o === null ? '' : o.goals.active === 0 ? INSIGHTS.tiles.noGoals : INSIGHTS.tiles.stale(o.goals.stale, o.goals.active)} />
       <KpiStripItem
         label={INSIGHTS.tiles.aligned}
         info={INSIGHTS.tiles.alignedInfo}
