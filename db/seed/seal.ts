@@ -40,8 +40,8 @@ export async function seedSealer(kek: { readonly id: string; readonly raw: Uint8
 
   const years = new Map<string, { fyStart: string; key: CryptoKey; wrapped: string }>();
   for (const op of ops) {
-    if (op.op !== 'insert') continue;
-    for (const cell of Object.values(op.row)) {
+    if (op.op === 'link') continue;
+    for (const cell of op.op === 'fill' ? [op.value] : Object.values(op.row)) {
       if (!isSealed(cell)) continue;
       const { keyId, fyStart } = dataKeyFor(cell.on as IsoDate, yearStartMonth);
       if (years.has(keyId)) continue;

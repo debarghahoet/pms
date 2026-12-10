@@ -33,7 +33,16 @@ export interface LinkOp {
   readonly value: string;
   readonly at: string;
 }
-export type Op = InsertOp | LinkOp;
+/** Fills a `_ct` column of a row another tier inserted: `UPDATE <table> SET <column> = <sealed> WHERE id = <id> AND <column> IS NULL`. */
+export interface FillOp {
+  readonly op: 'fill';
+  readonly tier: Tier;
+  readonly table: string;
+  readonly id: string;
+  readonly column: string;
+  readonly value: Sealed;
+}
+export type Op = InsertOp | LinkOp | FillOp;
 
 export const isSealed = (c: Cell): c is Sealed => typeof c === 'object' && c !== null;
 
@@ -62,6 +71,11 @@ export class SeedWriter {
   /** `UPDATE <table> SET <column> = <value> … WHERE id = <id> AND <column> IS NULL`, with the version bump (LL-02). */
   link(table: string, id: string, column: string, value: string, at: string, tier: Tier = 'plain'): void {
     this.ops.push({ op: 'link', tier, table, id, column, value, at });
+  }
+
+  /** Seals one column of a row already inserted (in the plain tier) with free text, so the plain tier stays free of it. A second run leaves a filled column alone. */
+  fill(table: string, id: string, column: string, value: Sealed, tier: Tier = 'content'): void {
+    this.ops.push({ op: 'fill', tier, table, id, column, value });
   }
 
   rows(table: string): Row[] {
