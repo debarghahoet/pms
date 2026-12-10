@@ -8,23 +8,23 @@
     max-inline-size: 100%;
     min-block-size: var(--size-control-md);
     margin: 0;
-    padding-block: var(--size-control-md-padding-block);
+    padding-block: var(--size-field-md-padding-block);
     padding-inline: var(--space-3);
     border: var(--size-border) solid var(--color-border-control);   /* 3.30:1 or better (1.4.11) */
     border-radius: var(--radius-control);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-canvas);
     color: var(--color-text);
-    font-family: var(--text-control-family);
-    font-size: var(--text-control);                                   /* 16 below 600 px: no zoom on focus */
-    font-weight: var(--text-control-weight);
-    line-height: var(--text-control-lh);
-    letter-spacing: var(--text-control-tracking);
+    font-family: var(--text-field-family);
+    font-size: var(--text-field);                                   /* 16 below 600 px: no zoom on focus */
+    font-weight: var(--text-field-weight);
+    line-height: var(--text-field-lh);
+    letter-spacing: var(--text-field-tracking);
     font-variant-numeric: var(--font-numeric);                        /* digits keep their width as the date changes */
   }
   .input[data-size="sm"] {
     min-block-size: var(--size-control-sm);
-    padding-block: var(--size-control-sm-padding-block);
+    padding-block: var(--size-field-sm-padding-block);
   }
   /* as TextField: on any focus the border turns accent and the ring appears */
   .input[data-focused] {

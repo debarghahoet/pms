@@ -14,14 +14,14 @@
 | Part | Property | Token |
 |---|---|---|
 | input | min-block-size | --size-control-md (36); sm --size-control-sm (32); both --size-control-touch (44) below 600 px, in tokens.css |
-| input | padding | --size-control-md-padding-block (7; sm 5; 9 below 600 px) × --space-3 (12) |
+| input | padding | --size-field-md-padding-block (7; sm 5; 9 below 600 px) × --space-3 (12) |
 | input | border | --size-border solid --color-border-control (3.30:1 or better); focused --color-accent; invalid --color-danger-text |
 | input | border-radius, corner-shape | --radius-control, --corner-shape |
 | input | background-color, color | --color-bg-canvas, --color-text |
-| input | font | --text-control-family, --text-control, --text-control-weight, --text-control-lh, --text-control-tracking (16/24 below 600 px) |
+| input | font | --text-field-family, --text-field, --text-field-weight, --text-field-lh, --text-field-tracking (16/24 below 600 px, so iOS Safari does not zoom) |
 | focused | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
 
-Height equation (D92): 20 + 2 × 7 + 2 × 1 = 36 (sm 32); 24 + 2 × 9 + 2 × 1 = 44 below 600 px.
+Height equation (D92): 20 + 2 × 7 + 2 × 1 = 36 (sm 32); 24 + 2 × 9 + 2 × 1 = 44 below 600 px (the field padding, --size-field-*-padding-block, differs from the control padding because the line is 24 there, so the height is the size token at every width).
 
 ## 4. Variants and sizes
 | Variant | When to use | Control size | Notes |

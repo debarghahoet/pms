@@ -244,6 +244,12 @@ typography:
     fontWeight: "{font.weight-regular}"
     lineHeight: "{typography.ui.lineHeight}"
     letterSpacing: "{typography.ui.letterSpacing}"
+  field:                              # the typed text in a field; 16 below 600 px so iOS Safari does not zoom (media: touch)
+    fontFamily: "{font.sans}"
+    fontSize: "{typography.ui.fontSize}"
+    fontWeight: "{font.weight-regular}"
+    lineHeight: "{typography.ui.lineHeight}"
+    letterSpacing: "{typography.ui.letterSpacing}"
   help:
     fontFamily: "{font.sans}"
     fontSize: "{typography.sm.fontSize}"
@@ -385,6 +391,31 @@ controls:
     borders: "2"
   control-touch:
     height: "{sizes.control-touch}"
+    content: "{typography.control.lineHeight}"
+    paddingBlock: 11px
+    border: "{sizes.border}"
+    borders: "2"
+  # A field's typed text is 16 on a phone (a 24 line), a control's label stays 14 (a 20 line): the box is the same size, so the padding differs.
+  field-sm:
+    height: "{sizes.control-sm}"
+    content: "{typography.field.lineHeight}"
+    paddingBlock: 5px
+    border: "{sizes.border}"
+    borders: "2"
+  field-md:
+    height: "{sizes.control-md}"
+    content: "{typography.field.lineHeight}"
+    paddingBlock: 7px
+    border: "{sizes.border}"
+    borders: "2"
+  field-lg:
+    height: "{sizes.control-lg}"
+    content: "{typography.field.lineHeight}"
+    paddingBlock: 9px
+    border: "{sizes.border}"
+    borders: "2"
+  field-touch:
+    height: "{sizes.control-touch}"
     content: "{typography.body.lineHeight}"
     paddingBlock: 9px
     border: "{sizes.border}"
@@ -491,10 +522,10 @@ components:
     placeholderColor: "{colors.text-muted}"
     borderColor: "{colors.border-control}"
     borderColorFocus: "{colors.accent}"
-    typography: "{typography.control}"
+    typography: "{typography.field}"
     rounded: "{rounded.control}"
     minHeight: "{sizes.control-md}"
-    padding: "{controls.control-md.paddingBlock} {spacing.3}"
+    padding: "{controls.field-md.paddingBlock} {spacing.3}"
   checkbox:
     backgroundColor: "{colors.bg-canvas}"
     backgroundColorChecked: "{colors.accent}"
@@ -815,9 +846,12 @@ media:
     size-control-sm-padding-block: "{controls.control-touch.paddingBlock}"
     size-control-md-padding-block: "{controls.control-touch.paddingBlock}"
     size-control-lg-padding-block: "{controls.control-touch.paddingBlock}"
+    size-field-sm-padding-block: "{controls.field-touch.paddingBlock}"
+    size-field-md-padding-block: "{controls.field-touch.paddingBlock}"
+    size-field-lg-padding-block: "{controls.field-touch.paddingBlock}"
     size-header-padding-block: "{controls.header-touch.paddingBlock}"
-    text-control: "{typography.body.fontSize}"
-    text-control-lh: "{typography.body.lineHeight}"
+    text-field: "{typography.body.fontSize}"
+    text-field-lh: "{typography.body.lineHeight}"
     text-page-title: "{typography.xl.fontSize}"
     text-page-title-lh: "{typography.xl.lineHeight}"
     text-page-title-tracking: "{typography.xl.letterSpacing}"
@@ -917,7 +951,8 @@ Code, IDs and case references use the system mono stack (`{font.mono}`). No mono
 | `{typography.body}` | 16/24 | 400 | 0 | Long-form reading: guides, record content, released reviews |
 | `{typography.ui}` | 14/20 | 400 | 0 | The UI default: table cells, lists, menus |
 | `{typography.label}` | 14/20 | 500 | 0 | Field labels, table headers, navigation items |
-| `{typography.control}` | 14/20 (16/24 below 600 px) | 400 | 0 | Text in inputs and buttons (buttons add weight 500) |
+| `{typography.control}` | 14/20 | 400 | 0 | Labels on buttons, select triggers, menu items and filters (buttons add weight 500); 14 at every width |
+| `{typography.field}` | 14/20 (16/24 below 600 px) | 400 | 0 | The text you type in a field: inputs, text areas, search, number, combo box and date fields |
 | `{typography.help}` | 13/20 | 400 | 0 | Help and guidance under fields, metadata lines |
 | `{typography.caption}` | 12/16 | 400 | 0 | "Data as of" stamps, counters, footnotes |
 | `{typography.chip}` | 12/16 | 500 | 0 | Status chips and badges |
@@ -930,7 +965,7 @@ There is no 30/36 step: no v1 screen needs text above 24 px (build only what is 
 - **Two weights.** 400 and 500. Headings are 500, never heavier. 600 needs a written reason.
 - **Negative tracking only on large sizes:** −0.01em at 24 px and −0.015em at 30 px. Smaller sizes use the font's own spacing.
 - **Tabular numerals** (`font-variant-numeric: var(--font-numeric)`) for tables, scores, counts, dates and times. Numbers use en-IN grouping (59,00,000; 09 §9.4).
-- **Inputs are 16 px below 600 px.** iOS Safari zooms into inputs with smaller text *(unverified)*; 16 px also suits thumbs.
+- **Field text is 16 px below 600 px.** The text you type in a field (`--text-field`) is 16 px on phones because iOS Safari zooms into inputs with smaller text *(unverified)*; 16 px also suits thumbs. Control labels (buttons, select triggers, menu items, filters; `--text-control`) stay 14 px at every width: 16 px is only for long text people read (ui-standards 1.3, 1.5).
 
 ## Layout
 
@@ -1065,7 +1100,7 @@ Only the core controls are specified here. The full inventory, with variants and
 |---|---|---|
 | Desktop | 1024 px and up | Two columns where a side panel helps (check-in editor, rating form, pod week); gutter 32 |
 | Tablet | 600–1023 px | One column; side panels become disclosures above the form; gutter 24 |
-| Mobile | 360–599 px | One column; navigation in a "Menu" button; lists become cards; the action bar fixed to the window's bottom, as at every width; every control 44 px; control text 16 px; page title 20/28; gutter 16 |
+| Mobile | 360–599 px | One column; navigation in a "Menu" button; lists become cards; the action bar fixed to the window's bottom, as at every width; every control 44 px; field text (what you type) 16 px so iOS Safari does not zoom, control labels stay 14 px; page title 20/28; gutter 16 |
 
 Media queries use the literal values `599.98px` and `1023.98px`; custom properties can't be used inside a media query. The `--breakpoint-*` tokens exist for scripts.
 

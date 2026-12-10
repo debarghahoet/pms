@@ -733,6 +733,12 @@ export function main(argv: readonly string[]): number {
       say(`  css ${left(ctx, 5)} --size-control-${s}: ${fmtPx(lh)} + 2 x ${fmtPx(pb)} + 2 x ${fmtPx(bw)} = ${fmtPx(total)} vs ${fmtPx(h)}  ${ok ? 'PASS' : 'FAIL'}`);
       if (!ok) fail('c', `emitted CSS (${ctx}): --size-control-${s} does not add up`);
       if (ctx === 'touch' && h < px(val(vals, '--size-control-touch'))) fail('c', `touch: --size-control-${s} is below --size-control-touch`);
+      const flh = px(val(vals, '--text-field-lh'));
+      const fpb = px(val(vals, `--size-field-${s}-padding-block`));
+      const ftotal = flh + 2 * fpb + 2 * bw;
+      const fok = Math.abs(ftotal - h) < 1e-9;
+      say(`  css ${left(ctx, 5)} --size-field-${s}: ${fmtPx(flh)} + 2 x ${fmtPx(fpb)} + 2 x ${fmtPx(bw)} = ${fmtPx(ftotal)} vs ${fmtPx(h)}  ${fok ? 'PASS' : 'FAIL'}`);
+      if (!fok) fail('c', `emitted CSS (${ctx}): --size-field-${s} does not add up`);
     }
     if (vals.has('--size-header-padding-block')) {
       const h = px(val(vals, '--layout-header-height'));

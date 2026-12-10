@@ -13,7 +13,7 @@
 | Part | Property | Token |
 |---|---|---|
 | box | everything but height | TextField's (DESIGN.md text-input) |
-| box | min-block-size | 3 lines + 2 × --size-control-md-padding-block + 2 × --size-border: 3 × 20 + 14 + 2 = 76 (92 below 600 px) |
+| box | min-block-size | 3 lines + 2 × --size-field-md-padding-block + 2 × --size-border: 3 × 20 + 14 + 2 = 76 (92 below 600 px) |
 | box | field-sizing | content: it grows with its text |
 
 ## 4. Variants and sizes

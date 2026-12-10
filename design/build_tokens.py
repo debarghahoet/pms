@@ -662,6 +662,13 @@ def main(argv):
                 fail("c", f"emitted CSS ({ctx}): --size-control-{s} does not add up")
             if ctx == "touch" and h < px(vals["--size-control-touch"]):
                 fail("c", f"touch: --size-control-{s} is below --size-control-touch")
+            flh = px(vals["--text-field-lh"])
+            fpb = px(vals[f"--size-field-{s}-padding-block"])
+            ftotal = flh + 2 * fpb + 2 * bw
+            fok = abs(ftotal - h) < 1e-9
+            say(f"  css {ctx:<5} --size-field-{s}: {fmt_px(flh)} + 2 x {fmt_px(fpb)} + 2 x {fmt_px(bw)} = {fmt_px(ftotal)} vs {fmt_px(h)}  {'PASS' if fok else 'FAIL'}")
+            if not fok:
+                fail("c", f"emitted CSS ({ctx}): --size-field-{s} does not add up")
         if "--size-header-padding-block" in vals:
             h = px(vals["--layout-header-height"])
             inner = px(vals["--size-control-md"])
