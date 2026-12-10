@@ -1,16 +1,17 @@
-/* The goal forms: fields 16 apart, and two to a row where they are short. Tokens only. */
+/* The goal forms: fields 12 apart, and two to a row where they are short. Tokens only. */
 @layer components {
-  /* the form fields: 16 apart, and two to a row where they are short */
+  /* the form fields: 12 apart (items of a card), and two to a row where they are short */
   .form {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
   }
 
+  /* two fields in a row: 12 apart, as one field is from the next */
   .pair {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   @media (width >= 600px) {

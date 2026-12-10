@@ -67,10 +67,10 @@
     gap: var(--space-2);
   }
 
-  /* the approvals section's content: a refusal, when there is one, above the table, 16 apart as the section's own rows are */
+  /* the approvals section's content: a refusal, when there is one, above the table, 12 apart (items of a card) */
   .approvals {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
   }
 

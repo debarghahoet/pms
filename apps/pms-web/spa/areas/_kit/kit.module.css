@@ -43,9 +43,10 @@
     transform: rotate(180deg);
   }
 
+  /* the optional fields: 12 apart (items of a card), under the summary's 16 (header to body) */
   .moreBody {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     padding-block-end: var(--space-2);
   }
 

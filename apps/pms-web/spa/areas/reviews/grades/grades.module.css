@@ -1,8 +1,8 @@
-/* A grade's drawer: its fields in one column, 16 apart. The table's cells wrap to one line and end in an ellipsis. Tokens only. */
+/* A grade's drawer: its fields in one column, 12 apart. The table's cells wrap to one line and end in an ellipsis. Tokens only. */
 @layer components {
   .fields {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
   }
 

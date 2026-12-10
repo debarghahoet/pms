@@ -49,10 +49,11 @@
     visibility: hidden;
   }
 
+  /* the confirmation, its note's heading and the note: 12 apart (items of a card) */
   .confirmation {
     display: grid;
     align-content: start;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   .confirmationText:focus-visible {

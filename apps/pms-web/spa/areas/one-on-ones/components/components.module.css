@@ -71,17 +71,17 @@
     min-inline-size: 0;
   }
 
-  /* the fields of a dialog: 16 apart */
+  /* the fields of a dialog: 12 apart (items of a card) */
   .fields {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
   }
 
-  /* two fields side by side from 600 px */
+  /* two fields side by side from 600 px: 12 apart, as one field is from the next */
   .pair {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
   }
 
   @media (min-width: 600px) {

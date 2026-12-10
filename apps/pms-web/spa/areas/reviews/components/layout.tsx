@@ -1,11 +1,11 @@
-// The blocks every reviews screen is built from (see layout.module.css): a stack at one of three gaps, the two muted text
+// The blocks every reviews screen is built from (see layout.module.css): a stack at one of four gaps, the two muted text
 // sizes, and a row of buttons. Small, because the skeletons import them.
 import type { ReactNode } from 'react';
 import styles from './layout.module.css';
 
 export interface StackProps {
-  /** `section` 24 apart, `block` 16 (the default), `tight` 8. */
-  gap?: 'section' | 'block' | 'tight';
+  /** `section` 24 apart, `body` 16 (a heading and its block), `block` 12 (the items of a block, the default), `tight` 8. */
+  gap?: 'section' | 'body' | 'block' | 'tight';
   /** `aside` for a complementary landmark: give it an `aria-label`. */
   as?: 'div' | 'aside';
   'aria-label'?: string;

@@ -1,8 +1,9 @@
 /* The period's figures beside the review: a goal, a target or a grade as a line of words over its bar, in a list. Tokens only. */
 @layer components {
+  /* the figures of a card: rows of a list, 12 apart */
   .list {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
