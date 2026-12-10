@@ -30,7 +30,8 @@ const only = process.env.PMS_ONLY ? new RegExp(process.env.PMS_ONLY) : null;
 const serializer = join(here, 'serialize.js');
 const VIEWPORT = { width: 1440, height: 900 };
 const MAX_HEIGHT = 6000;
-const CAPTURE_CSS = '[data-staging-only]{display:none!important}html{scrollbar-width:none!important;scrollbar-gutter:auto!important}::-webkit-scrollbar{display:none!important}*{caret-color:transparent!important}';
+// A drawer opened by its address takes focus as if by keyboard and rings its panel; the export draws it as a click leaves it.
+const CAPTURE_CSS = '[role="dialog"]:focus-visible{outline-color:transparent!important}[data-staging-only]{display:none!important}html{scrollbar-width:none!important;scrollbar-gutter:auto!important}::-webkit-scrollbar{display:none!important}*{caret-color:transparent!important}';
 
 const slug = (s) =>
   String(s)
@@ -210,13 +211,23 @@ async function closeOverlay(page) {
   }
 }
 
-/** Opens the first link that leads to a drawer, captures it, and closes it. */
+/** Opens the drawer of the first link that leads to one, as a click does, captures it, and closes it. */
 const DRAWER_LINKS = ['person', 'detail', 'objective', 'target', 'request', 'figure', 'dept', 'edit', 'cycle'].map((k) => `main a[href*="${k}="]`).join(', ');
 async function drawerFromFirstLink(page, name) {
   const link = page.locator(DRAWER_LINKS).first();
   if (!(await link.count())) return;
-  await link.click({ timeout: 3000 });
-  await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 4000 });
+  const href = await link.getAttribute('href');
+  if (!href) return;
+  const dialog = page.locator('[role="dialog"]').first();
+  // a plain mouse press where the link is (rows rise in on load, so a checked click can wait a long time on a busy machine)
+  await link.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+  const box = await link.boundingBox();
+  if (box) await page.mouse.click(box.x + Math.min(box.width / 2, 24), box.y + box.height / 2);
+  const opened = await dialog.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
+  if (!opened) {
+    await go(page, href);                                   // drawers live in the address
+    await dialog.waitFor({ state: 'visible', timeout: 8000 });
+  }
   await capture(page, name);
   await closeOverlay(page);
 }
@@ -224,8 +235,8 @@ async function drawerFromFirstLink(page, name) {
 async function actionDialog(page, name) {
   const btn = page.locator('main button, main a').filter({ hasText: /^\s*(new|add|schedule|ask|create|invite|give)\b/i }).first();
   if (!(await btn.count())) return;
-  await btn.click();
-  await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 4000 });
+  await btn.click({ timeout: 10000 });
+  await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 8000 });
   await capture(page, name);
   await closeOverlay(page);
 }
@@ -307,24 +318,13 @@ async function tourOverlay(page) {
 async function overlays(page) {
   await go(page, '/home');
   await step('overlay-tooltip', async () => {
-    const help = page.getByRole('button', { name: 'Help', exact: true }).first();
-    const tip = page.locator('[role="tooltip"]').first();
-    await help.hover();
-    const box = await help.boundingBox();
-    if (box) await page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2 + 1);
-    await page.waitForTimeout(1200); // the tooltip's hover delay
-    if (!(await tip.isVisible().catch(() => false))) {
-      await page.keyboard.press('Tab'); // a keyboard focus opens it at once
-      await help.focus();
-    }
-    await tip.waitFor({ state: 'visible', timeout: 4000 });
+    // a KPI tile's info icon: a press opens its tooltip at once, with no hover delay to wait out
+    await go(page, '/one-on-ones');
+    // keyboard focus opens it at once and keeps it open; a press would close it when the pointer moves off for the capture
+    await page.keyboard.press('Shift');
+    await page.locator('main [data-component="info-tip"] button').first().focus({ timeout: 10000 });
+    await page.locator('[role="tooltip"]').first().waitFor({ state: 'visible', timeout: 8000 });
     await capture(page, 'overlay-tooltip');
-    await page.mouse.move(0, 0);
-  });
-  await step('overlay-menu-help', async () => {
-    await page.getByRole('button', { name: 'Help', exact: true }).first().click();
-    await page.locator('[role="menu"]').first().waitFor({ state: 'visible' });
-    await capture(page, 'overlay-menu-help');
     await closeOverlay(page);
   });
   await step('overlay-menu-person', async () => {
@@ -335,8 +335,8 @@ async function overlays(page) {
   });
   await step('overlay-select', async () => {
     await go(page, '/goals');
-    await page.locator('[data-component="select"] button').first().click();
-    await page.locator('[role="listbox"]').first().waitFor({ state: 'visible' });
+    await page.locator('main [data-component="filter-select"] button').first().click({ timeout: 10000 });
+    await page.locator('[role="menu"], [role="listbox"]').first().waitFor({ state: 'visible', timeout: 8000 });
     await capture(page, 'overlay-select');
     await closeOverlay(page);
   });

@@ -13,7 +13,7 @@ SVG files of the web app's screens, its components and its design foundations, w
 
 | Folder | Holds |
 |---|---|
-| `screens/` | One SVG per screen and state, 1440 px wide and as tall as the page, named `<area>-<state>.svg`. `screens/png/` has a screenshot of each, for comparing. Overlays (drawers, dialogs, menus, tooltip, the tour, the view-as dialog) are `<area>-<tab>-drawer`, `<area>-new` and `overlay-*`; `home-view-as` is Home with the view-only banner. |
+| `screens/` | One SVG per screen and state, 1440 px wide and as tall as the page, named `<area>-<state>.svg`. `screens/png/` has a screenshot of each, for comparing; each run makes them and git ignores them. Overlays (drawers, dialogs, menus, tooltip, the tour, the view-as dialog) are `<area>-<tab>-drawer`, `<area>-new` and `overlay-*`; `home-view-as` is Home with the view-only banner. |
 | `components/` | One SVG per kit component and variant (`<component>[-<variant>].svg`), the first instance found, cropped to its box. |
 | `foundations/` | Colour swatches with token names and values, the type scale, the spacing ladder, radii and shadows, built from `packages/ui/src/tokens.css`. |
 

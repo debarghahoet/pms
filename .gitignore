@@ -10,3 +10,6 @@ __pycache__/
 test-results/
 playwright-report/
 blob-report/
+
+# the UI export's comparison screenshots: made by each run, not kept in git (ui-screens/README.md)
+ui-screens/screens/png/
