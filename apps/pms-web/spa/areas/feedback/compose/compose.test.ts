@@ -53,6 +53,20 @@ describe('Feedback: a new request', () => {
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('new'));
   });
 
+  it('comes in two short parts, People then Details, with the send only on the last and what was typed kept across them', async () => {
+    await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...directory() }), '/feedback?new=request');
+    const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
+    expect(within(drawer).getByRole('navigation', { name: FEEDBACK.newRequest.stepsLabel })).toBeTruthy();
+    expect(within(drawer).queryByRole('button', { name: FEEDBACK.newRequest.send })).toBeNull();
+    expect(within(drawer).queryByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })).toBeNull();
+    await press(FEEDBACK.respond.steps.next);
+    await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
+    expect(within(drawer).getByRole('button', { name: FEEDBACK.newRequest.send })).toBeTruthy();
+    await press(FEEDBACK.respond.steps.previous);
+    await press(FEEDBACK.respond.steps.next);
+    expect((within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) }) as HTMLInputElement).checked).toBe(false);
+  });
+
   it('ties the reviewers problem to its group, with the error icon and its words, and clears it once a reviewer is added', async () => {
     await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...directory() }), '/feedback?new=request');
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
