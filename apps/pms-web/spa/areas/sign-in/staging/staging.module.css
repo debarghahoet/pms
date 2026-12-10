@@ -58,6 +58,7 @@
    */
   .message {
     contain: inline-size;                                     /* a long message wraps in the form's width, never widens it */
+    inline-size: 100%;                                        /* contained, its own width is 0: take the row's, or a start-aligned grid wraps it a letter a line */
     display: flex;
     align-items: flex-start;
     gap: var(--space-2);                                      /* inside one item: icon to label, 8 */
