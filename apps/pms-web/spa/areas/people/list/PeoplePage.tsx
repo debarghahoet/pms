@@ -2,7 +2,7 @@
 // departments as tabs. The view, its filters and the page are in the address (`?view=`), and every overlay (a person's
 // details, the add and edit drawers, the department dialog) has a key of its own, so any state of the page can be
 // bookmarked, shared and returned to with Back.
-import { Button } from '@pms/ui';
+import { Button, Menu, type MenuAction } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useEffect } from 'react';
@@ -56,17 +56,22 @@ export function PeoplePage(): ReactNode {
   const view: PeopleView = admin ? (search.view ?? 'directory') : 'directory';
   const personHref = (id: string): string => hrefWith(search, { person: id, edit: undefined, add: undefined });
 
+  // the header holds the one filled action of the view; the other ways to add are in the quiet menu beside it (never in the toolbar)
+  const onDepartments = admin && view === 'departments';
+  const write = viewOnlyProps(viewOnly);
+  const reason = viewOnly ? { disabledReason: PEOPLE.viewOnly } : {};
+  const moreItems: MenuAction[] = onDepartments ? [] : [{ id: 'add-many', label: PEOPLE.admin.addMany, onAction: () => overlays.add.open('many'), ...reason }];
+  const headerActions = !admin ? null : (
+    <>
+      <Button variant="primary" data-tour="people.primary" {...write} onPress={() => (onDepartments ? overlays.dept.open('new') : overlays.add.open('one'))}>
+        {onDepartments ? PEOPLE.departments.add : PEOPLE.admin.add}
+      </Button>
+      {moreItems.length === 0 ? null : <Menu kind="more" label={PEOPLE.moreActions} items={moreItems} align="end" />}
+    </>
+  );
+
   return (
-    <Page
-      title={PEOPLE.title}
-      actions={
-        admin ? (
-          <Button variant="primary" data-tour="people.primary" {...viewOnlyProps(viewOnly)} onPress={() => overlays.add.open('one')}>
-            {PEOPLE.admin.add}
-          </Button>
-        ) : null
-      }
-    >
+    <Page title={PEOPLE.title} actions={headerActions}>
       {outOfDate ? <PageError variant="warning" /> : null}
       <PeopleViews
         admin={admin}
@@ -76,9 +81,6 @@ export function PeoplePage(): ReactNode {
         setSearch={setSearch}
         personHref={personHref}
         actions={actions}
-        onAdd={() => overlays.add.open('one')}
-        onAddMany={() => overlays.add.open('many')}
-        onAddDepartment={() => overlays.dept.open('new')}
         tiles={admin ? <Tiles roster={totals.data} departments={departments} search={search} failed={totals.isError && totals.data === undefined} /> : undefined}
       />
       <PeopleOverlays overlays={overlays} search={search} admin={admin} departments={departments} actions={actions} onEdit={openEdit} personHref={personHref} />

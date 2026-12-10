@@ -20,7 +20,6 @@ export interface TableCardProps<T> {
   loading?: boolean;
   /** What the card says with no rows: one muted line, and the one thing to do when the person can do it. */
   empty?: { message: string; action?: { label: string; onPress: () => void } | undefined };
-  density?: 'compact' | 'regular';
   /** More than the page reads: said in the foot, beside the pager. */
   truncated?: boolean;
   tour?: string;
@@ -30,7 +29,7 @@ export interface TableCardProps<T> {
 /** An empty range says nothing: while the rows load there is no "0–0 of 0" to read. */
 const LABELS = { ...ONE_ON_ONES.list.foot, range: (from: number, to: number, total: number): string => (total === 0 ? '' : ONE_ON_ONES.list.foot.range(from, to, total)) };
 
-export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, rowHref, loading = false, empty, density = 'regular', truncated = false, tour, icon = 'calendar' }: TableCardProps<T>): ReactNode {
+export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, rowHref, loading = false, empty, truncated = false, tour, icon = 'calendar' }: TableCardProps<T>): ReactNode {
   const [start, setStart] = useState(0);
   if (!loading && rows.length === 0 && empty !== undefined) {
     return (
@@ -64,7 +63,6 @@ export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, ro
           columns={columns}
           rows={rows.slice(from, from + PAGE_SIZE)}
           rowKey={rowKey}
-          density={density}
           loading={loading}
           {...(rowHref === undefined ? {} : { rowHref })}
         />

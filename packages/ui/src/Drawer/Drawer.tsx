@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useId } from 'react';
+import { type ReactElement, type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
 import { Button as AriaButton, Dialog as AriaDialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
@@ -57,6 +57,21 @@ export interface DrawerProps {
 }
 
 /**
+ * When the drawer opens and nothing inside it has taken focus (a field with autoFocus does), focus moves to its title, not to the panel:
+ * the screen reader reads the title and the keyboard's next Tab reaches the first control, and the panel's edge never draws a ring.
+ */
+function useTitleFocus(): RefObject<HTMLHeadingElement | null> {
+  const title = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => {
+    const node = title.current;
+    const surface = node?.closest('[data-component="drawer"]');
+    const active = document.activeElement;
+    if (node && surface && (active === surface || !surface.contains(active))) node.focus({ preventScroll: true });
+  }, []);
+  return title;
+}
+
+/**
  * A modal panel over the page, for details and forms that should not cost the person their place.
  * From the right at 600 px and wider, a bottom sheet below that. React Aria moves focus in, traps
  * it, returns it to the opener, locks the page's scroll and hides the page from assistive tech;
@@ -66,6 +81,7 @@ export interface DrawerProps {
 export function Drawer(props: DrawerProps): ReactElement {
   const { title, description, children, footer, size = 'md', fill = false, isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', className } = props;
   const descriptionId = useId();
+  const titleRef = useTitleFocus();
   return (
     <ModalOverlay
       {...(isOpen !== undefined ? { isOpen } : {})}
@@ -83,7 +99,7 @@ export function Drawer(props: DrawerProps): ReactElement {
         >
           <div className={styles.header}>
             <div className={styles.titles}>
-              <Heading slot="title" className={cx(styles.title)}>{title}</Heading>
+              <Heading slot="title" ref={titleRef} tabIndex={-1} className={cx(styles.title)}>{title}</Heading>
               {description ? <div id={descriptionId} className={styles.description}>{description}</div> : null}
             </div>
             <Tooltip content={closeLabel} placement="bottom">

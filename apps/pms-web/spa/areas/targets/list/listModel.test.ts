@@ -20,43 +20,32 @@ describe('status and figures', () => {
 
 describe('the one primary action', () => {
   it('is add entry on my current targets, only while one can take an entry', () => {
-    const mine = { team: false, scope: 'current', hasTargets: true } as const;
+    const mine = { team: false, scope: 'current' } as const;
     expect(headerAction({ ...mine, enterable: 2 })).toBe('addEntry');
     expect(headerAction({ ...mine, enterable: 0 })).toBeNull();
     expect(headerAction({ ...mine, scope: 'past', enterable: 2 })).toBeNull();
   });
 
-  it('is set target on the team view, in the header once there is something listed or the scope is not current', () => {
-    expect(headerAction({ team: true, scope: 'current', hasTargets: true, enterable: 0 })).toBe('setTarget');
-    expect(headerAction({ team: true, scope: 'current', hasTargets: false, enterable: 0 })).toBeNull();
-    expect(headerAction({ team: true, scope: 'archived', hasTargets: false, enterable: 0 })).toBe('setTarget');
+  it('is set target on the team view in every state: listed, empty, past or archived', () => {
+    for (const scope of ['current', 'past', 'archived'] as const) expect(headerAction({ team: true, scope, enterable: 0 })).toBe('setTarget');
   });
 
-  it('moves into the empty state when the header has none, and is never in both', () => {
-    for (const team of [false, true]) {
-      for (const scope of ['current', 'past', 'archived'] as const) {
-        for (const manager of [false, true]) {
-          const inHeader = headerAction({ team, scope, hasTargets: false, enterable: 0 }) !== null;
-          const inEmpty = emptyAction({ team, scope, manager }) !== null;
-          expect(inHeader && inEmpty).toBe(false);
-        }
-      }
-    }
-    expect(emptyAction({ team: true, scope: 'current', manager: true })).toBe('setTarget');
+  it('is never repeated as a button in the empty card: the team view has none, and a manager points from their own list to the team', () => {
+    for (const scope of ['current', 'past', 'archived'] as const) expect(emptyAction({ team: true, scope, manager: true })).toBeNull();
     expect(emptyAction({ team: false, scope: 'current', manager: true })).toBe('openTeam');
     expect(emptyAction({ team: false, scope: 'current', manager: false })).toBeNull();
-    expect(emptyAction({ team: true, scope: 'past', manager: true })).toBeNull();
+    expect(emptyAction({ team: false, scope: 'past', manager: true })).toBeNull();
   });
 });
 
 describe('emptyCopy', () => {
-  it('says what belongs in each list, and tells a manager about the team view', () => {
-    const person = { admin: false, manager: false };
-    expect(emptyCopy({ team: false, scope: 'current', ...person }).body).toBe(TARGETS.mine.empty.body);
-    expect(emptyCopy({ team: false, scope: 'current', admin: false, manager: true }).body).toBe(TARGETS.mine.empty.bodyForManager);
-    expect(emptyCopy({ team: true, scope: 'current', admin: true, manager: true }).body).toBe(TARGETS.team.empty.admin);
-    expect(emptyCopy({ team: true, scope: 'current', admin: false, manager: true }).body).toBe(TARGETS.team.empty.body);
-    expect(emptyCopy({ team: false, scope: 'past', ...person })).toEqual(TARGETS.mine.empty.past);
-    expect(emptyCopy({ team: true, scope: 'archived', admin: true, manager: true })).toEqual(TARGETS.team.empty.archived);
+  it('says what belongs in each list in one sentence', () => {
+    expect(emptyCopy({ team: false, scope: 'current' })).toBe(TARGETS.mine.empty.current);
+    expect(emptyCopy({ team: true, scope: 'current' })).toBe(TARGETS.team.empty.current);
+    expect(emptyCopy({ team: false, scope: 'past' })).toBe(TARGETS.mine.empty.past);
+    expect(emptyCopy({ team: true, scope: 'archived' })).toBe(TARGETS.team.empty.archived);
+    for (const text of [TARGETS.mine.empty.current, TARGETS.mine.empty.past, TARGETS.mine.empty.archived, TARGETS.team.empty.current, TARGETS.team.empty.past, TARGETS.team.empty.archived, TARGETS.noMatch.message]) {
+      expect(text.match(/[.!?]/g)).toHaveLength(1);
+    }
   });
 });

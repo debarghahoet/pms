@@ -55,22 +55,12 @@ export const ONE_ON_ONES = {
   state: { scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled', overdue: 'Not completed' },
   time: (value: string) => `${value} IST`,
 
+  /** An empty table card is one plain sentence; the header's "Schedule 1:1" is the action, so the card has no button. */
   empty: {
-    upcoming: {
-      title: 'No upcoming 1:1s',
-      body: 'Use 1:1s to share an agenda, notes and action items with one other person. Schedule your first with your manager or someone you manage.',
-      message: 'No upcoming 1:1s. Schedule your first with your manager or someone you manage.',
-    },
-    past: { title: 'No past 1:1s yet', body: 'Meetings you complete or cancel are kept here, with their agenda and notes.', message: 'No past 1:1s yet. Meetings you complete or cancel are kept here.' },
-    everyone: { title: 'No 1:1s yet', body: 'They appear here as people schedule them.', message: 'No 1:1s yet. They appear here as people schedule them.' },
-    actions: {
-      title: 'No action items',
-      body: 'Action items from all your meetings appear here, with who owns each one and when it is due.',
-      message: 'No action items yet. They appear here from all your meetings.',
-      done: 'Nothing is done yet. Tick an action item off and it appears here.',
-      them: 'The other person has no action items from your meetings.',
-    },
-    action: 'Schedule 1:1',
+    upcoming: 'No upcoming 1:1s.',
+    past: 'No past 1:1s yet.',
+    everyone: 'No 1:1s yet.',
+    actions: { message: 'No action items yet.', done: 'No action items are done yet.', them: 'The other person has no action items from your meetings.' },
   },
 
   actions: {

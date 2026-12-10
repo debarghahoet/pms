@@ -1,4 +1,5 @@
-/* CMP-28 PageHeader: a column, 8 between its lines; the page puts 16 or more below it. */
+/* CMP-28 PageHeader: a column, 8 between its lines; the page puts 16 or more below it. The title row is one control high at least, with or
+   without actions, so the tab row below a header never moves when a tab has a button and another has none. */
 @layer components {
   .root {
     display: flex;
@@ -11,10 +12,11 @@
   .titleRow {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: flex-start;                                  /* the title's first line and the actions share the row's top, each one control high */
     justify-content: space-between;
     gap: var(--space-2) var(--space-4);
     inline-size: 100%;
+    min-block-size: var(--size-control-md);                   /* a control's height (44 on touch): the same row with or without a button */
   }
   /* the title and its status-and-meta line, 8 apart; the actions align with the title's baseline (the block's first) */
   .heading {
@@ -25,7 +27,10 @@
     min-inline-size: 0;
   }
   .title {
+    display: grid;
+    align-items: center;
     min-inline-size: 0;
+    min-block-size: var(--size-control-md);                   /* one control high, so a title centres on its button */
     margin: 0;
     font-family: var(--text-page-title-family);
     font-size: var(--text-page-title);
@@ -42,13 +47,16 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2);
+    min-block-size: var(--size-control-md);
   }
   .meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    min-block-size: var(--size-chip);                         /* a chip's height: a status chip or a plain line, the row is the same */
   }
   .metaText {
     color: var(--color-text-muted);

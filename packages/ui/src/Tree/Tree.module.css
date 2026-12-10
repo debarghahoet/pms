@@ -61,7 +61,7 @@
     cursor: pointer;
   }
   .toggle[data-hovered] {
-    background-color: var(--color-bg-pressed);
+    background-color: var(--color-bg-hover);
     color: var(--color-text);
   }
   .toggle[data-focus-visible] {

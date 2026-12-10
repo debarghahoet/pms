@@ -85,11 +85,12 @@ export const PEOPLE = {
   tabs: { label: 'People views', directory: 'Directory', admin: 'People admin', departments: 'Departments' },
 
   viewOnly: "You're viewing as this person, so you can't change people here.",
+  /** The page header's quiet menu, beside its one filled action. */
+  moreActions: 'More actions',
 
   filters: {
     label: 'Directory filters',
     adminLabel: 'People admin filters',
-    departmentsLabel: 'Department actions',
     /** The directory matches names only; the admin table, which shows addresses, matches those too. */
     search: 'Search names',
     searchAdmin: 'Search name or email',
@@ -119,12 +120,9 @@ export const PEOPLE = {
   directory: {
     caption: 'People in the directory',
     columns: { person: 'Person', designation: 'Designation', department: 'Department', manager: 'Manager' },
-    empty: {
-      title: 'No people yet',
-      admin: 'Add the first person by their work email. They can sign in with their work Google account straight away.',
-      other: 'Nobody has been added yet. Admins add people, and they show up here.',
-    },
-    noMatch: { title: 'No one matches', body: 'Try a different name, or clear the filters to see everyone.' },
+    /** One plain sentence: an empty card says what is missing and nothing else (the header already offers the action). */
+    empty: 'Nobody has been added yet.',
+    noMatch: 'No one matches these filters.',
   },
 
   pager: {
@@ -142,11 +140,8 @@ export const PEOPLE = {
     add: 'Add person',
     addMany: 'Add several people',
     columns: { person: 'Person', email: 'Work email', department: 'Department', manager: 'Manager', state: 'State', invitation: 'Invitation', actions: 'Actions' },
-    empty: {
-      title: 'Nobody has been added yet',
-      body: 'Add people by their work email. Each gets an invitation to sign in with their work Google account.',
-    },
-    noMatch: { title: 'No one matches', body: 'Try a different search, or clear the filters.' },
+    empty: 'Nobody has been added yet.',
+    noMatch: 'No one matches these filters.',
     tiles: {
       label: 'People figures',
       invited: { label: 'Invited', see: 'Show invited people', info: 'People who have been added but have not signed in yet.', none: 'Everyone invited has signed in' },
@@ -169,7 +164,7 @@ export const PEOPLE = {
     invitation: { not_configured: "Not sent: email isn't set up", sent: 'Invitation sent', failed: 'Invitation not sent: it failed' },
     invitationNone: 'No invitation on record',
     /** The admin table's invitation column where there is no invitation to show. */
-    noInvitation: { notInvited: '–', none: 'None yet' },
+    noInvitation: { notInvited: '—', none: 'None yet' },
     testEmail: {
       action: 'Send a test email',
       sending: 'Sending…',
@@ -303,10 +298,7 @@ export const PEOPLE = {
     noHead: 'No head',
     editLabel: (name: string): string => `Edit ${name}`,
     editShort: 'Edit',
-    empty: {
-      title: 'No departments yet',
-      body: 'Create the departments people belong to. Filters and reports follow them.',
-    },
+    empty: 'No departments yet.',
     dialog: {
       addTitle: 'Add a department',
       editTitle: (name: string): string => `Edit ${name}`,
