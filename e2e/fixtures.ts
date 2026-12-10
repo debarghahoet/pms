@@ -3,8 +3,12 @@
 import { test as base, expect } from '@playwright/test';
 import { installShiftProbe, layoutShiftScore, readShifts } from './support/layout-shift';
 
-/** fast: no throttling. slow: slow 4G, late fonts and late API responses (11 §12.1). */
-export type NetProfile = 'fast' | 'slow';
+/**
+ * fast: no throttling. slow: slow 4G, late fonts and late API responses (11 §12.1).
+ * late: the same late fonts and late API responses on an unthrottled network, so the screen is already drawn when the
+ * font lands (on slow 4G the page itself is late, and the font can arrive before any text shows).
+ */
+export type NetProfile = 'fast' | 'slow' | 'late';
 
 export const test = base.extend<{ netProfile: NetProfile; layoutShiftGate: void }>({
   netProfile: ['fast', { option: true }],
@@ -25,6 +29,8 @@ export const test = base.extend<{ netProfile: NetProfile; layoutShiftGate: void 
             },
           ],
         });
+      }
+      if (netProfile === 'slow' || netProfile === 'late') {
         const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
         await page.route('**/*.woff2', async (route) => { await wait(3000); await route.fallback(); }); // font misses first render
         await page.route('**/api/**', async (route) => { await wait(1200); await route.fallback(); }); // skeletons show; responses land > 500 ms after input

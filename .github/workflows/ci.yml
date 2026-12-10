@@ -43,6 +43,24 @@ jobs:
       - run: npm run e2e
         env:
           WRANGLER_SEND_METRICS: 'false'
+  e2e-signed-in:
+    # Axe and the CLS 0.000 gate on every screen behind sign-in, at 1440 and 360. The `e2e` job above cannot reach them:
+    # its server is a production build with an empty database. This one builds in staging mode, migrates and seeds a local
+    # database, and signs in as the synthetic personas with an access code and other secrets made at random for the run
+    # (playwright.signed-in.config.ts). No stored secret, nothing remote. Always runs, so it can be a required check.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run e2e:install -- --with-deps
+      - run: npm run e2e:signed-in
+        env:
+          WRANGLER_SEND_METRICS: 'false'
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5

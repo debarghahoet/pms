@@ -14,6 +14,7 @@ const baseURL = remote ?? `http://127.0.0.1:${port}`;
 export default defineConfig<{ netProfile: NetProfile }>({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  testIgnore: 'signed-in/**', // the signed-in run has its own config and server (playwright.signed-in.config.ts)
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0, // a shift that appears 1 run in 10 is a real timing bug, not a flake (11 §12.1)

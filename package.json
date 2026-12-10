@@ -34,6 +34,7 @@
     "dev:web": "vite --config apps/pms-web/vite.config.ts",
     "dev:jobs": "wrangler dev --config apps/pms-jobs/wrangler.toml --test-scheduled",
     "e2e": "tsc -p e2e/tsconfig.json && playwright test",
+    "e2e:signed-in": "tsc -p e2e/tsconfig.json && playwright test -c playwright.signed-in.config.ts",
     "e2e:install": "playwright install chromium",
     "export:ui": "node tools/ui-export/export-ui.mjs"
   },
