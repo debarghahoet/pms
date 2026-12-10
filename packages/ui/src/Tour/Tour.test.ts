@@ -82,6 +82,12 @@ const press = (name: string): void => {
   act(() => fireEvent.click(within(card()).getByRole('button', { name })));
 };
 const text = (): string => card().textContent ?? '';
+/** The step has shown: its words are on the card and the spotlight is open on its target. */
+const at = (step: string, options?: { timeout: number }): Promise<void> =>
+  waitFor(() => {
+    expect(text()).toContain(step);
+    expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.dataset['state']).toBe('shown');
+  }, options);
 
 describe('Tour', () => {
   it('shows the first step beside its target, as a polite non-modal card with focus on it', async () => {
@@ -103,11 +109,13 @@ describe('Tour', () => {
     start();
     await waitFor(() => expect(card()).toBeTruthy());
     const root = document.querySelector<HTMLElement>('[data-component="tour"]');
-    expect(root?.style.getPropertyValue('--tour-top')).toBe('60px');
-    expect(root?.style.getPropertyValue('--tour-left')).toBe('100px');
-    expect(root?.style.getPropertyValue('--tour-right')).toBe('1060px'); // 1280 - (100 + 120)
-    expect(root?.style.getPropertyValue('--tour-bottom')).toBe('704px'); // 800 - (60 + 36)
-    expect(root?.style.getPropertyValue('--tour-card-top')).toBe('108px'); // below: 60 + 36 + 12
+    expect(root?.dataset['state']).toBe('shown');
+    expect(root?.style.getPropertyValue('--tour-x')).toBe('100px');
+    expect(root?.style.getPropertyValue('--tour-y')).toBe('60px');
+    expect(root?.style.getPropertyValue('--tour-width')).toBe('120px');
+    expect(root?.style.getPropertyValue('--tour-height')).toBe('36px');
+    expect(root?.style.getPropertyValue('--tour-card-x')).toBe('100px');
+    expect(root?.style.getPropertyValue('--tour-card-y')).toBe('108px'); // below: 60 + 36 + 12
     expect(card().dataset['placement']).toBe('bottom');
     // nothing is made inert, and the tour sits outside the app's tree
     expect(document.body.getAttribute('aria-hidden')).toBeNull();
@@ -120,16 +128,16 @@ describe('Tour', () => {
     const run = start();
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'));
+    await at('Step 2 of 3');
     expect(text()).toContain('Goals');
     expect(within(card()).getByRole('button', { name: 'Back' })).toBeTruthy();
     press('Next');
-    await waitFor(() => expect(text()).toContain('Step 3 of 3'));
+    await at('Step 3 of 3');
     expect(within(card()).queryByRole('button', { name: 'Next' })).toBeNull();
     press('Back');
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'));
+    await at('Step 2 of 3');
     press('Next');
-    await waitFor(() => expect(text()).toContain('Step 3 of 3'));
+    await at('Step 3 of 3');
     press('Done');
     expect(run.closed).toEqual(['finished']);
     expect(run.indexes).toEqual([1, 2, 1, 2]);
@@ -141,8 +149,8 @@ describe('Tour', () => {
     start();
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'));
-    expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-left')).toBe('300px');
+    await at('Step 2 of 3');
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-x')).toBe('300px'));
   });
 
   it('looks only for the first selector at first, so a page still arriving is not pointed at its fallback', async () => {
@@ -152,8 +160,8 @@ describe('Tour', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
     setTimeout(() => page('b-wide'), 250); // b-wide is placed at x = 100
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'), { timeout: 1500 });
-    expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-left')).toBe('100px');
+    await at('Step 2 of 3', { timeout: 1500 });
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-x')).toBe('100px'));
   });
 
   it('treats an element with no box (display: none) as absent', async () => {
@@ -162,8 +170,8 @@ describe('Tour', () => {
     start();
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'));
-    expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-left')).toBe('500px'); // b-narrow, the third element
+    await at('Step 2 of 3');
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-x')).toBe('500px')); // b-narrow, the third element
   });
 
   it('skips a step whose target never appears, quietly and in the direction of travel', async () => {
@@ -172,13 +180,13 @@ describe('Tour', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
     expect(text()).toContain('Step 1 of 3'); // the old card stays while the next is waited for
-    await waitFor(() => expect(text()).toContain('Step 3 of 3'), { timeout: 1500 });
+    await at('Step 3 of 3', { timeout: 1500 });
     expect(run.indexes).toEqual([1, 2]);
     expect(run.closed).toEqual([]);
     expect(screen.queryByRole('alert')).toBeNull();
     // Back from the last step crosses the missing one the other way
     press('Back');
-    await waitFor(() => expect(text()).toContain('Step 1 of 3'), { timeout: 1500 });
+    await at('Step 1 of 3', { timeout: 1500 });
     expect(run.indexes).toEqual([1, 2, 1, 0]);
   });
 
@@ -188,7 +196,7 @@ describe('Tour', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
     setTimeout(() => page('b-wide'), 300);
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'), { timeout: 1500 });
+    await at('Step 2 of 3', { timeout: 1500 });
   });
 
   it('ends as dismissed when no step can be shown, and says nothing', async () => {
@@ -223,7 +231,7 @@ describe('Tour', () => {
     const run = start();
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'));
+    await at('Step 2 of 3');
     press('Skip tour');
     expect(run.closed).toEqual(['dismissed']);
   });
@@ -278,7 +286,7 @@ describe('Tour', () => {
     const next = within(card()).getByRole('button', { name: 'Next' });
     act(() => next.focus());
     press('Next');
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'));
+    await at('Step 2 of 3');
     expect(card().contains(document.activeElement)).toBe(true);
   });
 
@@ -291,10 +299,10 @@ describe('Tour', () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }));
     target.dataset['box'] = '100,300,120,36'; // as if the scroll had landed
     act(() => void window.dispatchEvent(new Event('scroll')));
-    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-top')).toBe('300px'));
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-y')).toBe('300px'));
     target.dataset['box'] = '100,320,100,36';
     act(() => void window.dispatchEvent(new Event('resize')));
-    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-right')).toBe('1080px'));
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-width')).toBe('100px'));
   });
 
   it('does not scroll a target that is already in view', async () => {
@@ -311,7 +319,7 @@ describe('Tour', () => {
     box.querySelector('[data-tour="a"]')?.remove();
     act(() => void window.dispatchEvent(new Event('resize')));
     await waitFor(() => expect(run.indexes).toEqual([1]), { timeout: 2000 });
-    await waitFor(() => expect(text()).toContain('Step 2 of 3'));
+    await at('Step 2 of 3');
   });
 
   it('renders nothing while closed, and nothing in the page\'s own tree', () => {
@@ -337,12 +345,82 @@ describe('Tour', () => {
     page('a');
     start();
     await waitFor(() => expect(card()).toBeTruthy());
-    expect(card().dataset['motion']).toBe('rise');
-    expect(document.querySelector('[data-motion="fade"]')).toBeTruthy();
+    expect(card().dataset['motion']).toBe('swap-rise');
+    expect(document.querySelectorAll('[data-component="tour"] [data-motion="swap"]')).toHaveLength(3); // the spotlight, its cover and its ring
     const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
     expect(css).not.toMatch(/\btransition|\banimation|@keyframes/);
     expect(css).toMatch(/z-index:\s*var\(--z-popover\)/);
     expect(css).toMatch(/@media \(width < 600px\)/);
+  });
+
+  it('is placed by translate from a corner that never moves, so following a target is never a layout shift', async () => {
+    const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
+    const rule = (name: string): string => [...css.matchAll(new RegExp(`\\.${name}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1] ?? '').join(';');
+    for (const part of ['spot', 'card']) {
+      // top and left never take a variable: the layout box stays put and `translate` moves it
+      expect(rule(part)).toMatch(/\btop:\s*(0|100%);/);
+      expect(rule(part)).not.toMatch(/\b(top|left):\s*[^;]*var\(/);
+      expect(rule(part)).toMatch(/\btranslate:/);
+      expect(rule(part)).not.toMatch(/\btransform:/); // transform is the swap's, in motion.css
+    }
+    expect(rule('spot')).not.toMatch(/\b(width|height|inline-size|block-size):/);
+  });
+
+  it('closes the spotlight and fades the card out at once on Next, and keeps the old words until the next target has settled', async () => {
+    page('a');
+    start(STEPS, 1000);
+    await waitFor(() => expect(card()).toBeTruthy());
+    const root = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-component="tour"]');
+    expect(card().dataset['swap']).toBeUndefined();
+    press('Next');
+    expect(root()?.dataset['state']).toBe('moving');
+    expect(card().dataset['swap']).toBe('out');
+    expect(root()?.querySelector('[class*="cover"]')?.getAttribute('data-swap')).toBeNull(); // the cover is in: the cut-out is closed
+    expect(text()).toContain('Step 1 of 3');
+    setTimeout(() => page('b-wide'), 200);
+    await waitFor(() => expect(root()?.dataset['state']).toBe('shown'), { timeout: 1500 });
+    expect(text()).toContain('Step 2 of 3');
+    expect(card().dataset['swap']).toBeUndefined();
+  });
+
+  it('does nothing on a second Next while the card is away, so it cannot count from the wrong step', async () => {
+    page('a');
+    const run = start(STEPS, 1000);
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Next');
+    press('Next');
+    expect(run.indexes).toEqual([1]);
+    setTimeout(() => page('b-wide'), 150);
+    await at('Step 2 of 3', { timeout: 1500 });
+    expect(run.indexes).toEqual([1]);
+  });
+
+  it('opens on the element it found and stays on it: a leftover match of the selectors does not take the spotlight', async () => {
+    page('a', 'b-wide', 'b-narrow', 'c');
+    start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Next');
+    await at('Step 2 of 3');
+    const root = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-component="tour"]');
+    expect(root()?.style.getPropertyValue('--tour-x')).toBe('300px'); // b-wide
+    // b-wide moves: the spotlight goes with it, and not to b-narrow, which also matches the step
+    const wide = document.querySelector<HTMLElement>('[data-tour="b-wide"]');
+    if (wide) wide.dataset['box'] = '340,60,120,36';
+    act(() => void window.dispatchEvent(new Event('resize')));
+    await waitFor(() => expect(root()?.style.getPropertyValue('--tour-x')).toBe('340px'));
+  });
+
+  it('is drawn hidden and out of reach until the first step has settled', async () => {
+    const box = page('a');
+    const target = box.firstElementChild as HTMLElement;
+    target.dataset['box'] = '100,900,120,36'; // off screen: it has to be scrolled to, and settle, first
+    start();
+    const root = document.querySelector<HTMLElement>('[data-component="tour"]');
+    expect(root?.dataset['state']).toBe('waiting');
+    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
+    expect(root?.querySelector('[role="dialog"]')?.hasAttribute('inert')).toBe(true);
+    await waitFor(() => expect(card()).toBeTruthy());
+    expect(document.querySelector('[inert]')).toBeNull();
   });
 });
 

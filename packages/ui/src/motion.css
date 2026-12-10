@@ -103,6 +103,30 @@
   }
 
   /*
+   * Swaps. For what stays on the screen and changes rather than arriving: a guided tour's spotlight and card between
+   * steps. With `data-swap="out"` it fades away quickly (--motion-fast, the exit ease); without, it fades back in
+   * (--motion-slow, --motion-ease). "swap-rise" also drops 8 px as it goes and rises back as it returns, as pms-rise
+   * does. Drawn out first and then let in, it enters the same way, so a swap needs no keyframes. Only opacity and
+   * transform change; a component that places the element uses `translate`, which this leaves alone.
+   */
+  .motion-swap,
+  [data-motion="swap"],
+  .motion-swap-rise,
+  [data-motion="swap-rise"] {
+    transition-property: opacity, transform;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  :is(.motion-swap, [data-motion="swap"], .motion-swap-rise, [data-motion="swap-rise"])[data-swap="out"] {
+    opacity: 0;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  :is(.motion-swap-rise, [data-motion="swap-rise"])[data-swap="out"] {
+    transform: translateY(var(--space-2));
+  }
+
+  /*
    * An interactive card's response: it lifts 1 px under a pointer that can hover, and gives a
    * little when pressed. The transform takes no part in layout, so the neighbours stay put, and
    * the press is answered at once: nothing waits for the transition.
@@ -122,7 +146,8 @@
     :is(.motion-rise, .motion-drop, .motion-fade, .motion-grow, .motion-grow-x, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"], [data-motion="grow"], [data-motion="grow-x"]) {
       animation-name: none;
     }
-    :is(.motion-press, [data-motion="press"]):active {
+    :is(.motion-press, [data-motion="press"]):active,
+    :is(.motion-swap-rise, [data-motion="swap-rise"])[data-swap="out"] {
       transform: none;
     }
   }

@@ -1,16 +1,17 @@
 /* Tour: a spotlight and a card, both fixed to the screen so they take no part in the page's layout. The page stays
    usable under them: the root and the spotlight let every press through, and only the card takes presses. The target's
-   box arrives as --tour-top, --tour-left, --tour-right and --tour-bottom (its distances to the screen's edges, set by
-   the component), the card's place as --tour-card-top and --tour-card-left. Below 600 px the card is a sheet at the
-   bottom edge and ignores its place. */
+   box arrives as --tour-x, --tour-y, --tour-width and --tour-height, the card's place as --tour-card-x and
+   --tour-card-y (all set by the component). Both are placed with `translate` while their layout boxes stay pinned to
+   the screen's top left corner, so following a target or going to the next step is never a layout shift. Below 600 px
+   the card is a sheet at the bottom edge and ignores its place. */
 @layer components {
   .root {
-    --tour-top: 0;                                            /* each of these six is set inline by the component */
-    --tour-left: 0;
-    --tour-right: 0;
-    --tour-bottom: 0;
-    --tour-card-top: 0;
-    --tour-card-left: 0;
+    --tour-x: 0px;                                            /* each of these six is set inline by the component */
+    --tour-y: 0px;
+    --tour-width: 0px;
+    --tour-height: 0px;
+    --tour-card-x: 0px;
+    --tour-card-y: 0px;
 
     position: fixed;
     inset: 0;
@@ -19,26 +20,44 @@
   }
 
   /* the cut-out: the target's box with --space-1 around it, its corners the control's 6 plus that 4 (the popover's 10),
-     and a shadow as wide as any screen that darkens the rest of the page */
+     and a shadow as wide as any screen that darkens the rest of the page. Sized by its right and bottom insets from a
+     corner that never moves, and moved by translate. */
   .spot {
     position: fixed;
-    top: calc(var(--tour-top) - var(--space-1));
-    left: calc(var(--tour-left) - var(--space-1));
-    right: calc(var(--tour-right) - var(--space-1));
-    bottom: calc(var(--tour-bottom) - var(--space-1));
+    top: 0;
+    left: 0;
+    right: calc(100% - var(--tour-width) - 2 * var(--space-1));
+    bottom: calc(100% - var(--tour-height) - 2 * var(--space-1));
+    translate: calc(var(--tour-x) - var(--space-1)) calc(var(--tour-y) - var(--space-1));
     border-radius: var(--radius-popover);
     corner-shape: var(--corner-shape);
     box-shadow: 0 0 0 100vmax var(--color-scrim);
-    outline: var(--size-focus-ring) solid var(--color-accent);
     pointer-events: none;
+  }
+  /* between steps this fills the cut-out with the scrim's own colour, so the page reads as one dim surface */
+  .cover {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-popover);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-scrim);
+  }
+  /* the accent ring round the cut-out, which fades as the cut-out closes */
+  .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-popover);
+    corner-shape: var(--corner-shape);
+    outline: var(--size-focus-ring) solid var(--color-accent);
   }
 
   /* concentric with the card: padding --space-4 is wider than the card's 12 corner, so the buttons keep their own radius */
   .card {
     box-sizing: border-box;
     position: fixed;
-    top: var(--tour-card-top, 0);
-    left: var(--tour-card-left, 0);
+    top: 0;
+    left: 0;
+    translate: var(--tour-card-x) var(--tour-card-y);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -111,11 +130,13 @@
   }
 
   @media (width < 600px) {
+    /* pinned below the screen and lifted by its own height, so a step with more words grows the sheet upward
+       without moving its layout box */
     .card {
-      top: auto;
+      top: 100%;
       left: 0;
       right: 0;
-      bottom: 0;
+      translate: 0 -100%;
       inline-size: auto;
       max-block-size: 90svh;
       border-start-start-radius: var(--radius-dialog);

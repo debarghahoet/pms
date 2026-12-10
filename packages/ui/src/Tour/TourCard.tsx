@@ -15,13 +15,17 @@ export interface TourCardProps {
   title: string;
   body: string;
   placement: TourPlacement;
+  /** Faded out (and 8 px lower) between steps; it stays in the page, so a button that has focus keeps it. */
+  away?: boolean;
+  /** Before the first step shows: drawn, so it can be measured, but out of reach of pointer, keyboard and screen reader. */
+  hidden?: boolean;
   onSkip: () => void;
   onBack: () => void;
   onNext: () => void;
 }
 
 /** The small card beside the spotlight: the step's place, its words, and Skip, Back and Next (Done on the last). It holds no state and calls the API of nothing. */
-export function TourCard({ ref, labels, index, total, title, body, placement, onSkip, onBack, onNext }: TourCardProps): ReactElement {
+export function TourCard({ ref, labels, index, total, title, body, placement, away = false, hidden = false, onSkip, onBack, onNext }: TourCardProps): ReactElement {
   const last = index === total - 1;
   return (
     <div
@@ -31,8 +35,10 @@ export function TourCard({ ref, labels, index, total, title, body, placement, on
       aria-label={labels.region}
       tabIndex={-1}
       className={styles.card}
-      data-motion="rise"
+      data-motion="swap-rise"
+      data-swap={away || hidden ? 'out' : undefined}
       data-placement={placement}
+      {...(hidden ? { inert: true, 'aria-hidden': true } : {})}
     >
       {/* a long step scrolls here, in the kit's ScrollArea, with Skip, Back and Next kept in view */}
       <div className={styles.words}>

@@ -59,3 +59,12 @@ export const TOUR_POLL_MS = 100;
 export const TOUR_TRACK_MS = 250;
 export const TOUR_WAIT_MS = 2000;
 export const TOUR_PREFER_MS = 600;
+/**
+ * A step shows only once its target has stopped moving: the same box this many frames running (a page that is still
+ * arriving, a list rising into place, a smooth scroll), so the spotlight opens once, where the target comes to rest.
+ */
+export const TOUR_SETTLE_FRAMES = 3;
+/** However busy the page, a found target shows after this long, and the spotlight follows it from there. */
+export const TOUR_SETTLE_MS = 1000;
+/** After a scroll is asked for, a target that has not moved by this long is taken as already where it will stay. */
+export const TOUR_SCROLL_START_MS = 150;

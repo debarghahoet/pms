@@ -130,6 +130,12 @@ const entries = () => within(screen.getByRole('list', { name: 'Tour entries' }))
 const entry = (name: string) => entries().getByRole('button', { name });
 const pressEntry = (name: string) => act(() => fireEvent.click(entry(name)));
 const stepText = () => screen.getByRole('dialog', { name: 'Guided tour' }).textContent ?? '';
+/** The step has shown: its words are on the card and the spotlight is open on it (between steps Next does nothing). */
+const onStep = (words: string) =>
+  waitFor(() => {
+    expect(stepText()).toContain(words);
+    expect(document.querySelector('[data-component="tour"]')?.getAttribute('data-state')).toBe('shown');
+  });
 const noTour = () => expect(screen.queryByRole('dialog')).toBeNull();
 
 describe('offering a tour', () => {
@@ -239,7 +245,7 @@ describe('running the tour', () => {
     await card();
     const seen: string[] = [];
     for (let step = 1; step <= 7; step += 1) {
-      await waitFor(() => expect(stepText()).toContain(`Step ${step} of 7`));
+      await onStep(`Step ${step} of 7`);
       seen.push(`${run.path()}:${screen.getByRole('heading', { level: 2 }).textContent}`);
       // a step that changes page leaves focus inside the card
       expect(screen.getByRole('dialog', { name: 'Guided tour' }).contains(document.activeElement)).toBe(true);
@@ -264,10 +270,10 @@ describe('running the tour', () => {
     press('Start the tour');
     await card();
     press('Next');
-    await waitFor(() => expect(stepText()).toContain('Step 2 of 7'));
+    await onStep('Step 2 of 7');
     expect(run.path()).toBe('/goals');
     press('Back');
-    await waitFor(() => expect(stepText()).toContain('Step 1 of 7'));
+    await onStep('Step 1 of 7');
     expect(run.path()).toBe('/home');
     press('Skip tour');
     await waitFor(() => expect(run.writes()).toEqual([{ key: 'tour.everyone', value: { version: 1, outcome: 'dismissed' } }]));
@@ -304,7 +310,7 @@ describe('running the tour', () => {
     press('Start the tour');
     await card();
     for (let step = 1; step <= 7; step += 1) {
-      await waitFor(() => expect(stepText()).toContain(`Step ${step} of 7`));
+      await onStep(`Step ${step} of 7`);
       press(step === 7 ? 'Done' : 'Next');
     }
     await offerDialog(TOUR.offer.manager.title);
@@ -320,7 +326,7 @@ describe('running the tour', () => {
     await card();
     const seen: string[] = [];
     for (let step = 1; step <= 7; step += 1) {
-      await waitFor(() => expect(stepText()).toContain(`Step ${step} of 7`));
+      await onStep(`Step ${step} of 7`);
       seen.push(`${run.path()}:${screen.getByRole('heading', { level: 2 }).textContent}`);
       press(step === 7 ? 'Done' : 'Next');
     }
@@ -355,7 +361,7 @@ describe('running the tour', () => {
     await card();
     const managers: string[] = [];
     for (let step = 1; step <= 5; step += 1) {
-      await waitFor(() => expect(stepText()).toContain(`Step ${step} of 5`));
+      await onStep(`Step ${step} of 5`);
       managers.push(run.path());
       press(step === 5 ? 'Done' : 'Next');
     }
@@ -366,7 +372,7 @@ describe('running the tour', () => {
     await card();
     const admins: string[] = [];
     for (let step = 1; step <= 7; step += 1) {
-      await waitFor(() => expect(stepText()).toContain(`Step ${step} of 7`));
+      await onStep(`Step ${step} of 7`);
       admins.push(run.path());
       press(step === 7 ? 'Done' : 'Next');
     }

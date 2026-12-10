@@ -1,9 +1,10 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { announce } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { prefersReducedMotion } from '../media.ts';
-import { MARGIN, type TourBox, type TourCardPosition, boxOf, findTourTarget, isSheet, placeTourCard, sameBox } from './geometry.ts';
+import { MARGIN, type TourBox, type TourCardPosition, boxOf, findTourTarget, isSheet, isVisible, placeTourCard, sameBox } from './geometry.ts';
 import {
-  TOUR_LABELS, TOUR_POLL_MS, TOUR_PREFER_MS, TOUR_TRACK_MS, TOUR_WAIT_MS, type TourLabels, type TourOutcome, type TourProps,
+  TOUR_LABELS, TOUR_POLL_MS, TOUR_PREFER_MS, TOUR_SCROLL_START_MS, TOUR_SETTLE_FRAMES, TOUR_SETTLE_MS, TOUR_TRACK_MS, TOUR_WAIT_MS,
+  type TourLabels, type TourOutcome, type TourProps,
 } from './tourTypes.ts';
 
 interface Shown {
@@ -12,8 +13,15 @@ interface Shown {
 }
 
 export interface TourState {
-  /** The step on show and where its target is, or null while a step waits for its element. */
+  /** The step the spotlight is on and where its target is, or null until the first step shows. */
   readonly shown: Shown | null;
+  /**
+   * True while the spotlight is closed and the card has faded out: until the first step shows, and from Back, Next or
+   * a target that goes away until the next target has come to rest.
+   */
+  readonly away: boolean;
+  /** The step whose words the card holds: the one on show, or the next once the card has faded out for it. */
+  readonly content: number;
   /** Where the card goes, once it has been measured. */
   readonly position: TourCardPosition | null;
   readonly labels: TourLabels;
@@ -24,9 +32,29 @@ export interface TourState {
   readonly go: (direction: 1 | -1, from: number) => void;
 }
 
+/** The longest of an element's transitions as its styles stand now, delay included, in ms: 0 with none, or under reduced motion. */
+function transitionMs(el: Element | null): number {
+  if (el === null) return 0;
+  const style = getComputedStyle(el);
+  const times = (value: string | undefined): number[] =>
+    (value ?? '').split(',').map((part) => {
+      const n = Number.parseFloat(part);
+      if (Number.isNaN(n)) return 0;
+      return part.trim().endsWith('ms') ? n : n * 1000;
+    });
+  const delays = times(style.transitionDelay);
+  return Math.max(0, ...times(style.transitionDuration).map((d, i) => d + (delays[i % delays.length] ?? 0)));
+}
+
 /**
- * The tour's engine: waits for each step's element, scrolls it into view, follows it, places the card, announces the
- * step, moves focus and gives it back, and ends on Escape. It owns the timing and the measuring, and draws nothing.
+ * The tour's engine: waits for each step's element, lets it come to rest, scrolls it into view, follows it, places the
+ * card, announces the step, moves focus and gives it back, and ends on Escape. It owns the timing and the measuring,
+ * and draws nothing.
+ *
+ * Between steps nothing points at a page that is changing: Back or Next closes the spotlight and fades the card out at
+ * once, before the owner navigates; the card's words change only once it has gone; and the next step shows only when
+ * its target has kept the same box for a few frames (the page has arrived, a smooth scroll has ended). So the spotlight
+ * opens once, where the target rests, and never jumps from the old page's leftovers to the new page's target.
  */
 export function useTour(props: TourProps): TourState {
   const { steps, isOpen, index, onIndexChange, onClose, waitMs = TOUR_WAIT_MS, preferMs = TOUR_PREFER_MS } = props;
@@ -42,11 +70,30 @@ export function useTour(props: TourProps): TourState {
 
   const [shown, setShown] = useState<Shown | null>(null);
   const [position, setPosition] = useState<TourCardPosition | null>(null);
+  const [content, setContent] = useState<number | null>(null);
+  // the step Back or Next was pressed on, while the owner has not moved yet (it may be navigating)
+  const [leaving, setLeaving] = useState<number | null>(null);
+  // the step's element went away while it showed, and is being waited for again
+  const [lost, setLost] = useState(false);
   const [retry, setRetry] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
+  const targetRef = useRef<HTMLElement | null>(null);
   const direction = useRef<1 | -1>(1);
   const anyShown = useRef(false);
-  const lost = useRef(false);
+
+  const away = shown === null || lost || leaving === index || shown.index !== index;
+  // when the card began to fade out, so that its words change only once it has gone
+  const awaySince = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    awaySince.current = away ? (awaySince.current ?? performance.now()) : null;
+  }, [away]);
+
+  // an owner that does not move on Back or Next gets its step back after `waitMs`
+  useEffect(() => {
+    if (leaving === null || leaving !== index) return undefined;
+    const timer = setTimeout(() => setLeaving(null), live.current.waitMs);
+    return () => clearTimeout(timer);
+  }, [leaving, index]);
 
   // opening and closing: a clean slate, and at the end focus goes back to where it was
   const opener = useRef<HTMLElement | null>(null);
@@ -58,6 +105,10 @@ export function useTour(props: TourProps): TourState {
     return () => {
       setShown(null);
       setPosition(null);
+      setContent(null);
+      setLeaving(null);
+      setLost(false);
+      targetRef.current = null;
       const back = opener.current;
       opener.current = null;
       if (back?.isConnected && back !== document.body) back.focus({ preventScroll: true });
@@ -66,61 +117,105 @@ export function useTour(props: TourProps): TourState {
 
   const finish = useCallback((outcome: TourOutcome) => live.current.onClose(outcome), []);
 
-  // a step: wait for its element, scroll it into view, show it; or give up quietly and move on
+  // a step: wait for its element, let it come to rest, scroll it into view, show it; or give up quietly and move on
   useEffect(() => {
     if (stepId === undefined) return undefined;
-    const current = live.current.steps[live.current.index];
+    const at = live.current.index;
+    const current = live.current.steps[at];
     if (current === undefined) return undefined;
     let tries = 0;
     const attempts = Math.max(1, Math.ceil(live.current.waitMs / TOUR_POLL_MS));
     let timer: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
 
-    const reveal = (el: HTMLElement): void => {
-      lost.current = false;
-      const at = live.current.index;
-      const viewport = window.innerHeight;
-      const before = boxOf(el);
-      const fits = before.top >= 0 && before.top + before.height <= viewport;
-      if (!fits && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ block: before.height > viewport * 0.7 ? 'start' : 'center', inline: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-      }
-      const commit = (): void => {
-        const box = boxOf(el);
-        // as a sheet, the card covers the bottom of the screen: keep the target above it
-        const sheet = cardRef.current?.getBoundingClientRect().height ?? 0;
-        if (isSheet() && sheet > 0 && box.top + box.height > viewport - sheet - MARGIN) {
-          window.scrollBy({ top: box.top + box.height - (viewport - sheet - MARGIN), behavior: 'auto' });
-        }
-        anyShown.current = true;
-        setShown({ index: at, box: boxOf(el) });
-      };
-      commit();
-      // a smooth scroll is followed by the tracker below; the card's height is only known once it has shown
-      frame = requestAnimationFrame(() => {
-        if (isSheet()) commit();
-      });
+    const show = (el: HTMLElement): void => {
+      targetRef.current = el;
+      anyShown.current = true;
+      setLost(false);
+      setLeaving(null);
+      setShown({ index: at, box: boxOf(el) });
     };
 
-    const skip = (): void => {
-      const { steps: all, index: at, onIndexChange: change } = live.current;
-      const next = at + direction.current;
+    // the room the target has: from the top of the screen down to the card, when the card is a sheet at the bottom
+    const roomBelow = (): number => window.innerHeight - (isSheet() ? (cardRef.current?.offsetHeight ?? 0) + MARGIN : 0);
+    const fits = (el: HTMLElement): boolean => {
+      const box = boxOf(el);
+      return box.top >= 0 && box.top + box.height <= roomBelow();
+    };
+    const bringIntoView = (el: HTMLElement): void => {
+      const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+      const box = boxOf(el);
+      const below = roomBelow();
+      // under a sticky header, the page's own scroll padding says how much of the top is covered
+      const above = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const tall = box.height > (below - above) * 0.7;
+      if (isSheet()) {
+        // the card covers the bottom of the screen: the page scrolls so the target is in the middle of what is left
+        window.scrollBy({ top: tall ? box.top - above - MARGIN : box.top + box.height / 2 - (above + below) / 2, behavior });
+      } else if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: tall ? 'start' : 'center', inline: 'nearest', behavior });
+      }
+    };
+
+    // The same box TOUR_SETTLE_FRAMES frames running, or TOUR_SETTLE_MS at the most. After a scroll the box must first
+    // have moved, unless it has not moved by TOUR_SCROLL_START_MS (then it was where it would stay).
+    function settle(el: HTMLElement, then: () => void, scrolled = false): void {
+      const begun = performance.now();
+      let last = boxOf(el);
+      let calm = 0;
+      let moved = !scrolled;
+      const tick = (): void => {
+        frame = 0;
+        if (!el.isConnected || !isVisible(el)) return poll();
+        const box = boxOf(el);
+        if (sameBox(box, last)) calm += 1;
+        else {
+          calm = 0;
+          moved = true;
+        }
+        last = box;
+        const waited = performance.now() - begun;
+        if ((calm >= TOUR_SETTLE_FRAMES && (moved || waited >= TOUR_SCROLL_START_MS)) || waited >= TOUR_SETTLE_MS) return then();
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    }
+
+    // between steps the card has faded out before its words change; then the target settles, is scrolled into view
+    // if it must be, settles again, and shows
+    function prepare(el: HTMLElement): void {
+      const since = awaySince.current;
+      const wait = anyShown.current && since !== null ? Math.max(0, since + transitionMs(cardRef.current) - performance.now()) : 0;
+      timer = setTimeout(() => {
+        setContent(at);
+        settle(el, () => {
+          if (fits(el)) return show(el);
+          bringIntoView(el);
+          settle(el, () => show(el), true);
+        });
+      }, wait);
+    }
+
+    function skip(): void {
+      const { steps: all, index: now, onIndexChange: change } = live.current;
+      const next = now + direction.current;
       if (next >= 0 && next < all.length) return change(next);
       if (direction.current < 0) {
         // nothing earlier can be shown: go forward again from here
         direction.current = 1;
-        if (at + 1 < all.length) return change(at + 1);
+        if (now + 1 < all.length) return change(now + 1);
       }
       finish(anyShown.current ? 'finished' : 'dismissed');
-    };
+    }
 
-    const poll = (): void => {
+    function poll(): void {
+      if (current === undefined) return;
       const el = findTourTarget(current.target, tries * TOUR_POLL_MS < live.current.preferMs);
-      if (el !== null) return reveal(el);
+      if (el !== null) return prepare(el);
       tries += 1;
       if (tries >= attempts) return skip();
       timer = setTimeout(poll, TOUR_POLL_MS);
-    };
+    }
     poll();
 
     return () => {
@@ -129,20 +224,20 @@ export function useTour(props: TourProps): TourState {
     };
   }, [stepId, retry, finish]);
 
-  // while a step shows: follow its element, and if it goes away, wait for it again as for a new step
+  // While a step shows, the spotlight follows the very element it opened on (never another match of the step's
+  // selectors, which is how it used to jump to a leftover of the old page). If the element goes, the spotlight closes
+  // and the step waits for it again as for a new step. Nothing is followed while away.
   const shownIndex = shown?.index;
   const shownId = shownIndex === undefined ? undefined : steps[shownIndex]?.id;
   useEffect(() => {
-    if (!isOpen || shownIndex === undefined) return undefined;
-    const target = live.current.steps[shownIndex]?.target;
-    if (target === undefined) return undefined;
+    if (!isOpen || shownIndex === undefined || away) return undefined;
     let frame = 0;
     const measure = (): void => {
       frame = 0;
-      const el = findTourTarget(target);
-      if (el === null) {
-        if (!lost.current && live.current.index === shownIndex) {
-          lost.current = true;
+      const el = targetRef.current;
+      if (el === null || !el.isConnected || !isVisible(el)) {
+        if (live.current.index === shownIndex) {
+          setLost(true);
           setRetry((n) => n + 1);
         }
         return;
@@ -157,8 +252,7 @@ export function useTour(props: TourProps): TourState {
     window.addEventListener('resize', schedule);
     const interval = setInterval(schedule, TOUR_TRACK_MS);
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
-    const el = findTourTarget(target);
-    if (el !== null) observer?.observe(el);
+    if (targetRef.current !== null) observer?.observe(targetRef.current);
     return () => {
       window.removeEventListener('scroll', schedule, { capture: true });
       window.removeEventListener('resize', schedule);
@@ -166,7 +260,7 @@ export function useTour(props: TourProps): TourState {
       observer?.disconnect();
       if (frame !== 0) cancelAnimationFrame(frame);
     };
-  }, [isOpen, shownIndex, shownId]);
+  }, [isOpen, shownIndex, shownId, away]);
 
   // the card goes where there is room, measured before it is painted
   useLayoutEffect(() => {
@@ -201,10 +295,11 @@ export function useTour(props: TourProps): TourState {
     return () => document.removeEventListener('keydown', onKey);
   }, [isOpen, finish]);
 
+  // the spotlight closes and the card fades out at once, before the owner navigates
   const go = useCallback((way: 1 | -1, from: number) => {
     direction.current = way;
+    setLeaving(from);
     live.current.onIndexChange(from + way);
   }, []);
-  return { shown, position, labels, cardRef, finish, go };
+  return { shown, away, content: content ?? index, position, labels, cardRef, finish, go };
 }
-

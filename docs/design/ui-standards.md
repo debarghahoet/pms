@@ -133,6 +133,7 @@ Rules:
 | Table below 600 px | Each row becomes a card: the row header is its title, then one "label  value" line per column. The label column is as wide as the longest label, up to two fifths of the card, and a label breaks only between words, never inside one ("Assessment", not "Assess / ment"). Every value in a card starts at the same x. A value wraps rather than fading out. | test |
 | Segmented control | A grey track with a white active pill, used for switching views. Tabs are not used for this. | review |
 | Tabs | The owner's rule (10 Dec): every page's tabs look like the segmented control (Targets' "My targets / Team targets"): a grey track (radius 14, inset 4) holding 32 pills, the selected tab the white raised pill. No underlined tabs anywhere. The track is 40, and selecting changes colour and shadow only. | test |
+| Guided tour | The owner's rule (10 Dec): the tour never jitters or shifts. The spotlight and card are placed by `translate` from a corner that never moves, so following a target or changing step is never a layout shift. On Back or Next the spotlight closes (the dim stays whole) and the card fades out at once. Both come back only when the next target has stopped moving, and they never point at a page that is still changing or jump twice. | test |
 | Progress against pace | One bar: the fill shows achievement and a tick marks where the pace says it should be. Never two bars. | review |
 
 ### States: no hover states

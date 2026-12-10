@@ -36,7 +36,8 @@ export function placeTourCard(target: TourBox, card: { width: number; height: nu
   return { top: clamp(screen.height - card.height - MARGIN, MARGIN, screen.height), left: across, placement: 'over' };
 }
 
-function isVisible(el: HTMLElement): boolean {
+/** On screen in the sense that matters here: it has a box, and it is not hidden. */
+export function isVisible(el: HTMLElement): boolean {
   const rect = el.getBoundingClientRect();
   return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
 }
