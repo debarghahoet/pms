@@ -93,3 +93,11 @@ describe('Check-ins: components', () => {
     for (const file of FILES.filter((candidate) => candidate !== join(ROOT, 'queries.ts'))) expect(read(file), rel(file)).not.toMatch(/\bapi\.request\(/);
   });
 });
+
+describe('Check-ins: spacing', () => {
+  it('pads a new action item 20 like every card, and keeps two of them 20 apart (the group 12 and 8 more)', () => {
+    const css = read(join(ROOT, 'fields', 'fields.module.css'));
+    expect(css).toMatch(/\.newItem \{[^}]*padding: var\(--space-5\);/);
+    expect(css).toMatch(/\.newItem \+ \.newItem \{[^}]*margin-block-start: var\(--space-2\);/);
+  });
+});
