@@ -24,8 +24,10 @@ describe('Feedback: a new request', () => {
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
     // the subject starts as the signed-in person, and the self assessment is on: one reviewer already
     expect((within(drawer).getByRole('combobox', { name: new RegExp(FEEDBACK.newRequest.about) }) as HTMLInputElement).value).toBe(SESSION.person.displayName);
+    await press(FEEDBACK.respond.steps.next);
     await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     await press(FEEDBACK.newRequest.send);
+    // the problem sends the person back to the part that holds it
     expect(await within(drawer).findAllByText(FEEDBACK.newRequest.reviewersRequired)).not.toHaveLength(0);
     expect(posts(worker, '/api/v1/feedback/requests')).toHaveLength(0);
 
@@ -37,6 +39,7 @@ describe('Feedback: a new request', () => {
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: FEEDBACK.newRequest.add })));
     expect(within(drawer).getByRole('button', { name: FEEDBACK.newRequest.remove('Peer P1') })).toBeTruthy();
 
+    await press(FEEDBACK.respond.steps.next);
     await press(FEEDBACK.newRequest.send);
     expect((await screen.findAllByText(FEEDBACK.newRequest.sent(1))).length).toBeGreaterThan(0);
     const [sent] = posts(worker, '/api/v1/feedback/requests');
@@ -53,6 +56,7 @@ describe('Feedback: a new request', () => {
   it('ties the reviewers problem to its group, with the error icon and its words, and clears it once a reviewer is added', async () => {
     await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...directory() }), '/feedback?new=request');
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
+    await press(FEEDBACK.respond.steps.next);
     await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     await press(FEEDBACK.newRequest.send);
     const group = await within(drawer).findByRole('region', { name: FEEDBACK.newRequest.reviewers });
@@ -65,12 +69,13 @@ describe('Feedback: a new request', () => {
     const worker = signedIn({}, { ...overview(() => OVERVIEW), ...directory(), ...on(WS_FEEDBACK_ENDPOINTS['API-261'], () => ({ id: fakeId(201) })) });
     await openFeedback(worker, '/feedback?new=request');
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
-    await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     const reviewer = within(drawer).getByRole('combobox', { name: FEEDBACK.newRequest.addPerson }) as HTMLInputElement;
     act(() => reviewer.focus());
     act(() => fireEvent.change(reviewer, { target: { value: 'Peer P2' } }));
     await waitFor(() => expect(screen.getAllByRole('option', { name: /Peer P2/ })).not.toHaveLength(0), { timeout: 2000 });
     act(() => fireEvent.click(screen.getByRole('option', { name: /Peer P2/ })));
+    await press(FEEDBACK.respond.steps.next);
+    await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     await press(FEEDBACK.newRequest.send);
     expect((await screen.findAllByText(FEEDBACK.newRequest.sent(1))).length).toBeGreaterThan(0);
     expect(posts(worker, '/api/v1/feedback/requests')[0]?.body).toMatchObject({ reviewers: [{ personId: PEER_2.id, relationship: 'peer' }] });

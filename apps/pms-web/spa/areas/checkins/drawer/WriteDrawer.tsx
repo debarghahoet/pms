@@ -31,7 +31,7 @@ function WriteContent({ id, leave }: { id: string; leave: () => void }): ReactNo
     void router.navigate({ to: '/check-ins/$recordId', params: { recordId: id }, replace: true });
   }, [record, shared, id, router, queryClient]);
 
-  const pending = <DrawerPending label={WRITE.title} reason={WRITE.loading} action={WRITE.submitHeld} end={EDITOR.discard} hint={EDITOR.submitHint} status />;
+  const pending = <DrawerPending label={WRITE.title} reason={WRITE.loading} end={EDITOR.discard} hint={EDITOR.submitHint} status />;
   if (viewOnly) {
     return (
       <DrawerNotice label={WRITE.title} close={WRITE.close} status>

@@ -1,6 +1,6 @@
 // Amend (09 SCR-05 "Author: Amend (reason)", BR-32, B-08), as the form inside the amend drawer, in FormShell's `submit-only` (CMP-38):
 // the shared check-in's answers again, with a reason, as a new version that opens the acknowledgement again (D87). Its items stay as the
-// version listed them. Nothing is saved before the submit: the shared version stands meanwhile. A short template is one part.
+// version listed them. Nothing is saved before the submit: the shared version stands meanwhile. It always comes a part at a time, so no part scrolls the drawer.
 import type { RecordFull } from '@pms/contracts/api';
 import { Button, FormShell, toast } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
@@ -9,7 +9,7 @@ import { ApiError } from '../../../apiClient.ts';
 import { istToday } from '../../../format.ts';
 import { VIEW_AS, useViewOnly } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
-import { oneStepIfShort, StepBody } from '../../_kit/StepBody.tsx';
+import { StepBody } from '../../_kit/StepBody.tsx';
 import { useSteps } from '../../_kit/useSteps.ts';
 import { ReasonFields } from '../amend/ReasonFields.tsx';
 import checkins from '../checkins.module.css';
@@ -17,7 +17,7 @@ import { RefusalDialog } from '../components/RefusalDialog.tsx';
 import { VisibleToLine } from '../components/VisibleToLine.tsx';
 import { AMEND, EDITOR } from '../copy.ts';
 import { checkinParts } from '../fields/CheckinFields.tsx';
-import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, visibleToText } from '../model.ts';
+import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, seenByText } from '../model.ts';
 import { CHECKIN_KEYS, amendRecord } from '../queries.ts';
 import { type Refusal, refusalOf } from '../refusal.ts';
 import styles from './drawer.module.css';
@@ -85,7 +85,8 @@ export function AmendForm({ record, onCancel, typed, onTyped }: AmendFormProps):
     content: <ReasonFields reason={reason} onChange={(patch) => change({ reason: { ...latest.current.reason, ...patch } })} errors={errors} />,
   };
   const parts = checkinParts({ model, values, onChange: (patch: Partial<CheckinValues>) => change({ values: { ...latest.current.values, ...patch } }), errors, record, today, me, amend: true }, [reasonPart]);
-  const steps = useSteps(oneStepIfShort(parts, 'groups'), check, onSubmit);
+  const seen = seenByText(record.visibleTo, me);
+  const steps = useSteps(parts, check, onSubmit);
   return (
     <FormShell
       layout="drawer"
@@ -94,7 +95,7 @@ export function AmendForm({ record, onCancel, typed, onTyped }: AmendFormProps):
       visibleTo={
         <div className={styles.intro}>
           <p className={styles.who}>{AMEND.title(record.subject.displayName)}</p>
-          <VisibleToLine text={visibleToText(record.visibleTo, me, record.subject)} />
+          {seen === null ? null : <VisibleToLine text={seen} />}
         </div>
       }
       errors={errors}

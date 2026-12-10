@@ -8,7 +8,6 @@ import type {
   WsFeedbackRequestState,
   WsFeedbackReviewerState,
 } from '@pms/contracts/api';
-import { formatDate } from '../../format.ts';
 import { ANSWER_MAX, QUESTION_MAX, QUESTIONS_MAX } from './common/limits.ts';
 
 /** A limit as people write it, with the grouping the rest of the app uses: 4,000. */
@@ -207,12 +206,12 @@ export const FEEDBACK = {
 
   newRequest: {
     title: 'New feedback request',
-    description: 'Choose who it is about and who should answer. Reviewers see it under To give.',
+    description: 'Choose who it is about and who should answer.',
     about: 'Who is it about?',
     aboutYouHelp: 'You can ask for feedback about yourself. Managers can also ask about the people who report to them.',
     aboutRequired: 'Choose the person this feedback is about.',
     reviewers: 'Reviewers',
-    reviewersHelp: (count: number, max: number): string => `${String(count)} of ${String(max)} chosen. Each answers from the relationship you set.`,
+    reviewersHelp: (count: number, max: number): string => `${String(count)} of ${String(max)} chosen.`,
     addPerson: 'Reviewer',
     addRelationship: 'Their relationship',
     add: 'Add reviewer',
@@ -232,8 +231,9 @@ export const FEEDBACK = {
     anonymousHelp: 'The person sees a summary only, never who wrote what.',
     named: 'Named',
     namedHelp: 'The person sees each answer with its reviewer’s name.',
-    more: 'More options',
-    defaults: (dueOn: string, anonymity: 'anonymous' | 'named'): string => `Due ${formatDate(dueOn, { dense: true })}, ${anonymity === 'anonymous' ? 'answers anonymous' : 'answers named'}.`,
+    stepsLabel: 'Parts of this request',
+    partPeople: 'People',
+    partDetails: 'Details',
     send: 'Send request',
     sending: 'Sending…',
     cancel: 'Cancel',

@@ -57,7 +57,8 @@ export const EDITOR = {
   concernNo: 'No',
   concernYes: 'Yes',
   concernNote: 'What needs to change, and by when?',
-  submit: (subject: string) => `Submit (${subject} will see it)`,
+  /** Verb + object: who will see it is the muted line at the top of the drawer, said once. The name stays in the signature for callers. */
+  submit: (_subject: string) => 'Submit check-in',
   submitting: 'Submitting…',
   submitHint: 'Press Ctrl+Enter to submit',
   discard: 'Discard draft',
@@ -69,8 +70,6 @@ export const WRITE = {
   title: 'Write a check-in',
   /** Why the footer's buttons are held while the draft is read. */
   loading: 'Loading the check-in',
-  /** The footer's primary while it is read. */
-  submitHeld: 'Submit',
   close: 'Close',
   tryAgain: 'Try again',
   /** A draft that isn't there, isn't the person's, or was discarded: it never says which *(proposal)*. */
@@ -237,7 +236,7 @@ export const AMEND = {
   reasonLabel: 'Why are you changing it?', // *(proposal)*
   reasons: { correction: 'To correct a mistake', added_detail: 'To add detail', other: 'Another reason' }, // *(proposal)*
   noteLabel: 'Reason (optional)', // *(proposal)*
-  submit: (subject: string) => `Submit the amendment (${subject} will see it)`, // *(proposal)*
+  submit: (_subject: string) => 'Submit amendment', // *(proposal)*
   submitting: 'Submitting…',
   cancel: 'Cancel',
 } as const satisfies { reasons: Record<AmendReason, string> } & Record<string, unknown>;

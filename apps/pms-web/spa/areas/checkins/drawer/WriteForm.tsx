@@ -1,12 +1,12 @@
 // SCR-04, the check-in editor (09 SCR-04, W-03; 11 §11.9, §11.10), as the form inside the write drawer: FormShell (CMP-38) in its
 // drawer layout, so the draft is saved as they type (UX-11) with If-Match from each answer, checked in the submit's frame (D97), and
-// shared on submit. A short template is one part; a long one comes a part at a time (the kit's FormSteps). The state is
+// shared on submit. It always comes a part at a time (the kit's FormSteps), so no part scrolls the drawer. The state is
 // ../editor/useEditorDraft.ts.
 import type { RecordFull } from '@pms/contracts/api';
 import { Button, FormShell } from '@pms/ui';
 import { type ReactNode, useId, useSyncExternalStore } from 'react';
 import { useWorkspace } from '../../../shared/workspace.ts';
-import { oneStepIfShort, StepBody } from '../../_kit/StepBody.tsx';
+import { StepBody } from '../../_kit/StepBody.tsx';
 import { useSteps } from '../../_kit/useSteps.ts';
 import checkins from '../checkins.module.css';
 import { VisibleToLine } from '../components/VisibleToLine.tsx';
@@ -14,7 +14,7 @@ import { DIALOGS, EDITOR, WRITE } from '../copy.ts';
 import { EditorDialogs } from '../editor/EditorDialogs.tsx';
 import { type EditorExits, useEditorDraft } from '../editor/useEditorDraft.ts';
 import { checkinParts } from '../fields/CheckinFields.tsx';
-import { visibleToText } from '../model.ts';
+import { seenByText } from '../model.ts';
 import styles from './drawer.module.css';
 
 export interface WriteFormProps extends EditorExits {
@@ -29,8 +29,9 @@ export function WriteForm({ record, onShared, onDiscarded }: WriteFormProps): Re
   const readOnly = useSyncExternalStore(system.subscribe, () => system.getSnapshot().notice) === 'read-only';
   // why nothing is sent: a conflict being decided, a discard on its way, or read-only mode (FormShell `blocked`)
   const blocked = draft.conflict ? DIALOGS.conflict.title : draft.discarding === 'sending' ? DIALOGS.discard.pending : readOnly ? EDITOR.readOnly : null;
+  const seen = seenByText(record.visibleTo, draft.me);
   const parts = checkinParts({ model: draft.model, values: draft.values, onChange: draft.change, errors: draft.errors, record, today: draft.today, me: draft.me });
-  const steps = useSteps(oneStepIfShort(parts, 'groups'), draft.check, draft.onSubmit);
+  const steps = useSteps(parts, draft.check, draft.onSubmit);
   return (
     <FormShell
       key={draft.shellKey}
@@ -44,7 +45,7 @@ export function WriteForm({ record, onShared, onDiscarded }: WriteFormProps): Re
         <div className={styles.intro}>
           <p className={styles.who}>{EDITOR.title(record.subject.displayName, record.programme.title)}</p>
           {record.onBehalfOf ? <p className={checkins.help}>{EDITOR.onBehalfOf(record.author.displayName, record.onBehalfOf.displayName)}</p> : null}
-          <VisibleToLine text={visibleToText(record.visibleTo, draft.me, record.subject)} />
+          {seen === null ? null : <VisibleToLine text={seen} />}
         </div>
       }
       errors={draft.errors}
