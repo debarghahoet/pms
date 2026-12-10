@@ -249,6 +249,7 @@ describe('KpiStrip: more than four tiles scroll sideways', () => {
     expect(source).not.toMatch(/\.arrow\s*{[^}]*position:\s*absolute/);
     expect(rule(source, '.arrows')).toMatch(/justify-content:\s*flex-end;/);
     expect(rule(source, '.arrowRoom')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
+    expect(source).toMatch(/@media \(width < 600px\)\s*{\s*\.arrows\s*{\s*display:\s*none;/); // a phone swipes: no row of arrows
     layout({ scrollLeft: 0, scrollWidth: 2200, clientWidth: 1000 });
     render(h(KpiStrip, null, ...tiles(7)));
     const row = document.querySelector('[class*="arrows"]') as HTMLElement;

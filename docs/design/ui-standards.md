@@ -113,7 +113,7 @@ Rules:
 - Definitions live in the info tooltip, never in a subtitle line. **review**
 - A chart legend carries the totals, which are not repeated elsewhere in the card. **review**
 - Deltas are coloured by meaning. Each metric declares whether up is good; its delta chip is green for a good change, red for a bad one, and neutral for none. **test**
-- A KPI strip of more than four tiles scrolls sideways in a ScrollArea with a next arrow; tiles never shrink below their minimum width (`--layout-kpi-min`, 280). The arrows sit in a row above the tiles and never cover a figure. **test**
+- A KPI strip of more than four tiles scrolls sideways in a ScrollArea with a next arrow; tiles never shrink below their minimum width (`--layout-kpi-min`, 280). The arrows sit in a row above the tiles and never cover a figure. Below 600 px there are no arrows: the strip is swiped, and the next tile peeking in at the edge is the cue. **test**
 - Below 600 wide every KPI strip scrolls sideways, one tile at a time, rather than stacking or squeezing. **test**
 - A figure over nothing is not a zero. An average, rate or share of no items reads "—", with no unit and no colour, and its line says why ("No goals this quarter"). A count out of a total of zero shows the count alone, never "of 0". "0%" and "0 of 0" never appear. **test**
 - One placeholder for "no value": the em dash "—", in tiles, tables and lists alike. The en dash "–" is only for ranges ("1–20 of 92", "Mon 1–Fri 5 Dec"). **review**

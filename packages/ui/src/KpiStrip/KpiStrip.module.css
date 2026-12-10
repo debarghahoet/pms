@@ -37,6 +37,12 @@
     min-inline-size: var(--size-control-sm);
     min-block-size: var(--size-control-sm);
   }
+  /* a phone: a finger swipes the strip and the next tile peeks in at the edge, so a row of arrows would only cost height */
+  @media (width < 600px) {
+    .arrows {
+      display: none;
+    }
+  }
   .track {
     box-sizing: border-box;
     display: grid;
