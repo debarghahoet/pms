@@ -33,7 +33,7 @@ export function ReviewCard({ item, today }: { item: WsReviewMineItem; today: str
         <ChipRow>
           <StageChip state={item.cycle.state} />
           {needsYou(item) ? <StateChip kind="reviewNext" state={item.next}>{REVIEWS.mine.next[item.next]}</StateChip> : null}
-          {item.finalGrade === null ? null : <GradeChip label={item.finalGrade.label} />}
+          {item.finalGrade === null ? null : <GradeChip label={item.finalGrade.label} tier={item.finalGrade.tier} />}
         </ChipRow>
         <Note>{nextNote(item, today)}</Note>
         {item.next === 'write_self' ? <DueText due={item.selfDueOn} today={today} /> : null}

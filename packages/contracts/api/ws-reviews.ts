@@ -30,7 +30,20 @@ export type WsReviewBand = z.infer<typeof WsReviewBand>;
 /** A grade key of the cycle's scale, such as `meets`. */
 export const WsReviewGradeKey = WsGrade.shape.key;
 /** A grade as a list shows it: its key and its label in the cycle's own scale. */
-export const WsReviewGradeRef = z.strictObject({ key: WsReviewGradeKey, label: z.string().min(1).max(60) });
+/** A grade's place in its scale, which picks its colour: the top two, the middle, the one above the last, and the last. */
+export const WS_REVIEW_GRADE_TIERS = ['top', 'upper', 'middle', 'lower', 'bottom'] as const;
+export const WsReviewGradeTier = z.enum(WS_REVIEW_GRADE_TIERS);
+export type WsReviewGradeTier = z.infer<typeof WsReviewGradeTier>;
+/** The tier of `key` in `scale` (best first), or null when the scale does not hold it. One rule for the server and every screen. */
+export function wsReviewGradeTier(scale: readonly { readonly key: string }[], key: string | null): WsReviewGradeTier | null {
+  const index = scale.findIndex((grade) => grade.key === key);
+  if (index < 0) return null;
+  if (scale.length < 2) return 'upper';
+  const place = index / (scale.length - 1);
+  return index === scale.length - 1 ? 'bottom' : place <= 0.25 ? (index === 0 ? 'top' : 'upper') : place < 0.7 ? 'middle' : 'lower';
+}
+/** A grade as a list shows it: its key, its label in the cycle's scale and its tier there (null if the scale lost it). */
+export const WsReviewGradeRef = z.strictObject({ key: WsReviewGradeKey, label: z.string().min(1).max(60), tier: WsReviewGradeTier.nullable() });
 export type WsReviewGradeRef = z.infer<typeof WsReviewGradeRef>;
 
 const Person = z.strictObject({ id: Id, displayName: DisplayName });

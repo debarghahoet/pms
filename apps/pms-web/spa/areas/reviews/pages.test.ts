@@ -17,6 +17,7 @@ import { act, cleanup, configure, fireEvent, screen, waitFor, within } from '@te
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDate, istToday } from '../../format.ts';
 import { PAGE_STATES } from '../../shared/copy.ts';
+import { stateTone } from '../../shared/status/stateTone.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
@@ -76,7 +77,7 @@ const summary = (n: number, state: WsReviewCycleSummary['state'], counts = COUNT
 describe('My reviews', () => {
   const mine = (over: Partial<WsReviewMine['items'][number]>[] = []): WsReviewMine => ({
     items: [
-      { id: fakeId(101), cycle: brief(1, 'closed'), selfDueOn: '2026-06-20', selfSubmittedAt: '2026-06-10T05:30:00.000Z', publishedAt: '2026-07-20T05:30:00.000Z', acknowledgedAt: '2026-07-21T05:30:00.000Z', finalGrade: { key: 'meets', label: 'Meets expectations' }, next: 'done' },
+      { id: fakeId(101), cycle: brief(1, 'closed'), selfDueOn: '2026-06-20', selfSubmittedAt: '2026-06-10T05:30:00.000Z', publishedAt: '2026-07-20T05:30:00.000Z', acknowledgedAt: '2026-07-21T05:30:00.000Z', finalGrade: { key: 'meets', label: 'Meets expectations', tier: 'middle' }, next: 'done' },
       { id: fakeId(102), cycle: brief(2, 'self_review'), selfDueOn: '2026-12-20', selfSubmittedAt: null, publishedAt: null, acknowledgedAt: null, finalGrade: null, next: 'write_self' },
       ...over.map((o, i) => ({ id: fakeId(110 + i), cycle: brief(3 + i, 'manager_review'), selfDueOn: null, selfSubmittedAt: '2026-12-02T05:30:00.000Z', publishedAt: null, acknowledgedAt: null, finalGrade: null, next: 'wait' as const, ...o })),
     ],
@@ -225,7 +226,7 @@ describe('Team reviews', () => {
     cycle: brief(2, 'manager_review'),
     items: [
       { id: fakeId(201), subject: wsPerson(11, 'Report A1', { designation: 'Engineer' }), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: true, managerSubmitted: false, proposedGrade: null, finalGrade: null, canWrite: true },
-      { id: fakeId(202), subject: wsPerson(12, 'Report A2'), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: false, managerSubmitted: true, proposedGrade: { key: 'meets', label: 'Meets expectations' }, finalGrade: null, canWrite: false },
+      { id: fakeId(202), subject: wsPerson(12, 'Report A2'), direct: true, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: false, managerSubmitted: true, proposedGrade: { key: 'meets', label: 'Meets expectations', tier: 'middle' }, finalGrade: null, canWrite: false },
       { id: fakeId(203), subject: wsPerson(13, 'Report C1'), direct: false, selfDueOn: '2026-12-20', managerDueOn: '2027-01-10', selfSubmitted: true, managerSubmitted: false, proposedGrade: null, finalGrade: null, canWrite: false },
     ],
   });
@@ -252,6 +253,8 @@ describe('Team reviews', () => {
     expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.skipLevel)).toBeTruthy();
     expect(within(rows[0] as HTMLElement).getByText(REVIEWS.team.assessment.open)).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getByTitle('Meets expectations').textContent).toBe('Meets');
+    // a grade wears its tier's colour, as on Calibration: never the plain grey chip
+    expect(within(rows[1] as HTMLElement).getByTitle('Meets expectations').querySelector('[data-family]')?.getAttribute('data-family')).toBe(stateTone('grade', 'middle'));
     expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.assessment.above)).toBeTruthy();
     // the figure opens what is behind it
     const show = screen.getByRole('link', { name: REVIEWS.team.tiles.show });
@@ -693,7 +696,7 @@ function reviewDetail(over: {
       targets: [{ id: fakeId(301), metricName: 'Leads a month', periodLabel: '2026-H2', unit: 'number', targetValue: 100000, actualValue: 50000, achievementPercent: 50 }],
       feedback: null,
     },
-    history: [{ id: fakeId(100), cycle: brief(1, 'closed'), finalGrade: { key: 'meets', label: 'Meets expectations' } }],
+    history: [{ id: fakeId(100), cycle: brief(1, 'closed'), finalGrade: { key: 'meets', label: 'Meets expectations', tier: 'middle' } }],
   };
 }
 

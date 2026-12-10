@@ -17,7 +17,7 @@ export function HistoryCard({ history, today }: { history: WsReviewDetail['histo
           <Figure
             key={item.id}
             name={item.cycle.name}
-            aside={<GradeChip label={item.finalGrade.label} />}
+            aside={<GradeChip label={item.finalGrade.label} tier={item.finalGrade.tier} />}
             detail={REVIEWS.period(formatDate(item.cycle.periodFrom, { dense: true, today }), formatDate(item.cycle.periodTo, { dense: true, today }))}
           />
         ))}

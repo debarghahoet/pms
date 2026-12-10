@@ -83,7 +83,7 @@ function detail(over: Partial<WsReviewDetail> = {}): WsReviewDetail {
     acknowledgedAt: null,
     acknowledgementNote: null,
     context: { goals: { objectives: [{ id: fakeId(300), title: 'Raise onboarding completion', status: 'at_risk', progress: 70, weight: 60, keyResultCount: 2 }], averageProgress: 70 }, targets: [], feedback: null },
-    history: [{ id: fakeId(100), cycle: brief(1, 'closed'), finalGrade: { key: 'meets', label: 'Meets expectations' } }],
+    history: [{ id: fakeId(100), cycle: brief(1, 'closed'), finalGrade: { key: 'meets', label: 'Meets expectations', tier: 'middle' } }],
     ...over,
   };
 }

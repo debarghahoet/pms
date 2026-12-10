@@ -7,6 +7,7 @@ import { formatDate } from '../../../format.ts';
 import { shortDay } from '../../_kit/dates.ts';
 import { GradeChip } from '../components/chips.tsx';
 import { REVIEWS } from '../copy.ts';
+import { labelOf, tierOf } from '../model.ts';
 
 const R = REVIEWS.review.summary;
 
@@ -29,7 +30,7 @@ export function ReviewSummary({ detail, today, finalVisible }: ReviewSummaryProp
         { id: 'period', label: R.period, value: REVIEWS.period(shortDay(cycle.periodFrom), shortDay(cycle.periodTo)) },
         { id: 'selfDue', label: R.selfDue, value: dueWords(detail.selfDueOn) },
         { id: 'managerDue', label: R.managerDue, value: dueWords(detail.managerDueOn) },
-        ...(finalVisible ? [{ id: 'grade', label: R.grade, value: <GradeChip label={cycle.gradeScale.find((g) => g.key === detail.finalGrade)?.label ?? detail.finalGrade} /> }] : []),
+        ...(finalVisible ? [{ id: 'grade', label: R.grade, value: <GradeChip label={labelOf(cycle.gradeScale, detail.finalGrade)} tier={tierOf(cycle.gradeScale, detail.finalGrade)} /> }] : []),
       ]}
     />
   );

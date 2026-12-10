@@ -11,6 +11,7 @@ import {
   type WsReviewState,
   WsGradeScale,
   WsQuestionSet,
+  wsReviewGradeTier,
 } from '@pms/contracts/api';
 import { type WsContext, isManagerOf, prepare, type Stmt, wsAll } from '../core/index.ts';
 
@@ -90,7 +91,7 @@ export function questionsOf(json: string): WsQuestionSet {
 /** A grade key as a list shows it: its label in the cycle's scale (the key itself if the scale lost it). */
 export function gradeRef(scale: WsGradeScale, key: string | null): WsReviewGradeRef | null {
   if (key === null) return null;
-  return { key, label: scale.find((grade) => grade.key === key)?.label ?? key };
+  return { key, label: scale.find((grade) => grade.key === key)?.label ?? key, tier: wsReviewGradeTier(scale, key) };
 }
 
 // --- who may read a review ------------------------------------------------------------------------------------------------

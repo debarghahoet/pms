@@ -389,7 +389,7 @@ describe('publishing', () => {
     expect(JSON.stringify(person)).not.toContain('next level');
     expect(JSON.stringify(person)).not.toContain('Agreed with');
     const mine = (await go<WsReviewMine>('API-280', org.reportA1)).items[0];
-    expect(mine).toMatchObject({ next: 'acknowledge', finalGrade: { key: 'exceeds', label: 'Exceeds expectations' } });
+    expect(mine).toMatchObject({ next: 'acknowledge', finalGrade: { key: 'exceeds', label: 'Exceeds expectations', tier: 'upper' } }); // the second of five grades
     // someone without a final grade is not published, and sees nothing of their review
     expect((await go<WsReviewMine>('API-280', org.reportB1)).items[0]).toMatchObject({ publishedAt: null, finalGrade: null, next: 'wait' });
     expect(await rows('SELECT id FROM ws_review WHERE cycle_id = ?1 AND published_at IS NOT NULL', cycleId)).toHaveLength(2);

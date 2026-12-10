@@ -36,7 +36,7 @@ export function TeamTable({ rows, state, today, showDue, empty }: TeamTableProps
     person: (row) => <PersonCell name={row.subject.displayName} line={row.direct ? row.subject.designation : REVIEWS.team.skipLevel} />,
     self: (row) => (row.selfSubmitted ? <StateChip kind="reviewStep" state="submitted">{REVIEWS.team.self.submitted}</StateChip> : <StateChip kind="reviewStep" state="waiting">{REVIEWS.team.self.waiting}</StateChip>),
     assessment: (row) => <AssessmentChip item={row} state={state} />,
-    grade: (row) => <GradeTag label={row.proposedGrade?.label ?? null} />,
+    grade: (row) => <GradeTag label={row.proposedGrade?.label ?? null} tier={row.proposedGrade?.tier ?? null} />,
     due: (row) => <DueText bare today={today} {...stepDue(row, state)} />,
   };
   const columns = teamColumns(showDue).map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }));
