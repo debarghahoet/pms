@@ -14,13 +14,11 @@ export interface MeetingsPanelProps {
   search: OneOnOnesSearch;
   today: string;
   me: string;
-  viewOnly: boolean;
-  onSchedule: () => void;
   /** The figures, between the toolbar and the card. */
   tiles: ReactNode;
 }
 
-export function MeetingsPanel({ list, tab, search, today, me, viewOnly, onSchedule, tiles }: MeetingsPanelProps): ReactNode {
+export function MeetingsPanel({ list, tab, search, today, me, tiles }: MeetingsPanelProps): ReactNode {
   const router = useRouter();
   const words = ONE_ON_ONES;
   const everyone = tab === 'everyone';
@@ -41,7 +39,7 @@ export function MeetingsPanel({ list, tab, search, today, me, viewOnly, onSchedu
         rowKey={(row) => row.id}
         rowHref={(row) => meetingHref(row.id)}
         truncated={list.hasMore}
-        empty={{ message: empty.message, ...(everyone || viewOnly ? {} : { action: { label: words.empty.action, onPress: onSchedule } }) }}
+        empty={{ message: empty }}
       />
     </>
   );

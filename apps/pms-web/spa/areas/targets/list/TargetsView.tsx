@@ -23,7 +23,6 @@ export interface TargetsActions {
   addEntry: (target: WsTarget) => void;
   edit: (target: WsTarget) => void;
   archive: (target: WsTarget) => void;
-  setTarget: () => void;
   openTeam: () => void;
   clearFilters: () => void;
 }
@@ -53,8 +52,7 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       scope={scope}
       hasTargets={all.length > 0}
       access={access}
-      viewOnly={viewOnly}
-      onAction={(action) => (action === 'setTarget' ? actions.setTarget() : actions.openTeam())}
+      onOpenTeam={actions.openTeam}
       onClearFilters={actions.clearFilters}
     />
   );

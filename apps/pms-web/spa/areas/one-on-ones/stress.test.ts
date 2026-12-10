@@ -46,12 +46,12 @@ describe('One-on-ones at scale', () => {
     expect(within(card()).getAllByRole('row')).toHaveLength(PAGE_SIZE + 1);
   });
 
-  it('keeps the same fixed card, empty, with one muted line and the one action', async () => {
+  it('keeps the same fixed card, empty, with one muted line and no button', async () => {
     await openApp('/one-on-ones', signedIn({}, on(WS_MEETINGS_ENDPOINTS['API-240'], () => list([]))));
     await waitSettled();
     const found = card();
     expect(found.closest('[data-height="chart"]')).not.toBeNull();
-    expect(within(found).getByText(ONE_ON_ONES.empty.upcoming.message)).toBeTruthy();
-    expect(within(found).getAllByRole('button', { name: ONE_ON_ONES.empty.action })).toHaveLength(1);
+    expect(within(found).getByText(ONE_ON_ONES.empty.upcoming)).toBeTruthy();
+    expect(within(found.querySelector('[data-component="empty-card"]') as HTMLElement).queryByRole('button')).toBeNull(); // the header's "Schedule 1:1" is the action
   });
 });

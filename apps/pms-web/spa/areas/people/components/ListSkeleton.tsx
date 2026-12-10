@@ -1,9 +1,8 @@
 // A view's body while it loads: its toolbar, the figures where the view has them, and the table's card with a table of bars, in
 // the boxes the loaded view uses. The route's skeleton (../skeleton.tsx) and the lazy boundary around the admin views both draw
 // it, so the page never moves when either ends. It is imported by ../skeleton.tsx, so it is in the eager bundle.
-import { Button, type DataTableColumn, Toolbar } from '@pms/ui';
+import type { DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { PAGE_STATES } from '../../../shared/copy.ts';
 import { Dash } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
 import type { PeopleView } from '../model.ts';
@@ -31,9 +30,7 @@ export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filte
   const table = TABLES[view];
   return (
     <Dash>
-      {view === 'departments' ? (
-        <Toolbar aria-label={PEOPLE.filters.departmentsLabel} />
-      ) : (
+      {view === 'departments' ? null : (
         <FilterBar
           label={view === 'admin' ? PEOPLE.filters.adminLabel : PEOPLE.filters.label}
           q={filters.q}
@@ -41,12 +38,11 @@ export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filte
           state={filters.state}
           showState={view === 'admin'}
           departments={[]}
-          {...(view === 'admin' ? { actions: <Button isPending pendingLabel={PAGE_STATES.reloading}>{PEOPLE.admin.addMany}</Button> } : {})}
           onChange={() => undefined}
         />
       )}
       {view === 'departments' ? null : tiles}
-      <TableCard heading={table.heading} info={table.info} caption={table.caption} columns={table.columns} rows={[]} rowKey={() => ''} loading {...(view === 'admin' ? { density: 'regular' as const } : {})} />
+      <TableCard heading={table.heading} info={table.info} caption={table.caption} columns={table.columns} rows={[]} rowKey={() => ''} loading />
     </Dash>
   );
 }
