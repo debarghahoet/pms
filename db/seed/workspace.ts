@@ -5,6 +5,7 @@
 import { seedId } from './ids.ts';
 import type { Org } from './org.ts';
 import { SEED_INVITED } from './roster.ts';
+import { writePerformance } from './workspace-performance.ts';
 import { type DayNumber, isoDate, ist } from './time.ts';
 import { sealedRow, type SeedWriter } from './writer.ts';
 
@@ -74,6 +75,7 @@ export function writeWorkspace(w: SeedWriter, org: Org): void {
   writeInvitations(w, org, A, at);
   writeMeetings(w, org, A, at);
   writeFeedback(w, org, A, at);
+  writePerformance(w, org);
 }
 
 function writeInvitations(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
