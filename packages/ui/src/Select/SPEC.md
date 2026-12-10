@@ -28,7 +28,7 @@
 | tick | color | --color-accent (a selected mark, D91; DESIGN.md pair accent-selected, 3:1 or better) |
 | header | font, color, padding | --text-caption*; --color-text-muted; --space-2 above, --space-1 below, --space-3 + --size-border inline (lines up with the options' words) |
 
-Height equation (D92): 20 + 2 × 7 + 2 × 1 = 36 for the trigger and each option (sm 32); 24 + 2 × 9 + 2 × 1 = 44 below 600 px.
+Height equation (D92): 20 + 2 × 7 + 2 × 1 = 36 for the trigger and each option (sm 32); 20 + 2 × 11 + 2 × 1 = 44 below 600 px.
 
 ## 4. Variants and sizes
 | Variant | When to use | Control size | Notes |

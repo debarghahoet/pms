@@ -14,7 +14,7 @@
 | Part | Property | Token |
 |---|---|---|
 | root | min-block-size | --size-control-md (36); sm --size-control-sm (32); lg --size-control-lg (40); all three are --size-control-touch (44) below 600 px, in tokens.css |
-| root | padding-block | --size-control-md-padding-block (7); sm 5, lg 9; 9 below 600 px |
+| root | padding-block | --size-control-md-padding-block (7); sm 5, lg 9; 11 below 600 px |
 | root | padding-inline | --space-4; quiet --space-3 |
 | root | border | --size-border solid: secondary --color-border-strong, primary --color-accent, danger --color-danger-border, quiet transparent |
 | root | border-radius, corner-shape | --radius-control, --corner-shape |
@@ -25,7 +25,7 @@
 | focus-visible | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
 | spinner | size, colour, turn | Icon md (--size-icon-md), currentColor, --motion-spin |
 
-Height equation (D92): line + 2 × padding + 2 × border = 20 + 14 + 2 = 36 (sm 32, lg 40); 24 + 18 + 2 = 44 below 600 px.
+Height equation (D92): line + 2 × padding + 2 × border = 20 + 14 + 2 = 36 (sm 32, lg 40); 20 + 22 + 2 = 44 below 600 px (control labels stay 14).
 
 ## 4. Variants and sizes
 | Variant | When to use | Control size | Notes |

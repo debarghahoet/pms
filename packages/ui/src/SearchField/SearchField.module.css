@@ -34,17 +34,17 @@
     min-inline-size: 0;
     min-block-size: calc(var(--size-control-md) - 2 * var(--size-border));
     margin: 0;
-    padding-block: var(--size-control-md-padding-block);
+    padding-block: var(--size-field-md-padding-block);
     padding-inline: var(--space-2);
     border: 0;
     border-radius: var(--radius-control);
     background-color: transparent;
     color: var(--color-text);
-    font-family: var(--text-control-family);
-    font-size: var(--text-control);
-    font-weight: var(--text-control-weight);
-    line-height: var(--text-control-lh);
-    letter-spacing: var(--text-control-tracking);
+    font-family: var(--text-field-family);
+    font-size: var(--text-field);
+    font-weight: var(--text-field-weight);
+    line-height: var(--text-field-lh);
+    letter-spacing: var(--text-field-tracking);
     appearance: none;
     outline: var(--size-focus-ring) solid transparent;      /* the field's own ring (data-focus-within) is the focus mark */
   }

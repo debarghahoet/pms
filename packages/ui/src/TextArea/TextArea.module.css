@@ -5,22 +5,22 @@
     display: block;
     inline-size: 100%;
     min-inline-size: 0;
-    min-block-size: calc(3lh + 2 * var(--size-control-md-padding-block) + 2 * var(--size-border));
+    min-block-size: calc(3lh + 2 * var(--size-field-md-padding-block) + 2 * var(--size-border));
     field-sizing: content;                                            /* grows with its text; a hook does it elsewhere */
     resize: none;                                                     /* it grows by itself, so no drag handle to fix a height */
     margin: 0;
-    padding-block: var(--size-control-md-padding-block);
+    padding-block: var(--size-field-md-padding-block);
     padding-inline: var(--space-3);
     border: var(--size-border) solid var(--color-border-control);   /* 3.30:1 or better (1.4.11) */
     border-radius: var(--radius-control);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-canvas);
     color: var(--color-text);
-    font-family: var(--text-control-family);
-    font-size: var(--text-control);                                   /* 16 below 600 px: no zoom on focus */
-    font-weight: var(--text-control-weight);
-    line-height: var(--text-control-lh);
-    letter-spacing: var(--text-control-tracking);
+    font-family: var(--text-field-family);
+    font-size: var(--text-field);                                   /* 16 below 600 px: no zoom on focus */
+    font-weight: var(--text-field-weight);
+    line-height: var(--text-field-lh);
+    letter-spacing: var(--text-field-tracking);
     overflow-wrap: anywhere;
   }
   /* as TextField: on any focus the border turns accent and the ring appears */

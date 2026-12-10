@@ -19,17 +19,17 @@
     flex: 1;
     min-inline-size: 0;
     margin: 0;
-    padding-block: var(--size-control-md-padding-block);
+    padding-block: var(--size-field-md-padding-block);
     padding-inline: var(--space-3);
     border: 0;
     border-radius: var(--radius-control);
     background-color: transparent;
     color: inherit;
-    font-family: var(--text-control-family);
-    font-size: var(--text-control);                           /* 16 below 600 px: no zoom on focus */
-    font-weight: var(--text-control-weight);
-    line-height: var(--text-control-lh);
-    letter-spacing: var(--text-control-tracking);
+    font-family: var(--text-field-family);
+    font-size: var(--text-field);                           /* 16 below 600 px: no zoom on focus */
+    font-weight: var(--text-field-weight);
+    line-height: var(--text-field-lh);
+    letter-spacing: var(--text-field-tracking);
     font-variant-numeric: var(--font-numeric);                /* tabular numerals for every number (DESIGN.md) */
     appearance: none;
     /* the ring is the box's (below); the input's own stays, transparent, so forced-colours mode still draws one */
@@ -40,7 +40,7 @@
     min-block-size: var(--size-control-sm);
   }
   .control[data-size="sm"] .input {
-    padding-block: var(--size-control-sm-padding-block);
+    padding-block: var(--size-field-sm-padding-block);
   }
   .input::placeholder {
     color: var(--color-text-muted);

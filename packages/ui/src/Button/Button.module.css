@@ -7,7 +7,7 @@
     max-inline-size: 100%;
     min-block-size: var(--size-control-md);
     margin: 0;
-    padding-block: var(--size-control-md-padding-block);      /* 20 + 2 × 7 + 2 × 1 = 36; 24 + 2 × 9 + 2 = 44 below 600 px */
+    padding-block: var(--size-control-md-padding-block);      /* 20 + 2 × 7 + 2 × 1 = 36; 20 + 2 × 11 + 2 = 44 below 600 px */
     padding-inline: var(--space-4);
     border: var(--size-border) solid var(--color-border-strong);
     border-radius: var(--radius-control);

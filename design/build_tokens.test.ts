@@ -48,7 +48,7 @@ const CASES: [string, string, string | null][] = [
   ['references: a dangling reference', mutate('\n  text: "{colors.gray-900}"', '\n  text: "{colors.gray-950}"'), 'FAIL [refs]'],
   ['(a) contrast: muted text too light', mutate('gray-600: "#596375"', 'gray-600: "#8F8F8F"'), 'FAIL [a]'],
   ['(b) nesting: the popover inset misses the scale', mutate('    container: "{rounded.popover}"\n    inset: "{spacing.1}"', '    container: "{rounded.popover}"\n    inset: "{spacing.1-5}"'), 'FAIL [b]'],
-  ['(c) control heights: a padding that does not add up', mutate('    paddingBlock: 7px\n', '    paddingBlock: 8px\n'), 'FAIL [c]'],
+  ['(c) control heights: a padding that does not add up', mutate('    content: "{typography.control.lineHeight}"\n    paddingBlock: 7px\n', '    content: "{typography.control.lineHeight}"\n    paddingBlock: 8px\n'), 'FAIL [c]'],
   ['(d) grid: a layout value off the grid', mutate('measure: 640px', 'measure: 642px'), 'FAIL [d]'],
   ['(e) components: a raw value', mutate('    padding: "{spacing.card}"', '    padding: "20px"'), 'FAIL [e]'],
   ['(f) ladder: a step that does not increase', mutate('card: "{spacing.tight} < {spacing.group} < {spacing.body} < {spacing.card}"', 'card: "{spacing.group} < {spacing.group} < {spacing.body} < {spacing.card}"'), 'FAIL [f]'],
