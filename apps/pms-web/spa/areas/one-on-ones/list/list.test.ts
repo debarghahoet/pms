@@ -267,7 +267,7 @@ describe('One-on-ones: loading', () => {
       answer = resolve;
     });
     const worker = signedIn({}, on(WS_MEETINGS_ENDPOINTS['API-240'], () => ready.then(() => list([meeting(2)]))));
-    const { router } = await openApp('/me', worker);
+    const { router } = await openApp('/nowhere', worker);
     act(() => {
       void router.navigate({ to: '/one-on-ones' });
     });
@@ -296,7 +296,7 @@ describe('One-on-ones: loading', () => {
         ...on(WS_MEETINGS_ENDPOINTS['API-241'], () => ready.then(() => ({ items: [], hasMore: false }))),
       },
     );
-    const { router } = await openApp('/me', worker);
+    const { router } = await openApp('/nowhere', worker);
     act(() => {
       void router.navigate({ href: '/one-on-ones?tab=actions&state=done' });
     });

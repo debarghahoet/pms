@@ -202,7 +202,7 @@ describe('My reviews', () => {
       answer = resolve;
     });
     const worker = signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ready.then(() => mine())));
-    const { router } = await openApp('/me', worker);
+    const { router } = await openApp('/nowhere', worker);
     act(() => {
       void router.navigate({ to: '/reviews' });
     });

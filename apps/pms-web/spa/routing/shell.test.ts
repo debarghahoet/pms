@@ -116,7 +116,7 @@ describe("the sidebar's navigation (09 §3.1)", () => {
   });
 
   it("draws no top bar for a page outside every section: its own heading is the page's name", async () => {
-    await openApp('/me', signedIn());
+    await openApp('/nowhere', signedIn());
     // the page's own heading says it; the top bar never says the same word twice
     expect(topbar()).toBeNull(); // no bar on a wide screen: the sidebar marks the section, and the page says its own name
     expect(links().filter((link) => link.hasAttribute('aria-current'))).toHaveLength(0);

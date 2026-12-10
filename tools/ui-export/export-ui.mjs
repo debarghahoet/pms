@@ -629,10 +629,6 @@ for (const [name, key] of [
     await go(page, '/tasks');
     await capture(page, 'tasks-default');
   });
-  await step('me', async () => {
-    await go(page, '/me');
-    await capture(page, 'me-default');
-  });
   await step('feedback-settings', async () => {
     await go(page, '/feedback/settings');
     await capture(page, 'feedback-settings');
