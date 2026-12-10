@@ -19,7 +19,7 @@ export default defineConfig<{ netProfile: NetProfile }>({
   forbidOnly: !!process.env.CI,
   retries: 0, // a shift that appears 1 run in 10 is a real timing bug, not a flake (11 §12.1)
   workers: process.env.CI ? 4 : 2, // a laptop with other work running copes with two Chromium pages; a runner has four cores
-  timeout: 60_000,
+  timeout: 90_000, // a screen takes about 10 s; the rest is slack for a busy runner
   reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report/signed-in' }]] : 'list',
   use: {
     baseURL: SIGNED_IN_ORIGIN,

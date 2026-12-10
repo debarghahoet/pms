@@ -77,6 +77,7 @@ export type { DataTableColumn, DataTableProps } from './DataTable/DataTable.tsx'
 export { EmptyState } from './EmptyState/EmptyState.tsx';
 export type { EmptyStateProps } from './EmptyState/EmptyState.tsx';
 export { clampPercent } from './format.ts';
+export { FONTS_READY_MS, fontsReady } from './fonts/fontsReady.ts';
 export { KPI_STRIP_LABELS, KPI_STRIP_MAX, KpiStrip, KpiStripItem } from './KpiStrip/KpiStrip.tsx';
 export type { KpiStripItemProps, KpiStripProps, KpiTone } from './KpiStrip/KpiStrip.tsx';
 export { ProgressBar } from './ProgressBar/ProgressBar.tsx';

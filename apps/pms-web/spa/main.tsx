@@ -1,5 +1,6 @@
 import './styles/index.css'; // first: the layer order comes before any component's CSS (11 §13.1)
 import { navItemsFor } from '@pms/contracts/api';
+import { fontsReady } from '@pms/ui';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
@@ -22,6 +23,8 @@ prefetchAreas(router, [...AREAS, ...LINKED_AREAS], () => {
   return session ? [...navItemsFor(session.capabilities), ...LINKED_AREAS.map((area) => area.id)] : [];
 });
 
+// Render once Manrope is here (or after a bound), so a font that lands late cannot move text that is already laid out (LS-11).
+await fontsReady();
 createRoot(root).render(
   <StrictMode>
     <App router={router} queryClient={queryClient} />
