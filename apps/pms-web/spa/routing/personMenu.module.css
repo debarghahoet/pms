@@ -16,14 +16,14 @@
     border: 0;
     border-radius: var(--radius-12);
     corner-shape: var(--corner-shape);
-    background-color: var(--color-bg-track);                  /* the soft grey user card */
+    background-color: var(--color-bg-subtle);                 /* the soft grey user card; hover is one step darker, press two */
     color: var(--color-text);
     text-align: start;
     white-space: nowrap;
     cursor: default;
   }
   .block[data-hovered] {
-    background-color: var(--color-bg-pressed);
+    background-color: var(--color-bg-hover);
   }
   .block[data-pressed] {
     background-color: var(--color-bg-pressed);

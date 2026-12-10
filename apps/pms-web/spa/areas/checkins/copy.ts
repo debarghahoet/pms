@@ -17,7 +17,9 @@ export const EDITOR = {
     first: 'This is the first part',
     done: 'done',
   },
-  title: (subject: string, programme: string) => `Check-in with ${subject} · ${programme}`,
+  /** One line, so the drawer's first part fits a phone. The programme is not repeated: the task that opened the drawer names it. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the signature stays: callers pass the programme
+  title: (subject: string, _programme: string) => `Check-in with ${subject}`,
   back: { href: '/tasks', label: 'My tasks' },
   /** 09 SCR-04 "Delegated": the attribution preview. */
   onBehalfOf: (author: string, manager: string) => `Will be recorded as by ${author} on behalf of ${manager}`,
@@ -29,7 +31,7 @@ export const EDITOR = {
   /** "Pointer 1 of 3" (09 SCR-04); the ones past the minimum are optional (09 M-02). */
   pointerLabel: (n: number, max: number, optional: boolean) => `Pointer ${n} of ${max}${optional ? ' (optional)' : ''}`,
   /** UX-23's guidance, under the first pointer (09 SCR-04 microcopy). */
-  pointerGuidance: "One specific thing, in a sentence. Example: 'Shipped the billing retry fix; next, pair with QA earlier.'",
+  pointerGuidance: 'One specific thing, in a sentence.',
   /** 09 §9.4: always shown. */
   count: (used: number, max: number) => `${used} of ${max} characters`,
   /** The step list's names for the parts that have no question of their own. */
@@ -57,7 +59,9 @@ export const EDITOR = {
   concernNo: 'No',
   concernYes: 'Yes',
   concernNote: 'What needs to change, and by when?',
-  submit: (subject: string) => `Submit (${subject} will see it)`,
+  /** Verb + object: who will see it is the muted line at the top of the drawer, said once. The name stays in the signature for callers. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the signature stays: callers pass the name
+  submit: (_subject: string) => 'Submit check-in',
   submitting: 'Submitting…',
   submitHint: 'Press Ctrl+Enter to submit',
   discard: 'Discard draft',
@@ -69,8 +73,6 @@ export const WRITE = {
   title: 'Write a check-in',
   /** Why the footer's buttons are held while the draft is read. */
   loading: 'Loading the check-in',
-  /** The footer's primary while it is read. */
-  submitHeld: 'Submit',
   close: 'Close',
   tryAgain: 'Try again',
   /** A draft that isn't there, isn't the person's, or was discarded: it never says which *(proposal)*. */
@@ -237,7 +239,8 @@ export const AMEND = {
   reasonLabel: 'Why are you changing it?', // *(proposal)*
   reasons: { correction: 'To correct a mistake', added_detail: 'To add detail', other: 'Another reason' }, // *(proposal)*
   noteLabel: 'Reason (optional)', // *(proposal)*
-  submit: (subject: string) => `Submit the amendment (${subject} will see it)`, // *(proposal)*
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the signature stays: callers pass the name
+  submit: (_subject: string) => 'Submit amendment', // *(proposal)*
   submitting: 'Submitting…',
   cancel: 'Cancel',
 } as const satisfies { reasons: Record<AmendReason, string> } & Record<string, unknown>;

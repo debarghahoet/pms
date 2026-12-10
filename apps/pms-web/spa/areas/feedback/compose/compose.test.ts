@@ -24,8 +24,10 @@ describe('Feedback: a new request', () => {
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
     // the subject starts as the signed-in person, and the self assessment is on: one reviewer already
     expect((within(drawer).getByRole('combobox', { name: new RegExp(FEEDBACK.newRequest.about) }) as HTMLInputElement).value).toBe(SESSION.person.displayName);
+    await press(FEEDBACK.respond.steps.next);
     await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     await press(FEEDBACK.newRequest.send);
+    // the problem sends the person back to the part that holds it
     expect(await within(drawer).findAllByText(FEEDBACK.newRequest.reviewersRequired)).not.toHaveLength(0);
     expect(posts(worker, '/api/v1/feedback/requests')).toHaveLength(0);
 
@@ -37,6 +39,7 @@ describe('Feedback: a new request', () => {
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: FEEDBACK.newRequest.add })));
     expect(within(drawer).getByRole('button', { name: FEEDBACK.newRequest.remove('Peer P1') })).toBeTruthy();
 
+    await press(FEEDBACK.respond.steps.next);
     await press(FEEDBACK.newRequest.send);
     expect((await screen.findAllByText(FEEDBACK.newRequest.sent(1))).length).toBeGreaterThan(0);
     const [sent] = posts(worker, '/api/v1/feedback/requests');
@@ -50,9 +53,24 @@ describe('Feedback: a new request', () => {
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('new'));
   });
 
+  it('comes in two short parts, People then Details, with the send only on the last and what was typed kept across them', async () => {
+    await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...directory() }), '/feedback?new=request');
+    const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
+    expect(within(drawer).getByRole('navigation', { name: FEEDBACK.newRequest.stepsLabel })).toBeTruthy();
+    expect(within(drawer).queryByRole('button', { name: FEEDBACK.newRequest.send })).toBeNull();
+    expect(within(drawer).queryByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })).toBeNull();
+    await press(FEEDBACK.respond.steps.next);
+    await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
+    expect(within(drawer).getByRole('button', { name: FEEDBACK.newRequest.send })).toBeTruthy();
+    await press(FEEDBACK.respond.steps.previous);
+    await press(FEEDBACK.respond.steps.next);
+    expect((within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) }) as HTMLInputElement).checked).toBe(false);
+  });
+
   it('ties the reviewers problem to its group, with the error icon and its words, and clears it once a reviewer is added', async () => {
     await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...directory() }), '/feedback?new=request');
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
+    await press(FEEDBACK.respond.steps.next);
     await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     await press(FEEDBACK.newRequest.send);
     const group = await within(drawer).findByRole('region', { name: FEEDBACK.newRequest.reviewers });
@@ -65,12 +83,13 @@ describe('Feedback: a new request', () => {
     const worker = signedIn({}, { ...overview(() => OVERVIEW), ...directory(), ...on(WS_FEEDBACK_ENDPOINTS['API-261'], () => ({ id: fakeId(201) })) });
     await openFeedback(worker, '/feedback?new=request');
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.newRequest.title });
-    await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     const reviewer = within(drawer).getByRole('combobox', { name: FEEDBACK.newRequest.addPerson }) as HTMLInputElement;
     act(() => reviewer.focus());
     act(() => fireEvent.change(reviewer, { target: { value: 'Peer P2' } }));
     await waitFor(() => expect(screen.getAllByRole('option', { name: /Peer P2/ })).not.toHaveLength(0), { timeout: 2000 });
     act(() => fireEvent.click(screen.getByRole('option', { name: /Peer P2/ })));
+    await press(FEEDBACK.respond.steps.next);
+    await act(() => fireEvent.click(within(drawer).getByRole('checkbox', { name: new RegExp(FEEDBACK.newRequest.includeSelf) })));
     await press(FEEDBACK.newRequest.send);
     expect((await screen.findAllByText(FEEDBACK.newRequest.sent(1))).length).toBeGreaterThan(0);
     expect(posts(worker, '/api/v1/feedback/requests')[0]?.body).toMatchObject({ reviewers: [{ personId: PEER_2.id, relationship: 'peer' }] });
@@ -92,7 +111,9 @@ describe('Feedback: a new request', () => {
         overview(() => OVERVIEW),
       ),
     );
-    for (const name of [FEEDBACK.actions.newRequest, FEEDBACK.actions.give]) expect(screen.getByRole('button', { name }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: FEEDBACK.actions.newRequest }).getAttribute('aria-disabled')).toBe('true');
+    await act(() => fireEvent.click(screen.getByRole('button', { name: FEEDBACK.actions.more })));
+    expect((await screen.findByRole('menuitem', { name: new RegExp(FEEDBACK.actions.give) })).getAttribute('aria-disabled')).toBe('true');
     expect(within(screen.getByRole('table', { name: FEEDBACK.table.give })).queryByRole('link', { name: FEEDBACK.table.answer })).toBeNull();
   });
 });
@@ -100,9 +121,11 @@ describe('Feedback: a new request', () => {
 describe('Feedback: where focus goes', () => {
   it('returns to the button that opened a drawer when it is closed', async () => {
     await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...directory() }));
-    const opener = screen.getByRole('button', { name: FEEDBACK.actions.give });
+    const opener = screen.getByRole('button', { name: FEEDBACK.actions.more });
     act(() => opener.focus());
     await act(() => fireEvent.click(opener));
+    const give = await screen.findByRole('menuitem', { name: FEEDBACK.actions.give });
+    await act(() => fireEvent.click(give));
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.give.title });
     await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
     await act(() => fireEvent.keyDown(drawer, { key: 'Escape' }));

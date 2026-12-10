@@ -335,16 +335,22 @@ function listOf(parts: readonly string[]): string {
   return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${VISIBLE_TO.and} ${parts[parts.length - 1]}`;
 }
 
-/**
- * 09 §3.6's "Visible to" line, as sentences: the API's named people (never worked out here, UX-02), the viewer
- * as "you" and first, then a check-in's fixed clauses. `VisibleToLine` renders it.
- */
-export function visibleToText(entries: z.output<typeof VisibleTo>, viewerId: string, subject: { id: string; displayName: string }): string {
+/** The named people who see a check-in, as one sentence ("Seen by you and Manager B (manager)."), or null when the API names none. */
+export function seenByText(entries: z.output<typeof VisibleTo>, viewerId: string): string | null {
   const named = entries.map(({ relation, person, until, department }) =>
     person.id === viewerId ? VISIBLE_TO.you : VISIBLE_TO.relation[relation](person.displayName, until ? formatDate(until) : null, department?.name ?? null),
   );
   const you = named.filter((part) => part === VISIBLE_TO.you).slice(0, 1);
   const others = named.filter((part) => part !== VISIBLE_TO.you);
   const people = [...you, ...others];
-  return [...(people.length === 0 ? [] : [VISIBLE_TO.seenBy(listOf(people))]), ...VISIBLE_TO.checkin(nameFor(subject, viewerId))].join(' ');
+  return people.length === 0 ? null : VISIBLE_TO.seenBy(listOf(people));
+}
+
+/**
+ * 09 §3.6's "Visible to" line, as sentences: the API's named people (never worked out here, UX-02), the viewer
+ * as "you" and first, then a check-in's fixed clauses. The record page draws it whole; the drawers draw `seenByText` alone.
+ */
+export function visibleToText(entries: z.output<typeof VisibleTo>, viewerId: string, subject: { id: string; displayName: string }): string {
+  const seenBy = seenByText(entries, viewerId);
+  return [...(seenBy === null ? [] : [seenBy]), ...VISIBLE_TO.checkin(nameFor(subject, viewerId))].join(' ');
 }

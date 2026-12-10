@@ -156,12 +156,13 @@ describe('the write drawer: focus, and what it reads', () => {
     const drawer = await writeDrawer();
     expect(drawer.querySelector('[data-part="drawer-pending"]')).toBeTruthy();
     const loading = drawerBox(drawer);
-    expect(within(drawer).getByRole('button', { name: WRITE.submitHeld }).getAttribute('aria-disabled')).toBe('true');
+    expect(within(drawer).getByRole('button', { name: EDITOR.discard }).getAttribute('aria-disabled')).toBe('true');
     await act(async () => release());
     await within(drawer).findByLabelText('Pointer 1 of 3');
     expect(drawer.querySelector('[data-part="drawer-pending"]')).toBeNull();
     expect(drawerBox(drawer)).toEqual(loading);
-    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: true, buttons: 2 } });
+    // Discard only: the send waits for the last part
+    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: true, buttons: 1 } });
   });
 });
 
@@ -219,6 +220,7 @@ describe('the amend drawer', () => {
     await act(() => router.navigate({ href: AMEND_PATH }));
     await amendDrawer();
     await waitFor(() => expect((screen.getByLabelText('Pointer 1 of 3') as HTMLInputElement).value).toBe('Reworded in the amend'));
+    while (screen.queryByRole('button', { name: 'Next' }) !== null) await press('Next');
     act(() => fireEvent.click(screen.getByRole('radio', { name: AMEND.reasons.correction })));
     await press(AMEND.submit('Engineer C'));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('amend'));

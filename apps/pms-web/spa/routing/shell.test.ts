@@ -13,7 +13,6 @@ import { heading, mountAnnouncer, openApp, unmountAnnouncer } from '../testing/a
 import { SESSION, signedIn } from '../testing/fakeWorker.ts';
 import { navGroupsFor } from './nav.ts';
 import { SHELL } from './copy.ts';
-import { sectionToShow } from './titles.ts';
 
 const STORAGE_KEY = 'pms.nav.collapsed';
 
@@ -129,11 +128,18 @@ describe("the sidebar's navigation (09 §3.1)", () => {
     expect(topbar()).toBeNull();
   });
 
-  it('names the section only when it adds something to the page heading', () => {
-    expect(sectionToShow('Goals', 'Goals')).toBeUndefined();
-    expect(sectionToShow('1:1s', 'One-on-ones')).toBeUndefined(); // the same page under its short name
-    expect(sectionToShow('Calibration', 'Reviews')).toBe('Calibration'); // a tab that is its own item
-    expect(sectionToShow('Goals', undefined)).toBe('Goals');
+  it("never names the page or the tab in the phone top bar, on any route: the page's own header does", async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const { go } = await openApp('/goals', signedIn({ capabilities: ['workspace.admin'] }));
+    const barText = () => (topbar()?.textContent ?? '').replace('Menu', '').trim();
+    for (const path of ['/goals', '/reviews?tab=calibration', '/reviews?tab=cycles', '/reviews?tab=grades', '/people?view=departments', '/tasks', '/nowhere']) {
+      await go(path);
+      const bar = topbar();
+      expect(bar, path).not.toBeNull();
+      const named = ['Goals', 'Calibration', 'Review cycles', 'Grade scale', 'Departments', 'Tasks', 'Page not found'].filter((name) => barText().includes(name));
+      expect(named, path).toEqual([]);
+    }
+    vi.unstubAllGlobals();
   });
 
   it('has the mark with its pin button, and the person block, in the sidebar and nowhere else', async () => {

@@ -2,7 +2,7 @@
 // fields are checked before sending (a required field is the field's own error; the rules are in request.ts), and a
 // refusal from the API shows beside the button, keeping what was typed.
 import { WS_FEEDBACK_MAX_REVIEWERS } from '@pms/contracts/api';
-import { Button, Drawer, InlineMessage, toast } from '@pms/ui';
+import { Button, Drawer, FormSteps, InlineMessage, toast } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { ApiError } from '../../../apiClient.ts';
 import { istToday } from '../../../format.ts';
@@ -11,9 +11,9 @@ import type { PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
+import { STEP_SHEET } from '../../_kit/StepBody.tsx';
 import { addDaysTo } from '../common/dates.ts';
 import { announceProblems } from '../common/fields.ts';
-import text from '../common/text.module.css';
 import { useFeedbackRoles } from '../common/useFeedbackRoles.ts';
 import { FEEDBACK } from '../copy.ts';
 import { useCreateRequest } from '../mutations.ts';
@@ -40,6 +40,7 @@ export function NewRequestDrawer(): ReactNode {
   const [dueOn, setDueOn] = useState(() => addDaysTo(istToday(), DEFAULT_DUE_DAYS));
   const [anonymity, setAnonymity] = useState<Anonymity>('anonymous');
   const [errors, setErrors] = useState<RequestErrors>({});
+  const [part, setPart] = useState(0);
   const clearError = (field: keyof RequestErrors): void => setErrors((prev) => ({ ...prev, [field]: undefined }));
 
   const draft = { subject, reviewers, candidate, relationship, includeSelf, dueOn, anonymity };
@@ -47,6 +48,7 @@ export function NewRequestDrawer(): ReactNode {
     toast.success(FEEDBACK.newRequest.sent(sent.reviewers.length), { description: FEEDBACK.newRequest.sentNext });
     setReviewers([]);
     setCandidate(null);
+    setPart(0);
     overlay.close();
   });
 
@@ -54,6 +56,9 @@ export function NewRequestDrawer(): ReactNode {
     const found = problemsOf(draft, istToday());
     setErrors(found);
     announceProblems([found.subject, found.reviewers, found.due]);
+    // the part with the first problem opens, so the message is beside a field that is on screen
+    if (found.subject !== undefined || found.reviewers !== undefined) setPart(0);
+    else if (found.due !== undefined) setPart(1);
     const body = bodyOf(draft);
     if (Object.keys(found).length === 0 && body !== null) send.mutate(body);
   };
@@ -84,11 +89,12 @@ export function NewRequestDrawer(): ReactNode {
   const reviewerError = errors.reviewers ?? (fields.includes('reviewers') ? FEEDBACK.newRequest.refusedReviewer : undefined);
   const dueError = errors.due ?? (fields.includes('dueOn') ? FEEDBACK.newRequest.dueInvalid : undefined);
 
+  const last = part === 1;
   return (
     <Drawer
       title={FEEDBACK.newRequest.title}
-      description={FEEDBACK.newRequest.description}
       size="lg"
+      className={STEP_SHEET}
       isOpen={overlay.value === 'request'}
       onOpenChange={overlay.onOpenChange}
       isDismissable={!send.isPending}
@@ -96,50 +102,72 @@ export function NewRequestDrawer(): ReactNode {
       footer={
         <>
           <Button slot="close">{FEEDBACK.newRequest.cancel}</Button>
-          <Button variant="primary" {...viewOnlyProps(viewOnly)} isPending={send.isPending} pendingLabel={FEEDBACK.newRequest.sending} onPress={submit}>
-            {FEEDBACK.newRequest.send}
-          </Button>
+          {last ? (
+            <Button variant="primary" {...viewOnlyProps(viewOnly)} isPending={send.isPending} pendingLabel={FEEDBACK.newRequest.sending} onPress={submit}>
+              {FEEDBACK.newRequest.send}
+            </Button>
+          ) : null}
         </>
       }
     >
-      <div className={styles.form}>
-        <SubjectField choosable={manager} subject={subject} me={me} error={errors.subject} onChange={changeSubject} />
-        <ReviewersGroup
-          reviewers={reviewers}
-          count={asked(draft).length}
-          max={WS_FEEDBACK_MAX_REVIEWERS}
-          candidate={candidate}
-          relationship={relationship}
-          excludeIds={[...(subject ? [subject.id] : []), ...reviewers.map((chosen) => chosen.person.id)]}
-          pickError={errors.pick}
-          error={reviewerError}
-          onCandidate={(person) => {
-            setCandidate(person);
-            clearError('pick');
-          }}
-          onRelationship={setRelationship}
-          onAdd={add}
-          onRemove={(personId) => setReviewers((list) => list.filter((entry) => entry.person.id !== personId))}
-        />
-        <p className={text.help}>{FEEDBACK.newRequest.defaults(dueOn, anonymity)}</p>
-        <RequestOptions
-          includeSelf={includeSelf}
-          dueOn={dueOn}
-          anonymity={anonymity}
-          dueError={dueError}
-          onIncludeSelf={setIncludeSelf}
-          onDueOn={(value) => {
-            setDueOn(value);
-            clearError('due');
-          }}
-          onAnonymity={setAnonymity}
-        />
-        {refused ? (
-          <InlineMessage variant="error" live>
-            {refused}
-          </InlineMessage>
-        ) : null}
-      </div>
+      <FormSteps
+        aria-label={FEEDBACK.newRequest.stepsLabel}
+        labels={FEEDBACK.respond.steps}
+        current={part}
+        onCurrentChange={setPart}
+        steps={[
+          {
+            id: 'people',
+            label: FEEDBACK.newRequest.partPeople,
+            done: subject !== null && asked(draft).length > 0,
+            content: (
+              <div className={styles.form}>
+                <SubjectField choosable={manager} subject={subject} me={me} error={errors.subject} onChange={changeSubject} />
+                <ReviewersGroup
+                  reviewers={reviewers}
+                  count={asked(draft).length}
+                  max={WS_FEEDBACK_MAX_REVIEWERS}
+                  candidate={candidate}
+                  relationship={relationship}
+                  excludeIds={[...(subject ? [subject.id] : []), ...reviewers.map((chosen) => chosen.person.id)]}
+                  pickError={errors.pick}
+                  error={reviewerError}
+                  onCandidate={(person) => {
+                    setCandidate(person);
+                    clearError('pick');
+                  }}
+                  onRelationship={setRelationship}
+                  onAdd={add}
+                  onRemove={(personId) => setReviewers((list) => list.filter((entry) => entry.person.id !== personId))}
+                />
+              </div>
+            ),
+          },
+          {
+            id: 'details',
+            label: FEEDBACK.newRequest.partDetails,
+            content: (
+              <RequestOptions
+                includeSelf={includeSelf}
+                dueOn={dueOn}
+                anonymity={anonymity}
+                dueError={dueError}
+                onIncludeSelf={setIncludeSelf}
+                onDueOn={(value) => {
+                  setDueOn(value);
+                  clearError('due');
+                }}
+                onAnonymity={setAnonymity}
+              />
+            ),
+          },
+        ]}
+      />
+      {refused ? (
+        <InlineMessage variant="error" live>
+          {refused}
+        </InlineMessage>
+      ) : null}
     </Drawer>
   );
 }

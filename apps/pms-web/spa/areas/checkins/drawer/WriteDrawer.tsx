@@ -8,6 +8,7 @@ import { ApiError } from '../../../apiClient.ts';
 import type { SearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
+import { STEP_SHEET } from '../../_kit/StepBody.tsx';
 import { DrawerNotice, DrawerPending } from '../../_kit/DrawerFrame.tsx';
 import { EDITOR, WRITE } from '../copy.ts';
 import { showNext } from '../queries.ts';
@@ -31,7 +32,7 @@ function WriteContent({ id, leave }: { id: string; leave: () => void }): ReactNo
     void router.navigate({ to: '/check-ins/$recordId', params: { recordId: id }, replace: true });
   }, [record, shared, id, router, queryClient]);
 
-  const pending = <DrawerPending label={WRITE.title} reason={WRITE.loading} action={WRITE.submitHeld} end={EDITOR.discard} hint={EDITOR.submitHint} status />;
+  const pending = <DrawerPending label={WRITE.title} reason={WRITE.loading} end={EDITOR.discard} hint={EDITOR.submitHint} status />;
   if (viewOnly) {
     return (
       <DrawerNotice label={WRITE.title} close={WRITE.close} status>
@@ -68,7 +69,7 @@ export function WriteDrawer({ overlay }: { overlay: SearchOverlay }): ReactNode 
     void router.invalidate();
   };
   return (
-    <Drawer title={WRITE.title} size="lg" fill isOpen={id !== undefined} onOpenChange={(open) => !open && leave()}>
+    <Drawer title={WRITE.title} size="lg" fill className={STEP_SHEET} isOpen={id !== undefined} onOpenChange={(open) => !open && leave()}>
       {id === undefined ? null : <WriteContent key={id} id={id} leave={leave} />}
     </Drawer>
   );

@@ -4,7 +4,7 @@
 // structure that keeps it: a page of rows and no more, long text in a cell that fades out, and a card of fixed height whether it is
 // full or empty.
 import type { WsFeedbackOverview } from '@pms/contracts/api';
-import { screen, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { FEEDBACK } from './copy.ts';
@@ -44,11 +44,11 @@ describe('Feedback at scale', () => {
     expect(within(found).getByRole('status').textContent).toBe(FEEDBACK.card.range(1, PAGE_SIZE, 200));
   });
 
-  it('keeps the same fixed card, empty, with one muted line and the one action', async () => {
+  it('keeps the same fixed card, empty, with one muted line and no button: the header offers the actions', async () => {
     await openFeedback(signedIn({}, overview(() => EMPTY)));
     const found = card();
     expect(found.closest('[data-height="chart"]')).not.toBeNull();
     expect(within(found).getByText(FEEDBACK.empty.give.message)).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: FEEDBACK.empty.give.action }).length).toBeGreaterThan(0);
+    expect(within(found).queryByRole('button', { name: /^(give feedback|new request)$/i })).toBeNull();
   });
 });

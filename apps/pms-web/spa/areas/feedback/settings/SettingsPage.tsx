@@ -1,7 +1,7 @@
 // The admin's page for the default questions every new request copies. Anyone else is told who can change them; under
 // view-as it is read-only. Admin-only, so it is its own chunk and nobody else downloads it.
-import { Button, InlineMessage } from '@pms/ui';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { InlineMessage } from '@pms/ui';
+import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
@@ -15,23 +15,12 @@ export function SettingsPage(): ReactNode {
   const { data, outOfDate } = settingsApi.useLoaderData();
   const { admin } = useFeedbackRoles();
   const viewOnly = useViewOnly();
-  const navigate = useNavigate();
   const back = { href: '/feedback', label: FEEDBACK.settings.back };
-  const toList = () => void navigate({ to: '/feedback' });
 
   if (!admin) {
     return (
       <Page title={FEEDBACK.settings.title} width="measure" back={back}>
-        <PageEmpty
-          title={FEEDBACK.settings.adminOnly.title}
-          action={
-            <Button variant="primary" onPress={toList}>
-              {FEEDBACK.settings.adminOnly.action}
-            </Button>
-          }
-        >
-          {FEEDBACK.settings.adminOnly.body}
-        </PageEmpty>
+        <PageEmpty title={FEEDBACK.settings.adminOnly} />
       </Page>
     );
   }

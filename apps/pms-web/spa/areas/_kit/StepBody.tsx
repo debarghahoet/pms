@@ -5,6 +5,9 @@ import { Fragment, type ReactNode } from 'react';
 import styles from './steps.module.css';
 import type { StepPart, Steps } from './useSteps.ts';
 
+/** The Drawer's `className` for a drawer whose parts come one at a time: the same height at every part on a phone. */
+export const STEP_SHEET: string = styles.sheet ?? '';
+
 /** A form of this many parts or fewer is one part: it fits a drawer without the step list. Longer ones come a part at a time. */
 export const SHORT_FORM = 4;
 

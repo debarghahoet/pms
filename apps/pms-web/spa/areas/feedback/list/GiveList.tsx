@@ -3,7 +3,6 @@
 import type { WsFeedbackToGive } from '@pms/contracts/api';
 import { type DataTableColumn, Link } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { dueText } from '../common/dates.ts';
 import { PersonCell } from '../common/PersonCell.tsx';
@@ -19,7 +18,6 @@ function answerLabel(row: WsFeedbackToGive): string | null {
 }
 
 export function GiveList({ rows }: { rows: readonly WsFeedbackToGive[] }): ReactNode {
-  const compose = useSearchOverlay('new');
   const viewOnly = useViewOnly();
   const columns: DataTableColumn<WsFeedbackToGive>[] = [
     { id: 'about', header: FEEDBACK.table.person, cell: (row) => <PersonCell person={row.subject} /> },
@@ -51,7 +49,7 @@ export function GiveList({ rows }: { rows: readonly WsFeedbackToGive[] }): React
       rows={rows}
       rowKey={(row) => row.requestId}
       rowHref={(row) => requestHref('give', row.requestId)}
-      empty={{ message: FEEDBACK.empty.give.message, ...(viewOnly ? {} : { action: { label: FEEDBACK.empty.give.action, onPress: () => compose.open('feedback') } }) }}
+      empty={{ message: FEEDBACK.empty.give.message }}
     />
   );
 }

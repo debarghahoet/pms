@@ -60,11 +60,16 @@ describe('SCR-04: starting and the draft', () => {
     expect(within(drawer).getByText(EDITOR_TITLE)).toBeTruthy();
     expect(sent(worker, 'GET', IDS.record)).toEqual([]); // the start's answer was shown: no second, audited read
     expect(header(sent(worker, 'POST', '/start')[0], 'Idempotency-Key')).toBeTruthy();
-    expect(screen.getByText(/^Seen by you and Engineer C\. Future managers see only/)).toBeTruthy();
-    // a short template is one part: the carried items, the new ones, the concern and the date are all there, with no step list
-    expect(within(drawer).queryByRole('navigation', { name: EDITOR.stepsLabel })).toBeNull();
+    // who will see it is one muted line; the record page keeps the whole privacy note
+    expect(screen.getByText(/^Seen by you and Engineer C\.$/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Future managers see only');
+    // the form always comes a part at a time, so no part scrolls the drawer: the questions, then the items, then the concern with the date
+    expect(within(drawer).getByRole('navigation', { name: EDITOR.stepsLabel })).toBeTruthy();
+    expect(within(drawer).queryByRole('button', { name: /^Submit/ })).toBeNull();
+    await press('Next');
     const carried = screen.getByRole('radiogroup', { name: 'Pair with QA before release' });
     expect((within(carried).getByRole('radio', { name: EDITOR.itemChoices.open }) as HTMLInputElement).checked).toBe(true); // UX-04
+    await press('Next');
     expect(input('Date held (IST)').value).toBe('2027-02-24');
     const concern = screen.getByRole('radiogroup', { name: 'Concern raised?' });
     expect((within(concern).getByRole('radio', { name: EDITOR.concernNo }) as HTMLInputElement).checked).toBe(true);

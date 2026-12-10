@@ -130,7 +130,7 @@ describe('while an admin views as the person (view only)', () => {
     await openApp(AMEND_PATH, checkinWorker({ record: submittedRecord(), answers: viewedAs(PEOPLE.manager) }));
     await screen.findByRole('dialog', { name: AMEND.drawerTitle });
     while (screen.queryByRole('button', { name: 'Next' }) !== null) act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
-    const submit = await screen.findByRole('button', { name: /^Submit the amendment/ });
+    const submit = await screen.findByRole('button', { name: AMEND.submit('Engineer C') });
     const reasons = (submit.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
     expect(reasons.join(' ')).toMatch(/view only/i);
   });

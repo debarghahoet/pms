@@ -1,9 +1,8 @@
-// The new-request form's options, behind "More options": a self assessment, the due date and who sees reviewers' names.
-// All have defaults, so a request goes out without opening it; it opens itself when the due date has a problem.
+// The new-request form's second part: a self assessment, the due date and who sees reviewers' names. All have defaults.
 import { Checkbox, DateInput, Radio, RadioGroup } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
-import { MoreOptions } from '../../_kit/parts.tsx';
+import { stepFields } from '../../_kit/StepBody.tsx';
 import { fieldError } from '../common/fields.ts';
 import { FEEDBACK } from '../copy.ts';
 import type { Anonymity } from './request.ts';
@@ -19,8 +18,8 @@ export interface RequestOptionsProps {
 }
 
 export function RequestOptions({ includeSelf, dueOn, anonymity, dueError, onIncludeSelf, onDueOn, onAnonymity }: RequestOptionsProps): ReactNode {
-  return (
-    <MoreOptions label={FEEDBACK.newRequest.more} forceOpen={dueError !== undefined}>
+  return stepFields(
+    <>
       <Checkbox label={FEEDBACK.newRequest.includeSelf} description={FEEDBACK.newRequest.includeSelfHelp} isSelected={includeSelf} onChange={onIncludeSelf} />
       <DateInput label={FEEDBACK.newRequest.due} value={dueOn} onChange={onDueOn} min={istToday()} description={FEEDBACK.newRequest.dueHelp} {...fieldError(dueError)} />
       <RadioGroup label={FEEDBACK.newRequest.anonymity} layout="stacked" value={anonymity} onChange={(value) => onAnonymity(value === 'named' ? 'named' : 'anonymous')}>
@@ -31,6 +30,6 @@ export function RequestOptions({ includeSelf, dueOn, anonymity, dueError, onIncl
           {FEEDBACK.newRequest.named}
         </Radio>
       </RadioGroup>
-    </MoreOptions>
+    </>,
   );
 }

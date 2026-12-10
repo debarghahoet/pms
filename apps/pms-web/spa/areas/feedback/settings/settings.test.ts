@@ -20,7 +20,7 @@ describe('Feedback: the question settings', () => {
   it('tells anyone but an admin who can change the questions, without reading them', async () => {
     const worker = signedIn({}, settings());
     await openFeedback(worker, '/feedback/settings');
-    expect(screen.getByRole('heading', { level: 2, name: FEEDBACK.settings.adminOnly.title })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: FEEDBACK.settings.adminOnly })).toBeTruthy();
     expect(screen.queryByRole('button', { name: FEEDBACK.settings.save })).toBeNull();
     expect(worker.calls).not.toContain('GET /api/v1/feedback/settings');
   });

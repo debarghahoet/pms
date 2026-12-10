@@ -124,7 +124,7 @@ export function KitGallery(): ReactNode {
         <EmptyCard heading="Needs your attention" info="What is waiting for you, most urgent first." message="Nothing is waiting for you." />
         <EmptyCard heading="Goals this quarter" message="No goals this quarter yet." action={{ label: 'Add goal', onPress: () => undefined }} />
         <Card as="section" fixed heading="Goals" filter={<SegmentedControl size="sm" aria-label="Show" value="all" onChange={() => undefined} options={[{ id: 'all', label: 'All' }, { id: 'mine', label: 'Mine' }]} />}>
-          <DataTable caption="Goals" flush truncate density="compact" columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} />
+          <DataTable caption="Goals" flush truncate columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} />
         </Card>
       </DashRow>
       <SummaryRow

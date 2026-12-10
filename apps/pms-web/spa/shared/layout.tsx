@@ -125,11 +125,11 @@ export function PageError({ children, variant = 'error', retry }: PageErrorProps
 }
 
 export interface PageEmptyProps {
-  /** What there is none of: "No objectives yet". */
+  /** The one muted line: what there is none of, as a plain sentence ("No goals this quarter yet."). */
   title: string;
-  /** One or two sentences: why it is empty and what the action does. */
+  /** Not drawn: an empty panel is one line (ui-standards, Empty card). Kept in the type until every call site passes only `title`. */
   children?: ReactNode;
-  /** The one primary action, a Button or a Link; none when the person can do nothing about it. */
+  /** At most one quiet action (`<Button variant="quiet">`): only when the person can fix the emptiness and the page header doesn't offer the same action. */
   action?: ReactNode;
   /**
    * The block size of this many 44 px rows. Default 6, a table card's skeleton (its header and five rows), so every empty
@@ -143,17 +143,13 @@ export interface PageEmptyProps {
 }
 
 /**
- * A page or a section with nothing in it yet: the kit's EmptyState as a panel of its own, with the one thing to do
- * next.
+ * A page or a section with nothing in it yet: the kit's EmptyState as a panel of its own, with one muted line and at most one
+ * quiet action.
  */
 export const EMPTY_PANEL_ROWS = 6;
 
-export function PageEmpty({ title, children, action, reserveRows = EMPTY_PANEL_ROWS, level = 2, size = 'regular' }: PageEmptyProps): ReactElement {
-  return (
-    <EmptyState title={title} action={action} headingLevel={level} bordered size={size} reserveRows={reserveRows}>
-      {children}
-    </EmptyState>
-  );
+export function PageEmpty({ title, action, reserveRows = EMPTY_PANEL_ROWS, level = 2, size = 'regular' }: PageEmptyProps): ReactElement {
+  return <EmptyState title={title} action={action} headingLevel={level} bordered size={size} reserveRows={reserveRows} />;
 }
 
 const BAR_WIDTHS = [

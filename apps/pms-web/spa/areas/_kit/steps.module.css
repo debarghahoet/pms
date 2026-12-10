@@ -35,4 +35,12 @@
     flex-direction: column;
     gap: var(--space-3);
   }
+
+  /* a drawer whose parts come one at a time: on a phone the sheet keeps its height from part to part (90% of the small viewport,
+     the kit's own ceiling), so Previous and Next never move; from 600 px the drawer is already full height */
+  @media (width < 600px) {
+    .sheet {
+      min-block-size: 90svh;
+    }
+  }
 }

@@ -10,8 +10,8 @@ export interface DrawerPendingProps {
   label: string;
   /** Why the buttons are held ("Loading the draft"): their reason, read, never a silent disabled button. */
   reason: string;
-  /** The primary action's word, held until the form is there. */
-  action: string;
+  /** The primary action's word, held until the form is there. Left out for a form that comes in parts: its send is not in the footer until the last part. */
+  action?: string;
   /** The quiet action at the far end, held too. */
   end?: string;
   hint?: string;
@@ -57,9 +57,11 @@ export function DrawerPending({ label, reason, action, end, hint, status = false
                 ),
               })}
         >
-          <Button variant="primary" disabledReasonId={reasonId}>
-            {action}
-          </Button>
+          {action === undefined ? null : (
+            <Button variant="primary" disabledReasonId={reasonId}>
+              {action}
+            </Button>
+          )}
         </ActionBar>
       </DrawerFooter>
     </>
