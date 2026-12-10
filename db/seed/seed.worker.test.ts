@@ -6,10 +6,12 @@ import { env } from 'cloudflare:test';
 import { contentKeys, importKeks, keyRing, open } from '@pms/platform/crypto/content';
 import { Budget, REQUEST_LIMITS } from '@pms/platform/quota';
 import type { IsoInstant } from '@pms/platform/time';
-import { WsQuestionSet } from '@pms/contracts/api';
+import { type WsReviewDetail, WsQuestionSet } from '@pms/contracts/api';
 import { readCompanySettingsRow } from '@pms/programme';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { d1DataKeyStore } from '../../packages/platform/crypto/dal/data-key.ts';
+import { call, ctxFor } from '../../modules/workspace/core/testkit.ts';
+import { reviewsEndpoints } from '../../modules/workspace/reviews/endpoints.ts';
 import { applyMigrations } from '../test-migrations.ts';
 import { buildSeed, type Seed } from './build.ts';
 import { PERSONAS, SEED_EMAIL_DOMAIN } from './personas.ts';
@@ -311,6 +313,7 @@ describe('the workspace demo data in the plain tier', () => {
          FROM ws_review WHERE cycle_id = ?`,
       cycle.id,
     );
+    // the plain tier alone holds none of the reviews' words: they are sealed in the content tier (see 'the content tier' below)
     expect(c).toMatchObject({ total: 40, proposed: 34, final: 12, waiting: 6, published: 0, unpotential: 0, sealed: 0 });
     // a final grade is the proposed one, with its potential; a waiting review has its self review in and nothing of the manager's
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_review WHERE cycle_id = ?1 AND final_grade IS NOT NULL AND (final_grade <> proposed_grade OR final_potential IS NOT proposed_potential)`, cycle.id)).n).toBe(0);
@@ -461,6 +464,61 @@ describe('the content tier', () => {
     // an open action item is late on one meeting, so the screens show an overdue one
     const late = await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting_item i JOIN ws_meeting m ON m.id = i.meeting_id WHERE i.kind = 'action_item' AND i.done = 0 AND i.due_on < '2026-12-01'`);
     expect(late.n).toBeGreaterThan(0);
+  });
+
+  it("seals the reviews' words: every submitted self review, every submitted assessment, and a promotion note for each recommendation", async () => {
+    const cycle = await one<{ id: string }>(`SELECT id FROM ws_review_cycle WHERE state <> 'closed'`);
+    const c = await one<{ self: number; manager: number; promotion: number; recommended: number; other: number }>(
+      `SELECT count(self_ct) AS self, count(manager_ct) AS manager, count(promotion_note_ct) AS promotion, sum(promotion_recommended) AS recommended,
+              count(calibration_note_ct) + count(ack_note_ct) AS other
+         FROM ws_review WHERE cycle_id = ?`,
+      cycle.id,
+    );
+    expect(c).toMatchObject({ self: 40, manager: 34, other: 0 });
+    expect(c.recommended).toBeGreaterThan(0);
+    expect(c.recommended).toBeLessThan(10);
+    expect(c.promotion).toBe(c.recommended);
+    // sealed exactly where the timestamps say the writing was sent
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_review WHERE (self_submitted_at IS NULL) <> (self_ct IS NULL) OR (manager_submitted_at IS NULL) <> (manager_ct IS NULL)`)).n).toBe(0);
+    // the closed cycle's published reviews carry theirs too
+    const old = await one<{ self: number; manager: number; total: number }>(
+      `SELECT count(self_ct) AS self, count(manager_ct) AS manager, count(*) AS total FROM ws_review WHERE cycle_id <> ?`,
+      cycle.id,
+    );
+    expect(old.total).toBeGreaterThan(0);
+    expect(old).toMatchObject({ self: old.total, manager: old.total });
+  });
+
+  it("opens a current review through the app's own read path: the manager sees the person's answers and their own comments, as the grade they proposed", async () => {
+    const proposed = await all<{ id: string; manager: string; subject: string; grade: string; potential: string; promotion: number }>(
+      `SELECT id, manager_person_id AS manager, subject_person_id AS subject, proposed_grade AS grade, proposed_potential AS potential, promotion_recommended AS promotion
+         FROM ws_review WHERE manager_submitted_at IS NOT NULL AND manager_person_id IS NOT NULL AND published_at IS NULL ORDER BY id`,
+    );
+    const promoted = proposed.find((r) => r.promotion === 1);
+    expect(promoted).toBeDefined();
+    for (const r of [proposed[0], proposed[proposed.length - 1], promoted]) {
+      const review = r as (typeof proposed)[number];
+      const detail = await call<WsReviewDetail>(reviewsEndpoints, 'API-282', await ctxFor(review.manager), { params: { id: review.id } });
+      expect(detail.cycle.state).toBe('calibration');
+      expect(detail.self?.answers.map((a) => a.questionId)).toEqual(['achievements', 'growth']);
+      expect(detail.self?.answers[0]?.text?.length).toBeGreaterThan(20);
+      expect(detail.self?.suggestedGrade).toBeTruthy();
+      expect(detail.assessment?.comments.length).toBeGreaterThan(20);
+      expect(detail.proposedGrade).toBe(review.grade);
+      expect(detail.proposedPotential).toBe(review.potential);
+      expect(detail.promotion?.recommended).toBe(review.promotion === 1);
+      if (review.promotion === 1) expect(detail.promotion?.note.length).toBeGreaterThan(20);
+    }
+    // a person waiting on their manager has their self review and no assessment
+    const waiting = await one<{ id: string; manager: string }>(`SELECT id, manager_person_id AS manager FROM ws_review WHERE manager_submitted_at IS NULL AND published_at IS NULL LIMIT 1`);
+    const open = await call<WsReviewDetail>(reviewsEndpoints, 'API-282', await ctxFor(waiting.manager), { params: { id: waiting.id } });
+    expect(open.self?.answers).toHaveLength(2);
+    expect(open.assessment).toBeNull();
+    // and a published one of the closed cycle: its person reads both their own answers and the comments
+    const published = await one<{ id: string; subject: string }>(`SELECT id, subject_person_id AS subject FROM ws_review WHERE published_at IS NOT NULL LIMIT 1`);
+    const mine = await call<WsReviewDetail>(reviewsEndpoints, 'API-282', await ctxFor(published.subject), { params: { id: published.id } });
+    expect(mine.self?.answers[0]?.text?.length).toBeGreaterThan(20);
+    expect(mine.assessment?.comments.length).toBeGreaterThan(20);
   });
 
   it('shows check-ins in every state: submitted, in progress, pending, missed and waived', async () => {

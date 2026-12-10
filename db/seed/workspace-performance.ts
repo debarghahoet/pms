@@ -1,12 +1,13 @@
 // The workspace's performance demo data (the Goals, Targets, Reviews, Home and My team screens): goals with key results and progress
 // updates, targets with entries, and a review cycle for the current half beside an older closed one with published grades, for a few
 // people of the teams the manager personas manage (Tech Manager A, Product Manager A, Marketing Content Lead). Small, synthetic,
-// deterministic and idempotent like every row of the seed: ids come from seedId, dates follow the as-of day, and nothing holds free
-// text (the sealed columns stay empty). Values are in thousandths, so 40000 is 40. Role labels only.
+// deterministic and idempotent like every row of the seed: ids come from seedId, dates follow the as-of day, and the plain tier holds no
+// free text: the reviews' own words (self review, manager's assessment, promotion note) are sealed in the content tier. Values are in thousandths, so 40000 is 40. Role labels only.
 import { seedId } from './ids.ts';
 import type { Org } from './org.ts';
+import { type Grade, managerAssessment, type Potential, QUESTION_LIST, recommendsPromotion, selfReview } from './review-text.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
-import type { SeedWriter } from './writer.ts';
+import { sealedRow, type SeedWriter } from './writer.ts';
 
 type Status = 'on_track' | 'at_risk' | 'off_track';
 
@@ -113,7 +114,6 @@ const MANAGER_REVIEWED = 'tech.manager.a';
  * six wait on their manager. No figure here repeats another on the Calibration screen (rule 5.3): 40 in the cycle, 34 with a grade, 12 final,
  * 6 waiting, 0 published. */
 const CYCLE_SIZE = 40;
-type Grade = 'outstanding' | 'exceeds' | 'meets' | 'partially_meets' | 'needs_improvement';
 const PROPOSED: readonly Grade[] = [
   ...Array<Grade>(4).fill('outstanding'),
   ...Array<Grade>(9).fill('exceeds'),
@@ -149,10 +149,7 @@ function calibrationPeople(org: Org): string[] {
 }
 
 /** A cycle's questions: the contract (WsQuestionSet) needs at least one, or every read of the cycle fails to parse in the app. */
-const QUESTIONS = JSON.stringify([
-  { id: 'achievements', kind: 'text', text: 'What are you most proud of this half?', required: true },
-  { id: 'growth', kind: 'text', text: 'What would you like to get better at next?', required: false },
-]);
+const QUESTIONS = JSON.stringify(QUESTION_LIST);
 
 const SCALE = JSON.stringify([
   { key: 'outstanding', label: 'Outstanding', description: 'Well beyond what the role asks.', band: 'high', expectedShare: 10 },
@@ -364,11 +361,15 @@ export function writePerformance(w: SeedWriter, org: Org): void {
     });
     return id;
   };
+  // a review's words are sealed in the content tier, into the row the plain tier inserted, the way the app seals them (reads.ts: sealedAt, version 1)
+  const sealWords = (id: string, column: 'self_ct' | 'manager_ct' | 'promotion_note_ct', value: unknown, on: DayNumber) =>
+    w.fill('ws_review', id, column, sealedRow('ws_review', column, id, 1, typeof value === 'string' ? value : JSON.stringify(value), isoDate(on)), 'content');
   const current = cycle('current', now.name, now.from, now.to, 'calibration');
   for (const [i, key] of calibrationPeople(org).entries()) {
     const created = at(Math.min(now.from + 7, A - 20), 10);
+    const id = seedId('ws_review', 'current', key);
     const base = {
-      id: seedId('ws_review', 'current', key),
+      id,
       cycle_id: current,
       subject_person_id: org.id(key),
       manager_person_id: org.id(key === MANAGER_REVIEWED ? 'tech.head' : managerOf(key)),
@@ -380,27 +381,35 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       const options = POTENTIALS[grade];
       const potential = options[hashOf(`${key}|potential`) % options.length] as string;
       const calibrated = i % 3 === 0;
+      const promote = recommendsPromotion(key, grade, potential as Potential);
       w.insert('ws_review', {
         ...base,
         self_submitted_at: at(A - 8, 12),
         manager_submitted_at: at(A - 3, 12),
         proposed_grade: grade,
         proposed_potential: potential,
+        promotion_recommended: promote ? 1 : 0,
         final_grade: calibrated ? grade : null,
         final_potential: calibrated ? potential : null,
         updated_at: at(A, 9),
       });
+      sealWords(id, 'self_ct', selfReview(key, grade), A - 8);
+      const assessment = managerAssessment(key, grade, potential as Potential, promote);
+      sealWords(id, 'manager_ct', assessment, A - 3);
+      if (promote) sealWords(id, 'promotion_note_ct', assessment.promotionNote, A - 3);
     } else {
       // still waiting on their manager: the self review is in, the manager's is not
       w.insert('ws_review', { ...base, self_submitted_at: at(A - 7, 12), manager_submitted_at: null, updated_at: at(A - 7, 12) });
+      sealWords(id, 'self_ct', selfReview(key, null), A - 7);
     }
   }
   const old = cycle('previous', before.name, before.from, before.to, 'closed');
   for (const plan of PLANS) {
     if (plan.grade === undefined) continue;
     const when = at(before.to + 20, 12);
+    const id = seedId('ws_review', 'previous', plan.key);
     w.insert('ws_review', {
-      id: seedId('ws_review', 'previous', plan.key),
+      id,
       cycle_id: old,
       subject_person_id: org.id(plan.key),
       manager_person_id: org.id(managerOf(plan.key)),
@@ -412,5 +421,8 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       created_at: at(before.from + 7, 10),
       updated_at: when,
     });
+    // the closed cycle has no proposed potential, so its assessment holds none
+    sealWords(id, 'self_ct', selfReview(plan.key, plan.grade), before.to + 10);
+    sealWords(id, 'manager_ct', managerAssessment(plan.key, plan.grade, null, false), before.to + 16);
   }
 }

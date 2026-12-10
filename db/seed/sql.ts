@@ -80,6 +80,11 @@ export async function tierStatements(ops: readonly Op[], tier: Tier, seal?: Seal
       );
       continue;
     }
+    if (op.op === 'fill') {
+      if (!t.columns.has(op.column)) throw new Error(`seed: ${op.table} has no column ${op.column}`);
+      out.push(`UPDATE ${op.table} SET ${op.column} = ${await cellLiteral(op.value, seal, `${op.table}.${op.column}`)} WHERE id = ${literal(op.id)} AND ${op.column} IS NULL;`);
+      continue;
+    }
     const columns = Object.keys(op.row);
     for (const c of columns) if (!t.columns.has(c)) throw new Error(`seed: ${op.table} has no column ${c}`);
     const key = t.pk.map((c) => {
