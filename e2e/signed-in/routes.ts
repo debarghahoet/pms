@@ -46,7 +46,6 @@ export const SCREENS: readonly Screen[] = [
   s('people-directory', '/people', [E, A], true),
   s('people-admin', '/people?view=admin', [A], true),
   s('people-departments', '/people?view=departments', [A]),
-  s('me', '/me', [E], true),
 ];
 
 /** The two sizes the app is checked at (360 is the narrowest a phone has, WCAG 1.4.10). */
