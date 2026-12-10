@@ -7,7 +7,13 @@
 //   PMS_PERSONA_CODE   the staging persona access code (required); read from the environment, never written anywhere
 //   PMS_CHROME_PATH    a Chromium or headless-shell binary, if Playwright's own is not installed
 //   PMS_OUT            output folder, default ui-screens
-//   PMS_ONLY           only capture screens whose name matches this regular expression (foundations are skipped)
+//   PMS_ONLY           only capture screens whose name matches this regular expression (foundations are skipped). A step runs when
+//                      its name matches, or when the expression starts with the step's name and a dash (`goals-my-goals-drawer` runs the
+//                      `goals` pass); a filtered run that captures nothing fails.
+//
+// The run fails loudly rather than save a wrong capture: a *-drawer capture must hold a Drawer or Dialog group, no capture may show
+// "Page not found" or another error page's words (the outcome-* screens excepted), and a screen must not be mostly blank. Each failure
+// is listed at the end of the run and the exit code is 1.
 //
 // One browser, one page at a time. For each screen: viewport 1440 wide, reduced motion, fonts ready, network idle, animations settled;
 // a capture-only stylesheet hides [data-staging-only]; then the page is saved as a PNG and as an SVG (tools/ui-export/serialize.js).
@@ -40,6 +46,19 @@ const slug = (s) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 const log = (...a) => console.log(...a);
+
+// Where the pointer rests while a screen is captured: on the page's top edge, clear of the icon rail. The rail opens over the page
+// when the pointer is on it, and it covers the links at the page's start, so a pointer left at 0,0 opens it in the capture.
+const PARK = { x: 1100, y: 2 };
+async function parkPointer(page) {
+  await page.mouse.move(PARK.x, PARK.y).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('[data-component="app-shell"][data-peek="true"]'), null, { timeout: 3000 }).catch(() => {});
+}
+
+// What no screen may show: an error page's words. The outcome-* screens are the one place they belong.
+const ERROR_WORDS = /Page not found|We can.t reach the PMS|The PMS is paused|The PMS is temporarily unavailable|This page couldn.t be loaded|couldn.t be refreshed|People couldn.t be loaded/i;
+// A real drawer or dialog, as the app draws one: a role="dialog" also marks a menu's popover, which is not what a *-drawer capture is for.
+const OVERLAY = '[data-component="drawer"], [data-component="dialog"]';
 
 const screensDir = join(out, 'screens');
 const pngDir = join(screensDir, 'png');
@@ -80,11 +99,12 @@ async function newPage() {
 }
 
 /** Fonts ready, network idle, skeletons gone and animations done. */
-async function settle(page) {
-  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
+async function settle(page, { loading = false } = {}) {
+  // a loading state is captured while its requests are held: there is no idle network and no end to the skeleton to wait for
+  if (!loading) await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {});
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300); // the router keeps the old page up for 300 ms before it shows a skeleton
-  await page.waitForFunction(() => !document.querySelector('[data-component="skeleton"], [aria-busy="true"]'), null, { timeout: 6000 }).catch(() => {});
+  if (!loading) await page.waitForFunction(() => !document.querySelector('[data-component="skeleton"], [aria-busy="true"]'), null, { timeout: 6000 }).catch(() => {});
   await page.evaluate(async () => {
     for (let i = 0; i < 30; i++) {
       const running = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getComputedTiming().iterations !== Infinity);
@@ -115,30 +135,101 @@ const neededHeight = (page) =>
     return Math.ceil(need);
   });
 
-async function capture(page, name) {
+/**
+ * What is on the page, for the checks and the trim: its words, how many runs of text there are, and the lowest point that content
+ * reaches. Text in the sidebar, in a fixed or sticky box, or scrolled out of a clipping box does not count: it is not the page's own end.
+ */
+const probe = (page) =>
+  page.evaluate(() => {
+    const range = document.createRange();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let lowest = 0;
+    let texts = 0;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.nodeValue.trim()) continue;
+      const el = n.parentElement;
+      if (!el || el.closest('[data-staging-only]')) continue;
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      if (getComputedStyle(el).visibility === 'hidden') continue;
+      texts++;
+      let counts = true;
+      for (let p = el; p && p !== document.documentElement && counts; p = p.parentElement) {
+        if (p.getAttribute('data-component') === 'sidebar') counts = false;
+        const cs = getComputedStyle(p);
+        if (cs.position === 'fixed' || cs.position === 'sticky') counts = false;
+        else if (cs.overflowY !== 'visible' && p !== document.body && r.top >= p.getBoundingClientRect().bottom - 1) counts = false;
+      }
+      if (counts) lowest = Math.max(lowest, r.bottom + window.scrollY);
+    }
+    return { text: document.body.innerText, texts, lowest: Math.ceil(lowest) };
+  });
+
+/** A capture that is wrong is refused, not saved: the step fails and the run's summary says why. */
+function refuse(name, svg, shown, height) {
+  if (/-drawer$/.test(name) && !/<g id="(Drawer|Dialog)\b/.test(svg)) throw new Error(`${name} has no Drawer or Dialog group (it captured something else)`);
+  if (!/^outcome-/.test(name)) {
+    const hit = ERROR_WORDS.exec(shown.text);
+    if (hit) throw new Error(`${name} shows an error page ("${hit[0]}")`);
+  }
+  if (shown.texts < 3) throw new Error(`${name} is blank: it has ${shown.texts} runs of text`);
+  if (height > 1200 && shown.lowest < height * 0.5) throw new Error(`${name} is mostly blank: its content ends at ${shown.lowest} of ${height} px`);
+}
+
+// Pages are 1440 wide and as tall as their content, never shorter than a screen, and never padded past their content by more than this.
+const TRIM_SLACK = 120;
+const BOTTOM_ROOM = 64;
+
+/**
+ * options.viewport: capture at 1440x900 exactly, as a person sees the page, without growing the window to the page's height.
+ * options.keepPointer: leave the pointer where it is (a chart's tooltip is a hover).
+ */
+async function capture(page, name, options = {}) {
   if (only && !only.test(name)) return false;
   await headroom();
-  await settle(page);
+  await settle(page, options);
   if (await page.getByText("We can't reach the PMS right now").count()) throw new Error(`${name} shows the error page (rate limit or a slow server)`);
   await captureCss(page);
-  for (let i = 0; i < 2; i++) {
-    const h = Math.min(await neededHeight(page), MAX_HEIGHT);
-    const cur = page.viewportSize()?.height ?? VIEWPORT.height;
-    if (h === cur) break;
-    await page.setViewportSize({ width: VIEWPORT.width, height: h });
-    await page.waitForTimeout(250);
-    await settle(page);
+  try {
+    if (!options.keepPointer) await parkPointer(page);
+    if (options.viewport) {
+      await page.setViewportSize(VIEWPORT);
+    } else {
+      for (let i = 0; i < 2; i++) {
+        const h = Math.min(await neededHeight(page), MAX_HEIGHT);
+        const cur = page.viewportSize()?.height ?? VIEWPORT.height;
+        if (h === cur) break;
+        await page.setViewportSize({ width: VIEWPORT.width, height: h });
+        await page.waitForTimeout(250);
+        await settle(page, options);
+      }
+      // a card that scrolls inside a fixed box asks for more window than the page can use: cut the empty tail
+      const grown = page.viewportSize()?.height ?? VIEWPORT.height;
+      if (grown > VIEWPORT.height) {
+        const end = (await probe(page)).lowest + BOTTOM_ROOM;
+        if (grown - end > TRIM_SLACK) {
+          await page.setViewportSize({ width: VIEWPORT.width, height: Math.max(VIEWPORT.height, end) });
+          await page.waitForTimeout(250);
+          await settle(page, options);
+        }
+      }
+    }
+    if (!options.keepPointer) await parkPointer(page);
+    const height = page.viewportSize()?.height ?? VIEWPORT.height;
+    const shown = await probe(page);
+    const svg = await page.evaluate(
+      (title) => window.pmsUiExport.serialize(document.documentElement, { name: title, bounds: { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight } }),
+      name,
+    );
+    refuse(name, svg, shown, height);
+    await page.screenshot({ path: join(pngDir, `${name}.png`) });
+    writeFileSync(join(screensDir, `${name}.svg`), svg);
+    screens.push(name);
+    await harvest(page);
+  } finally {
+    await page.setViewportSize(VIEWPORT);
   }
-  await page.mouse.move(0, 0).catch(() => {});
-  const svg = await page.evaluate(
-    (title) => window.pmsUiExport.serialize(document.documentElement, { name: title, bounds: { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight } }),
-    name,
-  );
-  await page.screenshot({ path: join(pngDir, `${name}.png`) });
-  writeFileSync(join(screensDir, `${name}.svg`), svg);
-  screens.push(name);
-  await harvest(page);
-  await page.setViewportSize(VIEWPORT);
   return true;
 }
 
@@ -162,10 +253,31 @@ async function harvest(page) {
   }
 }
 
+/** A part of the page that has no component of its own in the DOM (a region in its loading state), saved as a component under the name given. */
+async function saveRegion(page, file, selector, name) {
+  const svg = await page.evaluate(
+    ([sel, title]) => {
+      const el = document.querySelector(sel);
+      return el ? window.pmsUiExport.serialize(el, { name: title }) : null;
+    },
+    [selector, name],
+  );
+  if (!svg) throw new Error(`${name}: nothing on the page matches ${selector}`);
+  components.set(file, file);
+  writeFileSync(join(componentsDir, `${file}.svg`), svg);
+}
+
+/** Whether a filtered run (PMS_ONLY) reaches any of these screens; an unfiltered run reaches them all. */
+const wants = (...names) => !only || names.some((n) => only.test(n));
+
 let activePage = null;
-/** A named part of the run. With PMS_ONLY set, parts whose name (or whose screens' names) do not match are not run; `always` parts, such as sign-in, are. */
-async function step(name, fn, { always = false } = {}) {
-  if (only && !always && !only.test(name) && !only.test(`${name}-`)) return;
+/**
+ * A named part of the run. With PMS_ONLY set, a step runs when the expression matches its name, or the name of a screen it makes
+ * (`names`), or, for a step that makes every screen of an area (`within`), when the expression mentions the area and a dash. `always`
+ * parts, such as sign-in, run regardless.
+ */
+async function step(name, fn, { always = false, names = [], within = false } = {}) {
+  if (only && !always && !only.test(name) && !names.some((n) => only.test(n)) && !(within && only.source.includes(`${name}-`))) return;
   try {
     await fn();
   } catch (e) {
@@ -214,19 +326,25 @@ async function closeOverlay(page) {
 /** Opens the drawer of the first link that leads to one, as a click does, captures it, and closes it. */
 const DRAWER_LINKS = ['person', 'detail', 'objective', 'target', 'request', 'figure', 'dept', 'edit', 'cycle'].map((k) => `main a[href*="${k}="]`).join(', ');
 async function drawerFromFirstLink(page, name) {
+  if (only && !only.test(name)) return;
   const link = page.locator(DRAWER_LINKS).first();
-  if (!(await link.count())) return;
+  if (!(await link.count())) return; // a tab with no row that opens a drawer has no drawer to capture
   const href = await link.getAttribute('href');
   if (!href) return;
-  const dialog = page.locator('[role="dialog"]').first();
+  // the drawer itself: a role="dialog" alone also marks the person menu's popover, which a press on the rail opens
+  const drawer = page.locator(OVERLAY).first();
+  // the pointer rests clear of the icon rail first: a rail open under it covers the links at the page's start, and a press there
+  // lands on the rail's own controls (the Goals export once opened the person menu this way, and captured that, not a drawer)
+  await parkPointer(page);
   // a plain mouse press where the link is (rows rise in on load, so a checked click can wait a long time on a busy machine)
   await link.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
   const box = await link.boundingBox();
   if (box) await page.mouse.click(box.x + Math.min(box.width / 2, 24), box.y + box.height / 2);
-  const opened = await dialog.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
+  const opened = await drawer.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
   if (!opened) {
+    await closeOverlay(page);                               // whatever the press opened instead
     await go(page, href);                                   // drawers live in the address
-    await dialog.waitFor({ state: 'visible', timeout: 8000 });
+    await drawer.waitFor({ state: 'visible', timeout: 8000 });
   }
   await capture(page, name);
   await closeOverlay(page);
@@ -235,8 +353,9 @@ async function drawerFromFirstLink(page, name) {
 async function actionDialog(page, name) {
   const btn = page.locator('main button, main a').filter({ hasText: /^\s*(new|add|schedule|ask|create|invite|give)\b/i }).first();
   if (!(await btn.count())) return;
+  await parkPointer(page);
   await btn.click({ timeout: 10000 });
-  await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 8000 });
+  await page.locator(OVERLAY).first().waitFor({ state: 'visible', timeout: 8000 });
   await capture(page, name);
   await closeOverlay(page);
 }
@@ -248,7 +367,7 @@ async function areaPass(page, area, path) {
   const labels = tabs.map((t) => slug(t));
   const active = await page.locator('main [role="tab"][aria-selected="true"]').first().textContent().catch(() => null);
   await step(`${area}-${active ? slug(active) : 'default'}`, () => capture(page, `${area}-${active ? slug(active) : 'default'}`));
-  await step(`${area}-drawer`, () => drawerFromFirstLink(page, `${area}-${active ? slug(active) : 'default'}-drawer`));
+  await step(`${area}-${active ? slug(active) : 'default'}-drawer`, () => drawerFromFirstLink(page, `${area}-${active ? slug(active) : 'default'}-drawer`));
   await step(`${area}-new`, () => actionDialog(page, `${area}-new`));
   for (let i = 0; i < labels.length; i++) {
     if (area === 'home') break; // the period tabs only re-cut the same page
@@ -263,7 +382,7 @@ async function areaPass(page, area, path) {
       await settle(page);
       await capture(page, name);
       await step(`${name}-drawer`, () => drawerFromFirstLink(page, `${name}-drawer`));
-    });
+    }, { names: [`${name}-drawer`] });
   }
 }
 
@@ -277,6 +396,13 @@ const firstHref = (page, pattern, nth = 0) =>
     },
     [pattern.source, nth],
   );
+
+/** Every distinct link on the current page whose address matches, as paths. */
+const allHrefs = (page, pattern) =>
+  page.evaluate((src) => {
+    const re = new RegExp(src);
+    return [...new Set([...document.querySelectorAll('a[href]')].map((x) => x.getAttribute('href') ?? '').filter((h) => re.test(h)))];
+  }, pattern.source);
 
 async function detailPage(page, from, pattern, name, nth = 0) {
   await go(page, from);
@@ -308,11 +434,13 @@ async function tourOverlay(page) {
       await page.getByRole('menu').getByRole('menuitem').filter({ hasText: /tour/i }).first().click();
     }
     await page.waitForTimeout(600);
-    await capture(page, 'overlay-tour-step');
+    // at the 1440x900 a person has: the step's spotlight is placed for that window, so growing the window to the page's height
+    // would leave it spanning boxes the page lays out differently
+    await capture(page, 'overlay-tour-step', { viewport: true });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     await closeOverlay(page);
-  });
+  }, { names: ['overlay-tour-step'] });
 }
 
 async function overlays(page) {
@@ -339,6 +467,49 @@ async function overlays(page) {
     await page.locator('[role="menu"], [role="listbox"]').first().waitFor({ state: 'visible', timeout: 8000 });
     await capture(page, 'overlay-select');
     await closeOverlay(page);
+  });
+  await step('overlay-chart-tooltip', async () => {
+    // the area chart's tooltip, open at the middle of the line, with the pointer left where it is
+    await go(page, '/goals');
+    await page.setViewportSize(VIEWPORT);
+    const chart = page.locator('main [data-component="area-chart"]').first();
+    await chart.scrollIntoViewIfNeeded({ timeout: 10000 });
+    const box = await chart.boundingBox();
+    if (!box) throw new Error('no area chart on Goals');
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 5 });
+    await page.locator('[data-component="chart-tooltip"]').first().waitFor({ state: 'visible', timeout: 8000 });
+    await capture(page, 'overlay-chart-tooltip', { viewport: true, keepPointer: true });
+    await parkPointer(page);
+  });
+}
+
+/** The page while its data is on the way: a signed-in person goes from Home to Goals with the API held, and the capture is the skeleton. */
+async function loadingState(page) {
+  await step('goals-loading', async () => {
+    await go(page, '/home');
+    let release = () => {};
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const hold = async (route) => {
+      await gate;
+      await route.continue().catch(() => {});
+    };
+    await page.route('**/api/**', hold);
+    try {
+      await page.locator('nav a[href="/goals"]').first().click();
+      await page.locator('[data-component="skeleton-bar"]').first().waitFor({ state: 'visible', timeout: 10_000 });
+      await page.waitForTimeout(500);
+      await capture(page, 'goals-loading', { loading: true });
+      if (!only || only.test('goals-loading')) {
+        await captureCss(page);
+        await saveRegion(page, 'skeleton', '[aria-busy="true"][data-skeleton="shown"]', 'Skeleton');
+      }
+    } finally {
+      release();
+      await page.unroute('**/api/**', hold);
+    }
+    await settle(page);
   });
 }
 
@@ -371,18 +542,23 @@ for (const [name, key] of [
   ['home-manager', 'tech_manager'],
   ['home-leadership', 'leadership_viewer'],
 ]) {
+  const employee = name === 'home-employee';
+  const mine = employee ? [name, 'overlay-tour-offer', 'overlay-tour-step', 'goals-employee', 'reviews-employee'] : [name];
+  if (!wants(...mine)) continue;
   const { context, page } = await newPage();
+  await step(`${name} sign-in`, () => signIn(page, need(key)), { always: true });
+  if (employee) await tourOverlay(page);
   await step(name, async () => {
-    await signIn(page, need(key));
-    if (name === 'home-employee') await tourOverlay(page);
     await dismissOffer(page);
     await go(page, '/home');
     await capture(page, name);
   });
-  if (name === 'home-employee') {
-    await step('employee-areas', async () => {
+  if (employee) {
+    await step('goals-employee', async () => {
       await go(page, '/goals');
       await capture(page, 'goals-employee');
+    });
+    await step('reviews-employee', async () => {
       await go(page, '/reviews');
       await capture(page, 'reviews-employee');
     });
@@ -411,7 +587,7 @@ for (const [name, key] of [
     ['insights', '/insights'],
     ['people', '/people'],
   ]) {
-    await step(area, () => areaPass(page, area, path));
+    await step(area, () => areaPass(page, area, path), { within: true });
   }
   await step('tasks', async () => {
     await go(page, '/tasks');
@@ -465,7 +641,7 @@ for (const [name, key] of [
 }
 
 // admin: view as someone, in its own session (viewing changes the session): the dialog, then home with the view-only banner
-{
+if (wants('overlay-view-as', 'home-view-as')) {
   const { context, page } = await newPage();
   await step('view-as sign-in', async () => {
     await signIn(page, need('hr_admin_a'));
@@ -495,11 +671,12 @@ for (const [name, key] of [
     await capture(page, 'home-view-as');
     await page.getByRole('button', { name: /^Stop viewing/ }).click();
     await page.waitForURL((u) => u.pathname.startsWith('/people'), { timeout: 10000 });
-  });
+  }, { names: ['overlay-view-as', 'home-view-as'] });
   await context.close();
 }
 
 // manager: the manager-only views
+const records = [];
 {
   const { context, page } = await newPage();
   await step('manager sign-in', async () => {
@@ -510,19 +687,77 @@ for (const [name, key] of [
     await go(page, '/goals?view=team');
     await capture(page, 'goals-team-manager');
   });
+  // the Team targets view is a manager's: the same page as My targets, with the team's rows, and its drawer
+  await step('targets-team', async () => {
+    await go(page, '/targets?view=team');
+    await capture(page, 'targets-team');
+  });
+  await step('targets-team-drawer', async () => {
+    await go(page, '/targets?view=team');
+    await drawerFromFirstLink(page, 'targets-team-drawer');
+  });
   await step('reviews-team-manager', async () => {
     await go(page, '/reviews?tab=team');
     await capture(page, 'reviews-team-manager');
   });
   await step('check-in-record', () => detailPage(page, '/home', /^\/check-ins\/[0-9a-f-]{36}$/, 'check-in-record'));
   await step('check-in-draft', () => detailPage(page, '/tasks', /^\/check-ins\/[0-9a-f-]{36}(\/edit)?$/, 'check-in-draft', 2));
-  await step('check-in-amend', async () => {
+  // the check-ins the manager can open, for the author's session below to look for one it wrote
+  await step('check-in-candidates', async () => {
     await go(page, '/home');
-    const href = await firstHref(page, /^\/check-ins\/[0-9a-f-]{36}$/);
-    if (!href) throw new Error('no check-in record');
-    await go(page, `${href}/amend`);
+    records.push(...(await allHrefs(page, /^\/check-ins\/[0-9a-f-]{36}$/)));
+  }, { always: true });
+  await context.close();
+}
+
+// author: the person who wrote a shared check-in is the one who can amend it, so Amend is captured in their session. The manager's own
+// check-ins are written by others, so the record to amend is found among the ones this person can open and that offer Amend.
+if (wants('check-in-amend', 'check-in-amend-errors')) {
+  const { context, page } = await newPage();
+  await step('author sign-in', async () => {
+    await signIn(page, need('tech_head'));
+    await dismissOffer(page);
+  }, { always: true });
+  await step('check-in-amend', async () => {
+    const candidates = new Set(records);
+    for (const from of ['/home', '/tasks']) {
+      await go(page, from);
+      for (const h of await allHrefs(page, /^\/check-ins\/[0-9a-f-]{36}$/)) candidates.add(h);
+    }
+    let amend = null;
+    for (const href of candidates) {
+      await go(page, href);
+      const link = page.locator('a[href$="/amend"]').first();
+      if (await link.count()) {
+        amend = await link.getAttribute('href');
+        break;
+      }
+    }
+    if (!amend) throw new Error(`no shared check-in that this person wrote can be amended (${candidates.size} records tried)`);
+    await go(page, amend);
     await capture(page, 'check-in-amend');
+    await step('check-in-amend-errors', async () => {
+      // the last step asks for a reason: submitting without one fails, and the form's error summary is what the person sees.
+      // The reason is empty on arrival, so nothing is written.
+      const next = page.getByRole('button', { name: 'Next', exact: true });
+      for (let i = 0; i < 6 && (await next.count()); i++) await next.click();
+      if (await page.locator('input[type="radio"]:checked').count()) throw new Error('the amend form already has a reason, so submitting would write');
+      await page.getByRole('button', { name: /^Submit the amendment/ }).click();
+      await page.locator('[data-component="error-summary"]').first().waitFor({ state: 'visible', timeout: 8000 });
+      await capture(page, 'check-in-amend-errors');
+    });
   });
+  await context.close();
+}
+
+// loading: the skeleton, as a person sees it between a click and the data
+if (wants('goals-loading')) {
+  const { context, page } = await newPage();
+  await step('loading sign-in', async () => {
+    await signIn(page, need('hr_admin_a'));
+    await dismissOffer(page);
+  }, { always: true });
+  await loadingState(page);
   await context.close();
 }
 
@@ -533,8 +768,11 @@ if (!only) {
   for (const s of sheets) writeFileSync(join(foundationsDir, `${s.file}.svg`), s.svg);
   log(`foundations: ${sheets.length} sheets`);
 }
-log(`screens: ${screens.length}, components: ${components.size}`);
+if (only && screens.length === 0) failures.push(`PMS_ONLY=${only.source}: no step captured a screen (the expression matches no screen, or the step that makes it was not reached)`);
+log(`screens: ${screens.length}, components: ${components.size}, failures: ${failures.length}`);
+if (only) log(`captured: ${screens.join(', ')}`);
 if (failures.length) {
-  log(`\n${failures.length} step(s) skipped:`);
+  log(`\n${failures.length} failure(s):`);
   for (const f of failures) log(`  ${f}`);
+  process.exitCode = 1;
 }

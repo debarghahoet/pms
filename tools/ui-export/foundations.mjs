@@ -109,19 +109,19 @@ function colourSheet(title, subtitle, groups, cols) {
   const sw = 72;
   const width = MARGIN * 2 + cols * cell;
   const s = new Sheet(title, width);
-  s.text(MARGIN, MARGIN + 20, title, { size: 28, weight: 700 });
+  s.text(MARGIN, MARGIN + 20, title, { size: 28, weight: 400 });
   s.text(MARGIN, MARGIN + 46, subtitle, { size: 14, fill: MUTED });
   let y = MARGIN + 96;
   for (const [group, items] of groups) {
     if (!items.length) continue;
-    s.text(MARGIN, y, group, { size: 16, weight: 600 });
+    s.text(MARGIN, y, group, { size: 16, weight: 400 });
     y += 20;
     items.forEach((it, i) => {
       const x = MARGIN + (i % cols) * cell;
       const yy = y + Math.floor(i / cols) * (sw + 24);
       s.group(`Swatch / ${it.name}`, () => {
         s.rect(x, yy, sw, sw, { fill: hex(it.colour), opacity: it.colour.a, stroke: LINE, rx: 8, id: it.name });
-        s.text(x + sw + 12, yy + 22, it.name, { size: 13, weight: 600 });
+        s.text(x + sw + 12, yy + 22, it.name, { size: 13, weight: 400 });
         s.text(x + sw + 12, yy + 40, it.value, { size: 12, fill: MUTED });
         if (it.via) s.text(x + sw + 12, yy + 56, `→ ${it.via}`, { size: 12, fill: MUTED });
       });
@@ -179,7 +179,7 @@ export function buildFoundations(tokensPath) {
   const steps = names.filter(isStep);
   const roles = names.filter((n) => /^--text-[a-z-]+$/.test(n) && tokens.has(`${n}-lh`) && tokens.has(`${n}-weight`) && !isStep(n));
   const type = new Sheet('Type scale', 1200);
-  type.text(MARGIN, MARGIN + 20, 'Type scale', { size: 28, weight: 700 });
+  type.text(MARGIN, MARGIN + 20, 'Type scale', { size: 28, weight: 400 });
   type.text(MARGIN, MARGIN + 46, `Set in ${FONT}. Size, line height, weight and tracking come from the tokens.`, { size: 14, fill: MUTED });
   let ty = MARGIN + 96;
   const row = (name, label) => {
@@ -189,27 +189,27 @@ export function buildFoundations(tokensPath) {
     const track = px(resolve(`${name}-tracking`));
     const h = Math.max(lh, size * 1.25) + 16;
     type.group(`Type / ${label}`, () => {
-      type.text(MARGIN, ty + h / 2 + 4, label, { size: 13, weight: 600 });
+      type.text(MARGIN, ty + h / 2 + 4, label, { size: 13, weight: 400 });
       type.text(MARGIN, ty + h / 2 + 22, `${n2(size)} / ${n2(lh)}  ·  ${weight}  ·  tracking ${n2(track)}  ·  opacity 100%`, { size: 12, fill: MUTED });
       type.text(MARGIN + 300, ty + (h + size * 0.72) / 2, 'The quick brown fox jumps over 0123456789', { size, weight, spacing: track });
     });
     ty += h + 10;
   };
-  type.text(MARGIN, ty, 'Scale', { size: 16, weight: 600 });
+  type.text(MARGIN, ty, 'Scale', { size: 16, weight: 400 });
   ty += 24;
   for (const n of steps) row(n, n.slice(2));
   ty += 18;
-  type.text(MARGIN, ty, 'Roles', { size: 16, weight: 600 });
+  type.text(MARGIN, ty, 'Roles', { size: 16, weight: 400 });
   ty += 24;
   for (const n of roles) row(n, n.slice(2));
   ty += 18;
-  type.text(MARGIN, ty, 'Text colours', { size: 16, weight: 600 });
+  type.text(MARGIN, ty, 'Text colours', { size: 16, weight: 400 });
   ty += 28;
   for (const n of names.filter((k) => /^--color-(text|print-text)/.test(k))) {
     const c = colourOf(n);
     if (!c) continue;
     type.group(`Text colour / ${n.slice(8)}`, () => {
-      type.text(MARGIN, ty, n.slice(2), { size: 13, weight: 600 });
+      type.text(MARGIN, ty, n.slice(2), { size: 13, weight: 400 });
       type.text(MARGIN, ty + 18, `${hex(c).toUpperCase()}  ·  opacity ${Math.round(c.a * 100)}%`, { size: 12, fill: MUTED });
       type.text(MARGIN + 300, ty + 10, 'The quick brown fox jumps over 0123456789', { size: 16, fill: hex(c), opacity: c.a });
     });
@@ -221,13 +221,13 @@ export function buildFoundations(tokensPath) {
   // spacing ladder
   const space = names.filter((n) => /^--space-/.test(n));
   const sp = new Sheet('Spacing', 1200);
-  sp.text(MARGIN, MARGIN + 20, 'Spacing ladder', { size: 28, weight: 700 });
+  sp.text(MARGIN, MARGIN + 20, 'Spacing ladder', { size: 28, weight: 400 });
   sp.text(MARGIN, MARGIN + 46, 'Every gap and padding is one of these steps.', { size: 14, fill: MUTED });
   let sy = MARGIN + 96;
   for (const n of space) {
     const v = px(resolve(n));
     sp.group(`Space / ${n.slice(8)}`, () => {
-      sp.text(MARGIN, sy + 15, n.slice(2), { size: 13, weight: 600 });
+      sp.text(MARGIN, sy + 15, n.slice(2), { size: 13, weight: 400 });
       sp.text(MARGIN + 150, sy + 15, `${n2(v)} px`, { size: 12, fill: MUTED });
       if (v > 0) sp.rect(MARGIN + 260, sy, v, 24, { fill: ACCENT, id: `Bar ${n.slice(2)}` });
     });
@@ -240,7 +240,7 @@ export function buildFoundations(tokensPath) {
   const radii = names.filter((n) => /^--radius-/.test(n));
   const cell = 160;
   const rd = new Sheet('Radii', MARGIN * 2 + cell * 5);
-  rd.text(MARGIN, MARGIN + 20, 'Corner radii', { size: 28, weight: 700 });
+  rd.text(MARGIN, MARGIN + 20, 'Corner radii', { size: 28, weight: 400 });
   rd.text(MARGIN, MARGIN + 46, 'Primitives first, then the roles that use them.', { size: 14, fill: MUTED });
   let ry = MARGIN + 96;
   radii.forEach((n, i) => {
@@ -249,7 +249,7 @@ export function buildFoundations(tokensPath) {
     const v = Math.min(px(resolve(n)), 48);
     rd.group(`Radius / ${n.slice(9)}`, () => {
       rd.rect(x, y, 96, 96, { fill: ACCENT_SUBTLE, stroke: ACCENT, rx: v, id: n.slice(2) });
-      rd.text(x, y + 118, n.slice(2), { size: 13, weight: 600 });
+      rd.text(x, y + 118, n.slice(2), { size: 13, weight: 400 });
       rd.text(x, y + 136, resolve(n) === '9999px' ? 'full' : resolve(n), { size: 12, fill: MUTED });
       if (via(n)) rd.text(x, y + 152, `→ ${via(n).slice(2)}`, { size: 12, fill: MUTED });
     });
@@ -260,7 +260,7 @@ export function buildFoundations(tokensPath) {
   // shadows
   const shadowNames = names.filter((n) => /^--shadow-/.test(n));
   const sh = new Sheet('Shadows', MARGIN * 2 + 260 * Math.max(1, shadowNames.length));
-  sh.text(MARGIN, MARGIN + 20, 'Shadows', { size: 28, weight: 700 });
+  sh.text(MARGIN, MARGIN + 20, 'Shadows', { size: 28, weight: 400 });
   sh.text(MARGIN, MARGIN + 46, 'Elevation steps. Each card shows its shadow.', { size: 14, fill: MUTED });
   shadowNames.forEach((n, i) => {
     const x = MARGIN + i * 260;
@@ -273,7 +273,7 @@ export function buildFoundations(tokensPath) {
     }
     sh.group(`Shadow / ${n.slice(9)}`, () => {
       sh.rect(x, y, 200, 120, { fill: CANVAS, stroke: layers.length ? undefined : LINE, rx: 12, filter, id: n.slice(2) });
-      sh.text(x, y + 160, n.slice(2), { size: 13, weight: 600 });
+      sh.text(x, y + 160, n.slice(2), { size: 13, weight: 400 });
       sh.text(x, y + 178, resolve(n), { size: 12, fill: MUTED });
     });
   });
