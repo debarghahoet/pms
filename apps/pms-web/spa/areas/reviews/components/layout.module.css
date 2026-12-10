@@ -26,6 +26,11 @@
     gap: var(--space-2);
   }
 
+  /* 4 apart: the lines of one item, a heading and its note */
+  .stack[data-gap='line'] {
+    gap: var(--space-1);
+  }
+
   .muted {
     color: var(--color-text-muted);
     font-family: var(--text-help-family);

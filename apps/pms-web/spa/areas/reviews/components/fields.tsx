@@ -86,13 +86,13 @@ export interface DrawerSectionProps {
   children?: ReactNode;
 }
 
-/** A titled part of a drawer: an `<h3>` (the drawer's own title is the `<h2>` above it) named as the section's label. Its content is one block of items, 12 apart, under the heading's own gap. */
+/** A titled part of a drawer: an `<h3>` (the drawer's own title is the `<h2>` above it) named as the section's label. The heading and its note are lines of one item (4); the content sits 16 below them (header to body), its items 12 apart. */
 export function DrawerSection({ title, note, children }: DrawerSectionProps): ReactNode {
   const titleId = useId();
   return (
     <section aria-labelledby={titleId}>
-      <Stack gap={note === undefined ? 'tight' : 'body'}>
-        <Stack gap="tight">
+      <Stack gap="body">
+        <Stack gap="line">
           <h3 id={titleId} className={styles.heading}>
             {title}
           </h3>

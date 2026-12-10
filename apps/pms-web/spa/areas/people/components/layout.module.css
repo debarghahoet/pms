@@ -22,10 +22,10 @@
     }
   }
 
-  /* a titled block of a details panel or a drawer step */
+  /* a titled block of a details panel or a drawer step: the heading 16 above its content (header to body) */
   .block {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-4);
     min-inline-size: 0;
   }
 

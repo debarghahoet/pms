@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import styles from './layout.module.css';
 
 export interface StackProps {
-  /** `section` 32 apart, `body` 16 (a heading and its block), `block` 12 (the items of a block, the default), `tight` 8. */
-  gap?: 'section' | 'body' | 'block' | 'tight';
+  /** `section` 32 apart, `body` 16 (a heading and its block), `block` 12 (the items of a block, the default), `tight` 8, `line` 4 (the lines of one item). */
+  gap?: 'section' | 'body' | 'block' | 'tight' | 'line';
   /** `aside` for a complementary landmark: give it an `aria-label`. */
   as?: 'div' | 'aside';
   'aria-label'?: string;
