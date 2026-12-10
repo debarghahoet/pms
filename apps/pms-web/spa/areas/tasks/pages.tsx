@@ -5,6 +5,7 @@ import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { InlineMessage } from '@pms/ui';
 import { istToday } from '../../format.ts';
 import { TryAgain } from '../../routing/outcomes.tsx';
+import { CheckinOverlays } from '../../shared/CheckinOverlays.tsx';
 import { Page } from '../../shared/layout.tsx';
 import { VIEW_ONLY_REASON_ID, useViewOnly } from '../../shared/viewAs/index.ts';
 import { Dash, DashRow } from '../_kit/dash.tsx';
@@ -34,7 +35,7 @@ export function TasksPage(): ReactNode {
 
   const shown = tasks === null ? [] : due === undefined ? tasks : tasks.filter((task) => groupOf(task, today) === due);
   const shared = sharedContext(shown);
-  const rows = shown.map((task) => rowOf(task, today, shared));
+  const rows = shown.map((task) => rowOf(task, today, shared, due === undefined ? '' : `due=${due}`));
   const message =
     tasks === null
       ? { text: TASKS.failed, action: reload }
@@ -57,6 +58,7 @@ export function TasksPage(): ReactNode {
           <TasksCard rows={rows} shared={shared.join(' · ')} message={message} canStart={!(readOnly || viewOnly)} heldReasonId={viewOnly ? VIEW_ONLY_REASON_ID : undefined} />
         </DashRow>
       </Dash>
+      <CheckinOverlays open="write" preload />
     </Page>
   );
 }

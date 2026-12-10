@@ -7,10 +7,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
 import { SESSION, json } from '../../testing/fakeWorker.ts';
-import { ACKNOWLEDGE, CLOSED, EDITOR, RECORD, VERSIONS } from './copy.ts';
+import { ACKNOWLEDGE, AMEND, CLOSED, EDITOR, RECORD, VERSIONS, WRITE } from './copy.ts';
 
 beforeAll(async () => {
-  await Promise.all([import('./start/StartPage.tsx'), import('./record/RecordPage.tsx'), import('./amend/AmendPage.tsx'), import('./editor/Editor.tsx')]);
+  await Promise.all([import('./start/StartPage.tsx'), import('./record/RecordPage.tsx'), import('./drawer/WriteDrawer.tsx'), import('./drawer/WriteForm.tsx'), import('./drawer/AmendDrawer.tsx'), import('./drawer/AmendForm.tsx')]);
 });
 
 beforeEach(() => {
@@ -26,6 +26,8 @@ afterEach(() => {
 });
 
 const RECORD_PATH = `/check-ins/${IDS.record}`;
+const WRITE_PATH = `/tasks?write=${IDS.record}`;
+const AMEND_PATH = `${RECORD_PATH}?amend=${IDS.record}`;
 const VIEWING = { displayName: 'HR Admin A', startedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 1_800_000).toISOString() };
 
 /** The session of `person`, viewed by an admin: the whole session is theirs, and view only. */
@@ -66,17 +68,26 @@ describe('the record: structure', () => {
   });
 });
 
-describe('the forms: structure', () => {
-  it('has one h1 and no skipped level in the draft’s editor and in the amend', async () => {
-    await openApp(RECORD_PATH, checkinWorker());
-    await screen.findByRole('group', { name: 'Form actions' });
+/** The levels of the headings in a drawer, in reading order: a modal hides the page, so its own outline is what is read. */
+const drawerLevels = (drawer: HTMLElement) => [...drawer.querySelectorAll('h1, h2, h3, h4')].map((node) => Number(node.tagName.slice(1)));
+
+describe('the drawers: structure', () => {
+  it('names the draft’s drawer by its title (an h2, under the page’s one h1), and keeps its outline from skipping a level', async () => {
+    await openApp(WRITE_PATH, checkinWorker());
+    const drawer = await screen.findByRole('dialog', { name: WRITE.title });
+    await within(drawer).findByRole('group', { name: 'Form actions' });
     expect(levels().filter((level) => level === 1)).toHaveLength(1);
-    expect(skips(levels())).toBe(false);
-    cleanup();
-    await openApp(`${RECORD_PATH}/amend`, checkinWorker({ record: submittedRecord() }));
-    await screen.findByRole('group', { name: 'Form actions' });
+    expect(drawerLevels(drawer)[0]).toBe(2);
+    expect(skips([1, ...drawerLevels(drawer)])).toBe(false);
+  });
+
+  it('names the amend’s drawer the same way', async () => {
+    await openApp(AMEND_PATH, checkinWorker({ record: submittedRecord() }));
+    const drawer = await screen.findByRole('dialog', { name: AMEND.drawerTitle });
+    await within(drawer).findByRole('group', { name: 'Form actions' });
     expect(levels().filter((level) => level === 1)).toHaveLength(1);
-    expect(skips(levels())).toBe(false);
+    expect(drawerLevels(drawer)[0]).toBe(2);
+    expect(skips([1, ...drawerLevels(drawer)])).toBe(false);
   });
 });
 
@@ -116,8 +127,8 @@ describe('while an admin views as the person (view only)', () => {
   });
 
   it('holds the amend’s Submit with the reason, since the amend is a write', async () => {
-    await openApp(`${RECORD_PATH}/amend`, checkinWorker({ record: submittedRecord(), answers: viewedAs(PEOPLE.manager) }));
-    await screen.findByRole('button', { name: 'Next' });
+    await openApp(AMEND_PATH, checkinWorker({ record: submittedRecord(), answers: viewedAs(PEOPLE.manager) }));
+    await screen.findByRole('dialog', { name: AMEND.drawerTitle });
     while (screen.queryByRole('button', { name: 'Next' }) !== null) act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
     const submit = await screen.findByRole('button', { name: /^Submit the amendment/ });
     const reasons = (submit.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
@@ -138,5 +149,14 @@ describe('while an admin views as the person (view only)', () => {
     expect(await screen.findByText(RECORD.metadataOnly)).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Form actions' })).toBeNull();
     expect(worker.calls.some((call) => call.startsWith('PUT') || call.startsWith('POST'))).toBe(false);
+  });
+
+  it('opens the draft’s drawer to say it is view only, not what it says, and reads and saves nothing', async () => {
+    const worker = checkinWorker({ answers: viewedAs(PEOPLE.manager) });
+    await openApp(WRITE_PATH, worker);
+    const drawer = await screen.findByRole('dialog', { name: WRITE.title });
+    expect(await within(drawer).findByText(WRITE.viewOnly)).toBeTruthy();
+    expect(within(drawer).queryByRole('textbox')).toBeNull();
+    expect(worker.calls.some((call) => call.startsWith('PUT') || call.startsWith('POST') || call.includes(`/records/${IDS.record}`))).toBe(false);
   });
 });

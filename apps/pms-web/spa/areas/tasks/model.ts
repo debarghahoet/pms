@@ -80,7 +80,7 @@ export interface TaskRowData {
 
 const SEPARATOR = ' · ';
 
-export function rowOf(task: Task, today: string, shared: readonly string[]): TaskRowData {
+export function rowOf(task: Task, today: string, shared: readonly string[], query = ''): TaskRowData {
   const days = daysBetween(today, task.dueOn);
   const date = formatDate(task.dueOn, { dense: true, today });
   const own = taskContext(task).filter((part) => !shared.includes(part));
@@ -90,7 +90,7 @@ export function rowOf(task: Task, today: string, shared: readonly string[]): Tas
   const urgency: Urgency | undefined = days < 0 ? 'overdue' : days <= SOON_DAYS ? 'soon' : undefined;
   return {
     key: taskKey(task),
-    href: taskHref(task),
+    href: taskHref(task, { page: 'tasks', query }),
     title: taskTitle(task, today),
     meta: [...(state === 'in_progress' ? [glyphLabel] : []), ...own, days < 0 ? TASKS.row.wasDueOn(date) : TASKS.row.dueOn(date)].join(SEPARATOR),
     urgency,

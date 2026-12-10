@@ -1,0 +1,13 @@
+/* The response drawer's own parts: whom it is about and who sees it, one group. Tokens only. */
+@layer components {
+  .intro {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .who {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}

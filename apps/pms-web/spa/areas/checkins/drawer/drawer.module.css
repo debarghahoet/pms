@@ -1,0 +1,25 @@
+/* The check-in drawers' own parts: the line that says whom the check-in is with, over the "Visible to" line. Tokens only. */
+@layer components {
+  /* who it is with, what it will be recorded as, and who sees it: 8 apart, one group */
+  .intro {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .who {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-help-family);
+    font-size: var(--text-help);
+    font-weight: var(--text-help-weight);
+    line-height: var(--text-help-lh);
+    letter-spacing: var(--text-help-tracking);
+    overflow-wrap: anywhere;
+  }
+}

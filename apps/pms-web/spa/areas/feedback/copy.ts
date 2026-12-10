@@ -291,7 +291,13 @@ export const FEEDBACK = {
     part: (n: number): string => `Question ${String(n)}`,
     stepsLabel: 'Questions',
     title: (name: string): string => `Feedback for ${name}`,
+    /** The drawer's first line: whom the feedback is for, and when a request's answers are due. */
+    heading: (name: string, due: string | null): string => (due === null ? `Feedback for ${name}` : `Feedback for ${name} · Due ${due}`),
+    /** The drawer's name, which is also what it says while it loads. */
     titleLoading: 'Give feedback',
+    /** Why the footer's buttons are held while the request is read. */
+    loading: 'Loading the request',
+    close: 'Close',
     back: 'Feedback',
     failed: "This request couldn't be loaded.",
     notReviewer: { title: 'You were not asked to answer this', body: 'Only the people named as reviewers can answer a request.', action: 'Back to feedback' },

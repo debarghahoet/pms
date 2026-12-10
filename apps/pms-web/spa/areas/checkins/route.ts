@@ -25,8 +25,23 @@ export function closedBy(error: unknown): Exclude<EditorClosed, 'viewOnly'> | nu
   return guard === 'waived' ? 'waived' : 'other';
 }
 
-/** `?v=2`: an earlier version (09 §3.2). Every key is set, so a refused value never reaches the page (router.test). */
-export function versionSearch(search: Record<string, unknown>): { v?: number | undefined } {
+/** A search key that holds an id: a non-empty string, else undefined. */
+const keyOf = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
+/**
+ * The record page's query string (09 §3.2): `?v=2` is an earlier version (API-020); `?amend=<record id>` opens the amend drawer over
+ * the record. (`?write=` is on Tasks and Home, where a draft is written; a draft's own address goes there.) Every key is set, so a refused
+ * value never reaches the page (router.test).
+ */
+export function versionSearch(search: Record<string, unknown>): { v?: number | undefined; amend?: string | undefined } {
   const v = typeof search.v === 'string' ? Number(search.v) : search.v;
-  return { v: typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 9999 ? v : undefined };
+  return { v: typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 9999 ? v : undefined, amend: keyOf(search.amend) };
+}
+
+/**
+ * The old start address's query string: `?over=home` says the person started from Home's attention list, so the draft opens over Home
+ * and not over My tasks, the default.
+ */
+export function startSearch(search: Record<string, unknown>): { over?: 'home' | undefined } {
+  return { over: search.over === 'home' ? 'home' : undefined };
 }

@@ -13,6 +13,9 @@ export interface NoticesProps {
   canAmend: boolean;
 }
 
+/** The amend drawer's address: the record's own, with the version being read kept, so the page behind the drawer does not change. */
+const amendHref = (recordId: string, version: RecordVersion | null): string => `/check-ins/${recordId}?${version ? `v=${version.seq}&` : ''}amend=${recordId}`;
+
 export function Notices({ record, version, canAmend }: NoticesProps): ReactNode {
   return (
     <>
@@ -22,7 +25,7 @@ export function Notices({ record, version, canAmend }: NoticesProps): ReactNode 
           {...(canAmend
             ? {
                 actions: (
-                  <Link variant="standalone" href={`/check-ins/${record.id}/amend`}>
+                  <Link variant="standalone" href={amendHref(record.id, version)}>
                     {RECORD.amend}
                   </Link>
                 ),

@@ -62,7 +62,7 @@ export function RequestDrawer({ overview }: { overview: WsFeedbackOverview }): R
               viewOnly={viewOnly}
               onAsk={setConfirming}
               onOpenResults={() => void navigate({ to: '/feedback/results/$id', params: { id } })}
-              onOpenResponse={() => void navigate({ to: '/feedback/respond/$id', params: { id } })}
+              onOpenResponse={() => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, request: undefined, respond: id }) })}
             />
           )
         }

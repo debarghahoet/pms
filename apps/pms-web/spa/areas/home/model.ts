@@ -11,7 +11,7 @@ export function attentionHref(item: WsHomeAttention): string {
   const id = item.id;
   switch (item.kind) {
     case 'feedback_to_give':
-      return id === null ? '/feedback?tab=give' : `/feedback/respond/${id}`;
+      return id === null ? '/feedback?tab=give' : `/feedback?tab=give&respond=${id}`;
     case 'self_review':
     case 'review_acknowledge':
       return id === null ? '/reviews' : `/reviews/${id}`;
@@ -68,12 +68,15 @@ export function urgencyOf(date: string, today: string): AttentionRow['urgency'] 
   return days < 0 ? 'overdue' : days <= 2 ? 'soon' : null;
 }
 
-/** A check-in task from API-007 as a row, in the words and at the address the tasks page uses. */
-export function taskRow(task: Task, today: string): AttentionRow {
+/**
+ * A check-in task from API-007 as a row, in the words and at the address the tasks page uses. A draft opens its drawer over Home, so the
+ * address keeps Home's own query string (`query`, the period): the page behind the drawer does not change.
+ */
+export function taskRow(task: Task, today: string, query = ''): AttentionRow {
   return {
     key: `task:${task.kind}:${task.kind === 'hold_checkin' ? task.assignmentId : task.recordId}`,
     kind: 'checkin',
-    href: taskHref(task),
+    href: taskHref(task, { page: 'home', query }),
     title: taskTitle(task, today),
     meta: `${H.attention.kind.checkin} · ${dueText(task.dueOn, today)}`,
     urgency: urgencyOf(task.dueOn, today),
@@ -103,8 +106,8 @@ export const ATTENTION_MAX = 12;
  * What needs the person: the workspace's items and the check-in tasks in one list, the overdue first, in the order the
  * server gave within each group, at most {@link ATTENTION_MAX}.
  */
-export function attentionRows(items: readonly WsHomeAttention[], tasks: readonly Task[], today: string): AttentionRow[] {
-  const rows: AttentionRow[] = [...items.map((item) => rowOf(item, today)), ...tasks.map((task) => taskRow(task, today))];
+export function attentionRows(items: readonly WsHomeAttention[], tasks: readonly Task[], today: string, query = ''): AttentionRow[] {
+  const rows: AttentionRow[] = [...items.map((item) => rowOf(item, today)), ...tasks.map((task) => taskRow(task, today, query))];
   return [...rows.filter((row) => row.urgency === 'overdue'), ...rows.filter((row) => row.urgency !== 'overdue')].slice(0, ATTENTION_MAX);
 }
 

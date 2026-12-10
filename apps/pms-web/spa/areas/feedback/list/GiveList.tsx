@@ -1,5 +1,5 @@
 // To give: the requests the person was asked to answer. Each row opens the request in the drawer; the last column is
-// the way straight to the response page (never offered while viewing as someone: their answers are not shown).
+// the way straight to the response drawer (never offered while viewing as someone: their answers are not shown).
 import type { WsFeedbackToGive } from '@pms/contracts/api';
 import { type DataTableColumn, Link } from '@pms/ui';
 import type { ReactNode } from 'react';
@@ -9,7 +9,7 @@ import { dueText } from '../common/dates.ts';
 import { PersonCell } from '../common/PersonCell.tsx';
 import { ReviewerStateChip } from '../common/StateChips.tsx';
 import { FEEDBACK } from '../copy.ts';
-import { requestHref } from './requestHref.ts';
+import { requestHref, respondHref } from './requestHref.ts';
 import { TableCard } from './TableCard.tsx';
 
 /** What the reviewer may do next on a request: answer it, change the answers, or answer after declining. */
@@ -35,7 +35,7 @@ export function GiveList({ rows }: { rows: readonly WsFeedbackToGive[] }): React
         const label = answerLabel(row);
         // the link's name says whom it is for: a column of identical "Give feedback" links tells a screen reader nothing
         return label === null || viewOnly ? null : (
-          <Link variant="standalone" href={`/feedback/respond/${row.requestId}`} aria-label={FEEDBACK.table.answerFor(label, row.subject.displayName)}>
+          <Link variant="standalone" href={respondHref(row.requestId)} aria-label={FEEDBACK.table.answerFor(label, row.subject.displayName)}>
             {label}
           </Link>
         );

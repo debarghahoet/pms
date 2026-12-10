@@ -1,0 +1,98 @@
+// Amend (09 SCR-05 "Author: Amend (reason)", BR-32, B-08), as the form inside the amend drawer, in FormShell's `submit-only` (CMP-38):
+// the shared check-in's answers again, with a reason, as a new version that opens the acknowledgement again (D87). Its items stay as the
+// version listed them. Nothing is saved before the submit: the shared version stands meanwhile. A short template is one part.
+import type { RecordFull } from '@pms/contracts/api';
+import { Button, FormShell, toast } from '@pms/ui';
+import { useRouter } from '@tanstack/react-router';
+import { type ReactNode, useId, useMemo, useState } from 'react';
+import { ApiError } from '../../../apiClient.ts';
+import { istToday } from '../../../format.ts';
+import { VIEW_AS, useViewOnly } from '../../../shared/viewAs/index.ts';
+import { useWorkspace } from '../../../shared/workspace.ts';
+import { oneStepIfShort, StepBody } from '../../_kit/StepBody.tsx';
+import { useSteps } from '../../_kit/useSteps.ts';
+import { ReasonFields } from '../amend/ReasonFields.tsx';
+import checkins from '../checkins.module.css';
+import { RefusalDialog } from '../components/RefusalDialog.tsx';
+import { VisibleToLine } from '../components/VisibleToLine.tsx';
+import { AMEND, EDITOR } from '../copy.ts';
+import { checkinParts } from '../fields/CheckinFields.tsx';
+import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, visibleToText } from '../model.ts';
+import { amendRecord, showNext } from '../queries.ts';
+import { type Refusal, refusalOf } from '../refusal.ts';
+import styles from './drawer.module.css';
+
+export interface AmendFormProps {
+  /** The shared record, in the author's `full` view. */
+  record: RecordFull;
+  /** Closes the drawer without amending. */
+  onCancel: () => void;
+}
+
+export function AmendForm({ record, onCancel }: AmendFormProps): ReactNode {
+  const { api, queryClient, session } = useWorkspace();
+  const router = useRouter();
+  const viewOnly = useViewOnly();
+  const blockedId = useId();
+  const me = session.person.id;
+  const [today] = useState(istToday);
+  const model = useMemo(() => editorModel(record.form), [record.form]);
+  const [values, setValues] = useState(() => amendValues(model, record));
+  const [reason, setReason] = useState<AmendReasonValue>({ code: null, note: '' });
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+
+  const check = () => {
+    const found = validateAmend(model, values, reason, today);
+    setErrors(found);
+    return found;
+  };
+
+  const onSubmit = async () => {
+    try {
+      const data = await amendRecord(api, record.id, amendBody(model, values, reason));
+      showNext(queryClient, data); // the page behind shows the new version: it reads nothing more
+      toast.success(AMEND.done);
+      await router.navigate({ to: '/check-ins/$recordId', params: { recordId: record.id }, search: {}, replace: true });
+    } catch (error) {
+      if (error instanceof ApiError && error.kind === 'rejected') setRefusal(refusalOf(error));
+      throw error;
+    }
+  };
+
+  const reasonPart = {
+    id: 'reason',
+    label: AMEND.reasonPart,
+    owns: (fieldId: string) => fieldId === FIELD_IDS.reason || fieldId === FIELD_IDS.reasonNote,
+    content: <ReasonFields reason={reason} onChange={(patch) => setReason((current) => ({ ...current, ...patch }))} errors={errors} />,
+  };
+  const parts = checkinParts({ model, values, onChange: (patch: Partial<CheckinValues>) => setValues((current) => ({ ...current, ...patch })), errors, record, today, me, amend: true }, [reasonPart]);
+  const steps = useSteps(oneStepIfShort(parts, 'groups'), check, onSubmit);
+  return (
+    <FormShell
+      layout="drawer"
+      label={AMEND.drawerTitle}
+      variant="submit-only"
+      visibleTo={
+        <div className={styles.intro}>
+          <p className={styles.who}>{AMEND.title(record.subject.displayName)}</p>
+          <VisibleToLine text={visibleToText(record.visibleTo, me, record.subject)} />
+        </div>
+      }
+      errors={errors}
+      {...steps.shell}
+      submitLabel={AMEND.submit(record.subject.displayName)}
+      pendingLabel={AMEND.submitting}
+      hint={EDITOR.submitHint}
+      secondary={<Button onPress={onCancel}>{AMEND.cancel}</Button>}
+      {...(viewOnly ? { blockedReasonId: blockedId } : {})}
+    >
+      <StepBody steps={steps} label={AMEND.stepsLabel} labels={EDITOR.steps} />
+      {/* the reason a blocked Submit names: view only, as the bar above the page says */}
+      <span id={blockedId} className={checkins.visuallyHidden}>
+        {viewOnly ? VIEW_AS.viewOnly : null}
+      </span>
+      <RefusalDialog refusal={refusal} onClose={() => setRefusal(null)} />
+    </FormShell>
+  );
+}

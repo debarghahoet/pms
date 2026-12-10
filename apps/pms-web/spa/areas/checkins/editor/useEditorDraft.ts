@@ -1,19 +1,17 @@
 // The editor's state and what it does (09 SCR-04, W-03; 11 §11.9, §11.10): the values as the person last left them, the
 // draft saved from them with If-Match (UX-11), the checks a submit runs, a stale version's two ways out, and the discard.
-// Presentation is ./Editor.tsx and ./EditorDialogs.tsx.
+// Presentation is ../drawer/WriteForm.tsx and ./EditorDialogs.tsx.
 import { ApiErrorCode, type RecordFull } from '@pms/contracts/api';
 import type { FormShellHandle } from '@pms/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ApiError } from '../../../apiClient.ts';
 import { formatTime, isBusinessDate, istToday } from '../../../format.ts';
+import { useWorkspace } from '../../../shared/workspace.ts';
 import { type CheckinValues, type FieldError, contentBody, draftValues, editorModel, validate } from '../model.ts';
-import { CHECKIN_KEYS, discardDraft, readRecord, saveDraft, submitDraft } from '../queries.ts';
+import { CHECKIN_KEYS, discardDraft, readRecord, saveDraft, showNext, submitDraft } from '../queries.ts';
 import { type Refusal, refusalOf } from '../refusal.ts';
-
-const recordApi = getRouteApi('/signed-in/check-ins/$recordId');
 
 type DraftInput = ReturnType<typeof contentBody>;
 export type ServerDraft = RecordFull & { draft: NonNullable<RecordFull['draft']> };
@@ -24,10 +22,15 @@ const isStale = (error: unknown): boolean => error instanceof ApiError && error.
 /** The draft as the API takes it: a date it can file the draft under, today or earlier (the window is the API's). */
 const savable = (values: CheckinValues, today: string): boolean => isBusinessDate(values.recordOn) && values.recordOn <= today;
 
-export function useEditorDraft(record: RecordFull, onShared: () => void) {
-  const { api, session } = recordApi.useRouteContext();
+/** What the page that holds the editor does when the draft is shared (the record, as the subject will read it) or discarded. */
+export interface EditorExits {
+  onShared: (shared: RecordFull) => void;
+  onDiscarded: () => void;
+}
+
+export function useEditorDraft(record: RecordFull, { onShared, onDiscarded }: EditorExits) {
+  const { api, session } = useWorkspace();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const [today] = useState(istToday);
   const model = useMemo(() => editorModel(record.form), [record.form]);
   const [values, setValues] = useState(() => draftValues(model, record, today));
@@ -84,8 +87,8 @@ export function useEditorDraft(record: RecordFull, onShared: () => void) {
     try {
       // the version is read now: the save FormShell forced first may have moved it
       const data = await submitDraft(api, record.id, contentBody(model, latest.current), version.current);
-      queryClient.setQueryData(CHECKIN_KEYS.record(record.id), data);
-      onShared();
+      showNext(queryClient, data); // the record page this goes to shows it: it reads nothing more
+      onShared(data);
     } catch (error) {
       if (isStale(error)) void onStale();
       else if (error instanceof ApiError && error.kind === 'rejected') setRefusal(refusalOf(error));
@@ -99,8 +102,8 @@ export function useEditorDraft(record: RecordFull, onShared: () => void) {
     try {
       await discardDraft(api, record.id);
       shell.current?.discard();
-      await navigate({ to: '/tasks', replace: true });
       queryClient.removeQueries({ queryKey: CHECKIN_KEYS.record(record.id), exact: true });
+      onDiscarded();
     } catch (error) {
       setDiscarding(null);
       if (error instanceof ApiError && error.kind === 'rejected') setRefusal(refusalOf(error));

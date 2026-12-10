@@ -8,11 +8,13 @@ export const DEFAULT_PERIOD: WsHomePeriodKey = 'quarter';
 /** The page's query string. Every key is returned, set or undefined (exactOptionalPropertyTypes). The default is left out. */
 export interface HomeSearch {
   period?: WsHomePeriodKey | undefined;
+  /** The record a draft check-in is written in: opens its drawer over Home. Not a loader dependency. */
+  write?: string | undefined;
 }
 
 export function homeSearch(search: Record<string, unknown>): HomeSearch {
   const period = PERIODS.find((p) => p === search.period);
-  return { period: period === DEFAULT_PERIOD ? undefined : period };
+  return { period: period === DEFAULT_PERIOD ? undefined : period, write: typeof search.write === 'string' && search.write !== '' ? search.write : undefined };
 }
 
 export const periodOf = (search: HomeSearch): WsHomePeriodKey => search.period ?? DEFAULT_PERIOD;

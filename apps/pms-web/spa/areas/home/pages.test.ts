@@ -10,6 +10,8 @@ import { PAGE_STATES } from '../../shared/copy.ts';
 import { VIEW_ONLY_REASON_ID } from '../../shared/viewAs/index.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, SESSION, apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
+import { IDS, checkinWorker } from '../../testing/checkins.ts';
+import { WRITE } from '../checkins/copy.ts';
 import { HOME_PAGE } from './copy.ts';
 
 // The chunks these tests visit, imported before them: on a busy machine a first import can outlast a findBy's second.
@@ -163,7 +165,7 @@ describe('Home: the data', () => {
     const items = within(within(attention).getByRole('list')).getAllByRole('listitem');
     expect(items.map((item) => item.querySelector('a')?.getAttribute('href'))).toEqual([
       `/one-on-ones/meetings/${fakeId(10)}`,
-      `/feedback/respond/${fakeId(11)}`,
+      `/feedback?tab=give&respond=${fakeId(11)}`,
       `/goals?objective=${fakeId(12)}`,
       '/targets?pace=behind',
     ]);
@@ -269,8 +271,19 @@ describe('Home: the data', () => {
     const task = items.at(-1);
     expect(task?.querySelector('a')?.textContent).toContain('Hold the check-in with Tech Engineer B');
     expect(task?.querySelector('a')?.textContent).toMatch(/^Hold the check-in with Tech Engineer B Check-in · (Due|Overdue since) \w{3} \d+ \w{3}$/); // one form of the date
-    expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit`);
+    expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit?over=home`);
     expect(within(section(H.attention.title)).queryByRole('button', { name: /^View all/ })).toBeNull();
+  });
+
+  it("opens a check-in's drawer over Home when it was started from here, and its address keeps Home as it is", async () => {
+    const worker = checkinWorker({ assignment: 'pending', answers: dashboard(() => BUSY) });
+    const { router, history } = await openApp(`/check-ins/${IDS.assignment}/edit?over=home`, worker);
+    await screen.findByRole('dialog', { name: WRITE.title });
+    expect(router.state.location.pathname).toBe('/home');
+    expect(router.state.location.search).toMatchObject({ write: IDS.record });
+    expect(history.length).toBe(1);
+    expect(reads(worker)).toHaveLength(1); // Home was read once, with the drawer open over it
+    expect(document.querySelector('main h1')).not.toBeNull();
   });
 
   it("shows a manager's team, goals waiting for them and a way into Insights, and no one else's", async () => {
