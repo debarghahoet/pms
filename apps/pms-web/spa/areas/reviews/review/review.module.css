@@ -3,7 +3,7 @@
 @layer components {
   .layout {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);                                      /* cards side by side: the grid gap */
     min-inline-size: 0;
   }
 

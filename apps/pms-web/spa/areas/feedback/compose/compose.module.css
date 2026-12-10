@@ -1,8 +1,8 @@
-/* the two forms in a drawer: groups 24 apart */
+/* the two forms in a drawer: groups 20 apart (the card level) */
 @layer components {
   .form {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
 

@@ -4,7 +4,7 @@
   .root {
     display: grid;
     justify-items: start;                                     /* the button keeps its own width */
-    gap: var(--space-6);                                      /* the button, then the persona card */
+    gap: var(--space-5);                                      /* the button, then the persona card */
     inline-size: 100%;
     max-inline-size: calc(var(--space-16) * 7);               /* 448 */
   }
@@ -60,7 +60,7 @@
     contain: inline-size;                                     /* a long message wraps in the form's width, never widens it */
     display: flex;
     align-items: flex-start;
-    gap: var(--space-1-5);                                    /* 6 beside a 16 px icon (11 §9.2) */
+    gap: var(--space-2);                                      /* inside one item: icon to label, 8 */
     min-block-size: var(--text-help-lh);
     color: var(--color-danger-text);
     font-family: var(--text-help-family);

@@ -3,7 +3,7 @@
 @layer components {
   .content {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
 
@@ -41,7 +41,7 @@
 
   .form {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
 

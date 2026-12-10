@@ -1,8 +1,8 @@
-/* the request drawer: blocks 24 apart, what is inside a block 12 apart */
+/* the request drawer: blocks 20 apart (the card level), what is inside a block 12 apart */
 @layer components {
   .body {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
 

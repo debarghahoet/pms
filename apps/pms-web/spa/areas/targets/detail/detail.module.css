@@ -1,9 +1,9 @@
 /* A target's drawer: the details in sections. Tokens only. */
 @layer components {
-  /* the drawer: sections 24 apart, each a heading and its content */
+  /* the drawer: sections 20 apart (the card level), each a heading and its content */
   .drawer {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
 
