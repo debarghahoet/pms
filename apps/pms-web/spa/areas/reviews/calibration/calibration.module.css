@@ -148,8 +148,9 @@
       letter-spacing: var(--text-xl-tracking);
     }
 
+    /* the sides are the least, so the longest name ("Developing") fits a cell's width whole */
     .cell {
-      padding: var(--space-1) var(--space-2);
+      padding: var(--space-1);
     }
   }
 

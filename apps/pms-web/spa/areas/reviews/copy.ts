@@ -206,7 +206,7 @@ export const REVIEWS = {
     },
     drawer: {
       title: 'Review cycle',
-      missing: "This cycle isn't available. It may have been removed.",
+      missing: "This cycle isn't available any more.",
       failed: "This cycle couldn't be loaded.",
       stage: 'Stage',
       period: 'Period',
@@ -301,7 +301,7 @@ export const REVIEWS = {
       columns: { grade: 'Grade', proposed: 'Proposed', final: 'Final', actual: 'Now', expected: 'Expected', difference: 'Difference' },
       noExpected: 'None set',
       valueText: (count: number, expected: number | null) => (expected === null ? `${count}` : `${count} now, ${expected} expected`),
-      empty: 'No grades yet. They appear as managers submit their assessments.',
+      empty: 'Grades appear as managers submit their assessments.',
     },
     grid: {
       heading: 'Performance and potential',
