@@ -3,12 +3,12 @@
 import { TARGETS } from '../copy.ts';
 
 export const TEAM_COLUMNS = [
-  { id: 'person', header: TARGETS.team.columns.person, width: '19%' },
-  { id: 'target', header: TARGETS.team.columns.target, width: '26%' },
+  { id: 'person', header: TARGETS.team.columns.person, width: '18%' },
+  { id: 'target', header: TARGETS.team.columns.target, width: '22%' },
   { id: 'status', header: TARGETS.team.columns.status, width: '12%' },
   { id: 'last', header: TARGETS.team.columns.last, width: '12%' },
   // the achievement meter and the figures compare down the column: at the right end, after every chip and date
-  { id: 'achievement', header: TARGETS.team.columns.achievement, width: '12%', align: 'end' },
-  { id: 'actual', header: TARGETS.team.columns.actual, width: '13%', align: 'end' },
+  { id: 'achievement', header: TARGETS.team.columns.achievement, width: '16%', align: 'end' },
+  { id: 'actual', header: TARGETS.team.columns.actual, width: '14%', align: 'end' },
   { id: 'actions', header: TARGETS.team.columns.actions, width: '6%', align: 'end', hideHeader: true },
 ] as const;

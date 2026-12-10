@@ -40,10 +40,10 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
     ...actions.items(asTarget(p)),
   ];
   return [
-    { id: 'person', header: words.person, cell: (p) => <PersonCell name={p.displayName} tag={p.isAdmin ? PEOPLE.admin.adminChip : null} />, title: (p) => p.displayName, width: '20%' },
-    { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '24%' },
-    { id: 'department', header: words.department, cell: (p) => <Wrap>{p.department?.name ?? PEOPLE.noDepartment}</Wrap>, title: (p) => p.department?.name ?? PEOPLE.noDepartment },
-    { id: 'manager', header: words.manager, cell: (p) => <Wrap>{p.manager?.displayName ?? PEOPLE.noManager}</Wrap>, title: (p) => p.manager?.displayName ?? PEOPLE.noManager },
+    { id: 'person', header: words.person, cell: (p) => <PersonCell name={p.displayName} tag={p.isAdmin ? PEOPLE.admin.adminChip : null} />, title: (p) => p.displayName, width: '18%' },
+    { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '25%' },
+    { id: 'department', header: words.department, cell: (p) => <Wrap>{p.department?.name ?? PEOPLE.noDepartment}</Wrap>, title: (p) => p.department?.name ?? PEOPLE.noDepartment, width: '12%' },
+    { id: 'manager', header: words.manager, cell: (p) => <Wrap>{p.manager?.displayName ?? PEOPLE.noManager}</Wrap>, title: (p) => p.manager?.displayName ?? PEOPLE.noManager, width: '16%' },
     { id: 'state', header: words.state, cell: (p) => <StateChip state={p.state} />, width: '11%' },
     {
       id: 'invitation',
@@ -51,14 +51,14 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
       // only a person who has not signed in has an invitation that matters; "no record" is a dash, not a state
       cell: (p) => (p.state !== 'invited' ? <Muted>{PEOPLE.admin.noInvitation.notInvited}</Muted> : p.invitation === null ? <Muted>{PEOPLE.admin.noInvitation.none}</Muted> : <InvitationCell invitation={p.invitation} />),
       title: (p) => (p.state === 'invited' ? invitationWords(p) : ''),
-      width: '16%',
+      width: '14%',
     },
     {
       id: 'actions',
       header: words.actions,
       hideHeader: true,
       align: 'end',
-      width: '6%',
+      width: '4%',
       cell: (p) => (
         <span data-tour={firstId === p.id ? 'people.viewas' : undefined}>
           <Menu kind="more" label={PEOPLE.actions.menuLabel} accessibleName={`${PEOPLE.actions.menuLabel}: ${p.displayName}`} items={menu(p)} align="end" />
