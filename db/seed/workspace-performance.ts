@@ -119,6 +119,12 @@ const PLANS: readonly PersonPlan[] = [
 /** Tech Manager A's own review, which the head of Tech has to write. */
 const MANAGER_REVIEWED = 'tech.manager.a';
 
+/** A cycle's questions: the contract (WsQuestionSet) needs at least one, or every read of the cycle fails to parse in the app. */
+const QUESTIONS = JSON.stringify([
+  { id: 'achievements', kind: 'text', text: 'What are you most proud of this half?', required: true },
+  { id: 'growth', kind: 'text', text: 'What would you like to get better at next?', required: false },
+]);
+
 const SCALE = JSON.stringify([
   { key: 'outstanding', label: 'Outstanding', description: 'Well beyond what the role asks.', band: 'high', expectedShare: 10 },
   { key: 'exceeds', label: 'Exceeds expectations', description: 'Often beyond what the role asks.', band: 'high', expectedShare: 20 },
@@ -322,7 +328,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       self_due_on: isoDate(state === 'closed' ? to + 14 : A - 5),
       manager_due_on: isoDate(state === 'closed' ? to + 28 : A + 10),
       grade_scale_json: SCALE,
-      questions_json: '[]',
+      questions_json: QUESTIONS,
       state,
       created_by_person_id: org.id('people.hr.admin.a'),
       created_at: at(Math.min(from + 7, A - 20), 10),
