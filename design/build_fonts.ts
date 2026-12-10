@@ -83,7 +83,8 @@ function main(argv: string[]): number {
  * Manrope (variable, weight axis 200 to 800, with tnum and pnum), SIL OFL 1.1 (OFL.txt), vendored in design/fonts/manrope/ and
  * copied here untouched: a latin file and a latin-ext file (₹ and more) that loads only when a character in its range is used.
  * D90, 11 §3.1 and §11.5: font-display swap, the latin file preloaded from the SPA's index.html, and a metric-matched local
- * fallback, so the swap moves nothing (LS-11). The product uses two weights only, 400 and 500 (the tokens), from this axis.
+ * fallback. No fallback matches every string's width, so the app does not render until both files are loaded or a bound has
+ * passed (fontsReady, called from the SPA's main.tsx): a font that lands after layout would shift the screen (LS-11). The product uses two weights only, 400 and 500 (the tokens), from this axis.
  * Fallback measured against ${fallbackName}: unitsPerEm ${fallback.unitsPerEm}, hhea ascender ${fallback.ascender},
  * descender ${fallback.descender}, line gap ${fallback.lineGap}. Manrope: unitsPerEm ${web.unitsPerEm}, ascender ${web.ascender},
  * descender ${web.descender}, line gap ${web.lineGap}. size-adjust is the ratio of the sample strings' widths at weight 400.
