@@ -13,6 +13,8 @@ describe('Avatar', () => {
     expect(initialsOf('Tech Manager A')).toBe('TA');
     expect(initialsOf('  marketing   lead ')).toBe('ML');
     expect(initialsOf('Admin')).toBe('A');
+    expect(initialsOf('Tech Engineer 01')).toBe('TE'); // a number is never an initial
+    expect(initialsOf('42')).toBe('4');
     expect(initialsOf('élan vital')).toBe('ÉV');
     expect(initialsOf('   ')).toBe('');
   });

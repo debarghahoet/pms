@@ -35,7 +35,7 @@ export function TeamTable({ rows, state, today, empty }: TeamTableProps): ReactN
     self: (row) => (row.selfSubmitted ? <StateChip kind="reviewStep" state="submitted">{REVIEWS.team.self.submitted}</StateChip> : <StateChip kind="reviewStep" state="waiting">{REVIEWS.team.self.waiting}</StateChip>),
     assessment: (row) => <AssessmentChip item={row} state={state} />,
     grade: (row) => <GradeChip label={row.proposedGrade?.label ?? null} />,
-    due: (row) => (state === 'self_review' ? <DueText due={row.selfDueOn} today={today} done={row.selfSubmitted} /> : <DueText due={row.managerDueOn} today={today} done={row.managerSubmitted} />),
+    due: (row) => (state === 'self_review' ? <DueText bare due={row.selfDueOn} today={today} done={row.selfSubmitted} /> : <DueText bare due={row.managerDueOn} today={today} done={row.managerSubmitted} />),
   };
   const columns = TEAM_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }));
   return <DataTable flush caption={REVIEWS.team.caption} columns={columns} rows={rows} rowKey={(row) => row.id} rowHref={(row) => reviewHref(row.id)} empty={empty} />;

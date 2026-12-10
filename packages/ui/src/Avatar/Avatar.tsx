@@ -20,9 +20,11 @@ export interface AvatarProps {
 /** How many tints the stylesheet has. */
 export const AVATAR_TINTS = 4;
 
-/** Up to two initials: the first letters of the first and last words. Empty for a blank name. */
+/** Up to two initials: the first letters of the first and last words that start with a letter ("Tech Engineer 01" is TE, not T0). Empty for a blank name. */
 export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const all = name.trim().split(/\s+/).filter(Boolean);
+  const lettered = all.filter((word) => /^\p{L}/u.test(word));
+  const words = lettered.length > 0 ? lettered : all;
   const first = words[0];
   const last = words.length > 1 ? words[words.length - 1] : undefined;
   const letter = (word: string | undefined): string => (word ? (Array.from(word)[0] ?? '') : '');

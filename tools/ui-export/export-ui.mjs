@@ -464,6 +464,41 @@ for (const [name, key] of [
   await context.close();
 }
 
+// admin: view as someone, in its own session (viewing changes the session): the dialog, then home with the view-only banner
+{
+  const { context, page } = await newPage();
+  await step('view-as sign-in', async () => {
+    await signIn(page, need('hr_admin_a'));
+    await dismissOffer(page);
+  }, { always: true });
+  await step('view-as', async () => {
+    await go(page, '/people');
+    await page.locator('a[href*="person="]').first().waitFor({ state: 'attached' });
+    const ids = await page.evaluate(() => [...document.querySelectorAll('a[href*="person="]')]
+      .map((a) => /person=([0-9a-f-]{36})/.exec(a.getAttribute('href') ?? '')?.[1])
+      .filter(Boolean));
+    const button = page.getByRole('button', { name: /^View as / }).first();
+    let found = false;
+    for (const id of ids.slice(0, 6)) {
+      await go(page, `/people/${id}`);
+      if (await button.isVisible().catch(() => false)) { found = true; break; }
+    }
+    if (!found) throw new Error('no person to view as');
+    await button.click();
+    await page.locator('[role="dialog"]').first().waitFor({ state: 'visible', timeout: 4000 });
+    await page.getByRole('textbox', { name: /^Reason/ }).fill('Checking how their home page reads');
+    await capture(page, 'overlay-view-as');
+    await page.getByRole('button', { name: 'Start viewing' }).click();
+    await page.waitForURL((u) => u.pathname.startsWith('/home'), { timeout: 10000 });
+    await settle(page);
+    await dismissOffer(page);
+    await capture(page, 'home-view-as');
+    await page.getByRole('button', { name: /^Stop viewing/ }).click();
+    await page.waitForURL((u) => u.pathname.startsWith('/people'), { timeout: 10000 });
+  });
+  await context.close();
+}
+
 // manager: the manager-only views
 {
   const { context, page } = await newPage();

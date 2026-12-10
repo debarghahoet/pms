@@ -41,6 +41,8 @@ export const REVIEWS = {
   due: (date: string) => `Due ${date}`,
   overdue: (date: string) => `Overdue since ${date}`,
   noDue: 'No due date',
+  /** No due date in a column already headed "Due": the one placeholder for no value. */
+  noValue: '—',
 
   /** The review cycle picker, on the Team and Calibration screens. */
   cyclePicker: {
