@@ -1,7 +1,7 @@
 // What the add and edit forms share: the choices of a select, a field's error, and the fields that are the same in both.
 import type { WsPeopleDepartment } from '@pms/contracts/api';
-import { Select, SelectItem } from '@pms/ui';
-import type { ReactNode } from 'react';
+import { ComboBox, type ComboBoxItem, Select, SelectItem } from '@pms/ui';
+import { type ReactNode, useMemo } from 'react';
 import { invalidFields } from '../../../shared/write.ts';
 import { PEOPLE, refusalText } from '../copy.ts';
 import { refusalOf } from '../errors.ts';
@@ -40,14 +40,10 @@ export interface DepartmentSelectProps {
   onChange: (id: string) => void;
 }
 
-/** The department, or none. */
+/** The department, or none: one item picked from data, so a searchable ComboBox however many departments there are. Clearing it means none. */
 export function DepartmentSelect({ departments, value, onChange }: DepartmentSelectProps): ReactNode {
-  const items: Choice[] = [{ id: NONE, name: PEOPLE.form.none }, ...departments.map((d) => ({ id: d.id, name: d.name }))];
-  return (
-    <Select<Choice> label={PEOPLE.form.department} items={items} value={value} onChange={(key) => key !== null && onChange(String(key))}>
-      {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-    </Select>
-  );
+  const items = useMemo<ComboBoxItem[]>(() => [{ id: NONE, label: PEOPLE.form.none }, ...departments.map((d) => ({ id: d.id, label: d.name }))], [departments]);
+  return <ComboBox label={PEOPLE.form.department} items={items} selectedKey={value} onSelectionChange={(key) => onChange(key ?? NONE)} emptyText={PEOPLE.form.departmentNoMatch} />;
 }
 
 /** The employment type. */

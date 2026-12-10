@@ -252,6 +252,8 @@ export const PEOPLE = {
     admin: 'Make this person an admin',
     adminHelp: 'Admins add and change people and departments.',
     none: 'None',
+    /** The department list's empty answer while searching. */
+    departmentNoMatch: 'No departments match',
     types: { employee: 'Employee', intern: 'Intern', contract: 'Contract', unknown: 'Not recorded' },
     add: 'Add person',
     adding: 'Adding…',

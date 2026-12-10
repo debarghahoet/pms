@@ -1,8 +1,8 @@
-// The cycle's reviews in a card of the chart row's height: a toggle between everyone and those who still need a final grade, the table
+// The cycle's reviews in a card of the chart row's height: a filter between everyone and those who still need a final grade, the table
 // in the kit's one structure (five rows to a page, a sortable header), and the pager in the card's foot. The card's menu downloads the
 // rows as CSV. Sorting and paging are local; "everyone or needs a grade" is in the address.
 import type { WsGrade, WsReviewCalibrationRow } from '@pms/contracts/api';
-import { Button, Card, Pager, SegmentedControl } from '@pms/ui';
+import { Button, Card, FilterSelect, Pager } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { downloadCsv } from '../../_kit/csv.ts';
 import { PageEmpty } from '../../../shared/layout.tsx';
@@ -50,19 +50,17 @@ export function CalibrationList({ rows, scale, hrefOf, todo, onShow, onShowAll }
       icon="users"
       heading={todo ? C.table.todoHeading : C.table.heading}
       footer={<Pager start={start} pageSize={PAGE_SIZE} total={sorted.length} onChange={setStart} labels={C.table.page} />}
-      actions={
-        <SegmentedControl
-          size="sm"
-          aria-label={REVIEWS.team.show}
-          value={todo ? 'todo' : 'all'}
+      filter={
+        // a filter of the list, so a FilterSelect as on Team reviews: segments only switch how the same data is shown (ui-standards, a separate variant for each use)
+        <FilterSelect
+          label={REVIEWS.team.show}
+          allLabel={C.table.filter.all}
+          options={[{ id: 'todo', name: C.table.filter.todo }]}
+          value={todo ? 'todo' : undefined}
           onChange={(id) => {
             setStart(0);
             onShow(id === 'todo' ? 'todo' : 'all');
           }}
-          options={[
-            { id: 'all', label: C.table.filter.all },
-            { id: 'todo', label: C.table.filter.todo },
-          ]}
         />
       }
       more={{

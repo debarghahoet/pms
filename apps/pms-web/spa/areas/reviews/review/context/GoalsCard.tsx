@@ -11,6 +11,8 @@ const C = REVIEWS.review.context;
 const BAR_TONE: Record<'on_track' | 'at_risk' | 'off_track', ProgressTone> = { on_track: 'positive', at_risk: 'warning', off_track: 'danger' };
 
 export function GoalsCard({ goals }: { goals: WsReviewDetail['context']['goals'] }): ReactNode {
+  // goals set without weights have none to show, and the average counts each equally: "0% of goals" on every one would say they count for nothing
+  const weighted = goals.objectives.some((goal) => goal.weight > 0);
   return (
     <ContextBlock name={C.goals.heading} value={goals.objectives.length === 0 || goals.averageProgress === null ? undefined : C.averageValue(goals.averageProgress)}>
       <FigureList>
@@ -20,7 +22,7 @@ export function GoalsCard({ goals }: { goals: WsReviewDetail['context']['goals']
             name={goal.title}
             aside={<StateChip kind="progress" state={goal.status}>{C.status[goal.status]}</StateChip>}
             bar={<ProgressBar label={goal.title} hideLabel size="sm" tone={BAR_TONE[goal.status]} value={goal.progress} />}
-            detail={`${C.goals.weight(goal.weight)} · ${C.goals.keyResults(goal.keyResultCount)}`}
+            detail={weighted ? `${C.goals.weight(goal.weight)} · ${C.goals.keyResults(goal.keyResultCount)}` : C.goals.keyResults(goal.keyResultCount)}
           />
         ))}
       </FigureList>

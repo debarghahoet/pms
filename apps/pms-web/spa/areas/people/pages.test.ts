@@ -11,7 +11,7 @@ import { openApp } from '../../testing/app.ts';
 import { apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { BULK_REQUESTS_PER_MINUTE, BULK_RETRY_WAIT_MS } from './bulk/pacing.ts';
 import { invitationMessage, PEOPLE, refusalText, testEmailFailure } from './copy.ts';
-import { ADMIN, adminRow, AT, DEPARTMENTS, departmentsOf, directoryOf, main, open, PEOPLE_CARDS, posts, press, reads, ROSTER, rosterOf, TECH, usePeopleTestSetup } from './fixtures.ts';
+import { ADMIN, adminRow, AT, DEPARTMENTS, departmentsOf, directoryOf, main, OPS, open, PEOPLE_CARDS, posts, press, reads, ROSTER, rosterOf, TECH, usePeopleTestSetup } from './fixtures.ts';
 
 usePeopleTestSetup();
 
@@ -261,6 +261,31 @@ describe('People: the admin table', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: PEOPLE.form.addTitle })).toBeNull());
     expect(await screen.findByText('Tech Engineer C')).toBeTruthy(); // the table was read again
     expect(router.state.location.search).not.toHaveProperty('add');
+  });
+
+  it('picks the department with a search, not a plain select, and sends the one chosen (clearing it means none)', async () => {
+    const worker = signedIn(ADMIN, {
+      ...directoryOf(PEOPLE_CARDS),
+      ...departmentsOf(),
+      ...rosterOf([...ROSTER]),
+      ...on(WS_PEOPLE_ENDPOINTS['API-305'], () => ({ personId: fakeId(8), invitation: { sendState: 'not_configured' as const, invitedAt: AT, lastSentAt: null } })),
+    });
+    await open('/people?view=admin', worker);
+    await press(PEOPLE.admin.add);
+    const drawer = await screen.findByRole('dialog', { name: PEOPLE.form.addTitle });
+    expect(within(drawer).queryByRole('button', { name: new RegExp(`^${PEOPLE.form.department}`) })).toBeNull(); // not the kit's Select
+    const field = within(drawer).getByRole<HTMLInputElement>('combobox', { name: PEOPLE.form.department });
+    expect(field.value).toBe(PEOPLE.form.none);
+    act(() => field.focus());
+    act(() => fireEvent.change(field, { target: { value: 'Oper' } }));
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Operations']);
+    act(() => fireEvent.click(options[0] as HTMLElement));
+    act(() => fireEvent.change(within(drawer).getByLabelText(PEOPLE.form.workEmail, { exact: false }), { target: { value: 'tech.engineer.c@synthetic.example' } }));
+    act(() => fireEvent.change(within(drawer).getByLabelText(PEOPLE.form.name, { exact: false }), { target: { value: 'Tech Engineer C' } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: PEOPLE.form.add })));
+    await waitFor(() => expect(posts(worker, '/api/v1/people/add')).toHaveLength(1));
+    expect(posts(worker, '/api/v1/people/add')[0]?.body).toMatchObject({ departmentId: OPS.id });
   });
 
   it('edits a person in a drawer from the address: Save waits for the person, and only the changed field is sent', async () => {

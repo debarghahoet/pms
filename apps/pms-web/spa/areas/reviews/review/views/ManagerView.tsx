@@ -7,13 +7,13 @@ import { formatDateTime } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
 import { Muted, Note, Stack } from '../../components/layout.tsx';
 import { REVIEWS } from '../../copy.ts';
-import { tierOf, labelOf } from '../../model.ts';
+import { labelOf, stageIndex, tierOf } from '../../model.ts';
 
 const M = REVIEWS.review.manager;
 
 export function ManagerView({ detail }: { detail: WsReviewDetail }): ReactNode {
   const { assessment, cycle, promotion } = detail;
-  if (assessment === null) return <Note>{M.notWritten}</Note>;
+  if (assessment === null) return <Note>{stageIndex(cycle.state) > stageIndex('manager_review') ? M.notWrittenClosed : M.notWritten}</Note>;
   const scale = cycle.gradeScale;
   const items = [
     { id: 'grade', term: M.grade, value: detail.proposedGrade === null ? null : <GradeChip label={labelOf(scale, detail.proposedGrade)} tier={tierOf(scale, detail.proposedGrade)} /> },

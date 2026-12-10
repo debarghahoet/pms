@@ -2,9 +2,10 @@
 // page's own header, toolbar, figures and list, with bars where the data's words will be, in the same boxes. It is
 // imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for: it reaches only the list's parts
 // that it shares with the page, never the table, the chart, the drawer or the forms.
-import { DataTable } from '@pms/ui';
+import { Card, DataTable } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { DashRow } from '../_kit/dash.tsx';
 import { CardGrid, Page } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { TARGETS } from './copy.ts';
@@ -34,7 +35,11 @@ export function TargetsPending(): ReactNode {
         </div>
         {current ? <Tiles figures={null} search={search} /> : null}
         {team ? (
-          <DataTable caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
+          <DashRow height="chart" columns="1">
+            <Card as="section" fixed icon="users" heading={TARGETS.team.heading}>
+              <DataTable flush caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} density="control" loading />
+            </Card>
+          </DashRow>
         ) : (
           <CardGrid columns={2}>
             <TargetCard target={null} showPeriod={!current} />

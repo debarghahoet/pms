@@ -97,6 +97,7 @@ export const TARGETS = {
     },
   },
   team: {
+    heading: 'Targets by person',
     caption: 'Targets of your team',
     columns: { person: 'Person', target: 'Target', achievement: 'Achievement', status: 'Status', actual: 'Actual and target', last: 'Last entry', actions: 'Actions' },
     rowActions: 'Actions',

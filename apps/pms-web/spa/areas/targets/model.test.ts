@@ -2,7 +2,7 @@
 // target takes today and who sees the team view.
 import { describe, expect, it } from 'vitest';
 import { target } from './testTarget.ts';
-import { drawerView, formatValue, isQuarter, overlapsQuarter, paceChip, periodEnded, periodWords, takesEntries, quarterBounds, quarterLabel, quarterOf, quarterWindow, targetsAccess, targetsHref, targetsSearch, targetWords } from './model.ts';
+import { drawerView, formatValue, isQuarter, overlapsQuarter, paceBarTone, paceChip, periodEnded, periodWords, takesEntries, quarterBounds, quarterLabel, quarterOf, quarterWindow, targetsAccess, targetsHref, targetsSearch, targetWords } from './model.ts';
 
 describe('the query string', () => {
   it('keeps only the keys it knows, and a drawer mode only with a target', () => {
@@ -28,6 +28,13 @@ describe('formatValue', () => {
 });
 
 describe('status', () => {
+  it("colours the achievement bar as its pace chip: green for Ahead and On pace, amber for Behind, the accent before there is a pace", () => {
+    expect(paceBarTone('ahead')).toBe('positive');
+    expect(paceBarTone('on_pace')).toBe('positive');
+    expect(paceBarTone('behind')).toBe('warning');
+    expect(paceBarTone(null)).toBe('accent');
+  });
+
   it('gives each pace a word and a shape', () => {
     expect(paceChip('behind').label).toBe('Behind');
     expect(paceChip(null).label).toBe('Not started');

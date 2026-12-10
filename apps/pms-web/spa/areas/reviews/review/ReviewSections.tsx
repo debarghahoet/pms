@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { Section } from '../../../shared/layout.tsx';
 import { Stack } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
-import { reviewsHref } from '../model.ts';
+import { reviewsHref, stageIndex } from '../model.ts';
 import { ManagerForm } from './forms/ManagerForm.tsx';
 import { SelfForm } from './forms/SelfForm.tsx';
 import { ManagerView } from './views/ManagerView.tsx';
@@ -31,7 +31,7 @@ export function SelfSection({ detail, viewOnly }: SectionProps): ReactNode {
         <SelfForm detail={detail} />
       ) : (
         <Stack>
-          {viewer.self && cycle.state !== 'self_review' && detail.self === null ? <InlineMessage variant="info">{R.notOpen.self}</InlineMessage> : null}
+          {viewer.self && stageIndex(cycle.state) < stageIndex('self_review') && detail.self === null ? <InlineMessage variant="info">{R.notOpen.self}</InlineMessage> : null}
           <SelfView detail={detail} />
         </Stack>
       )}
@@ -49,7 +49,7 @@ export function ManagerSection({ detail, viewOnly }: SectionProps): ReactNode {
         <ManagerForm detail={detail} />
       ) : (
         <Stack>
-          {viewer.recordedManager && cycle.state !== 'manager_review' && detail.assessment === null && !viewOnly ? <InlineMessage variant="info">{R.notOpen.manager}</InlineMessage> : null}
+          {viewer.recordedManager && stageIndex(cycle.state) < stageIndex('manager_review') && detail.assessment === null && !viewOnly ? <InlineMessage variant="info">{R.notOpen.manager}</InlineMessage> : null}
           <ManagerView detail={detail} />
         </Stack>
       )}

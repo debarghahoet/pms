@@ -7,7 +7,7 @@
 
   .names {
     display: grid;
-    gap: var(--space-0-5);
+    gap: var(--space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -76,13 +76,13 @@
   }
 
   /* a cell is a button, tinted by what it means (its zone: good, steady or attention) with a stronger edge of the same hue; an empty cell
-     keeps its zone at the lighter step. The count is the cell's main thing; its share and name are small and quiet under and beside it. */
+     keeps its zone at the lighter step. The count is the cell's main thing; its name is small and quiet under it. */
   .cell {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: var(--space-0-5);
+    gap: var(--space-1);
     min-inline-size: 0;
     margin: 0;
     padding: var(--space-2) var(--space-3);
@@ -124,13 +124,6 @@
     outline-offset: var(--size-focus-ring-offset);
   }
 
-  .top {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-1-5);
-    min-inline-size: 0;
-  }
-
   .count {
     flex: none;
     font-size: var(--text-3xl);
@@ -148,14 +141,7 @@
     line-height: var(--text-xs-lh);
   }
 
-  .cellShare {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    line-height: var(--text-xs-lh);
-    font-variant-numeric: var(--font-numeric);
-  }
-
-  /* on a phone the nine cells fit the card's height: the count a size smaller, the share left to the cell's name and button text */
+  /* on a phone the nine cells fit the card's height: the count a size smaller */
   @media (width < 600px) {
     .count {
       font-size: var(--text-xl);
@@ -165,10 +151,6 @@
 
     .cell {
       padding: var(--space-1) var(--space-2);
-    }
-
-    .cellShare {
-      display: none;
     }
   }
 

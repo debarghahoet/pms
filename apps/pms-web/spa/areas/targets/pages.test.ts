@@ -311,6 +311,37 @@ describe('Team targets', () => {
     expect(reads(worker, '/api/v1/targets/team')).toBe(2); // the live targets are two reads
   });
 
+  it("states the quarter once, in the toolbar: no period line under a target of that quarter, one with the other's; one chip, the entry due in the last entry cell, and a pace tick", async () => {
+    const quarter = { periodLabel: 'Q4 2026', periodFrom: '2026-10-01', periodTo: '2026-12-31' };
+    const data = [
+      target(30, { ...quarter, subject: REPORT, metricName: 'Leads generated', pace: 'behind', achievementPercent: 20, entryDue: true }),
+      target(31, { ...quarter, subject: REPORT, metricName: 'Spend', pace: 'on_pace' }),
+      target(32, { subject: REPORT, metricName: 'Calls made' }), // a month, which is not the quarter the toolbar states
+    ];
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...mine([]), ...on(WS_TARGETS_ENDPOINTS['API-221'], ({ query }) => ({ items: query.scope === 'past' ? [] : data, truncated: false, departments: [] })) });
+    await openTargets(worker, '/targets?view=team&period=2026-Q4');
+    const table = screen.getByRole('table', { name: TARGETS.team.caption });
+    const [due, onPace, month] = within(table).getAllByRole('row').slice(1) as HTMLElement[];
+    expect(within(due as HTMLElement).queryByText('Q4 2026')).toBeNull();
+    expect(within(onPace as HTMLElement).queryByText('Q4 2026')).toBeNull();
+    expect(within(month as HTMLElement).getByText('December 2026')).toBeTruthy();
+    // one status chip in the row: the pace. The due entry is said in the Last entry cell, in amber, on one line
+    expect(within(due as HTMLElement).getAllByText(TARGETS.pace.behind)).toHaveLength(1);
+    expect(within(due as HTMLElement).getAllByText(TARGETS.entryDue)).toHaveLength(1);
+    expect(within(due as HTMLElement).getByText(TARGETS.entryDue).closest('[data-component="status-chip"]')).toBeNull();
+    // the achievement is one bar with the pace's tick, in the colour of the pace chip beside it
+    for (const row of [due, onPace]) {
+      const bar = within(row as HTMLElement).getByRole('progressbar');
+      expect(bar.querySelector('[data-part="tick"]')).not.toBeNull();
+    }
+    expect(within(onPace as HTMLElement).getByRole('progressbar').getAttribute('data-tone')).toBe('positive');
+    expect(within(due as HTMLElement).getByRole('progressbar').getAttribute('data-tone')).toBe('warning');
+    // the table sits in a fixed card of a row's height, with its pager in the card's foot, so the page never grows
+    const card = table.closest('[data-component="card"]');
+    expect(card?.hasAttribute('data-fixed')).toBe(true);
+    expect(card?.closest('[data-tour="targets.list"]')).not.toBeNull();
+  });
+
   it('gives an admin the department filter, read from the URL', async () => {
     const seen: (string | undefined)[] = [];
     const worker = signedIn({ capabilities: ['workspace.admin'] }, {

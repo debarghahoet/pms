@@ -1,13 +1,12 @@
 import type { WsPeopleDepartment } from '@pms/contracts/api';
-import { Button, Dialog, InlineMessage, Select, SelectItem, TextField, toast } from '@pms/ui';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { Button, ComboBox, type ComboBoxItem, Dialog, InlineMessage, TextField, toast } from '@pms/ui';
+import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields } from '../../../shared/write.ts';
 import { FormStack } from '../components/frames.tsx';
 import { PEOPLE, refusalText } from '../copy.ts';
 import { refusalMessage, refusalOf } from '../errors.ts';
-import type { Choice } from '../model.ts';
 import { useSaveDepartment } from '../mutations.ts';
 
 const TOP = 'top';
@@ -36,7 +35,8 @@ export function DepartmentForm({ open, existing, departments, onClose }: Departm
   });
 
   // a department can sit under any other department, never itself: whether it would loop is the server's to say
-  const parents: Choice[] = [{ id: TOP, name: PEOPLE.departments.topLevel }, ...departments.filter((d) => d.id !== existing?.id).map((d) => ({ id: d.id, name: d.name }))];
+  const existingId = existing?.id;
+  const parents = useMemo<ComboBoxItem[]>(() => [{ id: TOP, label: PEOPLE.departments.topLevel }, ...departments.filter((d) => d.id !== existingId).map((d) => ({ id: d.id, label: d.name }))], [departments, existingId]);
   const refused = invalidFields(save.error);
   const reason = refusalOf(save.error);
   const nameError = shown && name.trim() === '' ? words.errors.name : refused.includes('name') ? (reason === null ? undefined : (refusalText(reason) ?? undefined)) : undefined;
@@ -67,9 +67,8 @@ export function DepartmentForm({ open, existing, departments, onClose }: Departm
     >
       <FormStack id={FORM_ID} onSubmit={submit}>
         <TextField label={words.name} value={name} onChange={setName} isRequired autoFocus {...(nameError === undefined ? {} : { errorMessage: nameError })} />
-        <Select<Choice> label={words.parent} description={words.parentHelp} items={parents} value={parent} onChange={(key) => key !== null && setParent(String(key))}>
-          {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
-        </Select>
+        {/* one department picked from data: a searchable ComboBox, as for a person's department; clearing it puts the department at the top level */}
+        <ComboBox label={words.parent} description={words.parentHelp} items={parents} selectedKey={parent} onSelectionChange={(key) => setParent(key ?? TOP)} emptyText={PEOPLE.form.departmentNoMatch} />
         <PersonPicker label={words.head} description={words.headHelp} value={head} onChange={setHead} {...(headError === undefined ? {} : { errorMessage: headError })} />
         {message === null ? null : (
           <InlineMessage variant="error" live>

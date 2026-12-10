@@ -6,9 +6,9 @@
     min-inline-size: 0;
   }
 
-  /* 24 apart: the blocks of a tab, a page's column or a drawer, as the page's header is from its body */
+  /* 32 apart: the blocks of a tab, a page's column or a drawer, as the page's sections are (ui-standards 2) */
   .stack[data-gap='section'] {
-    gap: var(--space-6);
+    gap: var(--space-8);
   }
 
   /* 16 apart: the parts of one block */
