@@ -361,6 +361,8 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     expect(within(drawer).getByText(EDITOR.title('Engineer C', 'Tech growth check-ins'))).toBeTruthy();
     type('Pointer 1 of 3', 'Shipped the billing retry fix');
     type('Pointer 2 of 3', 'Led the design review');
+    // the write drawer is in parts: the send is on the last one
+    while (screen.queryByRole('button', { name: 'Next' }) !== null) await press('Next');
     await press(EDITOR.submit('Engineer C'));
     expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'))).toBeTruthy();
     expect(router.state.location.pathname).toBe(RECORD_PATH);
