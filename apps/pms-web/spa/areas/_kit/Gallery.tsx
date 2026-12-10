@@ -3,7 +3,7 @@
 // exporter to harvest every variant (`data-component` names each one); nothing links to it from the product.
 // Wiring (the router is not this lane's file): in `spa/router.tsx`, under `signedInLayout.addChildren`, add the route
 // `createRoute({ getParentRoute: () => signedInLayout, path: '/_kit', component: KitGallery })` only when `import.meta.env.MODE === 'staging'`.
-import { AreaChart, BarList, Card, ChartLegend, DataTable, type DataTableColumn, EmptyCard, KpiStrip, KpiStripItem, SegmentedControl, SummaryRow } from '@pms/ui';
+import { AreaChart, BarList, Card, ChartLegend, DataTable, type DataTableColumn, EmptyCard, InlineMessage, KpiStrip, KpiStripItem, SegmentedControl, SummaryRow } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { Dash, DashRow } from './dash.tsx';
 
@@ -139,6 +139,8 @@ export function KitGallery(): ReactNode {
         ]}
       />
       <SummaryRow aria-label="Long values" columns={Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, label: LONG, value: LONG }))} />
+      {/* the error message shows only when a send fails, so no screen capture meets it: it is drawn here for the component export */}
+      <InlineMessage variant="error">That couldn't be sent. Check your connection and try again.</InlineMessage>
     </Dash>
   );
 }

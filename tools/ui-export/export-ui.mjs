@@ -828,7 +828,9 @@ if (wants('check-in-amend', 'check-in-amend-errors')) {
       // The reason is empty on arrival, so nothing is written.
       const next = page.getByRole('button', { name: 'Next', exact: true });
       for (let i = 0; i < 6 && (await next.count()); i++) await next.click();
-      if (await page.locator('input[type="radio"]:checked').count()) throw new Error('the amend form already has a reason, so submitting would write');
+      // only the reason group counts: the form carries the check-in's own answers, some of them radios, already chosen
+      const reason = page.getByRole('radiogroup', { name: 'Why are you changing it?' });
+      if (await reason.locator('input[type="radio"]:checked').count()) throw new Error('the amend form already has a reason, so submitting would write');
       await page.getByRole('button', { name: /^Submit the amendment/ }).click();
       await page.locator('[data-component="error-summary"]').first().waitFor({ state: 'visible', timeout: 8000 });
       await capture(page, 'check-in-amend-errors');

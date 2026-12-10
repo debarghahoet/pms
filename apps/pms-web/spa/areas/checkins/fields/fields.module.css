@@ -15,6 +15,11 @@
     margin-block-end: var(--space-1);
   }
 
+  /* a fieldset's legend is drawn outside the grid, so the group's 12 does not reach it: it keeps the whole 16 itself */
+  .group > legend {
+    padding-block-end: var(--space-4);
+  }
+
   /* a new action item: a card, 1 + 20 inset like every card (its fields have the control radius, 6 ≤ 12 − 1) */
   .newItem {
     display: grid;

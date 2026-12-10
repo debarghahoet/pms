@@ -100,4 +100,10 @@ describe('Check-ins: spacing', () => {
     expect(css).toMatch(/\.newItem \{[^}]*padding: var\(--space-5\);/);
     expect(css).toMatch(/\.newItem \+ \.newItem \{[^}]*margin-block-start: var\(--space-2\);/);
   });
+
+  it("keeps a question's heading 16 above its fields, whether it is a section's h2 or a fieldset's legend (drawn outside the grid's gap)", () => {
+    const css = read(join(ROOT, 'fields', 'fields.module.css'));
+    expect(css).toMatch(/\.group > h2 \{[^}]*margin-block-end: var\(--space-1\);/);
+    expect(css).toMatch(/\.group > legend \{[^}]*padding-block-end: var\(--space-4\);/);
+  });
 });
