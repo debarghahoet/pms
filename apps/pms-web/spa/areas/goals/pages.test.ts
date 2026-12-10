@@ -88,16 +88,16 @@ describe('Goals: the summary strip', () => {
 });
 
 describe('Goals: the empty state', () => {
-  it('says there are no goals, with the one action, and keeps the landmarks', async () => {
+  it('says there are no goals in one line, with the header\'s "New goal" the only way to add one, and keeps the landmarks', async () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([], { previous: null })), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     const { router } = await openGoals(worker);
-    expect(screen.getByText(GOALS.empty.mine.title('Q4 2026'))).toBeTruthy(); // the kit's empty card: one line
+    expect(screen.getByText(GOALS.empty.mine('Q4 2026'))).toBeTruthy(); // the kit's empty card: one line
     expect(screen.getByText(GOALS.tiles.noGoals)).toBeTruthy();
     expect(document.querySelector('[data-tour="goals.primary"]')).not.toBeNull();
     expect(document.querySelector('[data-tour="goals.list"]')).not.toBeNull();
     const buttons = within(screen.getByRole('main')).getAllByRole('button', { name: GOALS.newGoal });
-    expect(buttons).toHaveLength(2); // the header's, and the empty state's
-    await act(() => fireEvent.click(buttons[1] as HTMLElement));
+    expect(buttons).toHaveLength(1); // the header's: the empty card does not repeat it
+    await act(() => fireEvent.click(buttons[0] as HTMLElement));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ new: 'individual' }));
     expect(await screen.findByRole('dialog', { name: GOALS.form.createTitle })).toBeTruthy();
   });
@@ -116,12 +116,12 @@ describe('Goals: the empty state', () => {
     expect(text).not.toMatch(/\bof 0\b/);
   });
 
-  it('says who can set company goals, with no button for a person who cannot', async () => {
+  it('says there are no company goals in one line, with no button', async () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([])), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     await openGoals(worker, '/goals?view=company');
     const panel = screen.getByRole('tabpanel');
-    expect(within(panel).getByText(GOALS.empty.company.title('Q4 2026'))).toBeTruthy();
-    expect(within(panel).queryByRole('button', { name: GOALS.empty.company.action })).toBeNull();
+    expect(within(panel).getByText(GOALS.empty.company('Q4 2026'))).toBeTruthy();
+    expect(within(panel).queryByRole('button', { name: GOALS.newGoal })).toBeNull();
   });
 });
 
@@ -176,7 +176,7 @@ describe('Goals: a goal in the drawer', () => {
     const tabs = within(drawer).getAllByRole('tab').map((tab) => tab.textContent);
     expect(tabs).toEqual(['Key results1', 'Updates', 'Comments', 'History']);
     await act(() => fireEvent.click(within(drawer).getByRole('tab', { name: GOALS.drawer.tabs.log })));
-    expect(await within(drawer).findByText(GOALS.log.empty.title)).toBeTruthy();
+    expect(await within(drawer).findByText(GOALS.log.empty)).toBeTruthy();
   });
 
   it('opens from a row of the list, and Back closes it with the list as it was', async () => {
@@ -343,7 +343,7 @@ describe('Goals: approval from the Team tab', () => {
     expect(within(section).queryByText('Reduce build time')).toBeNull(); // gone as the press lands
     await waitFor(() => expect(posted).toEqual([{ decision: 'approve' }]));
     expect((await screen.findAllByText(GOALS.approvals.approved)).length).toBeGreaterThan(0);
-    expect(within(section).getByText(GOALS.empty.approvals.title)).toBeTruthy();
+    expect(within(section).getByText(GOALS.empty.approvals)).toBeTruthy();
   });
 
   it('needs a note to return a goal, and sends it with the decision', async () => {

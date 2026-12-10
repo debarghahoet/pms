@@ -48,7 +48,7 @@ export const STEP_HREF: Readonly<Record<WsHomeChecklistStep, string>> = {
   review_cycle: '/reviews?tab=cycles&new=1',
 };
 
-/** The date of something due: "Due Sat 12 Dec", "Due today" or "Overdue since Thu 10 Dec". */
+/** The date of something due: "Due Sat 12 Dec", "Due today" or "Was due Thu 10 Dec". */
 export function dueText(dueOn: string, today: string): string {
   const days = daysBetween(today, dueOn);
   if (days === 0) return H.when.dueToday;

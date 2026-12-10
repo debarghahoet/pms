@@ -423,7 +423,7 @@ describe('My team: the empty team, errors and loading', () => {
   it('says no one reports to the person, with no figure, no toolbar and no card', async () => {
     await openTeam(signedIn(MANAGER, team(() => EMPTY)));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TEAM.title);
-    expect(screen.getByText(TEAM.empty.title)).toBeTruthy();
+    expect(screen.getByText(TEAM.empty)).toBeTruthy();
     expect(document.querySelector('[data-component="kpi-strip"]')).toBeNull();
     expect(document.querySelector('[data-component="period-picker"]')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
@@ -539,7 +539,10 @@ describe('Person: the page', () => {
     expect(grade.getAttribute('data-family')).toBe('good'); // the top tier is green
     const feedback = section('Feedback');
     expect(feedback.textContent).toContain(PERSON.cards.feedback.note);
-    expect(within(feedback).getAllByRole('definition').map((d) => d.textContent)).toEqual(['1', '1', '1']);
+    // "Received" is the tile's figure above: the card keeps only what the tiles do not say (rule 5.3)
+    expect(within(feedback).getAllByRole('term').map((d) => d.textContent)).toEqual([PERSON.cards.feedback.requested, PERSON.cards.feedback.given]);
+    expect(within(feedback).getAllByRole('definition').map((d) => d.textContent)).toEqual(['1', '1']);
+    expect(meetings.textContent).not.toContain('Held this quarter');
   });
 
   it('keeps the quarter in the address, and reads that quarter', async () => {
@@ -556,7 +559,7 @@ describe('Person: the page', () => {
       ...PERSON_DATA,
       goals: { ...PERSON_DATA.goals, total: 0, averageProgress: null, progressChange: null, items: [] },
       targets: { ...PERSON_DATA.targets, total: 0, averageAchievement: null, items: [] },
-      oneOnOnes: { ...PERSON_DATA.oneOnOnes, meetings: [], lastOn: null },
+      oneOnOnes: { ...PERSON_DATA.oneOnOnes, meetings: [], lastOn: null, openActions: 0, overdueActions: 0 },
       checkins: { lastOn: null, nextDueOn: null, overdue: 0 },
       review: null,
       grades: [],
@@ -564,6 +567,8 @@ describe('Person: the page', () => {
     expect(within(section('Goals')).getByText(PERSON.cards.goals.empty)).toBeTruthy();
     expect(within(section('Targets')).getByText(PERSON.cards.targets.empty)).toBeTruthy();
     expect(within(section('1:1s')).getByText(PERSON.cards.oneOnOnes.empty)).toBeTruthy();
+    expect(section('1:1s').querySelector('dl')).toBeNull(); // one line, not a row of zeros under it
+    expect(section('Reviews').querySelector('dl')).toBeNull();
     expect(within(section('Check-ins')).getByText(PERSON.cards.checkins.empty)).toBeTruthy();
     expect(within(section('Reviews')).getByText(PERSON.cards.reviews.noCycle)).toBeTruthy();
     expect(within(section('Reviews')).getByText(PERSON.cards.reviews.noGrades)).toBeTruthy();

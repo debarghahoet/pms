@@ -100,3 +100,38 @@ describe('Home: components', () => {
     }
   });
 });
+
+describe('Home: one look (ui-standards 4 and 5)', () => {
+  const code = (file: string): string => read(join(ROOT, file));
+
+  it('states the period once, in the picker: no line of dates beside it', () => {
+    expect(code('pages.tsx')).not.toMatch(/shortDay|\bstart=\{/);
+    expect(code('components/panels/panels.module.css')).not.toMatch(/\.range\b/);
+  });
+
+  it('puts one filled action in the header, and the other in a quiet "More actions" menu', () => {
+    const header = code('pages.tsx').slice(code('pages.tsx').indexOf('actions={'), code('pages.tsx').indexOf('>\n      {home.outOfDate'));
+    expect([...header.matchAll(/<NavButton/g)]).toHaveLength(1);
+    expect(header).toMatch(/<Menu kind="more" label=\{H\.moreActions\}/);
+  });
+
+  it('gives a card header only its fixed slots: the getting-started card has no subtitle and no loose actions, only its menu', () => {
+    const card = code('components/checklist/ChecklistCard.tsx');
+    expect(card).not.toMatch(/\bdescription=|\bactions=/);
+    expect(card).toMatch(/\bmore=\{/);
+    expect(card).not.toMatch(/<Button/);
+    for (const file of ['components/panels/GoalProgressCard.tsx']) expect(code(file), file).not.toMatch(/\bactions=/); // the view switch has its own slot
+  });
+
+  it('keeps every table row at 44: no compact density', () => {
+    for (const file of FILES.filter((candidate) => candidate.endsWith('.tsx'))) expect(read(file), rel(file)).not.toMatch(/density=/);
+  });
+
+  it('draws an empty card as one line, and a button only where the person can fix it and the header does not offer it', () => {
+    const copy = code('copy.ts');
+    expect(copy).not.toMatch(/empty:\s*\{[^}]*body:/);
+    expect(code('components/panels/AttentionCard.tsx')).not.toMatch(/HomeEmptyCard[^\n]*action=/);
+    expect(code('components/panels/UpNextCard.tsx')).not.toMatch(/HomeEmptyCard[^\n]*action=/);
+    expect(code('components/panels/TargetsMonthCard.tsx')).not.toMatch(/HomeEmptyCard[^\n]*action=/);
+  });
+});
