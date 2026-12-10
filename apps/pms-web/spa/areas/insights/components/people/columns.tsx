@@ -3,7 +3,7 @@ import { type DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../../format.ts';
 import { INSIGHTS } from '../../copy.ts';
-import { compactCount as count, countOrDash } from '../../format.ts';
+import { compactCount as count, countOrDash, shareOrOutOf } from '../../format.ts';
 import { Muted } from '../Muted.tsx';
 import { type PeopleColumnId, PEOPLE_COLUMN_SPECS } from './columnSpecs.ts';
 import { PersonCell } from './PersonCell.tsx';
@@ -19,7 +19,7 @@ const CELLS: Record<PeopleColumnId, (row: WsInsightsPerson) => ReactNode> = {
   updated: (row) => num(count(row.goals - row.goalsStale)),
   offTrack: (row) => num(count(row.goalsOffTrack)),
   atRisk: (row) => num(count(row.goalsAtRisk)),
-  aligned: (row) => num(countOrDash(row.alignedPercent, INSIGHTS.tiles.percent)),
+  aligned: (row) => num(shareOrOutOf(row.alignedPercent, row.goals)),
   target: (row) => num(countOrDash(row.targetAchievement, INSIGHTS.tiles.percent)),
   lastOneOnOne: (row) => num(row.lastOneOnOneOn === null ? INSIGHTS.people.never : formatDate(row.lastOneOnOneOn, { dense: true })),
   // none given and none received is no figure, not "0 / 0" (ui-standards, a figure over nothing)

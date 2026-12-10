@@ -11,9 +11,8 @@ export const TASKS = {
    * opening date, which API-007 doesn't send yet.
    */
   empty: 'Nothing to do right now.',
-  emptyBody: 'When a check-in opens for you, it shows here with its due date.',
   /** The card the tasks sit in, the filter over it, and how a row says when. */
-  card: { heading: 'Open tasks', info: 'Check-ins to hold and to acknowledge, the most urgent first.', more: 'More for open tasks', filterLabel: 'Task filters', sharedFoot: (context: string) => `All from ${context}` },
+  card: { heading: 'Open tasks', info: 'Check-ins to hold and to acknowledge, the most urgent first.', more: 'More for open tasks', filterLabel: 'Task filters', sharedFoot: (context: string) => `Each task is from ${context}` },
   /** The due filter: its label sits inside the control ("Due: All"), its first choice filters nothing. */
   filters: { label: 'Due', all: 'All', overdue: 'Overdue', thisWeek: 'This week', later: 'Later' } as const,
   row: {
@@ -36,7 +35,7 @@ export const TASKS = {
   /** No list could be read on this visit *(proposal)*. */
   failed: "Your tasks couldn't be loaded.",
   /** SCR-02's error state: the last list stays, with this note *(proposal: the words around "may be out of date")*. */
-  outOfDate: "This list may be out of date. It couldn't be refreshed.",
+  outOfDate: "Showing the last list we loaded. It couldn't be refreshed.",
   /**
    * Reads the list again. Not "Try again": the notice bar's, which may show at the same time, only asks whether the
    * PMS answers *(proposal)*.

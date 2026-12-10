@@ -37,23 +37,11 @@ export function TeamTab(): ReactNode {
     );
 
   const noMatch = (
-    <PageEmpty title={T.noMatch.title} level={3} action={<Button onPress={() => go(reviewsHref({ ...search, tab: 'team' }, { show: undefined }))}>{T.noMatch.action}</Button>}>
-      {T.noMatch.body}
-    </PageEmpty>
+    <PageEmpty title={T.noMatch.title} level={3} action={<Button variant="quiet" onPress={() => go(reviewsHref({ ...search, tab: 'team' }, { show: undefined }))}>{T.noMatch.action}</Button>} />
   );
   /** Nothing to review yet: an h2 under the page's title when it stands alone, an h3 inside the table's card. */
   const nothing = (level: 2 | 3): ReactNode => (
-    <PageEmpty
-      title={T.empty.title}
-      level={level}
-      action={
-        <Button variant="primary" data-tour="reviews.primary" onPress={() => go(reviewsHref({}, {}))}>
-          {T.empty.action}
-        </Button>
-      }
-    >
-      {T.empty.body}
-    </PageEmpty>
+    <PageEmpty title={T.empty.title} level={level} />
   );
 
   return (

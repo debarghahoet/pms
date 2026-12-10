@@ -140,7 +140,7 @@ describe('Insights: the overview', () => {
       expect(main().getByRole('group', { name: label })).toBeTruthy();
     }
     const strip = within(screen.getByRole('group', { name: INSIGHTS.tiles.label }));
-    expect(strip.getByText(INSIGHTS.tiles.stale(1))).toBeTruthy();
+    expect(strip.getByText(INSIGHTS.tiles.stale(1, 5))).toBeTruthy();
     // the average's line says what the average is over, not how many are behind: that is the attention list's row, so it is said once
     expect(strip.getByText(INSIGHTS.tiles.across(2))).toBeTruthy();
     expect(strip.queryByText(/\d+ (of \d+ )?behind/)).toBeNull();
@@ -181,7 +181,7 @@ describe('Insights: the overview', () => {
     const coloured = [...document.querySelectorAll('[data-component="kpi-strip-item"][data-tone]')];
     expect(coloured).toHaveLength(1);
     expect(coloured[0]?.getAttribute('aria-labelledby')).toBeTruthy();
-    // a count of none stays ink; a count of some takes its state's colour, and the glyphs stay bare and muted
+    // a count is ink, of none or of some: only a glyph takes its state's colour, and a row of none keeps it muted
     expect(row.querySelector('[data-tone]')).toBeNull();
     expect(document.querySelectorAll('[data-urgency]')).toHaveLength(0);
   });

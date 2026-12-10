@@ -4,7 +4,7 @@ import { StatusChip } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { REVIEWS } from '../copy.ts';
-import type { GradeTier } from '../model.ts';
+import { type GradeTier, shortGrade } from '../model.ts';
 import { Muted } from './layout.tsx';
 
 /** A cycle's stage, always in words, with the colour and shape of its family. */
@@ -21,14 +21,14 @@ function TierChip({ tier, children }: { tier: GradeTier | null | undefined; chil
 }
 
 /**
- * A grade for a table: the first word of its name ("Meets") on one line that never wraps, in the family of its place in the scale.
- * The whole name is the chip's tooltip, and the word is what says it: the colour only echoes it.
+ * A grade for a table: its short name ("Meets", "Partially meets") on one line that never wraps, in the family of its place in the scale.
+ * The whole name is the chip's tooltip, and the words are what says it: the colour only echoes it.
  */
 export function GradeTag({ label, tier }: { label: string | null; tier?: GradeTier | null }): ReactNode {
   if (label === null) return <Muted>{REVIEWS.noGrade}</Muted>;
   return (
     <span title={label}>
-      <TierChip tier={tier}>{label.split(/\s+/)[0] ?? label}</TierChip>
+      <TierChip tier={tier}>{shortGrade(label)}</TierChip>
     </span>
   );
 }

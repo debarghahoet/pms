@@ -165,6 +165,32 @@ export const charLength = (text: string): number => [...text].length;
 /** A whole percent of `part` in `total`, 0 with none. */
 export const percentOf = (part: number, total: number): number => (total === 0 ? 0 : Math.round((part * 100) / total));
 
+/**
+ * The people each expected share stands for, as whole people that add up to the people there are (largest remainder): the shares of
+ * 100 % of 37 people are never 38 when added. A grade without a share stays null. Shares that do not add to 100 are scaled to what they add to.
+ */
+export function expectedPeople(shares: readonly (number | null)[], total: number): (number | null)[] {
+  const sum = shares.reduce<number>((all, share) => all + (share ?? 0), 0);
+  if (sum <= 0 || total <= 0) return shares.map((share) => (share === null ? null : 0));
+  const target = Math.round((total * Math.min(sum, 100)) / 100);
+  const exact = shares.map((share) => (share === null ? 0 : (share * total) / 100));
+  const counts = exact.map((value) => Math.floor(value));
+  let left = target - counts.reduce((all, count) => all + count, 0);
+  const order = exact.map((value, index) => ({ index, rest: value - Math.floor(value) })).filter(({ index }) => shares[index] !== null).sort((a, b) => b.rest - a.rest || a.index - b.index);
+  for (const { index } of order) {
+    if (left <= 0) break;
+    counts[index] = (counts[index] ?? 0) + 1;
+    left -= 1;
+  }
+  return shares.map((share, index) => (share === null ? null : (counts[index] ?? 0)));
+}
+
+/**
+ * A grade's one short name: the name without a closing "expectations" ("Meets expectations" is "Meets", "Partially meets expectations"
+ * is "Partially meets", "Needs improvement" and "Outstanding" are whole). Never a first word on its own.
+ */
+export const shortGrade = (label: string): string => label.replace(/\s+expectations$/i, '').trim() || label;
+
 /** A grade key for a label that has none yet: lower case letters, digits and underscores, starting with a letter, 40 at most, not in `taken`. */
 export function keyFor(label: string, taken: ReadonlySet<string>): string {
   const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^[^a-z]+/, '').slice(0, 36) || 'grade';

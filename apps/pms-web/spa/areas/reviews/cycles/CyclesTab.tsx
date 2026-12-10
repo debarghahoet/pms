@@ -34,12 +34,10 @@ export function CyclesTab(): ReactNode {
   );
 
   return (
-    <ReviewsFrame tabs={tabs} current="cycles" actions={cycles.length === 0 ? null : create(REVIEWS.cycles.create)}>
+    <ReviewsFrame tabs={tabs} current="cycles" actions={create(REVIEWS.cycles.create)}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
       {latest === undefined ? (
-        <PageEmpty title={REVIEWS.cycles.empty.title} action={create(REVIEWS.cycles.empty.action)}>
-          {REVIEWS.cycles.empty.body}
-        </PageEmpty>
+        <PageEmpty title={REVIEWS.cycles.empty.title} />
       ) : (
         <>
           <CycleTiles cycle={latest} href={open(latest.id)} />

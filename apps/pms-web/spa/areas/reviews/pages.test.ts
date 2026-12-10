@@ -166,7 +166,6 @@ describe('My reviews', () => {
   it('says there are no reviews yet, with nothing to press, to a person who can do nothing about it', async () => {
     await openApp('/reviews', signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => ({ items: [] }))));
     expect(screen.getByText(REVIEWS.mine.empty.title)).toBeTruthy();
-    expect(screen.getByText(REVIEWS.mine.empty.body)).toBeTruthy();
     expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
   });
 
@@ -302,11 +301,11 @@ describe('Team reviews', () => {
     expect(card.closest('[data-tour="reviews.list"]')?.getAttribute('data-height')).toBe('chart');
   });
 
-  it('says there is nothing for the team yet, with one way on', async () => {
+  it('says there is nothing for the team yet, in one line with no button', async () => {
     const worker = signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-281'], () => ({ cycles: [], cycle: null, items: [] })));
     await openApp('/reviews?tab=team', worker);
     expect(screen.getByText(REVIEWS.team.empty.title)).toBeTruthy();
-    expect(screen.getByRole('button', { name: REVIEWS.team.empty.action }).getAttribute('data-tour')).toBe('reviews.primary');
+    expect(within(screen.getByRole('main')).queryByRole('button')).toBeNull();
   });
 });
 
@@ -446,11 +445,10 @@ describe('Cycles', () => {
     await waitFor(() => expect(bodies).toEqual([{ kind: 'self', dueOn: '2099-02-02', reviewIds: [fakeId(202)] }]));
   });
 
-  it('says there are no cycles, with one primary action', async () => {
+  it('says there are no cycles in one line, and keeps the header button', async () => {
     await openApp('/reviews?tab=cycles', signedIn(ADMIN, on(WS_REVIEWS_ENDPOINTS['API-287'], () => ({ items: [] }))));
     expect(screen.getByText(REVIEWS.cycles.empty.title)).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: REVIEWS.cycles.empty.action })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: REVIEWS.cycles.create })).toBeNull();
+    expect(screen.getAllByRole('button', { name: REVIEWS.cycles.create })).toHaveLength(1);
   });
 
   it('makes a cycle from the drawer: defaults filled in, the name checked, a toast on success and the list read again', async () => {

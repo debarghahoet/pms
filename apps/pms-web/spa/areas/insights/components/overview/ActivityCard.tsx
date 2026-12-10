@@ -28,7 +28,8 @@ export function ActivityCard({ overview }: Pick<OverviewProps, 'overview'>): Rea
       <div className={styles.chartBody}>
         <ChartLegend
           className={cx(styles.legend)}
-          items={[
+          // a chart with nothing to draw has no legend (while it loads, the legend keeps its boxes)
+          items={overview !== null && sum(goals) + sum(meetings) === 0 ? [] : [
             { label: A.goals, tone: 'primary', shape: 'line', ...(overview === null ? {} : { total: count(sum(goals)) }) },
             { label: A.meetings, tone: 'secondary', shape: 'line', ...(overview === null ? {} : { total: count(sum(meetings)) }) },
           ]}
