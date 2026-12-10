@@ -171,7 +171,8 @@ export const HOME_PAGE = {
 
   /** The progress chart: mine against my team's (or the company's). */
   progress: {
-    title: 'Goal progress over time',
+    /** Short enough to sit whole beside the view switch and the menu in a phone's card header (118 px at 15, in 129). */
+    title: 'Progress over time',
     more: 'More for goal progress',
     open: 'Open goals',
     chartType: 'Chart type',

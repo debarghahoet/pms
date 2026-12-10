@@ -60,6 +60,9 @@ describe('Home: the chart card at a narrow width', () => {
     // the header is the card's first child; its title block (the header's second child) may shrink to nothing, and the title fades out
     expect(css).toMatch(/\.chartCard > :first-child \{\s*flex-wrap: nowrap;/);
     expect(css).toMatch(/\.chartCard > :first-child > :nth-child\(2\) \{\s*min-inline-size: 0;/);
+    // on a phone the header's icon tile leaves, so the whole title fits beside the 78 px switch and the 44 px menu (measured at 360: 126 of 129)
+    expect(css).toMatch(/@media \(width < 600px\) \{\s*\.chartCard > :first-child > :first-child \{\s*display: none;/);
+    expect(read(join(ROOT, 'copy.ts'))).toMatch(/title: 'Progress over time'/);
   });
 
   it('gives its list and panel cards three text sizes each, and its list rows 12 px meta lines', () => {

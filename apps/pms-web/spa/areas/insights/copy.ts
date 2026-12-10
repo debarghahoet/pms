@@ -1,6 +1,7 @@
 // The insights area's words. Plain words, sentence case. Counts, dates and statuses only are ever shown here: never a
 // goal's title, a note, an answer or a review's text. A person is never named in this file.
 import type { WsInsightsReviewStage } from '@pms/contracts/api';
+import { formatCount } from '../../format.ts';
 
 /** A count for a short line: in full up to 99,999, then short ("12L"). */
 const short = (n: number): string => n.toLocaleString('en-IN', n >= 100_000 ? { notation: 'compact', maximumFractionDigits: 1 } : {});
@@ -62,8 +63,8 @@ export const INSIGHTS = {
     title: 'Needs attention',
     info: 'What most needs a conversation, and the people behind it.',
     more: 'More for needs attention',
-    /** A row's link name: it starts with the words and the figure the row shows, then says where it goes. */
-    rowName: (line: string, n: number): string => `${line} ${n}. See the people.`,
+    /** A row's link name: it starts with the words and the figure exactly as the row shows them (the figure in the Indian format, "1,20,000"), then says where it goes. */
+    rowName: (line: string, n: number): string => `${line} ${formatCount(n)}. See the people.`,
     rows: {
       goals_stale: 'Goals not updated in 14 days',
       goals_awaiting_approval: 'Goals waiting for approval',

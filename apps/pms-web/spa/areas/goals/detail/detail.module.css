@@ -1,6 +1,54 @@
 /* The goal drawer: its sections 24 apart, each a heading and its content, the key results, the aligned goals and the
    comment thread. Tokens only. */
 @layer components {
+  /* the strip at the drawer's top: label over value, every column at its natural width, wrapping onto a second line when they do not fit.
+     Nothing in it is masked or cut: a status and a date are whole. Ladder: a column's lines 4, column to column 20, line to line 12. */
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+
+  .summaryColumn {
+    display: grid;
+    flex: 0 1 auto;
+    align-content: start;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .summaryLabel {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
+    white-space: nowrap;
+  }
+
+  .summaryValue {
+    margin: 0;
+    min-inline-size: 0;
+    color: var(--color-text);
+    font-size: var(--text-md);
+    line-height: var(--text-md-lh);
+    font-weight: var(--text-md-weight);
+    letter-spacing: var(--text-md-tracking);
+    font-variant-numeric: var(--font-numeric);
+    overflow-wrap: anywhere;
+  }
+
+  .summaryBar {
+    display: grid;
+    margin: 0;
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+
   /* a goal named in a row of the drawer: a quiet button that reads as its value, starting where the other values start */
   .hop[data-variant="quiet"] {
     place-items: center start;

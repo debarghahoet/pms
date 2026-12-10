@@ -10,6 +10,7 @@
   /* a tile's line that must stay one line: it fades out at its end, and its whole words are in the page */
   .oneLine {
     display: block;
+    flex: 1 1 auto;                                           /* as wide as the line allows, so the fade lands at the tile's edge and words that fit are not faded */
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow: hidden;

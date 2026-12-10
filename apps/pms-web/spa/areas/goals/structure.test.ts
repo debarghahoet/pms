@@ -17,6 +17,18 @@ function sources(dir: string): string[] {
   });
 }
 
+describe('Goals: the drawer\'s top strip', () => {
+  it('never cuts a status or a date: its columns wrap, with no mask, ellipsis or hidden overflow on any part of it', () => {
+    const css = readFileSync(join(ROOT, 'detail/detail.module.css'), 'utf8');
+    const rules = [...css.matchAll(/\.(summary|summaryColumn|summaryLabel|summaryValue|summaryBar)\s*\{([^}]*)\}/g)];
+    expect(rules.map((rule) => rule[1])).toEqual(['summary', 'summaryColumn', 'summaryLabel', 'summaryValue', 'summaryBar']);
+    for (const rule of rules) expect(rule[2], `.${rule[1]}`).not.toMatch(/mask-image|text-overflow|overflow(-x|-y)?:\s*hidden/);
+    expect(rules[0]?.[2]).toMatch(/flex-wrap:\s*wrap/); // a second line, not a cut
+    // the drawer does not use the kit's SummaryRow, which fades each value out at its edge
+    expect(readFileSync(join(ROOT, 'detail/GoalSummary.tsx'), 'utf8')).not.toMatch(/SummaryRow/);
+  });
+});
+
 const FILES = sources(ROOT);
 const COMPONENTS = FILES.filter((file) => file.endsWith('.tsx'));
 const read = (path: string): string => readFileSync(path, 'utf8');

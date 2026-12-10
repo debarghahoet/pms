@@ -27,15 +27,22 @@
     min-block-size: var(--space-5);
   }
 
-  /* the chart card's header keeps its title, view switch and menu on one line at any width, so the plot below always has its room: a title
-     that does not fit fades out at its edge (ui-standards 1.7) and is whole in its tooltip, where the controls would have wrapped to a second line.
-     The header is the card's first child and its title block the header's second. */
+  /* the chart card's header keeps its title, view switch and menu on one line at any width, so the plot below always has its room: where the
+     controls would have wrapped to a second line (a phone: 44 high controls), the title gives way instead, fading out at its edge
+     (ui-standards 1.7) and whole in its tooltip. The header is the card's first child, its icon tile the header's first and its title block
+     its second. On a phone the icon tile (decoration, optional in a header) leaves, so the whole title and the two controls fit. */
   .chartCard > :first-child {
     flex-wrap: nowrap;
   }
 
   .chartCard > :first-child > :nth-child(2) {
     min-inline-size: 0;
+  }
+
+  @media (width < 600px) {
+    .chartCard > :first-child > :first-child {
+      display: none;
+    }
   }
 
   /* the gauge card: the gauge, then two small facts under it, centred in the body */

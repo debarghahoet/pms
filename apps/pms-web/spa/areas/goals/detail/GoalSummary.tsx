@@ -1,7 +1,7 @@
-// The top of a goal's details: the summary row (owner, quarter, progress, status, last update), what the approval is waiting
+// The top of a goal's details: the summary strip (owner, quarter, progress, status, last update; none of it cut off), what the approval is waiting
 // on, where it aligns and its description. One status chip: a goal under way shows how it is going, the others where they are.
 import type { WsOkrObjectiveDetail } from '@pms/contracts/api';
-import { InlineMessage, PlainText, SummaryList, SummaryRow } from '@pms/ui';
+import { InlineMessage, PlainText, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { PersonCell } from '../components/cells.tsx';
 import { BAR_TONE, StagePill, StatusPill } from '../components/chips.tsx';
@@ -9,6 +9,7 @@ import { Muted } from '../components/text.tsx';
 import { GOALS } from '../copy.ts';
 import { updatedOn } from '../model.ts';
 import { Block } from './Block.tsx';
+import { DrawerSummary } from './DrawerSummary.tsx';
 import { HopButton } from './HopButton.tsx';
 
 export function GoalSummary({ detail, onHop }: { detail: WsOkrObjectiveDetail; onHop: (id: string) => void }): ReactNode {
@@ -16,7 +17,7 @@ export function GoalSummary({ detail, onHop }: { detail: WsOkrObjectiveDetail; o
   const returned = o.state === 'draft' && o.approvalState === 'returned' && o.decisionNote !== null;
   return (
     <Block>
-      <SummaryRow
+      <DrawerSummary
         aria-label={GOALS.drawer.summaryLabel}
         columns={[
           { id: 'owner', label: GOALS.drawer.owner, value: <PersonCell name={o.owner.displayName} /> },

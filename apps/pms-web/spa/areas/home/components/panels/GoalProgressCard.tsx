@@ -1,4 +1,4 @@
-// "Goal progress over time": the person's goals against their team's (or, with no team, the company's) week by week, as a
+// "Progress over time": the person's goals against their team's (or, with no team, the company's) week by week, as a
 // smooth line or as columns. The chart is the card's whole body; its two lines are named in the legend above it.
 import type { WsHome } from '@pms/contracts/api';
 import { AreaChart, Card, ChartLegend, SegmentedControl, cx } from '@pms/ui';

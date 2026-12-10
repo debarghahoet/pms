@@ -96,6 +96,13 @@ describe('Insights with 500 people, long names and 7-digit values', () => {
     expect(screen.getByRole('group', { name: INSIGHTS.tiles.goals }).textContent).toContain('12.3L');
     // the attention list is six rows at most, however large the counts
     expect(within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getAllByRole('listitem')).toHaveLength(6);
+    // each row's link name starts with the words and the figure it shows, in the same format ("12,34,567", not 1234567), so a 7-digit count keeps WCAG 2.5.3
+    const links = within(screen.getByRole('region', { name: INSIGHTS.attention.title })).getAllByRole('link');
+    expect(links.some((link) => link.textContent?.endsWith(' 12,34,567'))).toBe(true);
+    for (const link of links) {
+      expect(link.textContent).toMatch(/ [\d,]+$/);
+      expect(link.getAttribute('aria-label')?.startsWith(link.textContent ?? '|')).toBe(true);
+    }
   });
 
   it('draws one page of the People table, never all 500, in a fixed card with the pager in its foot', async () => {
