@@ -52,7 +52,8 @@ export function DistributionCard({ calibration, picked }: { calibration: WsRevie
       <div className={styles.chartBody}>
         <ChartLegend
           className={cx(styles.legend)}
-          items={[
+          // a chart with nothing to draw has no legend
+          items={empty ? [] : [
             { label: D.people, tone: 'primary', total: String(people) },
             // the dashed marker is drawn on the columns only; the bars of a phone say the expected figure in words
             ...(narrow ? [] : [{ label: D.expectedLegend, tone: 'muted' as const, shape: 'dash' as const, total: String(expected.reduce<number>((sum, count) => sum + (count ?? 0), 0)) }]),

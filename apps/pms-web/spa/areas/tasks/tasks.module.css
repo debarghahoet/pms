@@ -6,6 +6,7 @@
   .rows {
     display: grid;
     grid-auto-rows: minmax(var(--size-row-list), auto);
+    align-content: start;                                     /* the first row sits right under the header, never centred or stretched in a tall card */
     margin: 0;
     padding: 0;
     list-style: none;

@@ -40,6 +40,7 @@ export function PotentialGrid({ calibration, onOpen }: PotentialGridProps): Reac
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const peopleIn = (band: WsReviewBand, potential: WsReviewPotential): readonly string[] =>
     (calibration.grid.find((cell) => cell.band === band && cell.potential === potential)?.people ?? []).map((person) => person.displayName);
+  const placed = calibration.grid.reduce((all, cell) => all + cell.people.length, 0);
   const total = calibration.rows.filter((row) => !row.own).length;
 
   const move = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -62,7 +63,8 @@ export function PotentialGrid({ calibration, onOpen }: PotentialGridProps): Reac
       heading={G.heading}
       footer={
         <ChartLegend
-          items={[
+          // nobody on the grid: nothing is coloured to explain
+          items={placed === 0 ? [] : [
             { label: G.zones.good, tone: 'good' },
             { label: G.zones.steady, tone: 'steady' },
             { label: G.zones.attention, tone: 'attention' },
