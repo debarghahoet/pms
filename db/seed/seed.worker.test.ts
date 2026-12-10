@@ -285,14 +285,9 @@ describe('the workspace demo data in the plain tier', () => {
     const entries = await all<{ value: number }>(`SELECT value FROM ws_target_entry`);
     expect(entries.length).toBeGreaterThan(0);
     expect(entries.every((e) => e.value % 1000 === 0)).toBe(true);
-    // the reviews: the current half at its manager step with mixed stages, and an older closed cycle with published grades from its own scale
+    // the reviews: the current half in calibration (the calibration tests below), and an older closed cycle with published grades from its own scale
     const cycles = await all<{ state: string }>(`SELECT state FROM ws_review_cycle ORDER BY state`);
-    expect(cycles.map((c) => c.state)).toEqual(['closed', 'manager_review']);
-    const stages = await all<{ stage: string }>(
-      `SELECT DISTINCT CASE WHEN manager_submitted_at IS NOT NULL THEN 'both' WHEN self_submitted_at IS NOT NULL THEN 'self' ELSE 'none' END AS stage
-         FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id WHERE c.state = 'manager_review'`,
-    );
-    expect(stages.map((r) => r.stage).sort()).toEqual(['both', 'none', 'self']);
+    expect(cycles.map((c) => c.state)).toEqual(['calibration', 'closed']);
     const published = await all<{ final_grade: string; scale: string }>(
       `SELECT r.final_grade, c.grade_scale_json AS scale FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id WHERE r.published_at IS NOT NULL`,
     );
@@ -306,11 +301,99 @@ describe('the workspace demo data in the plain tier', () => {
     ).toBe(2);
   });
 
+  it('has the current review cycle in calibration with 40 people: most graded by their manager, a third of those final, a few still waiting', async () => {
+    const cycle = await one<{ id: string; name: string; state: string }>(`SELECT id, name, state FROM ws_review_cycle WHERE state <> 'closed'`);
+    expect(cycle).toMatchObject({ name: 'Half-year review, H2 2026', state: 'calibration' });
+    const c = await one<{ total: number; proposed: number; final: number; waiting: number; published: number; unpotential: number; sealed: number }>(
+      `SELECT count(*) AS total, count(proposed_grade) AS proposed, count(final_grade) AS final, sum(proposed_grade IS NULL AND final_grade IS NULL) AS waiting,
+              count(published_at) AS published, sum(proposed_grade IS NOT NULL AND proposed_potential IS NULL) AS unpotential,
+              count(self_ct) + count(manager_ct) + count(promotion_note_ct) + count(calibration_note_ct) + count(ack_note_ct) AS sealed
+         FROM ws_review WHERE cycle_id = ?`,
+      cycle.id,
+    );
+    expect(c).toMatchObject({ total: 40, proposed: 34, final: 12, waiting: 6, published: 0, unpotential: 0, sealed: 0 });
+    // a final grade is the proposed one, with its potential; a waiting review has its self review in and nothing of the manager's
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_review WHERE cycle_id = ?1 AND final_grade IS NOT NULL AND (final_grade <> proposed_grade OR final_potential IS NOT proposed_potential)`, cycle.id)).n).toBe(0);
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_review WHERE cycle_id = ?1 AND proposed_grade IS NULL AND (self_submitted_at IS NULL OR manager_submitted_at IS NOT NULL)`, cycle.id)).n).toBe(0);
+    // every grade is on the cycle's scale and every person has a manager, who is not themself
+    const scale = JSON.parse((await one<{ scale: string }>(`SELECT grade_scale_json AS scale FROM ws_review_cycle WHERE id = ?`, cycle.id)).scale) as { key: string }[];
+    const grades = await all<{ proposed_grade: string }>(`SELECT DISTINCT proposed_grade FROM ws_review WHERE cycle_id = ? AND proposed_grade IS NOT NULL`, cycle.id);
+    expect(grades.length).toBeGreaterThan(2);
+    for (const g of grades) expect(scale.map((x) => x.key)).toContain(g.proposed_grade);
+    // the Calibration tiles ("In the cycle", "Graded", "Waiting on a manager", "Published") and the distribution's legend total (people with a grade) share no figure (rule 5.3)
+    const figures = [c.total, c.final, c.waiting, c.published, c.proposed];
+    expect(new Set(figures).size).toBe(figures.length);
+    // the people the screens are built around are in it, and the seed's own nine
+    const named = await all<{ name: string }>(
+      `SELECT p.display_name AS name FROM ws_review r JOIN person p ON p.id = r.subject_person_id WHERE r.cycle_id = ? AND p.display_name IN ('Tech Manager A', 'Tech Engineer 07', 'Tech Engineer 04', 'Tech System Admin', 'Product Member 01', 'Marketing Content 01')`,
+      cycle.id,
+    );
+    expect(named).toHaveLength(6);
+  });
+
+  it("gives every person's goals of a quarter weights that add to 100", async () => {
+    const rows = await all<{ owner: string; period_key: string; total: number }>(
+      `SELECT p.display_name AS owner, o.period_key, sum(o.weight) AS total FROM ws_objective o JOIN person p ON p.id = o.owner_person_id
+        WHERE o.level = 'individual' AND o.state <> 'cancelled' GROUP BY o.owner_person_id, o.period_key`,
+    );
+    expect(rows.length).toBeGreaterThan(15);
+    for (const r of rows) expect(r.total, `${r.owner} ${r.period_key}`).toBe(100);
+    expect(rows.filter((r) => r.period_key === '2026-Q4').length).toBeGreaterThan(12);
+  });
+
+  it("gives Tech Manager A and each of his reports this quarter's goals with their weekly history, and targets", async () => {
+    const people = await all<{ name: string; goals: number; targets: number; updates: number }>(
+      `SELECT p.display_name AS name,
+              (SELECT count(*) FROM ws_objective o WHERE o.owner_person_id = p.id AND o.period_key = '2026-Q4' AND o.state = 'active') AS goals,
+              (SELECT count(*) FROM ws_target t WHERE t.subject_person_id = p.id AND t.period_label = '2026 Q4') AS targets,
+              (SELECT count(*) FROM ws_kr_update u JOIN ws_key_result k ON k.id = u.key_result_id JOIN ws_objective o ON o.id = k.objective_id
+                WHERE o.owner_person_id = p.id AND o.period_key = '2026-Q4') AS updates
+         FROM person p WHERE p.display_name = 'Tech Manager A' OR p.id IN (SELECT person_id FROM reporting_line WHERE manager_person_id = (SELECT id FROM person WHERE display_name = 'Tech Manager A') AND valid_to IS NULL)
+        ORDER BY p.display_name`,
+    );
+    expect(people.map((p) => p.name)).toEqual([
+      'Tech Engineer 01', 'Tech Engineer 02', 'Tech Engineer 03', 'Tech Engineer 04', 'Tech Engineer 05', 'Tech Engineer 06', 'Tech Engineer 07', 'Tech Manager A', 'Tech System Admin',
+    ]);
+    for (const p of people) {
+      expect(p.goals, p.name).toBeGreaterThan(0);
+      expect(p.updates, p.name).toBeGreaterThan(3);
+    }
+    // targets: the seed's own plans give some of them one, and the showcase the rest
+    for (const p of people) expect(p.targets, p.name).toBeGreaterThan(0);
+    // Tech Manager A also has the last quarter's goals, closed, and a closed target's entries
+    const last = await one<{ goals: number; targets: number }>(
+      `SELECT (SELECT count(*) FROM ws_objective o JOIN person p ON p.id = o.owner_person_id WHERE p.display_name = 'Tech Manager A' AND o.period_key = '2026-Q3' AND o.state = 'closed') AS goals,
+              (SELECT count(*) FROM ws_target t JOIN person p ON p.id = t.subject_person_id WHERE p.display_name = 'Tech Manager A' AND t.period_label = '2026 Q3') AS targets`,
+    );
+    expect(last.goals).toBe(2);
+    expect(last.targets).toBe(1);
+  });
+
+  it("keeps each goal's status the worst of its key results' latest, and each target with entries inside its period and before the as-of day", async () => {
+    const wrong = await all<{ title: string }>(
+      `SELECT o.title FROM ws_objective o WHERE o.state <> 'cancelled' AND o.status <> (
+         SELECT CASE max(CASE u.status WHEN 'off_track' THEN 3 WHEN 'at_risk' THEN 2 ELSE 1 END) WHEN 3 THEN 'off_track' WHEN 2 THEN 'at_risk' ELSE 'on_track' END
+           FROM ws_key_result k JOIN ws_kr_update u ON u.key_result_id = k.id
+          WHERE k.objective_id = o.id AND u.id = (SELECT u2.id FROM ws_kr_update u2 WHERE u2.key_result_id = k.id ORDER BY u2.created_at DESC, u2.rowid DESC LIMIT 1))`,
+    );
+    expect(wrong).toEqual([]);
+    const outside = await one<{ n: number }>(
+      `SELECT count(*) AS n FROM ws_target_entry e JOIN ws_target t ON t.id = e.target_id WHERE e.entry_on < t.period_from OR e.entry_on > t.period_to OR e.entry_on > ?1`,
+      seed.asOf,
+    );
+    expect(outside.n).toBe(0);
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_target t WHERE NOT EXISTS (SELECT 1 FROM ws_target_entry e WHERE e.target_id = t.id)`)).n).toBe(0);
+    // the change log is the app's own wording, and every goal of the showcase has one
+    const actions = await all<{ action: string }>(`SELECT DISTINCT action FROM ws_activity WHERE entity_kind = 'objective' ORDER BY 1`);
+    expect(actions.map((a) => a.action)).toEqual(['approved', 'closed', 'created', 'key_result_added', 'progress_updated', 'submitted']);
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_activity WHERE created_at > ?1`, `${seed.asOf}T23:59:59.999Z`)).n).toBe(0);
+  });
+
   it('writes the performance rows once: a second run of the plain tier adds none', async () => {
     const before = await counts();
     await apply(plain);
     const after = await counts();
-    for (const table of ['ws_objective', 'ws_key_result', 'ws_kr_update', 'ws_target', 'ws_target_entry', 'ws_review_cycle', 'ws_review']) {
+    for (const table of ['ws_objective', 'ws_key_result', 'ws_kr_update', 'ws_activity', 'ws_target', 'ws_target_entry', 'ws_review_cycle', 'ws_review']) {
       expect(before[table], table).toBeGreaterThan(0);
       expect(after[table], table).toBe(before[table]);
     }
