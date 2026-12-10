@@ -83,7 +83,7 @@ export function ReviewsPending(): ReactNode {
     body = (
       <Dash>
         {cycleToolbar(REVIEWS.calibration.filtersLabel)}
-        {tiles([REVIEWS.calibration.tiles.inCycle, REVIEWS.calibration.tiles.graded, REVIEWS.calibration.tiles.proposed, REVIEWS.calibration.tiles.published])}
+        {tiles([REVIEWS.calibration.tiles.inCycle, REVIEWS.calibration.tiles.graded, REVIEWS.calibration.tiles.waiting, REVIEWS.calibration.tiles.published])}
         <DashRow height="chart" columns="1-1">
           <Card as="section" fixed icon="chart" heading={REVIEWS.calibration.distribution.heading}>
             <SkeletonBar width="100%" />

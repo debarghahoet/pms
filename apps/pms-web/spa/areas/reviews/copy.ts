@@ -270,7 +270,9 @@ export const REVIEWS = {
       inCycle: 'In the cycle',
       inCycleInfo: "Everyone in the cycle except you. Your own review isn't counted or listed here, and another admin sets its grade.",
       graded: 'Graded',
-      proposed: 'Proposed',
+      // the people still without a manager's grade: not "Proposed", which the distribution's legend total already says (rule 5.3)
+      waiting: 'Waiting on a manager',
+      waitingInfo: 'People whose manager has not proposed a grade yet.',
       published: 'Published',
       people: (n: number): string => (n === 1 ? 'person' : 'people'),
       notPublished: 'Not published yet',
