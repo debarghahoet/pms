@@ -61,8 +61,8 @@
   }
   .meta {
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);                                /* a list row's meta line: 12 muted (ui-standards: list row) */
+    line-height: var(--text-xs-lh);
     font-variant-numeric: var(--font-numeric);
     overflow-wrap: anywhere;
   }

@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { SummaryList } from './SummaryList.tsx';
 
 afterEach(cleanup);
@@ -56,5 +57,15 @@ describe('SummaryList (CMP-30)', () => {
     const long = 'A deliberately long synthetic value that must wrap onto several lines at 320 px rather than be truncated';
     render(h(SummaryList, { items: [{ term: 'Reason', value: long }] }));
     expect(screen.getByText(long).textContent).toBe(long);
+  });
+
+  it('puts 4 from label to value and 12 between fields, in the stacked, rows and tiles layouts (ui-standards 2)', async () => {
+    const css = await moduleCss(new URL('./SummaryList.module.css', import.meta.url));
+    expect(declarations(css, '.list').join('\n')).toMatch(/gap:\s*var\(--space-3\);/);   // between fields: 12
+    expect(declarations(css, '.group').join('\n')).toMatch(/gap:\s*var\(--space-1\);/);  // label to value: 4, stacked, in tiles, and as the subgrid's own gap in rows
+    expect(declarations(css, '.list[data-variant="rows"]').join('\n')).toMatch(/column-gap:\s*var\(--space-1\);/); // side by side: 4
+    // no other gap in the file is wider than a field gap: nothing else spaces label from value
+    const gaps = [...css.matchAll(/(?:column-|row-)?gap:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(gaps.every((g) => g === 'var(--space-1)' || g === 'var(--space-3)')).toBe(true);
   });
 });

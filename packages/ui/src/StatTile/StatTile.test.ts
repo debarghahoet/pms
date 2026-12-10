@@ -60,6 +60,7 @@ describe('StatTile', () => {
   });
 
   it('counts up to a number when asked, with the final figure in its accessible text from the start', () => {
+    document.documentElement.style.setProperty('--motion-slow', '200ms'); // the count takes its time from this token, which tokens.css sets
     const { rerender } = render(h(StatTile, { label: 'Goals on track', value: 1234, countUp: true, unit: 'of 12' }));
     const count = tile().querySelector('[data-component="count-up"]');
     expect(count?.textContent).toContain('1,234'); // en-IN grouping, the final figure first, for assistive tech
@@ -68,6 +69,7 @@ describe('StatTile', () => {
     expect(count?.querySelector('[aria-hidden="true"]:last-child')?.textContent).toBe('1,234');
     rerender(h(StatTile, { label: 'Goals on track', value: '1,234', countUp: true }));
     expect(tile().querySelector('[data-component="count-up"]')).toBeNull(); // a string is shown as it is
+    document.documentElement.style.removeProperty('--motion-slow');
   });
   it('pads its card surface by --space-card, the same as a Card, and keeps its lines --space-tight apart', async () => {
     const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };

@@ -105,7 +105,7 @@ export type { ToolbarProps } from './Toolbar/Toolbar.tsx';
 // The experience kit: overlays, notices, hints, charts and the guided tour, on the same conventions. Appended, not sorted.
 export { BarChart } from './BarChart/BarChart.tsx';
 export type { BarChartProps, BarDatum, BarTone } from './BarChart/BarChart.tsx';
-export { COUNT_UP_MS, CountUp } from './CountUp/CountUp.tsx';
+export { COUNT_UP_STEPS, CountUp } from './CountUp/CountUp.tsx';
 export type { CountUpProps } from './CountUp/CountUp.tsx';
 export { Delta } from './Delta/Delta.tsx';
 export type { DeltaProps } from './Delta/Delta.tsx';

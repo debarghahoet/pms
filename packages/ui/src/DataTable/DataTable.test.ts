@@ -4,7 +4,7 @@ import { type ReactElement, createElement as h } from 'react';
 import { createPortal } from 'react-dom';
 import { RouterProvider } from 'react-aria-components';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { moduleCss } from '../testing/moduleCss.ts';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { SKELETON_DELAY_MS, SKELETON_ROWS } from '../Skeleton/Skeleton.tsx';
 import { DataTable, type DataTableColumn, type DataTableProps, columnOrderViolations } from './DataTable.tsx';
 
@@ -199,9 +199,48 @@ describe('DataTable', () => {
     expect(block('.emptyCell')).toMatch(/grid-column:\s*1 \/ -1;/);
     const value = /\.root\[data-truncate\] \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) {([^}]*)}/.exec(stacked)?.[1] ?? '';
     expect(value).toMatch(/white-space:\s*normal;/);
-    expect(value).toMatch(/mask-image:\s*none;/);
     expect(value).toMatch(/overflow:\s*visible;/);
     expect(stacked).toMatch(/> \.content {[^}]*flex-wrap:\s*wrap;/);
+    expect(stacked).toMatch(/> \.content {[^}]*mask-image:\s*none;/);                           // the fade is on the content box, and it is off when a value wraps
+  });
+
+  it('sets the header in the 12 token, never the 13 help size (ui-standards: table header is 12 muted)', async () => {
+    const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+    const head = declarations(source, '.headCell').join('\n');
+    expect(head).toMatch(/font-size:\s*var\(--text-xs\);/);
+    expect(head).toMatch(/line-height:\s*var\(--text-xs-lh\);/);
+    expect(head).toMatch(/letter-spacing:\s*var\(--text-xs-tracking\);/);
+    expect(head).toMatch(/color:\s*var\(--color-text-muted\);/);
+    expect(head).not.toMatch(/--text-help/);
+  });
+
+  it('keeps every hairline whole: a fade is a mask on the text box inside a cell, never on the cell that holds the border', async () => {
+    const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+    const mask = /mask-image:\s*linear-gradient/;
+    // the cells that draw a rule carry no mask, at any selector
+    for (const selector of ['.headCell', '.cell', '.root[data-truncate] .cell']) {
+      expect(declarations(source, selector).join('\n'), selector).not.toMatch(/mask-image/);
+    }
+    // the fade sits on the inner boxes
+    expect(declarations(source, '.headLabel').join('\n')).toMatch(mask);
+    expect(declarations(source, '.root[data-truncate] .content').join('\n')).toMatch(mask);
+    // the rules stay on the cells
+    expect(declarations(source, '.headCell').join('\n')).toMatch(/border-block-end:\s*var\(--size-border\) solid var\(--color-border\);/);
+    expect(declarations(source, '.cell').join('\n')).toMatch(/border-block-end:\s*var\(--size-border\) solid var\(--color-border-subtle\);/);
+  });
+
+  it('renders each header word inside the inner fade box, so the cell itself is never masked', () => {
+    const columns: DataTableColumn<{ n: string }>[] = [
+      { id: 'name', header: 'Goal', sortable: true, cell: (r) => r.n },
+      { id: 'weight', header: 'Weight', align: 'end', cell: () => '40%' },
+    ];
+    render(h(DataTable<{ n: string }>, { caption: 'Goals', columns, rows: [{ n: 'A' }], rowKey: (r) => r.n }));
+    for (const name of ['Goal', 'Weight']) {
+      const th = screen.getByRole('columnheader', { name });
+      expect(th.children).toHaveLength(1);
+      expect(th.firstElementChild?.tagName).toBe('SPAN');
+    }
+    expect(screen.getByRole('button', { name: 'Goal' }).parentElement?.parentElement).toBe(screen.getByRole('columnheader', { name: 'Goal' }));
   });
 
   it('pads a regular row 6 around a 31 content box, so a one-line row is 44 and a two-line cell makes 55, with compact at 32 and control at 48', async () => {
