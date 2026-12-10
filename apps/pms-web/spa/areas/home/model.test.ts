@@ -3,18 +3,25 @@
 import type { Task, WsHomeAttention, WsHomeChecklist } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
 import { attentionHref, attentionRows, checklistView, dueText, firstName, relativeOf, whenText } from './model.ts';
-import { homeSearch, periodOf } from './route.ts';
+import { homeHref, homeSearch } from './route.ts';
 
 const TODAY = '2026-12-09';
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const item = (more: Partial<WsHomeAttention>): WsHomeAttention => ({ kind: 'key_result_stale', id: id(1), title: 'Renewal rate', detail: null, dueOn: null, count: 1, ...more });
 
 describe('the address', () => {
-  it('leaves the default period out and drops one it does not know', () => {
-    expect(homeSearch({ period: 'quarter' })).toEqual({ period: undefined });
-    expect(homeSearch({ period: 'month' })).toEqual({ period: 'month' });
-    expect(homeSearch({ period: 'decade' })).toEqual({ period: undefined });
-    expect(periodOf({ period: undefined })).toBe('quarter');
+  it('keeps a quarter key, and drops anything else, so the default is the address with no period', () => {
+    expect(homeSearch({ period: '2026-Q3' })).toEqual({ period: '2026-Q3' });
+    expect(homeSearch({ period: '2027-Q1' })).toEqual({ period: '2027-Q1' });
+    expect(homeSearch({})).toEqual({ period: undefined });
+    for (const period of ['quarter', 'month', 'year', 'decade', '2026-Q5', '2026-Q0', '26-Q1', '2026-q1', '2026-Q1x', 7, null, ['2026-Q1']]) {
+      expect(homeSearch({ period }), String(period)).toEqual({ period: undefined });
+    }
+  });
+
+  it('writes a quarter into the address, and the current one as no period at all', () => {
+    expect(homeHref('2026-Q3')).toBe('/home?period=2026-Q3');
+    expect(homeHref(undefined)).toBe('/home');
   });
 });
 

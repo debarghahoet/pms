@@ -2,20 +2,49 @@
 import { describe, expect, it } from 'vitest';
 import type { IsoDate } from '@pms/platform/time';
 import { asTrend, goalProgress, type GoalFacts, keyResultProgress, meanAchievement, standingOf, statsAsOf, type TargetFacts, trendDates } from './measure.ts';
-import { periodOf } from './period.ts';
+import { WS_HOME_QUARTERS_MAX } from '@pms/contracts/api';
+import { isFuture, offeredQuarters, periodOf, quarterOf } from './period.ts';
 
 describe('periodOf', () => {
-  it('is the calendar month, quarter or year that holds today, and the one before', () => {
-    expect(periodOf('month', '2026-03-31')).toEqual({ key: 'month', from: '2026-03-01', to: '2026-03-31', previousFrom: '2026-02-01', previousTo: '2026-02-28' });
-    expect(periodOf('quarter', '2026-01-01')).toEqual({ key: 'quarter', from: '2026-01-01', to: '2026-03-31', previousFrom: '2025-10-01', previousTo: '2025-12-31' });
-    expect(periodOf('quarter', '2026-12-09')).toMatchObject({ from: '2026-10-01', to: '2026-12-31', previousFrom: '2026-07-01', previousTo: '2026-09-30' });
-    expect(periodOf('year', '2028-06-15')).toMatchObject({ from: '2028-01-01', to: '2028-12-31', previousFrom: '2027-01-01', previousTo: '2027-12-31' });
+  it('is the calendar quarter, both ends included, and the quarter before it', () => {
+    expect(periodOf('2026-Q4')).toEqual({ key: '2026-Q4', from: '2026-10-01', to: '2026-12-31', previousFrom: '2026-07-01', previousTo: '2026-09-30' });
+    expect(periodOf('2026-Q2')).toEqual({ key: '2026-Q2', from: '2026-04-01', to: '2026-06-30', previousFrom: '2026-01-01', previousTo: '2026-03-31' });
+    expect(periodOf('2026-Q3')).toMatchObject({ from: '2026-07-01', to: '2026-09-30' });
   });
 
-  it('knows a leap year', () => {
-    expect(periodOf('month', '2028-03-10').previousTo).toBe('2028-02-29');
-    expect(periodOf('month', '2100-03-10').previousTo).toBe('2100-02-28');
-    expect(periodOf('month', '2000-03-10').previousTo).toBe('2000-02-29');
+  it("makes Q1's previous window the prior year's Q4", () => {
+    expect(periodOf('2027-Q1')).toEqual({ key: '2027-Q1', from: '2027-01-01', to: '2027-03-31', previousFrom: '2026-10-01', previousTo: '2026-12-31' });
+    expect(periodOf('0001-Q1')).toMatchObject({ previousFrom: '0000-10-01', previousTo: '0000-12-31' });
+  });
+
+  it('names the quarter that holds a date, and knows a later one', () => {
+    expect(quarterOf('2026-03-31')).toBe('2026-Q1');
+    expect(quarterOf('2026-04-01')).toBe('2026-Q2');
+    expect(quarterOf('2026-12-09')).toBe('2026-Q4');
+    expect(isFuture('2027-Q1', '2026-12-31')).toBe(true);
+    expect(isFuture('2026-Q4', '2026-12-31')).toBe(false);
+    expect(isFuture('2026-Q3', '2026-12-31')).toBe(false);
+  });
+});
+
+describe('offeredQuarters', () => {
+  it('runs from the first joiner\'s quarter to the current one, oldest first', () => {
+    expect(offeredQuarters('2025-11-03', '2026-12-09')).toEqual({ current: '2026-Q4', quarters: ['2025-Q4', '2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4'] });
+    expect(offeredQuarters('2026-10-01', '2026-12-09').quarters).toEqual(['2026-Q4']);
+  });
+
+  it('is the current quarter alone with nobody joined, or a first day that is yet to come', () => {
+    expect(offeredQuarters(null, '2026-12-09').quarters).toEqual(['2026-Q4']);
+    expect(offeredQuarters('2027-02-01', '2026-12-09').quarters).toEqual(['2026-Q4']);
+  });
+
+  it('holds at most 40 quarters, the newest, and always ends at the current one', () => {
+    const { quarters, current } = offeredQuarters('2001-01-02', '2027-02-10');
+    expect(current).toBe('2027-Q1');
+    expect(quarters).toHaveLength(WS_HOME_QUARTERS_MAX);
+    expect(quarters[0]).toBe('2017-Q2');
+    expect(quarters.at(-1)).toBe('2027-Q1');
+    expect(new Set(quarters).size).toBe(quarters.length);
   });
 });
 

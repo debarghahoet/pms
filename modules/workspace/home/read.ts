@@ -71,6 +71,7 @@ export const AT = {
   heldMonths: 27,
   receivedMonths: 28,
   cycle: 29,
+  firstJoined: 30,
 } as const;
 
 /** The goals of a scope that touch the chart's weeks (with their key results), and the updates of those key results, newest first. */
@@ -340,5 +341,7 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
         GROUP BY c.id`,
       { me, today, admin: ctx.actor.isAdmin ? 1 : 0 },
     ),
+    // AT.firstJoined: the earliest day anyone joined the workspace (the day their record was made, where none is given), where the period picker's list begins
+    prepare(db, `SELECT MIN(COALESCE(joined_on, substr(created_at, 1, 10))) AS first_on FROM person`, {}),
   ];
 }

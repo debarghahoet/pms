@@ -1,43 +1,44 @@
-// The dashboard's windows, from today's IST date: the calendar month, quarter or year that holds it, and the one just
-// before. Pure, over business dates (`YYYY-MM-DD`).
-import type { WsHomePeriod, WsHomePeriodKey } from '@pms/contracts/api';
+// The dashboard's windows: a calendar quarter (`2026-Q4`), the one just before it, and the quarters the picker offers.
+// Pure, over business dates (`YYYY-MM-DD`) and quarter keys: nothing here reads a clock or a table.
+import { WS_HOME_QUARTERS_MAX, type WsHomePeriod, type WsHomePeriods } from '@pms/contracts/api';
 
 const pad = (n: number): string => String(n).padStart(2, '0');
+const year4 = (year: number): string => String(year).padStart(4, '0');
 
-/** The last day of a month (`month` 1 to 12). */
-function lastDay(year: number, month: number): number {
-  if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
-  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+/** Quarters counted from year 0, so a window moves back by plain subtraction. */
+const indexOf = (key: string): number => Number(key.slice(0, 4)) * 4 + Number(key.slice(6)) - 1;
+
+const keyAt = (index: number): string => `${year4(Math.floor(index / 4))}-Q${(index % 4) + 1}`;
+
+/** A quarter's first and last day: the quarters end on 31 Mar, 30 Jun, 30 Sep and 31 Dec, so no leap year matters. */
+function daysOf(index: number): { from: string; to: string } {
+  const year = year4(Math.floor(index / 4));
+  const first = (index % 4) * 3 + 1;
+  const last = first + 2;
+  return { from: `${year}-${pad(first)}-01`, to: `${year}-${pad(last)}-${last === 6 || last === 9 ? '30' : '31'}` };
 }
 
-/** Months counted from year 0, so a window moves back by plain subtraction. */
-interface Span {
-  readonly startIndex: number;
-  readonly months: number;
+/** The quarter that holds a business date. */
+export const quarterOf = (date: string): string => keyAt(Number(date.slice(0, 4)) * 4 + Math.floor((Number(date.slice(5, 7)) - 1) / 3));
+
+/** True for a quarter after the one that holds `today`. Keys have four-digit years, so they order as text. */
+export const isFuture = (key: string, today: string): boolean => key > quarterOf(today);
+
+/** The window of quarter `key`, both ends included, and the quarter just before it. `key` is a valid quarter key. */
+export function periodOf(key: string): WsHomePeriod {
+  const index = indexOf(key);
+  const now = daysOf(index);
+  const before = daysOf(index - 1);
+  return { key, from: now.from, to: now.to, previousFrom: before.from, previousTo: before.to };
 }
 
-const dateAt = (index: number, last: boolean): string => {
-  const year = Math.floor(index / 12);
-  const month = (index % 12) + 1;
-  return `${year}-${pad(month)}-${last ? pad(lastDay(year, month)) : '01'}`;
-};
-
-function spanOf(key: WsHomePeriodKey, today: string): Span {
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7));
-  if (key === 'month') return { startIndex: year * 12 + month - 1, months: 1 };
-  if (key === 'quarter') return { startIndex: year * 12 + Math.floor((month - 1) / 3) * 3, months: 3 };
-  return { startIndex: year * 12, months: 12 };
-}
-
-/** The window of `key` that holds `today`, and the window of the same length before it. */
-export function periodOf(key: WsHomePeriodKey, today: string): WsHomePeriod {
-  const span = spanOf(key, today);
-  return {
-    key,
-    from: dateAt(span.startIndex, false),
-    to: dateAt(span.startIndex + span.months - 1, true),
-    previousFrom: dateAt(span.startIndex - span.months, false),
-    previousTo: dateAt(span.startIndex - 1, true),
-  };
+/**
+ * The quarters to offer, oldest first, ending at the one that holds `today`: from the quarter of `firstDay` (the earliest
+ * `person.joined_on`, else the day the record was made; null when no one is on record), but never more than `WS_HOME_QUARTERS_MAX`.
+ */
+export function offeredQuarters(firstDay: string | null, today: string): WsHomePeriods {
+  const current = quarterOf(today);
+  const last = indexOf(current);
+  const first = firstDay === null || firstDay > today ? last : Math.max(indexOf(quarterOf(firstDay)), last - WS_HOME_QUARTERS_MAX + 1);
+  return { current, quarters: Array.from({ length: last - first + 1 }, (_, i) => keyAt(first + i)) };
 }

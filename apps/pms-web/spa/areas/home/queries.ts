@@ -1,17 +1,17 @@
 // Home's API calls: the reads, the dashboard (API-330) for the chosen period and the person's check-in tasks (API-007),
 // which the attention list shows beside the workspace's own items (both in memory only, read afresh on every arrival);
 // and its one write, hiding or showing a getting-started list (API-331), run by the page through `useWrite`.
-import { TASK_ENDPOINTS, type Task, WS_HOME_ENDPOINTS, type WsHome, type WsHomeChecklistAudience, type WsHomePeriodKey } from '@pms/contracts/api';
+import { TASK_ENDPOINTS, type Task, WS_HOME_ENDPOINTS, type WsHome, type WsHomeChecklistAudience } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import { ApiError, type ApiClient } from '../../apiClient.ts';
 import { type Loaded, loadQuery } from '../../shared/load.ts';
-import { DEFAULT_PERIOD } from './route.ts';
 
-export function homeQuery(api: ApiClient, period: WsHomePeriodKey) {
+/** The dashboard for a quarter (`2026-Q3`), or for the quarter that holds today when `period` is undefined. */
+export function homeQuery(api: ApiClient, period: string | undefined) {
   return queryOptions({
-    queryKey: ['home', 'dashboard', period] as const,
+    queryKey: ['home', 'dashboard', period ?? 'current'] as const,
     queryFn: async ({ signal }) =>
-      (await api.request(WS_HOME_ENDPOINTS['API-330'], { signal, ...(period === DEFAULT_PERIOD ? {} : { query: { period } }) })).data,
+      (await api.request(WS_HOME_ENDPOINTS['API-330'], { signal, ...(period === undefined ? {} : { query: { period } }) })).data,
   });
 }
 
@@ -29,7 +29,7 @@ export interface HomeLoad {
 }
 
 /** The route's load: the dashboard (never a throw for an API failure) and, beside it, the check-in tasks. */
-export async function loadHome(queryClient: QueryClient, api: ApiClient, period: WsHomePeriodKey): Promise<HomeLoad> {
+export async function loadHome(queryClient: QueryClient, api: ApiClient, period: string | undefined): Promise<HomeLoad> {
   const [home, tasks] = await Promise.all([
     loadQuery(queryClient, homeQuery(api, period)),
     queryClient.fetchQuery(checkinTasksQuery(api)).catch((error: unknown) => {

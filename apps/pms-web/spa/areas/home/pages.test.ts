@@ -31,7 +31,11 @@ afterEach(() => {
 
 const H = HOME_PAGE;
 const TODAY = '2026-12-09';
-const PERIOD = { key: 'quarter', from: '2026-10-01', to: '2026-12-31', previousFrom: '2026-07-01', previousTo: '2026-09-30' } as const;
+const PERIOD = { key: '2026-Q4', from: '2026-10-01', to: '2026-12-31', previousFrom: '2026-07-01', previousTo: '2026-09-30' } as const;
+
+/** The quarters on offer: from the first of 2025 to the current one. */
+const QUARTERS = Array.from({ length: 8 }, (_, i) => `${2025 + Math.floor(i / 4)}-Q${(i % 4) + 1}`);
+const PERIODS = { current: '2026-Q4', quarters: QUARTERS };
 
 const list = (audience: WsHomeChecklist['audience'], done: readonly string[] = []): WsHomeChecklist => ({
   audience,
@@ -45,6 +49,7 @@ const EMPTY: WsHome = {
   greeting: 'morning',
   me: { id: SESSION.person.id, displayName: 'Tech Engineer A' },
   period: PERIOD,
+  periods: PERIODS,
   isManager: false,
   isAdmin: false,
   attention: [],
@@ -181,7 +186,7 @@ describe('Home: the data', () => {
     const progress = screen.getByRole('group', { name: H.kpis.progress });
     expect(progress.textContent).toContain('62');
     expect(progress.textContent).toContain('+12 pts');
-    expect(progress.textContent).toContain(H.period.vs.quarter);
+    expect(progress.textContent).toContain(H.period.vs);
     expect(progress.querySelector('[data-component="sparkline"]')).not.toBeNull();
     expect(hrefOf(H.tiles.viewGoals, progress)).toBe('/goals?view=mine');
     const achievement = screen.getByRole('group', { name: H.kpis.achievement });
@@ -205,7 +210,7 @@ describe('Home: the data', () => {
     await openHome(signedIn({}, dashboard(() => first)));
     for (const name of [H.kpis.progress, H.kpis.achievement]) {
       const tile = screen.getByRole('group', { name });
-      expect(tile.textContent).toContain(H.period.noEarlier.quarter);
+      expect(tile.textContent).toContain(H.period.noEarlier);
       expect(tile.querySelector('[data-component="delta"]')).toBeNull();
     }
     // the counts have an earlier quarter of their own to compare with
@@ -276,7 +281,7 @@ describe('Home: the data', () => {
   it('marks the three tour landmarks', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
     expect(document.querySelector('[data-tour="home.primary"]')?.textContent).toBe(H.primary.updateProgress);
-    expect(document.querySelector('[data-tour="home.views"]')?.getAttribute('role')).toBe('radiogroup'); // the period control, not the page under it
+    expect(document.querySelector('[data-tour="home.views"]')?.getAttribute('data-component')).toBe('period-picker'); // the period control, not the page under it
     expect(document.querySelector('[data-tour="home.list"]')?.textContent).toContain('Q4 peer view');
   });
 
@@ -300,8 +305,8 @@ describe('Home: the empty workspace', () => {
       expect(within(card).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual([action]);
     }
     // an average over nothing is a dash with its reason in words, not a zero (ui-standards 4)
-    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.kpis.noGoals.quarter);
-    expect(screen.getByRole('group', { name: H.kpis.achievement }).textContent).toContain(H.kpis.noTargets.quarter);
+    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.kpis.noGoals);
+    expect(screen.getByRole('group', { name: H.kpis.achievement }).textContent).toContain(H.kpis.noTargets);
 
     await press(H.cycle.empty.action);
     await waitFor(() => expect(router.state.location.pathname).toBe('/reviews'));
@@ -376,27 +381,91 @@ describe('Home: the empty workspace', () => {
   });
 });
 
+/** The period picker's three buttons: previous, the label that opens the menu, next. */
+const pickerButtons = (root: ParentNode = document) => {
+  const group = root.querySelector('[data-component="period-picker"]') as HTMLElement;
+  const [previous, trigger, next] = Array.from(group.querySelectorAll('button')) as HTMLElement[];
+  return { group, previous: previous!, trigger: trigger!, next: next! };
+};
+
 describe('Home: the period', () => {
-  it('keeps the period in the address and reads again for it, the selected tab moving at once', async () => {
+  it('chooses a quarter with the kit\'s period picker, never a row of segments', async () => {
+    await openHome(signedIn({}, dashboard(() => BUSY)));
+    const toolbar = document.querySelector(`[aria-label="${H.period.label}"]`) as HTMLElement;
+    expect(toolbar.querySelectorAll('[data-component="period-picker"]')).toHaveLength(1);
+    expect(toolbar.querySelector('[data-component="segmented-control"]')).toBeNull();
+    expect(toolbar.querySelector('[role="radio"]')).toBeNull();
+    const { group, trigger } = pickerButtons(toolbar);
+    expect(group.getAttribute('aria-label')).toBe(H.period.quarter);
+    expect(group.getAttribute('data-tour')).toBe('home.views');
+    expect(trigger.textContent).toBe('Q4 2026');
+    expect(toolbar.textContent).not.toMatch(/This (month|quarter|year)/);
+    // the range line stays beside it
+    expect(toolbar.textContent).toContain('1 Oct');
+  });
+
+  it('keeps the quarter in the address and reads again for it; the current quarter leaves it out', async () => {
     const worker = signedIn(
       {},
-      dashboard((query) => ({ ...BUSY, period: query.period === 'month' ? { key: 'month', from: '2026-12-01', to: '2026-12-31', previousFrom: '2026-11-01', previousTo: '2026-11-30' } : PERIOD })),
+      dashboard((query) => ({
+        ...BUSY,
+        period: query.period === '2026-Q3' ? { key: '2026-Q3', from: '2026-07-01', to: '2026-09-30', previousFrom: '2026-04-01', previousTo: '2026-06-30' } : PERIOD,
+      })),
     );
     const { router } = await openHome(worker);
     expect(reads(worker)).toEqual(['GET /api/v1/home']);
-    expect(screen.getByRole('radio', { name: H.period.quarter }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByRole('radio', { name: H.period.month }));
-    expect(screen.getByRole('radio', { name: H.period.month }).getAttribute('aria-checked')).toBe('true');
-    await waitFor(() => expect(router.state.location.search).toEqual({ period: 'month' }));
-    await waitFor(() => expect(reads(worker)).toEqual(['GET /api/v1/home', 'GET /api/v1/home?period=month']));
-    expect((await screen.findAllByText(H.period.vs.month, { exact: false })).length).toBeGreaterThan(0);
+    expect(router.state.location.search).toEqual({});
+    act(() => fireEvent.click(screen.getByRole('button', { name: H.period.picker.previous })));
+    await waitFor(() => expect(router.state.location.search).toEqual({ period: '2026-Q3' }));
+    await waitFor(() => expect(reads(worker)).toEqual(['GET /api/v1/home', 'GET /api/v1/home?period=2026-Q3']));
+    await waitFor(() => expect(pickerButtons().trigger.textContent).toBe('Q3 2026'));
+    expect(document.querySelector('main [aria-busy="true"]')).toBeNull();
+    // and back to the current quarter: the address has no period again
+    act(() => fireEvent.click(screen.getByRole('button', { name: H.period.picker.next })));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await waitFor(() => expect(pickerButtons().trigger.textContent).toBe('Q4 2026'));
+    expect(router.state.location.href).toBe('/home');
   });
 
-  it('opens a shared address on its period', async () => {
+  it('chooses an earlier quarter from the menu, grouped by year, with a Current shortcut', async () => {
+    const worker = signedIn({}, dashboard((query) => ({ ...BUSY, period: query.period === '2025-Q2' ? { key: '2025-Q2', from: '2025-04-01', to: '2025-06-30', previousFrom: '2025-01-01', previousTo: '2025-03-31' } : PERIOD })));
+    const { router } = await openHome(worker);
+    act(() => fireEvent.click(pickerButtons().trigger));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getAllByRole('group').map((g) => within(g).getAllByRole('menuitemradio').length)).toEqual([4, 4]);
+    expect(within(menu).getAllByRole('menuitemradio')[0]?.textContent).toBe(H.period.picker.current('Q4 2026'));
+    act(() => fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Q2 2025' })));
+    await waitFor(() => expect(router.state.location.search).toEqual({ period: '2025-Q2' }));
+    await waitFor(() => expect(pickerButtons().trigger.textContent).toBe('Q2 2025'));
+    expect(screen.getAllByText(H.period.vs, { exact: false }).length).toBeGreaterThan(0);
+  });
+
+  it('disables the arrow at either end with its reason', async () => {
+    const worker = signedIn({}, dashboard((query) => ({ ...BUSY, period: query.period === '2025-Q1' ? { key: '2025-Q1', from: '2025-01-01', to: '2025-03-31', previousFrom: '2024-10-01', previousTo: '2024-12-31' } : PERIOD })));
+    await openHome(worker);
+    const latest = pickerButtons();
+    expect(latest.next.getAttribute('aria-disabled')).toBe('true');
+    expect(latest.previous.getAttribute('aria-disabled')).toBeNull();
+    expect((latest.next.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)).toContain(H.period.picker.latest);
+    cleanup();
+    await openHome(worker, '/home?period=2025-Q1');
+    const earliest = pickerButtons();
+    expect(earliest.previous.getAttribute('aria-disabled')).toBe('true');
+    expect((earliest.previous.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent)).toContain(H.period.picker.earliest);
+  });
+
+  it('opens a shared address on its quarter', async () => {
+    const worker = signedIn({}, dashboard((query) => ({ ...BUSY, period: query.period === '2025-Q3' ? { key: '2025-Q3', from: '2025-07-01', to: '2025-09-30', previousFrom: '2025-04-01', previousTo: '2025-06-30' } : PERIOD })));
+    await openHome(worker, '/home?period=2025-Q3');
+    expect(reads(worker)).toEqual(['GET /api/v1/home?period=2025-Q3']);
+    expect(pickerButtons().trigger.textContent).toBe('Q3 2025');
+  });
+
+  it('drops an address that is not a quarter, and reads the current one', async () => {
     const worker = signedIn({}, dashboard(() => BUSY));
-    await openHome(worker, '/home?period=year');
-    expect(reads(worker)).toEqual(['GET /api/v1/home?period=year']);
-    expect(screen.getByRole('radio', { name: H.period.year }).getAttribute('aria-checked')).toBe('true');
+    await openHome(worker, '/home?period=month');
+    expect(reads(worker)).toEqual(['GET /api/v1/home']);
+    expect(pickerButtons().trigger.textContent).toBe('Q4 2026');
   });
 });
 
@@ -417,11 +486,21 @@ describe('Home: loading and errors', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(H.title); // the route's title, at once
     expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.progress.title, H.attention.title, H.cycle.title, H.byMonth.title, H.upNext.title]);
     expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
-    expect(region?.querySelectorAll('[role="radio"]')).toHaveLength(3);
+    // the period control is already there, in the same box as the page's: the picker with no quarters and no label
+    const skeletonPicker = pickerButtons(region as HTMLElement);
+    expect(skeletonPicker.group.getAttribute('aria-label')).toBe(H.period.quarter);
+    expect(skeletonPicker.group.getAttribute('data-tour')).toBe('home.views');
+    expect(skeletonPicker.trigger.textContent).toBe('');
+    expect(region?.querySelector('[data-component="segmented-control"]')).toBeNull();
+    const skeletonShape = Array.from(skeletonPicker.group.querySelectorAll('button')).map((b) => b.className);
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
     expect(screen.getByLabelText(/Q4 peer view/)).toBeTruthy();
+    const page = pickerButtons();
+    expect(page.trigger.textContent).toBe('Q4 2026');
+    expect(Array.from(page.group.querySelectorAll('button')).map((b) => b.className)).toEqual(skeletonShape); // the same box: nothing shifts when the data arrives
+    expect(page.group.parentElement?.className).toBe(skeletonPicker.group.parentElement?.className);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
     expect(announced().filter((said) => said === H.title)).toHaveLength(1);
   });

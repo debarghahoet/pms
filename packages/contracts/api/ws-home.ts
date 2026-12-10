@@ -8,10 +8,15 @@ import { DisplayName } from './refs.ts';
 import { WS_PROGRESS_STATUS, WS_REVIEW_CYCLE_STATE } from './ws-enums.ts';
 import type { WsEndpoint } from './ws-org.ts';
 
-/** The window every figure is read for. The default is the quarter that holds today. */
-export const WS_HOME_PERIODS = ['month', 'quarter', 'year'] as const;
-export const WsHomePeriodKey = z.enum(WS_HOME_PERIODS);
-export type WsHomePeriodKey = z.infer<typeof WsHomePeriodKey>;
+/**
+ * A calendar quarter, `YYYY-Qn` (`2026-Q4`): the window every figure is read for. The default is the quarter that holds
+ * today's IST date; one after it is refused (VALIDATION_FAILED, field `period`), as is anything that is not a quarter key.
+ */
+export const WsHomeQuarter = z.string().regex(/^\d{4}-Q[1-4]$/);
+export type WsHomeQuarter = z.infer<typeof WsHomeQuarter>;
+
+/** The most quarters the picker is offered: ten years, the same scale the kit's picker is tested at. */
+export const WS_HOME_QUARTERS_MAX = 40;
 
 /** A goal with no update in this many days is "not updated" (the same figure Insights uses). */
 export const WS_HOME_STALE_DAYS = 14;
@@ -25,7 +30,7 @@ export const WS_HOME_SERIES_MONTHS = 6;
 /** The most items the attention list holds. */
 export const WS_HOME_ATTENTION_MAX = 12;
 
-export const WsHomeQuery = z.strictObject({ period: WsHomePeriodKey.optional() });
+export const WsHomeQuery = z.strictObject({ period: WsHomeQuarter.optional() });
 export type WsHomeQuery = z.infer<typeof WsHomeQuery>;
 
 const Percent = z.int().min(0).max(100);
@@ -44,15 +49,28 @@ export const WsHomePerson = z.strictObject({ id: Id, displayName: DisplayName })
 export type WsHomePerson = z.infer<typeof WsHomePerson>;
 
 export const WsHomePeriod = z.strictObject({
-  key: WsHomePeriodKey,
-  /** The window, both ends included. */
+  key: WsHomeQuarter,
+  /** The quarter, both ends included. */
   from: BusinessDate,
   to: BusinessDate,
-  /** The window just before it, the same length in months. */
+  /** The quarter just before it (Q1's is the prior year's Q4). */
   previousFrom: BusinessDate,
   previousTo: BusinessDate,
 });
 export type WsHomePeriod = z.infer<typeof WsHomePeriod>;
+
+/**
+ * What the period picker offers: every quarter from the first to the current one, oldest first, never more than
+ * `WS_HOME_QUARTERS_MAX`. The first is the quarter of the earliest day anyone joined the workspace (the earliest
+ * `person.joined_on`, or the day the person's record was made where none is given; exited people included), or the
+ * oldest of the last 40 quarters when that is further back; with no one on record, or only days still to come, it is
+ * the current quarter alone. `current` is the quarter that holds today, so the list always ends with it.
+ */
+export const WsHomePeriods = z.strictObject({
+  current: WsHomeQuarter,
+  quarters: z.array(WsHomeQuarter).min(1).max(WS_HOME_QUARTERS_MAX),
+});
+export type WsHomePeriods = z.infer<typeof WsHomePeriods>;
 
 /** What an attention item is about. The screen words each kind and knows where it opens. */
 export const WS_HOME_ATTENTION_KINDS = [
@@ -301,6 +319,7 @@ export const WsHome = z.strictObject({
   greeting: z.enum(['morning', 'afternoon', 'evening']),
   me: WsHomePerson,
   period: WsHomePeriod,
+  periods: WsHomePeriods,
   isManager: z.boolean(),
   isAdmin: z.boolean(),
   attention: z.array(WsHomeAttention).max(WS_HOME_ATTENTION_MAX),

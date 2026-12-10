@@ -1,6 +1,6 @@
 // Home's words: the dashboard (API-330). Plain words, sentence case. Counts and dates are formatted by the screens
 // (en-IN, IST dates through spa/format.ts); the functions here only place them in a sentence.
-import type { WsHomeAttention, WsHomeChecklistAudience, WsHomeChecklistStep, WsHomePeriodKey } from '@pms/contracts/api';
+import type { WsHomeAttention, WsHomeChecklistAudience, WsHomeChecklistStep } from '@pms/contracts/api';
 
 /** "1 goal", "3 goals": a count and its noun, for the sentences here and the helpers that build them. */
 export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -148,13 +148,25 @@ export const HOME_PAGE = {
 
   period: {
     label: 'Period',
-    month: 'This month',
-    quarter: 'This quarter',
-    year: 'This year',
-    /** After a change: against the window before. */
-    vs: { month: 'vs last month', quarter: 'vs last quarter', year: 'vs last year' } as const satisfies Record<WsHomePeriodKey, string>,
-    /** Where nothing of the person's was in the window before: a change against it would be against nothing. */
-    noEarlier: { month: 'No earlier month', quarter: 'No earlier quarter', year: 'No earlier year' } as const satisfies Record<WsHomePeriodKey, string>,
+    /** Names the picker: what it chooses. */
+    quarter: 'Quarter',
+    /** A quarter's words, from its key: "Q4 2026". */
+    name: (key: string): string => `Q${key.slice(6)} ${key.slice(0, 4)}`,
+    /** The quarter picker's words. */
+    picker: {
+      previous: 'Previous quarter',
+      next: 'Next quarter',
+      earliest: 'This is the earliest quarter',
+      latest: 'This is the latest quarter',
+      current: (label: string): string => `Current (${label})`,
+      search: 'Search quarters',
+      noMatches: 'No matches',
+      none: 'No quarters',
+    },
+    /** After a change: against the quarter before. */
+    vs: 'vs last quarter',
+    /** Where nothing of the person's was in the quarter before: a change against it would be against nothing. */
+    noEarlier: 'No earlier quarter',
     points: 'points',
     /** After a change in a percentage: "+4 pts". */
     pts: 'pts',
@@ -169,8 +181,8 @@ export const HOME_PAGE = {
     byMonth: (label: string): string => `${label}, by month`,
     viewHeld: 'View your 1:1s',
     /** The line under an average over no goals or no targets in the window. */
-    noGoals: { month: 'No goals this month', quarter: 'No goals this quarter', year: 'No goals this year' } as const satisfies Record<WsHomePeriodKey, string>,
-    noTargets: { month: 'No targets this month', quarter: 'No targets this quarter', year: 'No targets this year' } as const satisfies Record<WsHomePeriodKey, string>,
+    noGoals: 'No goals in this quarter',
+    noTargets: 'No targets in this quarter',
   },
 
   /** The progress chart: mine against my team's (or the company's). */

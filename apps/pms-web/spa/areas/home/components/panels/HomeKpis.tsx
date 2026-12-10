@@ -16,7 +16,7 @@ export interface HomeKpisProps {
 
 export function HomeKpis({ data }: HomeKpisProps): ReactNode {
   const { goals, targets, oneOnOnes, feedback, period } = data;
-  const vs = H.period.vs[period.key];
+  const vs = H.period.vs;
   const elapsed = elapsedPercent(period.from, period.to, data.today);
   // an average over no goals (or targets) is not a zero: a dash, no unit, no colour, and the line says why (ui-standards 4)
   const noGoals = goals.total === 0 || goals.averageProgress === null;
@@ -32,7 +32,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.progress)}
         href="/goals?view=mine"
         linkText={H.tiles.viewGoals}
-        {...(noGoals ? { helper: H.kpis.noGoals[period.key] } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: goals.progressChange, unit: H.period.pts, period: vs } })}
+        {...(noGoals ? { helper: H.kpis.noGoals } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noEarlier } : { delta: { value: goals.progressChange, unit: H.period.pts, period: vs } })}
       />
       <Kpi
         label={H.kpis.achievement}
@@ -43,7 +43,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.achievement)}
         href="/targets"
         linkText={H.tiles.viewTargets}
-        {...(noTargets ? { helper: H.kpis.noTargets[period.key] } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noEarlier[period.key] } : { delta: { value: targets.achievementChange, unit: H.period.pts, period: vs } })}
+        {...(noTargets ? { helper: H.kpis.noTargets } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noEarlier } : { delta: { value: targets.achievementChange, unit: H.period.pts, period: vs } })}
       />
       <Kpi
         label={H.kpis.held}

@@ -13,7 +13,6 @@ import { AttentionItemSkeleton } from './components/attention/AttentionItem.tsx'
 import attention from './components/attention/attention.module.css';
 import { PeriodControl } from './components/period/PeriodControl.tsx';
 import { HOME_PAGE } from './copy.ts';
-import { periodOf } from './route.ts';
 
 const homeApi = getRouteApi('/signed-in/home');
 const H = HOME_PAGE;
@@ -40,11 +39,11 @@ function CardSkeleton({ heading, icon, rows = 0 }: { heading: string; icon: 'lin
 }
 
 export function HomePending(): ReactNode {
-  const period = periodOf(homeApi.useSearch());
+  const period = homeApi.useSearch().period ?? '';
   return (
     <Page title={H.title} meta={<SkeletonBar width="40%" />} busy>
       <Dash>
-        <Toolbar aria-label={H.period.label} end={<PeriodControl period={period} />} />
+        <Toolbar aria-label={H.period.label} end={<PeriodControl period={period} periods={[]} />} />
         <KpiStrip>
           <FigureSkeleton label={H.kpis.progress} chart="trend" />
           <FigureSkeleton label={H.kpis.achievement} chart="trend" />

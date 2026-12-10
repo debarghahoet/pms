@@ -54,8 +54,13 @@ describe('an empty workspace', () => {
     expect(h.checklists.find((c) => c.audience === 'admin')?.steps.find((s) => s.id === 'add_people')?.done).toBe(true);
   });
 
+  it('offers a quarter to pick on its own, the current one', async () => {
+    const h = await home(admin);
+    expect(h.periods.quarters.at(-1)).toBe(h.periods.current);
+  });
+
   it('answers each window on an empty database', async () => {
-    for (const period of ['month', 'quarter', 'year'] as const) {
+    for (const period of ['2026-Q4', '2026-Q3', '2020-Q1']) {
       const h = await call<WsHome>(homeEndpoints, 'API-330', await ctxFor(admin), { query: { period } });
       expect(h.period.key).toBe(period);
       expect(h.goals.total).toBe(0);
