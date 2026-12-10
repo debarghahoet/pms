@@ -1,11 +1,10 @@
 // Team reviews: the reviews of the people the person manages, directly or lower down, in one cycle. A manager writes the
 // assessment of each direct report; those above read. The figures lead, each opening the list behind it.
-import { Button, Card } from '@pms/ui';
+import { Button, Card, FilterSelect } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
 import { usePaged } from '../../_kit/paging.tsx';
 import { PageEmpty, PageError } from '../../../shared/layout.tsx';
-import { FilterChip } from '../../_kit/FilterChip.tsx';
 import { CycleToolbar } from '../components/CycleToolbar.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { useGo } from '../components/useGo.ts';
@@ -66,14 +65,11 @@ export function TeamTab(): ReactNode {
             value={cycle.id}
             onChange={(id) => go(reviewsHref({ tab: 'team' }, { cycle: id }))}
             start={
-              <FilterChip
+              <FilterSelect
                 label={T.show}
-                value={search.show === 'todo' ? T.showTodo : T.showAll}
-                icon="filter"
-                options={[
-                  { id: 'all', name: T.showAll },
-                  { id: 'todo', name: T.showTodo },
-                ]}
+                allLabel={T.showAll}
+                options={[{ id: 'todo', name: T.showTodo }]}
+                value={search.show === 'todo' ? 'todo' : undefined}
                 onChange={(id) => go(reviewsHref({ ...search, tab: 'team' }, { show: id === 'todo' ? 'todo' : undefined }))}
               />
             }

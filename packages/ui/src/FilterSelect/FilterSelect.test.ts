@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moduleCss } from '../testing/moduleCss.ts';
-import { FILTER_SEARCH_MIN, FilterSelect, type FilterOption } from './FilterSelect.tsx';
+import { FILTER_EDGE, FILTER_SEARCH_MIN, FilterSelect, filterPlacement, type FilterOption } from './FilterSelect.tsx';
 
 afterEach(cleanup);
 
@@ -121,6 +121,28 @@ describe('FilterSelect', () => {
       fireEvent.keyUp(document.activeElement as HTMLElement, { key: 'Enter' });
     });
     expect(onChange).toHaveBeenCalledWith('d0');
+  });
+
+  it('opens from the trigger\'s right edge when it sits in the right half of the window, and from its left edge otherwise', () => {
+    expect(filterPlacement({ left: 1204, width: 180 }, 1440)).toBe('bottom end');
+    expect(filterPlacement({ left: 556, width: 180 }, 800)).toBe('bottom end');
+    expect(filterPlacement({ left: 103, width: 180 }, 1440)).toBe('bottom start');
+    expect(filterPlacement({ left: 16, width: 180 }, 360)).toBe('bottom start');
+    expect(FILTER_EDGE).toBe(16);
+  });
+
+  it('reads the trigger\'s box as it opens and still places the list below it', async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 1204, width: 180, right: 1384, top: 0, bottom: 32, height: 32, x: 1204, y: 0, toJSON: () => ({}) });
+    const width = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
+    try {
+      select(3);
+      await open();
+      // the popover is placed below the trigger; its alignment (end) is in React Aria's position, which is not drawn in a test
+      expect(document.querySelector('[data-component="popover"]')?.getAttribute('data-placement')).toBe('bottom');
+    } finally {
+      rect.mockRestore();
+      width.mockRestore();
+    }
   });
 
   it('keeps the trigger one fixed box and the list scrolling in the ScrollArea, one line to an option', async () => {

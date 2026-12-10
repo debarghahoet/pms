@@ -1,5 +1,6 @@
 /* DataTable: DESIGN.md table-container, a card that clips its table (table-container-header: clip, so no nest pair).
-   Row equation: 24 content + 2 × 9.5 padding + 1 rule = 44 (compact 24 + 2 × 3.5 + 1 = 32; control 32 + 15 + 1 = 48).
+   Row equation: 31 content + 2 × 6 padding + 1 rule = 44 (compact 24 + 2 × 3.5 + 1 = 32; control 32 + 15 + 1 = 48). The regular row pads 6, not 9.5, with a
+   31 content box: a one-line row is still 44, but a two-line cell (42) makes 55, not 62, so four of them fit a fixed-height table card.
    Cell ladder 6 < 12. Below 600 px each row is a stacked card: 8 between its lines < 12 × 16 padding. */
 @layer components {
   .root {
@@ -68,7 +69,7 @@
   }
 
   .cell {
-    padding: var(--size-row-regular-padding-block) var(--space-3);
+    padding: var(--space-1-5) var(--space-3);
     border-block-end: var(--size-border) solid var(--color-border-subtle);
     font-weight: inherit;
     text-align: start;
@@ -86,6 +87,9 @@
   }
   .root[data-density="compact"] .cell {
     padding-block: var(--size-row-compact-padding-block);
+  }
+  .root[data-density="control"] .cell {
+    padding-block: var(--size-row-control-padding-block);
   }
 
   /* sortable headers: a button that looks like the header's own words, with a small mark that points the way it is sorted */
@@ -141,6 +145,9 @@
     align-items: center;
     gap: var(--space-1-5) var(--space-2);
     min-inline-size: 0;
+    min-block-size: calc(var(--size-row-regular) - var(--size-border) - 2 * var(--space-1-5)); /* 31: a one-line row is 44 */
+  }
+  .root[data-density="compact"] .content {
     min-block-size: var(--size-chip);
   }
   .cell[data-align="end"] > .content {
@@ -210,15 +217,18 @@
     }
     .cell {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);   /* a narrow label column (a quarter); the value gets the rest */
       align-items: start;
       gap: var(--space-3);
       padding: 0;
       border: 0;
       text-align: start;
     }
-    .root[data-density="compact"] .cell {
+    .root:is([data-density="compact"], [data-density="control"]) .cell {
       padding-block: 0;
+    }
+    .content {
+      min-block-size: var(--size-chip);                       /* a stacked line is 24 high, as the skeleton rows count */
     }
     .cellLabel {
       display: block;
@@ -230,6 +240,16 @@
     }
     .cell[data-align="end"] > .content {
       justify-content: flex-start;
+    }
+    /* a stacked row has no fixed height, so a value is never cut: it wraps (to a second line when it must) instead of fading out. The title line keeps its one line. */
+    .root[data-truncate] .cell:not([data-row-header], [data-header="hidden"]) {
+      overflow: visible;
+      white-space: normal;
+      mask-image: none;
+    }
+    .root[data-truncate] .cell:not([data-row-header], [data-header="hidden"]) > .content {
+      flex-wrap: wrap;
+      overflow: visible;
     }
     .cell:is([data-row-header], [data-header="hidden"]) {
       grid-template-columns: minmax(0, 1fr);

@@ -20,9 +20,6 @@ export const STATUS_OPTIONS: readonly Option[] = [
   { id: 'off_track', name: GOALS.statuses.off_track },
 ];
 
-/** The status filter: every status, and a first choice for none. */
-export const STATUS_FILTER_OPTIONS: readonly Option[] = [{ id: 'all', name: GOALS.filters.allStatuses }, ...STATUS_OPTIONS];
-
 export const METRIC_OPTIONS: readonly Option[] = [
   { id: 'number', name: GOALS.metrics.number },
   { id: 'percent', name: GOALS.metrics.percent },
