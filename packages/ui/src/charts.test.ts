@@ -51,15 +51,25 @@ describe('chart geometry', () => {
 });
 
 describe('the x labels of a column chart', () => {
-  const grades = ['Outstanding', 'Exceeds', 'Meets', 'Partially', 'Needs'];
-  it('stay whole while they fit, are cut to what fits with an ellipsis, and are thinned below four characters', () => {
-    expect(fitLabels(grades, 120)).toEqual(grades); // 120 wide each: room for 17 characters
-    expect(fitLabels(grades, 46)).toEqual(['Outst…', 'Excee…', 'Meets', 'Parti…', 'Needs']); // 6 characters fit: no label touches the next
+  it('break at their spaces into up to two lines and are never cut', () => {
+    const grades = ['Outstanding', 'Exceeds expectations', 'Meets', 'Partially meets', 'Needs improvement'];
+    const wide = fitLabels(grades, 220); // room for 32 characters: whole, one line each
+    expect(wide.labels).toEqual(grades.map((g) => [g]));
+    expect(wide.rows).toBe(1);
+    const narrow = fitLabels(grades, 90); // room for 12 characters
+    expect(narrow.labels).toEqual([['Outstanding'], ['Exceeds', 'expectations'], ['Meets'], ['Partially', 'meets'], ['Needs', 'improvement']]);
+    expect(narrow.rows).toBe(2);
+    for (const lines of narrow.labels) for (const line of lines ?? []) expect(line).not.toContain('…');
+    expect(fitLabels(['one two three four five'], 30).labels[0]).toHaveLength(2); // never more than two lines: the rest joins the last
+  });
+
+  it('are thinned only when a single word is wider than its slot, and whole', () => {
     const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    expect(fitLabels(months, 40)).toEqual(months);
-    const thin = fitLabels(grades, 20); // room for two characters: every other label or fewer, whole
-    expect(thin.filter((label) => label !== null).length).toBeLessThan(grades.length);
-    for (const label of thin) expect(label === null || grades.includes(label)).toBe(true);
+    expect(fitLabels(months, 40).labels).toEqual(months.map((m) => [m]));
+    const thin = fitLabels(['Outstanding', 'Exceeds', 'Meets', 'Partially', 'Needs'], 20);
+    expect(thin.labels.filter((label) => label !== null).length).toBeLessThan(5);
+    expect(thin.thinned).toBe(true); // reported on the chart as data-labels-thinned, never silent
+    expect(fitLabels(months, 40).thinned).toBe(false);
   });
 });
 
@@ -79,6 +89,41 @@ describe('ColumnChart', () => {
     expect(left).toBeGreaterThan(0); // the first column's callout is held inside the frame, not centred on a bar at the edge
     fireEvent.keyDown(frame, { key: 'End' });
     expect(Number.parseFloat((callout().parentElement as HTMLElement).style.getPropertyValue('--x'))).toBeLessThan(100);
+  });
+
+  it('keeps the pinned callout inside the plot, clear of the y labels and the right edge, at a phone width and a wide one', () => {
+    const real = Element.prototype.getBoundingClientRect;
+    try {
+      for (const width of [264, 360, 900]) {
+        Element.prototype.getBoundingClientRect = () => ({ width, height: 232, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 232, toJSON: () => ({}) }) as DOMRect;
+        render(h(ColumnChart, { label: 'Grades', categories: ['Needs improvement', 'Partially meets', 'Meets', 'Exceeds', 'Outstanding'], names: ['Needs improvement', 'Partially meets', 'Meets expectations', 'Exceeds expectations', 'Outstanding'], values: [20, 30, 40, 20, 10], markers: [10, 20, 30, 20, 10], max: 40 }));
+        const frame = document.querySelector('[role="application"]') as HTMLElement;
+        act(() => frame.focus());
+        for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'End']) {
+          fireEvent.keyDown(frame, { key });
+          const box = (document.querySelector('[data-component="callout"]') as HTMLElement).parentElement as HTMLElement;
+          const centre = (Number.parseFloat(box.style.getPropertyValue('--x')) / 100) * width;
+          const w = Number.parseFloat(box.style.getPropertyValue('--w'));
+          expect(centre - w / 2, `${width} ${key} left`).toBeGreaterThanOrEqual(44); // the plot starts after the y labels
+          expect(centre + w / 2, `${width} ${key} right`).toBeLessThanOrEqual(width - 12 + 0.01);
+        }
+        cleanup();
+      }
+    } finally {
+      Element.prototype.getBoundingClientRect = real;
+    }
+  });
+
+  it('reserves the room of its wrapped x labels from the data, so the plot does not move with the pointer', () => {
+    render(h(ColumnChart, { label: 'Grades', categories: ['Needs improvement', 'Partially meets expectations', 'Meets', 'Exceeds', 'Outstanding'], values: [1, 2, 3, 4, 5], max: 5 }));
+    const lines = document.querySelectorAll('text tspan');
+    expect(lines.length).toBeGreaterThan(5); // some labels take more than one line
+    const frame = document.querySelector('[role="application"]') as HTMLElement;
+    const grid = (): string => [...document.querySelectorAll('line')].map((l) => l.getAttribute('y1')).join();
+    const before = grid();
+    act(() => frame.focus());
+    fireEvent.keyDown(frame, { key: 'Home' });
+    expect(grid()).toBe(before);
   });
 
   it('shows the empty text, in the box, when there is nothing to draw', () => {

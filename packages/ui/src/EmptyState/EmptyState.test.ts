@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { EmptyState } from './EmptyState.tsx';
 
 afterEach(cleanup);
@@ -9,15 +10,27 @@ afterEach(cleanup);
 const root = (): HTMLElement => document.querySelector<HTMLElement>('[data-component="empty-state"]')!;
 
 describe('EmptyState', () => {
-  it('shows a title, a sentence and the primary action before the secondary one', () => {
+  it('is one line (the title) and at most one action: children and a second action are no longer drawn', () => {
     render(h(EmptyState, {
-      title: 'No goals yet',
+      title: 'No goals yet.',
       action: h('button', null, 'Add a goal'),
       secondaryAction: h('a', { href: '/help/goals' }, 'How goals work'),
     }, 'Goals you own or contribute to appear here.'));
-    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('No goals yet');
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('No goals yet.');
     const order = [...root().querySelectorAll('h3, p, button, a')].map((n) => n.textContent);
-    expect(order).toEqual(['No goals yet', 'Goals you own or contribute to appear here.', 'Add a goal', 'How goals work']);
+    expect(order).toEqual(['No goals yet.', 'Add a goal']);
+    expect(root().textContent).not.toContain('Goals you own');
+  });
+
+  it('looks like one muted 14 line, with the ladder\'s gaps and no 24', async () => {
+    const source = await moduleCss(new URL('./EmptyState.module.css', import.meta.url));
+    const title = declarations(source, '.title').join(' ');
+    expect(title).toMatch(/color:\s*var\(--color-text-muted\)/);
+    expect(title).toMatch(/font-size:\s*var\(--text-ui\)/);
+    expect(title).not.toMatch(/card-title|font-weight:\s*var\(--font-weight-(medium|bold|semibold)\)/);
+    expect(declarations(source, '.root').join(' ')).toMatch(/padding:\s*var\(--space-card\)/);
+    expect(source).not.toMatch(/--space-6\b|--space-8\b/);
+    expect(source).not.toMatch(/\.body\b/);
   });
 
   it('leaves out what it has nothing for, and takes its heading level from the page', () => {

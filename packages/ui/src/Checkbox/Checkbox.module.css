@@ -68,7 +68,7 @@
   }
 
   .option[data-hovered] .box {
-    border-color: var(--color-accent);
+    background-color: var(--color-bg-hover);                  /* one step of fill; the border never changes on hover */
   }
   .option[data-pressed] .box {
     background-color: var(--color-bg-pressed);

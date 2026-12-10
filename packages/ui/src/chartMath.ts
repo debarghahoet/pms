@@ -65,13 +65,13 @@ export function columnPath(x: number, y: number, w: number, h: number, r: number
 }
 
 /**
- * Where a callout of about `width` px sits so it stays inside a frame of `frame` px: its centre, kept `edge` px from either side, and
+ * Where a callout of about `width` px sits so it stays inside the span from `start` to `frame` px (the plot, not the axis labels beside it): its centre, kept `edge` px from either side, and
  * how far the pointer must shift (px, signed) to still point at `x`, the bar it calls out. A bar at the first or last place gets a callout
  * that leans in, with its pointer left or right of centre.
  */
-export function clampCallout(x: number, width: number, frame: number, edge = 4): { centre: number; shift: number } {
+export function clampCallout(x: number, width: number, frame: number, edge = 4, start = 0): { centre: number; shift: number } {
   const half = width / 2;
-  const centre = Math.min(Math.max(x, half + edge), Math.max(half + edge, frame - half - edge));
+  const centre = Math.min(Math.max(x, start + half + edge), Math.max(start + half + edge, frame - half - edge));
   return { centre, shift: x - centre };
 }
 

@@ -5,6 +5,9 @@ import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import styles from './FormSteps.module.css';
 
+/** More parts than this are never listed inline: a long or data-driven set shows "Part 2 of 6" at every width (ui-standards 4, Scale). */
+export const FORM_STEPS_INLINE_MAX = 4;
+
 /** One part of a form shown one at a time. */
 export interface FormStep {
   /** Its key; unique among the steps. */
@@ -43,13 +46,14 @@ export interface FormStepsProps {
 /**
  * A long form as parts shown one at a time: a compact step list (each part named, the done ones ticked, the current one marked, any of them
  * a press away), the current part's fields, and Previous and Next under them (Next is left out on the last part, where the form's own submit
- * action, in its footer, takes over). Below 600 px the list collapses to "Part 2 of 4". It draws no footer and no form of its own: put it
+ * action, in its footer, takes over). Below 600 px, and at every width when there are more than four parts, the list is "Part 2 of 4" instead. It draws no footer and no form of its own: put it
  * inside a `FormShell` (with `hideSubmit` until the last part) so autosave, the sticky footer and the leave guard stay the form's, and let the
  * form's `validate` check the current part before it moves on. When the step changes the new part takes focus, so a keyboard or a screen
  * reader lands on it. The parts that are not shown are not in the page, so the form keeps their values in its own state, not in the fields.
  */
 export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange, labels, className }: FormStepsProps): ReactElement {
   const total = steps.length;
+  const compact = total > FORM_STEPS_INLINE_MAX;
   const index = Math.min(Math.max(0, current), Math.max(0, total - 1));
   const step = steps[index];
   const panel = useRef<HTMLDivElement>(null);
@@ -65,23 +69,25 @@ export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange
   }, [index]);
   return (
     <div className={cx(styles.root, className)} data-component="form-steps">
-      <nav aria-label={label} className={styles.nav}>
+      <nav aria-label={label} className={styles.nav} data-compact={compact || undefined}>
         <p className={styles.position} aria-live="polite" data-part="position">
           {labels.position(index + 1, total)}
         </p>
-        <ol className={styles.list}>
-          {steps.map((item, at) => (
-            <li key={item.id} className={styles.item} data-done={item.done === true || undefined} {...(at === index ? { 'aria-current': 'step' as const } : {})}>
-              <Button variant="quiet" size="sm" type="button" aria-controls={panelId} onPress={() => onCurrentChange(at)}>
-                <span className={styles.mark} aria-hidden="true">
-                  {item.done === true ? <Icon name="check" size="sm" /> : at + 1}
-                </span>
-                <span className={styles.name}>{item.label}</span>
-                {item.done === true ? <VisuallyHidden elementType="span">{`, ${labels.done}`}</VisuallyHidden> : null}
-              </Button>
-            </li>
-          ))}
-        </ol>
+        {compact ? null : (
+          <ol className={styles.list}>
+            {steps.map((item, at) => (
+              <li key={item.id} className={styles.item} data-done={item.done === true || undefined} {...(at === index ? { 'aria-current': 'step' as const } : {})}>
+                <Button variant="quiet" size="sm" type="button" aria-controls={panelId} onPress={() => onCurrentChange(at)}>
+                  <span className={styles.mark} aria-hidden="true">
+                    {item.done === true ? <Icon name="check" size="sm" /> : at + 1}
+                  </span>
+                  <span className={styles.name}>{item.label}</span>
+                  {item.done === true ? <VisuallyHidden elementType="span">{`, ${labels.done}`}</VisuallyHidden> : null}
+                </Button>
+              </li>
+            ))}
+          </ol>
+        )}
       </nav>
       <div ref={panel} id={panelId} className={styles.panel} role="group" aria-label={step?.label ?? label} tabIndex={-1} data-part="panel">
         {step?.content}

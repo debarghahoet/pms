@@ -27,4 +27,9 @@ describe('ChartLegend', () => {
     expect(/\.total\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/font-variant-numeric:\s*var\(--font-numeric\);/);
     expect(/\.item\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/color:\s*var\(--color-text-muted\);/);
   });
+
+  it('draws nothing for a chart with no series', () => {
+    render(h(ChartLegend, { items: [] }));
+    expect(document.querySelector('[data-component="chart-legend"]')).toBeNull();
+  });
 });

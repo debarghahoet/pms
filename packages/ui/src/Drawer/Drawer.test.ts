@@ -52,6 +52,21 @@ describe('Drawer', () => {
     expect([...drawer.children].map((part) => part.textContent)).toEqual(['Reach 500 sign-upsOwned by Tech Manager A.', 'Progress note', 'CancelSave goal']);
   });
 
+  it('puts focus on its title when it opens, never on the panel, and draws no ring on the panel', async () => {
+    render(goal({ isOpen: true }));
+    const drawer = screen.getByRole('dialog', { name: 'Reach 500 sign-ups' });
+    await waitFor(() => expect(document.activeElement).toBe(drawer.querySelector('h2')));
+    expect(document.activeElement).not.toBe(drawer);
+    const css = await moduleCss(new URL('./Drawer.module.css', import.meta.url));
+    expect(css).not.toMatch(/\.surface:focus-visible\s*{[^}]*outline:\s*var\(--size-focus-ring\) solid var\(--color-focus-ring\)/);
+  });
+
+  it('leaves focus on a field that took it (autoFocus) instead of moving it to the title', async () => {
+    render(goal({ isOpen: true, children: h(TextField, { label: 'Progress note', autoFocus: true }) }));
+    const drawer = screen.getByRole('dialog', { name: 'Reach 500 sign-ups' });
+    await waitFor(() => expect(document.activeElement).toBe(within(drawer).getByRole('textbox')));
+  });
+
   it('has no footer or description unless given them, and is md by default', () => {
     render(h(Drawer, { isOpen: true, title: 'Feedback from Peer B', children: 'Synthetic feedback text.' }));
     const drawer = screen.getByRole('dialog', { name: 'Feedback from Peer B' });
