@@ -87,4 +87,19 @@ describe.skipIf(!browser)('serialize.js on a fixture page', () => {
     expect(lines[0]!.length).toBeLessThan(21);
     await page.close();
   });
+  it('keeps an inline svg\'s gradients and a gradient stroke\'s width and ends', async () => {
+    const page = await browser!.newPage({ viewport: { width: 200, height: 100 } });
+    await page.setContent(`<body style="margin:0"><svg width="100" height="60" viewBox="0 0 100 60">
+      <defs><linearGradient id="fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#336699" stop-opacity="0.4"/><stop offset="1" stop-color="#336699" stop-opacity="0"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+      <path d="M0 60 L0 30 L100 10 L100 60 Z" fill="url(#fade)"/>
+      <path d="M0 30 L100 10" fill="none" stroke="url(#glow)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></body>`);
+    await page.addScriptTag({ content: script });
+    const svg: string = await page.evaluate(async () => (window as unknown as { pmsUiExport: { serialize(el: Element): Promise<string> } }).pmsUiExport.serialize(document.body));
+    expect(svg).toMatch(/<linearGradient [^>]*id="s\d+-fade"/);
+    expect(svg).toMatch(/<radialGradient [^>]*id="s\d+-glow"/);
+    expect(svg).toMatch(/fill="url\(#s\d+-fade\)"/);
+    expect(svg).toMatch(/stroke="url\(#s\d+-glow\)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/);
+    await page.close();
+  });
 });

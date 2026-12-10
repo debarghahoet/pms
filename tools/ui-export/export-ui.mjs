@@ -195,10 +195,11 @@ const probe = (page) =>
 
 
 /**
- * The screens that are a drawer without having `-drawer` in their name: writing and amending a check-in, and answering feedback,
- * are drawers over the page that offers them (the page's address carries `?write=`, `?amend=` or `?respond=`).
+ * The screens that are a drawer without having `-drawer` in their name: writing and amending a check-in, answering feedback and
+ * asking for it are drawers over the page that offers them (the page's address carries `?write=`, `?amend=` or `?respond=`).
+ * A stepped drawer is captured at its first part under its own name, and at each later part as `<name>-part-<n>`.
  */
-const DRAWER_SCREENS = /-drawer$|^(check-in-draft|check-in-amend|check-in-amend-errors|feedback-respond)$/;
+const DRAWER_SCREENS = /-drawer$|^(check-in-draft|check-in-amend|check-in-amend-errors|feedback-respond|feedback-new)(-part-\d+)?$/;
 
 /** A capture that is wrong is refused, not saved: the step fails and the run's summary says why. */
 function refuse(name, svg, shown, height) {
@@ -387,7 +388,7 @@ async function drawerFromFirstLink(page, name) {
  * Opens the page's main "new / add / schedule" action when it opens a dialog or drawer. The page header's action comes first:
  * a row's own action further down (Targets' "Add entry") is not the page's "new" screen.
  */
-async function actionDialog(page, name) {
+async function actionDialog(page, name, { stepped = false } = {}) {
   const words = /^\s*(new|add|schedule|ask|create|invite|give)\b/i;
   const inHeader = page.locator('main header[data-component="page-header"] :is(button, a)').filter({ hasText: words }).first();
   const btn = (await inHeader.count()) ? inHeader : page.locator('main button, main a').filter({ hasText: words }).first();
@@ -396,6 +397,7 @@ async function actionDialog(page, name) {
   await btn.click({ timeout: 10000 });
   await page.locator(OVERLAY).first().waitFor({ state: 'visible', timeout: 8000 });
   await capture(page, name);
+  if (stepped) await stepThrough(page, name);
   await closeOverlay(page);
 }
 
@@ -407,7 +409,8 @@ async function areaPass(page, area, path) {
   const active = await page.locator('main [role="tab"][aria-selected="true"]').first().textContent().catch(() => null);
   await step(`${area}-${active ? slug(active) : 'default'}`, () => capture(page, `${area}-${active ? slug(active) : 'default'}`));
   await step(`${area}-${active ? slug(active) : 'default'}-drawer`, () => drawerFromFirstLink(page, `${area}-${active ? slug(active) : 'default'}-drawer`));
-  await step(`${area}-new`, () => actionDialog(page, `${area}-new`));
+  // New feedback request is the one new-drawer here that is stepped without checking a part on Next: its later parts are captured too
+  await step(`${area}-new`, () => actionDialog(page, `${area}-new`, { stepped: area === 'feedback' }), { names: area === 'feedback' ? ['feedback-new-part-2'] : [] });
   for (let i = 0; i < labels.length; i++) {
     if (area === 'home') break; // the quarter picker only re-cuts the same page
     if (labels[i] === slug(active ?? '')) continue;
@@ -453,6 +456,21 @@ async function drawerOpen(page) {
   await settle(page);
 }
 
+/**
+ * A stepped drawer (Write a check-in, Amend a check-in, New feedback request, a long response): captured at its first part by the caller;
+ * this presses Next and captures each later part as `<name>-part-<n>`. Next only moves on (the submit is on the last part and is never
+ * pressed here), and a drawer that is not stepped has no Next, so it adds nothing.
+ */
+async function stepThrough(page, name) {
+  const next = page.locator(OVERLAY).first().getByRole('button', { name: 'Next', exact: true });
+  for (let n = 2; n <= 8 && (await next.count()); n++) {
+    await parkPointer(page);
+    await next.click();
+    await page.waitForFunction((k) => new RegExp(`^Part ${k} of`).test(document.querySelector('[data-component="form-steps"] [data-part="position"]')?.textContent ?? ''), n, { timeout: 8000 });
+    await capture(page, `${name}-part-${n}`);
+  }
+}
+
 /** A page whose address, taken from a link on `from`, opens a drawer over it (`?write=`, `?respond=`): captured with the drawer open. */
 async function drawerPage(page, from, patterns, name) {
   await go(page, from);
@@ -463,6 +481,7 @@ async function drawerPage(page, from, patterns, name) {
   await go(page, href);
   await drawerOpen(page);
   await capture(page, name);
+  await stepThrough(page, name);
 }
 
 async function detailPage(page, from, pattern, name, nth = 0) {
@@ -533,19 +552,21 @@ async function overlays(page) {
     await capture(page, 'overlay-select');
     await closeOverlay(page);
   });
-  await step('overlay-chart-tooltip', async () => {
-    // the area chart's tooltip, open at the middle of the line, with the pointer left where it is
-    await go(page, '/goals');
-    await page.setViewportSize(VIEWPORT);
-    const chart = page.locator('main [data-component="area-chart"]').first();
-    await chart.scrollIntoViewIfNeeded({ timeout: 10000 });
-    const box = await chart.boundingBox();
-    if (!box) throw new Error('no area chart on Goals');
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 5 });
-    await page.locator('[data-component="chart-tooltip"]').first().waitFor({ state: 'visible', timeout: 8000 });
-    await capture(page, 'overlay-chart-tooltip', { viewport: true, keepPointer: true });
-    await parkPointer(page);
-  });
+}
+
+/** The area chart's tooltip, on Goals: it needs a person whose goals have a progress series (an admin with no goals of their own has none). */
+async function chartTooltip(page) {
+  // the area chart's tooltip, open at the middle of the line, with the pointer left where it is
+  await go(page, '/goals');
+  await page.setViewportSize(VIEWPORT);
+  const chart = page.locator('main [data-component="area-chart"]').first();
+  await chart.scrollIntoViewIfNeeded({ timeout: 10000 });
+  const box = await chart.boundingBox();
+  if (!box) throw new Error('no area chart on Goals');
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 5 });
+  await page.locator('[data-component="chart-tooltip"]').first().waitFor({ state: 'visible', timeout: 8000 });
+  await capture(page, 'overlay-chart-tooltip', { viewport: true, keepPointer: true });
+  await parkPointer(page);
 }
 
 /** The page while its data is on the way: a signed-in person goes from Home to Goals with the API held, and the capture is the skeleton. */
@@ -608,7 +629,8 @@ for (const [name, key] of [
   ['home-leadership', 'leadership_viewer'],
 ]) {
   const employee = name === 'home-employee';
-  const mine = employee ? [name, 'overlay-tour-offer', 'overlay-tour-step', 'goals-employee', 'reviews-employee'] : [name];
+  const manager = name === 'home-manager';
+  const mine = employee ? [name, 'overlay-tour-offer', 'overlay-tour-step', 'goals-employee', 'reviews-employee'] : manager ? [name, 'reviews-review'] : [name];
   if (!wants(...mine)) continue;
   const { context, page } = await newPage();
   await step(`${name} sign-in`, () => signIn(page, need(key)), { always: true });
@@ -628,6 +650,8 @@ for (const [name, key] of [
       await capture(page, 'reviews-employee');
     });
   }
+  // one review opened from the manager's team tab: in calibration the admin has no review of their own to open
+  if (manager) await step('reviews-review', () => detailPage(page, '/reviews?tab=team', /^\/reviews\/[0-9a-f-]{36}$/, 'reviews-review'));
   await context.close();
 }
 
@@ -644,8 +668,6 @@ for (const [name, key] of [
     await capture(page, 'home-admin');
   });
   for (const [area, path] of [
-    ['goals', '/goals'],
-    ['targets', '/targets'],
     ['one-on-ones', '/one-on-ones'],
     ['feedback', '/feedback'],
     ['reviews', '/reviews'],
@@ -673,7 +695,7 @@ for (const [name, key] of [
   });
   await step('one-on-ones-meeting', () => detailPage(page, '/one-on-ones', /^\/one-on-ones\/meetings\//, 'one-on-ones-meeting'));
   // answering is a drawer over To give: the row's Answer link carries `?respond=`
-  await step('feedback-respond', () => drawerPage(page, '/feedback?tab=give', [/^\/feedback\?tab=give&respond=[0-9a-f-]{36}$/], 'feedback-respond'));
+  await step('feedback-respond', () => drawerPage(page, '/feedback?tab=give', [/^\/feedback\?tab=give&respond=[0-9a-f-]{36}$/], 'feedback-respond'), { names: ['feedback-respond-part-2', 'feedback-respond-part-3', 'feedback-respond-part-4'] });
   await step('feedback-results', async () => {
     // the results page of a request the person made: its id is in the row's link
     await go(page, '/feedback?tab=requested');
@@ -686,7 +708,6 @@ for (const [name, key] of [
     await go(page, `/feedback/results/${id}`);
     await capture(page, 'feedback-results');
   });
-  await step('reviews-review', () => detailPage(page, '/reviews', /^\/reviews\/[0-9a-f-]{36}$/, 'reviews-review'));
   await step('people-person', async () => {
     await go(page, '/people');
     await page.locator('a[href*="person="]').first().waitFor({ state: 'attached' });
@@ -745,6 +766,15 @@ const records = [];
     await signIn(page, need('tech_manager'));
     await dismissOffer(page);
   }, { always: true });
+  // Goals and Targets are captured as the manager: the demo's admin has no goals or targets of their own, so their rows, drawers and
+  // chart would be empty states (a manager's My goals, My targets and Team tabs hold the rows)
+  for (const [area, path] of [
+    ['goals', '/goals'],
+    ['targets', '/targets'],
+  ]) {
+    await step(area, () => areaPass(page, area, path), { within: true });
+  }
+  await step('overlay-chart-tooltip', () => chartTooltip(page));
   await step('goals-team-manager', async () => {
     await go(page, '/goals?view=team');
     await capture(page, 'goals-team-manager');
@@ -787,7 +817,7 @@ const records = [];
   await step('check-in-record', () => detailPage(page, '/home', /^\/check-ins\/[0-9a-f-]{36}$/, 'check-in-record'));
   // writing is a drawer over My tasks: a draft's row opens `?write=` at once; a check-in not begun starts at its old address, which goes there.
   // A draft is preferred, since opening one writes nothing.
-  await step('check-in-draft', () => drawerPage(page, '/tasks', [/^\/tasks\?write=[0-9a-f-]{36}$/, /^\/check-ins\/[0-9a-f-]{36}\/edit$/], 'check-in-draft'));
+  await step('check-in-draft', () => drawerPage(page, '/tasks', [/^\/tasks\?write=[0-9a-f-]{36}$/, /^\/check-ins\/[0-9a-f-]{36}\/edit$/], 'check-in-draft'), { names: ['check-in-draft-part-2', 'check-in-draft-part-3'] });
   // the check-ins the manager can open, for the author's session below to look for one it wrote
   await step('check-in-candidates', async () => {
     await go(page, '/home');
@@ -798,7 +828,7 @@ const records = [];
 
 // author: the person who wrote a shared check-in is the one who can amend it, so Amend is captured in their session. The manager's own
 // check-ins are written by others, so the record to amend is found among the ones this person can open and that offer Amend.
-if (wants('check-in-amend', 'check-in-amend-errors')) {
+if (wants('check-in-amend', 'check-in-amend-errors', 'check-in-amend-part-2', 'check-in-amend-part-3', 'check-in-amend-part-4')) {
   const { context, page } = await newPage();
   await step('author sign-in', async () => {
     await signIn(page, need('tech_head'));
@@ -823,6 +853,7 @@ if (wants('check-in-amend', 'check-in-amend-errors')) {
     await go(page, amend); // the record, with the amend drawer open over it
     await drawerOpen(page);
     await capture(page, 'check-in-amend');
+    await stepThrough(page, 'check-in-amend'); // the parts after the first: the amend form's fields, then the reason
     await step('check-in-amend-errors', async () => {
       // the last step asks for a reason: submitting without one fails, and the form's error summary is what the person sees.
       // The reason is empty on arrival, so nothing is written.
@@ -835,7 +866,7 @@ if (wants('check-in-amend', 'check-in-amend-errors')) {
       await page.locator('[data-component="error-summary"]').first().waitFor({ state: 'visible', timeout: 8000 });
       await capture(page, 'check-in-amend-errors');
     });
-  });
+  }, { names: ['check-in-amend-errors', 'check-in-amend-part-2', 'check-in-amend-part-3', 'check-in-amend-part-4'] });
   await context.close();
 }
 

@@ -1028,7 +1028,7 @@
   }
 
   function svgNode(st, node, out, rewrite, prefix, idMap) {
-    const tag = node.localName;
+    const tag = node.localName.toLowerCase(); // the HTML parser keeps SVG's camel case (linearGradient, textPath); the names here are lower case
     if (['title', 'desc', 'metadata', 'style', 'script', 'foreignobject'].includes(tag)) return;
     const cs = st.win.getComputedStyle(node);
     if (COPY_RAW.has(tag)) {
@@ -1041,7 +1041,7 @@
       const target = ref ? st.doc.getElementById(ref) : null;
       if (!target) return;
       const kids = [];
-      const src = target.localName === 'symbol' ? Array.from(target.children) : [target];
+      const src = target.localName.toLowerCase() === 'symbol' ? Array.from(target.children) : [target];
       for (const c of src) svgNode(st, c, kids, rewrite, prefix, idMap);
       const dx = px(node.getAttribute('x'));
       const dy = px(node.getAttribute('y'));
@@ -1110,29 +1110,36 @@
     if (cs.clipRule === 'evenodd') s += ' clip-rule="evenodd"';
     return s + computedStroke(st, cs, rewrite);
   }
+  /** What a stroke's paint (a colour or a gradient) shares: its width, ends, joins and dashes. */
+  function strokeShape(cs) {
+    let s = ` stroke-width="${num(px(cs.strokeWidth))}"`;
+    if (cs.strokeLinecap !== 'butt') s += ` stroke-linecap="${cs.strokeLinecap}"`;
+    if (cs.strokeLinejoin !== 'miter') s += ` stroke-linejoin="${cs.strokeLinejoin}"`;
+    if (cs.strokeDasharray && cs.strokeDasharray !== 'none') s += ` stroke-dasharray="${esc(cs.strokeDasharray.replace(/px/g, '').replace(/,\s*/g, ' '))}"`;
+    if (px(cs.strokeDashoffset)) s += ` stroke-dashoffset="${num(px(cs.strokeDashoffset))}"`;
+    return s;
+  }
   function computedStroke(st, cs, rewrite) {
     let s = '';
     const strokeV = cs.stroke;
     if (strokeV !== 'none') {
-      if (strokeV.startsWith('url(')) s += ` stroke="${esc(rewrite(strokeV).replace(/"/g, ''))}"`;
-      else {
+      if (strokeV.startsWith('url(')) {
+        s += ` stroke="${esc(rewrite(strokeV).replace(/"/g, ''))}"`;
+        s += strokeShape(cs);
+      } else {
         const c = parseColor(st, strokeV);
         if (c.a > 0) {
           s += paintAttrs(c, 'stroke', 'stroke-opacity');
           const so = parseFloat(cs.strokeOpacity);
           if (so < 0.995) s = s.replace(/stroke-opacity="[^"]*"/, '') + ` stroke-opacity="${num(c.a * so)}"`;
-          s += ` stroke-width="${num(px(cs.strokeWidth))}"`;
-          if (cs.strokeLinecap !== 'butt') s += ` stroke-linecap="${cs.strokeLinecap}"`;
-          if (cs.strokeLinejoin !== 'miter') s += ` stroke-linejoin="${cs.strokeLinejoin}"`;
-          if (cs.strokeDasharray && cs.strokeDasharray !== 'none') s += ` stroke-dasharray="${esc(cs.strokeDasharray.replace(/px/g, '').replace(/,\s*/g, ' '))}"`;
-          if (px(cs.strokeDashoffset)) s += ` stroke-dashoffset="${num(px(cs.strokeDashoffset))}"`;
+          s += strokeShape(cs);
         }
       }
     }
     return s;
   }
   function copyRaw(st, node, rewrite, idMap, prefix) {
-    const tag = node.localName;
+    const tag = node.localName.toLowerCase(); // the HTML parser keeps SVG's camel case (linearGradient), the sets here are lower case
     const name = tag === 'lineargradient' ? 'linearGradient' : tag === 'radialgradient' ? 'radialGradient' : tag === 'clippath' ? 'clipPath' : tag;
     let attrs = '';
     for (const a of node.attributes) {
@@ -1152,7 +1159,7 @@
     const inner = [];
     for (const c of node.childNodes) {
       if (c.nodeType !== 1) continue;
-      if (COPY_RAW.has(c.localName)) inner.push(copyRaw(st, c, rewrite, idMap, prefix));
+      if (COPY_RAW.has(c.localName.toLowerCase())) inner.push(copyRaw(st, c, rewrite, idMap, prefix));
       else svgNode(st, c, inner, rewrite, prefix, idMap);
     }
     return `<${name}${attrs}>${inner.join('')}</${name}>`;

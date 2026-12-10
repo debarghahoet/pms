@@ -6,6 +6,7 @@ SVG files of the web app's screens, its components and its design foundations, w
 
 - Drag one or more SVG files onto a Figma page, or use File > Place image and pick many at once.
 - Text is set in Manrope, which Figma already has, so it stays editable with no font install.
+- Weights: Figma reads `font-weight="500"` as Regular, not Medium. The SVG carries the numeric weight; where Medium matters (buttons, KPI figures, the current navigation item), set the text layers to the `Manrope Medium` family name, which is what works.
 - Layers are named after the component tree: a component is a group such as `Button / primary`, landmarks are `Navigation`, `Main`, `Dialog / <label>`, and a box is named after its role, such as `card background`.
 - What does not carry over: tabular figures (the SVG carries them as a style a browser honours, but Figma shows normal digits, so numbers can shift a pixel or two), and CSS animation.
 
@@ -37,13 +38,13 @@ A run takes about ten minutes, because it stays under the API's rate limit. A pe
 
 The run refuses a wrong capture instead of saving it, lists every refusal in its summary, and exits 1 if there is one:
 
-- a `*-drawer` capture must contain a `Drawer` or `Dialog` group (a role="dialog" popover, such as the person menu, is not a drawer); so must `check-in-draft`, `check-in-amend`, `check-in-amend-errors` and `feedback-respond`, which are forms in a drawer over their page;
+- a `*-drawer` capture must contain a `Drawer` or `Dialog` group (a role="dialog" popover, such as the person menu, is not a drawer); so must `feedback-new`, `check-in-draft`, `check-in-amend`, `check-in-amend-errors` and `feedback-respond` (and their `-part-<n>` captures), which are forms in a drawer over their page;
 - no capture may show "Page not found" or another error page's words (only the `outcome-*` screens may);
 - a screen must not be mostly blank (fewer than three runs of text, or, when taller than 1200 px, content that ends before half of its height).
 
 Two things in the captures depend on where the pointer rests. The icon rail opens over the page when the pointer is on it, so the exporter parks the pointer on the page's top edge, clear of the rail, before it presses a link or captures a screen (the chart tooltip, which is a hover, is the exception). A card that scrolls inside a fixed box, such as the Goals alignment tree, asks the exporter for a window taller than the page can use; the capture is cut back to the content (not below 900 px).
 
-`check-in-draft` is the draft's drawer over My tasks (`?write=`), `check-in-amend` and `check-in-amend-errors` the amend drawer over the record (`?amend=`), and `feedback-respond` the response drawer over To give (`?respond=`); each is captured once the drawer's loading bars have gone. `check-in-amend` is captured as the person who wrote a shared check-in (the manager's own check-ins are written by others and offer no Amend). If no check-in can be amended, that step is listed as a failure, not saved as a Page not found.
+`check-in-draft` is the draft's drawer over My tasks (`?write=`), `check-in-amend` and `check-in-amend-errors` the amend drawer over the record (`?amend=`), and `feedback-respond` the response drawer over To give (`?respond=`); each is captured once the drawer's loading bars have gone. Write a check-in, Amend a check-in and New feedback request (`feedback-new`) come a part at a time: each is captured at its first part under its own name and, with Next, at each later part as `<name>-part-<n>` (the submit button is on the last part and is never pressed; `check-in-amend-errors` is the amend form's last part after a submit with no reason). `check-in-amend` is captured as the person who wrote a shared check-in (the manager's own check-ins are written by others and offer no Amend). If no check-in can be amended, that step is listed as a failure, not saved as a Page not found.
 
 Check the result against the app: `PMS_BASE_URL=... node tools/ui-export/compare.mjs ui-screens/screens/home-admin.svg` draws the SVG, compares it with its screenshot and writes a side-by-side image.
 
