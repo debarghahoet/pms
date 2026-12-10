@@ -32,7 +32,7 @@ describe('the seed on 5 January 2027', () => {
     const cycles = await env.DB.prepare(`SELECT name, state FROM ws_review_cycle ORDER BY period_from`).all<{ name: string; state: string }>();
     expect(cycles.results).toEqual([
       { name: 'Half-year review, H2 2026', state: 'closed' },
-      { name: 'Half-year review, H1 2027', state: 'manager_review' },
+      { name: 'Half-year review, H1 2027', state: 'calibration' },
     ]);
     // nothing is dated after the day itself
     expect((await env.DB.prepare(`SELECT count(*) AS n FROM ws_target_entry WHERE entry_on > '2027-01-05'`).first<{ n: number }>())?.n).toBe(0);

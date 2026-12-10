@@ -26,19 +26,17 @@ interface TargetPlan {
   readonly pace: 'behind' | 'ahead';
 }
 
-interface PersonPlan {
+export interface PersonPlan {
   readonly key: string;
   readonly goals: readonly GoalPlan[];
   /** A goal of the last quarter, closed. */
   readonly closed?: string;
   readonly targets: readonly TargetPlan[];
-  /** Where their review in the current cycle is: nothing submitted, the self review, or both. */
-  readonly review: 'none' | 'self' | 'both';
   /** A grade published in the older cycle. */
   readonly grade?: 'exceeds' | 'meets' | 'partially_meets';
 }
 
-const PLANS: readonly PersonPlan[] = [
+export const PLANS: readonly PersonPlan[] = [
   {
     key: 'tech.engineer.07',
     goals: [
@@ -51,7 +49,6 @@ const PLANS: readonly PersonPlan[] = [
       { metric: 'Pull requests reviewed', pace: 'behind' },
       { metric: 'Incidents followed up', pace: 'ahead' },
     ],
-    review: 'self',
     grade: 'exceeds',
   },
   {
@@ -62,14 +59,12 @@ const PLANS: readonly PersonPlan[] = [
     ],
     closed: 'Document the data model',
     targets: [{ metric: 'Tickets closed', pace: 'ahead' }],
-    review: 'both',
     grade: 'meets',
   },
   {
     key: 'tech.engineer.02',
     goals: [{ title: 'Raise test coverage of the billing module', status: 'at_risk', progress: 40, weight: 100 }],
     targets: [{ metric: 'Pull requests reviewed', pace: 'behind' }],
-    review: 'none',
   },
   {
     key: 'tech.engineer.03',
@@ -78,7 +73,6 @@ const PLANS: readonly PersonPlan[] = [
       { title: 'Reduce alert noise', status: 'on_track', progress: 45, weight: 30 },
     ],
     targets: [],
-    review: 'self',
   },
   {
     key: 'product.member.01',
@@ -88,14 +82,12 @@ const PLANS: readonly PersonPlan[] = [
     ],
     closed: 'Map the current onboarding journey',
     targets: [{ metric: 'Customer interviews held', pace: 'ahead' }],
-    review: 'both',
     grade: 'meets',
   },
   {
     key: 'product.member.02',
     goals: [{ title: 'Define the success measures for the new flow', status: 'on_track', progress: 65, weight: 100 }],
     targets: [],
-    review: 'none',
   },
   {
     key: 'marketing.content.01',
@@ -105,19 +97,56 @@ const PLANS: readonly PersonPlan[] = [
     ],
     closed: 'Refresh the brand guidelines',
     targets: [{ metric: 'Articles published', pace: 'behind' }],
-    review: 'self',
     grade: 'partially_meets',
   },
   {
     key: 'marketing.content.02',
     goals: [{ title: 'Produce the customer story series', status: 'on_track', progress: 60, weight: 100 }],
     targets: [{ metric: 'Articles published', pace: 'ahead' }],
-    review: 'both',
   },
 ];
 
 /** Tech Manager A's own review, which the head of Tech has to write. */
 const MANAGER_REVIEWED = 'tech.manager.a';
+
+/** How many people the current cycle holds, and the grades 34 of them have been proposed (most meet; a few exceed or fall short). The other
+ * six wait on their manager. No figure here repeats another on the Calibration screen (rule 5.3): 40 in the cycle, 34 with a grade, 12 final,
+ * 6 waiting, 0 published. */
+const CYCLE_SIZE = 40;
+type Grade = 'outstanding' | 'exceeds' | 'meets' | 'partially_meets' | 'needs_improvement';
+const PROPOSED: readonly Grade[] = [
+  ...Array<Grade>(4).fill('outstanding'),
+  ...Array<Grade>(9).fill('exceeds'),
+  ...Array<Grade>(15).fill('meets'),
+  ...Array<Grade>(5).fill('partially_meets'),
+  'needs_improvement',
+];
+/** The potential leans with the grade. */
+const POTENTIALS: Readonly<Record<Grade, readonly string[]>> = {
+  outstanding: ['high', 'high', 'medium'],
+  exceeds: ['high', 'medium', 'medium'],
+  meets: ['medium', 'medium', 'low', 'high'],
+  partially_meets: ['low', 'medium'],
+  needs_improvement: ['low'],
+};
+
+const hashOf = (text: string): number => Number.parseInt(seedId('calibration', text).slice(0, 8), 16);
+
+/** The 40 people of the current cycle, in the order their reviews are graded: the first 34 have a proposal, the last six wait. The seed's
+ * own people and Tech Manager A are in it, then his other reports, then others of the three teams by name; each has a manager on the
+ * as-of day. In grade order by a hash of the key, so the grades do not follow the names. */
+function calibrationPeople(org: Org): string[] {
+  const keys = [...PLANS.map((p) => p.key), MANAGER_REVIEWED];
+  const taken = new Set(keys);
+  const eligible = org.people
+    .filter((p) => !taken.has(p.spec.key) && p.status === 'active' && ['tech', 'product', 'marketing'].includes(p.spec.dept) && org.managerOn(p.spec.key, org.asOf) !== undefined)
+    .sort((a, b) => a.spec.name.localeCompare(b.spec.name));
+  const reports = eligible.filter((p) => org.managerOn(p.spec.key, org.asOf) === MANAGER_REVIEWED);
+  const rest = eligible.filter((p) => !reports.includes(p));
+  for (const p of [...reports, ...rest]) if (keys.length < CYCLE_SIZE) keys.push(p.spec.key);
+  if (keys.length < CYCLE_SIZE) throw new Error(`seed: only ${keys.length} people for the current review cycle`);
+  return keys.sort((a, b) => hashOf(a) - hashOf(b) || (a < b ? -1 : 1));
+}
 
 /** A cycle's questions: the contract (WsQuestionSet) needs at least one, or every read of the cycle fails to parse in the app. */
 const QUESTIONS = JSON.stringify([
@@ -133,14 +162,14 @@ const SCALE = JSON.stringify([
   { key: 'needs_improvement', label: 'Needs improvement', description: 'Not yet what the role asks.', band: 'low', expectedShare: 5 },
 ]);
 
-interface Quarter {
+export interface Quarter {
   readonly key: string;
   readonly from: DayNumber;
   readonly to: DayNumber;
 }
 
 /** The calendar quarter that holds `day`, or the one `back` quarters before it. */
-function quarterOf(day: DayNumber, back = 0): Quarter {
+export function quarterOf(day: DayNumber, back = 0): Quarter {
   const iso = isoDate(day);
   const index = Number(iso.slice(0, 4)) * 4 + Math.floor((Number(iso.slice(5, 7)) - 1) / 3) - back;
   const first = (n: number) => parseIsoDate(`${Math.floor(n / 4)}-${String((n % 4) * 3 + 1).padStart(2, '0')}-01`);
@@ -314,11 +343,10 @@ export function writePerformance(w: SeedWriter, org: Org): void {
     }
   }
 
-  // the cycles: the current half at its manager step, and the one before it, closed with its grades published
-  const people = [...PLANS.map((p) => p.key), MANAGER_REVIEWED];
+  // the cycles: the current half in calibration, and the one before it, closed with its grades published
   const now = halfOf(A);
   const before = halfOf(A, 1);
-  const cycle = (key: string, name: string, from: DayNumber, to: DayNumber, state: 'manager_review' | 'closed') => {
+  const cycle = (key: string, name: string, from: DayNumber, to: DayNumber, state: 'calibration' | 'closed') => {
     const id = seedId('ws_review_cycle', key);
     w.insert('ws_review_cycle', {
       id,
@@ -326,32 +354,46 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       period_from: isoDate(from),
       period_to: isoDate(to),
       self_due_on: isoDate(state === 'closed' ? to + 14 : A - 5),
-      manager_due_on: isoDate(state === 'closed' ? to + 28 : A + 10),
+      manager_due_on: isoDate(state === 'closed' ? to + 28 : A - 2),
       grade_scale_json: SCALE,
       questions_json: QUESTIONS,
       state,
       created_by_person_id: org.id('people.hr.admin.a'),
       created_at: at(Math.min(from + 7, A - 20), 10),
-      updated_at: at(Math.min(from + 7, A - 20), 10),
+      updated_at: state === 'closed' ? at(Math.min(from + 7, A - 20), 10) : at(A, 9),
     });
     return id;
   };
-  const current = cycle('current', now.name, now.from, now.to, 'manager_review');
-  for (const key of people) {
-    const plan = PLANS.find((p) => p.key === key);
-    const stage = plan?.review ?? 'self';
-    const managerKey = key === MANAGER_REVIEWED ? 'tech.head' : managerOf(key);
+  const current = cycle('current', now.name, now.from, now.to, 'calibration');
+  for (const [i, key] of calibrationPeople(org).entries()) {
     const created = at(Math.min(now.from + 7, A - 20), 10);
-    w.insert('ws_review', {
+    const base = {
       id: seedId('ws_review', 'current', key),
       cycle_id: current,
       subject_person_id: org.id(key),
-      manager_person_id: org.id(managerKey),
-      self_submitted_at: stage === 'none' ? null : at(A - 6, 12),
-      manager_submitted_at: stage === 'both' ? at(A - 2, 12) : null,
+      manager_person_id: org.id(key === MANAGER_REVIEWED ? 'tech.head' : managerOf(key)),
       created_at: created,
-      updated_at: created,
-    });
+    };
+    if (i < PROPOSED.length) {
+      // the manager has proposed a grade and a potential; a third of them are already calibrated to a final grade
+      const grade = PROPOSED[i] as Grade;
+      const options = POTENTIALS[grade];
+      const potential = options[hashOf(`${key}|potential`) % options.length] as string;
+      const calibrated = i % 3 === 0;
+      w.insert('ws_review', {
+        ...base,
+        self_submitted_at: at(A - 8, 12),
+        manager_submitted_at: at(A - 3, 12),
+        proposed_grade: grade,
+        proposed_potential: potential,
+        final_grade: calibrated ? grade : null,
+        final_potential: calibrated ? potential : null,
+        updated_at: at(A, 9),
+      });
+    } else {
+      // still waiting on their manager: the self review is in, the manager's is not
+      w.insert('ws_review', { ...base, self_submitted_at: at(A - 7, 12), manager_submitted_at: null, updated_at: at(A - 7, 12) });
+    }
   }
   const old = cycle('previous', before.name, before.from, before.to, 'closed');
   for (const plan of PLANS) {
