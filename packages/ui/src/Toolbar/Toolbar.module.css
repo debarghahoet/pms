@@ -42,5 +42,12 @@
       flex-wrap: nowrap;
       align-items: center;
     }
+    .slot[data-slot="start"] {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+    .slot[data-slot="end"] {
+      flex: none;                                             /* the one button keeps its own width and height */
+    }
   }
 }
