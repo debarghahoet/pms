@@ -15,7 +15,7 @@ import checkins from '../checkins.module.css';
 import { RefusalDialog } from '../components/RefusalDialog.tsx';
 import { VisibleToLine } from '../components/VisibleToLine.tsx';
 import { AMEND, EDITOR } from '../copy.ts';
-import { STEP_LABELS, useSteps } from '../../_kit/useSteps.ts';
+import { useSteps } from '../../_kit/useSteps.ts';
 import { checkinParts } from '../fields/CheckinFields.tsx';
 import { type AmendReasonValue, type CheckinValues, type FieldError, FIELD_IDS, amendBody, amendValues, editorModel, validateAmend, visibleToParts } from '../model.ts';
 import { amendRecord, recordQuery, showNext } from '../queries.ts';
@@ -95,7 +95,7 @@ function AmendForm({ record }: { record: RecordFull }): ReactNode {
         }
         {...(viewOnly ? { blockedReasonId: blockedId } : {})}
       >
-        <FormSteps aria-label={AMEND.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={STEP_LABELS} />
+        <FormSteps aria-label={AMEND.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={EDITOR.steps} />
       </FormShell>
       {/* the reason a blocked Submit names: view only, as the bar above the page says */}
       <span id={blockedId} className={checkins.visuallyHidden}>

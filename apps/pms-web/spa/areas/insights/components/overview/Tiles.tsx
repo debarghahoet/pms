@@ -28,7 +28,7 @@ export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
       <KpiStripItem
         label={INSIGHTS.tiles.aligned}
         info={INSIGHTS.tiles.alignedInfo}
-        value={o?.goals.alignedPercent ?? '–'}
+        value={o?.goals.alignedPercent ?? '—'}
         {...(o?.goals.alignedPercent === null || o === null ? {} : { unit: INSIGHTS.tiles.percent, countUp: true })}
         loading={loading}
         helper={o === null ? '' : o.goals.alignedPercent === null ? INSIGHTS.tiles.noGoals : INSIGHTS.tiles.unaligned(unaligned)}
@@ -37,7 +37,7 @@ export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
       <KpiStripItem
         label={INSIGHTS.tiles.targets}
         info={INSIGHTS.tiles.targetsInfo}
-        value={o?.targets.averageAchievement ?? '–'}
+        value={o?.targets.averageAchievement ?? '—'}
         // the same colour as the Targets page gives the same figure: judged against the share of the periods gone
         tone={o === null ? undefined : averageTone(o.targets.averageAchievement, o.targets.averageElapsed)}
         {...(o?.targets.averageAchievement === null || o === null ? {} : { unit: INSIGHTS.tiles.percent, countUp: true })}

@@ -19,7 +19,7 @@ export function ResultTiles({ data, full }: { data: WsFeedbackResults; full: boo
       <KpiStripItem
         label={T.overall}
         info={T.overallInfo}
-        value={overall === null ? '–' : overall.average}
+        value={overall === null ? '—' : overall.average}
         countUp={overall === null ? false : { minimumFractionDigits: 1, maximumFractionDigits: 1 }}
         {...(overall === null ? {} : { unit: T.overallUnit })}
         {...(overall !== null && self !== null

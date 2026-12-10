@@ -1,5 +1,7 @@
-// SCR-04's fields, in 09 §10.3's tab order: the date held, the content questions, the carried items' three-way
-// choices, the new items, then the concern. The editor and the amend share them; an amend changes the answers only,
+// SCR-04's fields as parts of a form shown one at a time (the kit's FormSteps): each content question, the action items (the carried
+// items' three-way choices, then the new items), then the concern with the date held. The date moved from first to last: it is held
+// today unless changed, so the first part is the one to write in, and the form fits a screen at 1440 by 900 (09 §10.3's order is for
+// a long page). The editor and the amend share them; an amend changes the answers only,
 // so it lists the version's items as they are and adds none (B-08).
 import { DateInput, Radio, RadioGroup, TextField } from '@pms/ui';
 import type { ReactNode } from 'react';

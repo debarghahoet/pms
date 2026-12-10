@@ -280,6 +280,14 @@ export const FEEDBACK = {
   },
 
   respond: {
+    /** The step list's words, for the form shown a part at a time. */
+    steps: {
+      position: (current: number, total: number): string => `Part ${current} of ${total}`,
+      previous: 'Previous',
+      next: 'Next',
+      first: 'This is the first part',
+      done: 'done',
+    },
     part: (n: number): string => `Question ${String(n)}`,
     stepsLabel: 'Questions',
     title: (name: string): string => `Feedback for ${name}`,

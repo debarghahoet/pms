@@ -27,7 +27,7 @@ export function Tiles({ roster, departments, search, failed = false }: TilesProp
   const loading = counts === undefined && !failed;
   const link = (state: WsPeopleState): string => hrefWith(search, { view: 'admin', state, person: undefined, page: undefined, q: undefined, department: undefined });
   const largest = [...(departments ?? [])].sort((a, b) => b.peopleCount - a.peopleCount)[0];
-  const count = (value: number | undefined): { value: number | string; countUp?: true } => (failed || value === undefined ? { value: failed ? '–' : 0 } : { value, countUp: true });
+  const count = (value: number | undefined): { value: number | string; countUp?: true } => (failed || value === undefined ? { value: failed ? '—' : 0 } : { value, countUp: true });
   return (
     <KpiStrip aria-label={words.label}>
       <KpiStripItem

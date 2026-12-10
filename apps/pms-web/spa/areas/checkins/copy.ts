@@ -9,6 +9,14 @@ type AmendReason = Exclude<(typeof AMEND_REASONS)[number], 'returned'>;
 export const CHECKIN = 'Check-in';
 
 export const EDITOR = {
+  /** The step list's words, for the form shown a part at a time. */
+  steps: {
+    position: (current: number, total: number): string => `Part ${current} of ${total}`,
+    previous: 'Previous',
+    next: 'Next',
+    first: 'This is the first part',
+    done: 'done',
+  },
   title: (subject: string, programme: string) => `Check-in with ${subject} · ${programme}`,
   back: { href: '/tasks', label: 'My tasks' },
   /** 09 SCR-04 "Delegated": the attribution preview. */

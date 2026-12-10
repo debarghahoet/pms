@@ -57,7 +57,7 @@ export const INSIGHTS = {
     search: 'Search names and roles',
   },
   /** A figure that has no value, and a share written out. */
-  figures: { dash: '–', percent: (n: number): string => `${n}%` },
+  figures: { dash: '—', percent: (n: number): string => `${n}%` },
   attention: {
     title: 'Needs attention',
     info: 'What most needs a conversation, and the people behind it.',

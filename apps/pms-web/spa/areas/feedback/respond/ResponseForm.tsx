@@ -6,7 +6,7 @@ import { Button, type FormError, FormShell, FormSteps, InlineMessage, toast } fr
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { writeMessage } from '../../../shared/write.ts';
-import { STEP_LABELS, useSteps } from '../../_kit/useSteps.ts';
+import { useSteps } from '../../_kit/useSteps.ts';
 import { DeclineDialog } from '../common/DeclineDialog.tsx';
 import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
@@ -79,7 +79,7 @@ export function ResponseForm({ detail, mine }: { detail: WsFeedbackDetail; mine:
             {refused}
           </InlineMessage>
         ) : null}
-        <FormSteps aria-label={FEEDBACK.respond.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={STEP_LABELS} />
+        <FormSteps aria-label={FEEDBACK.respond.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={FEEDBACK.respond.steps} />
       </FormShell>
       <DeclineDialog requestId={detail.id} isOpen={declining} onOpenChange={setDeclining} onDone={toGive} />
     </>

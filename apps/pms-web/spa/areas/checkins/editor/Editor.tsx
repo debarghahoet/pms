@@ -9,7 +9,7 @@ import { Page } from '../../../shared/layout.tsx';
 import checkins from '../checkins.module.css';
 import { VisibleToLine } from '../components/VisibleToLine.tsx';
 import { CHECKIN, DIALOGS, EDITOR } from '../copy.ts';
-import { STEP_LABELS, useSteps } from '../../_kit/useSteps.ts';
+import { useSteps } from '../../_kit/useSteps.ts';
 import { checkinParts } from '../fields/CheckinFields.tsx';
 import { visibleToParts } from '../model.ts';
 import { EditorDialogs } from './EditorDialogs.tsx';
@@ -63,7 +63,7 @@ export function Editor({ record, onShared }: EditorProps): ReactNode {
         }
         {...(blocked ? { blockedReasonId: blockedId } : {})}
       >
-        <FormSteps aria-label={EDITOR.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={STEP_LABELS} />
+        <FormSteps aria-label={EDITOR.stepsLabel} steps={steps.steps} current={steps.current} onCurrentChange={steps.onCurrentChange} labels={EDITOR.steps} />
       </FormShell>
       {/* the reason a blocked Submit names; the notice bar or the open dialog says it on screen */}
       <span id={blockedId} className={checkins.visuallyHidden}>

@@ -2,17 +2,8 @@
 // step the form is on, and the three FormShell props that change with it. The primary action is left out of the footer until the last
 // part; Next and Ctrl+Enter on an earlier part only move on; sending checks every part, and goes to the first one with something to
 // fix, so the error summary's links land on a field that is in the page. Pair it with the kit's FormSteps.
-import type { FormError, FormStep, FormStepsLabels } from '@pms/ui';
+import type { FormError, FormStep } from '@pms/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-
-/** The step list's words: English, as the review forms have them. */
-export const STEP_LABELS: FormStepsLabels = {
-  position: (current, total) => `Part ${current} of ${total}`,
-  previous: 'Previous',
-  next: 'Next',
-  first: 'This is the first part',
-  done: 'done',
-};
 
 /** What a part of the form says about itself. */
 export interface StepPart {
