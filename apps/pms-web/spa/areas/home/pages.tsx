@@ -23,7 +23,6 @@ import { SetupCard } from './components/cards/SetupCard.tsx';
 import { TeamCard, TeamFacts } from './components/cards/TeamCard.tsx';
 import { HOME_PAGE } from './copy.ts';
 import { attentionRows, firstName, primaryOf } from './model.ts';
-import { periodOf } from './route.ts';
 import styles from './components/panels/panels.module.css';
 
 const homeApi = getRouteApi('/signed-in/home');
@@ -75,7 +74,7 @@ export function HomePage(): ReactNode {
               {`${shortDay(period.from)} – ${shortDay(period.to)} ${period.to.slice(0, 4)}`}
             </span>
           }
-          end={<PeriodControl period={periodOf(search)} />}
+          end={<PeriodControl period={search.period ?? data.periods.current} periods={data.periods.quarters} current={data.periods.current} />}
         />
         <HomeKpis data={data} />
         <DashRow height="chart" columns="2-1">

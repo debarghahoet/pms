@@ -1,21 +1,24 @@
-// Home's route facts: the periods, the page's query string and the one type its rows share. Everything the eager
+// Home's route facts: the period's key, the page's query string and the one type its rows share. Everything the eager
 // route files (./area.ts, ./queries.ts, ./skeleton.tsx) need, and nothing else: no copy, no helpers, no other area.
-import type { WsHomeAttention, WsHomePeriodKey } from '@pms/contracts/api';
+import type { WsHomeAttention } from '@pms/contracts/api';
 
-export const PERIODS: readonly WsHomePeriodKey[] = ['month', 'quarter', 'year'];
-export const DEFAULT_PERIOD: WsHomePeriodKey = 'quarter';
+/** A calendar quarter, `2026-Q4`: the same shape the server reads. */
+const QUARTER = /^\d{4}-Q[1-4]$/;
 
-/** The page's query string. Every key is returned, set or undefined (exactOptionalPropertyTypes). The default is left out. */
+/**
+ * The page's query string. Every key is returned, set or undefined (exactOptionalPropertyTypes). Absent means the quarter
+ * that holds today, which only the server's clock knows: the picker leaves the current quarter out of the address.
+ */
 export interface HomeSearch {
-  period?: WsHomePeriodKey | undefined;
+  period?: string | undefined;
 }
 
 export function homeSearch(search: Record<string, unknown>): HomeSearch {
-  const period = PERIODS.find((p) => p === search.period);
-  return { period: period === DEFAULT_PERIOD ? undefined : period };
+  return { period: typeof search.period === 'string' && QUARTER.test(search.period) ? search.period : undefined };
 }
 
-export const periodOf = (search: HomeSearch): WsHomePeriodKey => search.period ?? DEFAULT_PERIOD;
+/** The address of Home at a quarter; the current quarter is the address with no `period`. */
+export const homeHref = (period: string | undefined): string => (period === undefined ? '/home' : `/home?period=${period}`);
 
 /** One row of the attention list: a dashboard item or a check-in task, in the one shape the list draws. */
 export interface AttentionRow {

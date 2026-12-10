@@ -402,7 +402,7 @@ async function areaPass(page, area, path) {
   await step(`${area}-${active ? slug(active) : 'default'}-drawer`, () => drawerFromFirstLink(page, `${area}-${active ? slug(active) : 'default'}-drawer`));
   await step(`${area}-new`, () => actionDialog(page, `${area}-new`));
   for (let i = 0; i < labels.length; i++) {
-    if (area === 'home') break; // the period tabs only re-cut the same page
+    if (area === 'home') break; // the quarter picker only re-cuts the same page
     if (labels[i] === slug(active ?? '')) continue;
     const name = `${area}-${labels[i]}`;
     await step(name, async () => {

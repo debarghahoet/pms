@@ -6,7 +6,6 @@ import {
   type WsHomeAttention,
   type WsHomeChecklist,
   type WsHomeChecklistAudience,
-  type WsHomePeriodKey,
   WS_HOME_ATTENTION_MAX,
   WS_HOME_CHECKLIST_STEPS,
   WS_HOME_SOON_DAYS,
@@ -33,7 +32,7 @@ import {
   trendDates,
   type UpdateFacts,
 } from './measure.ts';
-import { periodOf } from './period.ts';
+import { offeredQuarters, periodOf } from './period.ts';
 import { AT, homeStatements, type Window } from './read.ts';
 
 const DAY_MS = 86_400_000;
@@ -215,10 +214,11 @@ function byMonth(rows: readonly WsRow[], months: readonly string[]): { month: st
   return months.map((month) => ({ month, count: counts.get(month) ?? 0 }));
 }
 
-export async function buildHome(ctx: WsContext, key: WsHomePeriodKey): Promise<WsHome> {
+/** The dashboard for quarter `key` (a valid one that is not after today; the endpoint has checked). */
+export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   const today = ctx.today;
   const viewOnly = isViewOnly(ctx);
-  const period = periodOf(key, today);
+  const period = periodOf(key);
   const window: Window = {
     from: period.from,
     to: period.to,
@@ -546,6 +546,7 @@ export async function buildHome(ctx: WsContext, key: WsHomePeriodKey): Promise<W
     greeting: minute < 12 * 60 ? 'morning' : minute < 17 * 60 ? 'afternoon' : 'evening',
     me: { id: ctx.actor.personId, displayName: nullableText(s.my_name) ?? 'You' },
     period,
+    periods: offeredQuarters(nullableText(at(AT.firstJoined)[0]?.first_on), today),
     isManager,
     isAdmin,
     attention,

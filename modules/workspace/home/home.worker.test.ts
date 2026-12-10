@@ -178,7 +178,7 @@ beforeAll(async () => {
 describe('the person: what is theirs', () => {
   it('reads goals, targets, one-on-ones, feedback and the review, with changes against the last period', async () => {
     const h = await home(org.reportA1);
-    expect(h.period).toEqual({ key: 'quarter', from: '2026-10-01', to: '2026-12-31', previousFrom: '2026-07-01', previousTo: '2026-09-30' });
+    expect(h.period).toEqual({ key: '2026-Q4', from: '2026-10-01', to: '2026-12-31', previousFrom: '2026-07-01', previousTo: '2026-09-30' });
     expect(h.today).toBe('2026-12-09');
     expect(h.greeting).toBe('morning');
     expect(h.me.displayName).toBe('Report A1');
@@ -276,19 +276,40 @@ describe('the person: what is theirs', () => {
     expect(after.checklists[0]?.steps.find((s) => s.id === 'feedback')?.done).toBe(false);
   });
 
-  it('switches the window: the month, and the year', async () => {
-    const month = await home(org.reportA1, { period: 'month' });
-    expect(month.period).toMatchObject({ key: 'month', from: '2026-12-01', to: '2026-12-31', previousFrom: '2026-11-01', previousTo: '2026-11-30' });
-    expect(month.oneOnOnes.held).toBe(0);
-    expect(month.feedback.received).toBe(1);
-    const year = await home(org.reportA1, { period: 'year' });
-    expect(year.period).toMatchObject({ from: '2026-01-01', to: '2026-12-31', previousFrom: '2025-01-01', previousTo: '2025-12-31' });
-    expect(year.oneOnOnes.held).toBe(2);
-    expect(year.targets.total).toBe(1); // last quarter's target is archived: only active targets count as current
+  it('switches the window to an earlier quarter, and the one before it', async () => {
+    const q3 = await home(org.reportA1, { period: '2026-Q3' });
+    expect(q3.period).toEqual({ key: '2026-Q3', from: '2026-07-01', to: '2026-09-30', previousFrom: '2026-04-01', previousTo: '2026-06-30' });
+    expect(q3.today).toBe('2026-12-09'); // only the window moves
+    expect(q3.oneOnOnes.held).toBe(1);
+    const q1 = await home(org.reportA1, { period: '2026-Q1' });
+    expect(q1.period).toMatchObject({ from: '2026-01-01', to: '2026-03-31', previousFrom: '2025-10-01', previousTo: '2025-12-31' }); // Q4 of the year before
+    expect(q1.goals.total).toBe(0);
+    const current = await home(org.reportA1, { period: '2026-Q4' });
+    expect(current.period.key).toBe('2026-Q4');
+    expect(current.goals.total).toBe(2); // the same as no period at all
   });
 
-  it('refuses a window that is not one', async () => {
+  it('offers the quarters from the first joiner to the current one, oldest first', async () => {
+    const h = await home(org.reportA1);
+    expect(h.periods.current).toBe('2026-Q4');
+    // no one has a joining date, so it is the day the first record was made (today, in this test): the current quarter alone
+    expect(h.periods.quarters).toEqual(['2026-Q4']);
+    expect(h.periods.quarters.at(-1)).toBe(h.period.key);
+    await run(`UPDATE person SET joined_on = '2024-11-04', version = version + 1 WHERE id = ?1`, org.reportB1.id);
+    try {
+      const earlier = await home(org.reportA1);
+      expect(earlier.periods.quarters).toEqual(['2024-Q4', '2025-Q1', '2025-Q2', '2025-Q3', '2025-Q4', '2026-Q1', '2026-Q2', '2026-Q3', '2026-Q4']);
+    } finally {
+      await run(`UPDATE person SET joined_on = NULL, version = version + 1 WHERE id = ?1`, org.reportB1.id);
+    }
+  });
+
+  it('refuses a quarter that is not one, and one that has not begun', async () => {
     await expect(home(org.reportA1, { period: 'decade' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(home(org.reportA1, { period: 'quarter' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(home(org.reportA1, { period: '2026-Q5' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(home(org.reportA1, { period: '2027-Q1' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(home(org.reportA1, { period: '2026-Q4' })).resolves.toBeTruthy(); // the current one is fine
   });
 });
 

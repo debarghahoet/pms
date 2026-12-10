@@ -16,7 +16,7 @@
     font-variant-numeric: var(--font-numeric);
   }
 
-  /* the toolbar's controls share one centre line: a plain line of words and a segmented control */
+  /* the toolbar's controls share one centre line: a plain line of words and the period picker */
   .toolbar,
   .toolbar > div {
     align-items: center;
