@@ -56,7 +56,7 @@ async function parkPointer(page) {
 }
 
 // What no screen may show: an error page's words. The outcome-* screens are the one place they belong.
-const ERROR_WORDS = /Page not found|We can.t reach the PMS|The PMS is paused|The PMS is temporarily unavailable|This page couldn.t be loaded|couldn.t be refreshed|People couldn.t be loaded/i;
+const ERROR_WORDS = /Page not found|We can.t reach the PMS|The PMS is paused|The PMS is temporarily unavailable|couldn.t be (loaded|refreshed)|may be out of date/i; // the route error pages, and the failed-read messages every area words as "<things> couldn't be loaded."
 // A real drawer or dialog, as the app draws one: a role="dialog" also marks a menu's popover, which is not what a *-drawer capture is for.
 const OVERLAY = '[data-component="drawer"], [data-component="dialog"]';
 
@@ -136,11 +136,30 @@ const neededHeight = (page) =>
   });
 
 /**
- * What is on the page, for the checks and the trim: its words, how many runs of text there are, and the lowest point that content
- * reaches. Text in the sidebar, in a fixed or sticky box, or scrolled out of a clipping box does not count: it is not the page's own end.
+ * What is on the page, for the checks and the trim: its words, how many runs of text there are outside the sidebar, and the lowest point
+ * its content reaches: the bottom of the lowest text run, image, chart or painted box (a card), each cut at the box that clips it. What is
+ * in the sidebar, in a fixed or sticky box (a drawer and dialog excepted, which are the content of their capture), or scrolled out of
+ * a clipping box does not count: it is not the page's own end.
  */
 const probe = (page) =>
   page.evaluate(() => {
+    const own = (el) => !!el.closest('[data-component="drawer"], [data-component="dialog"]');
+    /** The element's bottom in page coordinates, cut at its clipping ancestors; null when it does not count. */
+    const reach = (el, rect) => {
+      let bottom = rect.bottom;
+      const inOverlay = own(el);
+      for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
+        if (p.getAttribute('data-component') === 'sidebar') return null;
+        const cs = getComputedStyle(p);
+        if ((cs.position === 'fixed' || cs.position === 'sticky') && !inOverlay) return null;
+        if (cs.overflowY !== 'visible' && p !== document.body && p !== el) {
+          const pr = p.getBoundingClientRect();
+          if (rect.top >= pr.bottom - 1) return null;
+          bottom = Math.min(bottom, pr.bottom);
+        }
+      }
+      return bottom + window.scrollY;
+    };
     const range = document.createRange();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let lowest = 0;
@@ -153,18 +172,26 @@ const probe = (page) =>
       const r = range.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
       if (getComputedStyle(el).visibility === 'hidden') continue;
-      texts++;
-      let counts = true;
-      for (let p = el; p && p !== document.documentElement && counts; p = p.parentElement) {
-        if (p.getAttribute('data-component') === 'sidebar') counts = false;
-        const cs = getComputedStyle(p);
-        if (cs.position === 'fixed' || cs.position === 'sticky') counts = false;
-        else if (cs.overflowY !== 'visible' && p !== document.body && r.top >= p.getBoundingClientRect().bottom - 1) counts = false;
-      }
-      if (counts) lowest = Math.max(lowest, r.bottom + window.scrollY);
+      if (!el.closest('[data-component="sidebar"]')) texts++; // the rail's labels are not the page's content
+      const b = reach(el, r);
+      if (b !== null) lowest = Math.max(lowest, b);
+    }
+    // painted boxes (a card's edge and shadow), charts and images: the end of a card is below its last line of text
+    for (const el of document.querySelectorAll('main *, [data-component="drawer"] *, [data-component="dialog"] *')) {
+      if (el.closest('[data-staging-only]')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      const painted =
+        el.localName === 'svg' || el.localName === 'img' || cs.boxShadow !== 'none' || (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent');
+      if (!painted) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const b = reach(el, r);
+      if (b !== null) lowest = Math.max(lowest, b);
     }
     return { text: document.body.innerText, texts, lowest: Math.ceil(lowest) };
   });
+
 
 /** A capture that is wrong is refused, not saved: the step fails and the run's summary says why. */
 function refuse(name, svg, shown, height) {
@@ -456,9 +483,13 @@ async function overlays(page) {
     await closeOverlay(page);
   });
   await step('overlay-menu-person', async () => {
+    // a person reaches the avatar with the pointer, the rail opens under it, and the press opens the menu beside the open rail
+    await page.locator('[data-tour="shell.person"]').hover();
+    await page.waitForFunction(() => document.querySelector('[data-component="app-shell"][data-peek="true"]'), null, { timeout: 4000 }).catch(() => {});
     await page.locator('[data-tour="shell.person"]').click();
     await page.locator('[role="menu"]').first().waitFor({ state: 'visible' });
-    await capture(page, 'overlay-menu-person');
+    await capture(page, 'overlay-menu-person', { keepPointer: true });
+    await parkPointer(page);
     await closeOverlay(page);
   });
   await step('overlay-select', async () => {
