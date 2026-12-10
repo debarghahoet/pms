@@ -146,6 +146,7 @@ export type { AvatarStackProps } from './AvatarStack/AvatarStack.tsx';
 export { niceTicks, monotonePath, shareOf } from './chartMath.ts';
 export { ScrollArea, THUMB_LINGER_MS } from './ScrollArea/ScrollArea.tsx';
 export type { ScrollAreaProps } from './ScrollArea/ScrollArea.tsx';
+export { PageScrollbar } from './PageScrollbar/PageScrollbar.tsx';
 export { PeriodPicker } from './PeriodPicker/PeriodPicker.tsx';
 export type { PeriodOption, PeriodPickerLabels, PeriodPickerProps } from './PeriodPicker/PeriodPicker.tsx';
 export { Pager } from './Pager/Pager.tsx';

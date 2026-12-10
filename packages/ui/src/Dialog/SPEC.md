@@ -58,7 +58,7 @@ Width comes from the content, up to 640; its Buttons and fields are md (12 §3.0
 | Change | Async? | Technique (§11.3 row) | Why nothing moves |
 |---|---|---|---|
 | Open, close | no | overlay (`--z-dialog`) | Portalled; the page keeps its layout |
-| Scroll lock | no | LS-7 | React Aria sets `overflow: hidden` on the root with `scrollbar-gutter: stable` while open, and AppShell's root `scrollbar-gutter: stable` (LS-7) already reserves the gutter, so the width never changes |
+| Scroll lock | no | LS-7 | React Aria sets `overflow: hidden` on the root with `scrollbar-gutter: stable` while open, and the page has no native scrollbar to lose (the root hides it, `scrollbar-width: none`; the kit's PageScrollbar draws the thumb, LS-7), so the width never changes |
 | Action running | yes | LS-8 (Button) | The Button keeps its box; the dialog doesn't change size |
 
 ## 8. Nesting

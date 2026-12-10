@@ -13,7 +13,7 @@
 - `minimal`: "PMS" and Help in a top bar only. `pending`: the signed-in frame's shape with stand-in rows, while the session loads.
 - **Icon rail by default, pin to open (UI direction).** The sidebar is the icon rail until it is pinned open. `data-nav="collapsed"` is the rail, `expanded` is pinned; the choice is `localStorage` `pms.nav.collapsed`, read at the shell's first render so the first paint is final (`0` = pinned open; absent or `1` = the rail, so a visit saved under the old key still opens as the rail). The pin button at the foot (`Pin menu open` / `Unpin menu`, `aria-expanded` = pinned) is the way in on a touch screen. **Only in the rail**, a mouse or pen pointer on the sidebar, or keyboard focus (`:focus-visible`) inside it, opens it over the page (`data-peek="true"` on the root and the sidebar) after `PEEK_OPEN_DELAY` = 150 ms; it closes `PEEK_CLOSE_DELAY` = 250 ms after both have left. Escape, following a link or pinning closes it at once, and it stays shut until the pointer and focus have left and come back; a menu opened from the sidebar (person, Admin flyout) holds it open. Touch never opens it; pinned open has no hover. Opened, the sidebar element takes the expanded width (256) above the top bar (`--z-dialog`) with `--shadow-2` and no scrim, while `--layout-sidebar-size` stays the rail's 61, so the page does not move; the items keep the rail's 44 height so no icon moves, and the words fade in by opacity (`data-motion="fade"`, motion.css; nothing under reduced motion). `usePeek.ts` holds the timing; the items stay mounted (their tooltips are switched off, not removed) so a focused link keeps focus as the words arrive. The sidebar's width is the CSS custom property `--layout-sidebar-size` (256 pinned, or 61 in the rail, from 1024 px; 0 otherwise: the rail is a 44 square, 8 of padding each side and the sidebar's 1 px edge, so its body is exactly one square wide), which the content column's start margin, the notice bar's and a form's fixed action bar's start inset all read.
 - Built on: native `<a>`, `<header>`, `<main>`; React Aria `Link`, `Button`, `ModalOverlay`, `Modal`, `Dialog`; RoleNav and SidebarItem; BannerStack and NoticeBar. GlobalSearch (CMP-66) waits.
-- DOM order = reading order: skip link, sidebar, banners, top bar, main, notice bar (the open panel is last, in a portal).
+- DOM order = reading order: skip link, sidebar, banners, top bar, main, notice bar, then the panel's portal when open. The shell's last child is the PageScrollbar (`data-component="page-scrollbar"`, `aria-hidden`, fixed, 4 px): the ScrollArea's thumb for the document, in every variant.
 
 ## 3. Tokens
 | Part | Property | Token |
@@ -76,7 +76,7 @@
 | Route change | yes | §11.4 rule 4 | Only `<main>`'s contents swap; the header, banners and bar stay |
 | Notice arrives, wraps or leaves | yes | §11.7 rules 2, 4 and 6 | The bar is fixed; `<main>`'s end padding grows or shrinks at the document's end, which moves nothing above it |
 | Skip link appears | no | out of flow | Fixed, and revealed by `transform` |
-| Scrollbar appears | — | LS-7 | `scrollbar-gutter: stable` on the root (the app's base layer) |
+| Scrollbar appears | no | LS-7 | There is no native bar and no gutter: the root hides it (`scrollbar-width: none`, the app's base layer). The shell mounts the kit's PageScrollbar once, a fixed 4 px thumb that takes no layout space |
 
 ## 8. Nesting
 - Hosts rounded children? no: the header, banners and main are full width and square. Is nested? no. Relay? no. Ladder: n/a.
