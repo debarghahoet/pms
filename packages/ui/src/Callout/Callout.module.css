@@ -9,8 +9,8 @@
     corner-shape: var(--corner-shape);
     background-color: var(--color-callout-bg);
     color: var(--color-callout-text);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
     font-weight: var(--font-weight-regular);
     font-variant-numeric: var(--font-numeric);
     white-space: nowrap;

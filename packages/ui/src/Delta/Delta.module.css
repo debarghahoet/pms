@@ -7,10 +7,10 @@
     align-items: center;
     gap: var(--space-1) var(--space-2);
     min-block-size: var(--size-chip);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
     font-weight: var(--text-label-weight);
-    letter-spacing: var(--text-help-tracking);
+    letter-spacing: var(--text-xs-tracking);
     font-variant-numeric: var(--font-numeric);
   }
   .pill {

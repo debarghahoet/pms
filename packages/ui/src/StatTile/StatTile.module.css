@@ -59,10 +59,10 @@
     gap: var(--space-1);
     min-block-size: 1lh;                                      /* reserved even while empty */
     margin: 0;
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
-    font-weight: var(--text-help-weight);
-    letter-spacing: var(--text-help-tracking);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
     font-variant-numeric: var(--font-numeric);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;

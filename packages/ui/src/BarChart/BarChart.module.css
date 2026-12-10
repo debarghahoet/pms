@@ -42,8 +42,8 @@
     grid-area: figure;
     min-inline-size: 4ch;                                     /* a changing value keeps its slot */
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
     font-variant-numeric: var(--font-numeric);
     text-align: end;
     white-space: nowrap;
