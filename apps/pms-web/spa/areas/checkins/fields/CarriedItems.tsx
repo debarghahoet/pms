@@ -14,7 +14,7 @@ export function CarriedItems({ values, onChange, record, me }: CheckinFieldsProp
   return (
     <section className={styles.group}>
       <h2 className={checkins.sectionTitle}>{EDITOR.carriedHeading}</h2>
-      {values.existing.length === 0 ? <p className={checkins.muted}>{EDITOR.noneCarried}</p> : null}
+      {values.existing.length === 0 ? <p className={checkins.help}>{EDITOR.noneCarried}</p> : null}
       {values.existing.map(({ item, state }, index) => (
         <RadioGroup
           key={item.id}

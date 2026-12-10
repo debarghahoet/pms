@@ -37,7 +37,7 @@ export function TargetsPending(): ReactNode {
         {team ? (
           <DashRow height="chart" columns="1">
             <Card as="section" fixed icon="users" heading={TARGETS.team.heading}>
-              <DataTable flush caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} density="control" loading />
+              <DataTable flush caption={TARGETS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} loading />
             </Card>
           </DashRow>
         ) : (

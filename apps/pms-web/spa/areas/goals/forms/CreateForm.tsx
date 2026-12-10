@@ -10,7 +10,7 @@ import { useWorkspace } from '../../../shared/workspace.ts';
 import { MoreOptions } from '../../_kit/parts.tsx';
 import { Choice } from '../components/Choice.tsx';
 import { ParentPicker } from '../components/ParentPicker.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { Refusal } from '../components/Refusal.tsx';
 import { GOALS } from '../copy.ts';
 import { asLevel, levelOptions, periodKeys, periodOptions } from '../options.ts';
@@ -86,7 +86,7 @@ export function CreateForm({ initialLevel, parentId, period: listPeriod, context
 
   return (
     <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
-      {levels.length > 1 ? <Choice label={GOALS.form.level} description={note} options={levelOptions(levels)} value={level} onChange={(id) => setLevel(asLevel(id))} /> : <Muted as="p">{note}</Muted>}
+      {levels.length > 1 ? <Choice label={GOALS.form.level} description={note} options={levelOptions(levels)} value={level} onChange={(id) => setLevel(asLevel(id))} /> : <Note>{note}</Note>}
       <TextField label={GOALS.form.titleField} description={GOALS.form.titleHelp} value={title} onChange={setTitle} isRequired autoFocus {...(errors.title === undefined ? {} : { errorMessage: errors.title })} />
       {level === 'department' ? <Choice label={GOALS.form.department} options={context?.departments ?? []} value={unitId === '' ? null : unitId} onChange={setUnitId} errorMessage={errors.department} /> : null}
       {level === 'individual' && context?.can.assign === true ? (

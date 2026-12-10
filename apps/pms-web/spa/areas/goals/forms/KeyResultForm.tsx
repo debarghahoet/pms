@@ -7,7 +7,7 @@ import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.ts
 import { invalidFields, useWrite } from '../../../shared/write.ts';
 import { MoreOptions } from '../../_kit/parts.tsx';
 import { Choice } from '../components/Choice.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { Refusal } from '../components/Refusal.tsx';
 import { GOALS } from '../copy.ts';
 import { asMetric, METRIC_OPTIONS, unitLabel, unitValue } from '../options.ts';
@@ -62,7 +62,7 @@ export function KeyResultForm({ detail, kr, onDone, onPending }: FormProps & { d
   return (
     <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
       <TextField label={GOALS.kr.fields.title} description={GOALS.kr.fields.titleHelp} value={title} onChange={setTitle} isRequired autoFocus {...(errors.title === undefined ? {} : { errorMessage: errors.title })} />
-      {editing ? <Muted as="p">{GOALS.kr.metricIs(GOALS.metrics[metric])}</Muted> : <Choice label={GOALS.kr.fields.metric} value={metric} options={METRIC_OPTIONS} onChange={(id) => setMetric(asMetric(id))} />}
+      {editing ? <Note>{GOALS.kr.metricIs(GOALS.metrics[metric])}</Note> : <Choice label={GOALS.kr.fields.metric} value={metric} options={METRIC_OPTIONS} onChange={(id) => setMetric(asMetric(id))} />}
       {metric === 'number' ? <TextField label={GOALS.kr.fields.unit} description={GOALS.kr.fields.unitHelp} value={unit} onChange={setUnit} {...(errors.unit === undefined ? {} : { errorMessage: errors.unit })} /> : null}
       {numeric ? (
         <div className={styles.pair}>
@@ -70,7 +70,7 @@ export function KeyResultForm({ detail, kr, onDone, onPending }: FormProps & { d
           <NumberField label={GOALS.kr.fields.target} value={target} onChange={setTarget} isRequired {...(unitText === undefined ? {} : { unit: unitText })} {...(errors.target === undefined ? {} : { errorMessage: errors.target })} />
         </div>
       ) : (
-        <Muted as="p">{GOALS.kr.milestone}</Muted>
+        <Note>{GOALS.kr.milestone}</Note>
       )}
       <MoreOptions label={GOALS.kr.more} forceOpen={errors.weight !== undefined || errors.owner !== undefined}>
         <div className={styles.pair}>

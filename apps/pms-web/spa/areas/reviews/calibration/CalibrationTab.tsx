@@ -9,7 +9,7 @@ import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { AdvanceDialog } from '../components/AdvanceDialog.tsx';
 import { CycleToolbar } from '../components/CycleToolbar.tsx';
-import { Muted } from '../components/layout.tsx';
+import { Hint } from '../components/layout.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { useGo } from '../components/useGo.ts';
 import { useLastShown } from '../components/useLastShown.ts';
@@ -75,7 +75,7 @@ export function CalibrationTab(): ReactNode {
   return (
     <ReviewsFrame tabs={tabs} current="calibration" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
-      {graded === 0 && canPublish ? <Muted id={reasonId}>{REVIEWS.cycles.advance.nothingToPublish}</Muted> : null}
+      {graded === 0 && canPublish ? <Hint id={reasonId}>{REVIEWS.cycles.advance.nothingToPublish}</Hint> : null}
       <Dash>
         <CycleToolbar label={C.filtersLabel} cycles={started} value={cycle.id} onChange={(id) => go(reviewsHref({ tab: 'calibration' }, { cycle: id }))} />
         <CalibrationTiles calibration={calibration} />

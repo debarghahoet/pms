@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../testing/app.ts';
 import { apiError, signedIn } from '../../../testing/fakeWorker.ts';
+import { expectOneLineRows } from '../../../testing/oneLine.ts';
 import { FEEDBACK } from '../copy.ts';
 import { EMPTY, OVERVIEW, REQ, overview, openFeedback, press, useFeedbackTestSetup } from '../fixtures.ts';
 
@@ -25,6 +26,7 @@ describe('Feedback: the data', () => {
     const tabs = within(screen.getByRole('tablist', { name: FEEDBACK.tabs.label })).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual(['To give', 'About me', 'Requested', 'Given']);
     const table = screen.getByRole('table', { name: FEEDBACK.table.give });
+    expect(expectOneLineRows(table).length).toBeGreaterThan(0); // 44 high: a person is named on one line, the request's other facts are columns
     expect(within(table).getByText('Report A1')).toBeTruthy();
     expect(within(table).getByText(FEEDBACK.relationship.peer)).toBeTruthy();
     expect(within(table).getByText(FEEDBACK.status.reviewer.pending)).toBeTruthy();
@@ -42,6 +44,7 @@ describe('Feedback: the data', () => {
     cleanup();
     await openFeedback(signedIn({}, overview(() => OVERVIEW)), '/feedback?tab=about');
     const table = await screen.findByRole('table', { name: FEEDBACK.table.about });
+    expect(expectOneLineRows(table).length).toBeGreaterThan(0);
     expect(within(table).getByText(FEEDBACK.status.kind.given)).toBeTruthy();
     expect(screen.getByRole('tab', { name: /About me/ }).getAttribute('aria-selected')).toBe('true');
   });
@@ -49,6 +52,7 @@ describe('Feedback: the data', () => {
   it('keeps the tab and the status filter in the address, and hides Requested from people who manage nobody', async () => {
     const { router } = await openFeedback(signedIn({ capabilities: ['workspace.manager'] }, overview(() => OVERVIEW)), '/feedback?tab=requested&status=released');
     const table = screen.getByRole('table', { name: FEEDBACK.table.requested });
+    expect(expectOneLineRows(table)).toHaveLength(1);
     expect(within(table).getAllByRole('row')).toHaveLength(2); // the header and the one released request
     expect(within(table).getByText('Peer P1')).toBeTruthy();
     expect(router.state.location.search).toMatchObject({ tab: 'requested', status: 'released' });

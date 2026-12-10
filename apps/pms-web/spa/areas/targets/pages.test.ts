@@ -13,6 +13,7 @@ import { istToday } from '../../format.ts';
 import { VIEW_ONLY_REASON_ID } from '../../shared/viewAs/index.ts';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
+import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { TARGETS } from './copy.ts';
 import { periodWords } from './model.ts';
@@ -295,7 +296,9 @@ describe('Team targets', () => {
     const body = within(table).getAllByRole('row').slice(1);
     expect(body).toHaveLength(2);
     expect(within(body[0] as HTMLElement).getByText('Report A1')).toBeTruthy();
-    expect(within(body[0] as HTMLElement).getByText('Media buyer')).toBeTruthy();
+    // a row is one line (44 high): the designation is not a second line under the name; it is in the drawer the row opens
+    expect(expectOneLineRows(table, { inline: [TARGETS.team.columns.target, TARGETS.team.columns.actual] })).toHaveLength(2);
+    expect(body[0]?.textContent).not.toContain('Media buyer');
     expect(within(body[0] as HTMLElement).getByText(TARGETS.pace.behind)).toBeTruthy();
     expect(within(body[0] as HTMLElement).getByText(TARGETS.entryDue)).toBeTruthy();
     expect(screen.getAllByRole('button').filter((button) => button.getAttribute('data-variant') === 'primary').map((button) => button.textContent)).toEqual([TARGETS.setTarget]);
@@ -306,6 +309,13 @@ describe('Team targets', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Leads generated' });
     expect(await within(drawer).findByText('Corrected')).toBeTruthy();
     expect(within(drawer).getByText('Set the target')).toBeTruthy();
+    expect(within(drawer).getByText('Media buyer')).toBeTruthy();
+    // the entries table in the drawer is one line a row too: who entered each is a column of its own
+    const entries = within(drawer).getByRole('table', { name: TARGETS.details.entriesCaption });
+    expect(within(entries).getAllByRole('columnheader').map((head) => head.textContent)).toEqual([TARGETS.details.entryDate, TARGETS.details.entryNote, TARGETS.details.entryBy, TARGETS.details.entryValue]);
+    expect(expectOneLineRows(entries)).toHaveLength(1);
+    expect(within(entries).getByText('Corrected')).toBeTruthy();
+    expect(within(entries).getAllByText('Report A1').length).toBeGreaterThan(0);
     expect(within(drawer).getByRole('button', { name: TARGETS.details.edit })).toBeTruthy();
     expect(within(drawer).getByRole('button', { name: TARGETS.details.archive })).toBeTruthy();
     expect(reads(worker, '/api/v1/targets/team')).toBe(2); // the live targets are two reads
@@ -325,6 +335,8 @@ describe('Team targets', () => {
     expect(within(due as HTMLElement).queryByText('Q4 2026')).toBeNull();
     expect(within(onPace as HTMLElement).queryByText('Q4 2026')).toBeNull();
     expect(within(month as HTMLElement).getByText('December 2026')).toBeTruthy();
+    // the period of the other target follows its name on the same line: the row is still one line
+    expectOneLineRows(table, { inline: [TARGETS.team.columns.target, TARGETS.team.columns.actual] });
     // one status chip in the row: the pace. The due entry is said in the Last entry cell, in amber, on one line
     expect(within(due as HTMLElement).getAllByText(TARGETS.pace.behind)).toHaveLength(1);
     expect(within(due as HTMLElement).getAllByText(TARGETS.entryDue)).toHaveLength(1);

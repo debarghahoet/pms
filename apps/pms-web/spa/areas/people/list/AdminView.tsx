@@ -98,6 +98,7 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
         page={filters.page}
         onPage={(page) => setSearch({ page: page <= 1 ? undefined : page })}
         more={{ label: PEOPLE.cards.more, items: moreItems }}
+        density="regular"
         empty={emptyCardOf({
           filtered: isFiltered(filters),
           noMatch: PEOPLE.admin.noMatch,

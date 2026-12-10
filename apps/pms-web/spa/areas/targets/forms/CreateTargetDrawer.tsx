@@ -6,7 +6,7 @@ import { type ReactNode, useRef, useState } from 'react';
 import { formatDate, istToday } from '../../../format.ts';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { StepIndicator } from '../../_kit/parts.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { useRefocus } from '../components/useRefocus.ts';
 import { TARGETS } from '../copy.ts';
 import { formatValue } from '../model.ts';
@@ -75,7 +75,7 @@ export function CreateTargetDrawer({ onClose, viewOnly }: { onClose: () => void;
         <FormStack>
           <StepIndicator label={TARGETS.form.stepsLabel} steps={STEPS.map((id) => TARGETS.form.steps[id])} current={step} progress={TARGETS.form.stepOf} />
           {step === 0 ? <PeopleChooser value={subjects} onChange={setSubjects} errorMessage={peopleError} /> : null}
-          {step > 0 ? <Muted>{TARGETS.form.allRequired}</Muted> : null}
+          {step > 0 ? <Note>{TARGETS.form.allRequired}</Note> : null}
           {step === 1 ? <TargetWhatFields form={form} /> : null}
           {step === 2 ? (
             <>

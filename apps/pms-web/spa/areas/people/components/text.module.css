@@ -1,6 +1,6 @@
 /* The people area's small pieces of text: a person's cell, a name, a quiet second line. Tokens only. */
 @layer components {
-  /* a person: an avatar beside a name, and under it their designation */
+  /* a person: an avatar beside a name (in a table row, on one line; in a list, with a line under it) */
   .person {
     display: flex;
     align-items: center;
@@ -27,7 +27,19 @@
     overflow-wrap: anywhere;
   }
 
+  /* quiet text in a row, a table or a list: the meta size, 12 muted (the row's 14 and a card's 15 title are its other sizes) */
   .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* helper text in a form, and a form step's status line: 13 */
+  .note {
     color: var(--color-text-muted);
     font-family: var(--text-help-family);
     font-size: var(--text-help);

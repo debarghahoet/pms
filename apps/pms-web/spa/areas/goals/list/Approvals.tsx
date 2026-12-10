@@ -78,7 +78,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
         <DataTable
           flush
           caption={GOALS.tableCaption.approvals}
-          columns={APPROVAL_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
+          columns={APPROVAL_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null), ...(column.id === 'goal' ? { title: (goal: WsOkrObjectiveSummary) => goal.title } : {}) }))}
           rows={shown}
           rowKey={(goal) => goal.id}
           rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}

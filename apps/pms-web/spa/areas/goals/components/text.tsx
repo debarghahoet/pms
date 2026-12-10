@@ -8,13 +8,18 @@ export function Name({ children }: { children: ReactNode }): ReactNode {
   return <span className={styles.name}>{children}</span>;
 }
 
-/** Quiet, smaller text: a second line, a note, a count. A paragraph when it stands alone. */
+/** Quiet text in a row, a list or a card: 12 muted. A paragraph when it stands alone. */
 export function Muted({ children, as = 'span' }: { children: ReactNode; as?: 'span' | 'p' }): ReactNode {
   const Tag = as;
   return <Tag className={styles.muted}>{children}</Tag>;
 }
 
-/** A name with its quiet line under it. */
+/** Helper text in a form, or a note above a list: 13 muted, a paragraph. */
+export function Note({ children }: { children: ReactNode }): ReactNode {
+  return <p className={styles.note}>{children}</p>;
+}
+
+/** A name with its quiet line under it (a list row's, never a table cell's: a table cell is one line). */
 export function Words({ children }: { children: ReactNode }): ReactNode {
   return <span className={styles.words}>{children}</span>;
 }

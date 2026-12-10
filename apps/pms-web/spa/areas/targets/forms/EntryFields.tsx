@@ -2,7 +2,7 @@ import { DateInput, InlineMessage, NumberField, TextArea } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { Choice } from '../components/Choice.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { TARGETS } from '../copy.ts';
 import { FormStack } from './FormStack.tsx';
 import { unitSuffix } from './unit.ts';
@@ -13,7 +13,7 @@ export function EntryFields({ form }: { form: EntryForm }): ReactNode {
   const { target, errors } = form;
   return (
     <FormStack>
-      <Muted>{TARGETS.entry.requiredNote}</Muted>
+      <Note>{TARGETS.entry.requiredNote}</Note>
       {form.targets.length > 1 ? (
         <Choice
           label={TARGETS.entry.target}

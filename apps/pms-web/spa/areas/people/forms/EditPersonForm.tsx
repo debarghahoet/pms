@@ -4,7 +4,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { isBusinessDate } from '../../../format.ts';
 import { FieldPair, FormStack } from '../components/frames.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import { refusalMessage } from '../errors.ts';
 import { useUpdatePerson } from '../mutations.ts';
@@ -55,7 +55,7 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
   const message = refusalMessage(save.error);
   return (
     <FormStack id={FORM_ID} onSubmit={submit}>
-      <Muted as="p">{PEOPLE.form.workEmailLine(person.workEmail)}</Muted>
+      <Note>{PEOPLE.form.workEmailLine(person.workEmail)}</Note>
       <TextField label={PEOPLE.form.name} value={name} onChange={setName} isRequired autoFocus {...errorProp(save.error, 'displayName', own.name)} />
       <FieldPair>
         <TextField label={PEOPLE.form.designation} value={designation} onChange={setDesignation} {...errorProp(save.error, 'designation')} />

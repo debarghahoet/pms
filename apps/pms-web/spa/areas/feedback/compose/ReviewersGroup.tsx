@@ -44,7 +44,7 @@ export function ReviewersGroup({ reviewers, count, max, candidate, relationship,
   const hint = error === undefined && reviewers.length === 0 ? FEEDBACK.newRequest.none : null;
   return (
     <Block title={FEEDBACK.newRequest.reviewers} describedBy={error === undefined ? undefined : errorId}>
-      <p className={text.muted}>{FEEDBACK.newRequest.reviewersHelp(count, max)}</p>
+      <p className={text.help}>{FEEDBACK.newRequest.reviewersHelp(count, max)}</p>
       <div className={styles.addRow}>
         <PersonPicker label={FEEDBACK.newRequest.addPerson} value={candidate} onChange={onCandidate} {...fieldError(pickError)} excludeIds={[...excludeIds]} />
         <Select<{ id: string; name: string }>
@@ -69,7 +69,7 @@ export function ReviewersGroup({ reviewers, count, max, candidate, relationship,
           ))}
         </ReviewerList>
       )}
-      {hint === null ? null : <p className={text.muted}>{hint}</p>}
+      {hint === null ? null : <p className={text.help}>{hint}</p>}
       {error === undefined ? null : (
         <div id={errorId}>
           <InlineMessage variant="error">{error}</InlineMessage>

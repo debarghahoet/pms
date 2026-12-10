@@ -20,7 +20,7 @@ export interface TableCardProps<T> {
   loading?: boolean;
   /** What the card says with no rows: one muted line, and the one thing to do when the person can do it. */
   empty?: { message: string; action?: { label: string; onPress: () => void } | undefined };
-  density?: 'compact' | 'regular' | 'control';
+  density?: 'compact' | 'regular';
   /** More than the page reads: said in the foot, beside the pager. */
   truncated?: boolean;
   tour?: string;

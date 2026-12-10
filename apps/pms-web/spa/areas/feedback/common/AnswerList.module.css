@@ -13,13 +13,14 @@
     min-inline-size: 0;
   }
 
+  /* a question over its answer, inside a card: the meta size, 12 muted */
   .question {
     color: var(--color-text-muted);
-    font-family: var(--text-help-family);
-    font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
-    line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
     overflow-wrap: anywhere;
   }
 

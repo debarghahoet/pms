@@ -121,7 +121,7 @@ export function NewRequestDrawer(): ReactNode {
           onAdd={add}
           onRemove={(personId) => setReviewers((list) => list.filter((entry) => entry.person.id !== personId))}
         />
-        <p className={text.muted}>{FEEDBACK.newRequest.defaults(dueOn, anonymity)}</p>
+        <p className={text.help}>{FEEDBACK.newRequest.defaults(dueOn, anonymity)}</p>
         <RequestOptions
           includeSelf={includeSelf}
           dueOn={dueOn}

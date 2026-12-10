@@ -26,6 +26,7 @@ export function ReviewSummary({ detail, today, finalVisible }: ReviewSummaryProp
       aria-label={R.heading}
       columns={[
         { id: 'person', label: R.person, value: subject.displayName },
+        ...(subject.designation === null ? [] : [{ id: 'role', label: R.role, value: subject.designation }]),
         { id: 'manager', label: R.manager, value: manager?.displayName ?? R.noManager },
         { id: 'period', label: R.period, value: REVIEWS.period(shortDay(cycle.periodFrom), shortDay(cycle.periodTo)) },
         { id: 'selfDue', label: R.selfDue, value: dueWords(detail.selfDueOn) },

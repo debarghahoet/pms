@@ -23,7 +23,7 @@ export function SubjectField({ choosable, subject, me, error, onChange }: Subjec
   return (
     <Block title={FEEDBACK.newRequest.about}>
       <PersonCell person={me} />
-      <p className={text.muted}>{FEEDBACK.newRequest.aboutYouHelp}</p>
+      <p className={text.help}>{FEEDBACK.newRequest.aboutYouHelp}</p>
     </Block>
   );
 }

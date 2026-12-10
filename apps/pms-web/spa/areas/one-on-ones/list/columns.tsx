@@ -20,7 +20,7 @@ export function meetingColumns(kind: 'mine' | 'everyone', today: string, me: str
           width: '28%',
           cell: (row) => {
             const other = otherPerson(row, me);
-            return <PersonCell name={other.displayName} detail={other.designation} />;
+            return <PersonCell name={other.displayName} />;
           },
         }
       : {
@@ -93,7 +93,7 @@ export function actionColumns({ today, me, viewOnly, isDone, onTick }: ActionCol
       ...ACTION_COLUMNS[1],
       cell: (row) => {
         const person = row.item.ownerId === row.meeting.organizer.id ? row.meeting.organizer : row.meeting.participant;
-        return <PersonCell name={person.displayName} detail={person.id === me ? words.you : null} />;
+        return <PersonCell name={person.displayName} tag={person.id === me ? words.you : null} />;
       },
     },
     {

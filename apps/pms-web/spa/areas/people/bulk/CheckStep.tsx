@@ -4,7 +4,7 @@ import { Button, InlineMessage } from '@pms/ui';
 import { type ReactNode, useId } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { Block } from '../components/frames.tsx';
-import { Muted } from '../components/text.tsx';
+import { Muted, Note } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './bulk.module.css';
 import { CSV_MAX_LINES, type CsvPerson } from './csv.ts';
@@ -58,9 +58,9 @@ export function CheckStep({ lines, truncated, findings, onBack, onStart, focusTi
   return (
     <div className={styles.bulk}>
       <Block title={PEOPLE.bulk.preview.heading} level={3} focusTitle={focusTitle}>
-        <Muted as="p" id={summaryId}>
+        <Note id={summaryId}>
           {lines.length === 0 ? PEOPLE.bulk.checkNeed : PEOPLE.bulk.preview.summary(ready, bad)}
-        </Muted>
+        </Note>
         {truncated ? <InlineMessage variant="warning">{PEOPLE.bulk.preview.truncated(CSV_MAX_LINES)}</InlineMessage> : null}
         {findings.size > 0 ? <InlineMessage variant="warning">{PEOPLE.bulk.preview.managersHint(findings.size)}</InlineMessage> : null}
         {bad > 0 ? <InlineMessage variant="info">{PEOPLE.bulk.preview.fixHint}</InlineMessage> : null}

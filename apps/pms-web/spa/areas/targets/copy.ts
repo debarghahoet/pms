@@ -210,7 +210,7 @@ export const TARGETS = {
     entryDate: 'Date',
     entryValue: 'Value',
     entryNote: 'Note',
-    entryBy: (name: string) => `Entered by ${name}`,
+    entryBy: 'Entered by',
     entriesEmpty: { title: 'No entries yet', body: 'Entries added for this target are listed here, newest first.' },
     changes: 'Changes',
     changesLabel: 'Changes to this target',

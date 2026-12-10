@@ -6,7 +6,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { istToday } from '../../../format.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { AdvanceDialog } from '../components/AdvanceDialog.tsx';
-import { Muted } from '../components/layout.tsx';
+import { Hint } from '../components/layout.tsx';
 import { useLastShown } from '../components/useLastShown.ts';
 import { REVIEWS } from '../copy.ts';
 import { nextState } from '../model.ts';
@@ -65,7 +65,7 @@ export function CycleDrawer({ id, summary, onOpenChange }: CycleDrawerProps): Re
               {step.action}
             </Button>
           )}
-          {nothingToPublish ? <Muted id={reasonId}>{REVIEWS.cycles.advance.nothingToPublish}</Muted> : null}
+          {nothingToPublish ? <Hint id={reasonId}>{REVIEWS.cycles.advance.nothingToPublish}</Hint> : null}
         </>
       }
     >

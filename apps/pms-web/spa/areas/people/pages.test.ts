@@ -8,6 +8,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { openApp } from '../../testing/app.ts';
+import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { BULK_REQUESTS_PER_MINUTE, BULK_RETRY_WAIT_MS } from './bulk/pacing.ts';
 import { invitationMessage, PEOPLE, refusalText, testEmailFailure } from './copy.ts';
@@ -39,8 +40,10 @@ describe('People: the directory', () => {
       expect.stringContaining('Tech Engineer A'),
       expect.stringContaining('Tech Engineer B'),
     ]);
-    expect(within(rows[1] as HTMLElement).getByText('Engineer')).toBeTruthy();
+    expect(within(rows[1] as HTMLElement).getByText('Engineer')).toBeTruthy(); // the designation is a column of its own: the directory is for comparing it
     expect(within(rows[1] as HTMLElement).getByText('Technology')).toBeTruthy();
+    expect(expectOneLineRows(table)).toHaveLength(3); // one line a row, 32 high
+    expect(table.closest<HTMLElement>('[data-component="data-table"]')?.dataset['density']).toBe('compact');
     expect(within(rows[2] as HTMLElement).getByText(PEOPLE.noDepartment)).toBeTruthy();
     expect(main().textContent).not.toContain('@synthetic.example');
     // not an admin: no tabs, no add button, and the tour's landmarks all on screen
@@ -183,7 +186,11 @@ describe('People: the admin table', () => {
     expect(within(screen.getByRole('tablist')).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([PEOPLE.tabs.directory, PEOPLE.tabs.admin, PEOPLE.tabs.departments]);
     const tiles = [PEOPLE.admin.tiles.invited, PEOPLE.admin.tiles.active, PEOPLE.admin.tiles.deactivated].map((tile) => tile.label);
     for (const label of tiles) expect(within(main()).getAllByText(label).length).toBeGreaterThan(0);
-    const rows = within(within(main()).getByRole('table', { name: PEOPLE.admin.caption })).getAllByRole('row').slice(1);
+    const roster = within(main()).getByRole('table', { name: PEOPLE.admin.caption });
+    const rows = within(roster).getAllByRole('row').slice(1);
+    // the roster's rows hold a menu button, so they are 44 (regular), not the directory's 32; and each is one line: a name with its "Admin" tag, an invitation with its date
+    expect(roster.closest<HTMLElement>('[data-component="data-table"]')?.dataset['density']).toBe('regular');
+    expect(expectOneLineRows(roster, { inline: [PEOPLE.admin.columns.person, PEOPLE.admin.columns.invitation] })).toHaveLength(rows.length);
     expect(rows[0]?.textContent).toContain('tech.manager.a@synthetic.example');
     expect(rows[0]?.textContent).toContain(PEOPLE.admin.adminChip);
     expect(rows[1]?.textContent).toContain('Invited');
@@ -731,6 +738,7 @@ describe('People: departments', () => {
       expect.stringContaining('Tech Manager A'),
     ]);
     expect(within(table).getAllByText(PEOPLE.departments.topLevel)).toHaveLength(2);
+    expect(expectOneLineRows(table)).toHaveLength(2);
     // a count opens the people behind it
     expect(within(table).getByRole('link', { name: PEOPLE.count(2) }).getAttribute('href')).toBe(`/people?department=${TECH.id}`);
 

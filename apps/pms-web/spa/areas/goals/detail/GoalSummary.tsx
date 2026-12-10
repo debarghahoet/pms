@@ -3,7 +3,7 @@
 import type { WsOkrObjectiveDetail } from '@pms/contracts/api';
 import { InlineMessage, PlainText, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { PersonCell } from '../components/cells.tsx';
+import { kindOf, PersonCell } from '../components/cells.tsx';
 import { BAR_TONE, StagePill, StatusPill } from '../components/chips.tsx';
 import { Muted } from '../components/text.tsx';
 import { GOALS } from '../copy.ts';
@@ -32,6 +32,7 @@ export function GoalSummary({ detail, onHop }: { detail: WsOkrObjectiveDetail; o
       {o.state === 'draft' && o.approvalState !== 'submitted' && !returned ? <InlineMessage variant="info">{GOALS.drawer.draftNote}</InlineMessage> : null}
       <SummaryList
         items={[
+          { term: GOALS.drawer.kind, value: kindOf(o) },
           ...(o.level === 'individual' ? [{ term: GOALS.drawer.weight, value: GOALS.drawer.weightValue(o.weight), ...(detail.weight === null ? {} : { help: GOALS.drawer.weightLeft(detail.weight.remaining) }) }] : []),
           { term: GOALS.drawer.alignedTo, value: detail.parent === null ? GOALS.drawer.notAligned : <HopButton id={detail.parent.id} onHop={onHop}>{detail.parent.title}</HopButton> },
           { term: GOALS.drawer.createdBy, value: o.createdBy.displayName },

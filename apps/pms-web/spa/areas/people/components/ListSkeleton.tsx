@@ -46,7 +46,7 @@ export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filte
         />
       )}
       {view === 'departments' ? null : tiles}
-      <TableCard heading={table.heading} info={table.info} caption={table.caption} columns={table.columns} rows={[]} rowKey={() => ''} loading />
+      <TableCard heading={table.heading} info={table.info} caption={table.caption} columns={table.columns} rows={[]} rowKey={() => ''} loading {...(view === 'admin' ? { density: 'regular' as const } : {})} />
     </Dash>
   );
 }

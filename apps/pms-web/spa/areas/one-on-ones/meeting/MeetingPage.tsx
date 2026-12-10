@@ -46,6 +46,8 @@ export function MeetingPage(): ReactNode {
   const canChange = participant && meeting.state === 'scheduled';
   const repeats = meeting.cadence !== 'none';
   const meta = [
+    // the other person's designation: the list's rows are one line, so it is said here, with the meeting
+    participant ? other.designation : null,
     words.when(shortDate(meeting.scheduledOn, today), meeting.startTime === null ? null : ONE_ON_ONES.time(meeting.startTime)),
     repeats ? words.repeatsEvery[meeting.cadence as Exclude<WsMeetingCadence, 'none'>] : null,
   ].filter((part): part is string => part !== null);

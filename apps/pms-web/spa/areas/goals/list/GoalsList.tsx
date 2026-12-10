@@ -3,7 +3,7 @@
 import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
 import { type ReactNode, Suspense } from 'react';
 import { SkeletonRows } from '../../../shared/layout.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { GOALS, type GoalsView } from '../copy.ts';
 import { AlignmentTree } from '../lazy.ts';
 import type { GoalsSearch } from '../model.ts';
@@ -26,7 +26,7 @@ export function GoalsList({ view, items, search, truncated }: GoalsListProps): R
       ) : (
         <GoalsTable view={view} items={items} search={search} />
       )}
-      {truncated ? <Muted as="p">{GOALS.truncated}</Muted> : null}
+      {truncated ? <Note>{GOALS.truncated}</Note> : null}
     </>
   );
 }

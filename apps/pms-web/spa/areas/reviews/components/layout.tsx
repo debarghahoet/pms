@@ -30,9 +30,14 @@ export interface TextProps {
   children?: ReactNode;
 }
 
-/** Small supporting text in the muted colour: a date, a person's role, a hint. */
+/** Small supporting text in the muted colour, in a row, a table or a card: a date, a note, "None yet". 12. */
 export function Muted({ as: Tag = 'span', ...rest }: TextProps): ReactNode {
   return <Tag className={styles.muted} {...rest} />;
+}
+
+/** Helper text in a form, and the reason a button is off: 13 muted. `span` by default, `p` for a line of its own. */
+export function Hint({ as: Tag = 'span', ...rest }: TextProps): ReactNode {
+  return <Tag className={styles.hint} {...rest} />;
 }
 
 /** A line of body text in the muted colour: what a card or a section's content says in a sentence. */

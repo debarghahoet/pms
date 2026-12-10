@@ -7,7 +7,7 @@ import { formatDate, istToday } from '../../../format.ts';
 import { AchievementMeter } from '../components/AchievementMeter.tsx';
 import { PersonCell } from '../components/PersonCell.tsx';
 import { PaceChip } from '../components/StatusChips.tsx';
-import { Figure, Muted, Name, Words } from '../components/text.tsx';
+import { Figure, Line, Muted, Name } from '../components/text.tsx';
 import { TARGETS } from '../copy.ts';
 import { formatActual, takesEntries, targetsHref, type TargetsSearch, targetWords } from '../model.ts';
 import styles from './list.module.css';
@@ -29,20 +29,21 @@ export interface TeamTableProps {
 export function TeamTable({ rows, search, viewOnly, isPeriod, empty, onAddEntry, onEdit, onArchive }: TeamTableProps): ReactNode {
   const today = istToday();
   const cells: Record<string, (row: WsTarget) => ReactNode> = {
-    person: (row) => <PersonCell name={row.subject.displayName} designation={row.subject.designation} />,
+    // one line each: the designation is in the drawer the row opens. A period other than the toolbar's follows the metric on the same line
+    person: (row) => <PersonCell name={row.subject.displayName} designation={null} />,
     target: (row) => (
-      <Words>
+      <Line>
         <Name>{row.metricName}</Name>
         {isPeriod(row) ? null : <Muted>{row.periodLabel}</Muted>}
-      </Words>
+      </Line>
     ),
     achievement: (row) => <AchievementMeter target={row} />,
     status: (row) => <PaceChip target={row} />,
     actual: (row) => (
-      <Words>
+      <Line>
         <Figure>{formatActual(row)}</Figure>
         <Muted>{targetWords(row)}</Muted>
-      </Words>
+      </Line>
     ),
     // an entry that is due is said here, in amber with the clock, as a card's footer says it: one line, so the row never grows
     last: (row) =>
@@ -77,7 +78,11 @@ export function TeamTable({ rows, search, viewOnly, isPeriod, empty, onAddEntry,
       );
     },
   };
-  const columns: DataTableColumn<WsTarget>[] = TEAM_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }));
+  const titles: Record<string, (row: WsTarget) => string> = { person: (row) => row.subject.displayName, target: (row) => (isPeriod(row) ? row.metricName : `${row.metricName} ${row.periodLabel}`) };
+  const columns: DataTableColumn<WsTarget>[] = TEAM_COLUMNS.map((column) => {
+    const title = titles[column.id];
+    return { ...column, cell: cells[column.id] ?? (() => null), ...(title === undefined ? {} : { title }) };
+  });
   return (
     <DataTable
       flush
@@ -86,7 +91,6 @@ export function TeamTable({ rows, search, viewOnly, isPeriod, empty, onAddEntry,
       rows={rows}
       rowKey={(row) => row.id}
       rowHref={(row) => targetsHref(search, { target: row.id, do: undefined })}
-      density="control"
       empty={empty}
     />
   );

@@ -3,7 +3,7 @@
 // with its column; below 600 px the rows stack as cards.
 import { DataTable, type DataTableColumn, ScrollArea } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { Muted, Name, Words } from '../components/text.tsx';
+import { Muted, Name } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './bulk.module.css';
 import type { CsvPerson } from './csv.ts';
@@ -16,7 +16,7 @@ interface Entry {
 
 export interface LinesTableProps {
   lines: readonly CsvPerson[];
-  /** The second line under a person: the check shows where they sit, the run only their address. */
+  /** The person's details, a column of their own: the check shows where they sit, the run only their address. */
   detail: (line: CsvPerson) => string;
   /** The line's last cell: its findings or its result. */
   result: (line: CsvPerson, index: number) => ReactNode;
@@ -29,17 +29,8 @@ export function LinesTable({ lines, detail, result, resultHeader }: LinesTablePr
   const entries: Entry[] = lines.map((line, index) => ({ line, index }));
   const columns: DataTableColumn<Entry>[] = [
     { id: 'line', header: words.line, cell: ({ line }) => <Muted>{PEOPLE.bulk.preview.line(line.line)}</Muted>, width: '18%' },
-    {
-      id: 'person',
-      header: words.person,
-      cell: ({ line }) => (
-        <Words>
-          <Name>{line.displayName === '' ? line.workEmail : line.displayName}</Name>
-          <Muted>{detail(line)}</Muted>
-        </Words>
-      ),
-      width: '40%',
-    },
+    { id: 'person', header: words.person, cell: ({ line }) => <Name>{line.displayName === '' ? line.workEmail : line.displayName}</Name>, width: '26%' },
+    { id: 'detail', header: words.detail, cell: ({ line }) => <Muted>{detail(line)}</Muted>, width: '32%' },
     { id: 'result', header: resultHeader, cell: ({ line, index }) => result(line, index) },
   ];
   return (

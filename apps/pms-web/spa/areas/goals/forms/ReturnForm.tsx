@@ -3,7 +3,7 @@ import { toast } from '@pms/ui';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useWrite } from '../../../shared/write.ts';
 import { Refusal } from '../components/Refusal.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { GOALS } from '../copy.ts';
 import { GOAL_READS, returnGoal } from '../queries.ts';
 import { ReturnNoteField } from './ReturnNoteField.tsx';
@@ -29,7 +29,7 @@ export function ReturnForm({ id, onDone, onPending }: FormProps & { id: string }
   };
   return (
     <form id={FORM_ID} className={styles.form} noValidate onSubmit={submit}>
-      <Muted as="p">{GOALS.approvals.returnBody}</Muted>
+      <Note>{GOALS.approvals.returnBody}</Note>
       <ReturnNoteField value={note} onChange={setNote} error={returnNoteError(note, tried)} />
       <Refusal error={save.error} />
     </form>

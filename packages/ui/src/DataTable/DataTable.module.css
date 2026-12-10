@@ -1,6 +1,6 @@
 /* DataTable: DESIGN.md table-container, a card that clips its table (table-container-header: clip, so no nest pair).
-   Row equation: 31 content + 2 × 6 padding + 1 rule = 44 (compact 24 + 2 × 3.5 + 1 = 32; control 32 + 15 + 1 = 48). The regular row pads 6, not 9.5, with a
-   31 content box: a one-line row is still 44, but a two-line cell (42) makes 55, not 62, so four of them fit a fixed-height table card.
+   Row equation: 32 content + 2 × 5.5 padding + 1 rule = 44 (compact 24 + 2 × 3.5 + 1 = 32; control 32 + 15 + 1 = 48, not in the standard: use regular). The regular
+   content box is a small control high (32), so a row that holds a menu button or a 32 avatar is 44 as a row of text is. A cell is one line: it never grows the row.
    Cell ladder 6 < 12. Below 600 px each row is a stacked card: 8 between its lines < 12 × 16 padding; label and value 12 apart. */
 @layer components {
   .root {
@@ -77,7 +77,7 @@
   }
 
   .cell {
-    padding: var(--space-1-5) var(--space-3);
+    padding: calc((var(--size-row-regular) - var(--size-border) - var(--size-control-sm)) / 2) var(--space-3);   /* 5.5 */
     border-block-end: var(--size-border) solid var(--color-border-subtle);
     font-weight: inherit;
     text-align: start;
@@ -154,7 +154,7 @@
     align-items: center;
     gap: var(--space-1) var(--space-2);
     min-inline-size: 0;
-    min-block-size: calc(var(--size-row-regular) - var(--size-border) - 2 * var(--space-1-5)); /* 31: a one-line row is 44 */
+    min-block-size: var(--size-control-sm);                   /* 32: with 2 × 5.5 and the rule, a one-line row is 44 */
   }
   .root[data-density="compact"] .content {
     min-block-size: var(--size-chip);

@@ -1,12 +1,12 @@
-/* A line of help-sized text in the muted colour: a role under a name, "None" where a link would be, a trend's words. */
+/* A line of meta text in the muted colour, 12: "None" where a chip would be, a card's quiet line. */
 @layer components {
   .muted {
     color: var(--color-text-muted);
-    font-family: var(--text-help-family);
-    font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
-    line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
     overflow-wrap: anywhere;
   }
 }

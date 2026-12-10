@@ -19,7 +19,19 @@
     overflow-wrap: anywhere;
   }
 
+  /* quiet text in a row, a list or a card: the meta size, 12 muted (a row's 14, a card's 15 title and these are its three sizes) */
   .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* helper text in a form, and a note above a list: 13 */
+  .note {
     color: var(--color-text-muted);
     font-family: var(--text-help-family);
     font-size: var(--text-help);
@@ -27,15 +39,6 @@
     line-height: var(--text-help-lh);
     letter-spacing: var(--text-help-tracking);
     overflow-wrap: anywhere;
-  }
-
-  /* the quiet line under a name is a list row's meta line: 12 muted (a note on its own stays 13) */
-  .words > .muted {
-    font-family: var(--text-xs-family);
-    font-size: var(--text-xs);
-    font-weight: var(--text-xs-weight);
-    line-height: var(--text-xs-lh);
-    letter-spacing: var(--text-xs-tracking);
   }
 
   .numbers {

@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { openApp } from '../../testing/app.ts';
+import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
 import { GOALS } from './copy.ts';
 import { CONTEXT, detailOf, goal, installAreaHooks, KR, listOf, openGoals, press, reads, REPORT, typeInto, withDetail } from './fixtures.ts';
@@ -469,5 +470,70 @@ describe('Goals: while viewing as someone', () => {
     const button = within(screen.getByRole('main')).getByRole('button', { name: GOALS.newGoal });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.getAttribute('aria-describedby')).toBeTruthy();
+  });
+});
+
+describe('Goals: a row is one line, 44 high', () => {
+  const detailFor = (id: string, items: ReturnType<typeof goal>[]) => detailOf(items.find((item) => item.id === id) ?? items[0]!);
+  const noMore = {
+    ...on(WS_OKR_ENDPOINTS['API-211'], () => ({ items: [] })),
+    ...on(WS_OKR_ENDPOINTS['API-212'], () => ({ items: [] })),
+    ...on(WS_OKR_ENDPOINTS['API-215'], () => ({ items: [] })),
+  };
+
+  it('names a goal by its title alone, in the list and in the approvals; what kind of goal it is, is in its drawer', async () => {
+    const items = [
+      goal(1, { title: 'Ship the billing rewrite' }),
+      goal(2, { title: 'Faster delivery', level: 'department', orgUnit: { id: fakeId(70), name: 'Technology' }, weight: 0 }),
+      goal(3, { title: 'One company', level: 'company', weight: 0 }),
+    ];
+    const waiting = [goal(7, { title: 'Reduce build time', owner: REPORT, state: 'draft', approvalState: 'submitted', weight: 40 })];
+    const worker = signedIn(
+      { capabilities: ['workspace.manager'] },
+      {
+        ...on(WS_OKR_ENDPOINTS['API-200'], ({ query }) => (query?.view === 'approvals' ? listOf(waiting, { previous: null }) : listOf(items, { previous: null }))),
+        ...on(WS_OKR_ENDPOINTS['API-217'], () => ({ ...CONTEXT, can: { ...CONTEXT.can, assign: true } })),
+        ...on(WS_OKR_ENDPOINTS['API-202'], ({ params }) => detailFor(params.id, [...items, ...waiting])),
+        ...noMore,
+      },
+    );
+    const { router } = await openGoals(worker, '/goals?view=team');
+    const tables = screen.getAllByRole('table');
+    expect(tables).toHaveLength(2);
+    for (const table of tables) {
+      const rows = expectOneLineRows(table, { inline: [GOALS.columns.actions] }); // the approvals' two buttons sit side by side
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) expect(row.textContent).not.toMatch(/Individual goal|Department goal|Company goal/);
+    }
+    // the drawer a row opens says what kind of goal it is: a department's goal, with its department
+    const link = within(screen.getByRole('table', { name: GOALS.tableCaption.team })).getByRole('link', { name: /Faster delivery/ });
+    await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Faster delivery' });
+    expect(within(drawer).getByText(GOALS.drawer.kind)).toBeTruthy();
+    expect(await within(drawer).findByText(GOALS.subline.department('Technology'))).toBeTruthy();
+  });
+
+  it("keeps the note a goal was returned with out of its row: it is in the goal's drawer", async () => {
+    const returned = goal(4, { title: 'Reduce build time', state: 'draft', approvalState: 'returned', decisionNote: 'Add a measure' });
+    const worker = signedIn(
+      {},
+      {
+        ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([returned])),
+        ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT),
+        ...on(WS_OKR_ENDPOINTS['API-202'], () => {
+          const detail = detailOf(returned);
+          return { ...detail, objective: { ...detail.objective, decidedBy: REPORT } };
+        }),
+        ...noMore,
+      },
+    );
+    const { router } = await openGoals(worker, '/goals?view=drafts');
+    const table = screen.getByRole('table', { name: GOALS.tableCaption.drafts });
+    const [row] = expectOneLineRows(table);
+    expect(row?.textContent).toContain('Reduce build time');
+    expect(row?.textContent).not.toContain('Add a measure');
+    await act(() => router.navigate({ href: within(table).getByRole('link', { name: /Reduce build time/ }).getAttribute('href') ?? '' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Reduce build time' });
+    expect(await within(drawer).findByText(GOALS.drawer.returnedNote(REPORT.displayName, 'Add a measure'))).toBeTruthy();
   });
 });

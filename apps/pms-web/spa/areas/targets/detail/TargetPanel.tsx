@@ -4,7 +4,7 @@ import type { WsTarget } from '@pms/contracts/api';
 import { Button, Drawer } from '@pms/ui';
 import { type ReactNode, useRef } from 'react';
 import { istToday } from '../../../format.ts';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { useRefocus } from '../components/useRefocus.ts';
 import { TARGETS } from '../copy.ts';
 import { EntryFields } from '../forms/EntryFields.tsx';
@@ -61,7 +61,7 @@ export function TargetPanel({ id, shownId, mode, summary, viewOnly, onOpenChange
   } else if (showing === 'edit') {
     content = (
       <FormStack>
-        <Muted>{TARGETS.form.allRequired}</Muted>
+        <Note>{TARGETS.form.allRequired}</Note>
         <TargetWhatFields form={edit} />
         <TargetWhenFields form={edit} />
       </FormStack>

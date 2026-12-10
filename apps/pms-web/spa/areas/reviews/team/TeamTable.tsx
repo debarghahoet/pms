@@ -33,7 +33,7 @@ export interface TeamTableProps {
 
 export function TeamTable({ rows, state, today, showDue, empty }: TeamTableProps): ReactNode {
   const cells: Record<string, (row: WsReviewTeamItem) => ReactNode> = {
-    person: (row) => <PersonCell name={row.subject.displayName} line={row.direct ? row.subject.designation : REVIEWS.team.skipLevel} />,
+    person: (row) => <PersonCell name={row.subject.displayName} />,
     self: (row) => (row.selfSubmitted ? <StateChip kind="reviewStep" state="submitted">{REVIEWS.team.self.submitted}</StateChip> : <StateChip kind="reviewStep" state="waiting">{REVIEWS.team.self.waiting}</StateChip>),
     assessment: (row) => <AssessmentChip item={row} state={state} />,
     grade: (row) => <GradeTag label={row.proposedGrade?.label ?? null} tier={row.proposedGrade?.tier ?? null} />,
