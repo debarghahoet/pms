@@ -43,6 +43,11 @@ export interface AreaChartProps {
 
 const PAD = { left: 40, right: 12, top: 12, bottom: 28 } as const;
 const DOT = 4.5;
+/** A tooltip card: at least 128 wide, about this wide per character plus its 12 px padding and hairline, and this far from the crosshair. */
+const TIP_MIN_W = 128;
+const TIP_PAD = 28;
+const TIP_CHAR_W = 7;
+const TIP_GAP = 12;
 const defaultFormat = (v: number): string => `${Math.round(v)}`;
 
 /**
@@ -119,10 +124,13 @@ export function AreaChart(props: AreaChartProps): ReactElement {
   if (active !== null) {
     const ys = series.flatMap((s) => (s.values[active] == null ? [] : [yAt(s.values[active] as number)]));
     const x = xAt(active);
-    const ratio = x / width;
     const high = ys.length ? Math.min(...ys) : plot.y;
     const below = high < 104;
-    card = { x: (x / width) * 100, y: ((below && ys.length ? Math.max(...ys) : high) / height) * 100, side: ratio > 0.68 ? 'end' : ratio < 0.32 ? 'start' : 'center', below };
+    // beside the crosshair on the side with room, and always inside the plot: never over the y labels or past the right edge
+    const rowText = series.map((s) => s.label.length + (s.values[active] == null ? 7 : format(s.values[active] as number).length));
+    const cardW = Math.max(TIP_MIN_W, TIP_PAD + Math.max(title(active).length, ...rowText.map((chars) => chars + 4)) * TIP_CHAR_W);
+    const side = x - cardW / 2 >= plot.x && x + cardW / 2 <= plot.x + plot.w ? 'center' : x + TIP_GAP + cardW <= plot.x + plot.w ? 'start' : 'end';
+    card = { x: (x / width) * 100, y: ((below && ys.length ? Math.max(...ys) : high) / height) * 100, side, below };
   }
 
   return (

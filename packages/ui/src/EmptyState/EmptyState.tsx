@@ -3,13 +3,13 @@ import { cx } from '../cx.ts';
 import styles from './EmptyState.module.css';
 
 export interface EmptyStateProps {
-  /** What is empty, in plain words ("No goals yet"). */
+  /** The one muted line: what is empty, in one plain sentence ("No goals yet."). */
   title: string;
-  /** One or two sentences: why it is empty and what the action does. */
+  /** @deprecated Not drawn any more: an empty state is one line plus at most one action. Say it in `title`. Kept so call sites compile. */
   children?: ReactNode;
-  /** The one primary action, as a Button or a Link. */
+  /** The one action, only when the person can fix the emptiness and the page header does not offer it: a quiet Button or a Link. */
   action?: ReactNode;
-  /** An optional quieter second action. */
+  /** @deprecated Not drawn any more: at most one action. Kept so call sites compile. */
   secondaryAction?: ReactNode;
   /** The title's heading level, so it fits the page's outline. Default 3. */
   headingLevel?: 2 | 3 | 4;
@@ -28,8 +28,8 @@ export interface EmptyStateProps {
   className?: string;
 }
 
-/** The designed empty state of a list or a panel: a title, a sentence, one clear primary action. */
-export function EmptyState({ title, children, action, secondaryAction, headingLevel = 3, reserveRows, bordered = false, size = 'regular', className }: EmptyStateProps): ReactElement {
+/** The empty state of a list or a panel: one muted, centred line (the title) and at most one action. */
+export function EmptyState({ title, action, headingLevel = 3, reserveRows, bordered = false, size = 'regular', className }: EmptyStateProps): ReactElement {
   const Heading = `h${headingLevel}` as const;
   const rows = reserveRows !== undefined && Number.isFinite(reserveRows) ? Math.max(0, Math.floor(reserveRows)) : 0;
   return (
@@ -42,14 +42,8 @@ export function EmptyState({ title, children, action, secondaryAction, headingLe
     >
       <div className={styles.message}>
         <Heading className={styles.title}>{title}</Heading>
-        {children ? <p className={styles.body}>{children}</p> : null}
       </div>
-      {action || secondaryAction ? (
-        <div className={styles.actions}>
-          {action}
-          {secondaryAction}
-        </div>
-      ) : null}
+      {action ? <div className={styles.actions}>{action}</div> : null}
     </div>
   );
 }

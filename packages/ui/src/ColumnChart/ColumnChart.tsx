@@ -37,7 +37,7 @@ export interface ColumnChartProps {
   className?: string;
 }
 
-const PAD = { left: 44, right: 12, top: 36, bottom: 28 } as const;
+const PAD = { left: 44, right: 12, top: 36, bottom: 28 } as const;       // bottom: one line of x label; each further line adds LABEL_LINE
 const defaultFormat = (v: number): string => `${Math.round(v)}`;
 /** A callout is about this wide per character plus its padding, and needs this much room above a column (its height and the gap). */
 const CHAR_W = 7;
@@ -45,17 +45,34 @@ const CHAR_W = 7;
 const LABEL_CHAR_W = 6.5;
 const LABEL_GAP = 6;
 
+/** The most lines an x label wraps to, and one line's height (12 px text). */
+export const LABEL_MAX_LINES = 3;
+const LABEL_LINE = 16;
+
 /**
- * The x labels as the columns' width allows (one label never touches the next): whole while they fit, cut to what fits with an ellipsis
- * down to four characters, and below that every second, third... label only (the full names stay in the callout and the summary).
+ * The x labels as the columns' width allows (one label never touches the next): each label breaks at its spaces into up to three
+ * centred lines of what fits the slot, and is never cut. Only when a single word is wider than the slot are labels thinned (every
+ * second, third... one, whole); the full names stay in the callout and the summary. `rows` is the most lines any drawn label takes, so
+ * the chart can reserve their room from the data alone.
  */
-export function fitLabels(categories: readonly string[], slot: number): (string | null)[] {
-  const room = Math.floor((slot - LABEL_GAP) / LABEL_CHAR_W);
-  const longest = Math.max(0, ...categories.map((c) => c.length));
-  if (room >= longest) return [...categories];
-  if (room >= 4) return categories.map((c) => (c.length <= room ? c : `${c.slice(0, room - 1)}…`));
-  const step = Math.ceil((longest * LABEL_CHAR_W + LABEL_GAP) / Math.max(1, slot));
-  return categories.map((c, i) => (i % step === 0 ? c : null));
+export function fitLabels(categories: readonly string[], slot: number): { labels: (string[] | null)[]; rows: number } {
+  const room = Math.max(1, Math.floor((slot - LABEL_GAP) / LABEL_CHAR_W));
+  const wrap = (label: string): string[] => {
+    const words = label.split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    for (const word of words) {
+      const last = lines.length - 1;
+      if (last >= 0 && (lines[last] as string).length + 1 + word.length <= room) lines[last] = `${lines[last]} ${word}`;
+      else if (lines.length < LABEL_MAX_LINES) lines.push(word);
+      else lines[last] = `${lines[last]} ${word}`;                // a fourth line is joined onto the third, never dropped
+    }
+    return lines.length > 0 ? lines : [label];
+  };
+  const wrapped = categories.map(wrap);
+  const longestWord = Math.max(0, ...wrapped.flat().flatMap((line) => line.split(' ')).map((word) => word.length));
+  const step = longestWord > room ? Math.ceil((longestWord * LABEL_CHAR_W + LABEL_GAP) / Math.max(1, slot)) : 1;
+  const labels = wrapped.map((lines, i) => (i % step === 0 ? lines : null));
+  return { labels, rows: Math.max(1, ...labels.map((lines) => lines?.length ?? 0)) };
 }
 const CALLOUT_PAD = 28;
 const CALLOUT_ROOM = 44;
@@ -80,7 +97,9 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
   const top = max ?? Math.max(...niceTicks(topValue, 4));
   const ticks = niceTicks(top, 4).filter((t) => t <= top);
   const width = Math.max(measured, 200);
-  const plot = { x: PAD.left, y: PAD.top, w: width - PAD.left - PAD.right, h: height - PAD.top - PAD.bottom };
+  const fitted = fitLabels(categories, (width - PAD.left - PAD.right) / Math.max(1, n));
+  const bottom = PAD.bottom + (fitted.rows - 1) * LABEL_LINE;        // from the data and the width alone, never from hover: nothing moves
+  const plot = { x: PAD.left, y: PAD.top, w: width - PAD.left - PAD.right, h: height - PAD.top - bottom };
   const band = n > 0 ? plot.w / n : plot.w;
   const barW = Math.min(44, band * 0.62);
   const xAt = (i: number): number => plot.x + band * (i + 0.5);
@@ -118,8 +137,10 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
   const hatch = `${uid}-hatch`;
   const x = xAt(active);
   const vActive = values[active];
-  // the callout stays inside the frame: it leans in at the first and last column, its pointer still on the bar
-  const place = clampCallout(x, callout(active).length * CHAR_W + CALLOUT_PAD, width);
+  // the callout stays inside the plot (never over the y labels, never past the right edge): it leans in at the first and last column, its
+  // pointer still on the bar, and wraps when it is wider than the plot
+  const calloutW = Math.min(callout(active).length * CHAR_W + CALLOUT_PAD, plot.w);
+  const place = clampCallout(x, calloutW, plot.x + plot.w, 0, plot.x);
 
   return (
     <div {...rootProps} role="group" aria-label={label} aria-describedby={`${uid}-d`}>
@@ -173,8 +194,10 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
               <text className={styles.referenceLabel} x={plot.x + 4} y={yAt(reference.value) - 6} textAnchor="start">{reference.label}</text>
             </g>
           ) : null}
-          {fitLabels(categories, plot.w / Math.max(1, n)).map((c, i) => (c === null ? null : (
-            <text key={`${categories[i]}-${i}`} className={cx(styles.xLabel, i === active && styles.xLabelOn)} x={xAt(i)} y={height - 8} textAnchor="middle">{c}</text>
+          {fitted.labels.map((lines, i) => (lines === null ? null : (
+            <text key={`${categories[i]}-${i}`} className={cx(styles.xLabel, i === active && styles.xLabelOn)} x={xAt(i)} y={plot.y + plot.h + 20} textAnchor="middle">
+              {lines.map((line, k) => <tspan key={k} x={xAt(i)} dy={k === 0 ? 0 : LABEL_LINE}>{line}</tspan>)}
+            </text>
           )))}
           <rect className={styles.hit} x={plot.x} y={0} width={plot.w} height={height} onPointerMove={move} onPointerDown={move} />
         </svg>
@@ -182,7 +205,7 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
           <div
             className={styles.callout}
             data-below={yAt(vActive ?? 0) < CALLOUT_ROOM ? '' : undefined}
-            style={{ '--x': `${(place.centre / width) * 100}%`, '--y': `${(yAt(vActive ?? 0) / height) * 100}%` } as CSSProperties}
+            style={{ '--x': `${(place.centre / width) * 100}%`, '--y': `${(yAt(vActive ?? 0) / height) * 100}%`, '--w': `${calloutW}px` } as CSSProperties}
           >
             <Callout shift={place.shift}>{callout(active)}</Callout>
           </div>
