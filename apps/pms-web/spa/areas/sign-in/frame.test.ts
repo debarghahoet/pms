@@ -56,8 +56,10 @@ describe('the styles (tokens only)', () => {
     }
   });
 
-  it('shows the preview from 600 px and puts the two columns side by side from 1024 px', async () => {
-    expect(await css('./landing/preview.module.css')).toMatch(/\.preview\s*{\s*display:\s*none;[\s\S]*?@media \(width >= 600px\)\s*{\s*\.preview\s*{\s*display:\s*grid;/);
+  it('shows the preview at every width (a compact one on a phone) and puts the two columns side by side from 1024 px', async () => {
+    const preview = await css('./landing/preview.module.css');
+    expect(preview).toMatch(/\.preview\s*{\s*display:\s*grid;/);
+    expect(preview).not.toMatch(/\.preview\s*{[^}]*display:\s*none/);
     expect(await css('./landing/hero.module.css')).toMatch(/@media \(width >= 1024px\)\s*{[\s\S]*repeat\(12, minmax\(0, 1fr\)\)/);
   });
 });

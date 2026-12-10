@@ -2,14 +2,9 @@
    The same surfaces as the kit's cards (a hairline, the card radius, 20 padding). Tokens only. */
 @layer components {
   .preview {
-    display: none;                                            /* a phone gets the words and the sign-in, not the preview */
+    display: grid;
     gap: var(--space-5);                                      /* cards in a grid */
     min-inline-size: 0;
-  }
-  @media (width >= 600px) {
-    .preview {
-      display: grid;
-    }
   }
 
   .row {
@@ -30,6 +25,19 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-5);                                      /* cards in a grid */
     min-inline-size: 0;
+  }
+
+  /* a phone (360 up to 599): a compact preview, the first figure and the progress chart, one card each and one column. Three tiles
+     side by side would wrap each label and change at 104 wide, and the goal tree needs room for its elbows: the subset that reads
+     keeps every card at its full width, so nothing wraps and the box is the same before and after a font loads. */
+  @media (width < 600px) {
+    .kpis {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .kpis > :nth-child(n + 2),
+    .row > .goalsCard {
+      display: none;
+    }
   }
 
   .card {

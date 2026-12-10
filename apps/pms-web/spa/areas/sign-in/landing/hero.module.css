@@ -1,4 +1,4 @@
-/* The sign-in page's hero: words and the sign-in on one side, the product preview on the other from 600 px (stacked
+/* The sign-in page's hero: words and the sign-in on one side, the product preview on the other from 600 px (a compact one under them on a phone; stacked
    until 1024). Tokens only; type through the roles. */
 @layer components {
   .hero {
