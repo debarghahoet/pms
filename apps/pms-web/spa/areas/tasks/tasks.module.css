@@ -59,6 +59,10 @@
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: calc(var(--size-focus-ring) * -1);
   }
+  /* the row is the ring, so the link inside it shows none of its own (a second ring, cut by the list's edge, ui-standards, States) */
+  .row a.rowLink[data-focus-visible] {
+    outline-color: transparent;
+  }
 
   /* where the task stands as a bare 16 glyph in muted ink, level with the first line; amber when it is due within two days, red when late,
      the same colours as Home's list (the one place urgency shows, so a row keeps two inks) */

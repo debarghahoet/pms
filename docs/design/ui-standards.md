@@ -132,6 +132,7 @@ Rules:
 | Table | Built with the kit's DataTable. The header row is 12 muted text, one line, in sentence case. Rows are 44, or 32 when compact. Text, chips and dates are left-aligned. Numbers are right-aligned in tabular figures, with their header right-aligned too, so place values line up and can be compared down the column. Numeric columns sit at the right end of the table, after every text, chip and date column (only a trailing chevron or menu column may follow), so the right edge is shared on purpose and a right-aligned value never butts against a left-aligned neighbour. Fixed widths for each column type. The header stays visible in a ScrollArea. Pages of 10 or 25 rows sit in the footer. Clicking a row opens its drawer. | test |
 | Table below 600 px | Each row becomes a card: the row header is its title, then one "label  value" line per column. The label column is as wide as the longest label, up to two fifths of the card, and a label breaks only between words, never inside one ("Assessment", not "Assess / ment"). Every value in a card starts at the same x. A value wraps rather than fading out. | test |
 | Segmented control | A grey track with a white active pill, used for switching views. Tabs are not used for this. | review |
+| Tabs | The owner's rule (10 Dec): every page's tabs look like the segmented control (Targets' "My targets / Team targets"): a grey track (radius 14, inset 4) holding 32 pills, the selected tab the white raised pill. No underlined tabs anywhere. The track is 40, and selecting changes colour and shadow only. | test |
 | Progress against pace | One bar: the fill shows achievement and a tick marks where the pace says it should be. Never two bars. | review |
 
 ### States: no hover states
@@ -142,6 +143,11 @@ The owner's rule (10 Dec): no hover states.
 - Nothing appears only on hover. Every action is visible, or sits in a menu. **review**
 - Controls (buttons, links, menu items, navigation items, segmented options) may darken their own fill or ink by one step on hover, so they read as clickable. They don't lift, gain a shadow, or change border or size. This is the only exception. **lint**
 - Keyboard focus shows a 2 ring on `:focus-visible` only; that is for access, not hover. **test**
+- The owner's rule (10 Dec): a focus ring is whole, and it sits on the edge of the thing it marks. **test** (a keyboard walk of every signed-in screen finds no ring cut by a box around it)
+  - Nothing clips a ring. A row or navigation item that fills its list draws its ring inside itself (2, inset). A control inside a box that fades long text keeps its ring, because that box stops clipping while the control has focus. A scroll area brings a focused control's ring into view with the control.
+  - One ring for one target. Where a whole row is the target, the row shows the ring and the link inside it shows none.
+  - A field's ring is on the field's own border and follows its radius, never on the input inside it.
+  - The global ring sits in the base layer, and a component's own ring always beats it. Every built stylesheet opens with the layer order (`@layer reset, tokens, base, components;`). **test** (`check:spa`)
 - Selected states live only in controls: the current navigation item, the active segment, checked rows. Content blocks are never shown as selected. **review**
 - Chart tooltips and the crosshair on hover are data, not a hover state, and they stay. **review**
 
@@ -151,7 +157,7 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 
 | Use | Component | Limits |
 |---|---|---|
-| Moving between sections of a page (My goals, Drafts, Team, Department, Company, Alignment) | `Tabs`, page variant: text tabs in a top bar | A fixed set chosen at build time, at most 7. Tabs that don't fit the width go into a "More" menu. |
+| Moving between sections of a page (My goals, Drafts, Team, Department, Company, Alignment) | `Tabs`: the segmented look (a grey track, the selected tab the white raised pill), as every page shows it | A fixed set chosen at build time, at most 7. Tabs that don't fit the width go into a "More" menu. |
 | Switching how the same data is shown (line or bar; list or board) | `SegmentedControl` | Two to four fixed options, icons or one word each. Never data-driven. |
 | Choosing a period from a series with no end (quarters, months, years, review cycles) | `PeriodPicker`: previous and next arrows around the current label ("‹ Q4 2026 ›"), which opens a menu. The menu lists periods grouped by year, newest first, has a "Current" shortcut and type-to-search. | Its width fits the label between 128 and 192, whatever the number of periods; a longer name fades out, and is whole in a tooltip and in the button's name. Never a row of segments. |
 | Filtering a list (status, owner, type, department) | `FilterSelect`: a compact select, with its label inside ("Status: All"). The list starts with "All", ticks the current choice and scrolls in the ScrollArea. One component for short and long sets: from nine options it adds a type-ahead search field at the top (`searchable`, automatic), so 60 departments need no other control. Arrow keys move, Enter chooses, Escape closes. | At most three in a toolbar; more go behind "Filters". Any number of options, in one fixed-width trigger whose long choice fades out. Picking one *item* (a person) stays a `ComboBox`: a filter is a choice among a few kinds, not a record. |

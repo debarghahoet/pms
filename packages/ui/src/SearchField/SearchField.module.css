@@ -17,7 +17,10 @@
     background-color: var(--color-bg-canvas);
     color: var(--color-text);
   }
-  .root[data-focus-within] {
+  /* on any focus, pointer too, as a text field: the field's border turns accent and its ring appears, on the field's own edge and radius.
+     React Aria's SearchField sets no data-focus-within, and in an autocomplete its input sets no data-focused; a focused text input
+     always matches :focus-visible, by pointer or key (ui-standards, States). */
+  .root:has(.input:focus-visible, .input[data-focused]) {
     border-color: var(--color-accent);
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: var(--size-focus-ring-offset);
@@ -46,7 +49,7 @@
     line-height: var(--text-field-lh);
     letter-spacing: var(--text-field-tracking);
     appearance: none;
-    outline: var(--size-focus-ring) solid transparent;      /* the field's own ring (data-focus-within) is the focus mark */
+    outline: var(--size-focus-ring) solid transparent;      /* the field's own ring (.root, above) is the focus mark */
   }
   .input::placeholder {
     color: var(--color-text-muted);                           /* the label while empty: it must read (4.5:1), unlike a hint */

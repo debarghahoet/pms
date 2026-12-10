@@ -77,8 +77,8 @@ function TabLabel({ tab }: { tab: TabItem }): ReactElement {
 }
 
 /**
- * The page's sections as text tabs in a top bar (the page variant: a quiet row of words, the selected one in full ink with a bar
- * under it), and the selected tab's panel. A fixed set chosen at build time, at most 7. Tabs that don't fit the width go into a
+ * The page's sections as tabs in the segmented look (a grey track holding pills, the selected one white and raised, as
+ * SegmentedControl draws its options), and the selected tab's panel. A fixed set chosen at build time, at most 7. Tabs that don't fit the width go into a
  * "More" menu at the end of the bar, so the bar never scrolls and the page's width never changes; the selected tab always stays
  * in the bar. Arrow keys move between tabs, and Tab goes on into the menu and the panel. Plain tabs select as focus moves; link
  * tabs select on Enter or Space, so the arrows don't load a page each. To choose how a view is shown, use SegmentedControl, and for a
@@ -95,19 +95,27 @@ export function Tabs(props: TabsProps): ReactElement {
   // each tab's natural width, read from a hidden copy that is always whole, so the fit is known before anything is dropped
   const [barRef, room] = useElementWidth<HTMLDivElement>(0);
   const measure = useRef<HTMLDivElement | null>(null);
-  const [sizes, setSizes] = useState<{ key: string; widths: number[]; more: number }>({ key: '', widths: [], more: 0 });
+  const [sizes, setSizes] = useState<{ key: string; widths: number[]; more: number; chrome: number }>({ key: '', widths: [], more: 0, chrome: 0 });
   const key = tabs.map((tab) => `${tab.id}:${tab.label}:${tab.count === undefined ? '-' : tab.count === null ? '…' : COUNT.format(tab.count)}`).join('|') + moreLabel;
   useLayoutEffect(() => {
     const box = measure.current;
     if (box === null) return;
     const all = Array.from(box.children).map((node) => node.getBoundingClientRect().width);
-    const widths = all.slice(0, tabs.length);
-    const more = all[tabs.length] ?? 0;
-    setSizes((was) => (was.key === key && was.more === more && was.widths.join() === widths.join() ? was : { key, widths, more }));
+    // the track's spacing, from the copy that is spaced as it is: each tab carries one gap, the track's inset less one gap is its
+    // chrome, and "More" sits a bar's gap from the track
+    const px = (value: string): number => Number.parseFloat(value) || 0;
+    const copy = getComputedStyle(box);
+    const gap = px(copy.columnGap);
+    const chrome = px(copy.paddingInlineStart) + px(copy.paddingInlineEnd) - gap;
+    const barGap = box.parentElement === null ? 0 : px(getComputedStyle(box.parentElement).columnGap);
+    const widths = all.slice(0, tabs.length).map((width) => width + gap);
+    const menu = all[tabs.length];
+    const more = menu === undefined ? 0 : menu + barGap;
+    setSizes((was) => (was.key === key && was.more === more && was.chrome === chrome && was.widths.join() === widths.join() ? was : { key, widths, more, chrome }));
   }, [key, tabs.length]);
   const known = sizes.key === key && sizes.widths.length === tabs.length && sizes.widths.every((w) => w > 0);
   const keep = known
-    ? fitTabs(sizes.widths, room, sizes.more, tabs.findIndex((tab) => tab.id === selected))
+    ? fitTabs(sizes.widths, room - sizes.chrome, sizes.more, tabs.findIndex((tab) => tab.id === selected))
     : tabs.map(() => true);
   const hidden = tabs.filter((_, i) => keep[i] === false);
 

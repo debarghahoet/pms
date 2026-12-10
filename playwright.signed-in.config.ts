@@ -31,6 +31,9 @@ export default defineConfig<{ netProfile: NetProfile }>({
   projects: [
     { name: 'a11y-1440', testMatch: 'accessibility.spec.ts', use: { ...size(1440, 900), netProfile: 'fast' } },
     { name: 'a11y-360', testMatch: 'accessibility.spec.ts', use: { ...size(360, 800), netProfile: 'fast' } },
+    // a keyboard walk of the main screens: no focus ring is cut by a box around it (ui-standards, States)
+    { name: 'focus-1440', testMatch: 'focus-ring.spec.ts', use: { ...size(1440, 900), netProfile: 'fast' } },
+    { name: 'focus-360', testMatch: 'focus-ring.spec.ts', use: { ...size(360, 800), netProfile: 'fast' } },
     // slow: slow 4G with a late font and late API answers. late: the same, unthrottled, so the screen is drawn when the font lands.
     { name: 'shift-slow-1440', testMatch: 'layout-shift.spec.ts', use: { ...size(1440, 900), netProfile: 'slow' } },
     { name: 'shift-slow-360', testMatch: 'layout-shift.spec.ts', use: { ...size(360, 800), netProfile: 'slow' } },

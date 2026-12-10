@@ -146,6 +146,13 @@
   .root[data-truncate] .cell[data-align="end"] > .content {
     mask-image: none;
   }
+  /* a control keeps its whole focus ring: while one inside has keyboard focus, a box that fades its long text stops clipping. Its size
+     doesn't change, so nothing moves; the cell's own padding (5.5 and 12) holds the 4 the ring reaches out (ui-standards, States). */
+  .root[data-truncate] .content:has(:focus-visible, [data-focus-visible]),
+  .headLabel:has(:focus-visible, [data-focus-visible]) {
+    overflow: visible;
+    mask-image: none;
+  }
 
   /* the content box: one chip or line high at least, so a skeleton row and a real row are the same height */
   .content {
@@ -267,6 +274,11 @@
     }
     .cell:is([data-row-header], [data-header="hidden"]) > .cellLabel {
       display: none;
+    }
+    /* the title line and an unlabelled line keep their clip but have no padding: while a control in one has keyboard focus, the cell
+       stops clipping too, and the card's own padding (12 and 16) holds the ring (ui-standards, States) */
+    .root[data-truncate] .cell:has(:focus-visible, [data-focus-visible]) {
+      overflow: visible;
     }
     .emptyCell {
       display: block;

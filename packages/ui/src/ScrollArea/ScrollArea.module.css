@@ -24,6 +24,7 @@
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;                                    /* the platform's bar is hidden: ours is drawn over it */
+    scroll-padding: var(--space-4);                           /* what focus scrolls into view stops clear of the 16 fades, its ring whole (ui-standards, States) */
   }
   .view::-webkit-scrollbar {
     display: none;

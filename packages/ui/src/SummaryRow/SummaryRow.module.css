@@ -38,6 +38,11 @@
     white-space: nowrap;                                      /* one line; a long one fades out at its edge */
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
   }
+  /* a link in a value keeps its whole focus ring: the fade's clip lifts while it has keyboard focus (ui-standards, States) */
+  .value:has(:focus-visible, [data-focus-visible]) {
+    overflow: visible;
+    mask-image: none;
+  }
   .label {
     color: var(--color-text-muted);
     font-size: var(--text-xs);

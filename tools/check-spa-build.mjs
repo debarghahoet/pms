@@ -41,6 +41,15 @@ for (const path of files(DIST)) {
   for (const marker of MARKERS) if (marker.pattern.test(text)) hits.get(marker.name).push(relative(DIST, path));
 }
 
+// 11 §13.1: the cascade layers' order is declared first in every stylesheet, so the first one the page links sets it (the kit's
+// chunk is linked before the entry's index.css, and a file that opened with `@layer components` would put components lowest).
+const LAYER_ORDER = '@layer reset, tokens, base, components;';
+const unordered = [...files(DIST)].filter((path) => extname(path) === '.css' && !readFileSync(path, 'utf8').startsWith(LAYER_ORDER));
+if (unordered.length > 0) {
+  console.error(`These stylesheets don't open with the layer order (${LAYER_ORDER}): ${unordered.map((path) => relative(DIST, path)).join(', ')}`);
+  process.exit(1);
+}
+
 if (mode === 'production') {
   const leaks = [...hits].filter(([, where]) => where.length > 0);
   if (leaks.length > 0) {

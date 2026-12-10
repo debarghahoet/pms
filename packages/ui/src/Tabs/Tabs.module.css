@@ -1,60 +1,81 @@
-/* Tabs, the page variant: text tabs in a top bar (words, the selected one in full ink with a bar under it), "More" for those that don't fit. */
+/* Tabs: a page's sections in the segmented look (the owner's rule, 10 Dec: every page's tabs look like Targets' switch, never an
+   underline). A grey track (radius 14, padding 4) holds the tabs as 32 pills, concentric with it: 14 - 4 = 10 (DESIGN.md
+   segmented-segment). The selected tab is the white pill with a hairline and the raised shadow. The track is 32 + 2 x 4 = 40, as Targets'
+   switch is; selecting a tab changes no size. "More" takes the tabs that don't fit. */
 @layer components {
   .root {
+    --nest-r: var(--radius-segment-track);
+    --nest-inset: var(--space-1);
     display: flex;
     flex-direction: column;
     gap: var(--space-header);                                 /* the tabs belong to the page's header: a header's distance to its content */
     min-inline-size: 0;                                       /* it shrinks with its column */
   }
 
-  /* the bar: the tabs, then the "More" menu where some don't fit. It never scrolls; it is as wide as its column. */
+  /* the bar: the track, then the "More" menu where some tabs don't fit. It never scrolls; it is as wide as its column. */
   .bar {
     position: relative;
     display: flex;
     align-items: center;
+    gap: var(--space-2);
     min-inline-size: 0;
   }
+  /* the track hugs its tabs. The 4 inset holds a tab's whole focus ring (2 + 2), so the clip below never cuts one. */
   .list {
+    box-sizing: border-box;
     display: flex;
+    gap: var(--space-0-5);
     min-inline-size: 0;
     max-inline-size: 100%;
+    padding: var(--nest-inset);
+    border-radius: var(--nest-r);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-track);
     overflow: hidden;                                         /* one tab wider than the bar (a 60-character name) is clipped, never wider than its column */
   }
   .more {
     flex: none;
   }
-  /* the hidden copy that measures the tabs: no size of its own (clipped to nothing), so it adds nothing to the page's width or height */
+  /* the hidden copy that measures the tabs, spaced as the track spaces them (Tabs.tsx reads its gap and inset): no size of its own
+     (clipped to nothing), so it adds nothing to the page's width or height */
   .measure {
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
     display: flex;
+    gap: var(--space-0-5);
     inline-size: 0;
     block-size: 0;
+    padding: var(--nest-inset);
     overflow: hidden;
     visibility: hidden;
     pointer-events: none;
   }
 
-  /* a tab: words in the muted ink, the selected one in full ink with a 2 px bar under it. The bar is always there, transparent, so
-     selecting changes a colour and nothing else; it is a shape as well as ink, so the choice never rests on colour alone (1.4.1). */
+  /* a tab: a pill in the muted ink on the track; the selected one is white, with its hairline and the raised shadow. The hairline is
+     always there, transparent, and every tab is 500, so selecting changes colour and shadow and nothing else. The white pill is a
+     shape as well as ink, so the choice never rests on colour alone (1.4.1). */
   .tab {
     box-sizing: border-box;
     display: inline-flex;
     flex: none;                                               /* tabs keep their width: a tab that does not fit goes into "More" */
     align-items: center;
+    justify-content: center;
     gap: var(--space-2);
-    min-block-size: var(--size-control-md);
+    min-block-size: var(--size-control-sm);
     padding-inline: var(--space-3);
-    border-width: 0;
-    border-block-end: var(--size-focus-ring) solid transparent;
-    border-radius: 0;
+    border-width: var(--size-border);
+    border-style: solid;
+    border-color: transparent;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
     color: var(--color-text-muted);
-    font-family: var(--text-ui-family);
-    font-size: var(--text-ui);
-    font-weight: var(--text-ui-weight);                       /* 400 for every tab, so selecting changes no width */
-    line-height: var(--text-ui-lh);
-    letter-spacing: var(--text-ui-tracking);
+    font-family: var(--text-label-family);
+    font-size: var(--text-label);
+    font-weight: var(--text-label-weight);                    /* 500 for every tab, so selecting changes no width */
+    line-height: var(--text-label-lh);
+    letter-spacing: var(--text-label-tracking);
     text-decoration-line: none;
     white-space: nowrap;
     cursor: default;
@@ -64,12 +85,14 @@
     color: var(--color-text);
   }
   .tab[data-selected] {
-    border-block-end-color: var(--color-accent);
+    border-color: var(--color-border);
+    background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-raised);
     color: var(--color-text);
   }
   .tab[data-focus-visible] {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
-    outline-offset: calc(-1 * var(--size-focus-ring));
+    outline-offset: var(--size-focus-ring-offset);            /* 10 + 2 + 2 = 14: the ring is concentric with the track and fits its inset */
   }
 
   /* the count: a neutral pill with room for two digits, so a number arriving moves no tab */

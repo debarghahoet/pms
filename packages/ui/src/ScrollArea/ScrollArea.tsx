@@ -1,4 +1,4 @@
-import { type CSSProperties, type PointerEvent, type ReactElement, type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type FocusEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cx } from '../cx.ts';
 import '../motion.css';
 import { type Edges, edgesOf, type Thumb, thumbOf } from './geometry.ts';
@@ -20,6 +20,15 @@ export interface ScrollAreaProps {
   viewRef?: Ref<HTMLDivElement>;
   /** The colour the edge fades blend into: the card surface (`canvas`, default) or the page (`subtle`), for a strip that sits on the page. */
   surface?: 'canvas' | 'subtle';
+}
+
+/** Whether an element has focus from the keyboard (:focus-visible); false where the selector isn't known. */
+function keyboardFocus(element: HTMLElement): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return false;
+  }
 }
 
 /** How long the thumb stays after scrolling stops, in ms: the kit's idea of "a moment". */
@@ -90,6 +99,16 @@ export function ScrollArea({ 'aria-label': label, axis = 'y', children, classNam
     timer.current = setTimeout(() => setAwake(false), THUMB_LINGER_MS);
   };
 
+  // Keyboard focus brings the whole of what it marks into view: the row (li or tr) a control sits in, or the control. The platform
+  // leaves a tab stop that is already partly in view where it is, its ring cut by this box's edge (ui-standards, States). The view's
+  // scroll padding keeps it clear of the fades.
+  const onFocus = (event: FocusEvent<HTMLDivElement>): void => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || target === event.currentTarget || !keyboardFocus(target)) return;
+    const row = target.closest('li, tr');
+    (row !== null && event.currentTarget.contains(row) ? row : target).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
   const drag = useRef<{ from: number; scrolled: number; ratio: number } | null>(null);
   const onDown = (event: PointerEvent<HTMLDivElement>): void => {
     const node = view.current;
@@ -133,6 +152,7 @@ export function ScrollArea({ 'aria-label': label, axis = 'y', children, classNam
         ref={setView}
         className={styles.view}
         onScroll={onScroll}
+        onFocus={onFocus}
         {...(overflowing && tabStop ? { tabIndex: 0, role: 'region', 'aria-label': label } : {})}
       >
         {children}

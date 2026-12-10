@@ -113,18 +113,25 @@ describe('Tabs', () => {
     });
   });
 
-  it('is a quiet bar of words: no scrolling, no track or pill, and selecting changes a colour and nothing else', async () => {
+  it('is the segmented look: a track of pills that never scrolls, and selecting changes colour and shadow, nothing else', async () => {
     const css = await moduleCss(new URL('./Tabs.module.css', import.meta.url));
     expect(css).not.toMatch(/overflow:\s*(auto|scroll)/);
-    expect(css).not.toMatch(/--nest-r|box-shadow|--color-bg-track/);
+    expect(css).not.toMatch(/border-block-end/); // no underline (the owner's rule, 10 Dec)
+    // the track: SegmentedControl's, a grey fill with the nest inset, its radius concentric with the pills
+    expect(declarations(css, '.list').join()).toMatch(/background-color:\s*var\(--color-bg-track\)/);
+    expect(declarations(css, '.list').join()).toMatch(/padding:\s*var\(--nest-inset\)/);
+    expect(declarations(css, '.tab').join()).toMatch(/border-radius:\s*max\(var\(--radius-2\), calc\(var\(--nest-r\) - var\(--nest-inset\)\)\)/);
     expect(declarations(css, '.tab').join()).toMatch(/flex:\s*none/);
-    expect(declarations(css, '.tab').join()).toMatch(/border-block-end:\s*var\(--size-focus-ring\) solid transparent/);
-    // the selected state sets colours only: no geometry, so selecting moves nothing
+    expect(declarations(css, '.tab').join()).toMatch(/min-block-size:\s*var\(--size-control-sm\)/);
+    // the selected state sets colours and the shadow only: no geometry, so selecting moves nothing
     const properties = declarations(css, '.tab[data-selected]').join(';').split(';').map((d) => d.split(':')[0]?.trim()).filter(Boolean);
-    expect(properties).toEqual(['border-block-end-color', 'color']);
+    expect(properties).toEqual(['border-color', 'background-color', 'box-shadow', 'color']);
+    // the ring sits outside the pill and inside the track's inset (2 + 2 = 4), so the track's clip never cuts it
+    expect(declarations(css, '.tab[data-focus-visible]').join()).toMatch(/outline-offset:\s*var\(--size-focus-ring-offset\)/);
     expect(declarations(css, '.count').join()).toMatch(/min-inline-size:\s*calc\(2ch/);
-    // the measuring copy takes no room
+    // the measuring copy takes no room, and is spaced as the track is
     expect(declarations(css, '.measure').join()).toMatch(/inline-size:\s*0/);
+    expect(declarations(css, '.measure').join()).toMatch(/padding:\s*var\(--nest-inset\)/);
     // at scale: a bar never grows past its column, whatever a tab is called
     expect(declarations(css, '.list').join()).toMatch(/max-inline-size:\s*100%/);
     expect(declarations(css, '.list').join()).toMatch(/overflow:\s*hidden/);
