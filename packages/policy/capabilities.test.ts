@@ -52,9 +52,16 @@ describe('capabilitiesFor', () => {
 
   it('shows Insights, between Reviews and People, to a manager and to an HR admin, and to nobody else', () => {
     const withInsights = [...WORKSPACE.slice(0, 6), 'insights', 'people'];
-    expect(navItemsFor(caps({ hasReports: true }))).toEqual(withInsights);
+    expect(navItemsFor(caps({ hasReports: true }))).toEqual(['home', 'my_team', ...withInsights.slice(1)]);
     expect(navItemsFor(caps({}, ['hr_admin']))).toEqual(withInsights);
     expect(navItemsFor(caps({ hasReviewees: true, isSkipLevel: true, isDepartmentHead: true, hasCheckinWork: true }, ['hrbp', 'system_admin']))).not.toContain('insights');
+  });
+
+  it('shows My team, right after Home, to someone with a direct report only: not to an HR admin, a delegate or a reviewer as such', () => {
+    expect(navItemsFor(caps({ hasReports: true })).slice(0, 2)).toEqual(['home', 'my_team']);
+    expect(navItemsFor(caps({}, ['hr_admin']))).not.toContain('my_team');
+    expect(navItemsFor(caps({ isDelegate: true, hasReviewees: true }))).not.toContain('my_team'); // team.my_team holds for them, and shows no item
+    expect(caps({ isDelegate: true, hasReviewees: true })).toContain('team.my_team');
   });
 
   it("gives a manager their team's pages, and a receiving manager the changes page before any reports (D50)", () => {

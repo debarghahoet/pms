@@ -84,7 +84,7 @@ describe('router (08 §2.6, 09 §3.2)', () => {
   });
 
   it("has a route at each navigation item's place, in the navigation's order, and keeps the check-ins", async () => {
-    expect(NAV_PAGES.map(pathOf)).toEqual(['/home', '/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/insights', '/people', '/tasks']);
+    expect(NAV_PAGES.map(pathOf)).toEqual(['/home', '/team', '/goals', '/targets', '/one-on-ones', '/feedback', '/reviews', '/insights', '/people', '/tasks']);
     // the sidebar groups its items, so its order is not the areas'; the places are the same
     expect(navFor(['tasks.checkins', 'workspace.manager']).map((item) => item.href).sort()).toEqual(NAV_PAGES.map(pathOf).sort());
     const { router } = await open('/home');
@@ -139,7 +139,7 @@ describe('router (08 §2.6, 09 §3.2)', () => {
   });
 
   it('shows the same "Page not found" for any path no area has, inside the signed-in shell (UX-16)', async () => {
-    await open('/team/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10');
+    await open('/no-such-area/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10');
     const h1 = await heading();
     expect(h1.textContent).toBe('Page not found');
     expect(h1.closest('main')).not.toBeNull();

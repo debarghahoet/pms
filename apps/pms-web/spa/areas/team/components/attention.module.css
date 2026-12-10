@@ -1,0 +1,93 @@
+/* The team's attention list: its card's rows, each one link over the whole row. A row is 56 high (--size-row-list), set by the list's grid,
+   so a long name never changes it: a bare 16 glyph for the kind, two lines that do not wrap (14 over 12), a chevron. A line that is too long fades
+   out at its edge. Two inks in a row; urgency shows only in the glyph's colour. No lines between rows; the loading row has the same boxes. Tokens only. */
+@layer components {
+  .list {
+    min-inline-size: 0;
+    min-block-size: 100%;
+  }
+
+  .rows {
+    display: grid;
+    grid-auto-rows: var(--size-row-list);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    align-items: center;
+  }
+
+  .row .rowLink[data-variant="standalone"] {
+    display: grid;
+    grid-template-columns: var(--size-icon-sm) minmax(0, 1fr) var(--size-icon-md);
+    align-content: center;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    color: var(--color-text);
+    text-decoration-line: none;
+  }
+
+  /* the whole row is the link */
+  .row .rowLink::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .row:has(.rowLink[data-focus-visible]) {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(var(--size-focus-ring) * -1);
+  }
+
+  /* the kind as a bare 16 glyph in muted ink, level with the first line; red for what is overdue */
+  .glyph {
+    display: grid;
+    align-self: start;
+    margin-block-start: var(--space-0-5);                     /* a 16 glyph centred on the 20 line */
+    min-inline-size: var(--size-icon-sm);
+    min-block-size: var(--size-icon-sm);
+    color: var(--color-text-muted);
+  }
+
+  .glyph[data-urgency="overdue"] {
+    color: var(--color-danger-text);
+  }
+
+  .words {
+    display: grid;
+    gap: var(--space-1);                                      /* the lines of one item */
+    min-inline-size: 0;
+  }
+
+  .title,
+  .meta {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    /* a line that is too long fades out at its end; the link's name carries the whole text */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+  }
+
+  .title {
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+  }
+
+  .meta {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  .go {
+    color: var(--color-text-muted);
+  }
+}

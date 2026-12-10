@@ -170,7 +170,7 @@ function actualOf(aggregation: TargetFacts['aggregation'], stats: EntryStats): n
 const capped = (percent: number): number => Math.max(0, Math.min(WS_TARGET_ACHIEVEMENT_CAP, Math.round(percent)));
 
 /** The share of the period gone by `asOf`, a whole percent: 0 before it starts, 100 from its last day. */
-function elapsedOf(target: TargetFacts, asOf: string): number {
+export function elapsedOf(target: TargetFacts, asOf: string): number {
   const total = daysBetween(target.periodFrom as IsoDate, target.periodTo as IsoDate) + 1;
   const passed = Math.min(total, Math.max(0, daysBetween(target.periodFrom as IsoDate, asOf as IsoDate) + 1));
   return Math.round((passed * 100) / total);

@@ -1,0 +1,99 @@
+// My team on the staging seed (the data the manager personas see), at 11:00 IST on 2 December 2026: the demo data fills every card the
+// manager's team has, the check-in counts are the ones My tasks would give, and the answers carry no sealed text. The seed is read through the
+// database, never through another module's code. The tests share one database.
+import { env } from 'cloudflare:test';
+import type { WsTeam, WsTeamPerson } from '@pms/contracts/api';
+import type { IsoInstant } from '@pms/platform/time';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { seedTestDatabase } from '../../../db/seed/testkit.ts';
+import { call, ctxFor } from '../core/testkit.ts';
+import { teamEndpoints } from './endpoints.ts';
+
+const NOW = '2026-12-02T05:30:00.000Z' as IsoInstant;
+
+const idOf = async (employeeNumber: string): Promise<string> => {
+  const row = await env.DB.prepare('SELECT id FROM person WHERE employee_number = ?').bind(employeeNumber).first<{ id: string }>();
+  if (row === null) throw new Error(`no person ${employeeNumber}`);
+  return row.id;
+};
+
+const team = async (personId: string, query: Record<string, string> = {}) => call<WsTeam>(teamEndpoints, 'API-360', await ctxFor(personId, { now: NOW }), { query });
+const person = async (viewer: string, subject: string) => call<WsTeamPerson>(teamEndpoints, 'API-361', await ctxFor(viewer, { now: NOW }), { params: { id: subject } });
+
+let managerA: string; // Tech Manager A, who manages Tech Engineer 07 and 01 among others
+let engineer07: string;
+let head: string; // Tech Head, above the managers
+let admin: string; // HR Admin A
+
+beforeAll(async () => {
+  await seedTestDatabase(env.DB, { asOf: '2026-12-02' });
+  managerA = await idOf('SYN-T002');
+  engineer07 = await idOf('SYN-T107');
+  head = await idOf('SYN-T001');
+  admin = await idOf('SYN-H002');
+});
+
+describe('the seed gives a manager\'s team every card', () => {
+  it('has goals, targets, 1:1s and reviews in the team, with the stale goals, the open review and the progress line', async () => {
+    const t = await team(managerA);
+    expect(t.people.length).toBeGreaterThanOrEqual(6);
+    expect(t.goals.total).toBeGreaterThan(0);
+    expect(t.goals.averageProgress).not.toBeNull();
+    expect(t.goals.onTrack + t.goals.atRisk + t.goals.offTrack).toBeGreaterThan(0);
+    expect(t.targets.total).toBeGreaterThan(0);
+    expect(t.targets.averageAchievement).not.toBeNull();
+    expect(t.oneOnOnes.held).toBeGreaterThan(0);
+    expect(t.reviews).not.toBeNull();
+    expect(t.series.values.some((v) => v !== null)).toBe(true);
+    expect(t.attention.length).toBeGreaterThan(0);
+    expect(t.people.some((m) => m.reviewStage !== null)).toBe(true);
+    expect(t.people.some((m) => m.lastCheckinOn !== null)).toBe(true);
+  });
+
+  it('gives a report a full page: goals, targets, meetings with the manager, a check-in and a grade', async () => {
+    const p = await person(managerA, engineer07);
+    expect(p.person.displayName).toMatch(/Tech Engineer 07/);
+    expect(p.goals.items.length).toBeGreaterThan(0);
+    expect(p.targets.items.length).toBeGreaterThan(0);
+    expect(p.oneOnOnes.meetings.length).toBeGreaterThan(0);
+    expect(p.review).not.toBeNull();
+    expect(p.grades.length).toBeGreaterThan(0);
+    // a report with a check-in held shows its date (not everyone has one: some were missed)
+    const held = (await team(managerA)).people.find((m) => m.lastCheckinOn !== null);
+    expect(held).toBeDefined();
+    expect((await person(managerA, held?.person.id ?? '')).checkins.lastOn).toBe(held?.lastCheckinOn);
+  });
+
+  it('opens the same report for the skip-level and for an admin, and refuses the report asking upward', async () => {
+    expect((await person(head, engineer07)).person.id).toBe(engineer07);
+    expect((await person(admin, engineer07)).person.id).toBe(engineer07);
+    await expect(person(engineer07, managerA)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('the check-ins are the ones My tasks lists', () => {
+  it('counts, for each report, the check-ins still to hold in an open window that are past their date, and gives the earliest due date', async () => {
+    const t = await team(managerA);
+    for (const member of t.people) {
+      const row = await env.DB.prepare(
+        `SELECT COALESCE(SUM(a.due_at < ?1), 0) AS overdue, MIN(a.due_at) AS next_due FROM assignment a JOIN cycle_window w ON w.id = a.window_id
+          WHERE a.subject_person_id = ?2 AND a.kind = 'checkin' AND a.state IN ('pending', 'in_progress') AND w.open_at <= ?1 AND ?1 <= a.close_at`,
+      )
+        .bind(NOW, member.person.id)
+        .first<{ overdue: number; next_due: string | null }>();
+      expect(member.attention.checkinsOverdue, member.person.displayName).toBe(Number(row?.overdue ?? 0));
+      const page = await person(managerA, member.person.id);
+      expect(page.checkins.overdue).toBe(member.attention.checkinsOverdue);
+      expect(page.checkins.nextDueOn === null, member.person.displayName).toBe(row?.next_due == null);
+    }
+  });
+
+  it('carries the date of a check-in, never what was said in it', async () => {
+    const t = await team(managerA);
+    const sealed = await env.DB.prepare(`SELECT COUNT(*) AS n FROM record WHERE kind = 'checkin' AND state = 'submitted'`).first<{ n: number }>();
+    expect(Number(sealed?.n ?? 0)).toBeGreaterThan(0);
+    const text = JSON.stringify([t, await person(managerA, engineer07)]);
+    // the seed's check-in pointers, concerns and acknowledgement words are sealed text: none of it is in an answer
+    for (const words of ['release went out without a rollback', 'Two deliverables slipped', 'Thanks, agreed on the actions']) expect(text).not.toContain(words);
+  });
+});

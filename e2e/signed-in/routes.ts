@@ -1,5 +1,7 @@
 // Every signed-in screen, with the synthetic personas (db/seed) that can see it. Accessibility runs them all; the
 // layout-shift gate runs the `shift` ones (the first screen of each area and its distinct layouts).
+import { seedId } from '../../db/seed/ids.ts';
+
 export type Persona = 'tech_engineer' | 'tech_manager' | 'hr_admin_a' | 'tech_head';
 
 const E: Persona = 'tech_engineer';
@@ -15,10 +17,16 @@ export interface Screen {
   readonly shift: boolean;
 }
 
+/** A report of Tech Manager A (the `tech_manager` persona), by the seed's deterministic id: the person My team opens. */
+const REPORT = seedId('person', 'tech.engineer.07');
+
 const s = (name: string, path: string, personas: readonly Persona[], shift = false): Screen => ({ name, path, personas, shift });
 
 export const SCREENS: readonly Screen[] = [
   s('home', '/home', [E, M, A], true),
+  s('team', '/team', [M, A], true), // the admin has no reports: the empty state
+  s('team-person-drawer', `/team?person=${REPORT}`, [M]),
+  s('team-person', `/team/${REPORT}`, [M, A], true),
   s('goals-mine', '/goals', [E, M, A], true),
   s('goals-drafts', '/goals?view=drafts', [M]),
   s('goals-team', '/goals?view=team', [M], true),

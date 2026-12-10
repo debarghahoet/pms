@@ -259,6 +259,55 @@ describe('the workspace demo data in the plain tier', () => {
     const states = await all<{ state: string }>(`SELECT DISTINCT state FROM ws_meeting ORDER BY 1`);
     expect(states.map((r) => r.state)).toEqual(['cancelled', 'completed', 'scheduled']);
   });
+
+  it("seeds the managers' teams with goals, targets and reviews, in thousandths and in every state the screens show", async () => {
+    const goals = await all<{ status: string; state: string }>(`SELECT DISTINCT status, state FROM ws_objective WHERE level = 'individual'`);
+    expect(new Set(goals.map((g) => g.status))).toEqual(new Set(['on_track', 'at_risk', 'off_track']));
+    expect(new Set(goals.map((g) => g.state))).toEqual(new Set(['active', 'closed']));
+    // each goal has its key result, and each key result is read at what its last update says
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_objective o WHERE NOT EXISTS (SELECT 1 FROM ws_key_result k WHERE k.objective_id = o.id)`)).n).toBe(0);
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k WHERE current_value <> COALESCE((SELECT u.value FROM ws_kr_update u WHERE u.key_result_id = k.id ORDER BY u.created_at DESC LIMIT 1), current_value)`)).n).toBe(0);
+    // a key result with no update for more than a fortnight (as of the seed's day), and one with updates in the last week
+    const asOf = `${seed.asOf}T03:30:00.000Z`;
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k WHERE (SELECT MAX(u.created_at) FROM ws_kr_update u WHERE u.key_result_id = k.id) < date(?1, '-14 days')`, asOf)).n).toBeGreaterThan(0);
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_kr_update WHERE created_at >= date(?1, '-7 days') AND created_at <= ?1`, asOf)).n).toBeGreaterThan(0);
+    // targets and their entries are in thousandths: a value of 12 is 12000
+    const targets = await all<{ target_value: number }>(`SELECT target_value FROM ws_target`);
+    expect(targets.length).toBeGreaterThanOrEqual(5);
+    expect(targets.every((t) => t.target_value % 1000 === 0 && t.target_value >= 1000)).toBe(true);
+    const entries = await all<{ value: number }>(`SELECT value FROM ws_target_entry`);
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.every((e) => e.value % 1000 === 0)).toBe(true);
+    // the reviews: the current half at its manager step with mixed stages, and an older closed cycle with published grades from its own scale
+    const cycles = await all<{ state: string }>(`SELECT state FROM ws_review_cycle ORDER BY state`);
+    expect(cycles.map((c) => c.state)).toEqual(['closed', 'manager_review']);
+    const stages = await all<{ stage: string }>(
+      `SELECT DISTINCT CASE WHEN manager_submitted_at IS NOT NULL THEN 'both' WHEN self_submitted_at IS NOT NULL THEN 'self' ELSE 'none' END AS stage
+         FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id WHERE c.state = 'manager_review'`,
+    );
+    expect(stages.map((r) => r.stage).sort()).toEqual(['both', 'none', 'self']);
+    const published = await all<{ final_grade: string; scale: string }>(
+      `SELECT r.final_grade, c.grade_scale_json AS scale FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id WHERE r.published_at IS NOT NULL`,
+    );
+    expect(published.length).toBeGreaterThan(0);
+    for (const p of published) expect((JSON.parse(p.scale) as { key: string }[]).map((g) => g.key)).toContain(p.final_grade);
+    // Tech Manager A's reports are among them, so My team has people to show
+    expect(
+      (await one<{ n: number }>(
+        `SELECT count(DISTINCT o.owner_person_id) AS n FROM ws_objective o JOIN person p ON p.id = o.owner_person_id WHERE p.display_name IN ('Tech Engineer 07', 'Tech Engineer 01')`,
+      )).n,
+    ).toBe(2);
+  });
+
+  it('writes the performance rows once: a second run of the plain tier adds none', async () => {
+    const before = await counts();
+    await apply(plain);
+    const after = await counts();
+    for (const table of ['ws_objective', 'ws_key_result', 'ws_kr_update', 'ws_target', 'ws_target_entry', 'ws_review_cycle', 'ws_review']) {
+      expect(before[table], table).toBeGreaterThan(0);
+      expect(after[table], table).toBe(before[table]);
+    }
+  });
 });
 
 describe('the content tier', () => {

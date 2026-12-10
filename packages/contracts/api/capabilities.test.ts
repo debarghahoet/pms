@@ -3,18 +3,20 @@ import { CAPABILITIES, type Capability, type CapabilitySpec, NAV_ITEMS, NAV_ITEM
 
 const entries = Object.entries(CAPABILITIES) as [Capability, CapabilitySpec][];
 const EVERYONE = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'people'];
+const WITH_MY_TEAM_AND_INSIGHTS = ['home', 'my_team', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'insights', 'people'];
 
 describe('Capability registry', () => {
-  it("names a capability that shows a nav item after that item, but for the workspace's two, which show Insights", () => {
+  it("names a capability that shows a nav item after that item, but for the workspace's two, which show Insights (and a manager's My team)", () => {
     for (const [key, spec] of entries) {
       if (spec.nav === null) continue;
-      expect(spec.nav, key).toBe(key.startsWith('workspace.') ? 'insights' : key.split('.')[0]);
+      if (key === 'workspace.manager') expect(spec.nav, key).toEqual(['my_team', 'insights']);
+      else expect(spec.nav, key).toBe(key.startsWith('workspace.') ? 'insights' : key.split('.')[0]);
     }
   });
 
   it('gives every nav item not shown to everyone at least one capability', () => {
     for (const item of NAV_ITEMS.filter((i) => !NAV_ITEMS_FOR_EVERYONE.includes(i))) {
-      expect(entries.some(([, s]) => s.nav === item), item).toBe(true);
+      expect(entries.some(([, s]) => (typeof s.nav === 'string' ? [s.nav] : (s.nav ?? [])).includes(item)), item).toBe(true);
     }
   });
 
@@ -24,7 +26,7 @@ describe('Capability registry', () => {
     expect(entries.filter(([, spec]) => spec.nav !== null).map(([key, spec]) => [key, spec.nav])).toEqual([
       ['tasks.checkins', 'tasks'],
       ['workspace.admin', 'insights'],
-      ['workspace.manager', 'insights'],
+      ['workspace.manager', ['my_team', 'insights']],
     ]);
     expect(Object.keys(CAPABILITIES).slice(-3)).toEqual(['tasks.checkins', 'workspace.admin', 'workspace.manager']);
   });
@@ -40,17 +42,24 @@ describe('Capability registry', () => {
 
 describe('navItemsFor', () => {
   it('shows the workspace to everyone, in order, and nothing else without a capability', () => {
-    expect(NAV_ITEMS).toEqual([...EVERYONE.slice(0, 6), 'insights', 'people', 'tasks']);
+    expect(NAV_ITEMS).toEqual([...WITH_MY_TEAM_AND_INSIGHTS, 'tasks']);
     expect(NAV_ITEMS_FOR_EVERYONE).toEqual(EVERYONE);
     expect(navItemsFor([])).toEqual(EVERYONE);
   });
 
   it('shows Insights, between Reviews and People, only to a manager or an admin', () => {
     const withInsights = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'insights', 'people'];
-    expect(navItemsFor(['workspace.manager'])).toEqual(withInsights);
     expect(navItemsFor(['workspace.admin'])).toEqual(withInsights);
-    expect(navItemsFor(['workspace.admin', 'workspace.manager'])).toEqual(withInsights);
+    expect(navItemsFor(['workspace.manager'])).toEqual(WITH_MY_TEAM_AND_INSIGHTS);
+    expect(navItemsFor(['workspace.admin', 'workspace.manager'])).toEqual(WITH_MY_TEAM_AND_INSIGHTS);
     expect(navItemsFor(['tasks.checkins'])).not.toContain('insights');
+  });
+
+  it('shows My team, right after Home, to someone with a report and to no one else (not an admin, a delegate or a reviewer as such)', () => {
+    expect(navItemsFor(['workspace.manager']).slice(0, 2)).toEqual(['home', 'my_team']);
+    for (const held of [[], ['workspace.admin'], ['tasks.checkins'], ['team.my_team'], ['team.my_team', 'team.goals', 'team.delegations']] as const) {
+      expect(navItemsFor(held), held.join(',')).not.toContain('my_team');
+    }
   });
 
   it('shows Tasks, last, only to someone with check-in work', () => {

@@ -23,4 +23,19 @@ describe('the seed on 5 January 2027', () => {
     const goals = await env.DB.prepare(`SELECT count(*) AS n FROM goal WHERE period_key = 'FY2026-Q4'`).first<{ n: number }>();
     expect(goals?.n).toBeGreaterThan(0);
   });
+
+  it('puts the performance rows in the quarter and half that hold the day, with the last quarter closed', async () => {
+    const goal = await env.DB.prepare(`SELECT period_key, period_from, period_to FROM ws_objective WHERE state = 'active' LIMIT 1`).first<{ period_key: string; period_from: string; period_to: string }>();
+    expect(goal).toMatchObject({ period_key: '2027-Q1', period_from: '2027-01-01', period_to: '2027-03-31' });
+    const closed = await env.DB.prepare(`SELECT DISTINCT period_key FROM ws_objective WHERE state = 'closed'`).all<{ period_key: string }>();
+    expect(closed.results.map((r) => r.period_key)).toEqual(['2026-Q4']);
+    const cycles = await env.DB.prepare(`SELECT name, state FROM ws_review_cycle ORDER BY period_from`).all<{ name: string; state: string }>();
+    expect(cycles.results).toEqual([
+      { name: 'Half-year review, H2 2026', state: 'closed' },
+      { name: 'Half-year review, H1 2027', state: 'manager_review' },
+    ]);
+    // nothing is dated after the day itself
+    expect((await env.DB.prepare(`SELECT count(*) AS n FROM ws_target_entry WHERE entry_on > '2027-01-05'`).first<{ n: number }>())?.n).toBe(0);
+    expect((await env.DB.prepare(`SELECT count(*) AS n FROM ws_kr_update WHERE created_at > '2027-01-05T23:59:59.999Z'`).first<{ n: number }>())?.n).toBe(0);
+  });
 });

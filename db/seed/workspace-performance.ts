@@ -1,0 +1,368 @@
+// The workspace's performance demo data (the Goals, Targets, Reviews, Home and My team screens): goals with key results and progress
+// updates, targets with entries, and a review cycle for the current half beside an older closed one with published grades, for a few
+// people of the teams the manager personas manage (Tech Manager A, Product Manager A, Marketing Content Lead). Small, synthetic,
+// deterministic and idempotent like every row of the seed: ids come from seedId, dates follow the as-of day, and nothing holds free
+// text (the sealed columns stay empty). Values are in thousandths, so 40000 is 40. Role labels only.
+import { seedId } from './ids.ts';
+import type { Org } from './org.ts';
+import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
+import type { SeedWriter } from './writer.ts';
+
+type Status = 'on_track' | 'at_risk' | 'off_track';
+
+interface GoalPlan {
+  readonly title: string;
+  readonly status: Status;
+  /** Where its one key result stands, 0 to 100. */
+  readonly progress: number;
+  readonly weight: number;
+  /** The key result has had no update for three weeks, so it shows as "not updated". */
+  readonly stale?: boolean;
+}
+
+interface TargetPlan {
+  readonly metric: string;
+  /** Behind pace is a third of the way less than the quarter's share gone; ahead is a fifth more. */
+  readonly pace: 'behind' | 'ahead';
+}
+
+interface PersonPlan {
+  readonly key: string;
+  readonly goals: readonly GoalPlan[];
+  /** A goal of the last quarter, closed. */
+  readonly closed?: string;
+  readonly targets: readonly TargetPlan[];
+  /** Where their review in the current cycle is: nothing submitted, the self review, or both. */
+  readonly review: 'none' | 'self' | 'both';
+  /** A grade published in the older cycle. */
+  readonly grade?: 'exceeds' | 'meets' | 'partially_meets';
+}
+
+const PLANS: readonly PersonPlan[] = [
+  {
+    key: 'tech.engineer.07',
+    goals: [
+      { title: 'Cut the build time of the main service', status: 'on_track', progress: 70, weight: 40 },
+      { title: 'Make releases boring', status: 'at_risk', progress: 35, weight: 35, stale: true },
+      { title: 'Mentor two newer engineers', status: 'on_track', progress: 50, weight: 25 },
+    ],
+    closed: 'Retire the old job runner',
+    targets: [
+      { metric: 'Pull requests reviewed', pace: 'behind' },
+      { metric: 'Incidents followed up', pace: 'ahead' },
+    ],
+    review: 'self',
+    grade: 'exceeds',
+  },
+  {
+    key: 'tech.engineer.01',
+    goals: [
+      { title: 'Move the reports to the new queue', status: 'off_track', progress: 20, weight: 60 },
+      { title: 'Write the runbook for the on-call week', status: 'on_track', progress: 80, weight: 40 },
+    ],
+    closed: 'Document the data model',
+    targets: [{ metric: 'Tickets closed', pace: 'ahead' }],
+    review: 'both',
+    grade: 'meets',
+  },
+  {
+    key: 'tech.engineer.02',
+    goals: [{ title: 'Raise test coverage of the billing module', status: 'at_risk', progress: 40, weight: 100 }],
+    targets: [{ metric: 'Pull requests reviewed', pace: 'behind' }],
+    review: 'none',
+  },
+  {
+    key: 'tech.engineer.03',
+    goals: [
+      { title: 'Ship the audit export', status: 'on_track', progress: 60, weight: 70 },
+      { title: 'Reduce alert noise', status: 'on_track', progress: 45, weight: 30 },
+    ],
+    targets: [],
+    review: 'self',
+  },
+  {
+    key: 'product.member.01',
+    goals: [
+      { title: 'Launch the self-serve onboarding flow', status: 'at_risk', progress: 55, weight: 60 },
+      { title: 'Interview ten customers', status: 'on_track', progress: 70, weight: 40, stale: true },
+    ],
+    closed: 'Map the current onboarding journey',
+    targets: [{ metric: 'Customer interviews held', pace: 'ahead' }],
+    review: 'both',
+    grade: 'meets',
+  },
+  {
+    key: 'product.member.02',
+    goals: [{ title: 'Define the success measures for the new flow', status: 'on_track', progress: 65, weight: 100 }],
+    targets: [],
+    review: 'none',
+  },
+  {
+    key: 'marketing.content.01',
+    goals: [
+      { title: 'Publish the quarterly content calendar', status: 'on_track', progress: 75, weight: 50 },
+      { title: 'Lift newsletter sign-ups', status: 'off_track', progress: 25, weight: 50 },
+    ],
+    closed: 'Refresh the brand guidelines',
+    targets: [{ metric: 'Articles published', pace: 'behind' }],
+    review: 'self',
+    grade: 'partially_meets',
+  },
+  {
+    key: 'marketing.content.02',
+    goals: [{ title: 'Produce the customer story series', status: 'on_track', progress: 60, weight: 100 }],
+    targets: [{ metric: 'Articles published', pace: 'ahead' }],
+    review: 'both',
+  },
+];
+
+/** Tech Manager A's own review, which the head of Tech has to write. */
+const MANAGER_REVIEWED = 'tech.manager.a';
+
+const SCALE = JSON.stringify([
+  { key: 'outstanding', label: 'Outstanding', description: 'Well beyond what the role asks.', band: 'high', expectedShare: 10 },
+  { key: 'exceeds', label: 'Exceeds expectations', description: 'Often beyond what the role asks.', band: 'high', expectedShare: 20 },
+  { key: 'meets', label: 'Meets expectations', description: 'What the role asks, reliably.', band: 'medium', expectedShare: 50 },
+  { key: 'partially_meets', label: 'Partially meets expectations', description: 'Some of what the role asks.', band: 'low', expectedShare: 15 },
+  { key: 'needs_improvement', label: 'Needs improvement', description: 'Not yet what the role asks.', band: 'low', expectedShare: 5 },
+]);
+
+interface Quarter {
+  readonly key: string;
+  readonly from: DayNumber;
+  readonly to: DayNumber;
+}
+
+/** The calendar quarter that holds `day`, or the one `back` quarters before it. */
+function quarterOf(day: DayNumber, back = 0): Quarter {
+  const iso = isoDate(day);
+  const index = Number(iso.slice(0, 4)) * 4 + Math.floor((Number(iso.slice(5, 7)) - 1) / 3) - back;
+  const first = (n: number) => parseIsoDate(`${Math.floor(n / 4)}-${String((n % 4) * 3 + 1).padStart(2, '0')}-01`);
+  return { key: `${Math.floor(index / 4)}-Q${(index % 4) + 1}`, from: first(index), to: first(index + 1) - 1 };
+}
+
+/** The half-year that holds `day`, or the one before it. */
+function halfOf(day: DayNumber, back = 0): { name: string; from: DayNumber; to: DayNumber } {
+  const iso = isoDate(day);
+  const index = Number(iso.slice(0, 4)) * 2 + (Number(iso.slice(5, 7)) <= 6 ? 0 : 1) - back;
+  const year = Math.floor(index / 2);
+  const h = index % 2;
+  return {
+    name: `Half-year review, H${h + 1} ${year}`,
+    from: parseIsoDate(`${year}-${h === 0 ? '01' : '07'}-01`),
+    to: parseIsoDate(`${year}-${h === 0 ? '06-30' : '12-31'}`),
+  };
+}
+
+export function writePerformance(w: SeedWriter, org: Org): void {
+  const A = org.asOf;
+  const q = quarterOf(A);
+  const last = quarterOf(A, 1);
+  const elapsed = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
+  const at = (day: DayNumber, hh: number) => ist(day, hh, 0);
+  const managerOf = (key: string): string => org.get(key).spec.manager ?? 'tech.head';
+
+  for (const plan of PLANS) {
+    const person = org.id(plan.key);
+    const manager = org.id(managerOf(plan.key));
+    // A key result's first day: before the quarter began, and a month before today at the latest, so its updates and its silence both show
+    const born = Math.min(q.from + 2, A - 30);
+
+    for (const [n, goal] of plan.goals.entries()) {
+      const objective = seedId('ws_objective', plan.key, n);
+      const kr = seedId('ws_key_result', plan.key, n);
+      w.insert('ws_objective', {
+        id: objective,
+        level: 'individual',
+        owner_person_id: person,
+        title: goal.title,
+        period_key: q.key,
+        period_from: isoDate(q.from),
+        period_to: isoDate(q.to),
+        state: 'active',
+        status: goal.status,
+        weight: goal.weight,
+        approval_state: 'approved',
+        decided_by_person_id: manager,
+        decided_at: at(born, 11),
+        created_by_person_id: person,
+        created_at: at(born, 10),
+        updated_at: at(Math.max(born, A - (goal.stale ? 21 : 2)), 10),
+      });
+      const current = goal.progress * 1000;
+      w.insert('ws_key_result', {
+        id: kr,
+        objective_id: objective,
+        title: `${goal.title}: measure`,
+        metric: 'percent',
+        unit: '%',
+        start_value: 0,
+        target_value: 100000,
+        current_value: current,
+        weight: 1000,
+        owner_person_id: person,
+        ordinal: 0,
+        created_at: at(born, 10),
+        updated_at: at(Math.max(born, A - (goal.stale ? 21 : 2)), 10),
+      });
+      // updates over the weeks, rising to where it stands now; a stale one stops three weeks ago
+      const offsets = goal.stale ? [49, 35, 21] : [49, 35, 21, 14, 7, 2];
+      const days = offsets.map((o) => A - o).filter((d) => d > born && d <= A);
+      for (const [i, day] of days.entries()) {
+        const share = (i + 1) / days.length;
+        w.insert('ws_kr_update', {
+          id: seedId('ws_kr_update', kr, i),
+          key_result_id: kr,
+          value: Math.round((current * share) / 1000) * 1000,
+          status: goal.status,
+          note: '',
+          author_person_id: person,
+          created_at: at(day, 15),
+        });
+      }
+    }
+
+    if (plan.closed !== undefined) {
+      const objective = seedId('ws_objective', plan.key, 'last');
+      const kr = seedId('ws_key_result', plan.key, 'last');
+      const born = last.from + 2;
+      w.insert('ws_objective', {
+        id: objective,
+        level: 'individual',
+        owner_person_id: person,
+        title: plan.closed,
+        period_key: last.key,
+        period_from: isoDate(last.from),
+        period_to: isoDate(last.to),
+        state: 'closed',
+        status: 'on_track',
+        weight: 100,
+        approval_state: 'approved',
+        decided_by_person_id: manager,
+        decided_at: at(born, 11),
+        created_by_person_id: person,
+        created_at: at(born, 10),
+        updated_at: at(last.to, 10),
+      });
+      w.insert('ws_key_result', {
+        id: kr,
+        objective_id: objective,
+        title: `${plan.closed}: measure`,
+        metric: 'percent',
+        unit: '%',
+        start_value: 0,
+        target_value: 100000,
+        current_value: 100000,
+        weight: 1000,
+        owner_person_id: person,
+        ordinal: 0,
+        created_at: at(born, 10),
+        updated_at: at(last.to, 10),
+      });
+      w.insert('ws_kr_update', {
+        id: seedId('ws_kr_update', kr, 0),
+        key_result_id: kr,
+        value: 100000,
+        status: 'on_track',
+        note: '',
+        author_person_id: person,
+        created_at: at(last.to - 3, 15),
+      });
+    }
+
+    for (const [n, t] of plan.targets.entries()) {
+      const id = seedId('ws_target', plan.key, n);
+      w.insert('ws_target', {
+        id,
+        subject_person_id: person,
+        metric_name: t.metric,
+        unit: 'number',
+        direction: 'higher',
+        aggregation: 'sum',
+        cadence: 'weekly',
+        period_label: q.key.replace('-', ' '),
+        period_from: isoDate(q.from),
+        period_to: isoDate(q.to),
+        target_value: 100000,
+        set_by_person_id: manager,
+        state: 'active',
+        created_at: at(q.from, 10),
+        updated_at: at(q.from, 10),
+      });
+      // fortnightly entries from the second week; together they reach the share of the target that makes it behind or ahead of pace
+      const share = t.pace === 'behind' ? Math.max(0, elapsed - 0.35) : Math.min(1.1, elapsed + 0.2);
+      const days: DayNumber[] = [];
+      for (let d = q.from + 7; d <= A; d += 14) days.push(d);
+      for (const [i, day] of days.entries()) {
+        w.insert('ws_target_entry', {
+          id: seedId('ws_target_entry', id, i),
+          target_id: id,
+          entry_on: isoDate(day),
+          value: Math.round((share * 100) / days.length) * 1000,
+          note: '',
+          entered_by_person_id: person,
+          created_at: at(day, 17),
+          updated_at: at(day, 17),
+        });
+      }
+    }
+  }
+
+  // the cycles: the current half at its manager step, and the one before it, closed with its grades published
+  const people = [...PLANS.map((p) => p.key), MANAGER_REVIEWED];
+  const now = halfOf(A);
+  const before = halfOf(A, 1);
+  const cycle = (key: string, name: string, from: DayNumber, to: DayNumber, state: 'manager_review' | 'closed') => {
+    const id = seedId('ws_review_cycle', key);
+    w.insert('ws_review_cycle', {
+      id,
+      name,
+      period_from: isoDate(from),
+      period_to: isoDate(to),
+      self_due_on: isoDate(state === 'closed' ? to + 14 : A - 5),
+      manager_due_on: isoDate(state === 'closed' ? to + 28 : A + 10),
+      grade_scale_json: SCALE,
+      questions_json: '[]',
+      state,
+      created_by_person_id: org.id('people.hr.admin.a'),
+      created_at: at(Math.min(from + 7, A - 20), 10),
+      updated_at: at(Math.min(from + 7, A - 20), 10),
+    });
+    return id;
+  };
+  const current = cycle('current', now.name, now.from, now.to, 'manager_review');
+  for (const key of people) {
+    const plan = PLANS.find((p) => p.key === key);
+    const stage = plan?.review ?? 'self';
+    const managerKey = key === MANAGER_REVIEWED ? 'tech.head' : managerOf(key);
+    const created = at(Math.min(now.from + 7, A - 20), 10);
+    w.insert('ws_review', {
+      id: seedId('ws_review', 'current', key),
+      cycle_id: current,
+      subject_person_id: org.id(key),
+      manager_person_id: org.id(managerKey),
+      self_submitted_at: stage === 'none' ? null : at(A - 6, 12),
+      manager_submitted_at: stage === 'both' ? at(A - 2, 12) : null,
+      created_at: created,
+      updated_at: created,
+    });
+  }
+  const old = cycle('previous', before.name, before.from, before.to, 'closed');
+  for (const plan of PLANS) {
+    if (plan.grade === undefined) continue;
+    const when = at(before.to + 20, 12);
+    w.insert('ws_review', {
+      id: seedId('ws_review', 'previous', plan.key),
+      cycle_id: old,
+      subject_person_id: org.id(plan.key),
+      manager_person_id: org.id(managerOf(plan.key)),
+      self_submitted_at: at(before.to + 10, 12),
+      manager_submitted_at: at(before.to + 16, 12),
+      proposed_grade: plan.grade,
+      final_grade: plan.grade,
+      published_at: when,
+      created_at: at(before.from + 7, 10),
+      updated_at: when,
+    });
+  }
+}

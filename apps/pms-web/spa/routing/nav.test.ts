@@ -30,6 +30,23 @@ describe('the sidebar items (12 CMP-65)', () => {
     expect(labels(['tasks.checkins'])).not.toContain('Insights');
   });
 
+  it('shows My team right after Home, in Performance, to a manager only, with an icon People does not use', () => {
+    expect(labels(['workspace.manager']).slice(0, 3)).toEqual(['Home', 'My team', 'Goals']);
+    expect(grouped(['workspace.manager'])[0]).toEqual(['Performance', ['Home', 'My team', 'Goals', 'Targets', '1:1s', 'Feedback', 'Reviews']]);
+    for (const capabilities of [[], ['workspace.admin'], ['tasks.checkins'], ['team.my_team'], ['team.my_team', 'team.goals', 'team.delegations']] as const) {
+      expect(labels(capabilities), capabilities.join(',')).not.toContain('My team');
+    }
+    const mine = ALL.find((item) => item.id === 'my_team');
+    expect(mine).toMatchObject({ href: '/team', label: 'My team', group: 'performance' });
+    expect(NAV_ICONS.my_team).not.toBe(NAV_ICONS.people);
+    expect(currentNavItem(ALL, '/team')).toEqual({ id: 'my_team', at: 'page' });
+    expect(currentNavItem(ALL, '/team/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10')).toEqual({ id: 'my_team', at: 'section' });
+    // an admin who also manages people sees nine items in the main menu: the six workspace ones, My team, Insights and Admin
+    const main = (capabilities: Parameters<typeof navFor>[0]) => navGroupsFor(capabilities).reduce((count, group) => count + group.items.length, 0);
+    expect(main(['workspace.manager'])).toBe(9);
+    expect(main(['workspace.admin', 'workspace.manager'])).toBe(9);
+  });
+
   it('gives an admin one Admin item, holding People and the settings screens, so the main menu has 8 items or fewer', () => {
     expect(grouped(['workspace.admin'])).toEqual([
       ['Performance', ['Home', 'Goals', 'Targets', '1:1s', 'Feedback', 'Reviews']],

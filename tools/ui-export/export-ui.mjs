@@ -762,6 +762,28 @@ const records = [];
     await go(page, '/reviews?tab=team');
     await capture(page, 'reviews-team-manager');
   });
+  // My team: the team's dashboard, a person's summary in its drawer (the first row; `?person=`), and that person's page (`/team/<id>`)
+  await step('team', async () => {
+    await go(page, '/team');
+    await capture(page, 'team');
+  });
+  await step('team-person-drawer', async () => {
+    await go(page, '/team');
+    await page.locator('main a[href*="person="]').first().waitFor({ state: 'attached', timeout: 10_000 });
+    await drawerFromFirstLink(page, 'team-person-drawer');
+  });
+  await step('team-person', async () => {
+    await go(page, '/team');
+    await page.locator('main a[href*="person="]').first().waitFor({ state: 'attached', timeout: 10_000 });
+    const href = await page.evaluate(() => {
+      const a = document.querySelector('main a[href*="person="]');
+      const m = a && /person=([0-9a-f-]{36})/.exec(a.getAttribute('href') ?? '');
+      return m ? `/team/${m[1]}` : null;
+    });
+    if (!href) throw new Error('no person link on /team');
+    await go(page, href);
+    await capture(page, 'team-person');
+  });
   await step('check-in-record', () => detailPage(page, '/home', /^\/check-ins\/[0-9a-f-]{36}$/, 'check-in-record'));
   // writing is a drawer over My tasks: a draft's row opens `?write=` at once; a check-in not begun starts at its old address, which goes there.
   // A draft is preferred, since opening one writes nothing.

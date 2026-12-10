@@ -7,18 +7,19 @@
 // capability only saves the person a dead end.
 //
 // The workspace is the navigation: Home, Goals, Targets, 1:1s, Feedback, Reviews and People for everyone signed in,
-// Insights (between Reviews and People) for managers and admins, then Tasks for someone with check-in work. The
+// My team (right after Home) for managers, Insights (between Reviews and People) for managers and admins, then Tasks for
+// someone with check-in work. The
 // earlier design's sections (Me, Team, Ratings, Oversight, Programme, Admin) have no screen in this build, so they
 // are not navigation items; their capabilities are kept, with no item, because the session still sends them and
 // their screens' lanes read them.
 import { z } from 'zod';
 
 /** RoleNav's items, in their fixed order (WCAG 3.2.3). */
-export const NAV_ITEMS = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'insights', 'people', 'tasks'] as const;
+export const NAV_ITEMS = ['home', 'my_team', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'insights', 'people', 'tasks'] as const;
 export type NavItem = (typeof NAV_ITEMS)[number];
 /**
- * Shown to everyone signed in, so no capability gates them. Insights needs `workspace.manager` or `workspace.admin`,
- * and Tasks needs `tasks.checkins`.
+ * Shown to everyone signed in, so no capability gates them. My team needs `workspace.manager`, Insights needs
+ * `workspace.manager` or `workspace.admin`, and Tasks needs `tasks.checkins`.
  */
 export const NAV_ITEMS_FOR_EVERYONE: readonly NavItem[] = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'people'];
 
@@ -26,8 +27,8 @@ export const NAV_ITEMS_FOR_EVERYONE: readonly NavItem[] = ['home', 'goals', 'tar
 export type CapabilityGate = 'G1a' | 'G1b' | 'G2' | 'G3' | 'G4';
 
 export interface CapabilitySpec {
-  /** The navigation item the capability shows, or null when it shows none. */
-  readonly nav: NavItem | null;
+  /** The navigation items the capability shows (one, or several), or null when it shows none. */
+  readonly nav: NavItem | readonly NavItem[] | null;
   /** 09's screen, or null for a screen 09 hasn't numbered. */
   readonly screen: `SCR-${number}` | null;
   readonly gate: CapabilityGate;
@@ -66,7 +67,8 @@ export const CAPABILITIES = {
   // The workspace (docs/dev/workspace.md). New capabilities go at the end: the session sends them in this order.
   'tasks.checkins': { nav: 'tasks', screen: 'SCR-02', gate: 'G1a', cite: 'My tasks, for someone with check-in work: a check-in to hold, run for someone or acknowledge' },
   'workspace.admin': { nav: 'insights', screen: null, gate: 'G1a', cite: 'Admin actions on workspace screens, and Insights: the hr_admin role' },
-  'workspace.manager': { nav: 'insights', screen: null, gate: 'G1a', cite: 'Manager actions on workspace screens, and Insights: at least one direct report today' },
+  // `team.my_team` stays without an item: its rule also holds for delegates and reviewees, and My team is for someone with a report.
+  'workspace.manager': { nav: ['my_team', 'insights'], screen: null, gate: 'G1a', cite: 'Manager actions on workspace screens, My team and Insights: at least one direct report today' },
 } as const satisfies Record<string, CapabilitySpec>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -77,7 +79,8 @@ export function navItemsFor(capabilities: readonly Capability[]): NavItem[] {
   const held = new Set<NavItem>(NAV_ITEMS_FOR_EVERYONE);
   for (const c of capabilities) {
     const { nav }: CapabilitySpec = CAPABILITIES[c];
-    if (nav !== null) held.add(nav);
+    if (nav === null) continue;
+    for (const item of typeof nav === 'string' ? [nav] : nav) held.add(item);
   }
   return NAV_ITEMS.filter((item) => held.has(item));
 }
