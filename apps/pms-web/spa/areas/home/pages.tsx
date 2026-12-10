@@ -44,7 +44,6 @@ export function HomePage(): ReactNode {
 
   const primary = primaryOf(data);
   const creating = primary.action !== 'updateProgress' && !viewOnly;
-  const { period } = data;
   return (
     <Page
       title={H.title}

@@ -91,7 +91,9 @@ export const HOME_PAGE = {
         case 'target_behind':
           return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? 'A target'} is behind pace`;
         case 'action_items_due':
-          return about === '' ? `${plural(item.count, 'action item', 'action items')} from your 1:1s` : `${plural(item.count, 'action item', 'action items')} from your 1:1 with ${about}`;
+          // short enough to stay whole on a phone: the kind and the date are on the line under it
+          if (about === '') return `${plural(item.count, 'action item', 'action items')} to follow up`;
+          return item.count === 1 ? `Follow up with ${about}` : `${plural(item.count, 'action item', 'action items')} with ${about}`;
         case 'meeting_soon':
           return group ? `${plural(item.count, '1:1', '1:1s')} in the next 7 days` : `1:1 with ${about}`;
         case 'approvals_waiting':
