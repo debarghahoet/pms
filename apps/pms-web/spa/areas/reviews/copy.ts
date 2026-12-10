@@ -395,7 +395,7 @@ export const REVIEWS = {
     place: (place: number, total: number): string => `Place ${place} of ${total}, best first`,
     caption: 'Grades, best first',
     columns: { grade: 'Grade', meaning: 'What it means', band: 'Performance band', share: 'Expected share' },
-    noShare: '–',
+    noShare: '—',
     needsAttention: 'Open this grade to fix it.',
     remove: 'Remove',
     up: 'Move up',

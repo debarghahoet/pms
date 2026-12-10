@@ -19,7 +19,7 @@ export const HOME_PAGE = {
   /** A figure that is a link is named with what it counts, not by the figure alone: "Goals to approve: 2". */
   linkName: (term: string, value: string): string => `${term}: ${value}`,
   /** Shown for a figure with nothing to average yet. */
-  noValue: '–',
+  noValue: '—',
   /** The big figure of an average, rate or share over no items (ui-standards 4: a figure over nothing is not a zero). */
   noFigure: '—',
   /** The short words of a link at the end of a narrow card's heading; its full name is the card's own `all` text. */

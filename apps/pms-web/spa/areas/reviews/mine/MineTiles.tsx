@@ -31,7 +31,7 @@ export function MineTiles({ items, team, today }: MineTilesProps): ReactNode {
     <KpiStrip>
       <Kpi
         label={REVIEWS.mine.tiles.due}
-        value={days === null ? '–' : REVIEWS.mine.tiles.inDays(days)}
+        value={days === null ? '—' : REVIEWS.mine.tiles.inDays(days)}
         tone={days !== null && days < 0 ? countTone('overdue', 1) : days !== null && days <= 3 ? countTone('entry_due', 1) : countTone('neutral', 0)}
         loading={loading}
         helper={due === null ? '' : REVIEWS.mine.tiles.selfDue(formatDate(due, { dense: true, today }))}

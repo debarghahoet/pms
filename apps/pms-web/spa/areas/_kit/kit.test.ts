@@ -20,7 +20,7 @@ describe('Kpi', () => {
 
   it('shows a dash for a figure with nothing behind it, and no link when there are no records', () => {
     render(h(Kpi, { label: 'Team assessments left', value: null, helper: "Couldn't be read" }));
-    expect(screen.getByRole('group', { name: 'Team assessments left' }).textContent).toContain('–');
+    expect(screen.getByRole('group', { name: 'Team assessments left' }).textContent).toContain('—');
     expect(screen.queryByRole('link')).toBeNull();
   });
 

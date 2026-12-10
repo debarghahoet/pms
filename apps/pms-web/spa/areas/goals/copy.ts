@@ -40,7 +40,7 @@ export const GOALS = {
   },
   metrics: { number: 'Number', percent: 'Percent', currency: 'Currency (INR)', boolean: 'Yes or no milestone' },
   /** A figure that is a word or has no value: a milestone's two states, and a dash for nothing. */
-  values: { done: 'Done', notDone: 'Not done', none: '–', percent: (n: number): string => `${n}%` },
+  values: { done: 'Done', notDone: 'Not done', none: '—', percent: (n: number): string => `${n}%` },
   /** The units a percent and a currency key result carry. */
   units: { percent: '%', currency: 'INR' },
   /** One line of two facts, such as an owner and a date: they read apart by the dot. */

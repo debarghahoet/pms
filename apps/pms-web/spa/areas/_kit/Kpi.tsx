@@ -41,7 +41,7 @@ export function Kpi({ label, value, unit, helper, delta, goodDirection, info, to
     <KpiStripItem
       {...(columns === undefined ? {} : { columns })}
       label={label}
-      value={value ?? '–'}
+      value={value ?? '—'}
       {...(typeof value === 'number' ? { countUp: true } : {})}
       {...(unit === undefined || value === null ? {} : { unit })}
       {...(helper === undefined ? {} : { helper })}
