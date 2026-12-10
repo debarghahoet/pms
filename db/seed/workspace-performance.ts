@@ -26,7 +26,7 @@ interface TargetPlan {
   readonly pace: 'behind' | 'ahead';
 }
 
-interface PersonPlan {
+export interface PersonPlan {
   readonly key: string;
   readonly goals: readonly GoalPlan[];
   /** A goal of the last quarter, closed. */
@@ -38,7 +38,7 @@ interface PersonPlan {
   readonly grade?: 'exceeds' | 'meets' | 'partially_meets';
 }
 
-const PLANS: readonly PersonPlan[] = [
+export const PLANS: readonly PersonPlan[] = [
   {
     key: 'tech.engineer.07',
     goals: [
@@ -133,14 +133,14 @@ const SCALE = JSON.stringify([
   { key: 'needs_improvement', label: 'Needs improvement', description: 'Not yet what the role asks.', band: 'low', expectedShare: 5 },
 ]);
 
-interface Quarter {
+export interface Quarter {
   readonly key: string;
   readonly from: DayNumber;
   readonly to: DayNumber;
 }
 
 /** The calendar quarter that holds `day`, or the one `back` quarters before it. */
-function quarterOf(day: DayNumber, back = 0): Quarter {
+export function quarterOf(day: DayNumber, back = 0): Quarter {
   const iso = isoDate(day);
   const index = Number(iso.slice(0, 4)) * 4 + Math.floor((Number(iso.slice(5, 7)) - 1) / 3) - back;
   const first = (n: number) => parseIsoDate(`${Math.floor(n / 4)}-${String((n % 4) * 3 + 1).padStart(2, '0')}-01`);
