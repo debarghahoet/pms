@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { type ReactElement, type Ref, createElement as h, createRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../Button/Button.tsx';
+import { Drawer } from '../Drawer/Drawer.tsx';
 import type { FormError } from '../ErrorSummary/ErrorSummary.tsx';
 import { Radio, RadioGroup } from '../RadioGroup/RadioGroup.tsx';
 import { Select, SelectItem } from '../Select/Select.tsx';
@@ -360,5 +361,62 @@ describe('FormShell (CMP-38)', () => {
       await flush();
       expect(onSave).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('FormShell in a drawer (layout="drawer")', () => {
+  function inDrawer(onSubmit: (submitter: string | undefined) => Promise<unknown> = () => Promise.resolve()): ReactElement {
+    return h(
+      'div',
+      null,
+      h('main', null, 'The page behind'),
+      h(
+        Drawer,
+        { title: 'Write a check-in', size: 'lg', isOpen: true, fill: true },
+        h(FormShell<Draft>, {
+          variant: 'draft',
+          draft: { pointer: '', concern: '' },
+          onSave: () => Promise.resolve('10:42 IST'),
+          errors: [],
+          validate: () => [],
+          onSubmit,
+          submitLabel: 'Share',
+          pendingLabel: 'Sharing…',
+          hint: 'Ctrl+Enter shares',
+          layout: 'drawer',
+          label: 'Write a check-in',
+          children: h(TextField, { label: 'Pointer 1' }),
+        }),
+      ),
+    );
+  }
+
+  it('holds its fields in the drawer\'s one ScrollArea and its actions in the drawer\'s footer, in the first paint', () => {
+    render(inDrawer());
+    const drawer = screen.getByRole('dialog', { name: 'Write a check-in' });
+    const form = drawer.querySelector('form');
+    expect(form?.dataset['layout']).toBe('drawer');
+    expect(drawer.querySelectorAll('[data-component="scroll-area"]')).toHaveLength(1);
+    expect(within(drawer.querySelector('[data-component="scroll-area"]') as HTMLElement).getByRole('textbox', { name: 'Pointer 1' })).toBeTruthy();
+    // the actions are not in the scrolling body: they sit under it, with the save status line reserved
+    const bar = within(drawer).getByRole('group', { name: 'Form actions' });
+    expect(drawer.querySelector('[data-component="scroll-area"]')?.contains(bar)).toBe(false);
+    expect(bar.parentElement?.getAttribute('data-position')).toBe('drawer');
+    expect(within(bar).getByRole('status').textContent).toBe('');
+    expect(within(bar).getByRole('button', { name: 'Share' })).toBeTruthy();
+  });
+
+  it('paints no fixed bar and adds no height to --dock-offset, so nothing behind the drawer moves', () => {
+    render(inDrawer());
+    expect(document.querySelector('[data-position="fixed-bottom"]')).toBeNull();
+    expect(['', '0px']).toContain(document.documentElement.style.getPropertyValue('--dock-offset'));
+  });
+
+  it('submits from the drawer\'s footer button, which is inside the form', async () => {
+    const onSubmit = vi.fn(() => Promise.resolve());
+    render(inDrawer(onSubmit));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Share' })));
+    await act(() => Promise.resolve());
+    expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 });

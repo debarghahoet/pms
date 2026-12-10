@@ -35,6 +35,16 @@
     max-inline-size: var(--layout-measure);
   }
 
+  /* in a drawer's footer, which has its own padding and hairline: the bar fills it and adds none */
+  .root[data-position="drawer"] {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+  .root[data-position="drawer"] .bar {
+    padding-block: 0;
+    background-color: transparent;
+  }
+
   /* its own row, so the words never move a button (LS-3, 11 §11.9); "" keeps the line */
   .status {
     min-block-size: 1lh;

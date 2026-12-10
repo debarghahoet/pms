@@ -24,8 +24,9 @@ export interface ActionBarProps {
   /**
    * `fixed-bottom` (default): fixed to the bottom of the window at every width (AG-00's decision; 12 has it below
    * 600 px), its rows lined up with the form above it. `static`: in flow, for short forms that fit the window (SCR-10).
+   * `drawer`: in flow, inside a drawer's footer, which supplies the padding; it adds nothing to `--dock-offset`.
    */
-  position?: 'fixed-bottom' | 'static';
+  position?: 'fixed-bottom' | 'static' | 'drawer';
   className?: string;
 }
 

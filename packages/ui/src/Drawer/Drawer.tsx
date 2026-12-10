@@ -6,6 +6,22 @@ import { Icon } from '../Icon/Icon.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './Drawer.module.css';
 
+/** The drawer's scrolling body: the kit's ScrollArea, padded as a card. Drawer draws it; a form that fills the drawer draws it too. */
+export function DrawerBody({ label, children }: { label: string; children?: ReactNode }): ReactElement {
+  return (
+    <div className={styles.body}>
+      <ScrollArea aria-label={label}>
+        <div className={styles.content}>{children}</div>
+      </ScrollArea>
+    </div>
+  );
+}
+
+/** The drawer's footer, which stays in view under the body. */
+export function DrawerFooter({ children }: { children?: ReactNode }): ReactElement {
+  return <div className={styles.footer}>{children}</div>;
+}
+
 export interface DrawerProps {
   /** Names the drawer: what it shows or edits ("Reach 500 sign-ups", "Add a person"). */
   title: string;
@@ -26,6 +42,11 @@ export interface DrawerProps {
   /** Controlled, so a page can tie it to the URL. Leave both out inside a DialogTrigger, which opens and closes it. */
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
+  /**
+   * The children bring their own body and footer (a `FormShell` with `layout="drawer"`, whose form holds the scrolling body and the actions, so
+   * the form's submit stays in the form). `footer` is then unused.
+   */
+  fill?: boolean;
   /** A press on the scrim closes it. On by default; turn it off for a form that would lose what was typed. */
   isDismissable?: boolean;
   /** Escape closes it; turn that off while an action runs. */
@@ -43,7 +64,7 @@ export interface DrawerProps {
  * transform and opacity alone, and leaves quicker than it arrives.
  */
 export function Drawer(props: DrawerProps): ReactElement {
-  const { title, description, children, footer, size = 'md', isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', className } = props;
+  const { title, description, children, footer, size = 'md', fill = false, isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', className } = props;
   const descriptionId = useId();
   return (
     <ModalOverlay
@@ -71,12 +92,14 @@ export function Drawer(props: DrawerProps): ReactElement {
               </AriaButton>
             </Tooltip>
           </div>
-          <div className={styles.body}>
-            <ScrollArea aria-label={title}>
-              <div className={styles.content}>{children}</div>
-            </ScrollArea>
-          </div>
-          {footer ? <div className={styles.footer}>{footer}</div> : null}
+          {fill ? (
+            children
+          ) : (
+            <>
+              <DrawerBody label={title}>{children}</DrawerBody>
+              {footer ? <DrawerFooter>{footer}</DrawerFooter> : null}
+            </>
+          )}
         </AriaDialog>
       </Modal>
     </ModalOverlay>

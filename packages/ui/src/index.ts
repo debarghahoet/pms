@@ -111,7 +111,7 @@ export { Delta } from './Delta/Delta.tsx';
 export type { DeltaProps } from './Delta/Delta.tsx';
 export { Donut } from './Donut/Donut.tsx';
 export type { DonutProps, DonutTone } from './Donut/Donut.tsx';
-export { Drawer } from './Drawer/Drawer.tsx';
+export { Drawer, DrawerBody, DrawerFooter } from './Drawer/Drawer.tsx';
 export type { DrawerProps } from './Drawer/Drawer.tsx';
 export { Sparkline, describeTrend } from './Sparkline/Sparkline.tsx';
 export type { SparklineProps, SparklineTone } from './Sparkline/Sparkline.tsx';

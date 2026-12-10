@@ -5,6 +5,7 @@ import {
 import { ActionBar } from '../ActionBar/ActionBar.tsx';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
+import { DrawerBody, DrawerFooter } from '../Drawer/Drawer.tsx';
 import { ErrorSummary, type FormError } from '../ErrorSummary/ErrorSummary.tsx';
 import { type Live, createAutosave } from './autosave.ts';
 import styles from './FormShell.module.css';
@@ -76,6 +77,14 @@ export type FormShellProps<T> = Variant<T> & {
    * Submit stays focusable but disabled with that reason (12 §3.0.2), and nothing saves until it clears.
    */
   blockedReasonId?: string;
+  /**
+   * `page` (default): the form in a page, its actions fixed to the window's bottom. `drawer`: the form fills a `Drawer` that has `fill`: the
+   * fields scroll in the drawer's ScrollArea and the actions, with the save status, sit in its footer, in view and in the first paint. The bar
+   * adds no height to `--dock-offset`, so nothing behind the drawer moves.
+   */
+  layout?: 'page' | 'drawer';
+  /** Names the drawer's scrolling body (the drawer's title), for `layout="drawer"`. */
+  label?: string;
   className?: string;
   ref?: Ref<FormShellHandle>;
 };
@@ -91,7 +100,7 @@ const BUTTON_TYPES = new Set(['submit', 'button', 'reset', 'image']);
 export function FormShell<T>(props: FormShellProps<T>): ReactElement {
   const {
     variant, draft, onSave, children, visibleTo, errors, validate, onSubmit, submitLabel, pendingLabel, secondary, end,
-    hint, hideSubmit = false, blockedReasonId, className, ref,
+    hint, hideSubmit = false, blockedReasonId, layout = 'page', label = '', className, ref,
   } = props;
   const form = useRef<HTMLFormElement>(null);
   const summary = useRef<HTMLDivElement>(null);
@@ -190,40 +199,62 @@ export function FormShell<T>(props: FormShellProps<T>): ReactElement {
     }
   };
 
+  const inDrawer = layout === 'drawer';
+  const bar = (
+    <ActionBar
+      position={inDrawer ? 'drawer' : 'fixed-bottom'}
+      {...(variant === 'draft' ? { status } : {})}
+      {...(hint ? { hint } : {})}
+      {...(end ? { end } : {})}
+    >
+      {hideSubmit ? null : (
+        <Button
+          type="submit"
+          variant="primary"
+          isPending={submitting}
+          pendingLabel={pendingLabel}
+          {...(blockedReasonId ? { disabledReasonId: blockedReasonId } : {})}
+        >
+          {submitLabel}
+        </Button>
+      )}
+      {secondary}
+    </ActionBar>
+  );
+  const fields = (
+    <>
+      {visibleTo}
+      <ErrorSummary ref={summary} errors={errors} />
+      {children}
+    </>
+  );
   return (
     <form
       ref={form}
       noValidate
-      className={cx(styles.root, className)}
+      className={cx(inDrawer ? styles.drawer : styles.root, className)}
       data-component="form-shell"
       data-variant={variant}
+      data-layout={layout}
       onSubmit={submit}
       onKeyDown={keyDown}
       onInput={() => {
         touched.current = true;
       }}
     >
-      {visibleTo}
-      <ErrorSummary ref={summary} errors={errors} />
-      {children}
-      <ActionBar
-        {...(variant === 'draft' ? { status } : {})}
-        {...(hint ? { hint } : {})}
-        {...(end ? { end } : {})}
-      >
-        {hideSubmit ? null : (
-          <Button
-            type="submit"
-            variant="primary"
-            isPending={submitting}
-            pendingLabel={pendingLabel}
-            {...(blockedReasonId ? { disabledReasonId: blockedReasonId } : {})}
-          >
-            {submitLabel}
-          </Button>
-        )}
-        {secondary}
-      </ActionBar>
+      {inDrawer ? (
+        <>
+          <DrawerBody label={label}>
+            <div className={styles.fields}>{fields}</div>
+          </DrawerBody>
+          <DrawerFooter>{bar}</DrawerFooter>
+        </>
+      ) : (
+        <>
+          {fields}
+          {bar}
+        </>
+      )}
     </form>
   );
 }
