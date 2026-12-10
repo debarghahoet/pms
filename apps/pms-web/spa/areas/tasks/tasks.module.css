@@ -44,6 +44,7 @@
     align-items: center;
     gap: var(--space-3);
     min-inline-size: 0;
+    padding-block: var(--space-2);                            /* a one-line title and its muted line fill exactly 56; a wrapped title grows the row, never touches the next */
     color: var(--color-text);
     text-decoration-line: none;
   }
