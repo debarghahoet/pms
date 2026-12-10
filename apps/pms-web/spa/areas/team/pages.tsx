@@ -43,7 +43,7 @@ export function TeamPage(): ReactNode {
     return (
       <Page title={TEAM.title}>
         {outOfDate ? <PageError variant="warning" /> : null}
-        <PageEmpty title={TEAM.empty.title}>{TEAM.empty.body}</PageEmpty>
+        <PageEmpty title={TEAM.empty} />
       </Page>
     );
   }

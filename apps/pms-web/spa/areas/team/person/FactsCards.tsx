@@ -25,11 +25,13 @@ function Fact({ term, children }: { term: string; children: ReactNode }): ReactN
 export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.oneOnOnes;
   const { oneOnOnes, today } = data;
+  // nothing to say beyond "none": one muted line, and no row of zeros under it (the figure above says how many were held)
+  const bare = oneOnOnes.meetings.length === 0 && oneOnOnes.lastOn === null && oneOnOnes.openActions === 0 && oneOnOnes.overdueActions === 0;
   return (
     <Card as="section" fixed className="motion-rise" padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
       <div className={styles.stack}>
         {oneOnOnes.meetings.length === 0 ? (
-          <p className={styles.note}>{c.empty}</p>
+          bare ? <p className={styles.note}>{c.empty}</p> : null
         ) : (
           <ul className={styles.lines} aria-label={c.caption}>
             {oneOnOnes.meetings.map((m) => (
@@ -44,12 +46,13 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
             ))}
           </ul>
         )}
-        <dl className={styles.facts}>
-          <Fact term={c.held}>{formatCount(oneOnOnes.held)}</Fact>
-          <Fact term={c.lastHeld}>{oneOnOnes.lastOn === null ? NONE : formatDate(oneOnOnes.lastOn, { dense: true, today })}</Fact>
-          <Fact term={c.openActions}>{formatCount(oneOnOnes.openActions)}</Fact>
-          <Fact term={c.overdueActions}>{formatCount(oneOnOnes.overdueActions)}</Fact>
-        </dl>
+        {bare ? null : (
+          <dl className={styles.facts}>
+            <Fact term={c.lastHeld}>{oneOnOnes.lastOn === null ? NONE : formatDate(oneOnOnes.lastOn, { dense: true, today })}</Fact>
+            <Fact term={c.openActions}>{formatCount(oneOnOnes.openActions)}</Fact>
+            <Fact term={c.overdueActions}>{formatCount(oneOnOnes.overdueActions)}</Fact>
+          </dl>
+        )}
       </div>
     </Card>
   );
@@ -80,12 +83,15 @@ export function ReviewsCard({ data }: { data: WsTeamPerson }): ReactNode {
   return (
     <Card as="section" fixed className="motion-rise" padding="sm" icon="clipboard" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/reviews?tab=team' }] }}>
       <div className={styles.stack}>
-        <dl className={styles.facts}>
-          <Fact term={review === null ? c.current : review.cycleName}>
-            {review === null ? NONE : <StateChip kind="personReview" state={review.stage}>{PERSON.stage[review.stage]}</StateChip>}
-          </Fact>
-        </dl>
-        {review === null ? <p className={styles.note}>{c.noCycle}</p> : null}
+        {review === null ? (
+          <p className={styles.note}>{c.noCycle}</p>
+        ) : (
+          <dl className={styles.facts}>
+            <Fact term={review.cycleName}>
+              <StateChip kind="personReview" state={review.stage}>{PERSON.stage[review.stage]}</StateChip>
+            </Fact>
+          </dl>
+        )}
         {grades.length === 0 ? (
           <p className={styles.note}>{c.noGrades}</p>
         ) : (
@@ -114,7 +120,6 @@ export function FeedbackCard({ data }: { data: WsTeamPerson }): ReactNode {
     <Card as="section" fixed className="motion-rise" padding="sm" icon="message" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/feedback' }] }}>
       <div className={styles.stack}>
         <dl className={styles.facts}>
-          <Fact term={c.received}>{formatCount(feedback.received)}</Fact>
           <Fact term={c.requested}>{formatCount(feedback.requested)}</Fact>
           <Fact term={c.given}>{formatCount(feedback.given)}</Fact>
         </dl>

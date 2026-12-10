@@ -1,9 +1,10 @@
 // "Progress over time": the person's goals against their team's (or, with no team, the company's) week by week, as a
-// smooth line or as columns. The chart is the card's whole body; its two lines are named in the legend above it.
+// smooth line or as columns. The chart is the card's whole body; its two lines are named in the legend above it, each with how far it moved in the latest week.
 import type { WsHome } from '@pms/contracts/api';
 import { AreaChart, Card, ChartLegend, SegmentedControl, cx } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { shortDay } from '../../../_kit/dates.ts';
+import { latestChange } from '../../model.ts';
 import { HomeEmptyCard } from '../HomeEmptyCard.tsx';
 import { HOME_PAGE } from '../../copy.ts';
 import styles from './panels.module.css';
@@ -21,14 +22,10 @@ export function GoalProgressCard({ series }: { series: WsHome['goals']['series']
   // with no progress recorded yet there is nothing to draw or to name: the card keeps its height as the kit's empty card, with no legend
   const nothing = series.mine.every(noValue);
   if (nothing) return <HomeEmptyCard icon="line-chart" heading={G.title} message={G.empty} height="chart" />;
-  // the legend carries each line's latest figure, so the chart's end is not read off the plot
-  const latest = (values: readonly (number | null)[]): string | undefined => {
-    const last = [...values].reverse().find((value) => value !== null);
-    return last === undefined || last === null ? undefined : HOME_PAGE.percent(Math.round(last));
-  };
+  // the legend carries each line's movement over the latest week: the tile above the chart already says where progress stands (rule 5.3)
   const totalOf = (values: readonly (number | null)[]): { total?: string } => {
-    const total = latest(values);
-    return total === undefined ? {} : { total };
+    const change = latestChange(values);
+    return change === null ? {} : { total: G.change(change) };
   };
   const legend = [
     { label: G.mine, tone: 'primary' as const, shape: 'line' as const, ...totalOf(series.mine) },
@@ -41,7 +38,7 @@ export function GoalProgressCard({ series }: { series: WsHome['goals']['series']
       className={cx('motion-rise', styles.chartCard)}
       icon="line-chart"
       heading={G.title}
-      actions={
+      view={
         <SegmentedControl
           size="sm"
           aria-label={G.chartType}

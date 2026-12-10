@@ -10,7 +10,7 @@ import { Kpi } from '../../_kit/Kpi.tsx';
 import { DashRow } from '../../_kit/dash.tsx';
 import { shortDay } from '../../_kit/dates.ts';
 import { GOALS } from '../copy.ts';
-import { goalsHref, type GoalsSearch } from '../model.ts';
+import { goalsHref, type GoalsSearch, latestChange } from '../model.ts';
 import styles from './list.module.css';
 
 export interface OverviewProps {
@@ -82,8 +82,10 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
   const title = GOALS.tiles.average;
   const rows = weekly;
   const series: AreaSeries[] = [{ id: 'main', label: title, tone: 'primary', values: rows?.all ?? [] }];
-  const lastWeek = [...(rows?.all ?? [])].reverse().find((value) => value !== null);
-  const legend = series.map((s) => ({ label: s.label, tone: s.tone, shape: 'line' as const, ...(lastWeek === undefined || lastWeek === null ? {} : { total: GOALS.chart.percent(lastWeek) }) }));
+  // a chart with nothing to draw names no series; with a line, the legend carries how far it moved in the latest week (the tile says where it stands)
+  const drawn = (rows?.all ?? []).some((value) => value !== null);
+  const change = latestChange(rows?.all ?? []);
+  const legend = drawn ? series.map((s) => ({ label: s.label, tone: s.tone, shape: 'line' as const, ...(change === null ? {} : { total: GOALS.chart.change(change) }) })) : [];
   return (
     <>
       {figures}
@@ -97,7 +99,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
           more={{ label: GOALS.chart.more, items: [{ id: 'alignment', label: GOALS.chart.open, href: goalsHref(search, { view: 'alignment', status: undefined, objective: undefined, new: undefined, parent: undefined }) }] }}
         >
           <div className={styles.chartBody}>
-            <ChartLegend className={cx(styles.legend)} items={legend} />
+            {drawn ? <ChartLegend className={cx(styles.legend)} items={legend} /> : <div className={cx(styles.legend)} aria-hidden="true" />}
             <AreaChart
               label={GOALS.chart.title(title)}
               height={CHART_HEIGHT}

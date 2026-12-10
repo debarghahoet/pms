@@ -48,6 +48,13 @@ export function attentionRows(items: readonly WsTeamAttentionItem[], period: str
   return items.map((item) => ({ key: `${item.kind}:${item.person.id}`, kind: item.kind, href: personHref(item.person.id, period), title: item.person.displayName, meta: attentionText(item), urgency: item.kind === 'checkins_overdue' || item.kind === 'actions_overdue' ? 'overdue' : null }));
 }
 
+/** How far a weekly series moved in its latest week, in points; null when either of its last two values is missing. */
+export function latestChange(values: readonly (number | null)[]): number | null {
+  const last = values[values.length - 1];
+  const before = values[values.length - 2];
+  return last === null || last === undefined || before === null || before === undefined ? null : Math.round(last) - Math.round(before);
+}
+
 /** The latest figure of a weekly series, and its date, for the chart's legend; null when the series has none. */
 export function latestPoint(weeks: readonly string[], values: readonly (number | null)[]): { date: string; value: number } | null {
   for (let i = values.length - 1; i >= 0; i -= 1) {

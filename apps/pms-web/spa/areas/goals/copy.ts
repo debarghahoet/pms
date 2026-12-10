@@ -15,6 +15,8 @@ export const GOALS = {
     open: 'Open alignment',
     weekOf: (day: string): string => `Week ending ${day}`,
     empty: 'Weekly progress shows here once goals have updates.',
+    /** The legend's figure: how far the average moved in the latest week, so it is not the average progress tile's (ui-standards 5.3). */
+    change: (points: number): string => (points === 0 ? 'No change vs last week' : `${points > 0 ? '+' : '−'}${Math.abs(points)} pts vs last week`),
     /** A value on the y axis: "60%". */
     percent: (value: number): string => `${Math.round(value)}%`,
     count: (value: number): string => `${Math.round(value)}`,
@@ -119,38 +121,16 @@ export const GOALS = {
   progressLabel: (title: string): string => `Progress of ${title}`,
   truncated: 'Only the first 500 goals are shown. Narrow the quarter or the status to see the rest.',
   /** Every list's empty state: what there is none of, and the one thing to do. */
+  /** What a tab says when it has no goals: one plain sentence. There is no button: the header's "New goal" is the one way to add one. */
   empty: {
-    mine: {
-      title: (period: string): string => `No goals for ${period} yet`,
-      body: 'Set what you want to achieve this quarter. Add key results to measure it, and align it to your department or the company.',
-    },
-    drafts: {
-      title: 'No drafts',
-      body: 'A goal you create for yourself waits here until you submit it and it is approved. A returned goal comes back here with a note.',
-    },
-    team: {
-      title: (period: string): string => `Your team has no goals for ${period} yet`,
-      body: 'Goals your reports create, and goals you set for them, show here once they are approved.',
-      action: 'Set a goal for someone',
-    },
-    department: {
-      title: (period: string): string => `No department goals for ${period} yet`,
-      body: 'Department heads and managers set these. Until then, align your goals straight to a company goal.',
-      bodyCan: 'Set a goal for a department you lead, then align your teams’ goals to it.',
-      action: 'New department goal',
-    },
-    company: {
-      title: (period: string): string => `No company goals for ${period} yet`,
-      body: 'An admin sets the company goals. Once they are set, every department and person can align to them.',
-      bodyCan: 'Set the goals everyone aligns to. Departments and people add theirs underneath.',
-      action: 'New company goal',
-    },
-    alignment: {
-      title: (period: string): string => `Nothing to align for ${period} yet`,
-      body: 'Company goals sit at the top, department goals under them and individual goals under those. They appear here once they are active.',
-    },
-    status: { title: 'No goals have this status', body: 'Nothing in this view is marked this way in this quarter.', action: 'Show all statuses' },
-    approvals: { title: 'Nothing is waiting for your approval', body: 'When someone submits a goal for approval, it shows here for you to approve or return.' },
+    mine: (period: string): string => `No goals for ${period} yet.`,
+    drafts: 'No drafts.',
+    team: (period: string): string => `Your team has no goals for ${period} yet.`,
+    department: (period: string): string => `No department goals for ${period} yet.`,
+    company: (period: string): string => `No company goals for ${period} yet.`,
+    alignment: (period: string): string => `Nothing to align for ${period} yet.`,
+    status: { title: 'No goals have this status.', action: 'Show all statuses' },
+    approvals: 'Nothing is waiting for your approval.',
   },
   tree: {
     label: 'Goals by alignment',
@@ -279,7 +259,8 @@ export const GOALS = {
     saving: 'Saving…',
     editTitle: 'Edit key result',
     addTitle: 'Add a key result',
-    empty: { title: 'No key results yet', bodyCan: 'A key result is one measurable result that shows the goal is met. Add two or three.', body: "The owner hasn't added key results yet." },
+    /** One plain line; the owner and anyone who may edit get the quiet "Add key result" under it. */
+    empty: { title: 'No key results yet.', cannot: "The owner hasn't added key results yet." },
     menu: 'Actions',
     /** The menu's full name on each key result's row, so the rows' menus are told apart. Begins with `menu`. */
     menuLabel: (title: string): string => `Actions: ${title}`,
@@ -330,14 +311,14 @@ export const GOALS = {
     errors: { value: 'Enter the new value.' },
   },
   updates: {
-    empty: { title: 'No updates yet', body: 'Each progress update on a key result is kept here, newest first.' },
+    empty: 'No updates yet.',
     label: 'Progress updates',
     entry: (title: string, value: string, status: string): string => `${title}: ${value} · ${status}`,
     failed: "The updates couldn't be loaded.",
   },
   comments: {
     label: 'Comments',
-    empty: { title: 'No comments yet', body: 'Anyone who can see this goal can comment on it. Start the conversation below.' },
+    empty: 'No comments yet.',
     field: 'Add a comment',
     post: 'Post comment',
     posting: 'Posting…',
@@ -350,7 +331,7 @@ export const GOALS = {
   },
   log: {
     label: 'Change log',
-    empty: { title: 'No changes yet', body: 'Every edit, approval and progress update is listed here.' },
+    empty: 'No changes yet.',
     failed: "The change log couldn't be loaded.",
   },
 

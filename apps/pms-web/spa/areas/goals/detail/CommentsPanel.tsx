@@ -39,7 +39,7 @@ export function CommentsPanel({ id }: { id: string }): ReactNode {
   return (
     <div className={styles.block}>
       <PanelState read={read} failed={GOALS.comments.failed}>
-        <Timeline label={GOALS.comments.label} entries={entries} empty={<PanelEmpty title={GOALS.comments.empty.title}>{GOALS.comments.empty.body}</PanelEmpty>} />
+        <Timeline label={GOALS.comments.label} entries={entries} empty={<PanelEmpty title={GOALS.comments.empty} />} />
       </PanelState>
       <CommentComposer id={id} />
       {deleting === null ? null : <DeleteCommentDialog commentId={deleting} onClose={() => setDeleting(null)} />}

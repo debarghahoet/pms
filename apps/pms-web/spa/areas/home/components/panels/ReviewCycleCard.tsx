@@ -16,7 +16,7 @@ export function cycleCompletion(cycle: NonNullable<WsHome['cycle']>): number {
 
 export function ReviewCycleCard({ cycle, isAdmin }: { cycle: WsHome['cycle']; isAdmin: boolean }): ReactNode {
   if (cycle === null) {
-    return <HomeEmptyCard icon="cycle" heading={R.title} message={R.empty.title} action={{ href: '/reviews', label: isAdmin ? R.empty.adminAction : R.empty.action }} />;
+    return <HomeEmptyCard icon="cycle" heading={R.title} message={R.empty} {...(isAdmin ? { action: { href: '/reviews', label: R.startCycle } } : {})} />;
   }
   return (
     <Card

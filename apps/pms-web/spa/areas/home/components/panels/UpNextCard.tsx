@@ -14,13 +14,11 @@ const U = HOME_PAGE.upNext;
 export interface UpNextCardProps {
   data: WsHome['oneOnOnes'];
   today: string;
-  viewOnly: boolean;
 }
 
-export function UpNextCard({ data, today, viewOnly }: UpNextCardProps): ReactNode {
+export function UpNextCard({ data, today }: UpNextCardProps): ReactNode {
   const empty = data.upcoming.length === 0;
-  // while viewing as someone nothing can be scheduled, so the empty card has no button
-  if (empty) return <HomeEmptyCard icon="calendar" heading={U.title} message={U.empty.title} {...(viewOnly ? {} : { action: { href: '/one-on-ones?schedule=new', label: U.empty.action } })} />;
+  if (empty) return <HomeEmptyCard icon="calendar" heading={U.title} message={U.empty} />;
   // no action items, no link: "0 action items" would be a link to an empty list
   return (
     <Card

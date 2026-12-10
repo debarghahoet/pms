@@ -1,7 +1,7 @@
 // The goals of a tab in a card of the panel row's height: its table (or the alignment tree, or the designed empty state), with the
 // header row fixed and the rows scrolling inside it. The card's menu downloads what is listed as CSV; on My goals its foot says
 // how much of the 100 weight is assigned.
-import type { WsOkrContext, WsOkrLevel, WsOkrList, WsOkrObjectiveSummary } from '@pms/contracts/api';
+import type { WsOkrList, WsOkrObjectiveSummary } from '@pms/contracts/api';
 import { Card, Link } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { DashRow } from '../../_kit/dash.tsx';
@@ -18,8 +18,6 @@ export interface GoalsCardProps {
   view: GoalsView;
   data: WsOkrList;
   search: GoalsSearch;
-  context: WsOkrContext | null;
-  onCreate: (level: WsOkrLevel) => void;
 }
 
 const T = GOALS.table;
@@ -35,14 +33,14 @@ function csvRows(items: readonly WsOkrObjectiveSummary[]): (string | number)[][]
 /** Rows to a page: ten, the standard's page of a table (ui-standards 4, "Table"). The card keeps its row's height, so what does not fit under its header scrolls in the card, with the range counted at its foot ("1–10 of 37"). */
 export const GOALS_PAGE = 10;
 
-export function GoalsCard({ view, data, search, context, onCreate }: GoalsCardProps): ReactNode {
+export function GoalsCard({ view, data, search }: GoalsCardProps): ReactNode {
   const weight = view === 'mine' ? data.summary.weightTotal : null;
   // the table pages; the alignment tree is one hierarchy and scrolls inside the card
   const paged = usePaged(data.items, view === 'alignment' ? Math.max(1, data.items.length) : GOALS_PAGE, `${view}|${data.periodKey}|${search.status ?? ''}`);
   if (data.items.length === 0) {
     return (
       <DashRow height="chart" columns="1" tour="goals.list">
-        <EmptyGoals view={view} heading={T.heading[view]} period={data.periodKey} search={search} context={context} filteredOut={search.status !== undefined && data.summary.total > 0} onCreate={onCreate} />
+        <EmptyGoals view={view} heading={T.heading[view]} period={data.periodKey} search={search} filteredOut={search.status !== undefined && data.summary.total > 0} />
       </DashRow>
     );
   }

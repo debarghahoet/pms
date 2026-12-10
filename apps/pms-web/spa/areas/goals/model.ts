@@ -68,3 +68,10 @@ export const updatedOn = (instant: string): string => formatDate(istDateOf(insta
 
 /** A date range's end as the drawer shows it. */
 export const shortDate = (date: string): string => formatDate(date, { dense: true });
+
+/** How far a weekly series moved in its latest week, in points; null when either of its last two values is missing. */
+export function latestChange(values: readonly (number | null)[]): number | null {
+  const last = values[values.length - 1];
+  const before = values[values.length - 2];
+  return last === null || last === undefined || before === null || before === undefined ? null : Math.round(last) - Math.round(before);
+}

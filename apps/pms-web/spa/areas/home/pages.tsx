@@ -4,13 +4,12 @@
 // ticked) and a manager's and an admin's blocks follow. The period is in the address (rule 12). Every figure is a link to the
 // records behind it (rule 11).
 import { getRouteApi } from '@tanstack/react-router';
-import { Icon, Toolbar, cx } from '@pms/ui';
+import { Icon, Menu, Toolbar, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { CheckinOverlays } from '../../shared/CheckinOverlays.tsx';
 import { Page, PageError } from '../../shared/layout.tsx';
 import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { Dash, DashRow } from '../_kit/dash.tsx';
-import { shortDay } from '../_kit/dates.ts';
 import { GettingStartedSection } from './components/checklist/GettingStartedSection.tsx';
 import { NavButton } from './components/NavButton.tsx';
 import { PeriodControl } from './components/period/PeriodControl.tsx';
@@ -52,16 +51,11 @@ export function HomePage(): ReactNode {
       meta={H.greeting[data.greeting](firstName(data.me.displayName))}
       actions={
         <>
-          {viewOnly ? null : (
-            <NavButton href="/one-on-ones?schedule=new">
-              <Icon name="calendar" />
-              {H.secondary}
-            </NavButton>
-          )}
           <NavButton variant="primary" data-tour="home.primary" href={viewOnly ? '/goals' : primary.href}>
             <Icon name={creating ? 'plus' : 'line-chart'} />
             {viewOnly ? H.primary.openGoals : H.primary[primary.action]}
           </NavButton>
+          {viewOnly ? null : <Menu kind="more" label={H.moreActions} items={[{ id: 'schedule', label: H.secondary, href: '/one-on-ones?schedule=new' }]} />}
         </>
       }
     >
@@ -70,11 +64,6 @@ export function HomePage(): ReactNode {
         <Toolbar
           className={cx(styles.toolbar)}
           aria-label={H.period.label}
-          start={
-            <span className={styles.range}>
-              {`${shortDay(period.from)} – ${shortDay(period.to)} ${period.to.slice(0, 4)}`}
-            </span>
-          }
           end={<PeriodControl period={search.period ?? data.periods.current} periods={data.periods.quarters} current={data.periods.current} />}
         />
         <HomeKpis data={data} />
@@ -85,7 +74,7 @@ export function HomePage(): ReactNode {
         <DashRow height="panel" columns="1-1-1">
           <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} />
           <TargetsMonthCard months={data.targets.byMonth} />
-          <UpNextCard data={data.oneOnOnes} today={data.today} viewOnly={viewOnly} />
+          <UpNextCard data={data.oneOnOnes} today={data.today} />
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
         {data.team === null ? null : <TeamFacts data={data.team} />}

@@ -27,7 +27,8 @@ export const HOME_PAGE = {
   /** Dates and times in the attention list and the cards, around the date text the screens format. */
   when: {
     overdue: (days: number): string => `Overdue by ${plural(days, 'day', 'days')}`,
-    overdueSince: (date: string): string => `Overdue since ${date}`,
+    /** After the kind, in a row's meta line: "1:1 · Was due Mon 7 Dec". The row's red glyph says it is late. */
+    overdueSince: (date: string): string => `Was due ${date}`,
     dueToday: 'Due today',
     /** "Due Fri 11 Dec". */
     due: (date: string): string => `Due ${date}`,
@@ -44,8 +45,10 @@ export const HOME_PAGE = {
     /** While an admin views as someone: nothing to write, so only a way in. */
     openGoals: 'Open goals',
   },
-  /** The header's secondary action. */
+  /** The header's other action, in its overflow menu. */
   secondary: 'Schedule 1:1',
+  /** Names the header's overflow menu. */
+  moreActions: 'More actions',
 
   attention: {
     title: 'Needs your attention',
@@ -54,11 +57,8 @@ export const HOME_PAGE = {
     open: { goals: 'Open goals', reviews: 'Open reviews', oneOnOnes: 'Open 1:1s' },
     viewAll: (count: number): string => `View all ${count}`,
     showFewer: 'Show fewer',
-    empty: {
-      title: 'Nothing needs you right now',
-      body: 'Feedback requests, reviews, goal updates and 1:1s appear here as they come due.',
-      action: 'Open your goals',
-    },
+    /** One plain line, and nothing to press: there is nothing for the person to do. */
+    empty: 'Nothing needs you right now.',
     /** The kind's chip. */
     kind: {
       feedback_to_give: 'Feedback',
@@ -79,7 +79,7 @@ export const HOME_PAGE = {
       const about = item.detail ?? '';
       switch (item.kind) {
         case 'feedback_to_give':
-          return group ? `${plural(item.count, 'feedback request is', 'feedback requests are')} waiting` : (item.title ?? 'Give feedback');
+          return group ? `Answer ${plural(item.count, 'feedback request', 'feedback requests')}` : (item.title ?? 'Give feedback');
         case 'self_review':
           return 'Write your self review';
         case 'review_acknowledge':
@@ -91,7 +91,7 @@ export const HOME_PAGE = {
         case 'target_behind':
           return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? 'A target'} is behind pace`;
         case 'action_items_due':
-          return about === '' ? `${plural(item.count, 'action item', 'action items')} due` : `${plural(item.count, 'action item', 'action items')} due with ${about}`;
+          return about === '' ? `${plural(item.count, 'action item', 'action items')} from your 1:1s` : `${plural(item.count, 'action item', 'action items')} from your 1:1 with ${about}`;
         case 'meeting_soon':
           return group ? `${plural(item.count, '1:1', '1:1s')} in the next 7 days` : `1:1 with ${about}`;
         case 'approvals_waiting':
@@ -114,10 +114,8 @@ export const HOME_PAGE = {
     done: 'Done',
     tour: 'Take the tour',
     hide: 'Hide this list',
-    /** What the three buttons say on the card, short enough for a phone's width; their names for assistive technology are the full words above. */
-    stepsShort: 'Steps',
-    tourShort: 'Tour',
-    hideShort: 'Hide',
+    /** Names the card's overflow menu, which holds the three actions above. */
+    more: 'More for getting started',
     hidden: 'Getting started is hidden.',
     show: 'Show it again',
     hiddenToast: 'Getting started hidden',
@@ -194,6 +192,8 @@ export const HOME_PAGE = {
     compare: { team: 'My team', company: 'Company' } as const,
     weekOf: (day: string): string => `Week ending ${day}`,
     empty: 'No progress recorded yet.',
+    /** The legend's figure for a line: how far it moved in the latest week, so the figure is not the progress tile's (ui-standards 5.3). */
+    change: (points: number): string => (points === 0 ? 'No change vs last week' : `${points > 0 ? '+' : '−'}${Math.abs(points)} pts vs last week`),
   },
 
   /** The review cycle gauge. */
@@ -212,26 +212,24 @@ export const HOME_PAGE = {
     nobodySummary: (name: string): string => `${name}: no one is in this cycle yet.`,
     summary: (name: string, percent: number, self: number, manager: number, total: number): string =>
       `${name}: ${percent}% of steps done. ${self} of ${total} self reviews and ${manager} of ${total} manager reviews are in.`,
-    empty: {
-      title: 'No review cycle yet',
-      body: 'When a review cycle starts, its progress shows here.',
-      adminBody: 'Start a cycle to open self reviews and manager reviews.',
-      action: 'Open reviews',
-      adminAction: 'Start a cycle',
-    },
+    /** One plain line; only an admin can start a cycle, so only an admin gets the quiet button. */
+    empty: 'No review cycle yet.',
+    startCycle: 'Start a cycle',
   },
 
   /** The target achievement columns. */
   byMonth: {
     title: 'Achievement by month',
-    /** The legend's name for the columns; its figure is the latest month's. */
+    /** The legend's name for the columns; its figure is how far the latest month moved, so it is not the achievement tile's (ui-standards 5.3). */
     series: 'Achievement',
+    change: (points: number): string => (points === 0 ? 'No change vs last month' : `${points > 0 ? '+' : '−'}${Math.abs(points)} pts vs last month`),
     more: 'More for target achievement',
     open: 'Open targets',
     reference: 'Target 100%',
     summary: (months: readonly { month: string; achievement: number | null }[]): string =>
       `${months.map((m) => `${m.month}: ${m.achievement === null ? 'no data' : `${m.achievement}%`}`).join('; ')}. The target is 100%.`,
-    empty: { title: 'No targets yet', body: 'When a manager sets a target for you, its monthly achievement shows here.', action: 'Open targets' },
+    /** One plain line: a manager sets the targets, so the person has nothing to press. */
+    empty: 'No targets yet.',
   },
 
   /** The next one-on-ones. */
@@ -241,7 +239,8 @@ export const HOME_PAGE = {
     open: 'Open 1:1s',
     actions: (n: number): string => plural(n, 'action item', 'action items'),
     overdue: (n: number): string => `${n} overdue`,
-    empty: { title: 'No 1:1s booked', body: 'Book one with your manager or a report.', action: 'Schedule a 1:1' },
+    /** One plain line: the header's menu already offers "Schedule 1:1". */
+    empty: 'No 1:1s booked.',
   },
 
   tiles: {

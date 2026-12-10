@@ -1,6 +1,6 @@
 // The body of one tab, in the dashboard grid: the filters, the figures and what they show (the quarter by week), the approvals
 // waiting (Team), and the goals in a card of their own. Presentational: the page reads the data and hands it down.
-import type { WsOkrContext, WsOkrLevel, WsOkrList } from '@pms/contracts/api';
+import type { WsOkrContext, WsOkrList } from '@pms/contracts/api';
 import { Card } from '@pms/ui';
 import { type ReactNode, Suspense } from 'react';
 import { PageError } from '../../../shared/layout.tsx';
@@ -30,10 +30,9 @@ export interface ViewBodyProps {
   approvals: WsOkrList | null | undefined;
   /** A manager or an admin: the fourth figure is what waits for them. */
   manager: boolean;
-  onCreate: (level: WsOkrLevel) => void;
 }
 
-export function ViewBody({ view, search, data, context, approvals, manager, onCreate }: ViewBodyProps): ReactNode {
+export function ViewBody({ view, search, data, context, approvals, manager }: ViewBodyProps): ReactNode {
   const drafts = view === 'drafts';
   return (
     <Dash>
@@ -61,7 +60,7 @@ export function ViewBody({ view, search, data, context, approvals, manager, onCr
           </Card>
         )
       ) : null}
-      <GoalsCard view={view} data={data} search={search} context={context} onCreate={onCreate} />
+      <GoalsCard view={view} data={data} search={search} />
     </Dash>
   );
 }

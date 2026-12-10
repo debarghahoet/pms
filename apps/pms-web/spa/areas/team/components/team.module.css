@@ -59,9 +59,8 @@
   /* the status counts: a label over a bar and its count, one row for each, 12 apart */
   .standing {
     display: grid;
-    align-content: center;
+    align-content: start;                                     /* the first row starts at the card body's top, 16 under the header */
     gap: var(--space-3);                                      /* items of a list */
-    min-block-size: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -140,6 +139,11 @@
     display: grid;
     gap: var(--space-5);
     min-inline-size: 0;
+  }
+
+  /* the drawer's labels are the muted ink and its values the ink, as on the person page (ui-standards 1.4) */
+  .drawerBody dt {
+    color: var(--color-text-muted);
   }
 
   /* a row of past grades: chips side by side, 8 apart, wrapping */

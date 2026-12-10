@@ -1,4 +1,4 @@
-// "Your team" (managers): the counts that need a manager, each a link, as the kit's summary row, and under it a compact table of
+// "Your team" (managers): the counts that need a manager, each a link, as the kit's summary row, and under it a table of
 // the reports to look at first, with a link to Insights for everyone else. One topic.
 import type { WsHome } from '@pms/contracts/api';
 import { Card, DataTable, SummaryRow } from '@pms/ui';
@@ -40,7 +40,6 @@ export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }):
         <DataTable<Person>
           caption={T.lookFirst}
           flush
-          density="compact"
           rows={team.people.slice(0, 4)}
           rowKey={(entry) => entry.person.id}
           rowHref={(entry) => `/people?person=${entry.person.id}`}

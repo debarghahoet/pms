@@ -8,14 +8,6 @@
     min-inline-size: 0;
   }
 
-  /* the period's dates, at the toolbar's start: plain muted words */
-  .range {
-    color: var(--color-text-muted);
-    font-size: var(--text-ui);
-    line-height: var(--text-ui-lh);
-    font-variant-numeric: var(--font-numeric);
-  }
-
   /* the toolbar's controls share one centre line: a plain line of words and the period picker */
   .toolbar,
   .toolbar > div {
