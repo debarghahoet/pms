@@ -376,9 +376,14 @@ async function drawerFromFirstLink(page, name) {
   await capture(page, name);
   await closeOverlay(page);
 }
-/** Opens the first "new / add / schedule" action on the page when it opens a dialog or drawer. */
+/**
+ * Opens the page's main "new / add / schedule" action when it opens a dialog or drawer. The page header's action comes first:
+ * a row's own action further down (Targets' "Add entry") is not the page's "new" screen.
+ */
 async function actionDialog(page, name) {
-  const btn = page.locator('main button, main a').filter({ hasText: /^\s*(new|add|schedule|ask|create|invite|give)\b/i }).first();
+  const words = /^\s*(new|add|schedule|ask|create|invite|give)\b/i;
+  const inHeader = page.locator('main header[data-component="page-header"] :is(button, a)').filter({ hasText: words }).first();
+  const btn = (await inHeader.count()) ? inHeader : page.locator('main button, main a').filter({ hasText: words }).first();
   if (!(await btn.count())) return;
   await parkPointer(page);
   await btn.click({ timeout: 10000 });
