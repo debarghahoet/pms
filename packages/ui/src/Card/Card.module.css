@@ -79,6 +79,18 @@
   .heading[data-clipped] {
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);   /* only a title that does not fit */
   }
+  /* a title that is a link keeps its whole ring (ui-standards, States): the link clips its own long text at the title's width, so
+     the title can stop clipping while the link has keyboard focus. The link is a top-aligned inline block on the 20 line: no move. */
+  .heading > a {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow: hidden;
+    vertical-align: top;
+  }
+  .heading:has(:focus-visible, [data-focus-visible]) {
+    overflow: visible;
+    mask-image: none;
+  }
   .description {
     margin: 0;
     font-size: var(--text-xs);
@@ -139,7 +151,8 @@
     grid-template-rows: minmax(0, 1fr);
     flex: 1 1 0;
     min-block-size: 0;
-    overflow: hidden;
+    overflow-x: visible;                                      /* the ScrollArea's side room for rings reaches into the card's padding */
+    overflow-y: clip;
   }
   .footer {
     display: flex;

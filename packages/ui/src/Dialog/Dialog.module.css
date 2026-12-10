@@ -73,15 +73,19 @@
     letter-spacing: var(--text-section-title-tracking);
     overflow-wrap: anywhere;
   }
+  /* the scrolling part reaches 4 into the dialog's padding above and below, and its content is padded back by as much, so the
+     first and last fields' rings are whole and nothing moves (ui-standards, States; the sides: ScrollArea) */
   .scroll {
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
+    margin-block: calc(-1 * var(--space-1));
   }
   .content {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);                                      /* the same 16 as between the dialog's own groups */
+    padding-block: var(--space-1);
   }
   .description {
     overflow-wrap: anywhere;

@@ -148,6 +148,10 @@
   }
   /* a control keeps its whole focus ring: while one inside has keyboard focus, a box that fades its long text stops clipping. Its size
      doesn't change, so nothing moves; the cell's own padding (5.5 and 12) holds the 4 the ring reaches out (ui-standards, States). */
+  .root[data-truncate] .content > :is(a, button) {
+    min-inline-size: 0;                                       /* a link or button wider than its cell shrinks to it and clips its own text, */
+    overflow: hidden;                                         /* so its ring goes round what shows, inside the cell */
+  }
   .root[data-truncate] .content:has(:focus-visible, [data-focus-visible]),
   .headLabel:has(:focus-visible, [data-focus-visible]) {
     overflow: visible;
