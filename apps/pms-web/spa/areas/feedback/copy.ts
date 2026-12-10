@@ -23,8 +23,8 @@ export const FEEDBACK = {
     newRequest: 'New request',
     give: 'Give feedback',
     settings: 'Question settings',
-    /** Below 600 px the secondary actions sit behind this menu. */
-    more: 'More',
+    /** The quiet menu beside the one filled action: Give feedback, and the question settings for an admin. */
+    more: 'More actions',
     viewOnly: "You're viewing as this person, so you can't give feedback.",
   },
   /** The tabs' names and the "Feedback views" label of the tab list. */
@@ -123,32 +123,13 @@ export const FEEDBACK = {
     last: 'This is the last page',
     tryAgain: 'Try again',
   },
+  /** An empty card is one muted line. The header already offers New request and Give feedback, so only a filtered list has a button. */
   empty: {
-    give: {
-      message: 'Nothing to give right now. When someone asks you for feedback, it appears here.',
-      title: 'Nothing to give right now',
-      body: 'When someone asks you for feedback about a colleague, it appears here. You can also give feedback without being asked.',
-      action: 'Give feedback',
-    },
-    about: {
-      message: 'No feedback about you yet. Ask the people you work with for their view.',
-      title: 'No feedback about you yet',
-      body: 'Ask the people you work with for their view, or wait until a colleague gives you feedback.',
-      action: 'Ask for feedback',
-    },
-    requested: {
-      message: 'No requests about your team yet. Start one about someone you manage.',
-      title: 'No requests about your team yet',
-      body: 'Start a request about someone you manage. Their reviewers answer, and you decide when the results are released.',
-      action: 'Start a request',
-    },
-    given: {
-      message: "You haven't given feedback yet. Write a note for a colleague without waiting to be asked.",
-      title: "You haven't given feedback yet",
-      body: 'Write a note for a colleague without waiting to be asked. Choose whether their manager sees it too.',
-      action: 'Give feedback',
-    },
-    filtered: { message: 'No requests with that status. Pick another to see the rest.', title: 'No requests with that status', body: 'Pick another status to see the rest.', action: 'Show all requests' },
+    give: { message: 'No requests are waiting for your feedback.' },
+    about: { message: 'No feedback about you yet.' },
+    requested: { message: 'No requests about your team yet.' },
+    given: { message: "You haven't given any feedback yet." },
+    filtered: { message: 'No requests with that status.', action: 'Show all requests' },
   },
   viewOnly: 'You are viewing as someone else, so nothing here can be changed.',
 
@@ -385,7 +366,7 @@ export const FEEDBACK = {
     title: 'Question settings',
     back: 'Feedback',
     failed: "The default questions couldn't be loaded.",
-    adminOnly: { title: 'Only admins edit the questions', body: 'Ask an HR admin if the default questions need to change.', action: 'Back to feedback' },
+    adminOnly: 'Only admins can edit the default questions.',
     intro: 'New requests start with these questions. Requests already sent keep the ones they were sent with.',
     card: 'Default questions',
     edit: 'Edit',

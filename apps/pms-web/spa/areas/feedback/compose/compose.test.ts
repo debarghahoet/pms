@@ -92,7 +92,9 @@ describe('Feedback: a new request', () => {
         overview(() => OVERVIEW),
       ),
     );
-    for (const name of [FEEDBACK.actions.newRequest, FEEDBACK.actions.give]) expect(screen.getByRole('button', { name }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: FEEDBACK.actions.newRequest }).getAttribute('aria-disabled')).toBe('true');
+    await act(() => fireEvent.click(screen.getByRole('button', { name: FEEDBACK.actions.more })));
+    expect((await screen.findByRole('menuitem', { name: new RegExp(FEEDBACK.actions.give) })).getAttribute('aria-disabled')).toBe('true');
     expect(within(screen.getByRole('table', { name: FEEDBACK.table.give })).queryByRole('link', { name: FEEDBACK.table.answer })).toBeNull();
   });
 });
@@ -100,9 +102,11 @@ describe('Feedback: a new request', () => {
 describe('Feedback: where focus goes', () => {
   it('returns to the button that opened a drawer when it is closed', async () => {
     await openFeedback(signedIn({}, { ...overview(() => OVERVIEW), ...directory() }));
-    const opener = screen.getByRole('button', { name: FEEDBACK.actions.give });
+    const opener = screen.getByRole('button', { name: FEEDBACK.actions.more });
     act(() => opener.focus());
     await act(() => fireEvent.click(opener));
+    const give = await screen.findByRole('menuitem', { name: FEEDBACK.actions.give });
+    await act(() => fireEvent.click(give));
     const drawer = await screen.findByRole('dialog', { name: FEEDBACK.give.title });
     await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
     await act(() => fireEvent.keyDown(drawer, { key: 'Escape' }));

@@ -17,19 +17,3 @@ export function pageTitle(router: AnyRouter): string | undefined {
   const named = matches.findLast((match) => match.staticData.title ?? match.staticData.titleFromSearch);
   return named?.staticData.titleFromSearch?.(named.search as never) ?? named?.staticData.title;
 }
-
-/** Names that say the same thing: the sidebar's short label and the page's heading. */
-const SAME_NAME: Readonly<Record<string, string>> = { '1:1s': 'one-on-ones' };
-const plain = (name: string): string => {
-  const lower = name.trim().toLowerCase();
-  return SAME_NAME[lower] ?? lower;
-};
-
-/**
- * The top bar names the section only when that adds something: on a detail page, or on a tab that is its own item
- * (Calibration, over Reviews). When it is the page's own heading, it would show the same word twice.
- */
-export function sectionToShow(section: string | undefined, title: string | undefined): string | undefined {
-  if (section === undefined || title === undefined) return section;
-  return plain(section) === plain(title) ? undefined : section;
-}

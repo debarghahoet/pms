@@ -64,23 +64,31 @@ describe('Feedback: the data', () => {
 });
 
 describe('Feedback: the empty state', () => {
-  it('gives every tab one action: To give offers Give feedback, which opens its drawer', async () => {
-    const worker = signedIn({}, overview(() => EMPTY));
+  it('says so in one line on every tab and repeats no header action: Give feedback and New request are in the header', async () => {
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, overview(() => EMPTY));
     const { router } = await openFeedback(worker);
     expect(screen.getByText(FEEDBACK.empty.give.message)).toBeTruthy();
     expect(screen.getByText(FEEDBACK.tiles.overdueNone)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
     for (const landmark of ['feedback.primary', 'feedback.views', 'feedback.list']) expect(document.querySelector(`[data-tour="${landmark}"]`), landmark).not.toBeNull();
-    const panel = screen.getByRole('tabpanel');
-    await act(() => fireEvent.click(within(panel).getByRole('button', { name: FEEDBACK.empty.give.action })));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ new: 'feedback' }));
-    expect(await screen.findByRole('dialog', { name: FEEDBACK.give.title })).toBeTruthy();
+    for (const [tab, empty] of [['give', FEEDBACK.empty.give], ['about', FEEDBACK.empty.about], ['requested', FEEDBACK.empty.requested], ['given', FEEDBACK.empty.given]] as const) {
+      await act(() => router.navigate({ to: '/feedback', search: { tab } }));
+      const panel = await screen.findByRole('tabpanel');
+      expect(within(panel).getByText(empty.message), tab).toBeTruthy();
+      expect(within(panel).queryByRole('button', { name: /^(give feedback|new request|ask for feedback|start a request)$/i }), tab).toBeNull(); // the header has them
+    }
   });
 
-  it('says so in About me, with the action that fills it', async () => {
-    await openFeedback(signedIn({}, overview(() => EMPTY)), '/feedback?tab=about');
-    expect(screen.getByText(FEEDBACK.empty.about.message)).toBeTruthy();
-    expect(within(screen.getByRole('tabpanel')).getByRole('button', { name: FEEDBACK.empty.about.action })).toBeTruthy();
+  it("holds one filled action in the header, New request, and Give feedback in the quiet More actions menu", async () => {
+    const { router } = await openFeedback(signedIn({}, overview(() => EMPTY)));
+    const header = screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement;
+    expect(within(header).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([FEEDBACK.actions.more, FEEDBACK.actions.newRequest]);
+    expect(within(header).queryByRole('button', { name: FEEDBACK.actions.give })).toBeNull();
+    await act(() => fireEvent.click(within(header).getByRole('button', { name: FEEDBACK.actions.more })));
+    const give = await screen.findByRole('menuitem', { name: FEEDBACK.actions.give });
+    await act(() => fireEvent.click(give));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ new: 'feedback' }));
+    expect(await screen.findByRole('dialog', { name: FEEDBACK.give.title })).toBeTruthy();
   });
 
   it('keeps the headings in order: the page is the only h1 and nothing skips a level to the empty state', async () => {

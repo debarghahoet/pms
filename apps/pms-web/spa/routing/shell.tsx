@@ -23,7 +23,6 @@ import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { bootstrapSession } from './session.ts';
 import { useSessionEnd } from './useSessionEnd.ts';
-import { pageTitle, sectionToShow } from './titles.ts';
 
 /** What every route's `beforeLoad` and loader receive. Tests pass their own client and store. */
 export interface RouterContext {
@@ -110,10 +109,6 @@ function SignedInLayout(): ReactNode {
   const items = useMemo(() => navFor(session.capabilities), [session]);
   const groups = useMemo(() => navGroupsFor(session.capabilities), [session]);
   const current = currentNavItem(items, location.pathname, location.searchStr);
-  // the navigation item the page belongs to; a page outside every section (a check-in, "Page not found") names itself
-  const title = pageTitle(router);
-  // ... named in the top bar only when it differs from the page's own heading (a detail page, a tab that is its own item)
-  const section = sectionToShow(items.find((item) => item.id === current?.id)?.label ?? title, title);
   // Maintenance at the layout's first paint (the session's `locked` mode) is the visit's first page, not an arrival.
   const painted = useRef(false);
   useEffect(() => {
@@ -128,7 +123,6 @@ function SignedInLayout(): ReactNode {
         variant="signed-in"
         homeHref={SITE_HOME}
         nav={<RoleNav groups={groups} current={current} />}
-        {...(section === undefined ? {} : { section })}
         // while an admin views as someone the banner under the environment's says so, once (API-347); the tour and Help are in the person menu
         person={(placement) => <PersonMenu api={api} session={session} placement={placement} />}
         // while an admin views as someone, the bar that says so and ends it sits under the environment's (API-347)

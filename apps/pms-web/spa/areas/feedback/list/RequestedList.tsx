@@ -2,8 +2,6 @@
 import type { WsFeedbackRequested } from '@pms/contracts/api';
 import { type DataTableColumn, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { useSearchOverlay } from '../../../shared/overlay.ts';
-import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { dueText } from '../common/dates.ts';
 import { PersonCell } from '../common/PersonCell.tsx';
 import { RequestStateChip } from '../common/StateChips.tsx';
@@ -14,8 +12,6 @@ import { useStatusFilter } from './useStatusFilter.ts';
 
 export function RequestedList({ rows }: { rows: readonly WsFeedbackRequested[] }): ReactNode {
   const { status, setStatus } = useStatusFilter();
-  const compose = useSearchOverlay('new');
-  const viewOnly = useViewOnly();
   const shown = status === undefined ? rows : rows.filter((row) => row.state === status);
   const columns: DataTableColumn<WsFeedbackRequested>[] = [
     { id: 'about', header: FEEDBACK.table.person, cell: (row) => <PersonCell person={row.subject} /> },
@@ -51,7 +47,7 @@ export function RequestedList({ rows }: { rows: readonly WsFeedbackRequested[] }
       empty={
         filtered
           ? { message: FEEDBACK.empty.filtered.message, action: { label: FEEDBACK.empty.filtered.action, onPress: () => setStatus('all') } }
-          : { message: FEEDBACK.empty.requested.message, ...(viewOnly ? {} : { action: { label: FEEDBACK.empty.requested.action, onPress: () => compose.open('request') } }) }
+          : { message: FEEDBACK.empty.requested.message }
       }
     />
   );
