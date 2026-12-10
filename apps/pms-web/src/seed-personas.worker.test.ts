@@ -55,11 +55,12 @@ const CAPABILITIES_OF: Readonly<Record<string, readonly Capability[]>> = {
   on_notice: ['me.goals', TASKS],
 };
 /**
- * What RoleNav shows each of them (contracts' navItemsFor): the workspace for everyone; Insights, between Reviews and
- * People, for whoever has a direct report in the seed's lines or holds hr_admin; and Tasks, last, for these.
+ * What RoleNav shows each of them (contracts' navItemsFor): the workspace for everyone; My team, right after Home, for
+ * whoever has a direct report in the seed's lines; Insights, between Reviews and People, for them and for hr_admin; and
+ * Tasks, last, for these.
  */
 const WORKSPACE: readonly NavItem[] = ['home', 'goals', 'targets', 'one_on_ones', 'feedback', 'reviews', 'people'];
-const HAS_INSIGHTS: ReadonlySet<string> = new Set([
+const HAS_REPORTS: ReadonlySet<string> = new Set([
   // someone reports to them
   'tech_manager',
   'tech_head',
@@ -71,10 +72,8 @@ const HAS_INSIGHTS: ReadonlySet<string> = new Set([
   'hr_sponsor',
   'leadership_viewer',
   'receiving_manager',
-  // HR admins
-  'hr_admin_a',
-  'hr_admin_b',
 ]);
+const HAS_INSIGHTS: ReadonlySet<string> = new Set([...HAS_REPORTS, 'hr_admin_a', 'hr_admin_b']); // and the HR admins
 const HAS_TASKS: ReadonlySet<string> = new Set([
   'tech_engineer',
   'tech_manager',
@@ -88,7 +87,9 @@ const HAS_TASKS: ReadonlySet<string> = new Set([
   'on_notice',
 ]);
 const navOf = (key: string): readonly NavItem[] => [
-  ...WORKSPACE.slice(0, 6),
+  'home',
+  ...(HAS_REPORTS.has(key) ? (['my_team'] as const) : []),
+  ...WORKSPACE.slice(1, 6),
   ...(HAS_INSIGHTS.has(key) ? (['insights'] as const) : []),
   'people',
   ...(HAS_TASKS.has(key) ? (['tasks'] as const) : []),

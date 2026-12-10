@@ -28,12 +28,6 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
   return (
     <Card as="section" fixed className="motion-rise" padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
       <div className={styles.stack}>
-        <dl className={styles.facts}>
-          <Fact term={c.held}>{formatCount(oneOnOnes.held)}</Fact>
-          <Fact term={c.lastHeld}>{oneOnOnes.lastOn === null ? NONE : formatDate(oneOnOnes.lastOn, { dense: true, today })}</Fact>
-          <Fact term={c.openActions}>{formatCount(oneOnOnes.openActions)}</Fact>
-          <Fact term={c.overdueActions}>{formatCount(oneOnOnes.overdueActions)}</Fact>
-        </dl>
         {oneOnOnes.meetings.length === 0 ? (
           <p className={styles.note}>{c.empty}</p>
         ) : (
@@ -50,6 +44,12 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
             ))}
           </ul>
         )}
+        <dl className={styles.facts}>
+          <Fact term={c.held}>{formatCount(oneOnOnes.held)}</Fact>
+          <Fact term={c.lastHeld}>{oneOnOnes.lastOn === null ? NONE : formatDate(oneOnOnes.lastOn, { dense: true, today })}</Fact>
+          <Fact term={c.openActions}>{formatCount(oneOnOnes.openActions)}</Fact>
+          <Fact term={c.overdueActions}>{formatCount(oneOnOnes.overdueActions)}</Fact>
+        </dl>
       </div>
     </Card>
   );

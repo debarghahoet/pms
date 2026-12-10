@@ -11,11 +11,11 @@ const P = TEAM.people.columns;
 
 /** The people table: who, when they last met you, their review, what needs a look, then their goal progress and targets. */
 export const PEOPLE_COLUMNS: readonly Cell<WsTeamMember>[] = [
-  { id: 'person', header: P.person, width: '26%' },
-  { id: 'lastOneOnOne', header: P.lastOneOnOne, width: '15%' },
-  { id: 'review', header: P.review, width: '19%' },
-  { id: 'attention', header: P.attention, width: '12%' },
-  { id: 'progress', header: P.progress, width: '17%', align: 'end' },
+  { id: 'person', header: P.person, width: '22%' },
+  { id: 'lastOneOnOne', header: P.lastOneOnOne, width: '13%' },
+  { id: 'review', header: P.review, width: '20%' },
+  { id: 'attention', header: P.attention, width: '10%' },
+  { id: 'progress', header: P.progress, width: '24%', align: 'end' },
   { id: 'targets', header: P.targets, width: '11%', align: 'end' },
 ];
 
@@ -27,14 +27,14 @@ const T = PERSON.cards.targets.columns;
 
 /** A person's goals: the goal, its status, then its progress. */
 export const GOAL_COLUMNS: readonly Cell<GoalRow>[] = [
-  { id: 'goal', header: G.goal, width: '50%' },
-  { id: 'status', header: G.status, width: '26%' },
-  { id: 'progress', header: G.progress, width: '24%', align: 'end' },
+  { id: 'goal', header: G.goal, width: '42%' },
+  { id: 'status', header: G.status, width: '24%' },
+  { id: 'progress', header: G.progress, width: '34%', align: 'end' },
 ];
 
 /** A person's targets: the target, its pace, then its achievement. */
 export const TARGET_COLUMNS: readonly Cell<TargetRow>[] = [
-  { id: 'target', header: T.target, width: '40%' },
-  { id: 'pace', header: T.pace, width: '24%' },
-  { id: 'achievement', header: T.achievement, width: '36%', align: 'end' },
+  { id: 'target', header: T.target, width: '36%' },
+  { id: 'pace', header: T.pace, width: '26%' },
+  { id: 'achievement', header: T.achievement, width: '38%', align: 'end' },
 ];

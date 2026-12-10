@@ -58,11 +58,11 @@ export function PersonPage(): ReactNode {
           end={<PeriodControl period={search.period ?? current} periods={data.periods.quarters} current={current} onChange={(period) => void navigate({ href: personHref(personId, period) })} />}
         />
         <PersonKpis data={data} />
-        <DashRow height="chart" columns="1-1">
+        <DashRow height="panel" columns="1-1">
           <GoalsCard goals={data.goals} />
           <TargetsCard targets={data.targets} />
         </DashRow>
-        <DashRow height="panel" columns="1-1">
+        <DashRow height="chart" columns="1-1">
           <OneOnOnesCard data={data} />
           <CheckinsCard data={data} />
         </DashRow>
