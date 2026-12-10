@@ -29,8 +29,10 @@ export function TargetsPage(): ReactNode {
   const access = targetsAccess(session.capabilities);
 
   if (loaded.data === null) {
+    // the header keeps its one action when the read failed: setting a target needs nothing from the list
+    const failedTeam = loaded.view === 'team';
     return (
-      <Page title={TARGETS.title}>
+      <Page title={TARGETS.title} actions={failedTeam ? <PrimaryAction action="setTarget" viewOnly={viewOnly} onPress={overlays.openCreate} /> : null}>
         <PageError>{TARGETS.failed}</PageError>
       </Page>
     );
@@ -50,13 +52,12 @@ export function TargetsPage(): ReactNode {
     addEntry: (target) => overlays.openEntry({ targets: [target], initialId: target.id }),
     edit: (target) => go(targetsHref(search, { target: target.id, do: 'edit' })),
     archive: overlays.openArchive,
-    setTarget: overlays.openCreate,
     openTeam: () => go(targetsHref({}, { view: 'team' })),
     clearFilters: () => go(targetsHref(search, { pace: undefined, period: undefined, target: undefined, do: undefined })),
   };
   const setMode = (mode: TargetsMode | undefined): void => go(targetsHref(search, { do: mode }), true);
 
-  const action = headerAction({ team, scope, hasTargets: inQuarter.length > 0, enterable: enterable.length });
+  const action = headerAction({ team, scope, enterable: enterable.length });
   const press = (): void => {
     if (action === 'setTarget') overlays.openCreate();
     else overlays.openEntry({ targets: enterable, initialId: (enterable.find((target) => target.entryDue) ?? enterable[0])?.id });

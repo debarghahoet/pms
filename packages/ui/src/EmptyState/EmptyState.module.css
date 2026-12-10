@@ -1,4 +1,4 @@
-/* EmptyState: centred in its area at reading measure. Ladder 8 (title to sentence) < 16 (message to actions) < 24 (padding). */
+/* EmptyState: one muted line centred in its area at reading measure, and at most one action. Ladder 12 (line to action, items) < 20 (padding, the card's). */
 @layer components {
   .root {
     --empty-rows: 0;                                          /* set inline from reserveRows */
@@ -6,11 +6,11 @@
     display: grid;
     align-content: center;
     justify-items: center;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-inline-size: 0;
     min-block-size: calc(var(--size-row-regular) * var(--empty-rows));
-    padding: var(--space-6) var(--space-4);
-    color: var(--color-text);
+    padding: var(--space-card);
+    color: var(--color-text-muted);
     text-align: center;
   }
   .root[data-bordered] {
@@ -21,31 +21,20 @@
   }
   .message {
     display: grid;
-    gap: var(--space-2);
     max-inline-size: min(100%, 60ch);
   }
   .title {
     margin: 0;
-    font-size: var(--text-card-title);
-    line-height: var(--text-card-title-lh);
-    font-weight: var(--text-card-title-weight);
-    letter-spacing: var(--text-card-title-tracking);
-    overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
-  }
-  .body {
-    margin: 0;
+    color: var(--color-text-muted);                           /* a heading for the outline only: it reads as a muted line, not a title */
     font-size: var(--text-ui);
     line-height: var(--text-ui-lh);
     font-weight: var(--text-ui-weight);
     letter-spacing: var(--text-ui-tracking);
-    color: var(--color-text-muted);
-    overflow-wrap: anywhere;
+    overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
   }
   .actions {
     display: flex;
-    flex-wrap: wrap;                                          /* two actions stack at 320 px instead of overflowing */
     justify-content: center;
-    gap: var(--space-2);
   }
 
   /* compact: a dashboard card with nothing in it yet. The words at the start, the action at the end, one row. */
@@ -59,7 +48,7 @@
     text-align: start;
   }
   .root[data-size="compact"][data-bordered] {
-    padding: var(--space-4);
+    padding: var(--space-card);
   }
   .root[data-size="compact"] .message {
     max-inline-size: 100%;

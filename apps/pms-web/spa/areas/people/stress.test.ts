@@ -94,15 +94,15 @@ describe('People at scale: 500 people with names of 60 characters', () => {
 describe('People with no one: the card keeps its box', () => {
   it('keeps the fixed card, with the empty state inside it, in the directory, the admin table and the departments', async () => {
     const worker = signedIn(ADMIN, { ...directory([]), ...departmentsOf([]), ...roster([]) });
-    const { go } = await open('/people', worker, PEOPLE.directory.empty.title);
-    expect(within(tableCard()).getByText(new RegExp(PEOPLE.directory.empty.title))).toBeTruthy();
+    const { go } = await open('/people', worker, PEOPLE.directory.empty);
+    expect(within(tableCard()).getByText(PEOPLE.directory.empty)).toBeTruthy();
     expect(within(tableCard()).getByRole('heading', { level: 2 }).textContent).toBe(PEOPLE.cards.directory);
     await go('/people?view=admin');
-    await screen.findByText(new RegExp(PEOPLE.admin.empty.title));
-    expect(within(tableCard()).getByText(new RegExp(PEOPLE.admin.empty.title))).toBeTruthy();
+    await screen.findByText(PEOPLE.admin.empty);
+    expect(within(tableCard()).getByText(PEOPLE.admin.empty)).toBeTruthy();
     await go('/people?view=departments');
-    await screen.findByText(new RegExp(PEOPLE.departments.empty.title));
-    expect(within(tableCard()).getByText(new RegExp(PEOPLE.departments.empty.title))).toBeTruthy();
+    await screen.findByText(PEOPLE.departments.empty);
+    expect(within(tableCard()).getByText(PEOPLE.departments.empty)).toBeTruthy();
   });
 
   it('keeps the fixed card when the read fails: the message is inside it', async () => {

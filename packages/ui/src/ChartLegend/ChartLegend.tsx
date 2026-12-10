@@ -22,9 +22,10 @@ export interface ChartLegendProps {
 
 /**
  * Small chips naming a chart's series, each with its mark: the names carry the meaning, the colours only match them. With `total` on
- * each item the legend carries the numbers too: "● Mine 57%  ● Company 66%".
+ * each item the legend carries the numbers too: "● Mine 57%  ● Company 66%". With no items (a chart with no series) it draws nothing.
  */
-export function ChartLegend({ items, className }: ChartLegendProps): ReactElement {
+export function ChartLegend({ items, className }: ChartLegendProps): ReactElement | null {
+  if (items.length === 0) return null;                          // a chart with no series draws no legend
   return (
     <ul className={cx(styles.root, className)} data-component="chart-legend">
       {items.map((item) => (

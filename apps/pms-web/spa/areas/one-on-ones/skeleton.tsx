@@ -11,7 +11,7 @@ import layout from './components/components.module.css';
 import { Tiles } from './components/Tiles.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
 import { ONE_ON_ONES } from './copy.ts';
-import { ACTION_COLUMNS, meetingColumns } from './list/columns.tsx';
+import { actionColumnHeads, meetingColumns } from './list/columns.tsx';
 import { TableCard } from './list/TableCard.tsx';
 import { ActionFilters, EveryoneFilters } from './list/filters.tsx';
 import styles from './meeting/meeting.module.css';
@@ -26,7 +26,7 @@ export function OneOnOnesPending(): ReactNode {
   const tab = visibleTab(search.tab, admin);
   const columns =
     tab === 'actions'
-      ? ACTION_COLUMNS.map((column) => ({ ...column, cell: () => null }))
+      ? actionColumnHeads(search.owner ?? 'me').map((column) => ({ ...column, cell: () => null }))
       : meetingColumns(tab === 'everyone' ? 'everyone' : 'mine', '', session.person.id).map((column) => ({ ...column, cell: () => null }));
   return (
     <Page

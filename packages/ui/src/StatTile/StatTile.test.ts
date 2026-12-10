@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKELETON_DELAY_MS } from '../Skeleton/Skeleton.tsx';
+import { moduleCss } from '../testing/moduleCss.ts';
 import { StatTile } from './StatTile.tsx';
 
 beforeEach(() => vi.useFakeTimers());
@@ -77,5 +78,10 @@ describe('StatTile', () => {
     const source = await fs.readFile(`${root}${decodeURIComponent(new URL('./StatTile.module.css', import.meta.url).pathname)}`, 'utf8');
     expect(/\.root\[data-surface="card"\]\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/padding:\s*var\(--space-card\);/);
     expect(/\.root\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/gap:\s*var\(--space-tight\);/);
+  });
+  it('draws a tile in at most three text sizes (ui-standards 1.5): 14 label and unit, 24 figure, 12 helper', async () => {
+    const source = await moduleCss(new URL('./StatTile.module.css', import.meta.url));
+    const sizes = new Set([...source.matchAll(/font-size:\s*var\(--(text-[\w-]+)\)/g)].map((match) => match[1]));
+    expect(sizes.size).toBeLessThanOrEqual(3);
   });
 });

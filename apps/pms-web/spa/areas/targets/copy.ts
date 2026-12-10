@@ -45,7 +45,7 @@ export const TARGETS = {
     departmentSearch: { search: 'Find department', noMatches: 'No departments match' },
   },
   truncated: 'Only the first targets are shown. Narrow the list with the filters above.',
-  noMatch: { title: 'No targets match', body: 'Nothing fits these filters. Clear them to see every target.', action: 'Clear filters' },
+  noMatch: { message: 'No targets match these filters.', action: 'Clear filters' },
 
   tiles: {
     onTrack: 'On track',
@@ -86,14 +86,12 @@ export const TARGETS = {
   unit: { number: 'Number', currency: 'Currency (INR)', percent: 'Percent' },
 
   mine: {
+    /** An empty list is one plain sentence (the header already offers the action, where there is one). */
     empty: {
-      title: 'No targets yet',
-      body: 'Your manager sets your targets. Once one is set, it appears here with its progress and your entries.',
-      bodyForManager:
-        'Your manager sets your targets. Once one is set, it appears here with its progress and your entries. You can also set targets for your team. Open Team targets to start.',
+      current: 'No targets are set for you yet.',
       teamAction: 'Open team targets',
-      past: { title: 'No past targets', body: 'Targets whose period has ended are listed here.' },
-      archived: { title: 'No archived targets', body: 'Archived targets are listed here, with their entries.' },
+      past: 'No past targets.',
+      archived: 'No archived targets.',
     },
   },
   team: {
@@ -105,11 +103,9 @@ export const TARGETS = {
     rowActionsLabel: (person: string, metric: string) => `Actions: ${person}, ${metric}`,
     noEntries: 'None yet',
     empty: {
-      title: 'No team targets yet',
-      body: 'Set targets for the people you manage, such as leads generated or ad spend. You can add the same target for several people at once.',
-      admin: 'Set a target for anyone in the organisation. You can add the same target for several people at once.',
-      past: { title: 'No past team targets', body: 'Targets whose period has ended are listed here.' },
-      archived: { title: 'No archived team targets', body: 'Archived targets are listed here.' },
+      current: 'No team targets yet.',
+      past: 'No past team targets.',
+      archived: 'No archived team targets.',
     },
   },
   menu: { addEntry: 'Add entry', edit: 'Edit target', archive: 'Archive target' },
@@ -211,7 +207,7 @@ export const TARGETS = {
     entryValue: 'Value',
     entryNote: 'Note',
     entryBy: 'Entered by',
-    entriesEmpty: { title: 'No entries yet', body: 'Entries added for this target are listed here, newest first.' },
+    entriesEmpty: 'No entries yet.',
     changes: 'Changes',
     changesLabel: 'Changes to this target',
     changeMeta: (who: string, when: string) => `${who} · ${when}`,

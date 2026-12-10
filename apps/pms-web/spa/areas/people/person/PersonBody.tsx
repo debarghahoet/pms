@@ -57,7 +57,7 @@ export function PersonBody({ data, admin, hrefOf, headingLevel }: PersonBodyProp
   const { person, manager, directReports, reportCount } = data;
   const items: SummaryItem[] = [
     { term: PEOPLE.details.department, value: person.department?.name ?? PEOPLE.noDepartment },
-    { term: PEOPLE.details.manager, value: manager === null ? PEOPLE.noManager : <Link href={hrefOf(manager.id)}>{manager.displayName}</Link> },
+    { term: PEOPLE.details.manager, value: manager === null ? PEOPLE.noManager : <Link href={hrefOf(manager.id)} variant="standalone">{manager.displayName}</Link> },
     { term: PEOPLE.details.reports, value: reportCount === 0 ? PEOPLE.details.reportsNone : PEOPLE.count(reportCount) },
     ...(admin === undefined ? [] : adminItems(admin, 'drawer')),
   ];

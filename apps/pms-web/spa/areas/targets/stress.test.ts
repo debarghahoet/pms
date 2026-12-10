@@ -96,7 +96,7 @@ describe('Targets with none', () => {
   it('keeps the strip and the toolbar and says what goes here, with no pager', async () => {
     await open(signedIn({}, mine([])));
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
-    expect(screen.getByRole('heading', { level: 2, name: TARGETS.mine.empty.title })).toBeTruthy();
+    expect(screen.getByText(TARGETS.mine.empty.current)).toBeTruthy();
     expect(document.querySelector('[data-component="pager"]')).toBeNull();
     expect(document.querySelector('[data-component="period-picker"]')).not.toBeNull();
   });

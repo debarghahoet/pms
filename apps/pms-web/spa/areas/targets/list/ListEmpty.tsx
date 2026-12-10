@@ -4,33 +4,45 @@ import { PageEmpty } from '../../../shared/layout.tsx';
 import { TARGETS } from '../copy.ts';
 import type { TargetsAccess } from '../model.ts';
 import { emptyAction, emptyCopy, type ListState } from './listModel.ts';
-import { PrimaryAction } from './PrimaryAction.tsx';
 
 export interface ListEmptyProps extends ListState {
   access: TargetsAccess;
-  viewOnly: boolean;
-  /** The empty state's own action: set a target, or open the team view. */
-  onAction: (action: 'setTarget' | 'openTeam') => void;
+  /** The empty card's one quiet button: open the team view. */
+  onOpenTeam: () => void;
   onClearFilters: () => void;
 }
 
 /**
- * A list with nothing to show. Targets that the status filter hides get one way back, to clear it; with no targets at all
- * the panel says what belongs here and offers the one action that fills it, when the person has one.
+ * A list with nothing to show: one plain sentence. Targets that the status filter hides get one quiet way back, to clear it; with
+ * no targets at all there is no button where the page header already offers one ("Set target" on the team view), and a manager's
+ * own empty list points to the team's.
  */
-export function ListEmpty({ team, scope, hasTargets, access, viewOnly, onAction, onClearFilters }: ListEmptyProps): ReactNode {
+export function ListEmpty({ team, scope, hasTargets, access, onOpenTeam, onClearFilters }: ListEmptyProps): ReactNode {
   if (hasTargets) {
     return (
-      <PageEmpty title={TARGETS.noMatch.title} level={2} action={<Button onPress={onClearFilters}>{TARGETS.noMatch.action}</Button>}>
-        {TARGETS.noMatch.body}
-      </PageEmpty>
+      <PageEmpty
+        title={TARGETS.noMatch.message}
+        level={2}
+        action={
+          <Button variant="quiet" size="sm" onPress={onClearFilters}>
+            {TARGETS.noMatch.action}
+          </Button>
+        }
+      />
     );
   }
-  const copy = emptyCopy({ team, scope, ...access });
   const action = emptyAction({ team, scope, manager: access.manager });
   return (
-    <PageEmpty title={copy.title} level={2} action={action === null ? null : <PrimaryAction action={action} viewOnly={viewOnly} onPress={() => onAction(action)} />}>
-      {copy.body}
-    </PageEmpty>
+    <PageEmpty
+      title={emptyCopy({ team, scope })}
+      level={2}
+      action={
+        action === null ? null : (
+          <Button variant="quiet" size="sm" onPress={onOpenTeam}>
+            {TARGETS.mine.empty.teamAction}
+          </Button>
+        )
+      }
+    />
   );
 }

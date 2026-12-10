@@ -82,12 +82,19 @@
   .callout {
     --x: 0%;                                                  /* set inline: above the active column */
     --y: 0%;
+    --w: none;                                                /* set inline: the callout's width, at most the plot's */
     position: absolute;
+    inline-size: max-content;                                 /* its own width, not what is left of the frame at its start */
+    max-inline-size: var(--w);                                /* wider than the plot: it wraps, so it stays inside it */
     inset-inline-start: var(--x);
     inset-block-start: var(--y);
     z-index: var(--z-sticky);
     transform: translate(-50%, calc(-100% - var(--space-3)));
     pointer-events: none;
+  }
+  .callout > [data-component="callout"] {
+    white-space: normal;
+    text-align: center;
   }
   /* a column that reaches the top has no room above it: the callout sits just under its top edge instead */
   .callout[data-below] {

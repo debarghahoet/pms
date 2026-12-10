@@ -17,6 +17,8 @@ export interface PageHeaderProps {
   stamp?: ReactNode;
   /** Page-level actions, such as Print. */
   actions?: ReactNode;
+  /** Keep the status and meta line's room even when there is none, for a page whose tabs differ in it, so the tab row never moves. */
+  reserveMeta?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ export interface PageHeaderProps {
  * comes with the page's main response, so it is in the first paint (LS-1). The `h1` takes
  * programmatic focus (`tabIndex={-1}`): a dismissed banner sends focus to it (11 §15.2).
  */
-export function PageHeader({ title, documentTitle, back, status, meta, stamp, actions }: PageHeaderProps): ReactElement {
+export function PageHeader({ title, documentTitle, back, status, meta, stamp, actions, reserveMeta = false }: PageHeaderProps): ReactElement {
   const page = documentTitle ?? title;
   useEffect(() => {
     document.title = `${page} · PMS`;
@@ -37,8 +39,8 @@ export function PageHeader({ title, documentTitle, back, status, meta, stamp, ac
         {/* the title and its line are one block, so on a narrow screen the actions wrap under both, never between them */}
         <div className={styles.heading}>
           <h1 className={styles.title} tabIndex={-1}>{title}</h1>
-          {status || meta ? (
-            <div className={styles.meta}>
+          {status || meta || reserveMeta ? (
+            <div className={styles.meta} {...(status || meta ? {} : { 'aria-hidden': true })}>
               {status}
               {meta ? <span className={styles.metaText}>{meta}</span> : null}
             </div>

@@ -26,18 +26,16 @@ export interface TableCardProps<T> {
   more?: { label: string; items: readonly MenuAction[] };
   /** The card's foot: the pager. */
   footer?: ReactNode;
-  /** compact (32) by default; the admin roster, whose rows hold a menu, is regular (44). */
-  density?: 'regular' | 'compact';
 }
 
-export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, rowHref, loading = false, empty, failed, more, footer, density = 'compact' }: TableCardProps<T>): ReactNode {
+export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, rowHref, loading = false, empty, failed, more, footer }: TableCardProps<T>): ReactNode {
   return (
     <DashRow height="chart" columns="1" tour="people.list">
       {empty !== undefined && failed === undefined && !loading ? (
         <EmptyCard heading={heading} info={info} icon="users" message={empty.message} {...(empty.action === undefined ? {} : { action: empty.action })} />
       ) : (
         <Card as="section" fixed padding="sm" className="motion-rise" icon="users" heading={heading} info={info} {...(more === undefined ? {} : { more })} {...(footer === undefined ? {} : { footer })}>
-          {failed ?? <DataTable flush truncate density={density} caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading} {...(rowHref === undefined ? {} : { rowHref })} />}
+          {failed ?? <DataTable flush truncate caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading} {...(rowHref === undefined ? {} : { rowHref })} />}
         </Card>
       )}
     </DashRow>

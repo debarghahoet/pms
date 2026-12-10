@@ -15,7 +15,7 @@
     outline-offset: var(--size-focus-ring-offset);
   }
 
-  /* on their own, not in a sentence: UI text, a 24 px target (2.5.8), underlined on hover */
+  /* on their own, not in a sentence: UI text, a 24 px target (2.5.8); on hover only its ink steps, nothing is drawn */
   .root[data-variant="standalone"],
   .root[data-variant="back"] {
     display: inline-flex;                                     /* no gap: the turned chevron's 7.5 to 8 px side bearing spaces it */
@@ -28,11 +28,6 @@
     letter-spacing: var(--text-ui-tracking);
     text-decoration-line: none;
   }
-  .root[data-variant="standalone"][data-hovered],
-  .root[data-variant="back"][data-hovered] {
-    text-decoration-line: underline;
-  }
-
   /* on a touch screen, 44 like every control there (D92); 24 stays the floor elsewhere */
   @media (pointer: coarse) {
     .root[data-variant="standalone"],

@@ -17,12 +17,11 @@ export interface ActionsPanelProps {
   today: string;
   me: string;
   viewOnly: boolean;
-  onSchedule: () => void;
   /** The figures, between the toolbar and the card. */
   tiles: ReactNode;
 }
 
-export function ActionsPanel({ actions, search, today, me, viewOnly, onSchedule, tiles }: ActionsPanelProps): ReactNode {
+export function ActionsPanel({ actions, search, today, me, viewOnly, tiles }: ActionsPanelProps): ReactNode {
   const router = useRouter();
   const owner: ActionOwner = search.owner ?? 'me';
   const state: ActionState = search.state ?? 'open';
@@ -32,6 +31,8 @@ export function ActionsPanel({ actions, search, today, me, viewOnly, onSchedule,
     today,
     me,
     viewOnly,
+    owner,
+    state,
     isDone: (row) => ticks.isDone(row.item.id, row.item.done),
     onTick: (row, done) => ticks.tick({ meetingId: row.meeting.id, itemId: row.item.id }, done),
   });
@@ -52,7 +53,7 @@ export function ActionsPanel({ actions, search, today, me, viewOnly, onSchedule,
         rowKey={(row) => row.item.id}
         icon="tasks"
         truncated={actions?.hasMore === true}
-        empty={{ message: state === 'done' ? words.done : owner === 'them' ? words.them : words.message, ...(viewOnly ? {} : { action: { label: ONE_ON_ONES.empty.action, onPress: onSchedule } }) }}
+        empty={{ message: state === 'done' ? words.done : owner === 'them' ? words.them : words.message }}
       />
     </>
   );

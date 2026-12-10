@@ -314,4 +314,12 @@ describe('KpiStripItem: the change is coloured by meaning, and the label can car
     expect(button.closest('[class*="labelLine"]')).not.toBeNull();
     expect(/\.info\s*{([^}]*)}/.exec(await css())?.[1]).toMatch(/z-index:\s*var\(--z-sticky\);/);
   });
+  it('draws a tile in at most three text sizes (ui-standards 1.5): 12 for the label, the unit and the comparison, 20 for the percent sign, 36 for the figure', async () => {
+    const source = await css();
+    const sizes = new Set([...source.matchAll(/font-size:\s*var\(--(text-[\w-]+)\)/g)].map((match) => match[1]));
+    expect([...sizes].sort()).toEqual(['text-4xl', 'text-xl', 'text-xs']);
+    expect(rule(source, '.label')).toMatch(/font-size:\s*var\(--text-xs\);/);
+    expect(rule(source, '.helper')).toMatch(/font-size:\s*var\(--text-xs\);/);
+    expect(rule(source, '.unit')).toMatch(/font-size:\s*var\(--text-xs\);/);
+  });
 });
