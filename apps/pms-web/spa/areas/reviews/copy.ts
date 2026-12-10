@@ -80,7 +80,14 @@ export const REVIEWS = {
       openNeeds: 'Open the next one',
       team: 'Team assessments left',
       teamFailed: "Couldn't be read",
-      teamNoCycle: 'No cycle is running',
+      /** What the team tile's line says, by where the newest cycle that has the person's team stands: true at every stage. */
+      teamNoReviews: 'No team reviews yet',
+      teamWaitsSelf: 'Opens after self reviews',
+      teamClosed: 'Assessments are closed',
+      /** Why the self review's due tile has no date. */
+      selfIn: 'Your self review is in',
+      selfClosed: 'The self review has closed',
+      noDueDate: 'No due date set',
       openTeam: 'Show what is left',
     },
     next: { write_self: 'Write your self review', acknowledge: 'Read and acknowledge your result', wait: 'Nothing to do yet', done: 'Complete' },
@@ -136,7 +143,7 @@ export const REVIEWS = {
     noMatch: { title: 'Nothing to write', body: 'Every assessment you can write is done.', action: 'Show everyone' },
     empty: {
       title: 'No reviews for your team yet',
-      body: 'Once a review cycle has started, the people who report to you appear here with their self reviews and your assessments.',
+      body: 'The people who report to you appear here once a review cycle includes them, with their self reviews and your assessments.',
       action: 'See my reviews',
     },
   },
@@ -313,10 +320,10 @@ export const REVIEWS = {
         medium: { low: 'Reliable', medium: 'Core', high: 'Rising' },
         low: { low: 'Needs support', medium: 'Developing', high: 'Early promise' },
       } as const,
-      share: (percent: number): string => `${percent}%`,
       /** What the colours mean, under the grid: the words carry it, the tints only echo it. */
       zones: { good: 'Ready to grow', steady: 'Steady', attention: 'Needs attention' } as const,
-      cellLabel: (name: string, count: number, percent: number): string => `${name}: ${count === 1 ? '1 person' : `${count} people`}, ${percent}% of the cycle`,
+      /** A cell button's name: it starts with the button's own text, the count and the cell's name ("5 Core"), then says what the count is. */
+      cellLabel: (name: string, count: number, percent: number): string => `${count} ${name}, ${count === 1 ? '1 person' : `${count} people`}${count === 0 ? '' : `, ${percent}% of the cycle`}`,
       panelTitle: (name: string, count: number): string => `${name} · ${count === 1 ? '1 person' : `${count} people`}`,
       panelNote: (band: string, potential: string): string => `${band} performance, ${potential.toLowerCase()} potential`,
       panelEmpty: 'No one is here yet.',
@@ -455,6 +462,7 @@ export const REVIEWS = {
       grade: 'Final grade',
     },
     viewOnly: "You're viewing this review as someone else. Nothing here can be changed.",
+    /** Said only before the stage that opens the part: after it the part says what became of it (`self.notSentClosed`, `manager.notWrittenClosed`). */
     notOpen: {
       self: "The self review isn't open yet. You can write it while the cycle is in self review.",
       manager: 'The assessment opens when the cycle moves to manager review.',
@@ -474,7 +482,11 @@ export const REVIEWS = {
       savedNext: 'Your manager writes their assessment next.',
       sentOn: (date: string) => `Sent ${date}`,
       notSent: 'Not sent yet.',
+      /** The self review's stage is over and none was sent. */
+      notSentClosed: 'No self review was sent.',
       draftNote: 'This is your draft. Nobody else can see it until you send it.',
+      /** The draft of a self review whose stage is over: it can no longer be sent. */
+      draftClosed: 'This draft was never sent. Nobody else can see it.',
       required: 'Answer this question.',
       gradeRequired: 'Choose the grade you suggest.',
     },
@@ -498,7 +510,11 @@ export const REVIEWS = {
       savedNext: 'Admins calibrate the final grades next.',
       submittedOn: (date: string) => `Submitted ${date}`,
       notWritten: 'Not written yet.',
+      /** The assessment's stage is over and none was written. */
+      notWrittenClosed: 'No assessment was written.',
       draftNote: 'This is your draft. Nobody else can see it until you submit it.',
+      /** The draft of an assessment whose stage is over: it can no longer be submitted. */
+      draftClosed: 'This draft was never submitted. Nobody else can see it.',
       commentsRequired: 'Write your assessment.',
       gradeRequired: 'Choose a proposed grade.',
       potentialRequired: 'Choose a potential.',

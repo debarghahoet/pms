@@ -7,13 +7,13 @@ import { formatDateTime } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
 import { Muted, Note, Stack } from '../../components/layout.tsx';
 import { REVIEWS } from '../../copy.ts';
-import { tierOf, labelOf } from '../../model.ts';
+import { labelOf, stageIndex, tierOf } from '../../model.ts';
 
 const S = REVIEWS.review.self;
 
 export function SelfView({ detail }: { detail: WsReviewDetail }): ReactNode {
   const { self, cycle } = detail;
-  if (self === null) return <Note>{S.notSent}</Note>;
+  if (self === null) return <Note>{stageIndex(cycle.state) > stageIndex('self_review') ? S.notSentClosed : S.notSent}</Note>;
   const items = cycle.questions.map((question) => {
     const answer = self.answers.find((candidate) => candidate.questionId === question.id);
     const text = question.kind === 'rating' ? (answer?.rating == null ? null : REVIEWS.review.ratingOf(answer.rating)) : (answer?.text ?? null);
@@ -21,7 +21,7 @@ export function SelfView({ detail }: { detail: WsReviewDetail }): ReactNode {
   });
   return (
     <Stack>
-      <Muted as="p">{self.submittedAt === null ? S.draftNote : S.sentOn(formatDateTime(self.submittedAt))}</Muted>
+      <Muted as="p">{self.submittedAt === null ? (stageIndex(cycle.state) > stageIndex('self_review') ? S.draftClosed : S.draftNote) : S.sentOn(formatDateTime(self.submittedAt))}</Muted>
       <SummaryList
         emptyValue={REVIEWS.none}
         items={[...items, { id: 'suggested', term: S.suggested, value: <GradeChip label={labelOf(cycle.gradeScale, self.suggestedGrade)} tier={tierOf(cycle.gradeScale, self.suggestedGrade)} /> }]}

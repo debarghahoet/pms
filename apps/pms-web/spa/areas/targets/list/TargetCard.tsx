@@ -39,7 +39,7 @@ export function TargetCard({ target, href, onAddEntry, showPeriod = false, viewO
       heading={target.metricName}
       href={href ?? '/targets'}
       actions={<PaceChip target={target} />}
-      {...(showPeriod ? { description: periodWords(target) } : {})}
+      {...(showPeriod ? { description: <span className={styles.period}>{periodWords(target)}</span> } : {})}
       footer={
         <div className={styles.footer}>
           <span className={styles.last} {...(target.entryDue ? { 'data-due': '' } : {})}>

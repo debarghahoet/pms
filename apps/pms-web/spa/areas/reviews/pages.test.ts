@@ -15,10 +15,12 @@ import {
 import { toast } from '@pms/ui';
 import { act, cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatDate, istToday } from '../../format.ts';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
+import { sharedDueNote } from './team/TeamTiles.tsx';
 import { addDays, cycleDefaults, keyFor, reviewsHref, reviewsSearch, tabsFor, tierOf } from './model.ts';
 
 // the whole suite runs on a loaded machine: a drawer or a page that takes a second to open is slow, not broken
@@ -121,12 +123,31 @@ describe('My reviews', () => {
     expect(main.getByRole('link', { name: REVIEWS.mine.tiles.openTeam }).getAttribute('href')).toBe('/reviews?tab=team&show=todo');
   });
 
-  it('shows a count out of nothing as the count alone: no "of 0" for a manager with no cycle running (ui-standards 4)', async () => {
+  it('says why each figure is what it is at every stage of the cycle: the team tile in calibration, the self review tile once the stage has passed', async () => {
+    const team: WsReviewTeam = { cycles: [brief(2, 'calibration')], cycle: brief(2, 'calibration'), items: [] };
+    const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine([{ cycle: brief(3, 'calibration') }])), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team) });
+    await openApp('/reviews', worker);
+    // a cycle is in calibration, so the team tile never says that none is running
+    const left = screen.getByRole('group', { name: REVIEWS.mine.tiles.team });
+    expect(left.textContent).toContain(REVIEWS.mine.tiles.teamClosed);
+    expect(left.textContent).not.toMatch(/No cycle/);
+  });
+
+  it('gives the self review tile a line for the reason it has no date', async () => {
+    const sent: WsReviewMine = { items: [{ id: fakeId(110), cycle: brief(3, 'manager_review'), selfDueOn: null, selfSubmittedAt: '2026-12-02T05:30:00.000Z', publishedAt: null, acknowledgedAt: null, finalGrade: null, next: 'wait' }] };
+    const worker = signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-280'], () => sent));
+    await openApp('/reviews', worker);
+    const due = screen.getByRole('group', { name: REVIEWS.mine.tiles.due });
+    expect(due.textContent).toContain('—');
+    expect(due.textContent).toContain(REVIEWS.mine.tiles.selfIn); // its self review is in
+  });
+
+  it('shows a count out of nothing as the count alone: no "of 0" for a manager whose team is in no cycle (ui-standards 4)', async () => {
     const team: WsReviewTeam = { cycles: [], cycle: null, items: [] };
     const worker = signedIn({ capabilities: ['workspace.manager'] }, { ...on(WS_REVIEWS_ENDPOINTS['API-280'], () => mine()), ...on(WS_REVIEWS_ENDPOINTS['API-281'], () => team) });
     await openApp('/reviews', worker);
     const left = screen.getByRole('group', { name: REVIEWS.mine.tiles.team });
-    expect(left.textContent).toContain(REVIEWS.mine.tiles.teamNoCycle);
+    expect(left.textContent).toContain(REVIEWS.mine.tiles.teamNoReviews);
     expect(left.querySelector('[class*="unit"]')).toBeNull();
     const text = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.textContent ?? '').join(' | ');
     expect(text).not.toMatch(/(^|\D)0%/);
@@ -217,7 +238,11 @@ describe('Team reviews', () => {
     const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.textContent);
     expect(tiles).toHaveLength(3);
     expect(tiles[1]).toContain(REVIEWS.team.tiles.toWrite);
+    // every row has the same due date, so it is said once under the figure of the step it is for, and the table has no Due column (ui-standards 5.4)
+    expect(tiles[1]).toContain(REVIEWS.due(formatDate('2027-01-10', { dense: true, today: istToday() })));
     const table = screen.getByRole('table', { name: REVIEWS.team.caption });
+    expect(within(table).queryByRole('columnheader', { name: REVIEWS.team.columns.due })).toBeNull();
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(4);
     const card = screen.getByRole('region', { name: REVIEWS.team.heading });
     expect(card.getAttribute('data-component')).toBe('card');
     expect(within(card).getByRole('heading', { level: 2, name: REVIEWS.team.heading })).toBeTruthy();
@@ -226,7 +251,7 @@ describe('Team reviews', () => {
     expect(rows.map((row) => /Report [AC]\d/.exec(row.textContent ?? '')?.[0])).toEqual(['Report A1', 'Report A2', 'Report C1']);
     expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.skipLevel)).toBeTruthy();
     expect(within(rows[0] as HTMLElement).getByText(REVIEWS.team.assessment.open)).toBeTruthy();
-    expect(within(rows[1] as HTMLElement).getByText('Meets expectations')).toBeTruthy();
+    expect(within(rows[1] as HTMLElement).getByTitle('Meets expectations').textContent).toBe('Meets');
     expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.assessment.above)).toBeTruthy();
     // the figure opens what is behind it
     const show = screen.getByRole('link', { name: REVIEWS.team.tiles.show });
@@ -237,6 +262,37 @@ describe('Team reviews', () => {
     expect(reads(worker, 'GET /api/v1/reviews/team')).toBe(1); // a filter is the page's, it reads nothing again
     await press(REVIEWS.team.primary);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/reviews/${fakeId(201)}`));
+  });
+
+  it('keeps a Due column when the rows differ, judged on the whole cycle, and says no date above the table', async () => {
+    const data = team();
+    data.items[1] = { ...(data.items[1] as WsReviewTeam['items'][number]), managerDueOn: '2027-01-17' };
+    const worker = signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-281'], () => data));
+    await openApp('/reviews?tab=team', worker);
+    const table = screen.getByRole('table', { name: REVIEWS.team.caption });
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toContain(REVIEWS.team.columns.due);
+    const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')].map((tile) => tile.textContent ?? '');
+    expect(tiles.join(' ')).not.toContain(REVIEWS.due('').trim());
+  });
+
+  it('says the shared due date at every stage, so with the column gone it is stated once whatever the stage and whoever is done', () => {
+    const everyone = team().items;
+    const done = everyone.map((item) => ({ ...item, selfSubmitted: true, managerSubmitted: true }));
+    for (const state of ['self_review', 'manager_review', 'calibration', 'published', 'closed'] as const) {
+      expect(sharedDueNote(done, state, '2026-12-10')).toMatch(/^Due /); // all 8 of 8 done, in calibration too: still stated, not dropped
+      expect(sharedDueNote(everyone, state, '2026-12-10')).toMatch(/^Due /);
+    }
+    expect(sharedDueNote(everyone, 'manager_review', '2027-02-01')).toMatch(/^Overdue since /); // an unwritten assessment past its date
+    expect(sharedDueNote(done, 'calibration', '2027-02-01')).toMatch(/^Due /); // everything written: it was on time
+    expect(sharedDueNote([...done, { ...(done[0] as WsReviewTeam['items'][number]), managerDueOn: '2027-01-17' }], 'calibration', '2026-12-10')).toBe(''); // the rows differ: the column says it
+  });
+
+  it('keeps the table in a fixed card of the chart row, with its page of ten and the pager in its foot', async () => {
+    const worker = signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-281'], () => team()));
+    await openApp('/reviews?tab=team', worker);
+    const card = screen.getByRole('region', { name: REVIEWS.team.heading });
+    expect(card.hasAttribute('data-fixed')).toBe(true);
+    expect(card.closest('[data-tour="reviews.list"]')?.getAttribute('data-height')).toBe('chart');
   });
 
   it('says there is nothing for the team yet, with one way on', async () => {
@@ -475,6 +531,14 @@ describe('Calibration', () => {
     const top = within(grid).getByRole('button', { name: REVIEWS.calibration.grid.cellLabel(REVIEWS.calibration.grid.names.high.high, 1, 50) });
     expect(within(grid).getByRole('button', { name: REVIEWS.calibration.grid.cellLabel(REVIEWS.calibration.grid.names.high.low, 0, 0) })).toBeTruthy();
     expect(grid.textContent).not.toContain('Report A1');
+    // a cell shows its count and its name, never the share beside the count; the button's name starts with its visible text (WCAG 2.5.3)
+    for (const cell of within(grid).getAllByRole('button')) {
+      expect(cell.textContent).not.toContain('%');
+      expect(cell.getAttribute('aria-label')?.startsWith((cell.textContent ?? '').trim())).toBe(true);
+    }
+    // the list's filter is a FilterSelect in the card's header, not a row of segments (segments only switch how the same data is shown)
+    expect(screen.queryByRole('radio', { name: REVIEWS.calibration.table.filter.todo })).toBeNull();
+    expect(within(screen.getByRole('region', { name: REVIEWS.calibration.table.heading })).getByRole('button', { name: new RegExp(REVIEWS.team.show) })).toBeTruthy();
     // the legend says what the colours mean, in words
     for (const zone of Object.values(REVIEWS.calibration.grid.zones)) expect(screen.getByText(zone)).toBeTruthy();
     // a cell opens its people in a side panel with an address, and each person's calibration is one link away
@@ -651,6 +715,66 @@ describe('One review', () => {
     expect(within(aside).getByRole('heading', { level: 2, name: REVIEWS.review.context.heading })).toBeTruthy();
     expect(within(within(aside).getByRole('region', { name: REVIEWS.review.context.feedback.heading })).getByText(REVIEWS.review.context.noneYet)).toBeTruthy();
     expect(within(aside).getByText('Meets expectations')).toBeTruthy();
+  });
+
+  it('keeps the period card one row high and scrolling inside, and shows no weight on goals that have none', async () => {
+    const detail = reviewDetail({ viewer: { self: false, manager: true, recordedManager: true, admin: false } });
+    detail.context.goals.objectives = [
+      { id: fakeId(300), title: 'Raise onboarding completion', status: 'at_risk', progress: 70, weight: 0, keyResultCount: 2 },
+      { id: fakeId(302), title: 'Cut support backlog', status: 'on_track', progress: 90, weight: 0, keyResultCount: 1 },
+    ];
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    const aside = screen.getByRole('complementary');
+    const card = within(aside).getByRole('heading', { level: 2, name: REVIEWS.review.context.heading }).closest('[data-component="card"]');
+    expect(card?.hasAttribute('data-fixed')).toBe(true); // a fixed card: its body is the kit's ScrollArea, so a long list never grows the page
+    expect(card?.querySelector('[data-component="scroll-area"]')).not.toBeNull();
+    // no weight was set, so no goal says "0% of goals"
+    expect(aside.textContent).not.toContain(REVIEWS.review.context.goals.weight(0));
+    expect(aside.textContent).toContain(REVIEWS.review.context.goals.keyResults(2));
+  });
+
+  it('says what a part of the review is at the stage the cycle is in: not open before it, closed after it', async () => {
+    const open = async (state: 'draft' | 'self_review' | 'manager_review' | 'calibration' | 'published'): Promise<string> => {
+      const detail = reviewDetail({ cycleState: state, viewer: { self: true, manager: false, recordedManager: false, admin: false } });
+      await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+      const text = screen.getByRole('main').textContent ?? '';
+      cleanup();
+      return text;
+    };
+    expect(await open('draft')).toContain(REVIEWS.review.notOpen.self);
+    // in calibration the self review is over: it is not "not open yet"
+    const later = await open('calibration');
+    expect(later).not.toContain(REVIEWS.review.notOpen.self);
+    expect(later).toContain(REVIEWS.review.self.notSentClosed);
+  });
+
+  it('says what each written part is at every stage of the cycle, to the person and to their manager: never "not open yet" once it has been', async () => {
+    const STAGES = ['draft', 'self_review', 'manager_review', 'calibration', 'published', 'closed'] as const;
+    const R = REVIEWS.review;
+    const read = async (state: (typeof STAGES)[number], viewer: WsReviewDetail['viewer'], own: Parameters<typeof reviewDetail>[0] = {}): Promise<string> => {
+      const detail = reviewDetail({ cycleState: state, viewer, ...own });
+      await openApp(`/reviews/${fakeId(201)}`, signedIn(viewer.self ? {} : MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+      const text = screen.getByRole('main').textContent ?? '';
+      cleanup();
+      return text;
+    };
+    for (const state of STAGES) {
+      const index = STAGES.indexOf(state);
+      // the person, with no self review: "not open yet" only before its stage; "no self review was sent" only after it
+      const person = await read(state, { self: true, manager: false, recordedManager: false, admin: false });
+      expect(person.includes(R.notOpen.self), `self note at ${state}`).toBe(index < 1);
+      expect(person.includes(R.self.notSentClosed), `self closed at ${state}`).toBe(index > 1);
+      // the recorded manager, with no assessment: "opens when the cycle moves to manager review" only before that stage
+      const manager = await read(state, { self: false, manager: true, recordedManager: true, admin: false });
+      expect(manager.includes(R.notOpen.manager), `manager note at ${state}`).toBe(index < 2);
+      expect(manager.includes(R.manager.notWrittenClosed), `manager closed at ${state}`).toBe(index > 2);
+    }
+    // a draft nobody can send any more says so, not "until you send it"
+    const draft = { answers: [], suggestedGrade: null, submittedAt: null };
+    expect(await read('calibration', { self: true, manager: false, recordedManager: false, admin: false }, { self: draft })).toContain(R.self.draftClosed);
+    expect(await read('self_review', { self: true, manager: false, recordedManager: false, admin: false }, { self: draft })).toContain(R.self.draftNote);
+    const note = { comments: 'Steady.', submittedAt: null };
+    expect(await read('published', { self: false, manager: true, recordedManager: true, admin: false }, { assessment: note })).toContain(R.manager.draftClosed);
   });
 
   it("is 'Page not found' for a review the API says is not there", async () => {

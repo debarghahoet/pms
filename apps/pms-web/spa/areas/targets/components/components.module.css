@@ -88,14 +88,15 @@
     white-space: nowrap;                                      /* the unit stays on the number's line */
   }
 
+  /* the unit-like words after the figure and the achievement: the meta size, so a card has three sizes (the 15 title, the 20 figure, the 12 chip and these) */
   .of,
   .percent {
     color: var(--color-text-muted);
-    font-family: var(--text-ui-family);
-    font-size: var(--text-ui);
-    font-weight: var(--text-ui-weight);
-    line-height: var(--text-ui-lh);
-    letter-spacing: var(--text-ui-tracking);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
     font-variant-numeric: var(--font-numeric);
     overflow-wrap: anywhere;
   }

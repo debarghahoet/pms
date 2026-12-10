@@ -1,5 +1,5 @@
 // Performance against potential as a three by three grid in one card: a column for each potential, a row for each performance band,
-// and in each cell only how many people sit there, a calm name for the cell and its share of the cycle. A fuller cell is a slightly
+// and in each cell only how many people sit there and a calm name for the cell (the share is said to assistive technology, not drawn). A fuller cell is a slightly
 // stronger tint of the one accent hue (three steps; empty is the neutral track), and always has its number. Every cell is a button
 // that opens the people in it in a side panel (`?cell=`); the arrow keys move between cells and Enter opens one.
 import type { WsReviewBand, WsReviewCalibration, WsReviewPotential } from '@pms/contracts/api';
@@ -120,10 +120,9 @@ export function PotentialGrid({ calibration, onOpen }: PotentialGridProps): Reac
                   }}
                   onPress={() => onOpen(cellId(band, potential))}
                 >
-                  <span className={styles.top}>
-                    <span className={styles.count}>{count}</span>
-                    <span className={styles.cellShare}>{G.share(share)}</span>
-                  </span>
+                  <span className={styles.count}>{count}</span>
+                  {/* the space is in the markup, not on screen: the button's text reads "5 Core", the start of its name (WCAG 2.5.3) */}
+                  {' '}
                   <span className={styles.cellName}>{name}</span>
                 </CellButton>
               );

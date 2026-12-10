@@ -11,7 +11,7 @@ import { Dash, DashRow } from '../_kit/dash.tsx';
 import { CycleToolbar } from './components/CycleToolbar.tsx';
 import { ChipRow, Muted, Note, Stack } from './components/layout.tsx';
 import { ReviewsFrame } from './components/ReviewsFrame.tsx';
-import { CYCLE_COLUMNS, GRADE_COLUMNS, TEAM_COLUMNS } from './columns.ts';
+import { CYCLE_COLUMNS, GRADE_COLUMNS, teamColumns } from './columns.ts';
 import { REVIEWS } from './copy.ts';
 import { MineTiles } from './mine/MineTiles.tsx';
 import { currentTab, tabsFor } from './model.ts';
@@ -40,9 +40,11 @@ function SkeletonLines({ lines }: { lines: readonly `${number}%`[] }): ReactNode
 /** A card whose heading is known before its data: the heading, then lines where its words will be. */
 function HeadedCard({ heading, lines }: { heading: string; lines: readonly `${number}%`[] }): ReactNode {
   return (
-    <Card headingLevel={2} heading={heading}>
-      <SkeletonLines lines={lines} />
-    </Card>
+    <DashRow height="chart" columns="1">
+      <Card fixed headingLevel={2} heading={heading}>
+        <SkeletonLines lines={lines} />
+      </Card>
+    </DashRow>
   );
 }
 
@@ -60,9 +62,11 @@ export function ReviewsPending(): ReactNode {
       <>
         {cycleToolbar(REVIEWS.team.filtersLabel, <FilterSelect label={REVIEWS.team.show} allLabel={REVIEWS.team.showAll} options={[]} value={undefined} onChange={NO_CELL} />)}
         {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written])}
-        <Card as="section" icon="users" heading={REVIEWS.team.heading}>
-          <DataTable flush caption={REVIEWS.team.caption} columns={TEAM_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
-        </Card>
+        <DashRow height="chart" columns="1">
+          <Card as="section" fixed icon="users" heading={REVIEWS.team.heading}>
+            <DataTable flush caption={REVIEWS.team.caption} columns={teamColumns(false).map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+          </Card>
+        </DashRow>
       </>
     );
   } else if (current === 'cycles') {
@@ -88,7 +92,7 @@ export function ReviewsPending(): ReactNode {
             <SkeletonBar width="100%" />
           </Card>
         </DashRow>
-        <DashRow height="panel" columns="1">
+        <DashRow height="chart" columns="1">
           <Card as="section" fixed icon="users" heading={REVIEWS.calibration.table.heading}>
             <SkeletonBar width="100%" />
           </Card>

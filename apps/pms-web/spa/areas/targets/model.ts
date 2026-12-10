@@ -88,8 +88,8 @@ export function paceChip(pace: WsTargetPace | null): { label: string; state: WsT
   return pace === null ? { label: TARGETS.pace.notStarted, state: 'not_started' } : { label: TARGETS.pace[pace], state: pace };
 }
 
-/** The achievement bar's colour: the pace's, or the accent before there is one. */
-export const paceBarTone = (pace: WsTargetPace | null): 'positive' | 'accent' | 'warning' => (pace === 'ahead' ? 'positive' : pace === 'behind' ? 'warning' : 'accent');
+/** The achievement bar's colour, the family of the pace chip beside it (green for Ahead and On pace, amber for Behind), or the accent before there is a pace. */
+export const paceBarTone = (pace: WsTargetPace | null): 'positive' | 'accent' | 'warning' => (pace === 'ahead' || pace === 'on_pace' ? 'positive' : pace === 'behind' ? 'warning' : 'accent');
 
 /**
  * Whether an entry can be added to the target today: it is active and its period has started (the server takes no entry

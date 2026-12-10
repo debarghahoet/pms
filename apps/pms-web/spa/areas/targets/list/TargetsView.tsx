@@ -1,8 +1,9 @@
 // One view of the list screen: the toolbar, the figures and the list (cards for My targets, a table for Team targets), with
 // the one empty state both share. It draws what it is given; the page owns the data and what the actions do.
 import type { WsTarget, WsTargetScope } from '@pms/contracts/api';
-import { InlineMessage } from '@pms/ui';
+import { Card, InlineMessage } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { istToday } from '../../../format.ts';
 import { PageError } from '../../../shared/layout.tsx';
@@ -68,16 +69,19 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       </div>
       {scope === 'current' ? <Tiles figures={headline(all)} search={search} /> : null}
       {data.truncated ? <InlineMessage variant="info">{TARGETS.truncated}</InlineMessage> : null}
-      <div data-tour="targets.list">
-        {team ? (
-          <TeamTable rows={paged.rows} search={search} viewOnly={viewOnly} empty={empty} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
-        ) : items.length === 0 ? (
-          empty
-        ) : (
-          <TargetCards targets={paged.rows} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} isPeriod={(target) => isQuarter(target, period)} />
-        )}
-        {paged.foot}
-      </div>
+      {team ? (
+        // the table is a card of the chart row's height: what does not fit scrolls inside it and the pager sits in its foot, so the card never grows
+        <DashRow height="chart" columns="1" tour="targets.list">
+          <Card as="section" fixed icon="users" heading={TARGETS.team.heading} footer={paged.pager}>
+            <TeamTable rows={paged.rows} search={search} viewOnly={viewOnly} isPeriod={(target) => isQuarter(target, period)} empty={empty} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
+          </Card>
+        </DashRow>
+      ) : (
+        <div data-tour="targets.list">
+          {items.length === 0 ? empty : <TargetCards targets={paged.rows} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} isPeriod={(target) => isQuarter(target, period)} />}
+          {paged.foot}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // What the reviews screens work out from the API's answers: the page's query string, which tabs a person has, the dates a
 // new cycle starts from, and small helpers for grades and due dates. Pure, so it is tested alone.
-import type { WsGrade, WsReviewCycleBrief, WsReviewMineItem, WsReviewState } from '@pms/contracts/api';
+import type { WsGrade, WsReviewCycleBrief, WsReviewMineItem, WsReviewState, WsReviewTeam, WsReviewTeamItem } from '@pms/contracts/api';
 import { daysBetween } from '../../format.ts';
 import { REVIEWS } from './copy.ts';
 
@@ -122,6 +122,22 @@ export function cycleDefaults(today: string): CycleDefaults {
 }
 
 export const isOverdue = (due: string | null, today: string): boolean => due !== null && due < today;
+
+/** The due date of a team review in a cycle's stage, and whether its step is done: the self review's while it is open, the assessment's after. */
+export function stepDue(item: Pick<WsReviewTeamItem, 'selfDueOn' | 'managerDueOn' | 'selfSubmitted' | 'managerSubmitted'>, state: WsReviewState): { due: string | null; done: boolean } {
+  return state === 'self_review' ? { due: item.selfDueOn, done: item.selfSubmitted } : { due: item.managerDueOn, done: item.managerSubmitted };
+}
+
+/**
+ * Whether the rows of a team table all share one due date, which is then said once (above the table), not in every row (ui-standards 5.4).
+ * Read from every person of the cycle, never from the rows of a page or of a filter, so the column does not come and go as the page turns.
+ * `due` is that date (null when none of them has one); `done` is whether every step is done; with different dates `shared` is false.
+ */
+export function sharedDue(items: readonly Pick<WsReviewTeamItem, 'selfDueOn' | 'managerDueOn' | 'selfSubmitted' | 'managerSubmitted'>[], state: WsReviewState): { shared: boolean; due: string | null; done: boolean } {
+  const steps = items.map((item) => stepDue(item, state));
+  const first = steps[0]?.due ?? null;
+  return { shared: steps.every((step) => step.due === first), due: first, done: steps.every((step) => step.done) };
+}
 export const daysLeft = (due: string, today: string): number => daysBetween(today, due);
 
 // --- grades ----------------------------------------------------------------------------------------------------------------
@@ -161,6 +177,33 @@ export function keyFor(label: string, taken: ReadonlySet<string>): string {
   let key = base;
   for (let n = 2; taken.has(key); n += 1) key = `${base}_${n}`;
   return key;
+}
+
+/**
+ * The line under the figure of assessments a manager has left to write, true at every stage of the cycle the team read chose: it says
+ * why the figure is what it is, rather than guessing that no cycle is running.
+ */
+export function teamTileNote(team: Pick<WsReviewTeam, 'cycle'> | null): string {
+  if (team === null) return REVIEWS.mine.tiles.teamFailed;
+  if (team.cycle === null) return REVIEWS.mine.tiles.teamNoReviews;
+  switch (team.cycle.state) {
+    case 'draft':
+    case 'self_review':
+      return REVIEWS.mine.tiles.teamWaitsSelf;
+    case 'manager_review':
+      return '';
+    default:
+      return REVIEWS.mine.tiles.teamClosed;
+  }
+}
+
+/** Why a person's "Self review due" figure has no date: no review, a date not set, a self review already in, or a stage that is past it. */
+export function selfDueNote(current: Pick<WsReviewMineItem, 'next' | 'selfSubmittedAt' | 'cycle'> | undefined): string {
+  const T = REVIEWS.mine.tiles;
+  if (current === undefined) return T.noReviewHelp;
+  if (current.selfSubmittedAt !== null) return T.selfIn;
+  if (current.next === 'write_self') return T.noDueDate;
+  return stageIndex(current.cycle.state) > stageIndex('self_review') ? T.selfClosed : T.nothingDue;
 }
 
 /** A review that waits on the person: their self review to write, or their result to read and acknowledge. */
