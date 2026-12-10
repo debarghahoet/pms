@@ -107,7 +107,7 @@ Each component has one skeleton. A variant changes what goes in a slot, never th
 | Table card | A header with search and a fixed filter set; sortable columns show a sort arrow. Rows as in the Table row below. | Standard; compact |
 | Bar list | Label, thin bar, right-aligned number. At most five rows, then "View all". | — |
 | Summary row | Up to six label-over-value columns; a column may hold an inline bar or sparkline. Used at the top of detail pages. | — |
-| Empty card | Keeps its row height: one muted line, centred, and at most one button when the person can fix it. | Plain; actionable |
+| Empty card | Keeps its row height: one muted line, centred, and at most one button when the person can fix it. An empty panel that stands in for a whole list (`PageEmpty`) is as tall as a table card's skeleton, its header and five rows, on every page. | Plain; actionable |
 
 Rules:
 - Definitions live in the info tooltip, never in a subtitle line. **review**

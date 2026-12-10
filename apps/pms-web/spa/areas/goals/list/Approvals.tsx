@@ -83,7 +83,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
           rowKey={(goal) => goal.id}
           rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
           empty={
-            <PageEmpty title={GOALS.empty.approvals.title} level={3} reserveRows={6}>
+            <PageEmpty title={GOALS.empty.approvals.title} level={3}>
               {GOALS.empty.approvals.body}
             </PageEmpty>
           }

@@ -104,6 +104,7 @@ describe('PageEmpty', () => {
     expect(within(panel).getByRole('heading', { level: 3 }).textContent).toBe('No objectives yet');
     expect(within(panel).getByText('Set the first one.')).toBeTruthy();
     expect(within(panel).getAllByRole('button')).toHaveLength(1);
+    expect(panel.style.getPropertyValue('--empty-rows')).toBe('6'); // a table card's skeleton tall, whatever it stands in for
   });
 });
 

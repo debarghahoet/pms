@@ -132,8 +132,8 @@ export interface PageEmptyProps {
   /** The one primary action, a Button or a Link; none when the person can do nothing about it. */
   action?: ReactNode;
   /**
-   * The block size of this many list rows, so the panel is as tall as the list's skeleton was: pass the skeleton's
-   * row count where the empty state takes a list's place.
+   * The block size of this many 44 px rows. Default 6, a table card's skeleton (its header and five rows), so every empty
+   * panel is one height and keeps the height of the list it stands in for (ui-standards, Empty card).
    */
   reserveRows?: number;
   /** The title's heading level: 2 in a page's body (the default), 3 inside a `Section`. */
@@ -146,9 +146,11 @@ export interface PageEmptyProps {
  * A page or a section with nothing in it yet: the kit's EmptyState as a panel of its own, with the one thing to do
  * next.
  */
-export function PageEmpty({ title, children, action, reserveRows, level = 2, size = 'regular' }: PageEmptyProps): ReactElement {
+export const EMPTY_PANEL_ROWS = 6;
+
+export function PageEmpty({ title, children, action, reserveRows = EMPTY_PANEL_ROWS, level = 2, size = 'regular' }: PageEmptyProps): ReactElement {
   return (
-    <EmptyState title={title} action={action} headingLevel={level} bordered size={size} {...(reserveRows === undefined ? {} : { reserveRows })}>
+    <EmptyState title={title} action={action} headingLevel={level} bordered size={size} reserveRows={reserveRows}>
       {children}
     </EmptyState>
   );
