@@ -45,7 +45,7 @@ export const INSIGHTS = {
   download: 'Download CSV',
   /** The page's line under its title: who the figures cover. */
   scope: (people: number, department: string | null): string =>
-    `${department === null ? 'Everyone you can see' : department}: ${people.toLocaleString('en-IN')} ${plural(people, 'person', 'people')}`,
+    department === null ? `${people.toLocaleString('en-IN')} ${plural(people, 'person', 'people')} you can see` : `${people.toLocaleString('en-IN')} ${plural(people, 'person', 'people')} in ${department}`,
   truncated: (shown: number, total: number): string =>
     `These figures cover the first ${shown.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} people, by name. Choose a department to see the rest.`,
   tabs: { label: 'Insight views', overview: 'Overview', people: 'People' },
@@ -58,7 +58,12 @@ export const INSIGHTS = {
     search: 'Search names and roles',
   },
   /** A figure that has no value, and a share written out. */
-  figures: { dash: '—', percent: (n: number): string => `${n}%` },
+  figures: {
+    dash: '—',
+    percent: (n: number): string => `${n}%`,
+    /** A share of nothing among some is a count out of the total ("0 of 21"), never "0%". */
+    outOf: (part: number, total: number): string => `${part.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}`,
+  },
   attention: {
     title: 'Needs attention',
     info: 'What most needs a conversation, and the people behind it.',
@@ -83,6 +88,8 @@ export const INSIGHTS = {
     noGoals: 'No goals yet',
     aligned: 'Aligned to a company goal',
     alignedInfo: 'Active goals that are a company goal or sit under one, as a share of all active goals.',
+    /** The unit beside a count that is none of the active goals: "0" then "of 21" (never "0%"). */
+    ofActive: (n: number): string => `of ${n.toLocaleString('en-IN')}`,
     unaligned: (n: number): string => (n === 0 ? 'All aligned' : `${short(n)} unaligned`),
     showUnaligned: 'See the people with goals that are not aligned',
     targets: 'Target achievement',
@@ -134,7 +141,7 @@ export const INSIGHTS = {
     title: 'Reviews',
     info: 'Where each person is in the current review cycle, from what has been submitted.',
     chart: 'People at each stage of the review',
-    noCycle: 'No review cycle is running. When one starts, its progress shows here.',
+    noCycle: 'No review cycle is running.',
     more: 'More for reviews',
     cycleName: (name: string): string => name,
     cycleStates: { draft: 'Draft', self_review: 'Self review', manager_review: 'Manager review', calibration: 'Calibration', published: 'Published', closed: 'Closed' } as const,
@@ -154,7 +161,7 @@ export const INSIGHTS = {
     } as const satisfies Record<WsInsightsReviewStage, string>,
   },
   empty: {
-    message: 'Nothing to measure yet. Figures appear as the people you lead set goals, take on targets, hold 1:1s and answer feedback.',
+    message: 'Figures appear once the people you lead set goals, hold 1:1s and answer feedback.',
     action: 'Open goals',
   },
   people: {
@@ -163,7 +170,7 @@ export const INSIGHTS = {
     info: 'Each person in view, with their goals, 1:1s, feedback and review. A column heading sorts the list.',
     more: 'More for people',
     pager: { range: (from: number, to: number, total: number): string => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },
-    none: { message: 'No one matches this department.', noMatch: 'No one matches that search.', clear: 'Clear search', action: 'Show all departments', addMessage: 'No people yet. Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
+    none: { message: 'No one matches this department.', noMatch: 'No one matches that search.', clear: 'Clear search', action: 'Show all departments', addMessage: 'Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
     noValue: 'None yet',
     never: 'Never',
     columns: {
@@ -203,7 +210,7 @@ export const INSIGHTS = {
   /** The drawer of a figure: who is behind it. */
   drawer: {
     count: (n: number): string => `${n} ${plural(n, 'person', 'people')}`,
-    none: { title: 'No one', body: 'No one is behind this figure right now.' },
+    none: 'No one is behind this figure right now.',
     unit: {
       goals_on_track: (n: number): string => `${n} ${plural(n, 'goal', 'goals')}`,
       goals_at_risk: (n: number): string => `${n} ${plural(n, 'goal', 'goals')}`,
@@ -245,7 +252,7 @@ export const INSIGHTS = {
   /** One person's figures, in a drawer opened from the table. */
   person: {
     title: 'Figures for this person',
-    missing: "This person isn't in the figures any more. Choose someone else from the list.",
+    missing: "This person isn't in the figures any more.",
     goals: 'Active goals',
     goalsValue: (goals: number, onTrack: number, atRisk: number, offTrack: number): string =>
       goals === 0 ? 'None' : `${goals}: ${onTrack} on track, ${atRisk} at risk, ${offTrack} off track`,

@@ -3,7 +3,7 @@
 import type { WsReviewMineItem, WsReviewState, WsReviewTeamItem } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
 import { REVIEWS } from './copy.ts';
-import { selfDueNote, sharedDue, stepDue, teamTileNote } from './model.ts';
+import { expectedPeople, selfDueNote, sharedDue, shortGrade, stepDue, teamTileNote } from './model.ts';
 
 const STATES: readonly WsReviewState[] = ['draft', 'self_review', 'manager_review', 'calibration', 'published', 'closed'];
 const T = REVIEWS.mine.tiles;
@@ -79,5 +79,32 @@ describe('the due date a team shares', () => {
   it('has nothing to say for no rows or for rows with no date', () => {
     expect(sharedDue([], 'manager_review')).toEqual({ shared: true, due: null, done: true });
     expect(sharedDue([row({ managerDueOn: null })], 'manager_review')).toMatchObject({ shared: true, due: null });
+  });
+});
+
+describe('expectedPeople', () => {
+  it('rounds the shares of the people there are so they add up to them (largest remainder)', () => {
+    const shares = [10, 20, 50, 15, 5];
+    for (const total of [1, 7, 12, 37, 40, 41, 99]) {
+      const people = expectedPeople(shares, total);
+      expect(people.reduce<number>((sum, n) => sum + (n ?? 0), 0)).toBe(total);
+    }
+    expect(expectedPeople(shares, 37)).toEqual([4, 7, 18, 6, 2]);
+  });
+
+  it('leaves a grade with no share empty, and says none for no shares or no people', () => {
+    expect(expectedPeople([50, null, 50], 5)).toEqual([3, null, 2]);
+    expect(expectedPeople([null, null], 5)).toEqual([null, null]);
+    expect(expectedPeople([10, 20], 0)).toEqual([0, 0]);
+  });
+});
+
+describe('shortGrade', () => {
+  it('drops a closing "expectations" and never cuts a name to its first word', () => {
+    expect(shortGrade('Partially meets expectations')).toBe('Partially meets');
+    expect(shortGrade('Meets expectations')).toBe('Meets');
+    expect(shortGrade('Needs improvement')).toBe('Needs improvement');
+    expect(shortGrade('Outstanding')).toBe('Outstanding');
+    expect(shortGrade('Expectations')).toBe('Expectations');
   });
 });

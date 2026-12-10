@@ -34,3 +34,12 @@ describe('the people behind a figure', () => {
     expect(peopleBehind([person(1, 'A', { goals: 3, goalsAligned: 1 })], 'goals_unaligned')[0]?.count).toBe(2);
   });
 });
+
+describe('a share of some that is none', () => {
+  it('reads "0 of 21", never "0%"', async () => {
+    const { shareOrOutOf } = await import('./format.ts');
+    expect(shareOrOutOf(0, 21)).toBe('0 of 21');
+    expect(shareOrOutOf(40, 21)).toBe('40%');
+    expect(shareOrOutOf(null, 0)).toBe('—');
+  });
+});

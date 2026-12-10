@@ -1,11 +1,11 @@
 /* My tasks (09 SCR-02, W-01, W-02): the page header, the filter, the figures and the open tasks in one card of the chart row's height.
-   A row is 56 high (--size-row-list), set by the list's grid, so a long title never changes it: a bare 16 glyph, two lines that do not
-   wrap (14 over 12), no lines between rows; two inks in a row, with urgency in the glyph's colour. A line that is too long fades out at its edge. The skeleton
+   A row is at least 56 high (--size-row-list), set by the list's grid: a bare 16 glyph, a title that wraps over a muted line that does not
+   (14 over 12), no lines between rows; two inks in a row, with urgency in the glyph's colour. A line that is too long fades out at its edge. The skeleton
    (./skeleton.tsx) uses these boxes too (11 §11.6 rule 1). Tokens only. */
 @layer components {
   .rows {
     display: grid;
-    grid-auto-rows: var(--size-row-list);
+    grid-auto-rows: minmax(var(--size-row-list), auto);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -89,7 +89,6 @@
     min-inline-size: 0;
   }
 
-  .title,
   .meta {
     display: block;
     min-inline-size: 0;
@@ -99,7 +98,11 @@
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
   }
 
+  /* the title wraps, so two rows are told apart on a phone; a row that wraps is taller than 56, one that does not is exactly 56 */
   .title {
+    display: block;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-size: var(--text-ui);
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);

@@ -107,3 +107,20 @@ describe('Reviews: spacing sits on the ladder', () => {
     expect(read(join(ROOT, 'components/layout.module.css'))).toMatch(/data-gap='section'\]\s*\{\s*gap: var\(--space-8\)/);
   });
 });
+
+describe('the screens keep the round-3 rules', () => {
+  const cell = read(join(ROOT, 'calibration/calibration.module.css'));
+
+  it('gives every 9-box cell, empty or not, the same stronger border of its zone', () => {
+    expect(cell).not.toMatch(/zone-[a-z]+-empty-border/);
+    expect(cell).not.toMatch(/\.cellName \{[^}]*(overflow: hidden|white-space: nowrap)/);
+  });
+
+  it('sets no compact density on a table: every row is 44', () => {
+    expect(TSX.filter((file) => /density="compact"/.test(read(file))).map(rel)).toEqual([]);
+  });
+
+  it('never cuts a grade name to its first word', () => {
+    expect(FILES.filter((file) => /split\(\/\\s\+\/\)\[0\]/.test(read(file))).map(rel)).toEqual([]);
+  });
+});

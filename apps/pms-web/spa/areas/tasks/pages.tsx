@@ -40,7 +40,7 @@ export function TasksPage(): ReactNode {
     tasks === null
       ? { text: TASKS.failed, action: reload }
       : tasks.length === 0
-        ? { text: `${TASKS.empty} ${TASKS.emptyBody}` }
+        ? { text: TASKS.empty }
         : shown.length === 0
           ? { text: TASKS.tiles.nothingHere }
           : undefined;

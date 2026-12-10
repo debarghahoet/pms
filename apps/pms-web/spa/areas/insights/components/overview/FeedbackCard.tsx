@@ -20,7 +20,7 @@ export function FeedbackCard({ overview, search }: OverviewProps): ReactNode {
     <Card as="section" fixed className="motion-rise" icon="message" heading={F.title} info={F.info}>
       <div className={styles.ringBody}>
         <Ghost ready={f !== undefined}>
-          <Donut label={F.chart} value={f?.responseRate ?? 0} valueText={percentOrDash(f?.responseRate ?? null)} caption={F.caption} summary={summary} tone="accent" />
+          <Donut label={F.chart} value={f?.responseRate ?? 0} valueText={f !== undefined && f.asked > 0 && f.responded === 0 ? INSIGHTS.figures.outOf(0, f.asked) : percentOrDash(f?.responseRate ?? null)} caption={F.caption} summary={summary} tone="accent" />
         </Ghost>
         <div className={styles.ringLine}>
           {overview === null ? (

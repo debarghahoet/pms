@@ -93,14 +93,17 @@
     text-align: end;
   }
 
-  /* the count carries the status colour (a zero stays ink): behind amber, off track red, waiting purple */
-  .number[data-tone="warning"] {
+  /* a count is ink, zero or not (ui-standards 1.4: only a tile's big value takes a status colour); the row's icon carries the status */
+  .row .rowBody[data-none] .number {
+    color: var(--color-text);
+  }
+  .glyph[data-tone="warning"] {
     color: var(--color-warning-text);
   }
-  .number[data-tone="danger"] {
+  .glyph[data-tone="danger"] {
     color: var(--color-danger-text);
   }
-  .number[data-tone="waiting"] {
+  .glyph[data-tone="waiting"] {
     color: var(--color-waiting-text);
   }
 

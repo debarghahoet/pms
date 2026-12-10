@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { roleLine } from '../components/people/role.ts';
 import { INSIGHTS } from '../copy.ts';
-import { percentOrDash } from '../format.ts';
+import { shareOrOutOf } from '../format.ts';
 import { DrawerShell } from './DrawerShell.tsx';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 
@@ -23,7 +23,7 @@ function figuresOf(item: WsInsightsPerson): { term: string; value: ReactNode }[]
     { term: text.goals, value: text.goalsValue(item.goals, item.goalsOnTrack, item.goalsAtRisk, item.goalsOffTrack) },
     { term: text.stale, value: String(item.goalsStale) },
     { term: text.approval, value: String(item.goalsAwaitingApproval) },
-    { term: text.aligned, value: item.alignedPercent === null ? INSIGHTS.people.noValue : percentOrDash(item.alignedPercent) },
+    { term: text.aligned, value: item.alignedPercent === null ? INSIGHTS.people.noValue : shareOrOutOf(item.alignedPercent, item.goals) },
     { term: text.targets, value: text.targetsValue(item.targets, item.targetsBehind, item.targetAchievement) },
     { term: text.oneOnOnes, value: String(item.oneOnOnesHeld) },
     { term: text.last, value: item.lastOneOnOneOn === null ? INSIGHTS.people.never : formatDate(item.lastOneOnOneOn) },
@@ -46,7 +46,7 @@ export function PersonDrawer({ id, items, onOpenChange }: PersonDrawerProps): Re
       onOpenChange={onOpenChange}
     >
       {id === undefined ? null : item === undefined ? (
-        <EmptyState title={INSIGHTS.drawer.none.title}>{INSIGHTS.person.missing}</EmptyState>
+        <EmptyState title={INSIGHTS.person.missing} />
       ) : (
         <SummaryList items={figuresOf(item)} />
       )}

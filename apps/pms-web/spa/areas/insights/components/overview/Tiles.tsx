@@ -21,6 +21,7 @@ const open = (search: InsightsSearch, to: InsightsFigure): string => insightsHre
 export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
   const loading = o === null;
   const unaligned = o === null ? 0 : o.goals.active - o.goals.aligned;
+  const noneAligned = o !== null && o.goals.alignedPercent === 0 && o.goals.active > 0;
   const heldNone = o !== null && o.oneOnOnes.held === 0 && o.oneOnOnes.previousHeld === 0;
   return (
     <KpiStrip aria-label={INSIGHTS.tiles.label}>
@@ -29,9 +30,10 @@ export function Tiles({ overview: o, search }: OverviewProps): ReactNode {
         label={INSIGHTS.tiles.aligned}
         info={INSIGHTS.tiles.alignedInfo}
         value={o?.goals.alignedPercent ?? '—'}
-        {...(o?.goals.alignedPercent === null || o === null ? {} : { unit: INSIGHTS.tiles.percent, countUp: true })}
+        {...(o?.goals.alignedPercent === null || o === null ? {} : { unit: noneAligned ? INSIGHTS.tiles.ofActive(o.goals.active) : INSIGHTS.tiles.percent, countUp: true })}
         loading={loading}
-        helper={o === null ? '' : o.goals.alignedPercent === null ? INSIGHTS.tiles.noGoals : INSIGHTS.tiles.unaligned(unaligned)}
+        // none aligned reads "0 of 21", which already says how many are not: no second line for it
+        helper={o === null || noneAligned ? '' : o.goals.alignedPercent === null ? INSIGHTS.tiles.noGoals : INSIGHTS.tiles.unaligned(unaligned)}
         {...(o === null || unaligned === 0 ? {} : { href: open(search, 'goals_unaligned'), linkText: INSIGHTS.tiles.showUnaligned })}
       />
       <KpiStripItem
