@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { PageHeader } from './PageHeader.tsx';
 
 afterEach(cleanup);
@@ -39,5 +40,24 @@ describe('PageHeader (CMP-28)', () => {
     const header = document.querySelector('header');
     expect(header?.children).toHaveLength(1);
     expect(header?.querySelector('a')).toBeNull();
+  });
+
+  it('has one title row height with or without actions, and one meta line height with or without a chip', async () => {
+    const css = await moduleCss(new URL('./PageHeader.module.css', import.meta.url));
+    // the row, the title and the actions are each at least a control high and centre their content, so a button changes nothing
+    for (const selector of ['.titleRow', '.title', '.actions']) expect(declarations(css, selector).join(' '), selector).toMatch(/min-block-size:\s*var\(--size-control-md\)/);
+    expect(declarations(css, '.titleRow').join(' ')).not.toMatch(/align-items:\s*baseline/);
+    expect(declarations(css, '.meta').join(' ')).toMatch(/min-block-size:\s*var\(--size-chip\)/);
+    // the same boxes are drawn with and without actions
+    const boxes = (props: object): string[] => {
+      render(h(PageHeader, { title: 'Reviews', ...props }));
+      const found = [...document.querySelectorAll('header div, header h1')].map((n) => n.className.replace(/_[a-z0-9]+$/i, '')).filter((name) => !/actions/.test(name));
+      cleanup();
+      return found;
+    };
+    expect(boxes({ actions: h('button', null, 'New cycle') })).toEqual(boxes({}));
+    render(h(PageHeader, { title: 'Reviews', reserveMeta: true }));
+    expect(document.querySelector('header')?.children).toHaveLength(1);
+    expect(document.querySelectorAll('[class*="meta"]')).toHaveLength(1); // the room is kept, with nothing in it
   });
 });
