@@ -91,7 +91,7 @@ export const HOME_PAGE = {
         case 'assessments_waiting':
           return `Write ${plural(item.count, 'manager review', 'manager reviews')}`;
         case 'key_result_stale':
-          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : `Update ${item.title ?? 'a key result'}`;
+          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : `${item.title ?? 'A key result'} needs an update`;
         case 'target_behind':
           return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? 'A target'} is behind pace`;
         case 'action_items_due':

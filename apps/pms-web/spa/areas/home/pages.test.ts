@@ -171,7 +171,7 @@ describe('Home: the data', () => {
     const name = (n: number): string => items[n]?.querySelector('a')?.getAttribute('aria-label') ?? '';
     expect(name(0)).toBe('2 action items due with Tech Manager A. 1:1 · Overdue since Tue 8 Dec, 1 day late');
     expect(name(1)).toBe('Q4 peer view. Feedback · Due Sat 12 Dec, in 3 days');
-    expect(name(2)).toBe('Update Renewal rate. Goal');
+    expect(name(2)).toBe('Renewal rate needs an update. Goal');
     expect(name(3)).toBe('4 targets are behind pace. Target');
     expect(items[1]?.textContent).not.toContain('Tech Engineer B'); // the person is named once, in the request's own title
   });

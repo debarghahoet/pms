@@ -58,7 +58,7 @@ export const TARGETS = {
     showBehind: 'Show targets behind pace',
     showDue: 'Show targets due for an entry',
     showAll: 'Show all targets',
-    points: 'points',
+    points: 'pts',
     percentUnit: '%',
     vsPace: (elapsed: number): string => `vs ${elapsed}% pace`,
     noTargets: 'No targets yet',
