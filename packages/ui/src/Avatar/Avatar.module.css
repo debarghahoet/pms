@@ -1,4 +1,5 @@
-/* Avatar: a fixed square from the spacing scale (24, 32, 40), round, with one of four quiet tints.
+/* Avatar: a fixed square from the spacing scale (24, 32, 40), round, on one neutral fill with the initials in muted ink
+   (text-muted on neutral-bg is the contrast pair `muted-neutral-bg`). Status hues are never used: they belong to status chips.
    The sizes are not control sizes, so they do not grow on touch screens. */
 @layer components {
   .root {
@@ -11,7 +12,7 @@
     border: var(--size-border) solid var(--color-neutral-border);
     border-radius: var(--radius-full);
     background-color: var(--color-neutral-bg);
-    color: var(--color-neutral-text);
+    color: var(--color-text-muted);
     font-family: var(--text-xs-family);                        /* set, not inherited: inside a button the browser's own face would win */
     font-size: var(--text-xs);
     line-height: var(--text-xs-lh);
@@ -30,20 +31,5 @@
     font-size: var(--text-ui);
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);
-  }
-  .root[data-tint="1"] {
-    border-color: var(--color-info-border);
-    background-color: var(--color-info-bg);
-    color: var(--color-info-text);
-  }
-  .root[data-tint="2"] {
-    border-color: var(--color-success-border);
-    background-color: var(--color-success-bg);
-    color: var(--color-success-text);
-  }
-  .root[data-tint="3"] {
-    border-color: var(--color-warning-border);
-    background-color: var(--color-warning-bg);
-    color: var(--color-warning-text);
   }
 }

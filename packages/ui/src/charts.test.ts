@@ -173,11 +173,10 @@ describe('the small parts', () => {
     expect((pill.querySelector('[aria-hidden="true"]') as HTMLElement).style.transform).toBe('translateX(calc(-50% + 12px))');
   });
 
-  it('an avatar stack shows at most three people in one neutral tint and counts the rest', () => {
+  it('an avatar stack shows at most three people on the one neutral fill and counts the rest', () => {
     render(h(AvatarStack, { people: ['Ann A', 'Bo B', 'Cy C', 'Di D', 'Ed E'], label: 'People in the meeting' }));
     const stack = screen.getByRole('group', { name: 'People in the meeting' });
     expect(stack.querySelectorAll('[data-component="avatar"]')).toHaveLength(3);
-    expect([...stack.querySelectorAll('[data-component="avatar"]')].every((a) => a.getAttribute('data-tint') === '0')).toBe(true);
     expect(stack.textContent).toContain('+2');
     expect(stack.querySelector('[data-size="md"]')).not.toBeNull(); // never smaller than 32, so two initials never clip
   });

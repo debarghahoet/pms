@@ -66,7 +66,7 @@ export type { RoleNavGroup, RoleNavItem, RoleNavMenu, RoleNavProps } from './Rol
 export { SidebarItem } from './RoleNav/SidebarItem.tsx';
 export type { SidebarItemProps } from './RoleNav/SidebarItem.tsx';
 // The workspace's data display: surfaces, figures, status, tables, history and hierarchy. Appended, not sorted.
-export { AVATAR_TINTS, Avatar, initialsOf, tintOf } from './Avatar/Avatar.tsx';
+export { Avatar, initialsOf } from './Avatar/Avatar.tsx';
 export type { AvatarProps } from './Avatar/Avatar.tsx';
 export { Card } from './Card/Card.tsx';
 export type { CardExpand, CardProps } from './Card/Card.tsx';

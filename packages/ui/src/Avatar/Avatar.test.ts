@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AVATAR_TINTS, Avatar, initialsOf, tintOf } from './Avatar.tsx';
+import { Avatar, initialsOf } from './Avatar.tsx';
 
 afterEach(cleanup);
 
@@ -19,14 +19,22 @@ describe('Avatar', () => {
     expect(initialsOf('   ')).toBe('');
   });
 
-  it('gives a name the same tint every time, within the stylesheet\'s range', () => {
-    const names = ['Tech Manager A', 'Tech Engineer B', 'Marketing Lead C', 'Product Designer D', 'HR Admin E', ''];
+  it('has the same fill whatever the name: no tint prop, no tint attribute, no status hue in its styles', async () => {
+    const names = ['Tech Manager A', 'Tech Engineer B', 'Marketing Lead C', 'Product Designer D', 'HR Admin E', 'Ann A', 'Bo B', 'Cy C', ''];
+    const seen = new Set<string>();
     for (const name of names) {
-      expect(tintOf(name)).toBe(tintOf(name));
-      expect(tintOf(name)).toBe(tintOf(`  ${name.toUpperCase()} `));
-      expect(Number.isInteger(tintOf(name)) && tintOf(name) >= 0 && tintOf(name) < AVATAR_TINTS).toBe(true);
+      const { container, unmount } = render(h(Avatar, { name }));
+      const node = container.querySelector<HTMLElement>('[data-component="avatar"]')!;
+      expect(node.getAttributeNames().filter((attr) => attr.startsWith('data-')).sort()).toEqual(['data-component', 'data-size']);
+      seen.add(node.className + '|' + node.getAttribute('style'));
+      unmount();
     }
-    expect(new Set(names.map(tintOf)).size).toBeGreaterThan(1); // not all one colour
+    expect(seen.size).toBe(1); // one class, no inline colour: every avatar is painted by the same rule
+    const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+    const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+    const css = (await fs.readFile(`${root}${decodeURIComponent(new URL('./Avatar.module.css', import.meta.url).pathname)}`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toMatch(/data-tint|--color-(info|success|warning|danger|progress|waiting|accent)/);
+    expect(/\.root\s*{([^}]*)}/.exec(css)?.[1]).toMatch(/background-color:\s*var\(--color-neutral-bg\);\s*color:\s*var\(--color-text-muted\);/);
   });
 
   it('is decorative by default: hidden from assistive tech, md', () => {
@@ -35,7 +43,6 @@ describe('Avatar', () => {
     expect(avatar().getAttribute('aria-hidden')).toBe('true');
     expect(avatar().hasAttribute('role')).toBe(false);
     expect(avatar().dataset['size']).toBe('md');
-    expect(avatar().dataset['tint']).toBe(String(tintOf('Tech Manager A')));
   });
 
   it('is an image with a name when given a label', () => {

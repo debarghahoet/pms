@@ -17,7 +17,7 @@ export interface AvatarStackProps {
 }
 
 /**
- * Overlapping avatars for the places where who they are matters (the people of a meeting): at most three, each in one neutral tint
+ * Overlapping avatars for the places where who they are matters (the people of a meeting): at most three, each on the one neutral fill
  * and ringed in white, then a "+N" chip for the rest. Not for a dense grid or a table, where a count says it better.
  */
 export function AvatarStack({ people, size = 'md', label, className }: AvatarStackProps): ReactElement {
@@ -26,7 +26,7 @@ export function AvatarStack({ people, size = 'md', label, className }: AvatarSta
   return (
     <span className={cx(styles.root, className)} data-component="avatar-stack" data-size={size} role="group" aria-label={label}>
       {shown.map((name) => (
-        <Avatar key={name} name={name} size={size} tint="neutral" {...(styles.avatar ? { className: styles.avatar } : {})} />
+        <Avatar key={name} name={name} size={size} {...(styles.avatar ? { className: styles.avatar } : {})} />
       ))}
       {more > 0 ? <span className={styles.more}>{`+${more}`}</span> : null}
     </span>
