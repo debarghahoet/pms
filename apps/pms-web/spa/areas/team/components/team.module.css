@@ -1,0 +1,161 @@
+/* My team: what sits inside its fixed cards. Every card is the row's height, so nothing here sets one: a body fills, and scrolls in its
+   card when it is long. Tokens only; the spacing ladder 4 / 8 / 12 / 16 / 20 / 32, and the sizes 12 / 13 / 14 / 15 / 20 / 28 / 36. */
+@layer components {
+  /* the toolbar's controls share one centre line */
+  .toolbar,
+  .toolbar > div {
+    align-items: center;
+  }
+
+  /* a person in a row: an avatar, 8 from the name */
+  .person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);                                      /* inside one item */
+    min-inline-size: 0;
+  }
+
+  .name {
+    min-inline-size: 0;
+  }
+
+  /* a goal's progress in a row: its bar and its figure, the figure the kit's own */
+  .meter {
+    min-inline-size: 0;
+  }
+
+  /* a figure that sits in a number column */
+  .figure {
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  /* the chart card's body: the legend at the end of one line, then the chart; the chart's own height is the rest of the card */
+  .chartBody {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .legend {
+    justify-content: flex-end;
+    min-block-size: var(--space-5);
+  }
+
+  /* the chart card's header keeps its title, view switch and menu on one line at any width, so the plot below always has its room */
+  .chartCard > :first-child {
+    flex-wrap: nowrap;
+  }
+
+  .chartCard > :first-child > :nth-child(2) {
+    min-inline-size: 0;
+  }
+
+  @media (width < 600px) {
+    .chartCard > :first-child > :first-child {
+      display: none;
+    }
+  }
+
+  /* the status counts: a label over a bar and its count, one row for each, 12 apart */
+  .standing {
+    display: grid;
+    align-content: center;
+    gap: var(--space-3);                                      /* items of a list */
+    min-block-size: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* facts of a card: a label and its value on one line, 44 high, the value at the end in tabular figures */
+  .facts {
+    display: grid;
+    margin: 0;
+    padding: 0;
+  }
+
+  .fact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: var(--size-row-regular);
+    margin: 0;
+  }
+
+  /* the label is the muted ink and the value the ink; both are 14, so a card has three sizes (title 15, this, and the chips' and notes' 12) */
+  .fact dt {
+    min-inline-size: 0;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+  }
+
+  .fact dd {
+    margin: 0;
+    color: var(--color-text);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-variant-numeric: var(--font-numeric);
+    text-align: end;
+  }
+
+  /* the card's lists: its facts, then a list below them 12 away */
+  .stack {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* a row of a card's list: a line of words and a chip or a date at the end; 44 high, one line */
+  .line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: var(--size-row-regular);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lineLink[data-variant="standalone"] {
+    color: var(--color-text);
+    text-decoration-line: none;
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+  }
+
+  .lines {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* the drawer: its person, then the figures, then the facts, 20 apart (a group's own items are 12 apart) */
+  .drawerBody {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  /* a row of past grades: chips side by side, 8 apart, wrapping */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+  }
+}

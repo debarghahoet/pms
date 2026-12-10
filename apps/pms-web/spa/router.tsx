@@ -14,6 +14,7 @@ import { peopleArea } from './areas/people/area.ts';
 import { reviewsArea } from './areas/reviews/area.ts';
 import { signInArea } from './areas/sign-in/area.ts';
 import { targetsArea } from './areas/targets/area.ts';
+import { teamArea } from './areas/team/area.ts';
 import { tasksArea } from './areas/tasks/area.ts';
 import { NotFoundPage, RouteErrorPage } from './routing/outcomes.tsx';
 import { PAGE_TRANSITION } from './routing/pageTransition.tsx';
@@ -25,7 +26,7 @@ import { SITE_HOME, notFoundRoute, publicLayout, rootRoute, signedInLayout } fro
  * prefetch (11 §11.4 rule 7): the workspace's eight (docs/dev/workspace-ui.md), then Tasks. An area adds its routes
  * in its own area.ts, never here.
  */
-export const AREAS = [homeArea, goalsArea, targetsArea, oneOnOnesArea, feedbackArea, reviewsArea, insightsArea, peopleArea, tasksArea] as const;
+export const AREAS = [homeArea, teamArea, goalsArea, targetsArea, oneOnOnesArea, feedbackArea, reviewsArea, insightsArea, peopleArea, tasksArea] as const;
 
 /**
  * Areas no navigation item leads to, reached from tasks, records and links instead (09 §3.2): their chunks are
@@ -61,6 +62,7 @@ const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([...signInArea.routes]),
   signedInLayout.addChildren([
     ...homeArea.routes,
+    ...teamArea.routes,
     ...goalsArea.routes,
     ...targetsArea.routes,
     ...oneOnOnesArea.routes,

@@ -423,7 +423,7 @@ describe('no words, no reviewers', () => {
     const p = await personPage(org.managerA, org.reportA1);
     expect(Object.keys(p).sort()).toEqual(['attention', 'checkins', 'direct', 'feedback', 'goals', 'grades', 'joinedOn', 'oneOnOnes', 'period', 'periods', 'person', 'review', 'targets', 'today']);
     expect(Object.keys(p.goals.items[0] ?? {}).sort()).toEqual(['closed', 'id', 'progress', 'status', 'title']);
-    expect(Object.keys(p.targets.items[0] ?? {}).sort()).toEqual(['achievement', 'id', 'metricName', 'pace', 'periodLabel']);
+    expect(Object.keys(p.targets.items[0] ?? {}).sort()).toEqual(['achievement', 'elapsedPercent', 'id', 'metricName', 'pace', 'periodLabel']);
     expect(Object.keys(p.oneOnOnes.meetings[0] ?? {}).sort()).toEqual(['id', 'scheduledOn', 'startTime', 'state']);
     expect(Object.keys(p.oneOnOnes).sort()).toEqual(['held', 'lastOn', 'meetings', 'openActions', 'overdueActions', 'previousHeld']);
     expect(Object.keys(p.feedback).sort()).toEqual(['given', 'previousReceived', 'received', 'requested']);

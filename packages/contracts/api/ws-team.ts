@@ -154,7 +154,8 @@ export const WsTeamPerson = z.strictObject({
     averageAchievement: Percent.nullable(),
     previousTotal: Count,
     achievementChange: Change.nullable(),
-    items: z.array(z.strictObject({ id: Id, metricName: z.string().max(120), periodLabel: z.string().max(40), achievement: Achievement, pace: z.enum(WS_HOME_PACES).nullable() })).max(WS_TEAM_TARGETS_MAX),
+    /** `elapsedPercent` is the share of the target's period gone today: where the pace says the bar should be. */
+    items: z.array(z.strictObject({ id: Id, metricName: z.string().max(120), periodLabel: z.string().max(40), achievement: Achievement, elapsedPercent: Percent, pace: z.enum(WS_HOME_PACES).nullable() })).max(WS_TEAM_TARGETS_MAX),
   }),
   oneOnOnes: z.strictObject({
     held: Count,

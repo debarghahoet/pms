@@ -1,0 +1,103 @@
+// My team while it loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300 ms (11 §11.4 rule 4). They are
+// imported by ./area.ts, so they are in the eager bundle, not the chunk they stand in for. Each is the page's own header, toolbar, figures and
+// rows of cards at the same row heights, with bars where the data's words will be, so the loaded page lands in the same boxes. What depends on
+// the data's length (how many people, whether anyone needs a look) is not drawn: the people table is its five skeleton rows.
+import { Card, DataTable, KpiStrip, SkeletonBar, Toolbar, cx } from '@pms/ui';
+import { getRouteApi } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { Page } from '../../shared/layout.tsx';
+import { Kpi } from '../_kit/Kpi.tsx';
+import { Dash, DashRow } from '../_kit/dash.tsx';
+import { AttentionItemSkeleton } from './components/AttentionItem.tsx';
+import attention from './components/attention.module.css';
+import { PeriodControl } from './components/PeriodControl.tsx';
+import styles from './components/team.module.css';
+import { GOAL_COLUMNS, PEOPLE_COLUMNS, TARGET_COLUMNS } from './columns.ts';
+import { PERSON, TEAM } from './copy.ts';
+
+const teamApi = getRouteApi('/signed-in/team');
+const personApi = getRouteApi('/signed-in/team/$personId');
+
+function FigureSkeleton({ label }: { label: string }): ReactNode {
+  return <Kpi loading label={label} value={0} helper="" />;
+}
+
+/** A card's frame while it loads: its icon and heading, and bars where the body's words will be. */
+function CardSkeleton({ heading, icon, rows = 0 }: { heading: string; icon: 'users' | 'tasks' | 'line-chart' | 'goal' | 'target' | 'calendar' | 'clipboard' | 'message'; rows?: number }): ReactNode {
+  return (
+    <Card as="section" fixed padding="sm" icon={icon} heading={heading}>
+      {rows === 0 ? (
+        <SkeletonBar width="100%" />
+      ) : (
+        <ul className={attention.rows} role="list">
+          {Array.from({ length: rows }, (_, index) => (
+            <AttentionItemSkeleton key={index} />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** A table card while it loads: the table's own skeleton rows, in the columns the loaded table has. */
+function TableSkeleton<T>({ heading, icon, caption, columns }: { heading: string; icon: 'users' | 'goal' | 'target'; caption: string; columns: readonly { id: string; header: string; width?: string; align?: 'start' | 'end' }[] }): ReactNode {
+  return (
+    <Card as="section" fixed padding="sm" icon={icon} heading={heading}>
+      <DataTable<T> loading flush truncate caption={caption} columns={columns.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} />
+    </Card>
+  );
+}
+
+export function TeamPending(): ReactNode {
+  const period = teamApi.useSearch().period ?? '';
+  return (
+    <Page title={TEAM.title} meta={<SkeletonBar width="20%" />} busy>
+      <Dash>
+        <Toolbar aria-label={TEAM.toolbar} className={cx(styles.toolbar)} end={<PeriodControl period={period} periods={[]} />} />
+        <KpiStrip>
+          <FigureSkeleton label={TEAM.kpi.progress} />
+          <FigureSkeleton label={TEAM.kpi.achievement} />
+          <FigureSkeleton label={TEAM.kpi.held} />
+          <FigureSkeleton label={TEAM.kpi.reviews} />
+        </KpiStrip>
+        <DashRow height="chart" columns="2-1">
+          <TableSkeleton<never> heading={TEAM.people.title} icon="users" caption={TEAM.people.caption} columns={PEOPLE_COLUMNS} />
+          <CardSkeleton heading={TEAM.attention.title} icon="tasks" rows={3} />
+        </DashRow>
+        <DashRow height="panel" columns="2-1">
+          <CardSkeleton heading={TEAM.progress.title} icon="line-chart" />
+          <CardSkeleton heading={TEAM.standing.title} icon="goal" />
+        </DashRow>
+      </Dash>
+    </Page>
+  );
+}
+
+export function PersonPending(): ReactNode {
+  const period = personApi.useSearch().period ?? '';
+  return (
+    <Page title={PERSON.title} back={PERSON.back} meta={<SkeletonBar width="30%" />} busy>
+      <Dash>
+        <Toolbar aria-label={PERSON.toolbar} className={cx(styles.toolbar)} end={<PeriodControl period={period} periods={[]} />} />
+        <KpiStrip>
+          <FigureSkeleton label={PERSON.kpi.progress} />
+          <FigureSkeleton label={PERSON.kpi.achievement} />
+          <FigureSkeleton label={PERSON.kpi.held} />
+          <FigureSkeleton label={PERSON.kpi.feedback} />
+        </KpiStrip>
+        <DashRow height="chart" columns="1-1">
+          <TableSkeleton<never> heading={PERSON.cards.goals.title} icon="goal" caption={PERSON.cards.goals.caption} columns={GOAL_COLUMNS} />
+          <TableSkeleton<never> heading={PERSON.cards.targets.title} icon="target" caption={PERSON.cards.targets.caption} columns={TARGET_COLUMNS} />
+        </DashRow>
+        <DashRow height="panel" columns="1-1">
+          <CardSkeleton heading={PERSON.cards.oneOnOnes.title} icon="calendar" />
+          <CardSkeleton heading={PERSON.cards.checkins.title} icon="tasks" />
+        </DashRow>
+        <DashRow height="panel" columns="1-1">
+          <CardSkeleton heading={PERSON.cards.reviews.title} icon="clipboard" />
+          <CardSkeleton heading={PERSON.cards.feedback.title} icon="message" />
+        </DashRow>
+      </Dash>
+    </Page>
+  );
+}

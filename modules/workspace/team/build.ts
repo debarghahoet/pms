@@ -20,6 +20,7 @@ import { toPerson, type WsContext, wsRead, type WsRow } from '../core/index.ts';
 import { type GoalRecord, goalsFrom, targetOf } from '../home/build.ts';
 import {
   type EntryStats,
+  elapsedOf,
   goalProgress,
   meanAchievement,
   meanProgress,
@@ -306,7 +307,7 @@ export async function buildTeamPerson(ctx: WsContext, personId: string, key: str
       items: [...targets.current]
         .sort((a, b) => Number(b.standing.pace === 'behind') - Number(a.standing.pace === 'behind') || a.standing.achievement - b.standing.achievement || a.target.metricName.localeCompare(b.target.metricName))
         .slice(0, WS_TEAM_TARGETS_MAX)
-        .map((t) => ({ id: t.target.id, metricName: t.target.metricName, periodLabel: t.target.periodLabel, achievement: t.standing.achievement, pace: t.standing.pace })),
+        .map((t) => ({ id: t.target.id, metricName: t.target.metricName, periodLabel: t.target.periodLabel, achievement: t.standing.achievement, elapsedPercent: elapsedOf(t.target, ctx.today), pace: t.standing.pace })),
     },
     oneOnOnes: {
       held: num(held?.held),

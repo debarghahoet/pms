@@ -1,6 +1,6 @@
 // The sidebar's items for a session (12 CMP-65). Which items show is the server's call, through the session's
 // capabilities (LL-28); their groups, order, labels, icons and places are fixed here, the same for every team (UX-24):
-// Performance (the workspace's six, then Tasks for someone with check-in work), Insights (for managers and admins), and
+// Performance (the workspace's six, My team after Home for a manager, then Tasks for someone with check-in work), Insights (for managers and admins), and
 // Organisation: People, which the session gives everyone, and for an admin one "Admin" item in its place, which holds
 // People, Departments, Review cycles, Calibration and the Grade scale (tabs of the areas, each still a link of its own).
 // That keeps an admin's main menu at 8 items (docs/design/dashboard-ux-analysis.md, rule 13).
@@ -10,6 +10,7 @@ import type { IconName, RoleNavGroup, RoleNavItem, RoleNavMenu, RoleNavProps } f
 /** The items' labels. */
 export const NAV_LABELS: Readonly<Record<NavItem, string>> = {
   home: 'Home',
+  my_team: 'My team',
   goals: 'Goals',
   targets: 'Targets',
   one_on_ones: '1:1s',
@@ -23,6 +24,7 @@ export const NAV_LABELS: Readonly<Record<NavItem, string>> = {
 /** Each item's place: its area's first path segment. The site root goes to Home. */
 export const NAV_HREFS: Readonly<Record<NavItem, `/${string}`>> = {
   home: '/home',
+  my_team: '/team',
   goals: '/goals',
   targets: '/targets',
   one_on_ones: '/one-on-ones',
@@ -36,6 +38,7 @@ export const NAV_HREFS: Readonly<Record<NavItem, `/${string}`>> = {
 /** Each item's drawing, from the kit's icons. */
 export const NAV_ICONS: Readonly<Record<NavItem, IconName>> = {
   home: 'home',
+  my_team: 'user',
   goals: 'goal',
   targets: 'target',
   one_on_ones: 'calendar',

@@ -83,7 +83,7 @@ describe('the lists are capped', () => {
 
   it('caps the person page\'s goals, targets, meetings and grades', () => {
     const goal = { id: ID, title: 'Grow renewals', progress: 10, status: 'on_track', closed: false };
-    const targetRow = { id: ID, metricName: 'Calls made', periodLabel: 'Q4', achievement: 30, pace: 'behind' };
+    const targetRow = { id: ID, metricName: 'Calls made', periodLabel: 'Q4', achievement: 30, elapsedPercent: 70, pace: 'behind' };
     const meeting = { id: ID, scheduledOn: '2026-12-10', startTime: null, state: 'scheduled' };
     const grade = { cycleName: 'Half-year', grade: { key: 'meets', label: 'Meets', tier: 'middle' } };
     const page = {
