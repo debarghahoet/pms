@@ -120,7 +120,7 @@
   .outlined {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
+    gap: var(--space-8);                                      /* the outline beside the sections: the section level */
     min-inline-size: 0;
   }
 

@@ -100,10 +100,10 @@
     gap: var(--space-tight);
     min-inline-size: 0;
   }
-  /* the expanded drawer: the content larger, then its data as a table, 24 apart (the drawer's own gap is 16 inside 24 of padding) */
+  /* the expanded drawer: the content larger, then its data as a table, 20 apart (the drawer's own gap is 16 inside 20 of padding) */
   .expanded {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
   .expandedBody {

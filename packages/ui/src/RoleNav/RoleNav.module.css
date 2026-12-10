@@ -120,7 +120,7 @@
   .sub {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-0-5);
+    gap: var(--space-1);                                      /* item to item, as the main list */
     margin: 0;
     margin-inline-start: var(--space-5);
     padding: 0;

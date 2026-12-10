@@ -3,7 +3,7 @@
   .root {
     display: grid;
     justify-items: start;                                     /* actions keep their own width */
-    gap: var(--space-6);                                      /* the message, then its actions */
+    gap: var(--space-5);                                      /* the message, then its actions */
     max-inline-size: var(--layout-measure);
   }
 

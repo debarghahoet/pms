@@ -4,7 +4,7 @@
   .root {
     box-sizing: border-box;
     display: grid;
-    gap: var(--space-1-5);
+    gap: var(--space-1);
     min-inline-size: calc(var(--space-16) * 2);               /* 128 */
     padding: var(--space-3);
     border: var(--size-border) solid var(--color-border);

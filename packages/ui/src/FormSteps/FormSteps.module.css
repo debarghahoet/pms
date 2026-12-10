@@ -4,7 +4,7 @@
   .root {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
 
@@ -79,7 +79,7 @@
   .panel {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-5);
     min-inline-size: 0;
   }
   .panel:focus-visible {

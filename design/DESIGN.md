@@ -536,7 +536,7 @@ components:
     borderColor: "{colors.border}"
     typography: "{typography.ui}"
     rounded: "{rounded.dialog}"
-    padding: "{spacing.6}"
+    padding: "{spacing.5}"      # one container padding: a dialog and a drawer pad 20, as a card does
     shadow: "{elevation.shadow-3}"
     zIndex: "{z.dialog}"
     scrim: "{colors.scrim}"
@@ -627,7 +627,7 @@ nesting:
     expect: "{rounded.8}"
   dialog-inset-panel:
     container: "{rounded.dialog}"
-    inset: "{spacing.6}"
+    inset: "{spacing.card}"
     mode: own
     expect: "{rounded.8}"
   table-container-header:
@@ -676,10 +676,11 @@ ladder:
   # Proximity: what belongs together is closer than what does not. Lines of one item 4 < inside one item 8 < items in a list or card 12 < a card's header to its body 16 < a card's padding and the gap between cards 20 < the page header, toolbar, content and sections 32.
   proximity: "{spacing.1} < {spacing.tight} < {spacing.group} < {spacing.body} < {spacing.card} < {spacing.section}"
   # Each line must be strictly increasing: inside a group < between groups < container padding.
-  page-form: "{spacing.1-5} < {spacing.4} < {spacing.6} < {spacing.8}"
+  # Forms follow the proximity ladder: a label to its control 4 < fields 12 < field groups 20 < page sections 32.
+  page-form: "{spacing.1} < {spacing.group} < {spacing.card} < {spacing.section}"
   card: "{spacing.tight} < {spacing.group} < {spacing.body} < {spacing.card}"
   page: "{spacing.tight} < {spacing.group} < {spacing.card} < {spacing.section}"
-  dialog: "{spacing.1-5} < {spacing.4} < {spacing.6}"
+  dialog: "{spacing.1} < {spacing.group} < {spacing.body} < {spacing.card}"
   banner: "{spacing.2} < {spacing.3}"
   table-cell: "{spacing.1-5} < {spacing.3}"
   toolbar: "{spacing.2} < {spacing.4}"

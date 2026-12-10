@@ -152,7 +152,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1-5) var(--space-2);
+    gap: var(--space-1) var(--space-2);
     min-inline-size: 0;
     min-block-size: calc(var(--size-row-regular) - var(--size-border) - 2 * var(--space-1-5)); /* 31: a one-line row is 44 */
   }

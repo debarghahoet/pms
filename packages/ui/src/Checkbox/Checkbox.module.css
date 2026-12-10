@@ -59,7 +59,7 @@
   .notes {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1-5);
+    gap: var(--space-1);
     padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
   }
 

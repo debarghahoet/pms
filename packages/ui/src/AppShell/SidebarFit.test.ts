@@ -62,8 +62,8 @@ describe('the sidebar fits 800 high, pinned open with the Admin group expanded (
   const navHeight = (performanceItems: number): number => group(items(performanceItems)) + group(items(1)) + group(adminOpen) + 2 * groupGap;
   const sidebarHeight = (performanceItems: number): number => 2 * bodyPadding + brandRow + bodyGap + navHeight(performanceItems) + bodyGap + person;
 
-  it('adds up to what the browser measures: an admin\'s navigation is 608 high with Admin open (628 before its links were 32)', () => {
-    expect(navHeight(6)).toBe(608);
+  it('adds up to what the browser measures: an admin\'s navigation is 616 high with Admin open (608 with its nested links 2 apart, 628 before its links were 32)', () => {
+    expect(navHeight(6)).toBe(616);
   });
 
   it('fits an admin\'s six items, with room to spare', () => {
