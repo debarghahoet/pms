@@ -27,7 +27,7 @@ export function GoalsTable({ view, items, search }: { view: GoalsView; items: re
     <DataTable
       flush
       caption={GOALS.tableCaption[view]}
-      columns={columnsFor(view).map((column) => ({ ...column, cell: CELLS[column.id] ?? (() => null) }))}
+      columns={columnsFor(view).map((column) => ({ ...column, cell: CELLS[column.id] ?? (() => null), ...(column.id === 'goal' ? { title: (goal: WsOkrObjectiveSummary) => goal.title } : {}) }))}
       rows={items}
       rowKey={(goal) => goal.id}
       rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}

@@ -243,15 +243,50 @@ describe('DataTable', () => {
     expect(screen.getByRole('button', { name: 'Goal' }).parentElement?.parentElement).toBe(screen.getByRole('columnheader', { name: 'Goal' }));
   });
 
-  it('pads a regular row 6 around a 31 content box, so a one-line row is 44 and a two-line cell makes 55, with compact at 32 and control at 48', async () => {
+  it('pads a regular row 5.5 around a 32 content box, so a one-line row is 44 even with a control in it, with compact at 32 and control at 48', async () => {
     const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
     const rule = (selector: string) => new RegExp(`(?:^|\\n)  ${selector.replace(/[.[\]="()]/g, '\\$&')} {([^}]*)}`).exec(source)?.[1] ?? '';
-    expect(rule('.cell')).toMatch(/padding:\s*var\(--space-1-5\) var\(--space-3\);/);
-    expect(rule('.content')).toMatch(/min-block-size:\s*calc\(var\(--size-row-regular\) - var\(--size-border\) - 2 \* var\(--space-1-5\)\);/);
+    // 5.5 + 32 + 5.5 + the 1 px rule = 44
+    expect(rule('.cell')).toMatch(/padding:\s*calc\(\(var\(--size-row-regular\) - var\(--size-border\) - var\(--size-control-sm\)\) \/ 2\) var\(--space-3\);/);
+    expect(rule('.content')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
     expect(rule('.root[data-density="compact"] .cell')).toMatch(/padding-block:\s*var\(--size-row-compact-padding-block\);/);
     expect(rule('.root[data-density="compact"] .content')).toMatch(/min-block-size:\s*var\(--size-chip\);/);
     expect(rule('.root[data-density="control"] .cell')).toMatch(/padding-block:\s*var\(--size-row-control-padding-block\);/);
     expect(rule('.root[data-density="control"] .content')).toMatch(/min-block-size:\s*var\(--size-control-sm\);/);
     expect(rule('.headCell')).toMatch(/padding:\s*var\(--size-row-regular-padding-block\) var\(--space-3\);/); // the header row keeps its own
+  });
+
+  describe('one line to a cell', () => {
+    it('is on by default: the table, its cells and each cell\'s content are marked, and a string cell carries its whole text as a tooltip', () => {
+      render(table());
+      expect(root().hasAttribute('data-truncate')).toBe(true);
+      const cell = bodyRows()[0]!.children[0] as HTMLElement;
+      expect(cell.getAttribute('title')).toBe('Tech Manager A');
+    });
+
+    it('a body row\'s cells each hold a label and one content box, and that box holds one run of text: no line breaks, no block of its own', () => {
+      render(table());
+      for (const row of bodyRows()) {
+        for (const cell of row.children) {
+          expect(cell.children).toHaveLength(2); // the label (shown only when stacked) and the content
+          const content = cell.lastElementChild as HTMLElement;
+          expect(content.querySelectorAll('br, p, div, ul, ol, li, h1, h2, h3, h4, h5, h6, table')).toHaveLength(0);
+        }
+      }
+    });
+
+    it('can be turned off, and then the table does not mark itself', () => {
+      render(table({ truncate: false }));
+      expect(root().hasAttribute('data-truncate')).toBe(false);
+    });
+
+    it('keeps each cell to one line from 600 px up: no wrapping, overflow clipped at the cell, the content faded at its edge', async () => {
+      const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+      const rule = (selector: string) => new RegExp(`(?:^|\\n)  ${selector.replace(/[.[\]="()]/g, '\\$&')} {([^}]*)}`).exec(source)?.[1] ?? '';
+      expect(rule('.root[data-truncate] .cell')).toMatch(/white-space:\s*nowrap;/);
+      expect(rule('.root[data-truncate] .cell')).toMatch(/overflow:\s*hidden;/);
+      expect(rule('.root[data-truncate] .content')).toMatch(/flex-wrap:\s*nowrap;/);
+      expect(rule('.root[data-truncate] .content')).toMatch(/mask-image:\s*linear-gradient/);
+    });
   });
 });

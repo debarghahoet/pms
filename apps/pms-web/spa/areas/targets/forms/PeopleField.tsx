@@ -1,7 +1,7 @@
 import { WS_TARGET_MAX_SUBJECTS, type WsTargetSubjects } from '@pms/contracts/api';
 import { Button, Checkbox, CheckboxGroup, InlineMessage, ScrollArea, SkeletonBar, TextField } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { TARGETS } from '../copy.ts';
 import { FormStack } from './FormStack.tsx';
 import styles from './forms.module.css';
@@ -49,9 +49,9 @@ export function PeopleField({ people, status, onRetry, search, onSearch, value, 
                   <SkeletonBar width="55%" />
                 </>
               ) : people?.length === 0 ? (
-                <Muted>{TARGETS.form.noPeople}</Muted>
+                <Note>{TARGETS.form.noPeople}</Note>
               ) : shown.length === 0 ? (
-                <Muted>{TARGETS.form.noMatch}</Muted>
+                <Note>{TARGETS.form.noMatch}</Note>
               ) : (
                 shown.map((person) => <Checkbox key={person.id} value={person.id} label={person.displayName} {...(person.designation ? { description: person.designation } : {})} />)
               )}

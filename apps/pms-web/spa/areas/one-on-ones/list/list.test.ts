@@ -4,6 +4,7 @@ import { WS_MEETINGS_ENDPOINTS, WS_ORG_ENDPOINTS, type WsMeetingActionRow, type 
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../../testing/app.ts';
+import { expectOneLineRows } from '../../../testing/oneLine.ts';
 import { ORG_ME, apiError, fakeId, on, signedIn, wsPerson } from '../../../testing/fakeWorker.ts';
 import { ONE_ON_ONES } from '../copy.ts';
 import { DAY, installAreaHooks, list, MANAGER, MEMBER, meeting, press, reads, TODAY, waitSettled } from '../fixtures.ts';
@@ -309,5 +310,52 @@ describe('One-on-ones: loading', () => {
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
     expect(screen.getByRole('group', { name: ONE_ON_ONES.actions.filtersLabel })).toBeTruthy();
+  });
+});
+
+describe('One-on-ones: a row is one line, 44 high', () => {
+  it("names the other person alone, with the cadence in its own column; their designation is on the meeting's page", async () => {
+    const weekly = meeting(3, { startTime: '15:30', cadence: 'fortnightly', open: { talkingPoints: 2, actionItems: 1 } });
+    const worker = signedIn(
+      {},
+      {
+        ...on(WS_MEETINGS_ENDPOINTS['API-240'], () => list([weekly])),
+        ...on(WS_MEETINGS_ENDPOINTS['API-243'], () => ({ meeting: weekly, content: { agenda: [], actions: [], notes: [], previous: null, next: null } })),
+      },
+    );
+    const { go } = await openApp('/one-on-ones', worker);
+    await waitSettled();
+    const table = screen.getByRole('table', { name: ONE_ON_ONES.list.caption.upcoming });
+    const [row] = expectOneLineRows(table);
+    expect(row?.textContent).toContain('Tech Manager A');
+    expect(row?.textContent).not.toContain('Engineering manager'); // the designation is not a second line under the name
+    // the cadence is a column of its own, as the other facts compared down a list are
+    expect(within(table).getAllByRole('columnheader').map((head) => head.textContent)).toContain(ONE_ON_ONES.list.columns.repeats);
+    expect(row?.textContent).toContain(ONE_ON_ONES.cadence.fortnightly);
+    await go(`/one-on-ones/meetings/${weekly.id}`);
+    expect((await screen.findAllByText(/Engineering manager/)).length).toBeGreaterThan(0);
+  });
+
+  it('keeps an administrator\'s table of everyone\'s meetings and the action items table to one line each', async () => {
+    const hidden = meeting(4, { access: 'admin', open: null, organizer: wsPerson(7, 'Tech Manager B', { designation: 'Head of tech' }), participant: wsPerson(8, 'Tech Engineer B') });
+    const owned = { item: { id: fakeId(301), kind: 'action_item' as const, text: 'Action 1', authorId: MANAGER.id, ownerId: MEMBER.id, dueOn: DAY(-1), done: false, ordinal: 1, carriedOver: false, carriedForward: false }, meeting: { id: hidden.id, scheduledOn: hidden.scheduledOn, state: hidden.state, organizer: MANAGER, participant: MEMBER } };
+    const worker = signedIn(
+      { capabilities: ['workspace.admin'] },
+      {
+        ...on(WS_MEETINGS_ENDPOINTS['API-240'], ({ query }) => (query.scope === 'everyone' ? list([hidden]) : list([meeting(3)]))),
+        ...on(WS_MEETINGS_ENDPOINTS['API-241'], () => ({ items: [owned], hasMore: false })),
+      },
+    );
+    const { go } = await openApp('/one-on-ones', worker);
+    await waitSettled();
+    await go('/one-on-ones?tab=everyone');
+    const everyone = await screen.findByRole('table', { name: ONE_ON_ONES.list.caption.everyone });
+    expect(expectOneLineRows(everyone)).toHaveLength(1);
+    await go('/one-on-ones?tab=actions');
+    const actions = await screen.findByRole('table', { name: ONE_ON_ONES.actions.caption });
+    // the owner is the viewer: "You" follows the name on the same line; the overdue chip follows the date
+    const [row] = expectOneLineRows(actions, { inline: [ONE_ON_ONES.actions.columns.owner, ONE_ON_ONES.actions.columns.due] });
+    expect(row?.textContent).toContain(ONE_ON_ONES.actions.you);
+    expect(row?.textContent).toContain(ONE_ON_ONES.actions.overdue);
   });
 });

@@ -10,7 +10,7 @@ import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { MoreOptions } from '../../_kit/parts.tsx';
 import { fieldError, requiredHelp, WriteError } from '../components/fields.tsx';
-import { Muted, Stack } from '../components/layout.tsx';
+import { Hint, Stack } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
 import { cycleDefaults } from '../model.ts';
 import { useCreateCycle } from '../mutations.ts';
@@ -81,7 +81,7 @@ export function NewCycleDrawer(): ReactNode {
             </CheckboxGroup>
           )
         ) : null}
-        <Muted as="p">{N.defaults(formatDate(values.periodFrom, { dense: true }), formatDate(values.periodTo, { dense: true }), formatDate(values.selfDueOn, { dense: true }), formatDate(values.managerDueOn, { dense: true }))}</Muted>
+        <Hint as="p">{N.defaults(formatDate(values.periodFrom, { dense: true }), formatDate(values.periodTo, { dense: true }), formatDate(values.selfDueOn, { dense: true }), formatDate(values.managerDueOn, { dense: true }))}</Hint>
         <MoreOptions label={N.more} forceOpen={dateErrors.some((message) => message !== undefined)}>
           <div className={styles.pair}>
             <DateInput label={N.fields.from} description={requiredHelp()} value={values.periodFrom} onChange={(value) => set('periodFrom', value)} isRequired {...fieldError(shown.periodFrom)} />

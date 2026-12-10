@@ -13,9 +13,19 @@ export function Name({ children }: { children: ReactNode }): ReactNode {
   return <span className={styles.name}>{children}</span>;
 }
 
-/** A secondary line: a period, a designation, a date. */
+/** Quiet text in a row, a table or a card: a period, a designation, a date. 12 muted. */
 export function Muted({ children }: { children: ReactNode }): ReactNode {
   return <span className={styles.muted}>{children}</span>;
+}
+
+/** Helper text in a form: 13 muted. */
+export function Note({ children }: { children: ReactNode }): ReactNode {
+  return <span className={styles.note}>{children}</span>;
+}
+
+/** A table cell's words on one line: a name and, after it, a quiet word (a period, "of 20"). The cell fades what does not fit. */
+export function Line({ children }: { children: ReactNode }): ReactNode {
+  return <span className={styles.line}>{children}</span>;
 }
 
 /** A figure in tabular numerals. */

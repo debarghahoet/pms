@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
+import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { INSIGHTS } from './copy.ts';
 
 beforeAll(async () => {
@@ -222,6 +223,7 @@ describe('Insights: the people', () => {
     const table = screen.getByRole('table', { name: INSIGHTS.people.caption });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map(personOf)).toEqual(['Report A1', 'Report A2', 'Report A3']); // goals, most first
+    expect(expectOneLineRows(table)).toHaveLength(3); // 44 high: the person's role is in their drawer, not under their name
     const first = within(rows[0] as HTMLElement).getAllByRole('cell').map((cell) => cell.textContent);
     expect(first).toContain(`${INSIGHTS.people.columns.aligned}33%`);
     expect(first).toContain(`${INSIGHTS.people.columns.feedback}${INSIGHTS.people.feedbackPair('1', '2')}`);

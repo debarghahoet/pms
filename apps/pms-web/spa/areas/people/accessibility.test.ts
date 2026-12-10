@@ -6,6 +6,7 @@ import { WS_PEOPLE_ENDPOINTS, type WsPeoplePerson } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../testing/app.ts';
+import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { PEOPLE } from './copy.ts';
 import { ADMIN, adminRow, departmentsOf, directoryOf, main, open, PEOPLE_CARDS, press, ROSTER, rosterOf, TECH, usePeopleTestSetup } from './fixtures.ts';
@@ -131,8 +132,10 @@ describe('People: adding several people from a file', () => {
   it('shows the lines as a table with a caption and a header for each column, a row for each line', async () => {
     const drawer = await toCheck();
     const table = within(drawer).getByRole('table', { name: PEOPLE.bulk.preview.caption });
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([PEOPLE.bulk.table.line, PEOPLE.bulk.table.person, PEOPLE.bulk.table.result]);
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([PEOPLE.bulk.table.line, PEOPLE.bulk.table.person, PEOPLE.bulk.table.detail, PEOPLE.bulk.table.result]);
     expect(within(table).getAllByRole('row')).toHaveLength(3); // the header and the two lines
+    // one line a row: a person's details are a column of their own, not a second line under the name
+    expect(expectOneLineRows(table, { inline: [PEOPLE.bulk.table.result] })).toHaveLength(2);
     expect(within(table).getByText(PEOPLE.bulk.problems.email)).toBeTruthy();
   });
 

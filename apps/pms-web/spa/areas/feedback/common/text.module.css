@@ -1,6 +1,18 @@
-/* The area's few text styles that no kit component gives: a muted line, a sentence of explanation and a group's title. Tokens only. */
+/* The area's few text styles that no kit component gives: a muted line (12), a form's helper text (13), a sentence of explanation and a group's title. Tokens only. */
 @layer components {
+  /* quiet text in a row, a list or a card: the meta size, 12 muted */
   .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  /* helper text in a form: 13 */
+  .help {
     color: var(--color-text-muted);
     font-family: var(--text-help-family);
     font-size: var(--text-help);

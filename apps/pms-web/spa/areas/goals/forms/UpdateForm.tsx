@@ -4,7 +4,7 @@ import { Checkbox, NumberField, TextArea, toast } from '@pms/ui';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useWrite } from '../../../shared/write.ts';
 import { Choice } from '../components/Choice.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { Refusal } from '../components/Refusal.tsx';
 import { GOALS } from '../copy.ts';
 import { formatValue } from '../model.ts';
@@ -42,7 +42,7 @@ export function UpdateForm({ kr, onDone, onPending }: FormProps & { kr: WsOkrKey
   const unit = unitLabel(kr.metric, kr.unit);
   return (
     <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
-      <Muted as="p">{GOALS.update.last(formatValue(kr.metric, kr.unit, kr.currentValue), formatValue(kr.metric, kr.unit, kr.targetValue))}</Muted>
+      <Note>{GOALS.update.last(formatValue(kr.metric, kr.unit, kr.currentValue), formatValue(kr.metric, kr.unit, kr.targetValue))}</Note>
       {boolean ? (
         <Checkbox label={GOALS.update.milestoneDone} description={GOALS.update.doneHelp} isSelected={done} onChange={setDone} autoFocus />
       ) : (

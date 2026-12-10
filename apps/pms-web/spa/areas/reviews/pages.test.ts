@@ -19,6 +19,7 @@ import { formatDate, istToday } from '../../format.ts';
 import { PAGE_STATES } from '../../shared/copy.ts';
 import { stateTone } from '../../shared/status/stateTone.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
+import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
 import { sharedDueNote } from './team/TeamTiles.tsx';
@@ -250,7 +251,10 @@ describe('Team reviews', () => {
     expect(card.contains(table) && card.closest('[data-tour="reviews.list"]') !== null).toBe(true);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => /Report [AC]\d/.exec(row.textContent ?? '')?.[0])).toEqual(['Report A1', 'Report A2', 'Report C1']);
-    expect(within(rows[2] as HTMLElement).getByText(REVIEWS.team.skipLevel)).toBeTruthy();
+    // a row is one line (44 high): the designation, and the skip-level line, are not in it
+    expect(expectOneLineRows(table)).toHaveLength(3);
+    expect(rows[0]?.textContent).not.toContain('Engineer');
+    expect(rows[2]?.textContent).not.toContain('Reports to');
     expect(within(rows[0] as HTMLElement).getByText(REVIEWS.team.assessment.open)).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getByTitle('Meets expectations').textContent).toBe('Meets');
     // a grade wears its tier's colour, as on Calibration: never the plain grey chip
@@ -306,6 +310,16 @@ describe('Team reviews', () => {
   });
 });
 
+describe('Team reviews: the designation moved out of the row', () => {
+  it("is in the review the row opens: its summary says the person's role", async () => {
+    const detail = reviewDetail({ viewer: { self: false, manager: true, recordedManager: true, admin: false } });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    const summary = await screen.findByRole('group', { name: REVIEWS.review.summary.heading });
+    expect(within(summary).getByText(REVIEWS.review.summary.role)).toBeTruthy();
+    expect(within(summary).getByText('Engineer')).toBeTruthy();
+  });
+});
+
 describe('Cycles', () => {
   it('lists the cycles with how far each has got, the latest as figures that open it, and a drawer for one', async () => {
     const cycles = [summary(2, 'self_review'), summary(1, 'closed', { total: 8, selfSubmitted: 8, managerSubmitted: 8, graded: 8, published: 8, acknowledged: 8 })];
@@ -328,6 +342,7 @@ describe('Cycles', () => {
     expect(card.closest('[data-tour="reviews.list"]')).toBeTruthy();
     expect(screen.getByRole('group', { name: REVIEWS.cycles.tiles.label(cycles[0]?.name ?? '') })).toBeTruthy(); // the figures say which cycle they are of
     expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(expectOneLineRows(table)).toHaveLength(2);
     expect(within(table).getByText('5 of 8')).toBeTruthy();
     expect([...document.querySelectorAll('[data-component="kpi-strip-item"]')]).toHaveLength(4);
     // each row, and each figure, is a real link to the cycle's drawer at its own address
@@ -336,6 +351,17 @@ describe('Cycles', () => {
     await act(() => router.navigate({ href: `/reviews?tab=cycles&detail=${fakeId(2)}` }));
     const drawer = await screen.findByRole('dialog', { name: 'Half year 2' });
     expect(await within(drawer).findByText('Report A2')).toBeTruthy();
+    // the people table in the drawer: the manager is a column of its own, not a second line under the name
+    const people = within(drawer).getByRole('table', { name: REVIEWS.cycles.drawer.peopleCaption });
+    expect(within(people).getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+      REVIEWS.cycles.drawer.columns.person,
+      REVIEWS.cycles.drawer.columns.manager,
+      REVIEWS.cycles.drawer.columns.self,
+      REVIEWS.cycles.drawer.columns.assessment,
+    ]);
+    expect(expectOneLineRows(people)).toHaveLength(2);
+    expect(within(within(people).getAllByRole('row')[1] as HTMLElement).getByText('Manager A')).toBeTruthy();
+    expect(within(within(people).getAllByRole('row')[2] as HTMLElement).getByText(REVIEWS.cycles.drawer.noManager)).toBeTruthy();
     expect(within(drawer).getByRole('button', { name: REVIEWS.cycles.advance.self_review.action })).toBeTruthy();
     expect(within(drawer).getByText(REVIEWS.cycles.extend.title)).toBeTruthy();
     expect(reads(worker, 'GET /api/v1/reviews/cycles?')).toBe(0);
@@ -552,6 +578,7 @@ describe('Calibration', () => {
     const table = screen.getByRole('table', { name: REVIEWS.calibration.caption });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2); // the people the tiles count: the admin's own review is held back from the table and from the figures
+    expectOneLineRows(table);
     expect(within(table).queryByText(REVIEWS.calibration.table.held)).toBeNull();
     expect(screen.getByText(REVIEWS.calibration.table.page.range(1, 2, 2))).toBeTruthy();
     expect(screen.getByRole('group', { name: REVIEWS.calibration.tiles.inCycle }).textContent).toContain('2'); // two in the cycle, two listed
@@ -622,6 +649,7 @@ describe('Grade scale', () => {
     // a compact table, best first, each row opening its grade's drawer; the share is the last column
     const table = screen.getByRole('table', { name: REVIEWS.grades.caption });
     expect(within(table).getAllByRole('row')).toHaveLength(6);
+    expectOneLineRows(table);
     expect(within(table).getAllByRole('columnheader').map((head) => head.textContent).at(-1)).toBe(REVIEWS.grades.columns.share);
     const edit = async (name: string, change: (drawer: HTMLElement) => void): Promise<void> => {
       // the row's link is the grade's address

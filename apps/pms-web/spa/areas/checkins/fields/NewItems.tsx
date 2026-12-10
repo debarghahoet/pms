@@ -72,7 +72,7 @@ export function NewItems({ values, onChange, errors, record, max }: CheckinField
           {EDITOR.addItem}
         </Button>
         {full ? (
-          <p id={fullId} className={checkins.muted}>
+          <p id={fullId} className={checkins.help}>
             {EDITOR.itemsFull(max)}
           </p>
         ) : null}

@@ -3,7 +3,7 @@
 import { Button, InlineMessage, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { Block } from '../components/frames.tsx';
-import { Muted } from '../components/text.tsx';
+import { Note } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './bulk.module.css';
 import type { CsvPerson } from './csv.ts';
@@ -34,9 +34,9 @@ export function RunStep({ lines, run, ready, focusTitle }: RunStepProps): ReactN
           valueText={words.running.progress(run.progress.done, run.progress.total)}
         />
         {run.halted ? <InlineMessage variant="warning">{words.result.stoppedNote}</InlineMessage> : null}
-        <Muted as="p" role="status">
+        <Note role="status">
           {status}
-        </Muted>
+        </Note>
       </Block>
       <LinesTable
         lines={lines}

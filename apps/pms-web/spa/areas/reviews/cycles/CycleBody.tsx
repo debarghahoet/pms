@@ -58,9 +58,11 @@ export function CycleBody({ detail, summary, today, viewOnly }: CycleBodyProps):
           rowKey={(row) => row.id}
           empty={<InlineMessage variant="info">{D.empty}</InlineMessage>}
           columns={[
-            { id: 'person', header: D.columns.person, width: '44%', cell: (row) => <PersonCell name={row.subject.displayName} line={row.manager?.displayName ?? D.noManager} /> },
-            { id: 'self', header: D.columns.self, width: '28%', cell: (row) => <Done done={row.selfSubmitted} /> },
-            { id: 'assessment', header: D.columns.assessment, width: '28%', cell: (row) => <Done done={row.managerSubmitted} /> },
+            { id: 'person', header: D.columns.person, width: '34%', cell: (row) => <PersonCell name={row.subject.displayName} /> },
+            // the manager has a column of its own: who writes each assessment is read down it, not under a name
+            { id: 'manager', header: D.columns.manager, width: '26%', cell: (row) => row.manager?.displayName ?? D.noManager },
+            { id: 'self', header: D.columns.self, width: '20%', cell: (row) => <Done done={row.selfSubmitted} /> },
+            { id: 'assessment', header: D.columns.assessment, width: '20%', cell: (row) => <Done done={row.managerSubmitted} /> },
           ]}
         />
       </DrawerSection>

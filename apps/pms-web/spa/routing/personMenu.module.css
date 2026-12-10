@@ -123,11 +123,11 @@
 
   .role {
     color: var(--color-text-muted);
-    font-family: var(--text-help-family);
-    font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
-    line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
   }
 
   /* the Help section's label: a quiet overline over the tour entries, lined up with the items' words */

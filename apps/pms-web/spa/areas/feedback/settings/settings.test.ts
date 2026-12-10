@@ -5,6 +5,7 @@ import { WS_FEEDBACK_ENDPOINTS } from '@pms/contracts/api';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { on, signedIn } from '../../../testing/fakeWorker.ts';
+import { expectOneLineRows } from '../../../testing/oneLine.ts';
 import { QUESTION_MAX, QUESTIONS_MAX } from '../common/limits.ts';
 import { FEEDBACK } from '../copy.ts';
 import { openFeedback, posts, press, QUESTIONS, useFeedbackTestSetup } from '../fixtures.ts';
@@ -28,6 +29,7 @@ describe('Feedback: the question settings', () => {
     await openFeedback(signedIn(ADMIN, settings()), '/feedback/settings');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const table = screen.getByRole('table', { name: FEEDBACK.settings.card });
+    expect(expectOneLineRows(table).length).toBeGreaterThan(0);
     expect(within(table).getAllByRole('row')).toHaveLength(QUESTIONS.length + 1);
     expect(within(table).getByText(FEEDBACK.settings.kinds.rating)).toBeTruthy();
     const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));

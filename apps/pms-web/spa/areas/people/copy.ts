@@ -330,7 +330,7 @@ export const PEOPLE = {
     help: 'Upload a CSV file or paste one in. Each line is one person. Managers in the same file can come in any order.',
     columnsHeading: 'Columns, in this order',
     columnsLine: dotted(BULK_COLUMNS),
-    table: { line: 'Line', person: 'Person', result: 'Result' },
+    table: { line: 'Line', person: 'Person', detail: 'Details', result: 'Result' },
     template: 'Download template',
     templateName: 'people-template.csv',
     upload: 'Upload a CSV file',

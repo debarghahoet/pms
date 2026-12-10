@@ -139,7 +139,6 @@ export const REVIEWS = {
     columns: { person: 'Person', self: 'Self review', assessment: 'Assessment', grade: 'Proposed grade', due: 'Due' },
     self: { submitted: 'Sent', waiting: 'Not sent' },
     assessment: { submitted: 'Written', open: 'To write', waiting: 'Not open yet', missed: 'Not written', above: 'Their manager writes it' },
-    skipLevel: 'Reports to someone on your team',
     noMatch: { title: 'Nothing to write', body: 'Every assessment you can write is done.', action: 'Show everyone' },
     empty: {
       title: 'No reviews for your team yet',
@@ -453,6 +452,7 @@ export const REVIEWS = {
     summary: {
       heading: 'About this review',
       person: 'Person',
+      role: 'Role',
       manager: 'Manager',
       period: 'Period',
       selfDue: 'Self review due',

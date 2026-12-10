@@ -19,8 +19,8 @@
   .questionText {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
     overflow-wrap: anywhere;
   }
 
@@ -51,8 +51,8 @@
   /* who wrote it, as a muted word: a kind of reviewer, not a state */
   .relation {
     color: var(--color-text-muted);
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
   }
 
   .commentHead {

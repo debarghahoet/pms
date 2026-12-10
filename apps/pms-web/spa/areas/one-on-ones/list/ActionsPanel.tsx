@@ -50,7 +50,6 @@ export function ActionsPanel({ actions, search, today, me, viewOnly, onSchedule,
         columns={columns}
         rows={actions?.items ?? []}
         rowKey={(row) => row.item.id}
-        density="control"
         icon="tasks"
         truncated={actions?.hasMore === true}
         empty={{ message: state === 'done' ? words.done : owner === 'them' ? words.them : words.message, ...(viewOnly ? {} : { action: { label: ONE_ON_ONES.empty.action, onPress: onSchedule } }) }}

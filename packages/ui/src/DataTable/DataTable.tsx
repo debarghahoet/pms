@@ -41,7 +41,7 @@ export interface DataTableProps<T> {
   loading?: boolean;
   /** Shown in the body when there are no rows and it is not loading (an EmptyState). */
   empty?: ReactNode;
-  /** regular: 40 px rows (default). compact: 32 px. control: 48 px, for rows that hold a control. */
+  /** regular: 44 px rows (default). compact: 32 px. control: 48 px, which the standard does not have: a control fits a regular row. */
   density?: 'regular' | 'compact' | 'control';
   /**
    * The table sits inside a card that already has its edge: no border, radius or shadow of its own, and the header row stays at
@@ -49,8 +49,9 @@ export interface DataTableProps<T> {
    */
   flush?: boolean;
   /**
-   * One line to a cell, at a fixed row height: a long text fades out at its edge (the kit's lint forbids an ellipsis, which would hide
-   * meaningful text) and is whole in the cell's tooltip, so every row is the same height and the columns keep their widths.
+   * One line to a cell, at a fixed row height (ui-standards: Table, 1.7). On unless turned off: a long text fades out at its edge (the
+   * kit's lint forbids an ellipsis, which would hide meaningful text) and is whole in the cell's tooltip, so every row is the same
+   * height (44, or 32 compact) and the columns keep their widths. A second line of meta belongs in the row's drawer, not in the cell.
    */
   truncate?: boolean;
   /** The column the table is sorted by, and which way. */
@@ -112,7 +113,7 @@ function followRowLink(event: MouseEvent<HTMLTableRowElement>): void {
  * Roles are written out, because the stacked layout changes `display`, which can drop them.
  * Columns have a fixed layout, so loading, loaded and empty bodies keep the same column boxes.
  */
-export function DataTable<T>({ caption, showCaption = false, columns, rows, rowKey, rowHref, loading = false, empty, density = 'regular', flush = false, truncate = false, sort, onSort, className }: DataTableProps<T>): ReactElement {
+export function DataTable<T>({ caption, showCaption = false, columns, rows, rowKey, rowHref, loading = false, empty, density = 'regular', flush = false, truncate = true, sort, onSort, className }: DataTableProps<T>): ReactElement {
   const captionId = useId();
   const skeleton = useSkeleton(loading);
   const isEmpty = !loading && rows.length === 0;

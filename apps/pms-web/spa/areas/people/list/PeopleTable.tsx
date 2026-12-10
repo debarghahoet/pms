@@ -22,10 +22,12 @@ export interface PeopleTableProps<T> {
   /** What the card says with no rows: from `emptyCardOf`. */
   empty: { message: string; action?: { label: string; onPress: () => void } | undefined };
   more?: { label: string; items: readonly MenuAction[] };
+  /** compact (32) by default; the admin roster is regular (44). */
+  density?: 'regular' | 'compact';
 }
 
 /** A page of people in a table card, with its states (loading, failed, empty) in the card's own height and its pager in the foot. */
-export function PeopleTable<T>({ heading, info, caption, columns, list, rowKey, rowHref, page, onPage, empty, more }: PeopleTableProps<T>): ReactNode {
+export function PeopleTable<T>({ heading, info, caption, columns, list, rowKey, rowHref, page, onPage, empty, more, density }: PeopleTableProps<T>): ReactNode {
   // an empty list says so through the announcer: the card's own line is not live
   const none = list.total === 0 && list.settled;
   useEffect(() => {
@@ -44,6 +46,7 @@ export function PeopleTable<T>({ heading, info, caption, columns, list, rowKey, 
       empty={list.total === 0 && list.settled ? empty : undefined}
       failed={list.failed ? <ListFailed onRetry={list.retry} /> : undefined}
       {...(more === undefined ? {} : { more })}
+      {...(density === undefined ? {} : { density })}
       footer={<PeoplePager page={page} pageSize={PAGE_SIZE} total={list.total} onPage={onPage} />}
     />
   );
