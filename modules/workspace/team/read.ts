@@ -16,7 +16,7 @@ const DAY_MS = 86_400_000;
 const LINE = primaryLine('rl');
 
 /** The most rows each read holds; a team or a person with more is shown the figures of the first. */
-export const LIMITS = { people: 500, goals: 6000, targets: 2000, meetings: 1000, feedback: 1, grades: 5, seriesGoals: 2000, seriesUpdates: 3000, prevUpdates: 6000 } as const;
+export const LIMITS = { people: 500, goals: 6000, targets: 2000, meetings: 1000, grades: 5, seriesGoals: 2000, seriesUpdates: 3000, prevUpdates: 6000 } as const;
 
 /** Whose rows an answer covers. */
 export type Scope = { readonly kind: 'team' } | { readonly kind: 'person'; readonly id: string };
@@ -231,10 +231,12 @@ export function teamStatements(ctx: WsContext, scope: Scope, w: TeamWindow): Stm
           AND NOT EXISTS (SELECT 1 FROM employment_period e WHERE e.person_id = r.subject_person_id AND e.exited_on IS NULL AND e.joined_on > r.record_on)
         GROUP BY r.subject_person_id`,
     ),
-    // AT.checkinsDue: the check-ins still to hold for each person: when the earliest is due and how many are past it
+    // AT.checkinsDue: the check-ins still to hold for each person, in a window that is open now and not yet closed (as My tasks reads them,
+    // the grace period included): when the earliest is due and how many are past their date
     run(
-      `SELECT a.subject_person_id AS person_id, MIN(a.due_at) AS next_due, COALESCE(SUM(a.due_at < :now), 0) AS overdue FROM assignment a
-        WHERE a.kind = 'checkin' AND ${STILL_TO_HOLD} AND ${inScope('a.subject_person_id')}
+      `SELECT a.subject_person_id AS person_id, MIN(a.due_at) AS next_due, COALESCE(SUM(a.due_at < :now), 0) AS overdue
+         FROM assignment a JOIN cycle_window w ON w.id = a.window_id
+        WHERE a.kind = 'checkin' AND ${STILL_TO_HOLD} AND w.open_at <= :now AND :now <= a.close_at AND ${inScope('a.subject_person_id')}
         GROUP BY a.subject_person_id`,
     ),
     // AT.seriesGoals and AT.seriesUpdates: the chart's goals (those of the people in scope that touch its weeks) and their updates, newest first (Home's reads)

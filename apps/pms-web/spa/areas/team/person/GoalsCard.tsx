@@ -51,7 +51,7 @@ export function GoalsCard({ goals }: { goals: WsTeamPerson['goals'] }): ReactNod
         columns={GOAL_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
         rows={goals.items}
         rowKey={(g) => g.id}
-        rowHref={(g) => `/goals?objective=${g.id}`}
+        rowHref={(g) => `/goals?view=team&objective=${g.id}`}
       />
     </Card>
   );

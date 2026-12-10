@@ -451,6 +451,7 @@ describe('My team: the empty team, errors and loading', () => {
       columns: Array.from(root.querySelectorAll('thead th')).map((th) => th.textContent),
       picker: Array.from(root.querySelectorAll('[data-component="period-picker"] button')).map((b) => b.className),
       toolbar: root.querySelector('[data-component="toolbar"]')?.className,
+      toolbarStart: root.querySelector('[data-component="toolbar"] [data-slot="start"]')?.textContent, // the filter is in the skeleton, whole
     });
     const skeleton = shape(region);
     expect(pickerButtons(region).trigger.textContent).toBe(''); // the picker's box, with no quarter yet
@@ -513,14 +514,14 @@ describe('Person: the page', () => {
     await open();
     const goals = section('Goals');
     const rows = within(goals).getAllByRole('row').slice(1);
-    expect(rows.map((row) => row.querySelector('a')?.getAttribute('href'))).toEqual([`/goals?objective=${fakeId(300)}`, `/goals?objective=${fakeId(301)}`]);
+    expect(rows.map((row) => row.querySelector('a')?.getAttribute('href'))).toEqual([`/goals?view=team&objective=${fakeId(300)}`, `/goals?view=team&objective=${fakeId(301)}`]);
     expect(rows[0]?.textContent).toContain('At risk');
     expect(rows[0]?.textContent).toContain('10%');
     const targets = section('Targets');
     const meter = within(targets).getByRole('progressbar');
     expect(meter.getAttribute('aria-valuetext')).toBe('30%');
     expect(targets.textContent).toContain('Behind pace');
-    expect(within(targets).getAllByRole('row')[1]?.querySelector('a')?.getAttribute('href')).toBe(`/targets?target=${fakeId(310)}`);
+    expect(within(targets).getAllByRole('row')[1]?.querySelector('a')?.getAttribute('href')).toBe(`/targets?view=team&target=${fakeId(310)}`);
   });
 
   it('lists the viewer\'s own 1:1s with the person, the check-in dates, the review stage with past grades as tier chips, and feedback counts only', async () => {

@@ -223,7 +223,7 @@ export const PERSON = {
       title: 'Reviews',
       current: 'Current cycle',
       grades: 'Past grades',
-      noCycle: 'No review cycle is running.',
+      noCycle: 'No review in the running cycle.',
       noGrades: 'No published grades yet.',
       more: 'More for reviews',
       open: 'Open the team’s reviews',

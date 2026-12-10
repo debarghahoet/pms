@@ -49,7 +49,7 @@ describe('My team: its own chunk', () => {
     const eager = [...seen].map(rel).sort();
     // the lazy pages are imported with `import()`, which the walk does not follow: nothing else may pull them in
     expect(eager.filter((file) => /^(model\.ts|pages\.tsx|person\/|components\/(People|Person|Progress|Standing|Team|Attention)Card)/.test(file))).toEqual([]);
-    expect(eager).toEqual(['columns.ts', 'components/AttentionItem.tsx', 'components/PeriodControl.tsx', 'copy.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
+    expect(eager).toEqual(['columns.ts', 'components/AttentionItem.tsx', 'components/PeriodControl.tsx', 'components/ShowFilter.tsx', 'copy.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
   });
 });
 

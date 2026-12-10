@@ -28,6 +28,13 @@ other entry. API-340 to 344 and 349 are the
 org table's own. Insights is a stub until its module agent fills it: an empty contract table and an empty server
 table, both already wired, with its SPA area at `/insights` (shown in the navigation to managers and admins only).
 
+My team (`modules/workspace/team`, SPA area `apps/pms-web/spa/areas/team`, `/team` and `/team/<id>`) reads the people below the signed-in
+person at any depth, the scope Home's team block and Insights use (`REPORTS_OF_ME_SQL`); an admin may open any one person. Its
+figures are Home's (it imports `home/measure.ts` and `home/period.ts`, so a number there is Home's for the same person and quarter),
+and what the feedback and reviews modules keep from someone it keeps too, as Insights does: nothing about the caller, given-unasked
+feedback only where it was shared with the manager chain, a grade only once published. A person out of reach is NOT_FOUND, the same
+as an unknown id. Both reads answer counts, titles, dates and statuses, never a note, an answer, an action item's text or a reviewer.
+
 Edit only your contract file and your module folder. Both tables are already wired: the contracts index and
 `API_ENDPOINTS` re-export your contract table, `modules/workspace/index.ts` concatenates your server table, and the
 adapter (`apps/pms-web/src/routes/workspace.ts`) serves every entry. Keep the two export names exactly as above.

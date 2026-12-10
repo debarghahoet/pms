@@ -37,7 +37,7 @@ export function TargetsCard({ targets }: { targets: WsTeamPerson['targets'] }): 
         columns={TARGET_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
         rows={targets.items}
         rowKey={(t) => t.id}
-        rowHref={(t) => `/targets?target=${t.id}`}
+        rowHref={(t) => `/targets?view=team&target=${t.id}`}
       />
     </Card>
   );

@@ -11,6 +11,7 @@ import { Dash, DashRow } from '../_kit/dash.tsx';
 import { AttentionItemSkeleton } from './components/AttentionItem.tsx';
 import attention from './components/attention.module.css';
 import { PeriodControl } from './components/PeriodControl.tsx';
+import { ShowFilter } from './components/ShowFilter.tsx';
 import styles from './components/team.module.css';
 import { GOAL_COLUMNS, PEOPLE_COLUMNS, TARGET_COLUMNS } from './columns.ts';
 import { PERSON, TEAM } from './copy.ts';
@@ -53,7 +54,7 @@ export function TeamPending(): ReactNode {
   return (
     <Page title={TEAM.title} meta={<SkeletonBar width="20%" />} busy>
       <Dash>
-        <Toolbar aria-label={TEAM.toolbar} className={cx(styles.toolbar)} end={<PeriodControl period={period} periods={[]} />} />
+        <Toolbar aria-label={TEAM.toolbar} className={cx(styles.toolbar)} start={<ShowFilter value={undefined} />} end={<PeriodControl period={period} periods={[]} />} />
         <KpiStrip>
           <FigureSkeleton label={TEAM.kpi.progress} />
           <FigureSkeleton label={TEAM.kpi.achievement} />

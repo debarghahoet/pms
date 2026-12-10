@@ -2,7 +2,7 @@
 // renders once, with its data, in rows of equal cards (the dashboard grid). The dashboard: the toolbar (who to show, the quarter), the four
 // figures, the people beside what needs the manager, then the team's progress beside where its goals stand; a row opens the person in a
 // drawer in the address, which leads on to their page.
-import { FilterSelect, Toolbar, cx } from '@pms/ui';
+import { Toolbar, cx } from '@pms/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, PageEmpty, PageError } from '../../shared/layout.tsx';
@@ -13,21 +13,17 @@ import { PeopleCard } from './components/PeopleCard.tsx';
 import { PeriodControl } from './components/PeriodControl.tsx';
 import { PersonDrawer } from './components/PersonDrawer.tsx';
 import { ProgressCard } from './components/ProgressCard.tsx';
+import { ShowFilter } from './components/ShowFilter.tsx';
 import { StandingCard } from './components/StandingCard.tsx';
 import { TeamKpis } from './components/TeamKpis.tsx';
 import styles from './components/team.module.css';
 import { TEAM } from './copy.ts';
 import { attentionRows } from './model.ts';
-import { teamHref, type TeamShow } from './route.ts';
+import { teamHref } from './route.ts';
 
 export { PersonPage } from './person/PersonPage.tsx';
 
 const teamApi = getRouteApi('/signed-in/team');
-
-const SHOW_OPTIONS = [
-  { id: 'direct', name: TEAM.filter.direct },
-  { id: 'attention', name: TEAM.filter.attention },
-] as const;
 
 export function TeamPage(): ReactNode {
   const { data: team, outOfDate } = teamApi.useLoaderData();
@@ -62,16 +58,7 @@ export function TeamPage(): ReactNode {
         <Toolbar
           className={cx(styles.toolbar)}
           aria-label={TEAM.toolbar}
-          start={
-            <FilterSelect
-              label={TEAM.filter.label}
-              allLabel={TEAM.filter.everyone}
-              options={SHOW_OPTIONS}
-              value={search.show}
-              onChange={(id) => go({ show: id === 'direct' || id === 'attention' ? (id as TeamShow) : undefined })}
-              labels={{ search: TEAM.filter.search, noMatches: TEAM.filter.noMatches }}
-            />
-          }
+          start={<ShowFilter value={search.show} onChange={(show) => go({ show })} />}
           end={<PeriodControl period={search.period ?? current} periods={team.periods.quarters} current={current} onChange={(period) => go({ period })} />}
         />
         <TeamKpis data={team} />
