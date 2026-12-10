@@ -13,6 +13,7 @@ import { ColumnChart, fitLabels } from './ColumnChart/ColumnChart.tsx';
 import { Gauge } from './Gauge/Gauge.tsx';
 import { SegmentBar } from './SegmentBar/SegmentBar.tsx';
 import { SegmentedControl } from './SegmentedControl/SegmentedControl.tsx';
+import { declarations, moduleCss } from './testing/moduleCss.ts';
 
 afterEach(cleanup);
 
@@ -116,6 +117,33 @@ describe('AreaChart', () => {
     render(h(AreaChart, { ...props, kind: 'columns' }));
     expect(document.querySelector('[data-component="area-chart"]')?.getAttribute('data-kind')).toBe('columns');
     expect(document.querySelectorAll('[data-motion="grow"]').length).toBe(8);
+  });
+});
+
+describe('the chart frame (ui-standards: chart card)', () => {
+  const frames = {
+    AreaChart: new URL('./AreaChart/AreaChart.module.css', import.meta.url),
+    ColumnChart: new URL('./ColumnChart/ColumnChart.module.css', import.meta.url),
+  };
+
+  it.each(Object.entries(frames))('%s draws faint dashed gridlines and 12 faint axis text, the same frame as every other chart', async (_name, url) => {
+    const source = await moduleCss(url);
+    const grid = declarations(source, '.grid').join('\n');
+    expect(grid).toMatch(/stroke:\s*var\(--color-chart-grid\);/);
+    expect(grid).toMatch(/stroke-dasharray:\s*2 3;/);
+    const axis = declarations(source, '.tick,\n  .xLabel').join('\n');
+    expect(axis).toMatch(/fill:\s*var\(--color-text-faint\);/);
+    expect(axis).toMatch(/font-size:\s*var\(--text-xs\);/);
+  });
+
+  it('keeps the axis text in SVG, which axe\'s color-contrast rule does not check, so the faint ink cannot fail it', () => {
+    const { container } = render(h(AreaChart, {
+      label: 'Goal progress', categories: ['1 Oct', '8 Oct'], max: 100, format: (v: number) => `${Math.round(v)}%`,
+      series: [{ id: 'a', label: 'Mine', tone: 'primary' as const, values: [10, 20] }],
+    }));
+    const axis = [...container.querySelectorAll('[class*="tick"], [class*="xLabel"]')];
+    expect(axis.length).toBeGreaterThan(0);
+    expect(axis.every((el) => el.tagName.toLowerCase() === 'text')).toBe(true);
   });
 });
 

@@ -162,16 +162,18 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
                 {...(column.sortable ? { 'aria-sort': sort?.id === column.id ? sort.direction : 'none' } : {})}
                 {...(column.width ? { style: { inlineSize: column.width } } : {})}
               >
-                {column.hideHeader ? (
-                  <VisuallyHidden elementType="span">{column.header}</VisuallyHidden>
-                ) : column.sortable ? (
-                  <button type="button" className={styles.sortButton} onClick={() => onSort?.(column.id)}>
-                    {column.header}
-                    <span className={styles.sortMark} aria-hidden="true" data-direction={sort?.id === column.id ? sort.direction : undefined} />
-                  </button>
-                ) : (
-                  column.header
-                )}
+                <span className={styles.headLabel}>
+                  {column.hideHeader ? (
+                    <VisuallyHidden elementType="span">{column.header}</VisuallyHidden>
+                  ) : column.sortable ? (
+                    <button type="button" className={styles.sortButton} onClick={() => onSort?.(column.id)}>
+                      {column.header}
+                      <span className={styles.sortMark} aria-hidden="true" data-direction={sort?.id === column.id ? sort.direction : undefined} />
+                    </button>
+                  ) : (
+                    column.header
+                  )}
+                </span>
               </th>
             ))}
           </tr>

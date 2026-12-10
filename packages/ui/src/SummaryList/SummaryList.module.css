@@ -1,14 +1,14 @@
-/* CMP-30 SummaryList: the card ladder's first two rungs, inside a group 8 < between groups 16. */
+/* CMP-30 SummaryList: the ladder's rungs (ui-standards 2): label to value 4 < between fields 12, in every layout (stacked, rows, tiles). */
 @layer components {
   .list {
     display: grid;
-    gap: var(--space-4);                       /* between groups */
+    gap: var(--space-3);                       /* between fields */
     margin: 0;
   }
   .group {
     display: grid;
     align-content: start;
-    gap: var(--space-2);                       /* inside a group */
+    gap: var(--space-1);                       /* label to value, stacked or side by side */
   }
   .term {
     font-size: var(--text-label);
@@ -43,7 +43,7 @@
   @media (width >= 600px) {
     .list[data-variant="rows"] {
       grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-      column-gap: var(--space-4);
+      column-gap: var(--space-1);                /* label to value, side by side: the same 4 as stacked (the subgrid's own gap says it too) */
     }
     .list[data-variant="rows"] .group {
       grid-column: 1 / -1;

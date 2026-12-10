@@ -13,8 +13,8 @@
 ## 3. Tokens
 | Part | Property | Token |
 |---|---|---|
-| list | gap between groups | --space-4 (card ladder, rung 2) |
-| group | gap inside | --space-2 (card ladder, rung 1) |
+| list | gap between fields | --space-3 (12; ui-standards 2, items in a list) |
+| group | gap inside: label to value, stacked or side by side | --space-1 (4; ui-standards 2, lines of one item) |
 | term | type | --text-label (+ -lh, -weight, -tracking), --color-text |
 | value | type | --text-ui (+ …), --color-text; empty: --color-text-muted |
 | tile value | type | --text-figure (+ …), --text-figure-numeric |

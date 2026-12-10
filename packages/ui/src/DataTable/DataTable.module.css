@@ -53,18 +53,26 @@
     border-block-end: var(--size-border) solid var(--color-border);
     background-color: var(--color-bg-canvas);
     color: var(--color-text-muted);
-    font-size: var(--text-help);                              /* a quiet header: smaller and muted, over a hairline */
-    line-height: var(--text-help-lh);
-    font-weight: var(--text-label-weight);
-    letter-spacing: var(--text-help-tracking);
+    font-size: var(--text-xs);                                /* a quiet header: 12, muted, over a hairline (ui-standards: table header) */
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
     text-align: start;
     vertical-align: middle;
     overflow: hidden;
-    white-space: nowrap;                                      /* a header stays on one line and fades out at its edge (ui-standards 1.7); its words are all in the page */
+    white-space: nowrap;                                      /* a header stays on one line (ui-standards 1.7); its words are all in the page */
+  }
+  /* The fade at a header's edge is on its words (this inner box), never on the cell: a mask on the cell would fade its hairline too. */
+  .headLabel {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
     mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
   }
   .headCell[data-align="end"] {
     text-align: end;
+  }
+  .headCell[data-align="end"] > .headLabel {
     mask-image: none;
   }
 
@@ -128,14 +136,15 @@
   .root[data-truncate] .cell {
     overflow: hidden;
     white-space: nowrap;
-    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
   }
-  .root[data-truncate] .cell[data-align="end"] {
-    mask-image: none;
-  }
+  /* the fade is on the content box, not the cell: a mask on the cell would fade the row's rule at every column */
   .root[data-truncate] .content {
     flex-wrap: nowrap;
     overflow: hidden;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
+  }
+  .root[data-truncate] .cell[data-align="end"] > .content {
+    mask-image: none;
   }
 
   /* the content box: one chip or line high at least, so a skeleton row and a real row are the same height */
@@ -247,11 +256,11 @@
     .root[data-truncate] .cell:not([data-row-header], [data-header="hidden"]) {
       overflow: visible;
       white-space: normal;
-      mask-image: none;
     }
     .root[data-truncate] .cell:not([data-row-header], [data-header="hidden"]) > .content {
       flex-wrap: wrap;
       overflow: visible;
+      mask-image: none;
     }
     .cell:is([data-row-header], [data-header="hidden"]) > .content {
       grid-column: 1 / -1;                                    /* the title line, and a line without a label, use the full width */

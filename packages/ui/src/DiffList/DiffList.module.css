@@ -26,10 +26,10 @@
     font-weight: var(--font-weight-regular);
   }
   .meta {
-    font-size: var(--text-help);
-    line-height: var(--text-help-lh);
-    font-weight: var(--text-help-weight);
-    letter-spacing: var(--text-help-tracking);
+    font-size: var(--text-xs);                                /* a list row's meta line: 12 muted (ui-standards: list row) */
+    line-height: var(--text-xs-lh);
+    font-weight: var(--text-xs-weight);
+    letter-spacing: var(--text-xs-tracking);
     color: var(--color-text-muted);
   }
 }

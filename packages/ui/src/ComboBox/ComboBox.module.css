@@ -129,11 +129,11 @@
   }
   .detail {
     color: var(--color-text-muted);
-    font-family: var(--text-help-family);
-    font-size: var(--text-help);
-    font-weight: var(--text-help-weight);
-    line-height: var(--text-help-lh);
-    letter-spacing: var(--text-help-tracking);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);                                /* an option's meta line: 12 muted (ui-standards: list row) */
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
   }
   .tick {
     flex: none;

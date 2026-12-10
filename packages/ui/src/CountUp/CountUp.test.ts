@@ -3,15 +3,19 @@ import { act, cleanup, render } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { declarations, moduleCss } from '../testing/moduleCss.ts';
-import { COUNT_UP_MS, CountUp, type CountUpProps } from './CountUp.tsx';
+import { COUNT_UP_STEPS, CountUp, type CountUpProps, motionToken } from './CountUp.tsx';
 
+// tokens.css is not loaded in a unit test, so the root carries the token the way tokens.css sets it (200ms; 0ms under reduced motion)
+const COUNT_UP_MS = COUNT_UP_STEPS * 200;
 let reduced = false;
 beforeEach(() => {
   reduced = false;
+  document.documentElement.style.setProperty('--motion-slow', '200ms');
   vi.useFakeTimers();
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
 });
 afterEach(() => {
+  document.documentElement.style.removeProperty('--motion-slow');
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -30,7 +34,7 @@ describe('CountUp', () => {
     expect(document.querySelectorAll('[data-component="count-up"] [aria-hidden="true"]')).toHaveLength(2);
   });
 
-  it('counts from 0 to the value in about 400 ms, then stands on it', () => {
+  it('counts from 0 to the value over two motion-slow steps, then stands on it', () => {
     render(show({ value: 100 }));
     expect(COUNT_UP_MS).toBe(400);
     expect(live()).toBe('0');
@@ -89,6 +93,39 @@ describe('CountUp', () => {
     expect(live()).toBe('80');
     rerender(show({ value: 20 }));
     expect(live()).toBe('20');
+  });
+
+  it('takes its duration from the motion token: a longer token counts longer, a 0 token (reduced motion in tokens.css) shows the value at once, a given duration wins', () => {
+    document.documentElement.style.setProperty('--motion-slow', '500ms');
+    const { unmount } = render(show({ value: 100 }));
+    act(() => vi.advanceTimersByTime(COUNT_UP_MS + 50)); // 450 ms: past 2 x 200, short of 2 x 500
+    expect(Number(live())).toBeLessThan(100);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(live()).toBe('100');
+    unmount();
+    document.documentElement.style.setProperty('--motion-slow', '0ms');
+    render(show({ value: 100 }));
+    expect(live()).toBe('100');
+    cleanup();
+    document.documentElement.style.setProperty('--motion-slow', '0ms');
+    render(show({ value: 100, duration: 300 }));
+    expect(live()).toBe('0');
+    act(() => vi.advanceTimersByTime(350));
+    expect(live()).toBe('100');
+  });
+
+  it('reads a motion token in ms or s, and says NaN where there is none', () => {
+    document.documentElement.style.setProperty('--motion-slow', '0.2s');
+    expect(motionToken('--motion-slow')).toBe(200);
+    document.documentElement.style.setProperty('--motion-slow', '120ms');
+    expect(motionToken('--motion-slow')).toBe(120);
+    expect(motionToken('--motion-nothing')).toBeNaN();
+  });
+
+  it('has no literal duration in its source', async () => {
+    const source = await moduleCss(new URL('./CountUp.tsx', import.meta.url));
+    expect(source).not.toMatch(/=\s*400\b/);
+    expect(source).toMatch(/--motion-slow/);
   });
 
   it('stops counting when it is removed', () => {
