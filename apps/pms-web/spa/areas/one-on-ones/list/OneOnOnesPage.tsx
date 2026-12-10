@@ -57,9 +57,9 @@ export function OneOnOnesPage(): ReactNode {
           ) : (
             <>
               {tab === 'actions' ? (
-                <ActionsPanel actions={data.actions} search={search} today={today} me={me} viewOnly={viewOnly} onSchedule={openSchedule} tiles={tiles} />
+                <ActionsPanel actions={data.actions} search={search} today={today} me={me} viewOnly={viewOnly} tiles={tiles} />
               ) : (
-                <MeetingsPanel list={data.list} tab={tab} search={search} today={today} me={me} viewOnly={viewOnly} onSchedule={openSchedule} tiles={tiles} />
+                <MeetingsPanel list={data.list} tab={tab} search={search} today={today} me={me} tiles={tiles} />
               )}
             </>
           )}

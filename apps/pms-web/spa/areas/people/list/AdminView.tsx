@@ -1,9 +1,9 @@
 // The people admin, for an admin: a table of everyone with their state and invitation, filters by department and state,
 // and each row's actions. Admin only, so it is its own chunk (../lazy.ts).
-import { Button, toast } from '@pms/ui';
+import { toast } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { isViewingAs, useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
+import { isViewingAs, useViewOnly } from '../../../shared/viewAs/index.ts';
 import { ViewAsDialog } from '../../../shared/viewAs/ViewAsDialog.tsx';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { refusalMessage } from '../errors.ts';
@@ -25,13 +25,11 @@ export interface AdminViewProps {
   setSearch: (patch: Partial<PeopleSearch>) => void;
   personHref: (id: string) => string;
   actions: PersonActions;
-  onAdd: () => void;
-  onAddMany: () => void;
   /** The figures, between the toolbar and the table. */
   tiles?: ReactNode;
 }
 
-export function AdminView({ search, departments, setSearch, actions, personHref, onAdd, onAddMany, tiles }: AdminViewProps): ReactNode {
+export function AdminView({ search, departments, setSearch, actions, personHref, tiles }: AdminViewProps): ReactNode {
   const { api, session } = useWorkspace();
   const viewOnly = useViewOnly();
   const filters = filtersOf(search, true);
@@ -51,7 +49,6 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
           setViewOpen(true);
         },
   });
-  const write = viewOnlyProps(viewOnly);
   const test = useSendTestEmail((result) => {
     const words = PEOPLE.admin.testEmail;
     if (result.result === 'sent') toast.success(words.sent, { description: words.sentHelp });
@@ -80,11 +77,6 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
         showState
         departments={departments}
         onChange={setSearch}
-        actions={
-          <Button data-tour="people.bulk" {...write} onPress={onAddMany}>
-            {PEOPLE.admin.addMany}
-          </Button>
-        }
       />
       {tiles}
       <PeopleTable
@@ -98,13 +90,11 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
         page={filters.page}
         onPage={(page) => setSearch({ page: page <= 1 ? undefined : page })}
         more={{ label: PEOPLE.cards.more, items: moreItems }}
-        density="regular"
         empty={emptyCardOf({
           filtered: isFiltered(filters),
           noMatch: PEOPLE.admin.noMatch,
           empty: PEOPLE.admin.empty,
           onClear: () => setSearch({ q: undefined, department: undefined, state: undefined }),
-          ...(viewOnly ? {} : { add: { label: PEOPLE.admin.add, onPress: onAdd } }),
         })}
       />
       {viewing === null ? null : <ViewAsDialog api={api} person={viewing} isOpen={viewOpen} onOpenChange={setViewOpen} />}

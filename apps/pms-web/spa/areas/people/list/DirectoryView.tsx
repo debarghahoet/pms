@@ -2,7 +2,6 @@
 // details. It reads names, designations, departments and managers, and no address.
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { FilterBar } from '../components/FilterBar.tsx';
 import { Dash } from '../../_kit/dash.tsx';
@@ -22,15 +21,12 @@ export interface DirectoryViewProps {
   /** The address of a person's details over the list. */
   personHref: (id: string) => string;
   admin: boolean;
-  /** Opens the add drawer: the one thing to do in an empty directory, for an admin. */
-  onAdd: () => void;
   /** An admin's figures, between the toolbar and the table. */
   tiles?: ReactNode;
 }
 
-export function DirectoryView({ search, departments, setSearch, personHref, admin, onAdd, tiles }: DirectoryViewProps): ReactNode {
+export function DirectoryView({ search, departments, setSearch, personHref, admin, tiles }: DirectoryViewProps): ReactNode {
   const { api } = useWorkspace();
-  const viewOnly = useViewOnly();
   const filters = filtersOf(search, false);
   const read = useQuery({ ...directoryQuery(api, filters), placeholderData: keepPreviousData });
   const list = usePeopleList(read, filters.page, setSearch);
@@ -55,9 +51,8 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
         empty={emptyCardOf({
           filtered: isFiltered(filters),
           noMatch: PEOPLE.directory.noMatch,
-          empty: { title: PEOPLE.directory.empty.title, body: admin ? PEOPLE.directory.empty.admin : PEOPLE.directory.empty.other },
+          empty: admin ? PEOPLE.directory.empty.admin : PEOPLE.directory.empty.other,
           onClear: () => setSearch({ q: undefined, department: undefined, state: undefined }),
-          ...(admin && !viewOnly ? { add: { label: PEOPLE.admin.add, onPress: onAdd } } : {}),
         })}
       />
     </Dash>

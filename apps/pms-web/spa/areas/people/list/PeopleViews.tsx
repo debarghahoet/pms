@@ -20,30 +20,27 @@ export interface PeopleViewsProps {
   setSearch: (patch: Partial<PeopleSearch>) => void;
   personHref: (id: string) => string;
   actions: PersonActions;
-  onAdd: () => void;
-  onAddMany: () => void;
-  onAddDepartment: () => void;
   /** An admin's figures, shown in the directory and the people admin; none for anyone else. */
   tiles?: ReactNode;
 }
 
 /** The body of the view the address names. */
-function ViewBody({ admin, view, search, departments, setSearch, personHref, actions, onAdd, onAddMany, onAddDepartment, tiles }: PeopleViewsProps): ReactNode {
+function ViewBody({ admin, view, search, departments, setSearch, personHref, actions, tiles }: PeopleViewsProps): ReactNode {
   if (admin && view === 'admin') {
     return (
       <Suspense fallback={<ListSkeleton view="admin" filters={filtersOf(search, true)} tiles={tiles} />}>
-        <AdminView search={search} departments={departments} setSearch={setSearch} personHref={personHref} actions={actions} onAdd={onAdd} onAddMany={onAddMany} tiles={tiles} />
+        <AdminView search={search} departments={departments} setSearch={setSearch} personHref={personHref} actions={actions} tiles={tiles} />
       </Suspense>
     );
   }
   if (admin && view === 'departments') {
     return (
       <Suspense fallback={<ListSkeleton view="departments" filters={filtersOf({}, false)} />}>
-        <DepartmentsView departments={departments} peopleHref={(id) => hrefWith({}, { department: id })} onAdd={onAddDepartment} editHref={(id) => hrefWith({ view: 'departments' }, { dept: id })} />
+        <DepartmentsView departments={departments} peopleHref={(id) => hrefWith({}, { department: id })} editHref={(id) => hrefWith({ view: 'departments' }, { dept: id })} />
       </Suspense>
     );
   }
-  return <DirectoryView search={search} departments={departments} setSearch={setSearch} personHref={personHref} admin={admin} onAdd={onAdd} tiles={tiles} />;
+  return <DirectoryView search={search} departments={departments} setSearch={setSearch} personHref={personHref} admin={admin} tiles={tiles} />;
 }
 
 export function PeopleViews(props: PeopleViewsProps): ReactNode {

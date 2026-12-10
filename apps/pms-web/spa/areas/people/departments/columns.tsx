@@ -21,7 +21,7 @@ export function departmentColumns({ peopleHref }: DepartmentColumnsOptions): Dat
       header: words.columns.people,
       align: 'end',
       cell: (d) => (
-        <Link href={peopleHref(d.id)} variant="inline">
+        <Link href={peopleHref(d.id)} variant="standalone">
           {PEOPLE.count(d.peopleCount)}
         </Link>
       ),

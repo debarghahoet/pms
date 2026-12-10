@@ -17,7 +17,7 @@ export function summaryColumns(data: WsPeoplePerson | null, admin: WsPeopleAdmin
     {
       id: 'manager',
       label: words.manager,
-      value: data === null ? bar('55%') : data.manager === null ? PEOPLE.noManager : <Link href={hrefOf(data.manager.id)}>{data.manager.displayName}</Link>,
+      value: data === null ? bar('55%') : data.manager === null ? PEOPLE.noManager : <Link href={hrefOf(data.manager.id)} variant="standalone">{data.manager.displayName}</Link>,
     },
     { id: 'reports', label: words.reports, value: data === null ? bar('40%') : data.reportCount === 0 ? words.reportsNone : PEOPLE.count(data.reportCount) },
     ...(admin === undefined

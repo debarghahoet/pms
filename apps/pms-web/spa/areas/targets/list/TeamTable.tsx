@@ -71,8 +71,7 @@ export function TeamTable({ rows, search, viewOnly, isPeriod, empty, onAddEntry,
           label={TARGETS.team.rowActions}
           accessibleName={TARGETS.team.rowActionsLabel(row.subject.displayName, row.metricName)}
           items={items}
-          variant="quiet"
-          size="sm"
+          kind="more"
           align="end"
         />
       );
