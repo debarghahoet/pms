@@ -22,7 +22,8 @@ const CELLS: Record<PeopleColumnId, (row: WsInsightsPerson) => ReactNode> = {
   aligned: (row) => num(countOrDash(row.alignedPercent, INSIGHTS.tiles.percent)),
   target: (row) => num(countOrDash(row.targetAchievement, INSIGHTS.tiles.percent)),
   lastOneOnOne: (row) => num(row.lastOneOnOneOn === null ? INSIGHTS.people.never : formatDate(row.lastOneOnOneOn, { dense: true })),
-  feedback: (row) => num(INSIGHTS.people.feedbackPair(count(row.feedbackGiven), count(row.feedbackReceived))),
+  // none given and none received is no figure, not "0 / 0" (ui-standards, a figure over nothing)
+  feedback: (row) => num(row.feedbackGiven === 0 && row.feedbackReceived === 0 ? INSIGHTS.figures.dash : INSIGHTS.people.feedbackPair(count(row.feedbackGiven), count(row.feedbackReceived))),
   review: (row) =>
     row.reviewStage === null ? <Muted>{INSIGHTS.people.noReview}</Muted> : <StateChip kind="personReview" state={row.reviewStage}>{INSIGHTS.reviews.stageShort[row.reviewStage]}</StateChip>,
 };

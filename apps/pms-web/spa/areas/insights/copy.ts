@@ -192,7 +192,8 @@ export const INSIGHTS = {
     /** Feedback given and received, as the table writes it: "1 / 2". */
     feedbackPair: (given: string, received: string): string => `${given} / ${received}`,
     /** What the pair says, in words: the cell's tooltip, since the heading is one word. */
-    feedbackTitle: (given: number, received: number): string => `Feedback given ${given.toLocaleString('en-IN')}, received ${received.toLocaleString('en-IN')}`,
+    feedbackTitle: (given: number, received: number): string =>
+      given === 0 && received === 0 ? 'No feedback given or received' : `Feedback given ${given.toLocaleString('en-IN')}, received ${received.toLocaleString('en-IN')}`,
     noRole: 'No designation yet',
     role: (designation: string | null, department: string | null): string => [designation, department].filter((x) => x !== null && x !== '').join(' · '),
     noReview: 'Not in the cycle',
