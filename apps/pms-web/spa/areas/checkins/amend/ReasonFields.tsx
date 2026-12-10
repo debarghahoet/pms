@@ -2,6 +2,7 @@
 import type { FormError } from '@pms/ui';
 import { Radio, RadioGroup, TextField } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { stepFields } from '../../_kit/StepBody.tsx';
 import { AMEND, EDITOR } from '../copy.ts';
 import { errorProps } from '../form.ts';
 import { type AmendReason, type AmendReasonValue, FIELD_IDS, REASON_NOTE_MAX } from '../model.ts';
@@ -15,7 +16,7 @@ export interface ReasonFieldsProps {
 }
 
 export function ReasonFields({ reason, onChange, errors }: ReasonFieldsProps): ReactNode {
-  return (
+  return stepFields(
     <>
       <RadioGroup
         id={FIELD_IDS.reason}
@@ -39,6 +40,6 @@ export function ReasonFields({ reason, onChange, errors }: ReasonFieldsProps): R
         onChange={(note) => onChange({ note })}
         {...errorProps(errors, FIELD_IDS.reasonNote)}
       />
-    </>
+    </>,
   );
 }

@@ -159,3 +159,24 @@ describe('the bottom stack: ActionBar fixed at every width', () => {
     expect([px(scroll?.[1] ?? ''), px(scroll?.[2] ?? '')]).toEqual([56, noticeTop]); // 2.4.11: a focused field clears all three
   });
 });
+
+describe('ActionBar in a drawer', () => {
+  const DRAWER = '.root[data-position="drawer"]';
+
+  it('is in flow, writes no fixed box, and is not fixed to the window', () => {
+    render(bar({ position: 'drawer', status: '' }));
+    const root = screen.getByRole('group', { name: 'Form actions' }).parentElement as HTMLElement;
+    expect(root.dataset['position']).toBe('drawer');
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(document.querySelector('[data-position="fixed-bottom"]')).toBeNull();
+  });
+
+  it('adds no padding of its own (the drawer\'s footer pads), and its row is as tall as a control, so the footer is one height on every step', async () => {
+    const own = await sheet('./ActionBar.module.css');
+    const [column] = declarations(own, `${DRAWER} .bar`);
+    const [row] = declarations(own, `${DRAWER} .row`);
+    expect(value(column, 'padding-block')).toBe('0');
+    expect(value(row, 'min-block-size')).toBe('var(--size-control-md)');
+  });
+});
+

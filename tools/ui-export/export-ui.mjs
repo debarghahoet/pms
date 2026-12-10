@@ -11,7 +11,8 @@
 //                      its name matches, or when the expression starts with the step's name and a dash (`goals-my-goals-drawer` runs the
 //                      `goals` pass); a filtered run that captures nothing fails.
 //
-// The run fails loudly rather than save a wrong capture: a *-drawer capture must hold a Drawer or Dialog group, no capture may show
+// The run fails loudly rather than save a wrong capture: a *-drawer capture (and the four screens that are a form in a drawer:
+// check-in-draft, check-in-amend, check-in-amend-errors, feedback-respond) must hold a Drawer or Dialog group, no capture may show
 // "Page not found" or another error page's words (the outcome-* screens excepted), and a screen must not be mostly blank. Each failure
 // is listed at the end of the run and the exit code is 1.
 //
@@ -193,9 +194,15 @@ const probe = (page) =>
   });
 
 
+/**
+ * The screens that are a drawer without having `-drawer` in their name: writing and amending a check-in, and answering feedback,
+ * are drawers over the page that offers them (the page's address carries `?write=`, `?amend=` or `?respond=`).
+ */
+const DRAWER_SCREENS = /-drawer$|^(check-in-draft|check-in-amend|check-in-amend-errors|feedback-respond)$/;
+
 /** A capture that is wrong is refused, not saved: the step fails and the run's summary says why. */
 function refuse(name, svg, shown, height) {
-  if (/-drawer$/.test(name) && !/<g id="(Drawer|Dialog)\b/.test(svg)) throw new Error(`${name} has no Drawer or Dialog group (it captured something else)`);
+  if (DRAWER_SCREENS.test(name) && !/<g id="(Drawer|Dialog)\b/.test(svg)) throw new Error(`${name} has no Drawer or Dialog group (it captured something else)`);
   if (!/^outcome-/.test(name)) {
     const hit = ERROR_WORDS.exec(shown.text);
     if (hit) throw new Error(`${name} shows an error page ("${hit[0]}")`);
@@ -436,6 +443,28 @@ const allHrefs = (page, pattern) =>
     return [...new Set([...document.querySelectorAll('a[href]')].map((x) => x.getAttribute('href') ?? '').filter((h) => re.test(h)))];
   }, pattern.source);
 
+/**
+ * Waits for the drawer an address opened, and for what it holds to have arrived: its loading bars gone and its form (or its message) in.
+ * A capture of the drawer while it still shows its skeleton is not the screen.
+ */
+async function drawerOpen(page) {
+  await page.locator(OVERLAY).first().waitFor({ state: 'visible', timeout: 10_000 });
+  await page.locator('[data-part="drawer-pending"]').first().waitFor({ state: 'detached', timeout: 15_000 });
+  await settle(page);
+}
+
+/** A page whose address, taken from a link on `from`, opens a drawer over it (`?write=`, `?respond=`): captured with the drawer open. */
+async function drawerPage(page, from, patterns, name) {
+  await go(page, from);
+  await page.waitForFunction((srcs) => [...document.querySelectorAll('a[href]')].some((a) => srcs.some((src) => new RegExp(src).test(a.getAttribute('href') ?? ''))), patterns.map((p) => p.source), { timeout: 10_000 }).catch(() => {});
+  let href = null;
+  for (const pattern of patterns) href ??= await firstHref(page, pattern);
+  if (!href) throw new Error(`no link matching ${patterns.join(' or ')} on ${from}`);
+  await go(page, href);
+  await drawerOpen(page);
+  await capture(page, name);
+}
+
 async function detailPage(page, from, pattern, name, nth = 0) {
   await go(page, from);
   await page.waitForFunction((src) => [...document.querySelectorAll('a[href]')].some((a) => new RegExp(src).test(a.getAttribute('href') ?? '')), pattern.source, { timeout: 10_000 }).catch(() => {});
@@ -647,7 +676,8 @@ for (const [name, key] of [
     await capture(page, 'outcome-not-found');
   });
   await step('one-on-ones-meeting', () => detailPage(page, '/one-on-ones', /^\/one-on-ones\/meetings\//, 'one-on-ones-meeting'));
-  await step('feedback-respond', () => detailPage(page, '/feedback?tab=give', /^\/feedback\/respond\//, 'feedback-respond'));
+  // answering is a drawer over To give: the row's Answer link carries `?respond=`
+  await step('feedback-respond', () => drawerPage(page, '/feedback?tab=give', [/^\/feedback\?tab=give&respond=[0-9a-f-]{36}$/], 'feedback-respond'));
   await step('feedback-results', async () => {
     // the results page of a request the person made: its id is in the row's link
     await go(page, '/feedback?tab=requested');
@@ -737,7 +767,9 @@ const records = [];
     await capture(page, 'reviews-team-manager');
   });
   await step('check-in-record', () => detailPage(page, '/home', /^\/check-ins\/[0-9a-f-]{36}$/, 'check-in-record'));
-  await step('check-in-draft', () => detailPage(page, '/tasks', /^\/check-ins\/[0-9a-f-]{36}(\/edit)?$/, 'check-in-draft', 2));
+  // writing is a drawer over My tasks: a draft's row opens `?write=` at once; a check-in not begun starts at its old address, which goes there.
+  // A draft is preferred, since opening one writes nothing.
+  await step('check-in-draft', () => drawerPage(page, '/tasks', [/^\/tasks\?write=[0-9a-f-]{36}$/, /^\/check-ins\/[0-9a-f-]{36}\/edit$/], 'check-in-draft'));
   // the check-ins the manager can open, for the author's session below to look for one it wrote
   await step('check-in-candidates', async () => {
     await go(page, '/home');
@@ -763,14 +795,15 @@ if (wants('check-in-amend', 'check-in-amend-errors')) {
     let amend = null;
     for (const href of candidates) {
       await go(page, href);
-      const link = page.locator('a[href$="/amend"]').first();
+      const link = page.locator('a[href*="amend="]').first();
       if (await link.count()) {
         amend = await link.getAttribute('href');
         break;
       }
     }
     if (!amend) throw new Error(`no shared check-in that this person wrote can be amended (${candidates.size} records tried)`);
-    await go(page, amend);
+    await go(page, amend); // the record, with the amend drawer open over it
+    await drawerOpen(page);
     await capture(page, 'check-in-amend');
     await step('check-in-amend-errors', async () => {
       // the last step asks for a reason: submitting without one fails, and the form's error summary is what the person sees.

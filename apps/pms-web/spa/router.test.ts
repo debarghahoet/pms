@@ -104,9 +104,21 @@ describe('router (08 §2.6, 09 §3.2)', () => {
   );
 
   it('gives every area page its own lazy chunk: a component that loads before it renders (D80)', () => {
-    for (const route of PAGES) {
+    const lazy = (route: (typeof PAGES)[number]) => typeof (route.options.component as { preload?: unknown } | undefined)?.preload === 'function';
+    for (const route of PAGES.filter((candidate) => candidate.options.component !== undefined && lazy(candidate))) {
       expect(route.options.component, pathOf(route)).toHaveProperty('preload', expect.any(Function));
     }
+    // a route with a component that is not a lazy page is a mistake: only the redirect-only route below has none
+    expect(PAGES.filter((route) => !lazy(route)).map(pathOf)).toEqual(['/feedback/respond/$id']);
+  });
+
+  it('has no page for an address that only goes to a drawer: answering feedback moved into a drawer, and its old address redirects', async () => {
+    const respond = PAGES.find((route) => pathOf(route) === '/feedback/respond/$id');
+    expect(respond?.options.component).toBeUndefined();
+    const { router, history } = await open('/feedback/respond/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10');
+    expect(router.state.location.pathname).toBe('/feedback');
+    expect(router.state.location.search).toMatchObject({ tab: 'give', respond: '2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10' });
+    expect(history.length).toBe(1);
   });
 
   it('shows the same "Page not found" for any path no area has, inside the signed-in shell (UX-16)', async () => {
