@@ -68,6 +68,7 @@ describe('BarList', () => {
     const row$ = /\.row\s*{([^}]*)}/.exec(source)?.[1] ?? '';
     expect(row$).toMatch(/grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 3fr\) calc\(var\(--space-12\) \+ var\(--space-6\)\);/); // 72 for 7 digits
     expect(row$).toMatch(/min-block-size:\s*var\(--size-row-regular\);/); // a list row is 44 high
+    expect(row$).toMatch(/box-sizing:\s*border-box;/); // so padding never makes it taller
   });
 
   it('on a phone puts the label whole on its own line above its bar and number, never cut', async () => {
@@ -77,6 +78,8 @@ describe('BarList', () => {
     expect(label).toMatch(/grid-column:\s*1 \/ -1;/);
     expect(label).toMatch(/white-space:\s*normal;/);
     expect(label).toMatch(/mask-image:\s*none;/);
+    expect(/\.row\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/min-block-size:\s*var\(--size-row-list\);/); // two lines: a 56 high list row, with no padding that would make it 60
+    expect(/\.row\s*{([^}]*)}/.exec(phone)?.[1]).not.toMatch(/padding/);
     expect(/\.track\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/grid-row:\s*2;/);
     expect(/\.value\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/grid-row:\s*2;/);
   });

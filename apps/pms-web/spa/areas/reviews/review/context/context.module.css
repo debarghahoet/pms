@@ -1,32 +1,63 @@
 /* The period's figures beside the review: a goal, a target or a grade as a line of words over its bar, in a list. Tokens only. */
 @layer components {
-  /* the figures of a card: rows of a list, 12 apart */
+  /* the figures of a card: list rows, each 56 high, with no gap or rule between them */
   .list {
     display: grid;
-    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  /* a goal or a target: its words, then its bar */
+  /* a goal, a target, a question or a grade: two lines, 56 high, the lines 4 apart and centred in it */
   .figure {
+    box-sizing: border-box;
     display: grid;
+    align-content: center;
     gap: var(--space-1);
+    block-size: var(--size-row-list);
     min-inline-size: 0;
   }
 
+  /* line one: the name, one line that fades at its edge, and its mark at the end */
   .head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
+    min-inline-size: 0;
   }
 
   .name {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    padding-inline-end: var(--space-3);                       /* items of a list 12 apart: the fade covers this room when the name fits and its last letters when it does not */
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-3)), transparent);
     font-weight: var(--font-weight-regular);
-    overflow-wrap: anywhere;
+  }
+
+  /* line two: the bar, then its muted detail, 12 apart */
+  .sub {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .bar {
+    display: flex;
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .detail {
+    flex: none;
+    max-inline-size: 60%;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
   }
 
   .big {
