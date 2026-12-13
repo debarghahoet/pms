@@ -199,7 +199,7 @@ describe('My team: one look (ui-standards 1.4, 2 and 5.3)', () => {
     expect(code('columns.ts')).toMatch(/id: 'lastOneOnOne'[^}]*width: '(\d+rem|\d+ch)'/);
   });
 
-  it('states what the tiles say once: the progress legend carries its series' average over the weeks shown, and the person page repeats no tile figure', () => {
+  it('states what the tiles say once: the progress legend carries the series average over the weeks shown, and the person page repeats no tile figure', () => {
     expect(code('components/ProgressCard.tsx')).toMatch(/G\.average\(average\)/);
     expect(code('components/ProgressCard.tsx')).not.toMatch(/\bactions=/);
     const cards = code('person/FactsCards.tsx');
