@@ -241,6 +241,10 @@ const TARGETS: readonly TargetPlan[] = [
   { person: 'tech.sysadmin', metric: 'Patch compliance', unit: 'percent', direction: 'higher', aggregation: 'latest', cadence: 'monthly', target: 95, share: 0.98 },
   { person: 'people.hr.admin.a', metric: 'Record corrections closed', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 40, share: 0.8 },
   { person: 'people.hr.admin.a', metric: 'Onboarding done in five days', unit: 'percent', direction: 'higher', aggregation: 'latest', cadence: 'monthly', target: 95, share: 0.96 },
+  { person: 'tech.head', metric: 'Releases shipped to customers', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 120, share: 0.85 },
+  { person: 'product.head', metric: 'Customer calls joined', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 60, share: 0.62 },
+  { person: 'marketing.head', metric: 'Campaigns launched', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 40, share: 0.78 },
+  { person: 'people.hr.sponsor', metric: 'Policy reviews completed', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 30, share: 0.9 },
   { person: 'leadership.member.a', metric: 'Department check-ins held', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 24, share: 0.75 },
 ];
 /** The last quarter's target, closed with its entries: [person, metric, target, the share reached]. */
@@ -251,6 +255,9 @@ const LAST_TARGETS: readonly [string, string, number, number][] = [
 
 /** The quarter's share gone on 10 Dec 2026 (71 of 92 days): the day the `share` figures were set for. */
 const REFERENCE_ELAPSED = 71 / 92;
+
+/** The weekday on or before `day`: a closing reading is never on a Saturday or a Sunday. */
+const weekdayOnOrBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day - (isoWeekday(day) - 5) : day);
 
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 const roundTo = (n: number, digits: number): number => Math.round(n * 10 ** digits) / 10 ** digits;
@@ -301,7 +308,7 @@ function readings(plan: KeyResultPlan, key: string, from: DayNumber, anchor: Day
   const fridays: DayNumber[] = [];
   for (let d = from; d <= lastFriday; d++) if (isoWeekday(d) === 5) fridays.push(d);
   const first = fridays[0];
-  const finalOn = plan.quiet === undefined ? anchor - 1 : null;
+  const finalOn = plan.quiet === undefined ? weekdayOnOrBefore(anchor - 1) : null;
   let seq: { day: DayNumber; value: number }[] = [];
   if (boolean) {
     const flip = plan.doneAgo === undefined ? null : anchor - plan.doneAgo;
@@ -511,8 +518,9 @@ function writeDrafts(w: SeedWriter, org: Org): void {
     const manager = org.managerOn(d.person, A) ?? 'tech.head';
     const objective = seedId('ws_objective', 'draft', d.person, i);
     const created = at(A - (d.ago ?? 0) - 3, 10, 20 + i);
-    const submitted = d.ago === undefined ? null : at(A - d.ago, 11, 5 + i);
-    const decided = d.approval === 'returned' && d.ago !== undefined ? at(A - d.ago + 1, 15, 30) : null;
+    const sentDay = weekdayOnOrBefore(A - (d.ago ?? 0));
+    const submitted = d.ago === undefined ? null : at(sentDay, 11, 5 + i);
+    const decided = d.approval === 'returned' && d.ago !== undefined ? at(weekdayOnOrBefore(Math.min(A, sentDay + 1)), 15, 30) : null;
     const updated = decided ?? submitted ?? created;
     w.insert('ws_objective', {
       id: objective,

@@ -3,7 +3,7 @@
 import type { WsReviewMineItem, WsReviewState, WsReviewTeamItem } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
 import { REVIEWS } from './copy.ts';
-import { expectedPeople, selfDueNote, sharedDue, shortGrade, stepDue, teamTileNote } from './model.ts';
+import { awaitsAssessment, expectedPeople, selfDueNote, sharedDue, shortGrade, stepDue, teamTileNote } from './model.ts';
 
 const STATES: readonly WsReviewState[] = ['draft', 'self_review', 'manager_review', 'calibration', 'published', 'closed'];
 const T = REVIEWS.mine.tiles;
@@ -106,5 +106,15 @@ describe('shortGrade', () => {
     expect(shortGrade('Needs improvement')).toBe('Needs improvement');
     expect(shortGrade('Outstanding')).toBe('Outstanding');
     expect(shortGrade('Expectations')).toBe('Expectations');
+  });
+});
+
+describe('assessments to write', () => {
+  it("counts a direct report with no assessment once the self reviews are over, so the figure is the table's \"To write\" and \"Not written\" rows", () => {
+    const mine = { direct: true, managerSubmitted: false };
+    for (const state of ['manager_review', 'calibration', 'published', 'closed'] as const) expect(awaitsAssessment(mine, state), state).toBe(true);
+    for (const state of ['draft', 'self_review'] as const) expect(awaitsAssessment(mine, state), state).toBe(false);
+    expect(awaitsAssessment({ direct: true, managerSubmitted: true }, 'calibration')).toBe(false);
+    expect(awaitsAssessment({ direct: false, managerSubmitted: false }, 'calibration')).toBe(false);
   });
 });

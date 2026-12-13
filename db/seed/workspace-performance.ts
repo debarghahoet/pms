@@ -6,7 +6,10 @@
 import { seedId } from './ids.ts';
 import type { Org } from './org.ts';
 import { type Grade, managerAssessment, type Potential, QUESTION_LIST, recommendsPromotion, selfReview } from './review-text.ts';
-import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
+import { type DayNumber, isoDate, isoWeekday, ist, parseIsoDate } from './time.ts';
+
+/** The weekday on or before `day`: a due date is never a Saturday or a Sunday. */
+const weekdayBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day - (isoWeekday(day) - 5) : day);
 import { parentOf } from './workspace-align.ts';
 import { sealedRow, type SeedWriter } from './writer.ts';
 
@@ -221,7 +224,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         decided_at: at(born, 11),
         created_by_person_id: person,
         created_at: at(born, 10),
-        updated_at: at(Math.max(born, A - (goal.stale ? 21 : 2)), 10),
+        updated_at: at(weekdayBefore(Math.max(born, A - (goal.stale ? 21 : 2))), 10),
       });
       const current = goal.progress * 1000;
       w.insert('ws_key_result', {
@@ -237,11 +240,11 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         owner_person_id: person,
         ordinal: 0,
         created_at: at(born, 10),
-        updated_at: at(Math.max(born, A - (goal.stale ? 21 : 2)), 10),
+        updated_at: at(weekdayBefore(Math.max(born, A - (goal.stale ? 21 : 2))), 10),
       });
       // updates over the weeks, rising to where it stands now; a stale one stops three weeks ago
       const offsets = goal.stale ? [49, 35, 21] : [49, 35, 21, 14, 7, 2];
-      const days = offsets.map((o) => A - o).filter((d) => d > born && d <= A);
+      const days = offsets.map((o) => weekdayBefore(A - o)).filter((d) => d > born && d <= A);
       for (const [i, day] of days.entries()) {
         const share = (i + 1) / days.length;
         w.insert('ws_kr_update', {
@@ -286,7 +289,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         unit: '%',
         start_value: 0,
         target_value: 100000,
-        current_value: 100000,
+        current_value: 85000,
         weight: 1000,
         owner_person_id: person,
         ordinal: 0,
@@ -296,7 +299,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       w.insert('ws_kr_update', {
         id: seedId('ws_kr_update', kr, 0),
         key_result_id: kr,
-        value: 100000,
+        value: 85000,
         status: 'on_track',
         note: '',
         author_person_id: person,
@@ -352,8 +355,8 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       name,
       period_from: isoDate(from),
       period_to: isoDate(to),
-      self_due_on: isoDate(state === 'closed' ? to + 14 : A - 5),
-      manager_due_on: isoDate(state === 'closed' ? to + 28 : A - 2),
+      self_due_on: isoDate(state === 'closed' ? to + 14 : weekdayBefore(A - 5)),
+      manager_due_on: isoDate(state === 'closed' ? to + 28 : weekdayBefore(A - 2)),
       grade_scale_json: SCALE,
       questions_json: QUESTIONS,
       state,

@@ -26,7 +26,7 @@ export function attentionQuery(api: ApiClient) {
 export interface TasksLoad {
   /** This arrival's list or, when it couldn't be read, the last one this visit read; null when there is none. */
   tasks: Task[] | null;
-  /** The workspace's items beside the check-ins (empty when they couldn't be read: the list is then marked out of date). */
+  /** The workspace's items beside the check-ins. A failed read of them is none, as Home's read of the check-ins is: the check-ins do not depend on them. */
   attention: WsHomeAttention[];
   /** The list is the last one read, not this arrival's (SCR-02's error state: "may be out of date"). */
   outOfDate: boolean;
@@ -39,5 +39,5 @@ export interface TasksLoad {
  */
 export async function loadMyTasks(queryClient: QueryClient, api: ApiClient): Promise<TasksLoad> {
   const [mine, home] = await Promise.all([loadQuery(queryClient, myTasksQuery(api)), loadQuery(queryClient, attentionQuery(api))]);
-  return { tasks: mine.data?.tasks ?? null, attention: home.data?.attention ?? [], outOfDate: mine.outOfDate || home.outOfDate || (mine.data !== null && home.data === null) };
+  return { tasks: mine.data?.tasks ?? null, attention: home.data?.attention ?? [], outOfDate: mine.outOfDate || home.outOfDate };
 }
