@@ -114,6 +114,9 @@ describe('PeriodPicker', () => {
     expect(declarations(css, '.trigger').join()).toMatch(/max-inline-size:\s*calc\(var\(--space-16\) \* 3\)/);
     expect(declarations(css, '.trigger').join()).toMatch(/grid-template-columns:\s*minmax\(0, max-content\)/);
     expect(declarations(css, '.label').join()).toMatch(/overflow:\s*hidden/);
+    // the label's box ends before the chevron: no negative margin lets it run underneath (O-19); only a clipped name fades
+    expect(declarations(css, '.label').join()).not.toMatch(/margin|padding/);
+    expect(css).toMatch(/\.label\[data-clipped\]\s*{[^}]*mask-image/);
     expect(declarations(css, '.scroll').join()).toMatch(/max-block-size:\s*40svh/);
     // the chosen tick is always drawn and toggled by visibility: choosing moves nothing
     expect(declarations(css, '.item[data-selected] .tick').join()).toMatch(/^\s*visibility:\s*visible;?\s*$/);

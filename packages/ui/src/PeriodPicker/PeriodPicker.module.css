@@ -23,16 +23,18 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
+  /* the label's box ends a gap (8, the button's own) before the chevron, so nothing runs under it; a name that does not fit fades out at the
+     box's edge, and only then (a name that fits is whole) */
   .label {
     display: block;
     flex: 1 1 auto;
     min-inline-size: 0;
-    padding-inline-end: var(--space-4);                       /* the fade sits in this room: a name that fits is whole, a longer one fades */
-    margin-inline-end: calc(-1 * var(--space-4));
     overflow: hidden;
     white-space: nowrap;
-    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
     font-variant-numeric: var(--font-numeric);
+  }
+  .label[data-clipped] {
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-4)), transparent);
   }
 
   .popover {

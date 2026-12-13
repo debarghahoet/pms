@@ -295,4 +295,17 @@ describe('DataTable', () => {
       expect(rule('.root[data-truncate] .content')).toMatch(/mask-image:\s*linear-gradient/);
     });
   });
+
+  it('keeps every target at least 24 by 24 (WCAG 2.5.8): the sort button, the row link, and an icon button that a cell never squeezes', async () => {
+    const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+    const sort = declarations(source, '.sortButton').join('\n');
+    expect(sort).toMatch(/min-block-size:\s*var\(--space-6\);/);
+    expect(sort).toMatch(/min-inline-size:\s*var\(--space-6\);/);
+    // the 24 high button gives back the 8 it adds to the 16 high line, so the header row stays 44
+    expect(declarations(source, '.headLabel:has(.sortButton)').join('\n')).toMatch(/margin-block:\s*calc\(-1 \* var\(--space-1\)\);/);
+    expect(declarations(source, '.rowLink').join('\n')).toMatch(/min-block-size:\s*var\(--space-6\);/);
+    // a cell's fade lets a text link or button shrink to the cell, never an icon button (it was 22 wide in a narrow actions column)
+    expect(source).toMatch(/\.content > :is\(a, button:not\(\[data-shape="icon"\]\)\)/);
+    expect(source).not.toMatch(/\.content > :is\(a, button\) {/);
+  });
 });
