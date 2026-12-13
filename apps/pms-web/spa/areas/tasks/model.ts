@@ -1,8 +1,9 @@
 // My tasks' model (09 SCR-02, §3.4; UX-07, UX-08): API-007's list, which comes earliest due first, in SCR-02's urgency
 // groups, and the words around each task. Its link, name and due badge are in ../../shared/tasks.ts, which Home uses too.
-import type { Task } from '@pms/contracts/api';
+import type { Task, WsHomeAttention } from '@pms/contracts/api';
 import { daysBetween, formatDate, formatPeriod } from '../../format.ts';
 import { dueBadge, taskHref, taskTitle } from '../../shared/tasks.ts';
+import { attentionDue, attentionGroup, attentionRow } from './attention.ts';
 import { TASKS } from './copy.ts';
 import { GROUP_ORDER, type GroupKey } from './route.ts';
 
@@ -99,4 +100,39 @@ export function rowOf(task: Task, today: string, shared: readonly string[], quer
     description: [...(state === 'acknowledge' ? [] : [glyphLabel]), ...taskContext(task), dueBadge(task, today).text].join(SEPARATOR),
     starts: task.kind === 'hold_checkin' && task.recordId === null,
   };
+}
+
+/** One row of the list, with the group it is in and the day it is sorted by. */
+export interface ListEntry {
+  row: TaskRowData;
+  group: GroupKey;
+  /** The day it is due, or null when it has none (it sorts last in its group). */
+  due: string | null;
+}
+
+export interface TaskList {
+  /** The rows to show, for the group asked (all of them when none is), the most urgent group first and the earliest due first within it. */
+  entries: ListEntry[];
+  /** The group of every open item, whatever the filter: the figures count these. */
+  groups: GroupKey[];
+  /** What every check-in row shares, said once in the card's foot; empty when the list holds anything but check-ins, whose rows then keep their own words. */
+  shared: string[];
+}
+
+/**
+ * What needs the person, in one list: the check-ins to hold and acknowledge (API-007) and the workspace's own items (API-330's attention list), which
+ * Home shows too, so the two never disagree. Every open item is counted by the figures; the filter chooses the rows.
+ */
+export function listOf(tasks: readonly Task[], attention: readonly WsHomeAttention[], today: string, due: GroupKey | undefined, query = ''): TaskList {
+  const inGroup = (group: GroupKey): boolean => due === undefined || due === group;
+  const shownTasks = tasks.filter((task) => inGroup(groupOf(task, today)));
+  const shownAttention = attention.filter((item) => inGroup(attentionGroup(item, today)));
+  const shared = shownAttention.length === 0 ? sharedContext(shownTasks) : [];
+  const entries: ListEntry[] = [
+    ...shownAttention.map((item) => ({ row: attentionRow(item, today), group: attentionGroup(item, today), due: attentionDue(item) })),
+    ...shownTasks.map((task) => ({ row: rowOf(task, today, shared, query), group: groupOf(task, today), due: task.dueOn as string | null })),
+  ];
+  const rank = (entry: ListEntry): number => GROUP_ORDER.indexOf(entry.group);
+  entries.sort((a, b) => rank(a) - rank(b) || (a.due ?? '9999-12-31').localeCompare(b.due ?? '9999-12-31'));
+  return { entries, groups: [...tasks.map((task) => groupOf(task, today)), ...attention.map((item) => attentionGroup(item, today))], shared };
 }

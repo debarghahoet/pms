@@ -13,7 +13,7 @@ import { Filter } from './components/Filter.tsx';
 import { TasksCard } from './components/TasksCard.tsx';
 import { Tiles } from './components/Tiles.tsx';
 import { TASKS } from './copy.ts';
-import { groupOf, rowOf, sharedContext } from './model.ts';
+import { listOf } from './model.ts';
 
 const tasksApi = getRouteApi('/signed-in/tasks');
 
@@ -23,7 +23,7 @@ const tasksApi = getRouteApi('/signed-in/tasks');
  * button runs the load again, since the notice bar's "Try again" asks only whether the PMS answers.
  */
 export function TasksPage(): ReactNode {
-  const { tasks, outOfDate } = tasksApi.useLoaderData();
+  const { tasks, attention, outOfDate } = tasksApi.useLoaderData();
   const { system } = tasksApi.useRouteContext();
   const router = useRouter();
   const { due } = tasksApi.useSearch();
@@ -33,15 +33,15 @@ export function TasksPage(): ReactNode {
   const tryAgain = <TryAgain run={() => router.invalidate()} label={TASKS.reload} pendingLabel={TASKS.reloading} />;
   const reload = { label: TASKS.reload, onPress: () => void router.invalidate() };
 
-  const shown = tasks === null ? [] : due === undefined ? tasks : tasks.filter((task) => groupOf(task, today) === due);
-  const shared = sharedContext(shown);
-  const rows = shown.map((task) => rowOf(task, today, shared, due === undefined ? '' : `due=${due}`));
+  const list = listOf(tasks ?? [], attention, today, due, due === undefined ? '' : `due=${due}`);
+  const rows = list.entries.map((entry) => entry.row);
+  const shared = list.shared;
   const message =
     tasks === null
       ? { text: TASKS.failed, action: reload }
-      : tasks.length === 0
+      : list.groups.length === 0
         ? { text: TASKS.empty }
-        : shown.length === 0
+        : rows.length === 0
           ? { text: TASKS.tiles.nothingHere }
           : undefined;
   return (
@@ -53,7 +53,7 @@ export function TasksPage(): ReactNode {
             {TASKS.outOfDate}
           </InlineMessage>
         ) : null}
-        <Tiles tasks={tasks} today={today} failed={tasks === null} />
+        <Tiles groups={tasks === null ? null : list.groups} failed={tasks === null} />
         <DashRow height="chart" columns="1">
           <TasksCard rows={rows} shared={shared.join(' · ')} message={message} canStart={!(readOnly || viewOnly)} heldReasonId={viewOnly ? VIEW_ONLY_REASON_ID : undefined} />
         </DashRow>
