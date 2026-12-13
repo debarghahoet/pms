@@ -48,7 +48,7 @@ describe('My tasks: its own chunk', () => {
     const eager = [...seen].map(rel).sort();
     // the page is reached by `import()`: nothing eager may pull it in
     expect(eager.filter((file) => file === 'pages.tsx')).toEqual([]);
-    expect(eager).toEqual(['attention.ts', 'components/Filter.tsx', 'components/TaskRow.tsx', 'components/TasksCard.tsx', 'components/Tiles.tsx', 'copy.ts', 'model.ts', 'queries.ts', 'route.ts', 'skeleton.tsx']);
+    expect(eager).toEqual(['attention.ts', 'components/Filter.tsx', 'components/TaskRow.tsx', 'components/TasksCard.tsx', 'components/Tiles.tsx', 'copy.ts', 'model.ts', 'queries.ts', 'route.ts', 'row.ts', 'skeleton.tsx']);
   });
 });
 
