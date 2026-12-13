@@ -1,7 +1,7 @@
 // "Your team" (managers): the counts that need a manager, each a link, as the kit's summary row, and under it a table of
 // the reports to look at first, with a link to Insights for everyone else. One topic.
 import type { WsHome } from '@pms/contracts/api';
-import { Card, DataTable, SummaryRow } from '@pms/ui';
+import { Card, DataTable, EmptyCard, SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { formatCount } from '../../../../format.ts';
@@ -36,6 +36,8 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
 
 /** The reports to look at first, in a card of the panel row's height, with a link to Insights for everyone else. */
 export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }): ReactNode {
+  // the people are those the team page's rule says need a look (a goal at risk, a target behind pace, a check-in, review or action item late), so there may be none
+  if (team.people.length === 0) return <EmptyCard icon="users" heading={T.lookFirst} message={T.none} />;
   return (
     <Card as="section" fixed icon="users" heading={T.lookFirst} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>

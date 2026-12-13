@@ -82,6 +82,8 @@ const ATTENTION = {
     goals_not_updated: (n: number): string => `${plural(n, 'goal', 'goals')} not updated`,
     reviews_waiting: (): string => 'Manager review waiting',
     actions_overdue: (n: number): string => `${plural(n, 'action item', 'action items')} overdue`,
+    goals_at_risk: (n: number): string => `${plural(n, 'goal', 'goals')} at risk`,
+    targets_behind: (n: number): string => `${plural(n, 'target', 'targets')} behind pace`,
   } satisfies Record<WsTeamAttentionKind, (n: number) => string>,
 } as const;
 

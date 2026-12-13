@@ -341,7 +341,7 @@ describe('a manager: the people below them, and no one else', () => {
   it('is refused the other department: Manager B sees none of department A, and has no basis for the goal waiting in it', async () => {
     const h = await home(org.managerB);
     expect(h.team).toMatchObject({ reports: 1, approvalsWaiting: 0, targetsBehind: 0, goalsAtRisk: 0 });
-    expect(h.team?.people.map((p) => p.person.displayName)).toEqual(['Report B1']);
+    expect(h.team?.people).toEqual([]); // Report B1 needs no look, and the list holds only those who do
     const text = JSON.stringify(h);
     for (const hidden of ['Report A1', 'Report A2', 'Grow renewals', 'Calls made', 'Q4 peer view']) expect(text).not.toContain(hidden);
     expect(h.attention.some((a) => a.kind === 'approvals_waiting')).toBe(false);

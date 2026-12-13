@@ -1,7 +1,7 @@
 // One person's summary, in a drawer tied to the address (`?person=`): who they are, their four figures for the quarter, the next 1:1 with the
 // signed-in person, the last check-in, where their review is and what needs a look, then one way on: their page. Every field is in the
 // team's row, so the drawer needs no second read and nothing moves when it opens. Figures, dates and statuses only.
-import type { WsTeamMember } from '@pms/contracts/api';
+import { attentionKinds, type WsTeamMember } from '@pms/contracts/api';
 import { Drawer, Icon, SummaryList } from '@pms/ui';
 import { type ReactNode, useRef } from 'react';
 import { formatDate } from '../../../format.ts';
@@ -23,16 +23,8 @@ export interface PersonDrawerProps {
   today: string;
 }
 
-/** The kinds of attention a person has, as words, in the order the list gives them. */
-function attentionLines(member: WsTeamMember): string[] {
-  const a = member.attention;
-  return [
-    ...(a.checkinsOverdue > 0 ? [attentionText({ kind: 'checkins_overdue', count: a.checkinsOverdue })] : []),
-    ...(a.goalsNotUpdated > 0 ? [attentionText({ kind: 'goals_not_updated', count: a.goalsNotUpdated })] : []),
-    ...(a.reviewsWaiting > 0 ? [attentionText({ kind: 'reviews_waiting', count: a.reviewsWaiting })] : []),
-    ...(a.actionsOverdue > 0 ? [attentionText({ kind: 'actions_overdue', count: a.actionsOverdue })] : []),
-  ];
-}
+/** The kinds of attention a person has, as words: the contract's one rule (`attentionKinds`), in its order, as the list and Home read it. */
+const attentionLines = (member: WsTeamMember): string[] => attentionKinds(member.attention).map(attentionText);
 
 export function PersonDrawer({ member, onOpenChange, period, today }: PersonDrawerProps): ReactNode {
   // the last person shown stays while the drawer slides out

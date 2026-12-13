@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { BusinessDate, Count, Id } from './http.ts';
 import { DisplayName } from './refs.ts';
 import { WS_PROGRESS_STATUS } from './ws-enums.ts';
+import { WsTeamAttentionCounts, WsTeamAttentionKind } from './ws-attention.ts';
 import { WS_HOME_PACES, WS_HOME_SERIES_WEEKS, WsHomePeriod, WsHomePeriods, WsHomeQuarter } from './ws-home.ts';
 import { WsInsightsReviewStage } from './ws-insights.ts';
 import { type WsEndpoint, WsPerson } from './ws-org.ts';
@@ -34,18 +35,6 @@ const Percent = z.int().min(0).max(100);
 const Achievement = z.int().min(0).max(999);
 const Change = z.int().min(-100).max(100);
 
-/** What needs a manager's look on one person: each is a count of things, never their words. */
-export const WsTeamAttentionCounts = z.strictObject({
-  /** Check-ins past their due date and not yet held. */
-  checkinsOverdue: Count,
-  /** Goals with a key result the person owns that has had no update for `WS_HOME_STALE_DAYS` days. */
-  goalsNotUpdated: Count,
-  /** Manager reviews the signed-in person still owes for them, in a cycle that is at that step. */
-  reviewsWaiting: Count,
-  /** Action items they own that are past their date. */
-  actionsOverdue: Count,
-});
-export type WsTeamAttentionCounts = z.infer<typeof WsTeamAttentionCounts>;
 
 /** One person of the team: a row of the table, and everything the drawer shows, so the drawer needs no second read. */
 export const WsTeamMember = z.strictObject({
@@ -73,10 +62,6 @@ export const WsTeamMember = z.strictObject({
   attention: WsTeamAttentionCounts,
 });
 export type WsTeamMember = z.infer<typeof WsTeamMember>;
-
-export const WS_TEAM_ATTENTION_KINDS = ['checkins_overdue', 'goals_not_updated', 'reviews_waiting', 'actions_overdue'] as const;
-export const WsTeamAttentionKind = z.enum(WS_TEAM_ATTENTION_KINDS);
-export type WsTeamAttentionKind = z.infer<typeof WsTeamAttentionKind>;
 
 /** One thing that needs the manager: one kind of thing on one person, with how many. It opens the person. */
 export const WsTeamAttentionItem = z.strictObject({

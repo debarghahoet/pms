@@ -42,7 +42,7 @@ const quarterOf = (key: string) => {
 };
 const QUARTERS = Array.from({ length: 8 }, (_, i) => `${2025 + Math.floor(i / 4)}-Q${(i % 4) + 1}`);
 const PERIODS = { current: '2026-Q4', quarters: QUARTERS };
-const NO_ATTENTION = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0 };
+const NO_ATTENTION = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0, goalsAtRisk: 0, targetsBehind: 0 };
 
 const member = (n: number, over: Partial<WsTeamMember> & { name?: string } = {}): WsTeamMember => {
   const { name, ...rest } = over;
@@ -76,7 +76,7 @@ const E1 = member(1, {
   lastCheckinOn: '2026-11-20',
   feedbackReceived: 1,
   reviewStage: 'awaiting_manager',
-  attention: { checkinsOverdue: 0, goalsNotUpdated: 1, reviewsWaiting: 1, actionsOverdue: 1 },
+  attention: { checkinsOverdue: 0, goalsNotUpdated: 1, reviewsWaiting: 1, actionsOverdue: 1, goalsAtRisk: 1, targetsBehind: 1 },
 });
 const E2 = member(2, { goals: 1, goalProgress: 80, targets: 1, targetAchievement: 90, oneOnOnesHeld: 1, lastOneOnOneOn: '2026-12-02', reviewStage: 'in_calibration' });
 const C = member(3, { name: 'Tech Manager C', direct: false });
@@ -366,7 +366,7 @@ describe('My team: a person, in a drawer and then on their page', () => {
     const drawer = await screen.findByRole('dialog', { name: E1.person.displayName });
     expect(router.state.location.search).toEqual({ person: E1.person.id });
     expect(drawer.textContent).toContain('Software Engineer · Tech');
-    for (const text of ['35%', '30%', TEAM.kpi.held, TEAM.kpi.feedbackReceived, TEAM.drawer.next, TEAM.dates.tomorrow, TEAM.drawer.lastCheckin, 'Fri 20 Nov', TEAM.people.stage.awaiting_manager, '1 goal not updated']) {
+    for (const text of ['35%', '30%', TEAM.kpi.held, TEAM.kpi.feedbackReceived, TEAM.drawer.next, TEAM.dates.tomorrow, TEAM.drawer.lastCheckin, 'Fri 20 Nov', TEAM.people.stage.awaiting_manager, '1 goal not updated', '1 goal at risk', '1 target behind pace']) {
       expect(drawer.textContent, text).toContain(text);
     }
     expect(drawer.textContent).not.toContain('SECRET');

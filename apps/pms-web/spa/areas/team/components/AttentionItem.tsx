@@ -14,6 +14,8 @@ const KIND_ICON: Readonly<Record<WsTeamAttentionKind, IconName>> = {
   goals_not_updated: 'goal',
   reviews_waiting: 'clipboard',
   actions_overdue: 'calendar',
+  goals_at_risk: 'goal',
+  targets_behind: 'target',
 };
 
 /** A row while it loads: the same boxes, with bars where the words will be. Hidden from screen readers. */

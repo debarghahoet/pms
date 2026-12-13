@@ -283,6 +283,8 @@ export const HOME_PAGE = {
     atRisk: 'Goals at risk or off track',
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
+    /** No report has anything that needs a look (the team page's rule). */
+    none: 'No one on your team needs a look right now.',
     person: 'Person',
     progressShort: 'Goal progress',
     behindShort: 'Targets behind',

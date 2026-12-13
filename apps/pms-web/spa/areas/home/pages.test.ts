@@ -46,6 +46,8 @@ const list = (audience: WsHomeChecklist['audience'], done: readonly string[] = [
 });
 
 /** A workspace with nothing in it, as the first person to sign in finds it. */
+const NO_ATTENTION = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0, goalsAtRisk: 0, targetsBehind: 0 };
+
 const EMPTY: WsHome = {
   today: TODAY,
   greeting: 'morning',
@@ -121,7 +123,7 @@ const MANAGER: WsHome = {
     targetsBehind: 1,
     approvalsWaiting: 2,
     assessmentsWaiting: 0,
-    people: [{ person: { id: fakeId(2), displayName: 'Tech Engineer B' }, goals: 2, averageProgress: 30, targetsBehind: 1 }],
+    people: [{ person: { id: fakeId(2), displayName: 'Tech Engineer B' }, goals: 2, averageProgress: 30, targetsBehind: 1, attention: { ...NO_ATTENTION, targetsBehind: 1 } }],
   },
   checklists: [list('everyone', ['first_goal']), list('manager')],
 };
@@ -749,7 +751,7 @@ describe('Home: a lot of data, and none', () => {
       targetsBehind: 9_999_999,
       approvalsWaiting: 9_999_999,
       assessmentsWaiting: 9_999_999,
-      people: Array.from({ length: 4 }, (_, n) => ({ person: { id: fakeId(400 + n), displayName: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}` }, goals: 200, averageProgress: 30, targetsBehind: 9_999_999 })),
+      people: Array.from({ length: 4 }, (_, n) => ({ person: { id: fakeId(400 + n), displayName: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}` }, goals: 200, averageProgress: 30, targetsBehind: 9_999_999, attention: { ...NO_ATTENTION, targetsBehind: 9_999_999 } })),
     },
   };
 

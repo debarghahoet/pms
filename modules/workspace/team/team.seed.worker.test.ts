@@ -2,11 +2,12 @@
 // manager's team has, the check-in counts are the ones My tasks would give, and the answers carry no sealed text. The seed is read through the
 // database, never through another module's code. The tests share one database.
 import { env } from 'cloudflare:test';
-import type { WsTeam, WsTeamPerson } from '@pms/contracts/api';
+import { attentionKinds, moreAttention, needsAttention, type WsHome, type WsTeam, type WsTeamPerson } from '@pms/contracts/api';
 import type { IsoInstant } from '@pms/platform/time';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seedTestDatabase } from '../../../db/seed/testkit.ts';
 import { call, ctxFor } from '../core/testkit.ts';
+import { homeEndpoints } from '../home/endpoints.ts';
 import { teamEndpoints } from './endpoints.ts';
 
 const NOW = '2026-12-02T05:30:00.000Z' as IsoInstant;
@@ -18,6 +19,7 @@ const idOf = async (employeeNumber: string): Promise<string> => {
 };
 
 const team = async (personId: string, query: Record<string, string> = {}) => call<WsTeam>(teamEndpoints, 'API-360', await ctxFor(personId, { now: NOW }), { query });
+const home = async (personId: string) => call<WsHome>(homeEndpoints, 'API-330', await ctxFor(personId, { now: NOW }), { query: {} });
 const person = async (viewer: string, subject: string) => call<WsTeamPerson>(teamEndpoints, 'API-361', await ctxFor(viewer, { now: NOW }), { params: { id: subject } });
 
 let managerA: string; // Tech Manager A, who manages Tech Engineer 07 and 01 among others
@@ -95,5 +97,47 @@ describe('the check-ins are the ones My tasks lists', () => {
     const text = JSON.stringify([t, await person(managerA, engineer07)]);
     // the seed's check-in pointers, concerns and acknowledgement words are sealed text: none of it is in an answer
     for (const words of ['release went out without a rollback', 'Two deliverables slipped', 'Thanks, agreed on the actions']) expect(text).not.toContain(words);
+  });
+});
+
+describe('one attention rule: the drawer, the person page and Home agree', () => {
+  it('counts a goal at risk and a target behind pace as attention, on the page and in the drawer, for every report', async () => {
+    for (const manager of [managerA, head]) {
+      const t = await team(manager);
+      for (const member of t.people) {
+        const page = await person(manager, member.person.id);
+        // the page's own goals and targets say the same as the drawer's counts
+        expect(page.attention, member.person.displayName).toEqual(member.attention);
+        expect(member.attention.goalsAtRisk, `${member.person.displayName} goals at risk`).toBe(page.goals.items.filter((g) => !g.closed && g.status !== 'on_track').length);
+        expect(member.attention.targetsBehind, `${member.person.displayName} targets behind`).toBe(page.targets.items.filter((x) => x.pace === 'behind').length);
+        // and what the drawer lists is the rule's answer, never "nothing" for someone the page flags
+        if (member.attention.goalsAtRisk > 0 || member.attention.targetsBehind > 0) expect(needsAttention(member.attention)).toBe(true);
+      }
+    }
+  });
+
+  it("lists on Home exactly the reports the team page says need a look, most first, so no one is in one and not the other", async () => {
+    for (const manager of [managerA, head]) {
+      const t = await team(manager);
+      const h = await home(manager);
+      const expected = t.people
+        .filter((m) => needsAttention(m.attention))
+        .sort((a, b) => moreAttention(a.attention, b.attention) || a.person.displayName.localeCompare(b.person.displayName))
+        .slice(0, 6);
+      expect(h.team?.people.map((p) => p.person.id)).toEqual(expected.map((m) => m.person.id));
+      for (const [i, entry] of (h.team?.people ?? []).entries()) expect(entry.attention).toEqual(expected[i]?.attention);
+      // nobody Home lists has "nothing needs attention" in the drawer, and nobody the drawer flags is missing while the list has room
+      for (const entry of h.team?.people ?? []) expect(attentionKinds(entry.attention).length).toBeGreaterThan(0);
+      const flagged = t.people.filter((m) => needsAttention(m.attention));
+      if (flagged.length <= 6) expect(h.team?.people.length).toBe(flagged.length);
+    }
+  });
+
+  it("flags the report whose page shows a goal at risk and a target behind pace, in the drawer's words and on Home", async () => {
+    const t = await team(managerA);
+    const flagged = t.people.find((m) => m.attention.goalsAtRisk > 0 && m.attention.targetsBehind > 0);
+    expect(flagged, 'a report with both').toBeDefined();
+    expect(attentionKinds(flagged?.attention as WsTeam['people'][number]['attention']).map((k) => k.kind)).toEqual(expect.arrayContaining(['goals_at_risk', 'targets_behind']));
+    expect((await home(managerA)).team?.people.map((p) => p.person.id)).toContain(flagged?.person.id);
   });
 });
