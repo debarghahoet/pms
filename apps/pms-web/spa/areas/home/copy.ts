@@ -104,8 +104,6 @@ export const HOME_PAGE = {
   gettingStarted: {
     title: 'Getting started',
     note: 'First steps, ticked off as you do them.',
-    fold: 'Hide steps',
-    unfold: 'Show steps',
     tabsLabel: 'Getting started lists',
     audience: { everyone: 'For you', manager: 'As a manager', admin: 'As an admin' } as const satisfies Record<WsHomeChecklistAudience, string>,
     progress: (done: number, total: number) => `${done} of ${total} done`,
@@ -113,7 +111,7 @@ export const HOME_PAGE = {
     done: 'Done',
     tour: 'Take the tour',
     hide: 'Hide this list',
-    /** Names the card's overflow menu, which holds the three actions above. */
+    /** Names the card's overflow menu, which holds the two actions above. */
     more: 'More for getting started',
     hidden: 'Getting started is hidden.',
     show: 'Show it again',

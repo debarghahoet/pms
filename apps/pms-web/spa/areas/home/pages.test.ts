@@ -433,13 +433,11 @@ describe('Home: the empty workspace', () => {
 
   it('shows progress as "2 of 5" and hides the list once every step is done', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
-    // something is ticked, so the steps are folded: the card says how far it is, and "Show steps" opens them
+    // the card never folds (it is a panel row high, rule 3.3): the steps are always there, and the bar says how far along it is
     const start = section(H.gettingStarted.title);
     // the header holds only its title and the overflow menu: no "2 of 5 done" subtitle, no loose text actions
     expect(within(start).queryByText(H.gettingStarted.progress(2, 5))).toBeNull();
     expect(within(start).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([H.gettingStarted.more]);
-    expect(within(start).queryByRole('progressbar')).toBeNull();
-    await choose(start, H.gettingStarted.more, H.gettingStarted.unfold);
     expect(within(start).getByRole('progressbar').getAttribute('aria-valuetext')).toBe(H.gettingStarted.progress(2, 5));
     // a done step is its tick, named "Done", and plain words; only the three still to do are links
     expect(within(start).getAllByRole('img', { name: H.gettingStarted.done })).toHaveLength(2);

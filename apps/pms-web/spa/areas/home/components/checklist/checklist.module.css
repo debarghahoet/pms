@@ -18,19 +18,15 @@
     list-style: none;
   }
 
+  /* a step is a two-line list row: exactly 56 high (the title, 4, the hint), no rule between rows (ui-standards 4, List row) */
   .step {
     position: relative;                                       /* a step still to do is one link, the row's width */
     display: grid;
     grid-template-columns: var(--size-icon-md) minmax(0, 1fr);
-    align-items: start;
+    align-items: center;
     gap: var(--space-3);
-    min-block-size: var(--size-row-control);
-    padding-block: var(--space-2);
-    border-block-start: var(--size-border) solid var(--color-border);
-  }
-
-  .step:first-child {
-    border-block-start: 0;
+    block-size: var(--size-row-list);
+    min-inline-size: 0;
   }
 
   /* two columns where there is room, so five steps are three rows */
@@ -40,9 +36,6 @@
       column-gap: var(--space-8);
     }
 
-    .step:nth-child(2) {
-      border-block-start: 0;
-    }
   }
 
   .tick {
@@ -60,10 +53,17 @@
     background-color: var(--color-success-text);
   }
 
+  /* each of the two lines is one line: a long one fades out at the edge and is whole in the page */
   .words {
     display: grid;
     gap: var(--space-1);
     min-inline-size: 0;
+  }
+  .words > * {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
   }
 
   /* the step's title is its link: the row's ink, as Home's other row links, so the row keeps two inks */

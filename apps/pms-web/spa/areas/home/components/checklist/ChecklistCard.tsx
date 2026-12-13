@@ -1,12 +1,13 @@
-// The getting-started card: a header (title and an overflow menu holding "Hide steps", the tour and "Hide this list") over the steps, which
-// are open while nothing is ticked and folded away once something is, so the page is not given over to a list that has
-// started to be done. The steps are a list (or a tab per audience). Presentational: the lists, what the actions do and
+// The getting-started card: a header (title and an overflow menu holding the tour and "Hide this list") over the steps. The card is a
+// panel row high (rule 3.3) and never folds, because folding would change its height: a person who does not want the list dismisses it,
+// and what does not fit scrolls inside. The steps are a list (or a tab per audience). Presentational: the lists, what the actions do and
 // the view-only state are given. Never a modal and never forced.
 import type { WsHomeChecklist, WsHomeChecklistAudience } from '@pms/contracts/api';
 import { Card, Tabs } from '@pms/ui';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { HOME_PAGE } from '../../copy.ts';
 import { VIEW_AS } from '../../../../shared/viewAs/index.ts';
+import { DashRow } from '../../../_kit/dash.tsx';
 import { ChecklistSteps } from './ChecklistSteps.tsx';
 
 const G = HOME_PAGE.gettingStarted;
@@ -24,44 +25,37 @@ export interface ChecklistCardProps {
 
 export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly }: ChecklistCardProps): ReactNode {
   const [picked, setPicked] = useState<WsHomeChecklistAudience>(lists[0]?.audience ?? 'everyone');
-  const steps = lists.flatMap((list) => list.steps);
-  const done = steps.filter((step) => step.done).length;
-  // open for a first visit, folded once anything is ticked; the person's own press decides after that
-  const [open, setOpen] = useState(done === 0);
-  const bodyId = useId();
   const shown = lists.find((list) => list.audience === picked) ?? lists[0];
   if (shown === undefined) return null;
   return (
-    <Card
-      as="section"
-      padding="sm"
-      className="motion-rise"
-      heading={G.title}
-      more={{
-        label: G.more,
-        items: [
-          { id: 'fold', label: open ? G.fold : G.unfold, onAction: () => setOpen(!open) },
-          ...(hasTour(shown.audience) ? [{ id: 'tour', label: G.tour, onAction: () => onTour(shown.audience) }] : []),
-          { id: 'hide', label: G.hide, ...(viewOnly ? { disabledReason: VIEW_AS.viewOnly } : { onAction: () => onHide(shown.audience) }) },
-        ],
-      }}
-    >
-      {open ? (
-        <div id={bodyId}>
-          {lists.length === 1 ? (
+    <DashRow height="panel" columns="1">
+      <Card
+        as="section"
+        fixed
+        padding="sm"
+        className="motion-rise"
+        heading={G.title}
+        more={{
+          label: G.more,
+          items: [
+            ...(hasTour(shown.audience) ? [{ id: 'tour', label: G.tour, onAction: () => onTour(shown.audience) }] : []),
+            { id: 'hide', label: G.hide, ...(viewOnly ? { disabledReason: VIEW_AS.viewOnly } : { onAction: () => onHide(shown.audience) }) },
+          ],
+        }}
+      >
+        {lists.length === 1 ? (
+          <ChecklistSteps list={shown} />
+        ) : (
+          <Tabs
+            aria-label={G.tabsLabel}
+            tabs={lists.map((list) => ({ id: list.audience, label: G.audience[list.audience] }))}
+            selectedKey={shown.audience}
+            onSelectionChange={(key) => setPicked(key as WsHomeChecklistAudience)}
+          >
             <ChecklistSteps list={shown} />
-          ) : (
-            <Tabs
-              aria-label={G.tabsLabel}
-              tabs={lists.map((list) => ({ id: list.audience, label: G.audience[list.audience] }))}
-              selectedKey={shown.audience}
-              onSelectionChange={(key) => setPicked(key as WsHomeChecklistAudience)}
-            >
-              <ChecklistSteps list={shown} />
-            </Tabs>
-          )}
-        </div>
-      ) : null}
-    </Card>
+          </Tabs>
+        )}
+      </Card>
+    </DashRow>
   );
 }
