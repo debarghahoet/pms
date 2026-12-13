@@ -103,8 +103,9 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
       const madeOn = Math.max(parseIsoDate(HISTORY_FROM), Math.min(slot.day - 3, A - 1));
       const created = at(madeOn, 9);
       const businessDay = isoDate(madeOn);
-      // an older meeting is kept light: a talking point or two and the one action item, done; the notes only on some
-      const points = history ? 1 + (light ? 0 : hashOf(`points|${organizer}|${participant}|${slot.n}`) % 2) : light ? slot.n : slot.n === 3 ? 1 : 2 + ((p + slot.n) % 3);
+      // an older meeting is kept light: a talking point or two and the one action item, done, and the notes only on some (a lighter pair's has none: the seed holds what the
+      // screens open, and a long tail of sealed rows slows every test that seeds a database)
+      const points = history ? (light ? 0 : 1 + (hashOf(`points|${organizer}|${participant}|${slot.n}`) % 2)) : light ? slot.n : slot.n === 3 ? 1 : 2 + ((p + slot.n) % 3);
       for (let k = 0; k < points; k++) {
         const itemId = seedId('ws_meeting_item', id, 'point', k);
         w.insert(
@@ -128,7 +129,7 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
       }
       // Action items are due after the meeting they came from. The last meeting held has one done and one still open (a few days after it, so on some
       // pairs it is late); the meeting ahead has two still to do; the one after has none yet. An older one has one, done.
-      const actions = history ? 1 : light ? 1 : slot.n === 3 ? 0 : done && slot.n === 0 ? 1 : 2;
+      const actions = history ? (light ? 0 : 1) : light ? 1 : slot.n === 3 ? 0 : done && slot.n === 0 ? 1 : 2;
       for (let k = 0; k < actions; k++) {
         const itemId = seedId('ws_meeting_item', id, 'action', k);
         const owner = k % 2 === 0 ? partId : orgId;

@@ -31,12 +31,13 @@ describe('ui standards: icons have four roles', () => {
     expect(tiles).toEqual(['packages/ui/src/Card/Card.module.css']);
   });
 
-  it('keeps the list rows of Home free of tiles and fills: a bare glyph, muted or in the urgency colour', () => {
-    const source = strip(readFileSync(join(repo, 'apps/pms-web/spa/areas/home/components/attention/attention.module.css'), 'utf8'));
+  it('keeps the task rows (Home, My tasks, My team: one shared row) free of tiles and fills: a bare glyph, muted or in the urgency colour', () => {
+    const source = strip(readFileSync(join(repo, 'apps/pms-web/spa/shared/taskRow/taskRow.module.css'), 'utf8'));
     const glyph = /\.glyph\s*{([^}]*)}/.exec(source)?.[1] ?? '';
     expect(glyph).not.toMatch(/background|border/);
     expect(glyph).toMatch(/color:\s*var\(--color-text-muted\);/);
     expect(source).toMatch(/\.glyph\[data-urgency="overdue"\]\s*{\s*color:\s*var\(--color-danger-text\);/);
+    expect(source).toMatch(/\.glyph\[data-urgency="soon"\]\s*{\s*color:\s*var\(--color-warning-text\);/);
   });
 });
 

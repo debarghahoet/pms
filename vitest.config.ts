@@ -20,7 +20,8 @@ export default defineConfig({
             miniflare: { compatibilityDate: '2026-08-22', d1Databases: ['DB'] },
           }),
         ],
-        test: { name: 'workers', include: ['**/*.worker.test.ts'], exclude },
+        // a file that seeds a database in its `beforeAll` (the seed holds a year of 1:1s and feedback) takes seconds, and several run at once
+        test: { name: 'workers', include: ['**/*.worker.test.ts'], exclude, hookTimeout: 30_000 },
       },
     ],
   },
