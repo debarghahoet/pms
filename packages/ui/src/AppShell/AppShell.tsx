@@ -216,20 +216,7 @@ export function AppShell(props: AppShellProps): ReactElement {
       >
         {SKIP_LINK_TEXT}
       </a>
-      {showPanel ? (
-        <ShellContext value={panelState}>
-          <div
-            ref={panel}
-            className={styles.sidebar}
-            data-component="sidebar"
-            data-collapsed="false"
-            data-phase={phase(motion?.to === 'open')}
-            {...(panelExiting ? { 'aria-hidden': true, inert: true } : {})}
-          >
-            {sidebarBody('sidebar')}
-          </div>
-        </ShellContext>
-      ) : null}
+      {/* the pill first: the panel, later in the page, is over it while the two cross */}
       {showPill ? (
         <ShellContext value={pillState}>
           <div
@@ -241,6 +228,20 @@ export function AppShell(props: AppShellProps): ReactElement {
             {...(pillExiting ? { 'aria-hidden': true, inert: true } : {})}
           >
             <PillBody pending={variant === 'pending'} nav={nav} section={section} person={person} onOpen={() => change(true)} openRef={openButton} />
+          </div>
+        </ShellContext>
+      ) : null}
+      {showPanel ? (
+        <ShellContext value={panelState}>
+          <div
+            ref={panel}
+            className={styles.sidebar}
+            data-component="sidebar"
+            data-collapsed="false"
+            data-phase={phase(motion?.to === 'open')}
+            {...(panelExiting ? { 'aria-hidden': true, inert: true } : {})}
+          >
+            {sidebarBody('sidebar')}
           </div>
         </ShellContext>
       ) : null}
