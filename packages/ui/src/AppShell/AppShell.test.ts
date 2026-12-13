@@ -7,6 +7,7 @@ import { Banner } from '../Banner/Banner.tsx';
 import { Notice } from '../Banner/Notice.tsx';
 import { RouterProvider } from 'react-aria-components';
 import { RoleNav } from '../RoleNav/RoleNav.tsx';
+import { moduleCss } from '../testing/moduleCss.ts';
 import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
 import { NAV_MENU, NAV_STORAGE_KEY, PANEL_CLOSE, SIDEBAR_BUTTON, useShell } from './shell.ts';
 
@@ -342,7 +343,7 @@ describe('AppShell (CMP-64)', () => {
       }
       expect(source).toMatch(/\.openButton\[data-hovered\] \.openMark,\s*\.openButton\[data-focus-visible\] \.openMark\s*{\s*opacity:\s*0;/);
       expect(source).toMatch(/\.openButton\[data-hovered\] \.openIcon,\s*\.openButton\[data-focus-visible\] \.openIcon\s*{\s*opacity:\s*1;/);
-      expect(rule(source, '.openIcon')).toMatch(/opacity:\s*0;/);
+      expect(source).toMatch(/\.openIcon\s*{[^}]*opacity:\s*0;/);
     });
 
     it('names the mark in its tooltip, beside it, and every icon in the pill the same way', async () => {
@@ -417,7 +418,7 @@ describe('AppShell (CMP-64)', () => {
       expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.close })).toBeNull();
       expect(window.localStorage.getItem(NAV_STORAGE_KEY)).toBeNull();
       for (const file of ['./AppShell.tsx', './SidebarBody.tsx', './ShellParts.tsx']) {
-        const source = await readCss(new URL(file, import.meta.url));
+        const source = await moduleCss(new URL(file, import.meta.url));
         expect(source, file).not.toMatch(/usePeek|data-peek|onPointerEnter|onMouseEnter|onPointerOver|onMouseOver|onHover/);
       }
     });
