@@ -93,7 +93,6 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
         <Card
           as="section"
           fixed
-          className="motion-rise"
           icon="line-chart"
           heading={GOALS.chart.title(title)}
           more={{ label: GOALS.chart.more, items: [{ id: 'alignment', label: GOALS.chart.open, href: goalsHref(search, { view: 'alignment', status: undefined, objective: undefined, new: undefined, parent: undefined }) }] }}

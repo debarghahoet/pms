@@ -15,7 +15,7 @@ export function CommentsSection({ data }: { data: WsFeedbackResults }): ReactNod
       {withComments.length === 0 ? (
         <EmptyCard heading={R.title} info={R.note} icon="message" message={R.empty} />
       ) : (
-        <Card as="section" fixed padding="sm" className="motion-rise" icon="message" heading={R.title} info={R.note}>
+        <Card as="section" fixed padding="sm" icon="message" heading={R.title} info={R.note}>
           <ul className={styles.questions} role="list">
             {withComments.map((question) => (
               <li key={question.id} className={styles.question}>

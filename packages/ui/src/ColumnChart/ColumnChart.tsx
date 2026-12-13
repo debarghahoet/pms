@@ -180,8 +180,6 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
                 key={i}
                 className={cx(styles.column, on && styles.columnOn)}
                 fill={on ? undefined : `url(#${hatch})`}
-                data-motion="grow"
-                style={{ '--index': i } as CSSProperties}
                 d={columnPath(xAt(i) - barW / 2, plot.y + plot.h - h, barW, h, 8)}
               />
             );

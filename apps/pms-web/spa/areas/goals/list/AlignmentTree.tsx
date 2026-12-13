@@ -50,7 +50,7 @@ export function AlignmentTree({ items, search }: { items: readonly WsOkrObjectiv
   // every goal that has aligned goals starts open, so the whole hierarchy is in view
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(items.filter((item) => item.childCount > 0).map((item) => item.id)));
   return (
-    <div className="motion-rise">
+    <div>
       <Tree label={GOALS.tree.label} className={cx(styles.tree)} nodes={treeOf(items, search)} expandedKeys={expanded} onExpandedChange={setExpanded} />
     </div>
   );

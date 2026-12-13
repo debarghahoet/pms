@@ -50,7 +50,7 @@ export function TaskRow({ row, canStart, heldReasonId }: TaskRowProps): ReactNod
     </>
   );
   return (
-    <li className={cx(styles.row, 'motion-rise')}>
+    <li className={styles.row}>
       <span id={descriptionId} hidden>
         {row.description}
       </span>

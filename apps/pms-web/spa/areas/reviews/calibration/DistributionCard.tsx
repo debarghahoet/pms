@@ -31,7 +31,6 @@ export function DistributionCard({ calibration, picked }: { calibration: WsRevie
     <Card
       as="section"
       fixed
-      className="motion-rise"
       icon="chart"
       heading={D.heading}
       more={{

@@ -2,6 +2,7 @@ import { type MouseEvent, type ReactElement, type Ref, useId } from 'react';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { Link } from '../Link/Link.tsx';
+import '../motion.css';
 import styles from './ErrorSummary.module.css';
 
 export interface FormError {
@@ -46,7 +47,7 @@ export function ErrorSummary({ errors, ref }: ErrorSummaryProps): ReactElement |
   const headingId = useId();
   if (errors.length === 0) return null;
   return (
-    <div ref={ref} role="group" aria-labelledby={headingId} tabIndex={-1} className={styles.root} data-component="error-summary">
+    <div ref={ref} role="group" aria-labelledby={headingId} tabIndex={-1} className={styles.root} data-component="error-summary" data-motion="rise">
       <h2 id={headingId} className={styles.heading}>
         <Icon name="error" className={cx(styles.icon)} />
         There's a problem

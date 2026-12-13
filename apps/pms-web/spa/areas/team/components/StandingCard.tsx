@@ -17,9 +17,9 @@ const ROWS = [
 export function StandingCard({ goals }: { goals: WsTeam['goals'] }): ReactNode {
   const counts = { on_track: goals.onTrack, at_risk: goals.atRisk, off_track: goals.offTrack } as const;
   const open = goals.onTrack + goals.atRisk + goals.offTrack;
-  if (open === 0) return <EmptyCard className="motion-rise" icon="goal" heading={S.title} info={S.info} message={S.empty} />;
+  if (open === 0) return <EmptyCard icon="goal" heading={S.title} info={S.info} message={S.empty} />;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="goal" heading={S.title} info={S.info} more={{ label: S.more, items: [{ id: 'open', label: S.open, href: '/goals?view=team' }] }}>
+    <Card as="section" fixed padding="sm" icon="goal" heading={S.title} info={S.info} more={{ label: S.more, items: [{ id: 'open', label: S.open, href: '/goals?view=team' }] }}>
       <ul className={styles.standing} aria-label={S.title}>
         {ROWS.map((row) => (
           <li key={row.id}>

@@ -28,7 +28,7 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
   // nothing to say beyond "none": one muted line, and no row of zeros under it (the figure above says how many were held)
   const bare = oneOnOnes.meetings.length === 0 && oneOnOnes.lastOn === null && oneOnOnes.openActions === 0 && oneOnOnes.overdueActions === 0;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
+    <Card as="section" fixed padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
       <div className={styles.stack}>
         {oneOnOnes.meetings.length === 0 ? (
           bare ? <p className={styles.note}>{c.empty}</p> : null
@@ -63,7 +63,7 @@ export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const { checkins, today } = data;
   const nothing = checkins.lastOn === null && checkins.nextDueOn === null;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="tasks" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/tasks' }] }}>
+    <Card as="section" fixed padding="sm" icon="tasks" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/tasks' }] }}>
       {nothing ? (
         <p className={styles.note}>{c.empty}</p>
       ) : (
@@ -81,7 +81,7 @@ export function ReviewsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.reviews;
   const { review, grades } = data;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="clipboard" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/reviews?tab=team' }] }}>
+    <Card as="section" fixed padding="sm" icon="clipboard" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/reviews?tab=team' }] }}>
       <div className={styles.stack}>
         {review === null ? (
           <p className={styles.note}>{c.noCycle}</p>
@@ -117,7 +117,7 @@ export function FeedbackCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.feedback;
   const { feedback } = data;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="message" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/feedback' }] }}>
+    <Card as="section" fixed padding="sm" icon="message" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/feedback' }] }}>
       <div className={styles.stack}>
         <dl className={styles.facts}>
           <Fact term={c.requested}>{formatCount(feedback.requested)}</Fact>

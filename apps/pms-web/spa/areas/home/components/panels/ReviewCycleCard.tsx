@@ -22,7 +22,6 @@ export function ReviewCycleCard({ cycle, isAdmin }: { cycle: WsHome['cycle']; is
     <Card
       as="section"
       fixed
-      className="motion-rise"
       padding="sm"
       icon="cycle"
       heading={R.title}

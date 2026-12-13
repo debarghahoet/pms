@@ -26,7 +26,7 @@ export function Answers({ model, record, shown, me, visibleTo }: AnswersProps): 
   return (
     <>
       <DashRow height="chart" columns={model.actionItems ? '1-1' : '1'}>
-        <Card as="section" fixed padding="sm" className="motion-rise" icon="clipboard" heading={RECORD.heading} info={visibleTo}>
+        <Card as="section" fixed padding="sm" icon="clipboard" heading={RECORD.heading} info={visibleTo}>
           <div className={styles.content}>
             {model.content.map((question) => {
               const given = answer(question.id);
@@ -61,7 +61,7 @@ export function Answers({ model, record, shown, me, visibleTo }: AnswersProps): 
           </div>
         </Card>
         {model.actionItems ? (
-          <Card as="section" fixed padding="sm" className="motion-rise" icon="tasks" heading={RECORD.actions}>
+          <Card as="section" fixed padding="sm" icon="tasks" heading={RECORD.actions}>
             <ItemList items={shown.actionItems} owner={(item) => ownerName(item.owner, record, me)} />
           </Card>
         ) : null}

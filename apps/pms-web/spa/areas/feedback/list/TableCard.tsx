@@ -38,7 +38,7 @@ export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, ro
   const from = Math.min(start, Math.max(0, Math.floor((rows.length - 1) / PAGE_SIZE) * PAGE_SIZE));
   return (
     <DashRow height="chart" columns="1" tour="feedback.list">
-      <Card as="section" fixed padding="sm" className="motion-rise" icon="message" heading={heading} info={info} footer={<Pager start={from} pageSize={PAGE_SIZE} total={loading || placeholder ? 0 : rows.length} labels={LABELS} onChange={setStart} />}>
+      <Card as="section" fixed padding="sm" icon="message" heading={heading} info={info} footer={<Pager start={from} pageSize={PAGE_SIZE} total={loading || placeholder ? 0 : rows.length} labels={LABELS} onChange={setStart} />}>
         <DataTable
           flush
           truncate

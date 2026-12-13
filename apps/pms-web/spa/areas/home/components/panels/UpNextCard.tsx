@@ -22,7 +22,6 @@ export function UpNextCard({ meetings, today }: UpNextCardProps): ReactNode {
     <Card
       as="section"
       fixed
-      className="motion-rise"
       padding="sm"
       icon="calendar"
       heading={U.title}

@@ -50,7 +50,7 @@ export function Donut({ value, label, valueText, caption, summary, tone = 'accen
       aria-label={label}
       aria-describedby={descriptionId}
     >
-      <svg className={styles.ring} data-motion="fade" viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true" focusable="false">
+      <svg className={styles.ring} viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true" focusable="false">
         <circle className={styles.track} cx={GRID / 2} cy={GRID / 2} r={R} />
         {percent > 0 ? (
           <circle

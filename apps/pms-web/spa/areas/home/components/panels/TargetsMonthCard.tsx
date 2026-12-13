@@ -20,7 +20,7 @@ export function TargetsMonthCard({ months }: { months: WsHome['targets']['byMont
   const nothing = months.every((m) => m.achievement === null);
   if (nothing) return <HomeEmptyCard icon="target" heading={T.title} message={T.empty} />;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="target" heading={T.title} more={{ label: T.more, items: [{ id: 'open', label: T.open, href: '/targets' }] }}>
+    <Card as="section" fixed padding="sm" icon="target" heading={T.title} more={{ label: T.more, items: [{ id: 'open', label: T.open, href: '/targets' }] }}>
       <div className={styles.chartBody}>
         <ChartLegend className={cx(styles.legend)} items={[{ label: T.series, tone: 'primary', ...(change === null ? {} : { total: T.change(change) }) }]} />
         <ColumnChart

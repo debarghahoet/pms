@@ -21,7 +21,7 @@ function barsOf(rating: WsFeedbackResults['ratings'][number]): BarDatum[] {
 export function RatingsSection({ data }: { data: WsFeedbackResults }): ReactNode {
   return (
     <DashRow height="chart" columns="1">
-      <Card as="section" fixed padding="sm" className="motion-rise" icon="chart" heading={FEEDBACK.results.ratings.title} info={FEEDBACK.results.ratings.note}>
+      <Card as="section" fixed padding="sm" icon="chart" heading={FEEDBACK.results.ratings.title} info={FEEDBACK.results.ratings.note}>
         <ul className={styles.questions} role="list">
           {data.ratings.map((rating) => {
             const label = data.questions.find((entry) => entry.id === rating.questionId)?.text ?? rating.questionId;

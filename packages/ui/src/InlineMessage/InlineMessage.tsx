@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { cx } from '../cx.ts';
 import { Icon, type IconName } from '../Icon/Icon.tsx';
+import '../motion.css';
 import styles from './InlineMessage.module.css';
 
 export type InlineMessageVariant = 'info' | 'warning' | 'error' | 'locked' | 'notice';
@@ -43,7 +44,7 @@ export function InlineMessage({ variant, children, actions, live = false, classN
       data-component="inline-message"
       data-variant={variant}
       data-tone={tone}
-      {...(live ? { role: 'status' } : {})}
+      {...(live ? { role: 'status', 'data-motion': 'rise' } : {})}
     >
       <div className={styles.message}>
         {icon ? <Icon name={icon} className={cx(styles.icon)} /> : null}

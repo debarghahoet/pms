@@ -49,7 +49,6 @@ export function GoalsCard({ view, data, search }: GoalsCardProps): ReactNode {
       <Card
         as="section"
         fixed
-        className="motion-rise"
         icon="goal"
         heading={T.heading[view]}
         more={{ label: T.more, items: [{ id: 'csv', label: T.download, onAction: () => downloadCsv(T.file(view, data.periodKey), csvRows(data.items)) }] }}

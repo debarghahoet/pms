@@ -32,10 +32,6 @@ interface Content {
   description?: string;
 }
 
-/** Below this width toasts come from the top edge; from it, from the bottom (Toast.module.css). */
-const FROM_TOP_QUERY = '(width < 600px)';
-const arrivesFromTop = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(FROM_TOP_QUERY).matches;
-
 // never colour alone: each tone has its own shape beside the words
 const SHAPE = { success: 'check-circle', info: 'info', error: 'error' } as const satisfies Record<ToastTone, IconName>;
 
@@ -116,7 +112,7 @@ export function ToastRegion({ label = 'Notifications', className }: ToastRegionP
           data-component="toast"
           data-tone={item.content.tone}
           data-key={item.key}
-          data-motion={arrivesFromTop() ? 'drop' : 'rise'}
+          data-motion="rise"
         >
           <Icon name={SHAPE[item.content.tone]} className={cx(styles.shape)} />
           <div className={styles.words}>

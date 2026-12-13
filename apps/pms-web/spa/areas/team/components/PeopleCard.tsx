@@ -56,7 +56,6 @@ export function PeopleCard({ people, search, today }: PeopleCardProps): ReactNod
     <Card
       as="section"
       fixed
-      className="motion-rise"
       padding="sm"
       icon="users"
       heading={P.title}

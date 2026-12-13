@@ -35,7 +35,6 @@ export function ChecklistCard({ lists, hasTour, onTour, onHide, viewOnly }: Chec
     <Card
       as="section"
       padding="sm"
-      className="motion-rise"
       heading={G.title}
       more={{
         label: G.more,

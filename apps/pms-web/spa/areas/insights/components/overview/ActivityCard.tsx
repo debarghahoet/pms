@@ -24,7 +24,7 @@ export function ActivityCard({ overview }: Pick<OverviewProps, 'overview'>): Rea
   const meetings = overview?.oneOnOnes.weekly ?? SKELETON_WEEKS;
   const ends = weekEnds(today);
   return (
-    <Card as="section" fixed className="motion-rise" icon="line-chart" heading={A.title} info={A.info}>
+    <Card as="section" fixed icon="line-chart" heading={A.title} info={A.info}>
       <div className={styles.chartBody}>
         <ChartLegend
           className={cx(styles.legend)}

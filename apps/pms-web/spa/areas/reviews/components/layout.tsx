@@ -55,5 +55,3 @@ export function ChipRow({ children }: { children?: ReactNode }): ReactNode {
   return <div className={styles.chips}>{children}</div>;
 }
 
-/** For a `CardGrid`'s `className`: its children rise one after the other (the `motion-rise` class on each). */
-export const STAGGER = styles.stagger as string;

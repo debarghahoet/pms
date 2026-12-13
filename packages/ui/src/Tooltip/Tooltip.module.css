@@ -15,25 +15,13 @@
     line-height: var(--text-sm-lh);
     letter-spacing: var(--text-sm-tracking);
     overflow-wrap: anywhere;
-    /* appears by opacity and a 4 px move from its trigger; leaves by opacity, quicker */
-    transition-property: opacity, transform;
+    /* a tooltip fades in beside its trigger, with no movement (Motion); it fades out at once, with the exit easing */
+    transition-property: opacity;
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease);
   }
   .root[data-entering] {
     opacity: 0;
-  }
-  .root[data-entering][data-placement="top"] {
-    transform: translateY(var(--space-1));
-  }
-  .root[data-entering][data-placement="bottom"] {
-    transform: translateY(calc(-1 * var(--space-1)));
-  }
-  .root[data-entering][data-placement="left"] {
-    transform: translateX(var(--space-1));
-  }
-  .root[data-entering][data-placement="right"] {
-    transform: translateX(calc(-1 * var(--space-1)));
   }
   .root[data-exiting] {
     opacity: 0;

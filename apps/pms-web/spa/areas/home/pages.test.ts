@@ -252,7 +252,7 @@ describe('Home: the data', () => {
     expect(chart.textContent).toContain('Mine went from 40% on 18 Nov to 62% on 9 Dec.');
     await act(() => fireEvent.click(within(card).getByRole('radio', { name: H.progress.asColumns })));
     expect(card.querySelector('[data-component="area-chart"]')?.getAttribute('data-kind')).toBe('columns');
-    expect(card.querySelectorAll('[data-motion="grow"]').length).toBeGreaterThan(0);
+    expect(card.querySelectorAll('[data-motion]').length).toBe(0); // data arriving only fades in, at the page: no column grows
   });
 
   it('shows the review cycle as a gauge, the achievement by month, and who is next, each card with its menu', async () => {
