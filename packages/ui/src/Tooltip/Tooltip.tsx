@@ -4,8 +4,11 @@ import { cx } from '../cx.ts';
 import { STACKING } from '../stacking.ts';
 import styles from './Tooltip.module.css';
 
-/** The gap between a tooltip and what it describes: 8 (--space-2) above or below it, 12 (--space-3) beside it, which clears the sidebar rail's edge. */
-export const TOOLTIP_OFFSET = { vertical: 8, beside: 12 } as const;
+/**
+ * The gap between a tooltip and what it describes: 8 (--space-2) above or below it. Beside it, 16 (--space-4): beside is the
+ * sidebar pill's icons, which sit 8 inside the pill's edge, so the tooltip clears the pill by the same 8.
+ */
+export const TOOLTIP_OFFSET = { vertical: 8, beside: 16 } as const;
 
 export interface TooltipProps {
   /** The words: a name for an icon button, or the whole of a truncated text. Short, plain text. */

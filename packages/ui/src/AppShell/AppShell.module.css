@@ -115,6 +115,13 @@
     opacity: 0;
     pointer-events: none;
   }
+  /* staging's one-line strip (4 + one line of help text + its hairline) runs along the top of the column; the pill then starts 12 below it,
+     and stops 12 above the bottom edge as before. Production draws no strip, so nothing changes there. */
+  .root:has([data-component="banner"][data-kind="environment"]) .pill {
+    --strip-size: calc(var(--space-2) + var(--text-help-lh) + var(--size-border));
+    inset-block-start: calc(var(--strip-size) + var(--space-3));
+    max-block-size: calc(100svh - var(--strip-size) - var(--space-6));
+  }
 
   /* the mark in the pill is the open button: a 40 round button showing the "PMS" mark; pointing at it or focusing it cross-fades (opacity, --motion-fast)
      into the open-sidebar icon, which is its look then. It opens on a press, never on hover. */
