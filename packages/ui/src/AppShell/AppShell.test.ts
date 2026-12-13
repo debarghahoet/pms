@@ -662,7 +662,8 @@ describe('AppShell (CMP-64)', () => {
         expect(px('--space-3')).toBe(12);
         expect(/--pill-size:\s*calc\(var\(--size-control-lg\) \+ var\(--space-4\)\)/.test(source)).toBe(true);
         expect(button + px('--space-4')).toBe(56);                                   // 40 and 8 of padding each side, the 1 border included
-        expect(/--nest-r:\s*calc\(var\(--size-control-lg\) \/ 2 \+ var\(--space-2\)\)/.test(pill)).toBe(true);
+        expect(/--nest-r:\s*var\(--radius-sidebar\)/.test(pill)).toBe(true);           // DESIGN.md's rounded.sidebar, the pair sidebar-pill
+        expect(px('--radius-sidebar')).toBe(button / 2 + px('--space-2'));
         expect(/--nest-inset:\s*var\(--space-2\)/.test(pill)).toBe(true);
         expect(button / 2 + px('--space-2')).toBe(28);                               // the pill's radius
         expect(28 - px('--space-2')).toBe(20);                                       // the buttons' radius, by the nesting formula
