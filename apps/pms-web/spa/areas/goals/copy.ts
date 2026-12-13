@@ -88,7 +88,7 @@ export const GOALS = {
     showOffTrack: 'Show goals off track',
     showAll: 'Show all goals',
     reviewDrafts: 'Review drafts',
-    noEarlier: 'No earlier quarter',
+    noGoalsBefore: 'No goals last quarter',
     vsLast: 'vs last quarter',
     points: 'points',
     pts: 'pts',

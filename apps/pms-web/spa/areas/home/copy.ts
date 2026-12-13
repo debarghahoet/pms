@@ -156,8 +156,9 @@ export const HOME_PAGE = {
     },
     /** After a change: against the quarter before. */
     vs: 'vs last quarter',
-    /** Where nothing of the person's was in the quarter before: a change against it would be against nothing. */
-    noEarlier: 'No earlier quarter',
+    /** What is missing, said under a figure when the quarter before had none to compare with (a change against nothing is not shown). */
+    noGoalsBefore: 'No goals last quarter',
+    noTargetsBefore: 'No targets last quarter',
     points: 'points',
     /** After a change in a percentage: "+4 pts". */
     pts: 'pts',

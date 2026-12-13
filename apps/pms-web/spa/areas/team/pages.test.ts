@@ -234,10 +234,10 @@ describe('My team: the page', () => {
     expect(screen.getByRole('group', { name: TEAM.kpi.achievement }).textContent).toContain(TEAM.kpi.noTargets);
   });
 
-  it('says there is no earlier quarter, with no change chip, when the quarter before had no goals', async () => {
+  it('says what the quarter before lacked, with no change chip, when the quarter before had no goals', async () => {
     await openTeam(signedIn(MANAGER, team(() => ({ ...TEAM_DATA, goals: { ...TEAM_DATA.goals, previousTotal: 0, progressChange: 48 } }))));
     const tile = screen.getByRole('group', { name: TEAM.kpi.progress });
-    expect(tile.textContent).toContain(TEAM.period.noEarlier);
+    expect(tile.textContent).toContain(TEAM.period.noGoalsBefore);
     expect(tile.querySelector('[data-component="delta"]')).toBeNull();
   });
 });

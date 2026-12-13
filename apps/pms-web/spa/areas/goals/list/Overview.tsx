@@ -50,7 +50,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
         tone={none ? undefined : averageTone(summary?.averageProgress, elapsed)}
         {...(none ? {} : { unit: GOALS.units.percent })}
         loading={loading}
-        {...(none ? { helper: GOALS.tiles.noGoals } : previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noEarlier } : { delta: { value: summary.averageProgress - previous.averageProgress, unit: GOALS.tiles.pts, period: GOALS.tiles.vsLast } })}
+        {...(none ? { helper: GOALS.tiles.noGoals } : previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noGoalsBefore } : { delta: { value: summary.averageProgress - previous.averageProgress, unit: GOALS.tiles.pts, period: GOALS.tiles.vsLast } })}
         {...link(goalsWith(undefined), GOALS.tiles.showAll)}
       />
       <Kpi label={GOALS.tiles.onTrack} value={summary?.onTrack ?? 0} unit={GOALS.tiles.ofTotal(total)} tone={countTone('on_track', summary?.onTrack)} loading={loading} helper="" {...link(goalsWith('on_track'), GOALS.tiles.showOnTrack)} />

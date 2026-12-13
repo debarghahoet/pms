@@ -229,7 +229,7 @@ describe('Home: the data', () => {
     await openHome(signedIn({}, dashboard(() => first)));
     for (const name of [H.kpis.progress, H.kpis.achievement]) {
       const tile = screen.getByRole('group', { name });
-      expect(tile.textContent).toContain(H.period.noEarlier);
+      expect(tile.textContent).toContain(name === H.kpis.progress ? H.period.noGoalsBefore : H.period.noTargetsBefore);
       expect(tile.querySelector('[data-component="delta"]')).toBeNull();
     }
     // the counts have an earlier quarter of their own to compare with
