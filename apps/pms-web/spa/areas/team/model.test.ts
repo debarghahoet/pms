@@ -1,12 +1,12 @@
 // @vitest-environment node
 // My team's pure helpers: which people the table shows and in what order, how much needs a look, the attention rows, tenure and the addresses.
-import type { WsTeamAttentionItem, WsTeamMember } from '@pms/contracts/api';
+import { attentionTotal, type WsTeamAttentionItem, type WsTeamMember } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
 import { PERSON, TEAM } from './copy.ts';
-import { attentionRows, attentionText, attentionTotal, firstPoint, latestPoint, needsAttention, paceText, peopleFor, personMeta, sortedPeople, tenureOf, trendOf, whenText } from './model.ts';
+import { attentionRows, attentionText, firstPoint, latestPoint, memberNeedsAttention, paceText, peopleFor, personMeta, sortedPeople, tenureOf, trendOf, whenText } from './model.ts';
 import { personHref, personSearch, teamHref, teamSearch } from './route.ts';
 
-const NONE = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0 };
+const NONE = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0, goalsAtRisk: 0, targetsBehind: 0 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (n: number, name: string, over: Partial<WsTeamMember> = {}): WsTeamMember => ({
   person: { id: id(n), displayName: name, designation: null, department: null },
@@ -44,9 +44,12 @@ describe('the people table', () => {
   });
 
   it('adds up what needs a look', () => {
-    expect(attentionTotal({ checkinsOverdue: 1, goalsNotUpdated: 2, reviewsWaiting: 1, actionsOverdue: 3 })).toBe(7);
-    expect(needsAttention(PEOPLE[0]!)).toBe(false);
-    expect(needsAttention(PEOPLE[1]!)).toBe(true);
+    expect(attentionTotal({ ...NONE, checkinsOverdue: 1, goalsNotUpdated: 2, reviewsWaiting: 1, actionsOverdue: 3, goalsAtRisk: 1, targetsBehind: 2 })).toBe(10);
+    expect(memberNeedsAttention(PEOPLE[0]!)).toBe(false);
+    expect(memberNeedsAttention(PEOPLE[1]!)).toBe(true);
+    // a goal at risk or a target behind pace is attention, as on a person's page and on Home
+    expect(memberNeedsAttention(member(9, 'Tech Engineer 09', { attention: { ...NONE, goalsAtRisk: 1 } }))).toBe(true);
+    expect(memberNeedsAttention(member(9, 'Tech Engineer 09', { attention: { ...NONE, targetsBehind: 1 } }))).toBe(true);
   });
 });
 
@@ -58,6 +61,8 @@ describe('the attention rows', () => {
     expect(attentionText(item('checkins_overdue', 3))).toBe('3 check-ins overdue');
     expect(attentionText(item('goals_not_updated', 1))).toBe('1 goal not updated');
     expect(attentionText(item('goals_not_updated', 2))).toBe('2 goals not updated');
+    expect(attentionText(item('goals_at_risk', 1))).toBe('1 goal at risk');
+    expect(attentionText(item('targets_behind', 2))).toBe('2 targets behind pace');
     expect(attentionText(item('reviews_waiting', 1))).toBe('Manager review waiting');
     expect(attentionText(item('actions_overdue', 1))).toBe('1 action item overdue');
     expect(attentionText(item('actions_overdue', 4))).toBe('4 action items overdue');

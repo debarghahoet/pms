@@ -215,7 +215,8 @@ describe('one person: the same numbers as their own Home', () => {
     ]);
     expect(p.targets).toMatchObject({ total: 1, averageAchievement: 30, previousTotal: 1 });
     expect(p.targets.items[0]).toMatchObject({ id: ids.t1, metricName: 'Calls made', achievement: 30, pace: 'behind' });
-    expect(p.attention).toEqual({ checkinsOverdue: 0, goalsNotUpdated: 1, reviewsWaiting: 1, actionsOverdue: 1 });
+    // the goal at risk and the target behind pace the page shows are attention too
+    expect(p.attention).toEqual({ checkinsOverdue: 0, goalsNotUpdated: 1, reviewsWaiting: 1, actionsOverdue: 1, goalsAtRisk: 1, targetsBehind: 1 });
   });
 
   it('lists only the signed-in person\'s own one-on-ones with them, and counts the rest', async () => {
@@ -301,7 +302,10 @@ describe('the team: the same numbers as Home\'s team block', () => {
       ['Report A1', 'goals_not_updated', 1],
       ['Report A1', 'reviews_waiting', 1],
       ['Report A1', 'actions_overdue', 1],
+      ['Report A1', 'goals_at_risk', 1],
+      ['Report A1', 'targets_behind', 1],
       ['Report A2', 'goals_not_updated', 1], // its key result has had no update since it was made
+      ['Report A2', 'goals_at_risk', 1],
     ]);
   });
 

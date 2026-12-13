@@ -1,5 +1,6 @@
 // My team's contract: the quarter is Home's, the lists are capped, and nothing carries words.
 import { describe, expect, it } from 'vitest';
+import { attentionKinds, attentionTotal, moreAttention, needsAttention } from './ws-attention.ts';
 import {
   WS_TEAM_ATTENTION_MAX,
   WS_TEAM_ENDPOINTS,
@@ -18,7 +19,7 @@ import {
 
 const ID = '5f0f6f0a-0b1c-4a52-8f2b-1c2d3e4f5a6b';
 const person = { id: ID, displayName: 'Report A1', designation: null, department: null };
-const attention = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0 };
+const attention = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0, goalsAtRisk: 0, targetsBehind: 0 };
 const member = {
   person,
   direct: true,
@@ -126,5 +127,26 @@ describe('the contract carries no words', () => {
   it('names the two endpoints in the team\'s id range, under /api/v1/team', () => {
     expect(Object.keys(WS_TEAM_ENDPOINTS)).toEqual(['API-360', 'API-361']);
     for (const e of Object.values(WS_TEAM_ENDPOINTS)) expect(e.path).toMatch(/^\/api\/v1\/team(\/|$)/);
+  });
+});
+
+describe('the one attention rule', () => {
+  it('is every kind with a count above zero, in the contract\'s order, and nothing else', () => {
+    expect(attentionKinds(attention)).toEqual([]);
+    expect(needsAttention(attention)).toBe(false);
+    const some = { ...attention, targetsBehind: 2, goalsAtRisk: 1, actionsOverdue: 3 };
+    expect(attentionKinds(some)).toEqual([
+      { kind: 'actions_overdue', count: 3 },
+      { kind: 'goals_at_risk', count: 1 },
+      { kind: 'targets_behind', count: 2 },
+    ]);
+    expect(attentionTotal(some)).toBe(6);
+    expect(needsAttention({ ...attention, goalsAtRisk: 1 })).toBe(true);
+    expect(needsAttention({ ...attention, targetsBehind: 1 })).toBe(true);
+  });
+
+  it('orders people with most to look at first', () => {
+    expect(moreAttention({ ...attention, goalsAtRisk: 1 }, { ...attention, goalsAtRisk: 3 })).toBeGreaterThan(0);
+    expect(moreAttention({ ...attention }, { ...attention })).toBe(0);
   });
 });

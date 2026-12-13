@@ -15,8 +15,6 @@ export const GOALS = {
     open: 'Open alignment',
     weekOf: (day: string): string => `Week ending ${day}`,
     empty: 'Weekly progress shows here once goals have updates.',
-    /** The legend's total: the average over the weeks shown, not where it stands now, which is the average progress tile's figure (ui-standards 5.3). */
-    average: (percent: number): string => `${percent}% average`,
     /** A value on the y axis: "60%". */
     percent: (value: number): string => `${Math.round(value)}%`,
     count: (value: number): string => `${Math.round(value)}`,
@@ -90,7 +88,7 @@ export const GOALS = {
     showOffTrack: 'Show goals off track',
     showAll: 'Show all goals',
     reviewDrafts: 'Review drafts',
-    noEarlier: 'No earlier quarter',
+    noGoalsBefore: 'No goals last quarter',
     vsLast: 'vs last quarter',
     points: 'points',
     pts: 'pts',

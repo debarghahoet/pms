@@ -3,6 +3,9 @@
 // here. Every figure of a person is worked out from the same rows whether it is read for the team or for the person, so the
 // two agree with each other and with Home.
 import {
+  attentionKinds,
+  moreAttention,
+  needsAttention,
   type WsTeam,
   type WsTeamAttentionCounts,
   type WsTeamAttentionItem,
@@ -16,8 +19,8 @@ import {
 } from '@pms/contracts/api';
 import type { WsInsightsReviewStage } from '@pms/contracts/api';
 import { type IsoDate, type IsoInstant, istDate } from '@pms/platform/time';
-import { toPerson, type WsContext, wsRead, type WsRow } from '../core/index.ts';
-import { type GoalRecord, goalsFrom, targetOf } from '../home/build.ts';
+import { toPerson, type Stmt, type WsContext, wsRead, type WsRow } from '../core/index.ts';
+import { type GoalRecord, goalsFrom, targetOf } from '../home/records.ts';
 import {
   type EntryStats,
   elapsedOf,
@@ -130,8 +133,19 @@ async function read(ctx: WsContext, scope: Scope, key: string) {
 
 type Read = Awaited<ReturnType<typeof read>>;
 
+/** The team's statements for quarter `key`, for Home to send in its own batch (one query per request): its list of who to look at first is made of them. */
+export function teamReads(ctx: WsContext, key: string): Stmt[] {
+  return teamStatements(ctx, { kind: 'team' }, windowOf(key, ctx.today).window);
+}
+
+/** The people of the team as the table, the drawer and Home's list have them, from the rows of `teamReads` (`at` reads an answer by its place in them). */
+export function teamMembers(ctx: WsContext, key: string, at: (index: number) => readonly WsRow[]): WsTeamMember[] {
+  const rows = byPerson({ period: windowOf(key, ctx.today).period, at }, ctx.today);
+  return at(AT.people).map((p) => memberOf(rows, p));
+}
+
 /** The rows each person's figures are made of, by person. */
-function byPerson(r: Read, today: string) {
+function byPerson(r: Pick<Read, 'at' | 'period'>, today: string) {
   const { at, period } = r;
   const goals = new Map<string, GoalRecord[]>();
   for (const g of goalsFrom(at(AT.goals))) goals.set(g.ownerId, [...(goals.get(g.ownerId) ?? []), g]);
@@ -155,16 +169,20 @@ type Rows = ReturnType<typeof byPerson>;
 const first = (map: ReadonlyMap<string, readonly WsRow[]>, id: string): WsRow | undefined => map.get(id)?.[0];
 const dateOfInstant = (v: unknown): string | null => (v === null || v === undefined ? null : istDate(text(v) as IsoInstant));
 
-function attentionOf(rows: Rows, id: string): WsTeamAttentionCounts {
+/**
+ * What needs a look on one person: the counts every screen reads through `attentionKinds` (the contract's one rule), whether it is the team's table, the
+ * drawer, the person's page or Home's list. A goal at risk or off track and a target behind pace are counted from the same figures the person's page shows.
+ */
+function attentionOf(rows: Rows, id: string, goals: ReturnType<typeof goalFigures>, targets: ReturnType<typeof targetFigures>): WsTeamAttentionCounts {
   return {
     checkinsOverdue: num(first(rows.checkinsDue, id)?.overdue),
     goalsNotUpdated: num(first(rows.stale, id)?.stale),
     reviewsWaiting: num(first(rows.reviews, id)?.waiting),
     actionsOverdue: num(first(rows.actions, id)?.overdue),
+    goalsAtRisk: goals.atRisk + goals.offTrack,
+    targetsBehind: targets.current.filter((entry) => entry.standing.pace === 'behind').length,
   };
 }
-
-const attentionTotal = (a: WsTeamAttentionCounts): number => a.checkinsOverdue + a.goalsNotUpdated + a.reviewsWaiting + a.actionsOverdue;
 
 /** A member of the team as the table and the drawer show them. */
 function memberOf(rows: Rows, p: WsRow): WsTeamMember {
@@ -184,23 +202,16 @@ function memberOf(rows: Rows, p: WsRow): WsTeamMember {
     lastCheckinOn: nullableText(first(rows.checkinsLast, id)?.last_on),
     feedbackReceived: num(first(rows.feedback, id)?.received),
     reviewStage: (nullableText(first(rows.reviews, id)?.stage) as WsInsightsReviewStage | null) ?? null,
-    attention: attentionOf(rows, id),
+    attention: attentionOf(rows, id, goals, targets),
   };
 }
 
-const KIND_OF: readonly (readonly [WsTeamAttentionItem['kind'], keyof WsTeamAttentionCounts])[] = [
-  ['checkins_overdue', 'checkinsOverdue'],
-  ['goals_not_updated', 'goalsNotUpdated'],
-  ['reviews_waiting', 'reviewsWaiting'],
-  ['actions_overdue', 'actionsOverdue'],
-];
-
 /** What needs the manager: one item for each kind of thing on each person, the people with most first, then by name, at most 12. */
 function attentionList(members: readonly WsTeamMember[]): WsTeamAttentionItem[] {
-  const needing = members.filter((m) => attentionTotal(m.attention) > 0);
-  const ordered = [...needing].sort((a, b) => attentionTotal(b.attention) - attentionTotal(a.attention) || a.person.displayName.localeCompare(b.person.displayName));
+  const needing = members.filter((m) => needsAttention(m.attention));
+  const ordered = [...needing].sort((a, b) => moreAttention(a.attention, b.attention) || a.person.displayName.localeCompare(b.person.displayName));
   return ordered
-    .flatMap((m) => KIND_OF.filter(([, key]) => m.attention[key] > 0).map(([kind, key]) => ({ kind, person: { id: m.person.id, displayName: m.person.displayName }, count: m.attention[key] })))
+    .flatMap((m) => attentionKinds(m.attention).map(({ kind, count }) => ({ kind, person: { id: m.person.id, displayName: m.person.displayName }, count })))
     .slice(0, WS_TEAM_ATTENTION_MAX);
 }
 
@@ -324,6 +335,6 @@ export async function buildTeamPerson(ctx: WsContext, personId: string, key: str
       return grade === null ? [] : [{ cycleName: text(g.cycle_name), grade }];
     }),
     feedback: { requested: num(feedback?.requested), received: num(feedback?.received), previousReceived: num(feedback?.previous_received), given: num(feedback?.given) },
-    attention: attentionOf(rows, id),
+    attention: attentionOf(rows, id, goals, targets),
   };
 }

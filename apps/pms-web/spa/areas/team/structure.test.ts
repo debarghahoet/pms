@@ -19,7 +19,8 @@ function sources(dir: string, pattern: RegExp): string[] {
 }
 
 const FILES = sources(ROOT, /\.(ts|tsx)$/);
-const STYLES = sources(ROOT, /\.css$/);
+// the area's styles and the shared task row's, which its attention list is drawn with
+const STYLES = [...sources(ROOT, /\.css$/), join(ROOT, '../../shared/taskRow/taskRow.module.css')];
 const read = (path: string): string => readFileSync(path, 'utf8');
 const rel = (path: string): string => relative(ROOT, path);
 
@@ -199,8 +200,8 @@ describe('My team: one look (ui-standards 1.4, 2 and 5.3)', () => {
     expect(code('columns.ts')).toMatch(/id: 'lastOneOnOne'[^}]*width: '(\d+rem|\d+ch)'/);
   });
 
-  it('states what the tiles say once: the progress legend carries the series average over the weeks shown, and the person page repeats no tile figure', () => {
-    expect(code('components/ProgressCard.tsx')).toMatch(/G\.average\(average\)/);
+  it('states what the tiles say once: the progress legend carries how far the series moved over the weeks shown, and the person page repeats no tile figure', () => {
+    expect(code('components/ProgressCard.tsx')).toMatch(/legendChange\(/);
     expect(code('components/ProgressCard.tsx')).not.toMatch(/\bactions=/);
     const cards = code('person/FactsCards.tsx');
     expect(cards).not.toMatch(/c\.held\b|c\.received\b|c\.current\b/);

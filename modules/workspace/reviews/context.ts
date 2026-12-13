@@ -72,7 +72,10 @@ export function goalsOf(rows: readonly WsRow[]): WsReviewContext['goals'] {
     objectives.length === 0
       ? null
       : Math.round(weighted > 0 ? objectives.reduce((sum, o) => sum + o.progress * o.weight, 0) / weighted : objectives.reduce((sum, o) => sum + o.progress, 0) / objectives.length);
-  return { objectives, averageProgress: average };
+  // A goal's weight is its share of its own quarter (a quarter's weights add to 100). A half-year review lists the goals of two quarters, so their weights add to
+  // more than 100 and each would read "100% of goals"; then each shows its share of the whole, the very weight the average above gives it.
+  const share = (weight: number): number => (weighted > 100 ? Math.round((weight * 100) / weighted) : weight);
+  return { objectives: objectives.map((o) => ({ ...o, weight: share(o.weight) })), averageProgress: average };
 }
 
 /** A statement for the person's active targets in the period, with the figures their entries add up to. */

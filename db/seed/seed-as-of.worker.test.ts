@@ -27,8 +27,9 @@ describe('the seed on 5 January 2027', () => {
   it('puts the performance rows in the quarter and half that hold the day, with the last quarter closed', async () => {
     const goal = await env.DB.prepare(`SELECT period_key, period_from, period_to FROM ws_objective WHERE state = 'active' LIMIT 1`).first<{ period_key: string; period_from: string; period_to: string }>();
     expect(goal).toMatchObject({ period_key: '2027-Q1', period_from: '2027-01-01', period_to: '2027-03-31' });
-    const closed = await env.DB.prepare(`SELECT DISTINCT period_key FROM ws_objective WHERE state = 'closed'`).all<{ period_key: string }>();
-    expect(closed.results.map((r) => r.period_key)).toEqual(['2026-Q4']);
+    const closed = await env.DB.prepare(`SELECT DISTINCT period_key FROM ws_objective WHERE state = 'closed' ORDER BY period_key`).all<{ period_key: string }>();
+    // the last quarter and the one before it, each with goals to compare with
+    expect(closed.results.map((r) => r.period_key)).toEqual(['2026-Q3', '2026-Q4']);
     const cycles = await env.DB.prepare(`SELECT name, state FROM ws_review_cycle ORDER BY period_from`).all<{ name: string; state: string }>();
     expect(cycles.results).toEqual([
       { name: 'Half-year review, H2 2026', state: 'closed' },

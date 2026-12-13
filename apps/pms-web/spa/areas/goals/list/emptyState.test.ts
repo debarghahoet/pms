@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { seriesAverage } from '../model.ts';
+import { changeText, legendChange } from '../../_kit/seriesChange.ts';
 import { GOALS, type GoalsView } from '../copy.ts';
 import { emptyPlan } from './emptyState.ts';
 
@@ -32,10 +32,11 @@ describe('the weekly chart with nothing to draw', () => {
 });
 
 describe('the weekly chart legend', () => {
-  it('carries the series\' total, its average over the weeks shown, never the figure the first tile shows (rule 5.3) and never "No change"', () => {
-    expect(GOALS.chart.average(54)).toBe('54% average');
-    expect(seriesAverage([40, null, 50, 60])).toBe(50);
-    expect(seriesAverage([null, null])).toBeNull();
-    expect(JSON.stringify(GOALS.chart)).not.toMatch(/No change|vs last week/);
+  it("carries how far the line moved over the weeks shown, never its mean and never the figure the first tile shows (rule 5.3)", () => {
+    // the tile says where average progress stands (60); the legend says it rose 20 points since the first week
+    expect(legendChange([40, null, 50, 60], ['1 Oct', '8 Oct', '15 Oct', '22 Oct'])).toEqual({ total: '+20 pts since 1 Oct' });
+    expect(changeText({ change: -3, since: '1 Oct' })).toBe('-3 pts since 1 Oct');
+    expect(legendChange([null, null], ['1 Oct', '8 Oct'])).toEqual({});
+    expect(JSON.stringify(GOALS.chart)).not.toMatch(/average|vs last week/);
   });
 });

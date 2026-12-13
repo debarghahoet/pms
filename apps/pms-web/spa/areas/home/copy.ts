@@ -156,8 +156,9 @@ export const HOME_PAGE = {
     },
     /** After a change: against the quarter before. */
     vs: 'vs last quarter',
-    /** Where nothing of the person's was in the quarter before: a change against it would be against nothing. */
-    noEarlier: 'No earlier quarter',
+    /** What is missing, said under a figure when the quarter before had none to compare with (a change against nothing is not shown). */
+    noGoalsBefore: 'No goals last quarter',
+    noTargetsBefore: 'No targets last quarter',
     points: 'points',
     /** After a change in a percentage: "+4 pts". */
     pts: 'pts',
@@ -189,8 +190,6 @@ export const HOME_PAGE = {
     compare: { team: 'My team', company: 'Company' } as const,
     weekOf: (day: string): string => `Week ending ${day}`,
     empty: 'No progress recorded yet.',
-    /** The legend's total for a line: its average over the weeks shown, not where it stands now, which is the progress tile's figure (ui-standards 5.3). */
-    average: (percent: number): string => `${percent}% average`,
   },
 
   /** The review cycle gauge. */
@@ -217,9 +216,8 @@ export const HOME_PAGE = {
   /** The target achievement columns. */
   byMonth: {
     title: 'Achievement by month',
-    /** The legend's name for the columns; its total is their average over the months shown, not the current month, which is the achievement tile's figure (ui-standards 5.3). */
+    /** The legend's name for the columns; its total is how far they moved over the months shown (_kit/seriesChange.ts), not the current month, which is the achievement tile's figure (ui-standards 5.3). */
     series: 'Achievement',
-    average: (percent: number): string => `${percent}% average`,
     more: 'More for target achievement',
     open: 'Open targets',
     reference: 'Target 100%',
@@ -283,6 +281,8 @@ export const HOME_PAGE = {
     atRisk: 'Goals at risk or off track',
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
+    /** No report has anything that needs a look (the team page's rule). */
+    none: 'No one on your team needs a look right now.',
     person: 'Person',
     progressShort: 'Goal progress',
     behindShort: 'Targets behind',

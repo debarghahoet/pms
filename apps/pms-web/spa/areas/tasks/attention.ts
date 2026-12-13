@@ -3,6 +3,7 @@
 // words and at the same addresses, so the two never disagree (the tests hold the words and addresses to Home's). Pure: no I/O.
 import type { WsHomeAttention } from '@pms/contracts/api';
 import { daysBetween, formatDate } from '../../format.ts';
+import { TASK_GLYPH } from '../../shared/taskRow/glyphs.ts';
 import { TASKS } from './copy.ts';
 import type { TaskRowData, Urgency } from './row.ts';
 import type { GroupKey } from './route.ts';
@@ -68,7 +69,7 @@ export function attentionRow(item: WsHomeAttention, today: string): TaskRowData 
     title: TASKS.attention.heading(item),
     meta,
     urgency,
-    glyph: 'circle',
+    glyph: TASK_GLYPH[item.kind],
     glyphLabel: TASKS.row.glyph.todo,
     description: `${TASKS.row.glyph.todo} · ${meta}`,
     starts: false,

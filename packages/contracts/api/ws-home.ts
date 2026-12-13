@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { BusinessDate, Count, Id } from './http.ts';
 import { DisplayName } from './refs.ts';
+import { WsTeamAttentionCounts } from './ws-attention.ts';
 import { WS_PROGRESS_STATUS, WS_REVIEW_CYCLE_STATE } from './ws-enums.ts';
 import type { WsEndpoint } from './ws-org.ts';
 
@@ -264,9 +265,9 @@ export const WsHomeTeam = z.strictObject({
   approvalsWaiting: Count,
   /** Manager reviews the person still owes, in a cycle that is at that step. */
   assessmentsWaiting: Count,
-  /** Up to six people, those with the most to look at first. */
+  /** Up to six people who need a look, those with the most first. Who needs one, and in what order, is My team's rule (`attentionKinds`), the same for the drawer and the page. */
   people: z
-    .array(z.strictObject({ person: WsHomePerson, goals: Count, averageProgress: Percent.nullable(), targetsBehind: Count }))
+    .array(z.strictObject({ person: WsHomePerson, goals: Count, averageProgress: Percent.nullable(), targetsBehind: Count, attention: WsTeamAttentionCounts }))
     .max(6),
 });
 export type WsHomeTeam = z.infer<typeof WsHomeTeam>;

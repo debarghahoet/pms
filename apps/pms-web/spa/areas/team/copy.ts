@@ -24,8 +24,9 @@ const PERIOD = {
   },
   /** After a change: against the quarter before. */
   vs: 'vs last quarter',
-  /** Where nothing was in the quarter before: a change against it would be against nothing. */
-  noEarlier: 'No earlier quarter',
+  /** What is missing, said under a figure when the quarter before had none to compare with (a change against nothing is not shown). */
+  noGoalsBefore: 'No goals last quarter',
+  noTargetsBefore: 'No targets last quarter',
   /** After a change in a percentage: "+4 pts". */
   pts: 'pts',
 } as const;
@@ -82,6 +83,8 @@ const ATTENTION = {
     goals_not_updated: (n: number): string => `${plural(n, 'goal', 'goals')} not updated`,
     reviews_waiting: (): string => 'Manager review waiting',
     actions_overdue: (n: number): string => `${plural(n, 'action item', 'action items')} overdue`,
+    goals_at_risk: (n: number): string => `${plural(n, 'goal', 'goals')} at risk`,
+    targets_behind: (n: number): string => `${plural(n, 'target', 'targets')} behind pace`,
   } satisfies Record<WsTeamAttentionKind, (n: number) => string>,
 } as const;
 
@@ -118,8 +121,6 @@ export const TEAM = {
   progress: {
     title: 'Team progress over time',
     series: 'Team',
-    /** The legend's total: the team's average over the weeks shown, not where it stands now, which is the goal progress tile's figure (ui-standards 5.3). */
-    average: (percent: number): string => `${percent}% average`,
     empty: 'No goal progress recorded this quarter yet.',
     weekOf: (day: string): string => `Week to ${day}`,
     chartType: 'Chart type',

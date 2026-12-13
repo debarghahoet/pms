@@ -31,7 +31,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
         trendLabel={`${K.progress}, by week`}
         href="/goals?view=team"
         linkText={K.viewGoals}
-        {...(noGoals ? { helper: K.noGoals } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: TEAM.period.noEarlier } : { delta: { value: goals.progressChange, unit: TEAM.period.pts, period: TEAM.period.vs } })}
+        {...(noGoals ? { helper: K.noGoals } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: TEAM.period.noGoalsBefore } : { delta: { value: goals.progressChange, unit: TEAM.period.pts, period: TEAM.period.vs } })}
       />
       <Kpi
         label={K.achievement}
@@ -41,7 +41,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
         {...(noTargets ? {} : { unit: '%' })}
         href="/targets?view=team"
         linkText={K.viewTargets}
-        {...(noTargets ? { helper: K.noTargets } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: TEAM.period.noEarlier } : { delta: { value: targets.achievementChange, unit: TEAM.period.pts, period: TEAM.period.vs } })}
+        {...(noTargets ? { helper: K.noTargets } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: TEAM.period.noTargetsBefore } : { delta: { value: targets.achievementChange, unit: TEAM.period.pts, period: TEAM.period.vs } })}
       />
       <Kpi
         label={K.held}

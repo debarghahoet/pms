@@ -3,6 +3,7 @@
 import type { Task, WsHomeAttention } from '@pms/contracts/api';
 import { daysBetween, formatDate, formatPeriod } from '../../format.ts';
 import { dueBadge, taskHref, taskTitle } from '../../shared/tasks.ts';
+import { TASK_GLYPH } from '../../shared/taskRow/glyphs.ts';
 import { attentionDue, attentionGroup, attentionRow } from './attention.ts';
 import { TASKS } from './copy.ts';
 import type { TaskRowData, Urgency } from './row.ts';
@@ -68,7 +69,6 @@ export function rowOf(task: Task, today: string, shared: readonly string[], quer
   const date = formatDate(task.dueOn, { dense: true, today });
   const own = taskContext(task).filter((part) => !shared.includes(part));
   const state = task.kind === 'hold_checkin' ? task.state : 'acknowledge';
-  const glyph = state === 'pending' ? 'circle' : state === 'in_progress' ? 'half-circle' : 'check-circle';
   const glyphLabel = TASKS.row.glyph[state];
   const urgency: Urgency | undefined = days < 0 ? 'overdue' : days <= SOON_DAYS ? 'soon' : undefined;
   return {
@@ -77,7 +77,7 @@ export function rowOf(task: Task, today: string, shared: readonly string[], quer
     title: taskTitle(task, today),
     meta: [...(state === 'in_progress' ? [glyphLabel] : []), ...own, days < 0 ? TASKS.row.wasDueOn(date) : TASKS.row.dueOn(date)].join(SEPARATOR),
     urgency,
-    glyph,
+    glyph: TASK_GLYPH.checkin,
     glyphLabel,
     description: [...(state === 'acknowledge' ? [] : [glyphLabel]), ...taskContext(task), dueBadge(task, today).text].join(SEPARATOR),
     starts: task.kind === 'hold_checkin' && task.recordId === null,

@@ -43,7 +43,7 @@ export function meetingColumns(kind: 'mine' | 'everyone', today: string, me: str
       width: '20%',
       cell: (row) => (
         <span className={cell.muted}>
-          {row.open === null || (row.open.talkingPoints === 0 && row.open.actionItems === 0) ? words.nothingOpen : words.openItems(row.open.talkingPoints, row.open.actionItems)}
+          {row.open === null ? words.nothingOpen : words.openItems(row.open.talkingPoints, row.open.actionItems)}
         </span>
       ),
     });

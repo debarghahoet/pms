@@ -1,27 +1,24 @@
 // My team's pure helpers for its lazy chunk: which people the table shows and in what order, how many things need a look,
 // the attention list's rows, how long someone has been here, and where each thing opens. Words come from ./copy.ts; the route's
 // own facts (eager) are in ./route.ts.
-import type { WsTeam, WsTeamAttentionCounts, WsTeamAttentionItem, WsTeamMember, WsTeamPerson } from '@pms/contracts/api';
+import { needsAttention, type WsTeam, type WsTeamAttentionItem, type WsTeamMember, type WsTeamPerson } from '@pms/contracts/api';
 import { daysBetween, formatDate } from '../../format.ts';
 import { TEAM, PERSON } from './copy.ts';
 import { type AttentionRow, personHref, type TeamShow } from './route.ts';
 
-/** How many things need a look on one person. */
-export const attentionTotal = (a: WsTeamAttentionCounts): number => a.checkinsOverdue + a.goalsNotUpdated + a.reviewsWaiting + a.actionsOverdue;
-
-/** Whether anything needs a look on them. */
-export const needsAttention = (member: Pick<WsTeamMember, 'attention'>): boolean => attentionTotal(member.attention) > 0;
+/** Whether anything needs a look on them: the contract's one rule (`needsAttention`), which Home's list and a person's page read too. */
+export const memberNeedsAttention = (member: Pick<WsTeamMember, 'attention'>): boolean => needsAttention(member.attention);
 
 /** The people the table shows for a filter: all of them, those who report directly, or those who need a look. */
 export function peopleFor(people: readonly WsTeamMember[], show: TeamShow | undefined): WsTeamMember[] {
   if (show === 'direct') return people.filter((m) => m.direct);
-  if (show === 'attention') return people.filter(needsAttention);
+  if (show === 'attention') return people.filter(memberNeedsAttention);
   return [...people];
 }
 
 /** The table's order: those who need a look first, then by name. */
 export function sortedPeople(people: readonly WsTeamMember[]): WsTeamMember[] {
-  return [...people].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)) || a.person.displayName.localeCompare(b.person.displayName));
+  return [...people].sort((a, b) => Number(memberNeedsAttention(b)) - Number(memberNeedsAttention(a)) || a.person.displayName.localeCompare(b.person.displayName));
 }
 
 /** The page size of the people table. */
@@ -40,6 +37,10 @@ export function attentionText(item: Pick<WsTeamAttentionItem, 'kind' | 'count'>)
       return WORDS.reviews_waiting();
     case 'actions_overdue':
       return WORDS.actions_overdue(item.count);
+    case 'goals_at_risk':
+      return WORDS.goals_at_risk(item.count);
+    case 'targets_behind':
+      return WORDS.targets_behind(item.count);
   }
 }
 
@@ -107,8 +108,3 @@ export const periodInAddress = (period: string, current: string): string | undef
 /** How many people the dashboard lists (the header's count). */
 export const peopleCount = (data: Pick<WsTeam, 'people'>): number => data.people.length;
 
-/** The mean of a series' values over the weeks (or months) the chart shows, rounded; null when it has none. It is the legend's total: a different fact from the tile's figure, which is where the series stands now (ui-standards 5.3). */
-export function seriesAverage(values: readonly (number | null)[]): number | null {
-  const present = values.filter((value): value is number => value !== null && Number.isFinite(value));
-  return present.length === 0 ? null : Math.round(present.reduce((sum, value) => sum + value, 0) / present.length);
-}

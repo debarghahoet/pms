@@ -1,7 +1,6 @@
 // The 1:1s area's words: every string it shows. Plain words, sentence case. Dates and times are formatted by
 // model.ts and spa/format.ts, so a function here takes them already formatted.
-
-const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+import { countedList, plural } from '../../shared/counts.ts';
 
 export const ONE_ON_ONES = {
   title: '1:1s',
@@ -33,7 +32,7 @@ export const ONE_ON_ONES = {
     completed: 'Held in the last 30 days',
     /** After the change, on one line at a phone's tile width (the chip, then this). */
     vsEarlier: 'vs prior 30 days',
-    noEarlier: 'No earlier period',
+    noEarlier: 'None held in the 30 days before',
     showPast: 'Show past meetings',
   },
 
@@ -41,7 +40,8 @@ export const ONE_ON_ONES = {
     caption: { upcoming: 'Upcoming 1:1s', past: 'Past 1:1s', everyone: 'All 1:1s' },
     columns: { with: 'With', between: 'Between', when: 'When', repeats: 'Repeats', open: 'Open items', status: 'Status' },
     nothingOpen: 'Nothing open',
-    openItems: (points: number, actions: number) => `${plural(points, 'talking point', 'talking points')}, ${plural(actions, 'action item', 'action items')}`,
+    /** What is open on a meeting: the counts that are above zero, or "Nothing open" when both are. */
+    openItems: (points: number, actions: number) => countedList([[points, 'talking point', 'talking points'], [actions, 'action item', 'action items']]) ?? 'Nothing open',
     and: (a: string, b: string) => `${a} and ${b}`,
     more: 'Only the first 100 are shown.',
     everyoneNote: 'You can see that these meetings exist, who they are between and when. Only the two people can see what is said in them.',
@@ -238,8 +238,10 @@ export const ONE_ON_ONES = {
   completeDialog: {
     title: 'Complete this 1:1?',
     body: "It's marked completed for both of you.",
-    carry: (points: number, actions: number, date: string | null) =>
-      `${plural(points, 'unfinished talking point', 'unfinished talking points')} and ${plural(actions, 'open action item', 'open action items')} move to the next meeting in the series${date === null ? '' : `, on ${date}`}.`,
+    carry: (points: number, actions: number, date: string | null) => {
+      const what = countedList([[points, 'unfinished talking point', 'unfinished talking points'], [actions, 'open action item', 'open action items']], ' and ');
+      return `${what ?? 'Nothing'} ${points + actions === 1 ? 'moves' : 'move'} to the next meeting in the series${date === null ? '' : `, on ${date}`}.`;
+    },
     nothingOpen: 'Nothing is left open on it.',
     keep: 'Not yet',
     submit: 'Complete meeting',

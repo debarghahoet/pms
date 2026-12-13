@@ -2,6 +2,8 @@
 // query is made here and nothing sealed is read; a person's own drafts, a team's figures and an admin's set-up are each
 // built only for the people entitled to see them.
 import {
+  moreAttention,
+  needsAttention,
   type WsHome,
   type WsHomeAttention,
   type WsHomeChecklist,
@@ -33,6 +35,8 @@ import {
   type UpdateFacts,
 } from './measure.ts';
 import { offeredQuarters, periodOf } from './period.ts';
+import { teamMembers, teamReads } from '../team/build.ts';
+import { type GoalRecord, goalsFrom, targetOf } from './records.ts';
 import { AT, homeStatements, type Window } from './read.ts';
 
 const DAY_MS = 86_400_000;
@@ -50,61 +54,6 @@ export function canSendInvitations(env: Readonly<Record<string, unknown>>): bool
   const smtp = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'MAIL_FROM'].every((key) => present(env[key]));
   return smtp || ['GMAIL_SENDER', 'GMAIL_REFRESH_TOKEN', 'OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET'].every((key) => present(env[key]));
 }
-
-export interface GoalRecord extends GoalFacts {
-  readonly periodFrom: string;
-  readonly periodTo: string;
-  readonly ownerId: string;
-}
-
-/** The goal rows (one a key result) as goals with their key results, in the order they came. */
-export function goalsFrom(rows: readonly WsRow[]): GoalRecord[] {
-  const byId = new Map<string, { goal: Omit<GoalRecord, 'keyResults'>; keyResults: GoalFacts['keyResults'][number][] }>();
-  for (const r of rows) {
-    const id = text(r.id);
-    let entry = byId.get(id);
-    if (entry === undefined) {
-      entry = {
-        goal: {
-          id,
-          title: nullableText(r.title) ?? '',
-          status: r.status as GoalFacts['status'],
-          closed: r.state === 'closed',
-          weight: num(r.weight),
-          createdAt: text(r.created_at),
-          periodFrom: nullableText(r.period_from) ?? '',
-          periodTo: nullableText(r.period_to) ?? '',
-          ownerId: nullableText(r.owner_person_id) ?? '',
-        },
-        keyResults: [],
-      };
-      byId.set(id, entry);
-    }
-    if (r.kr_id !== null && r.kr_id !== undefined) {
-      entry.keyResults.push({
-        id: text(r.kr_id),
-        metric: text(r.metric),
-        start: num(r.start_value),
-        target: num(r.target_value),
-        current: num(r.current_value),
-        weight: num(r.kr_weight),
-        createdAt: text(r.kr_created_at),
-      });
-    }
-  }
-  return [...byId.values()].map((e) => ({ ...e.goal, keyResults: e.keyResults }));
-}
-
-export const targetOf = (r: WsRow): TargetFacts => ({
-  id: text(r.id),
-  metricName: text(r.metric_name),
-  periodLabel: text(r.period_label),
-  periodFrom: text(r.period_from),
-  periodTo: text(r.period_to),
-  targetValue: num(r.target_value),
-  direction: r.direction as TargetFacts['direction'],
-  aggregation: r.aggregation as TargetFacts['aggregation'],
-});
 
 const STATUS_RANK = { off_track: 0, at_risk: 1, on_track: 2 } as const;
 const GOAL_STATES_TOP = (g: GoalFacts): number => (g.closed ? 3 : STATUS_RANK[g.status]);
@@ -234,8 +183,11 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     monthsFrom: monthStart(monthKeys(today)[0] ?? today.slice(0, 7)),
     monthsFromAt: istStartUtc(monthStart(monthKeys(today)[0] ?? today.slice(0, 7)) as IsoDate),
   };
-  const read = await wsRead(ctx, homeStatements(ctx, window));
+  // the team's own reads ride in the same batch (one query), after Home's: the list of who to look at first is made of them
+  const home = homeStatements(ctx, window);
+  const read = await wsRead(ctx, [...home, ...teamReads(ctx, key)]);
   const at = (index: number): readonly WsRow[] => read[index] ?? [];
+  const teamAt = (index: number): readonly WsRow[] => read[home.length + index] ?? [];
 
   // ---- goals ----
   const records = goalsFrom(at(AT.goals));
@@ -409,15 +361,19 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
         behindBy.set(text(r.subject_person_id), (behindBy.get(text(r.subject_person_id)) ?? 0) + 1);
       }
     }
-    const people = reportRows.map((r) => {
-      const own = teamGoals.filter((g) => g.ownerId === text(r.id));
-      return {
-        person: { id: text(r.id), displayName: text(r.display_name) },
-        goals: own.length,
-        averageProgress: mean(own.map(progressOf)),
-        targetsBehind: behindBy.get(text(r.id)) ?? 0,
-      };
-    });
+    // The reports to look at first are My team's: who needs a look, and in what order, is the contract's one rule (`attentionKinds`), the one the team page's
+    // table and drawer and a person's page use, over the same counts, so Home never lists someone the drawer says needs nothing, nor the other way round.
+    const people = teamMembers(ctx, key, teamAt)
+      .filter((member) => needsAttention(member.attention))
+      .sort((a, b) => moreAttention(a.attention, b.attention) || a.person.displayName.localeCompare(b.person.displayName))
+      .slice(0, 6)
+      .map((member) => ({
+        person: { id: member.person.id, displayName: member.person.displayName },
+        goals: member.goals,
+        averageProgress: member.goalProgress,
+        targetsBehind: member.attention.targetsBehind,
+        attention: member.attention,
+      }));
     team = {
       reports: reportRows.length,
       averageProgress: mean(teamGoals.map(progressOf)),
@@ -425,14 +381,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
       targetsBehind: [...behindBy.values()].reduce((a, b) => a + b, 0),
       approvalsWaiting,
       assessmentsWaiting: assessmentRows.reduce((sum, r) => sum + num(r.n), 0),
-      people: [...people]
-        .sort(
-          (a, b) =>
-            b.targetsBehind - a.targetsBehind ||
-            (a.averageProgress ?? -1) - (b.averageProgress ?? -1) ||
-            a.person.displayName.localeCompare(b.person.displayName),
-        )
-        .slice(0, 6),
+      people,
     };
   }
 

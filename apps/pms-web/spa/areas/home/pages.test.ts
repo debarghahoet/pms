@@ -46,6 +46,8 @@ const list = (audience: WsHomeChecklist['audience'], done: readonly string[] = [
 });
 
 /** A workspace with nothing in it, as the first person to sign in finds it. */
+const NO_ATTENTION = { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0, goalsAtRisk: 0, targetsBehind: 0 };
+
 const EMPTY: WsHome = {
   today: TODAY,
   greeting: 'morning',
@@ -121,7 +123,7 @@ const MANAGER: WsHome = {
     targetsBehind: 1,
     approvalsWaiting: 2,
     assessmentsWaiting: 0,
-    people: [{ person: { id: fakeId(2), displayName: 'Tech Engineer B' }, goals: 2, averageProgress: 30, targetsBehind: 1 }],
+    people: [{ person: { id: fakeId(2), displayName: 'Tech Engineer B' }, goals: 2, averageProgress: 30, targetsBehind: 1, attention: { ...NO_ATTENTION, targetsBehind: 1 } }],
   },
   checklists: [list('everyone', ['first_goal']), list('manager')],
 };
@@ -227,7 +229,7 @@ describe('Home: the data', () => {
     await openHome(signedIn({}, dashboard(() => first)));
     for (const name of [H.kpis.progress, H.kpis.achievement]) {
       const tile = screen.getByRole('group', { name });
-      expect(tile.textContent).toContain(H.period.noEarlier);
+      expect(tile.textContent).toContain(name === H.kpis.progress ? H.period.noGoalsBefore : H.period.noTargetsBefore);
       expect(tile.querySelector('[data-component="delta"]')).toBeNull();
     }
     // the counts have an earlier quarter of their own to compare with
@@ -263,10 +265,9 @@ describe('Home: the data', () => {
     const months = section(H.byMonth.title);
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
-    // a chart card's legend line, with its total: the average over the months shown, not the achievement tile's own figure (rule 5.3), and never "No change vs last month"
+    // a chart card's legend line, with its total: how far the columns moved over the months shown (60% in October, 55% now), not the achievement tile's own figure (rule 5.3)
     const legend = months.querySelector('[data-component="chart-legend"]') as HTMLElement;
-    expect(legend.textContent).toBe(`${H.byMonth.series}${H.byMonth.average(58)}`);
-    expect(legend.textContent).not.toMatch(/No change/);
+    expect(legend.textContent).toBe(`${H.byMonth.series}-5 pts since Oct`);
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
     expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
@@ -321,13 +322,13 @@ describe('Home: the data', () => {
     expect(screen.getByRole('menuitem', { name: H.secondary }).getAttribute('href')).toBe('/one-on-ones?schedule=new');
   });
 
-  it("gives each line of the progress chart its total, its average over the weeks shown, never the figure the tile above shows (rule 5.3) and never \"No change vs last week\"", async () => {
+  it("gives each line of the progress chart its total, how far it moved over the weeks shown, never an average of the line and never the figure the tile above shows (rule 5.3)", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
     const legend = within(section(H.progress.title)).getByRole('list');
     const items = within(legend).getAllByRole('listitem');
     expect(items.length).toBeGreaterThan(0);
-    for (const item of items) expect(item.textContent).toMatch(/\d+% average$/);
-    expect(legend.textContent).not.toMatch(/No change|vs last/);
+    expect(items.map((item) => item.textContent)).toEqual([`${H.progress.mine}+22 pts since 18 Nov`, `${H.progress.compare.company}+20 pts since 18 Nov`]);
+    expect(legend.textContent).not.toMatch(/average/);
     expect(legend.textContent).not.toContain(`${MANAGER.goals.averageProgress}%`);
     expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(String(MANAGER.goals.averageProgress));
   });
@@ -749,7 +750,7 @@ describe('Home: a lot of data, and none', () => {
       targetsBehind: 9_999_999,
       approvalsWaiting: 9_999_999,
       assessmentsWaiting: 9_999_999,
-      people: Array.from({ length: 4 }, (_, n) => ({ person: { id: fakeId(400 + n), displayName: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}` }, goals: 200, averageProgress: 30, targetsBehind: 9_999_999 })),
+      people: Array.from({ length: 4 }, (_, n) => ({ person: { id: fakeId(400 + n), displayName: `${LONG.slice(0, 55)}${String(n).padStart(5, '0')}` }, goals: 200, averageProgress: 30, targetsBehind: 9_999_999, attention: { ...NO_ATTENTION, targetsBehind: 9_999_999 } })),
     },
   };
 

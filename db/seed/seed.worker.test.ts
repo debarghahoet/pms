@@ -542,3 +542,84 @@ describe('the content tier', () => {
     }
   });
 });
+
+// The history behind "vs last quarter": 1:1s and feedback in Q2 and Q3 2026 and the weeks of Q4 before the recent ones, so every change from one quarter to the
+// next is a real one, up for some people and down for others, and a quarter picked on Home is never empty.
+describe('the demo history', () => {
+  const QUARTERS = { Q2: ['2026-04-01', '2026-06-30'], Q3: ['2026-07-01', '2026-09-30'], Q4: ['2026-10-01', '2026-12-31'] } as const;
+  type Quarter = keyof typeof QUARTERS;
+
+  const held = async (id: string, quarter: Quarter): Promise<number> =>
+    (
+      await one<{ n: number }>(
+        `SELECT count(*) AS n FROM ws_meeting WHERE state = 'completed' AND (organizer_person_id = ?1 OR participant_person_id = ?1) AND scheduled_on BETWEEN ?2 AND ?3`,
+        id,
+        ...QUARTERS[quarter],
+      )
+    ).n;
+  /** Feedback released to them plus what they gave and asked for, in the quarter: the three counts of Home's feedback tile. */
+  const feedback = async (id: string, quarter: Quarter): Promise<{ received: number; given: number; requested: number }> => {
+    const [from, to] = QUARTERS[quarter];
+    const r = await one<{ received: number; given: number; requested: number }>(
+      `SELECT (SELECT count(*) FROM ws_feedback_request r WHERE r.subject_person_id = ?1 AND r.state = 'released' AND substr(r.released_at, 1, 10) BETWEEN ?2 AND ?3) AS received,
+              (SELECT count(*) FROM ws_feedback_request r WHERE r.requested_by_person_id = ?1 AND r.kind = 'given' AND substr(r.created_at, 1, 10) BETWEEN ?2 AND ?3) AS given,
+              (SELECT count(*) FROM ws_feedback_request r WHERE r.requested_by_person_id = ?1 AND r.kind = 'request' AND substr(r.created_at, 1, 10) BETWEEN ?2 AND ?3) AS requested`,
+      id,
+      from,
+      to,
+    );
+    return r;
+  };
+  const sign = (n: number): number => Math.sign(n);
+
+  it("gives every persona's 1:1s and feedback an earlier quarter, so no delta equals its value", async () => {
+    for (const key of ['tech.engineer.07', 'tech.manager.a', 'people.hr.admin.a', 'tech.head', 'leadership.member.a', 'product.member.01']) {
+      const id = seed.org.id(key);
+      for (const quarter of ['Q2', 'Q3'] as const) {
+        expect(await held(id, quarter), `${key} 1:1s held in ${quarter}`).toBeGreaterThan(0);
+        const f = await feedback(id, quarter);
+        expect(f.received + f.given, `${key} feedback in ${quarter}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('moves up for some people and down for others, in 1:1s and in feedback, from each quarter to the next', async () => {
+    const ids = seed.org.people.filter((p) => p.status === 'active' && p.spec.manager !== undefined).map((p) => p.id);
+    const moves = async (read: (id: string, q: Quarter) => Promise<number>, from: Quarter, to: Quarter): Promise<Set<number>> =>
+      new Set(await Promise.all(ids.map(async (id) => sign((await read(id, to)) - (await read(id, from))))));
+    const heldOf = (id: string, q: Quarter) => held(id, q);
+    const receivedOf = async (id: string, q: Quarter) => (await feedback(id, q)).received;
+    for (const [from, to] of [['Q2', 'Q3'], ['Q3', 'Q4']] as const) {
+      const h = await moves(heldOf, from, to);
+      expect(h.has(1) && h.has(-1), `1:1s held, ${from} to ${to}`).toBe(true);
+      const f = await moves(receivedOf, from, to);
+      expect(f.has(1) && f.has(-1), `feedback received, ${from} to ${to}`).toBe(true);
+    }
+  });
+
+  it('keeps every 1:1 of the history on a weekday and holds history only for the pairs that met', async () => {
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting WHERE scheduled_on < '2026-04-01'`)).n).toBe(0);
+    const history = await one<{ completed: number; cancelled: number }>(
+      `SELECT sum(state = 'completed') AS completed, sum(state = 'cancelled') AS cancelled FROM ws_meeting WHERE scheduled_on < date(?1, '-45 days')`,
+      seed.asOf,
+    );
+    expect(history.completed).toBeGreaterThan(300);
+    expect(history.cancelled).toBeGreaterThan(0);
+  });
+
+  it("makes Tech Manager A's \"1:1s held with reports\" target the 1:1s he held with his reports, in each quarter", async () => {
+    const manager = seed.org.id('tech.manager.a');
+    for (const [label, quarter] of [['2026 Q2', 'Q2'], ['2026 Q3', 'Q3'], ['2026 Q4', 'Q4']] as const) {
+      const [from, to] = QUARTERS[quarter];
+      const entered = await one<{ total: number }>(
+        `SELECT COALESCE(sum(e.value), 0) / 1000 AS total FROM ws_target t JOIN ws_target_entry e ON e.target_id = t.id
+          WHERE t.subject_person_id = ?1 AND t.metric_name = '1:1s held with reports' AND t.period_label = ?2`,
+        manager,
+        label,
+      );
+      const meetings = await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting WHERE organizer_person_id = ?1 AND state = 'completed' AND scheduled_on BETWEEN ?2 AND ?3`, manager, from, to);
+      expect(meetings.n, `${label} meetings`).toBeGreaterThan(0);
+      expect(entered.total, label).toBe(meetings.n);
+    }
+  });
+});

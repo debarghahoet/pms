@@ -20,7 +20,7 @@ export function dataRows(table: HTMLElement): HTMLElement[] {
 }
 
 /** Not read by anyone looking: inside an aria-hidden part, or a visually hidden one (clipped to nothing). */
-const hidden = (element: Element): boolean => element.closest('[aria-hidden="true"]') !== null || ((element as HTMLElement).style?.clip ?? '') !== '';
+const hidden = (element: Element): boolean => element.closest('[aria-hidden="true"]') !== null || /clip/.test(element.getAttribute('style') ?? '');
 
 /** The elements of a cell that carry visible text of their own: a person's name, a chip's word, a date. */
 export function textPieces(content: Element): Element[] {
