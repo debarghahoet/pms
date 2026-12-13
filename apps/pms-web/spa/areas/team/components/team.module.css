@@ -56,16 +56,6 @@
     }
   }
 
-  /* the status counts: a label over a bar and its count, one row for each, 12 apart */
-  .standing {
-    display: grid;
-    align-content: start;                                     /* the first row starts at the card body's top, 16 under the header */
-    gap: var(--space-3);                                      /* items of a list */
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
   /* facts of a card: a label and its value on one line, 44 high, the value at the end in tabular figures */
   .facts {
     display: grid;

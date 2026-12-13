@@ -343,10 +343,9 @@ describe('My team: what needs the manager', () => {
     expect(chart.getAttribute('aria-label')).toBe(TEAM.progress.title);
     expect(chart.textContent).toContain('The team went from 40% on 18 Nov to 48% on 9 Dec.');
     const standing = section(TEAM.standing.title);
-    const bars = within(standing).getAllByRole('progressbar');
-    expect(bars.map((bar) => bar.getAttribute('aria-valuetext'))).toEqual(['1 goal', '1 goal', '0 goals']);
-    expect(bars.map((bar) => bar.getAttribute('data-tone'))).toEqual(['positive', 'warning', 'danger']); // the status colours, with the words beside them
-    expect(bars.map((bar) => bar.textContent)).toEqual([`${TEAM.standing.on_track}1 goal`, `${TEAM.standing.at_risk}1 goal`, `${TEAM.standing.off_track}0 goals`]);
+    const rows = within(standing).getAllByRole('listitem'); // the kit's bar list, as Insights shows it: label, bar, number
+    expect(rows.map((row) => row.textContent)).toEqual([`${TEAM.standing.on_track}1`, `${TEAM.standing.at_risk}1`, `${TEAM.standing.off_track}0`]);
+    expect(rows.map((row) => row.getAttribute('data-family'))).toEqual(['good', 'attention', 'problem']); // the status colours, with the words beside them
   });
 
   it('keeps both cards of a row, as the kit\'s empty card, when there is no progress or no open goal yet', async () => {
