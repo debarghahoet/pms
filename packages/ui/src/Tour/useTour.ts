@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { announce } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { prefersReducedMotion } from '../media.ts';
+import { motionTokenMs } from '../motionMs.ts';
 import { MARGIN, type TourBox, type TourCardPosition, boxOf, findTourTarget, isSheet, isVisible, placeTourCard, sameBox } from './geometry.ts';
 import {
   TOUR_GLIDE_SLACK_MS, TOUR_GLIDE_STILL_MS, TOUR_LABELS, TOUR_POLL_MS, TOUR_PREFER_MS, TOUR_SCROLL_START_MS, TOUR_SETTLE_FRAMES, TOUR_SETTLE_MS, TOUR_TRACK_MS, TOUR_WAIT_MS,
@@ -38,11 +39,8 @@ export interface TourState {
 
 /** A motion token as the page has it now, in ms: 0 where there is none (no stylesheet) and under reduced motion. */
 function tokenMs(name: string): number {
-  if (typeof document === 'undefined') return 0;
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const n = Number.parseFloat(raw);
-  if (!Number.isFinite(n)) return 0;
-  return raw.endsWith('ms') ? n : raw.endsWith('s') ? n * 1000 : 0;
+  const ms = motionTokenMs(name);
+  return Number.isFinite(ms) ? ms : 0;
 }
 
 /** Back or Next between these two steps stays on one page: the same route, or no route named for one of them. */

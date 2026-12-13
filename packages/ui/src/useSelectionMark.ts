@@ -1,5 +1,6 @@
 import { type RefObject, useLayoutEffect } from 'react';
 import { prefersReducedMotion } from './media.ts';
+import { timeToMs } from './motionMs.ts';
 
 /** What a track's `::before` draws: the selected option's white pill. Its box is the selected option's; it is set as `--mark-x` and `--mark-w`. */
 const SELECTED = '[data-selected]';
@@ -53,7 +54,7 @@ export function useSelectionMark(track: RefObject<HTMLElement | null>, selected:
       node.style.setProperty('--mark-x', `${now.x}px`);
       node.style.setProperty('--mark-w', `${now.w}px`);
       node.dataset['mark'] = 'ready';
-      const ms = Number.parseFloat(token(node, '--motion-base'));
+      const ms = timeToMs(token(node, '--motion-base'));
       const easing = token(node, '--motion-ease');
       if (glide && was !== null && ms > 0 && easing !== '' && !prefersReducedMotion() && typeof node.animate === 'function') {
         gliding = { x: was.x, w: was.w, until: performance.now() + ms };
