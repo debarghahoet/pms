@@ -233,6 +233,11 @@ describe('the person: what is theirs', () => {
     expect(manager.goals.series.compare?.kind).toBe('team');
     expect(manager.goals.series.compare?.values).toHaveLength(12);
     expect(manager.cycle).toMatchObject({ scope: 'team', total: 2 }); // their reports A1 and A2, and not B1
+    // a manager's own review is not in it: "of N" is the people the Reviews page's Team tab lists, so N is the same on both
+    const [cycleRow] = await rows<{ id: string }>('SELECT id FROM ws_review_cycle');
+    const own = await review(cycleRow!.id, org.managerA, org.head);
+    expect((await home(org.managerA)).cycle).toMatchObject({ scope: 'team', total: 2 });
+    await run('DELETE FROM ws_review WHERE id = ?1', own);
     const admin = await home(org.admin);
     expect(admin.cycle).toMatchObject({ scope: 'company', total: 3 });
   });
