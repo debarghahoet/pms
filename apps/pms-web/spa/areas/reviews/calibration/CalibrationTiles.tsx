@@ -35,7 +35,7 @@ export function CalibrationTiles({ calibration }: CalibrationTilesProps): ReactN
     <KpiStrip aria-label={T.label}>
       <Kpi label={T.inCycle} info={T.inCycleInfo} value={counts.cycle} unit={T.people(counts.cycle)} tone={countTone('neutral', counts.cycle)} helper="" />
       <Kpi label={T.graded} value={counts.graded} unit={T.ofPeople(total)} tone={countTone('neutral', counts.graded)} helper="" />
-      <Kpi label={T.waiting} info={T.waitingInfo} value={counts.waiting} unit={T.ofPeople(total)} tone={countTone('neutral', counts.waiting)} helper="" />
+      <Kpi label={T.waiting} info={T.waitingInfo} value={counts.waiting} unit={T.ofPeople(total)} tone={countTone('waiting', counts.waiting)} helper="" />
       <Kpi label={T.published} value={counts.published} unit={T.ofPeople(total)} tone={countTone('on_track', counts.published)} helper="" />
     </KpiStrip>
   );

@@ -3,6 +3,7 @@
 import { Button, Card } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
+import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
@@ -41,11 +42,11 @@ export function CyclesTab(): ReactNode {
       ) : (
         <>
           <CycleTiles cycle={latest} href={open(latest.id)} />
-          <div data-tour="reviews.list">
-            <Card as="section" icon="cycle" heading={REVIEWS.cycles.heading} footer={paged.pager}>
+          <DashRow height="chart" columns="1" tour="reviews.list">
+            <Card as="section" fixed icon="cycle" heading={REVIEWS.cycles.heading} footer={paged.pager}>
               <CyclesTable rows={paged.rows} today={istToday()} hrefOf={open} />
             </Card>
-          </div>
+          </DashRow>
         </>
       )}
       {/* one overlay at a time: an address that asks for both opens the new-cycle drawer alone */}

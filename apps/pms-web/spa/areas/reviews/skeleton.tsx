@@ -74,9 +74,7 @@ export function ReviewsPending(): ReactNode {
       <>
         <Toolbar aria-label={REVIEWS.cycles.tiles.loading} start={<Muted>{REVIEWS.cycles.tiles.loading}</Muted>} />
         {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded])}
-        <Card as="section" icon="cycle" heading={REVIEWS.cycles.heading}>
-          <DataTable flush caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
-        </Card>
+        <DashRow height="chart" columns="1"><Card as="section" fixed icon="cycle" heading={REVIEWS.cycles.heading}><DataTable flush caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading /></Card></DashRow>
       </>
     );
   } else if (current === 'calibration') {
@@ -101,9 +99,11 @@ export function ReviewsPending(): ReactNode {
     );
   } else if (current === 'grades') {
     body = (
-      <Card as="section" icon="chart" heading={REVIEWS.grades.heading}>
-        <DataTable flush truncate caption={REVIEWS.grades.caption} columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
-      </Card>
+      <DashRow height="chart" columns="1">
+        <Card as="section" fixed icon="chart" heading={REVIEWS.grades.heading}>
+          <DataTable flush truncate caption={REVIEWS.grades.caption} columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
+        </Card>
+      </DashRow>
     );
   } else {
     body = (
