@@ -31,7 +31,7 @@ const GROUPS: RoleNavGroup[] = [
 
 const current = () => screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('aria-current')]);
 const inShell = (state: Partial<ShellState>, ...children: Parameters<typeof h>[2][]) =>
-  h(ShellContext, { value: { collapsed: false, overlay: false, panel: false, close: () => {}, ...state } }, ...children);
+  h(ShellContext, { value: { collapsed: false, panel: false, exiting: false, close: () => {}, ...state } }, ...children);
 
 describe('RoleNav (CMP-65)', () => {
   it('is one navigation landmark named "Main", with a list per group named by its small heading, in order', () => {
@@ -137,11 +137,12 @@ describe('RoleNav (CMP-65)', () => {
       }
     });
 
-    it('sets every item as a square the size of the rail\'s body, the icon centred, and the current item\'s highlight is that square', async () => {
+    it('sets every item as a 40 round button, the icon centred, and the current item\'s highlight is that circle', async () => {
       const source = await css();
       const square = /\.link\[data-collapsed="true"\]\s*{([^}]*)}/.exec(source)?.[1] ?? '';
-      expect(square).toMatch(/inline-size:\s*var\(--size-control-touch\);/);
-      expect(square).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
+      expect(square).toMatch(/inline-size:\s*var\(--size-control-lg\);/);
+      expect(square).toMatch(/min-block-size:\s*var\(--size-control-lg\);/);
+      expect(square).toMatch(/border-radius:\s*max\(var\(--radius-2\), calc\(var\(--nest-r\) - var\(--nest-inset\)\)\);/);
       expect(square).toMatch(/padding-inline:\s*0;/);
       expect(square).toMatch(/justify-content:\s*center;/);
       expect(square).toMatch(/margin-inline:\s*auto;/);
@@ -235,25 +236,20 @@ describe('RoleNav (CMP-65)', () => {
       expect(marked).not.toMatch(/(^|[\s;])(border|padding|margin|font-weight|font-size|inline-size|block-size)/);
     });
 
-    it('has no motion of its own: the words fade in through the kit\'s data-motion="fade" (opacity alone, zero under reduced motion), and nothing slides', async () => {
+    it('has no motion of its own: the sidebar slides and fades as a whole (AppShell), and nothing in the items moves', async () => {
       source = await css();
       expect(source).not.toMatch(/transition|animation|(^|[^-])transform\s*:|keyframes/);
-
     });
   });
 
-  describe('the rail opened over the page', () => {
-    it('shows the words, draws no tooltip, and keeps every link in its place: the same element, only with its label', async () => {
+  describe('the open sidebar and the closed pill share one set of links', () => {
+    it('shows the words and draws no tooltip while open, and only the icons (named by aria-label) in the pill', async () => {
       const { rerender } = render(inShell({ collapsed: true }, h(RoleNav, { groups: GROUPS })));
-      const before = screen.getAllByRole('link');
-      rerender(inShell({ collapsed: false, overlay: true }, h(RoleNav, { groups: GROUPS })));
+      expect(screen.getAllByRole('link').every((a) => a.textContent === '' && a.hasAttribute('aria-label') && a.dataset['collapsed'] === 'true')).toBe(true);
+      rerender(inShell({ collapsed: false }, h(RoleNav, { groups: GROUPS })));
       const after = screen.getAllByRole('link');
-      // nothing remounted, so a link holding keyboard focus keeps it while the words arrive
-      expect(after.every((link, index) => link === before[index])).toBe(true);
       expect(after.map((a) => a.textContent)).toEqual(['Tasks', 'Me', 'Team']);
-      // the words come in by opacity (the kit's fade), and only now: pinned open they are simply there
-      expect(after.every((a) => a.querySelector('span')?.getAttribute('data-motion') === 'fade')).toBe(true);
-      expect(after.every((a) => !a.hasAttribute('aria-label') && a.dataset['collapsed'] === 'false' && a.dataset['compact'] === 'true')).toBe(true);
+      expect(after.every((a) => !a.hasAttribute('aria-label') && a.dataset['collapsed'] === 'false')).toBe(true);
       await act(async () => {
         fireEvent.keyDown(document.body, { key: 'Tab' });
         after[1]?.focus();
@@ -261,17 +257,22 @@ describe('RoleNav (CMP-65)', () => {
       expect(screen.queryByRole('tooltip')).toBeNull();
     });
 
-    it('keeps the rail\'s height, so no icon moves as the words come', async () => {
-      expect(/\.link\[data-compact="true"\]\s*{([^}]*)}/.exec(await css())?.[1]).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
-    });
-
-    it('closes the overlay when a link is followed, as the panel does', async () => {
+    it('does not close anything when a link is followed in the fixed sidebar: it stays as the person left it', async () => {
       const close = vi.fn();
-      render(inShell({ collapsed: false, overlay: true, close }, h(RoleNav, { groups: GROUPS })));
+      render(inShell({ collapsed: false, close }, h(RoleNav, { groups: GROUPS })));
       await act(async () => {
         fireEvent.click(screen.getByRole('link', { name: 'Me' }));
       });
-      expect(close).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('carries the tour landmark on the copy that stays, and none on the copy leaving while the sidebar opens or closes', () => {
+      const withAdmin: RoleNavGroup[] = [{ id: 'org', label: 'Organisation', items: [{ id: 'admin', label: 'Admin', icon: 'settings', tour: 'shell.admin', items: [{ id: 'people', label: 'People', href: '/people', icon: 'users' }] }] }];
+      const { unmount } = render(inShell({ collapsed: true }, h(RoleNav, { groups: withAdmin })));
+      expect(document.querySelector('[data-tour="shell.admin"]')).not.toBeNull();
+      unmount();
+      render(inShell({ collapsed: true, exiting: true }, h(RoleNav, { groups: withAdmin })));
+      expect(document.querySelector('[data-tour="shell.admin"]')).toBeNull();
     });
   });
 

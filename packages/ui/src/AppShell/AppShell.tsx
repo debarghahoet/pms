@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, Modal, ModalOverlay } from 'react-aria-components';
 import { BannerStack } from '../Banner/Banner.tsx';
 import { NoticeBar } from '../Banner/Notice.tsx';
@@ -6,10 +6,9 @@ import { useBlockSizeProperty } from '../blockSize.ts';
 import { cx } from '../cx.ts';
 import { PageScrollbar } from '../PageScrollbar/PageScrollbar.tsx';
 import styles from './AppShell.module.css';
-import { SidebarBody } from './SidebarBody.tsx';
-import { NAV_MENU, ShellContext, type ShellPlacement, type ShellState, readPinned, useWide, writePinned } from './shell.ts';
+import { PillBody, SidebarBody } from './SidebarBody.tsx';
+import { NAV_MENU, ShellContext, type ShellPlacement, type ShellState, readOpen, useWide, writeOpen } from './shell.ts';
 import { TopBar } from './TopBar.tsx';
-import { usePeek } from './usePeek.ts';
 
 type Variant =
   /** Sign-in and outcome pages: "PMS" and Help only (12 CMP-64). */
@@ -19,7 +18,7 @@ type Variant =
   /** Every signed-in screen. */
   | {
       variant: 'signed-in';
-      /** RoleNav (CMP-65): the sidebar's navigation, in groups. A fixed sidebar from 1024 px; below it a panel that slides in over the page. */
+      /** RoleNav (CMP-65): the sidebar's navigation, in groups. From 1024 px a floating pill (closed) or a full-height sidebar (open); below it a panel that slides in over the page. */
       nav: ReactNode;
       /** The current section's name, at the top bar's start: the navigation item the page belongs to. Not a heading. */
       section?: string;
@@ -28,7 +27,7 @@ type Variant =
       /** TODO(AG-09 CMP-66): GlobalSearch, between the section's name and Help (11 §8.2). */
       search?: ReactNode;
       /**
-       * The person menu, asked for once where it shows: `sidebar` (the foot of the fixed sidebar, from 1024 px) or `bar`
+       * The person menu, asked for once where it shows: `sidebar` (the foot of the pill and of the open sidebar, from 1024 px) or `bar`
        * (the avatar at the top bar's end below it). Only one of them is in the page at a time. It also holds the tour and Help,
        * so the sidebar's foot is this one block.
        */
@@ -66,12 +65,30 @@ export const MAIN_ID = 'main';
 /** The custom property the shell writes on the root element, in px, for `scroll-padding` (NoticeBar writes `--dock-size`). */
 export const HEADER_SIZE_PROPERTY = '--header-size';
 
+/** The two-step states of an opening or closing: `start` is the first frame, painted as it is, and `run` is the frame the transitions head for. */
+interface Motion {
+  /** Where the sidebar is going. */
+  to: 'open' | 'closed';
+  step: 'start' | 'run';
+}
+
+/** A motion token's duration in ms, read where it is in force (reduced motion makes every one 0, and then nothing moves: the shell cuts). */
+function motionMs(token: '--motion-base' | '--motion-slow'): number {
+  if (typeof document === 'undefined') return 0;
+  const value = window.getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  const parsed = /^(-?[\d.]+)(ms|s)$/.exec(value);
+  return parsed ? Number(parsed[1]) * (parsed[2] === 's' ? 1000 : 1) : 0;
+}
+
 /**
- * CMP-64: the page frame around every route. A dashboard: from 1024 px a fixed sidebar (the mark with its pin button, the navigation in
- * groups, the person) beside a content column (banners, a slim sticky top bar, the one
- * `<main>` on a tinted canvas). Below 1024 px the sidebar is a panel that slides in from the start edge over a scrim,
- * opened by the top bar's Menu button. The notice bar and a form's fixed action bar span the content column only: the
- * shell writes the sidebar's width as `--layout-sidebar-size`, in CSS, from its collapsed state, so the first paint is
+ * CMP-64: the page frame around every route. A dashboard: from 1024 px the sidebar is either a floating pill (closed: the mark,
+ * the navigation's icons and the person, 56 wide and as tall as they are, set in from the window's edges) or the full-height
+ * sidebar (open: 256 wide, with labels), beside a content column (banners, a slim sticky top bar, the one `<main>` on a tinted
+ * canvas). It opens and closes by a click only, never by hover, and the choice is remembered. Opening and closing move by
+ * transform and opacity alone: the panel slides in from the start edge while the pill fades out, and the column's new start is set at
+ * once and drawn from its old place back to zero (FLIP), so nothing is a layout shift. Below 1024 px the sidebar is a panel that
+ * slides in from the start edge over a scrim, opened by the top bar's Menu button. The notice bar and a form's fixed action bar span
+ * the content column only: the shell writes the sidebar's size as `--layout-sidebar-size`, in CSS, from its state, so the first paint is
  * already in its final shape. The print variant waits for CMP-70 (skipped in wave 2).
  */
 export function AppShell(props: AppShellProps): ReactElement {
@@ -82,34 +99,98 @@ export function AppShell(props: AppShellProps): ReactElement {
 
   const wide = useWide();
   // read once, at the first render: the shell mounts after the session has loaded, so the first paint is the remembered shape
-  const [pinned, setPinned] = useState(readPinned);
-  const [open, setOpen] = useState(false);
-  // the icon rail is the default; pinned open is the full sidebar. Only the fixed sidebar (from 1024 px) is ever a rail.
-  const rail = framed && wide && !pinned;
-  const sidebar = useRef<HTMLDivElement>(null);
-  // hover or keyboard focus opens the rail over the page, and the page does not move (--layout-sidebar-size stays the rail's)
-  const peek = usePeek(rail && variant === 'signed-in', sidebar);
-  const peeking = rail && peek.open;
+  const [open, setOpen] = useState(readOpen);
+  // the narrow screen's panel
+  const [menuOpen, setMenuOpen] = useState(false);
+  // the fixed sidebar (from 1024 px) is the pill while closed and the full sidebar while open
+  const fixedNav = framed && wide;
+  const closed = !open;
+  const [motion, setMotion] = useState<Motion | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const column = useRef<HTMLDivElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const pill = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const columnFrom = useRef<number | null>(null);
+  const refocus = useRef<'open' | 'close' | null>(null);
+  // while one is moving out and the other in, both are in the page: the pill is there while the sidebar opens, the sidebar while the pill returns
+  const showPill = fixedNav && (closed || motion?.to === 'open');
+  const showPanel = fixedNav && (open || motion?.to === 'closed');
   // a window widened past the breakpoint takes the panel with it
   useEffect(() => {
-    if (wide) setOpen(false);
+    if (wide) setMenuOpen(false);
+    else setMotion(null);
   }, [wide]);
+
+  /** Opens or closes the fixed sidebar: the choice is written down, the content's new start is set at once, and the two parts move. */
+  const change = useCallback((next: boolean): void => {
+    writeOpen(next);
+    const active = document.activeElement;
+    const leaving = next ? pill.current : panel.current;
+    if (active !== null && leaving?.contains(active)) refocus.current = next ? 'close' : 'open';
+    if (motionMs(next ? '--motion-slow' : '--motion-base') > 0 && column.current) {
+      columnFrom.current = column.current.getBoundingClientRect().left;
+      setMotion({ to: next ? 'open' : 'closed', step: 'start' });
+    } else setMotion(null);
+    setOpen(next);
+  }, []);
+
+  // FLIP: the column's new place is already laid out; draw it where it was, then let it go to zero (transform only)
+  useLayoutEffect(() => {
+    const element = column.current;
+    if (element === null || columnFrom.current === null) return;
+    const delta = columnFrom.current - element.getBoundingClientRect().left;
+    columnFrom.current = null;
+    if (Math.abs(delta) < 1) return;
+    element.style.setProperty('--flip-offset', `${delta}px`);
+    element.dataset.flipDirection = open ? 'open' : 'closed';
+    element.dataset.flip = 'start';
+    void element.offsetWidth; // the first frame is resolved as it is, before the next one is set
+    element.dataset.flip = 'run';
+  }, [open]);
+  // the parts' first frame is painted as it is (hidden or shown), then the frame they head for; they are removed when it is over
+  useLayoutEffect(() => {
+    if (motion?.step === 'start') {
+      void root.current?.offsetWidth;
+      setMotion({ to: motion.to, step: 'run' });
+    }
+  }, [motion]);
+  useEffect(() => {
+    if (motion?.step !== 'run') return undefined;
+    const timer = setTimeout(
+      () => {
+        setMotion(null);
+        const element = column.current;
+        if (element === null) return;
+        delete element.dataset.flip;
+        delete element.dataset.flipDirection;
+        element.style.removeProperty('--flip-offset');
+      },
+      motionMs(motion.to === 'open' ? '--motion-slow' : '--motion-base') + 50,
+    );
+    return () => clearTimeout(timer);
+  }, [motion]);
+  // keyboard focus follows the press: from the mark to the close button, and back
+  useLayoutEffect(() => {
+    if (refocus.current === null) return;
+    (refocus.current === 'close' ? closeButton : openButton).current?.focus({ preventScroll: true });
+    refocus.current = null;
+  }, [open]);
+
+  const partState = (shows: ShellState['collapsed'], exiting: boolean): ShellState => ({ collapsed: shows, panel: false, exiting, close: () => {} });
+  const pillExiting = motion?.to === 'open';
+  const panelExiting = motion?.to === 'closed';
+  const pillState = useMemo(() => partState(true, pillExiting), [pillExiting]);
+  const panelState = useMemo(() => partState(false, panelExiting), [panelExiting]);
+  const narrow = useMemo<ShellState>(() => ({ collapsed: false, panel: true, exiting: false, close: () => setMenuOpen(false) }), []);
+  // `shown` is the part's own end state; while moving, its first frame is the other one
+  const phase = (destination: boolean): 'shown' | 'hidden' => (motion === null ? 'shown' : (motion.step === 'start') === destination ? 'hidden' : 'shown');
 
   const barless = framed && wide && !status && !search;
   useBlockSizeProperty(HEADER_SIZE_PROPERTY, () => header.current, barless);
 
-  const toggle = (): void => {
-    setPinned(!pinned);
-    writePinned(!pinned);
-  };
-  const { dismiss } = peek;
-  const fixed = useMemo<ShellState>(
-    () => ({ collapsed: rail && !peeking, overlay: peeking, panel: false, close: dismiss }),
-    [rail, peeking, dismiss],
-  );
-  const panel = useMemo<ShellState>(() => ({ collapsed: false, overlay: false, panel: true, close: () => setOpen(false) }), []);
-
-  const body = (placement: 'sidebar' | 'panel'): ReactElement => (
+  const sidebarBody = (placement: 'sidebar' | 'panel'): ReactElement => (
     <SidebarBody
       placement={placement}
       pending={variant === 'pending'}
@@ -117,14 +198,13 @@ export function AppShell(props: AppShellProps): ReactElement {
       nav={nav}
       section={section}
       person={person}
-      pinned={pinned}
-      onTogglePinned={toggle}
-      onClosePanel={() => setOpen(false)}
+      onClose={placement === 'sidebar' ? () => change(false) : () => setMenuOpen(false)}
+      closeRef={closeButton}
     />
   );
 
   return (
-    <div className={styles.root} data-component="app-shell" data-variant={variant} data-nav={rail ? 'collapsed' : 'expanded'} data-peek={peeking ? 'true' : 'false'}>
+    <div ref={root} className={styles.root} data-component="app-shell" data-variant={variant} data-nav={fixedNav && closed ? 'collapsed' : 'expanded'} data-moving={motion === null ? 'false' : 'true'}>
       {/* the first stop on every page; it focuses <main> itself, so no #main lands in the URL or the history */}
       <a
         className={styles.skip}
@@ -136,14 +216,36 @@ export function AppShell(props: AppShellProps): ReactElement {
       >
         {SKIP_LINK_TEXT}
       </a>
-      {framed && wide ? (
-        <ShellContext value={fixed}>
-          <div ref={sidebar} className={styles.sidebar} data-component="sidebar" data-collapsed={rail ? 'true' : 'false'} data-peek={peeking ? 'true' : 'false'} {...peek.handlers}>
-            {body('sidebar')}
+      {/* the pill first: the panel, later in the page, is over it while the two cross */}
+      {showPill ? (
+        <ShellContext value={pillState}>
+          <div
+            ref={pill}
+            className={styles.pill}
+            data-component="sidebar"
+            data-collapsed="true"
+            data-phase={phase(motion?.to === 'closed')}
+            {...(pillExiting ? { 'aria-hidden': true, inert: true } : {})}
+          >
+            <PillBody pending={variant === 'pending'} nav={nav} section={section} person={person} onOpen={() => change(true)} openRef={openButton} />
           </div>
         </ShellContext>
       ) : null}
-      <div className={styles.column}>
+      {showPanel ? (
+        <ShellContext value={panelState}>
+          <div
+            ref={panel}
+            className={styles.sidebar}
+            data-component="sidebar"
+            data-collapsed="false"
+            data-phase={phase(motion?.to === 'open')}
+            {...(panelExiting ? { 'aria-hidden': true, inert: true } : {})}
+          >
+            {sidebarBody('sidebar')}
+          </div>
+        </ShellContext>
+      ) : null}
+      <div ref={column} className={styles.column}>
         <BannerStack>{banners}</BannerStack>
         {/* on a wide screen the bar is only for what has nowhere else to go: the state chip (viewing as someone), and search; Help
             is in the sidebar's foot and the section is the page's own header, so an empty bar costs no 56 px */}
@@ -152,8 +254,8 @@ export function AppShell(props: AppShellProps): ReactElement {
           ref={header}
           variant={variant}
           wide={wide}
-          menuOpen={open}
-          onOpenMenu={() => setOpen(true)}
+          menuOpen={menuOpen}
+          onOpenMenu={() => setMenuOpen(true)}
           homeHref={homeHref}
           section={section}
           search={search}
@@ -168,11 +270,11 @@ export function AppShell(props: AppShellProps): ReactElement {
       </div>
       <NoticeBar>{notice}</NoticeBar>
       {variant === 'signed-in' && !wide ? (
-        <ShellContext value={panel}>
-          <ModalOverlay isOpen={open} onOpenChange={setOpen} isDismissable className={cx(styles.scrim)}>
+        <ShellContext value={narrow}>
+          <ModalOverlay isOpen={menuOpen} onOpenChange={setMenuOpen} isDismissable className={cx(styles.scrim)}>
             <Modal className={cx(styles.panel)}>
               <Dialog aria-label={NAV_MENU.list} className={cx(styles.surface)} data-component="sidebar-panel">
-                {body('panel')}
+                {sidebarBody('panel')}
               </Dialog>
             </Modal>
           </ModalOverlay>

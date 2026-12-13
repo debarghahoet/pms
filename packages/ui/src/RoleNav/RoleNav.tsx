@@ -13,12 +13,12 @@ export interface RoleNavItem {
   /** The same label for every team (UX-24). Short, plain words. */
   label: string;
   href: string;
-  /** The drawing before the label: the kit's icons. Decorative, since the label is always there (or in the rail's tooltip). */
+  /** The drawing before the label: the kit's icons. Decorative, since the label is always there (or in the pill's tooltip). */
   icon: IconName;
 }
 
 /**
- * One item that holds a short list of links (Admin): a flyout from its icon in the rail, an expandable group of its links
+ * One item that holds a short list of links (Admin): a flyout from its icon in the pill, an expandable group of its links
  * where the words show. It is a button; it never navigates itself.
  */
 export interface RoleNavMenu {
@@ -55,11 +55,11 @@ const isMenu = (item: RoleNavItem | RoleNavMenu): item is RoleNavMenu => 'items'
 
 /**
  * CMP-65: the sidebar's navigation, in groups under small headings, each item an icon and a label. Links navigate
- * through the app's RouterProvider. It reads the shell's state: in the icon rail every item is a compact square
+ * through the app's RouterProvider. It reads the shell's state: in the closed pill every item is a 40 round button
  * holding only its icon (the label is the link's `aria-label`, the group's heading stays in the page for assistive tech
- * and is drawn as a hairline) and gets a tooltip beside it; in the rail opened over the page, or pinned open, the words
- * show and there are no tooltips; in the narrow screen's panel the current item takes focus and following a link closes
- * the panel. There is one `<nav>`, and it holds only the links. A menu item (Admin) is a flyout in the rail and an
+ * and is drawn as a hairline) and gets a tooltip beside it, outside the pill; in the open sidebar the words show and there
+ * are no tooltips; in the narrow screen's panel the current item takes focus and following a link closes
+ * the panel. There is one `<nav>`, and it holds only the links. A menu item (Admin) is a flyout in the pill and an
  * expandable group where the words show.
  */
 export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
@@ -74,28 +74,21 @@ export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
   // in the panel, focus lands on where the person is, or on the first link
   const all = groups.flatMap((group) => group.items.flatMap((item) => (isMenu(item) ? item.items : [item])));
   const first = all.find((item) => item.id === current?.id) ?? all[0];
-  // the items are as tall as the rail's squares while the rail is open over the page, so no icon moves as it opens
-  const compact = rail || shell.overlay;
-  // the words come in by opacity as the rail opens over the page (motion.css), and not when the sidebar is pinned open or loads that way
-  const fade = shell.overlay ? ({ 'data-motion': 'fade' } as const) : {};
 
   const link = (item: RoleNavItem, nested = false): ReactElement => (
     <Link
       href={item.href}
       className={cx(styles.link)}
       data-collapsed={rail ? 'true' : 'false'}
-      data-compact={compact ? 'true' : 'false'}
       data-nested={nested ? 'true' : undefined}
       {...(rail ? { 'aria-label': item.label } : {})}
       autoFocus={shell.panel && item === first}
-      {...(shell.panel || shell.overlay ? { onPress: shell.close } : {})}
+      {...(shell.panel ? { onPress: shell.close } : {})}
       {...mark(item)}
     >
       {nested ? null : <Icon name={item.icon} />}
       {rail ? null : (
-        <span className={styles.label} {...fade}>
-          {item.label}
-        </span>
+        <span className={styles.label}>{item.label}</span>
       )}
     </Link>
   );
@@ -112,21 +105,19 @@ export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
                 {rail ? (
                   <VisuallyHidden elementType="span">{group.label}</VisuallyHidden>
                 ) : (
-                  <span className={styles.headingText} {...fade}>
-                    {group.label}
-                  </span>
+                  <span className={styles.headingText}>{group.label}</span>
                 )}
               </p>
               <ul className={styles.items} role="list" aria-labelledby={headingId}>
                 {group.items.map((item) =>
                   isMenu(item) ? (
                     <li key={item.id}>
-                      <NavMenu item={item} rail={rail} compact={compact} currentId={current?.id} renderLink={link} fade={fade} />
+                      <NavMenu item={item} rail={rail} exiting={shell.exiting} currentId={current?.id} renderLink={link} />
                     </li>
                   ) : (
                     <li key={item.id}>
-                      {/* the fixed sidebar's links are always inside their tooltip, switched off while the words show: opening the
-                          rail over the page remounts no link. The panel has none, and its current link takes focus as it opens. */}
+                      {/* the fixed sidebar's links are inside their tooltip, which is only on in the pill, where the words are not drawn.
+                          The panel has none, and its current link takes focus as it opens. */}
                       {shell.panel ? (
                         link(item)
                       ) : (
@@ -149,14 +140,14 @@ export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
 interface NavMenuProps {
   item: RoleNavMenu;
   rail: boolean;
-  compact: boolean;
+  /** This copy of the navigation is leaving while the sidebar opens or closes: the tour's landmark is on the one that arrives. */
+  exiting: boolean;
   currentId: string | undefined;
   renderLink: (item: RoleNavItem, nested?: boolean) => ReactElement;
-  fade: { 'data-motion'?: 'fade' };
 }
 
 /** A menu item: the rail's flyout, or the expandable group of its links. */
-function NavMenu({ item, rail, compact, currentId, renderLink, fade }: NavMenuProps): ReactElement {
+function NavMenu({ item, rail, exiting, currentId, renderLink }: NavMenuProps): ReactElement {
   const listId = useId();
   const holdsCurrent = item.items.some((link) => link.id === currentId);
   const [open, setOpen] = useState(holdsCurrent);
@@ -175,9 +166,8 @@ function NavMenu({ item, rail, compact, currentId, renderLink, fade }: NavMenuPr
   const trigger = {
     className: cx(styles.link),
     'data-collapsed': rail ? 'true' : 'false',
-    'data-compact': compact ? 'true' : 'false',
     'data-holds-current': holdsCurrent ? 'true' : undefined,
-    'data-tour': item.tour,
+    'data-tour': exiting ? undefined : item.tour,
   } as const;
 
   // one button in every state, in the same place in the tree: the rail's flyout and the group's disclosure are modes of it, so
@@ -196,10 +186,8 @@ function NavMenu({ item, rail, compact, currentId, renderLink, fade }: NavMenuPr
             <Icon name={item.icon} />
             {rail ? null : (
               <>
-                <span className={styles.label} {...fade}>
-                  {item.label}
-                </span>
-                <span className={styles.disclosure} aria-hidden="true" {...fade}>
+                <span className={styles.label}>{item.label}</span>
+                <span className={styles.disclosure} aria-hidden="true">
                   <Icon name="chevron" size="sm" direction={open ? 'up' : 'down'} />
                 </span>
               </>

@@ -1,6 +1,6 @@
-// What the shell shares with the navigation and the buttons in its sidebar: whether it is the icon rail, whether it is
-// the rail opened over the page by hover or focus (the overlay), whether they sit in the narrow screen's panel, and how
-// to close that panel or the overlay. A context, so RoleNav (passed to the shell as an element)
+// What the shell shares with the navigation and the buttons in its sidebar: whether it is the floating pill (closed), whether
+// they sit in the narrow screen's panel, whether this copy is the one leaving while the sidebar opens or closes, and how to
+// close the panel. A context, so RoleNav (passed to the shell as an element)
 // and the app's own sidebar buttons read it without the shell cloning them. Plain code (a hook, no component) here.
 import { createContext, useContext, useEffect, useState } from 'react';
 
@@ -11,22 +11,18 @@ export type ShellPlacement = 'sidebar' | 'bar';
 export const NAV_MENU = { button: 'Menu', list: 'Main menu' } as const;
 
 /**
- * The pin button's words, by state: `expand` while the sidebar is the icon rail (it pins the full sidebar open),
- * `collapse` while it is pinned open (it goes back to icons). It is an icon button beside the product mark; these words are its
- * accessible name and its tooltip.
+ * The sidebar's two buttons, by state (ui-standards 3.7c): in the pill the mark itself is "Open sidebar" (a click opens the full
+ * sidebar, never a hover); in the open sidebar a "Close sidebar" icon button sits at the end of the mark's row. These words are each
+ * button's accessible name and its tooltip.
  */
-export const SIDEBAR_TOGGLE = { collapse: 'Unpin menu', expand: 'Pin menu' } as const;
+export const SIDEBAR_BUTTON = { open: 'Open sidebar', close: 'Close sidebar' } as const;
 
-/** The wait before the icon rail opens over the page, in ms: a pointer passing across it opens nothing. */
-export const PEEK_OPEN_DELAY = 150;
-/** The wait before the opened rail closes, in ms: a pointer that slips off its edge and back keeps it open. */
-export const PEEK_CLOSE_DELAY = 250;
 /** The panel's close button. */
 export const PANEL_CLOSE = 'Close menu';
 
 /**
- * Where the person's choice of a pinned sidebar is remembered. The key keeps its old name, so a visit that left the rail
- * ('1') still opens as the rail; `0` is the new value, for pinned open. Nothing stored is the icon rail, the default.
+ * Where the person's choice of an open sidebar is remembered. The key and its values are the ones the app has always used, so
+ * everyone keeps their choice: `0` is open, nothing stored (or the older `1`) is the closed pill, the default.
  */
 export const NAV_STORAGE_KEY = 'pms.nav.collapsed';
 
@@ -34,27 +30,27 @@ export const NAV_STORAGE_KEY = 'pms.nav.collapsed';
 export const WIDE_QUERY = '(min-width: 1024px)';
 
 export interface ShellState {
-  /** The sidebar is an icon rail, with nothing but icons showing. Only ever true from 1024 px; the panel on a narrow screen always has its words. */
+  /** The sidebar is the floating pill, with nothing but round icon buttons showing. Only ever true from 1024 px; the open sidebar and the narrow screen's panel always have their words. */
   readonly collapsed: boolean;
-  /** The icon rail is open over the page (hover or keyboard focus): the items show their words, and the page does not move. Never with `collapsed`. */
-  readonly overlay: boolean;
   /** The sidebar is the narrow screen's panel. */
   readonly panel: boolean;
-  /** Closes the panel, or the overlay (a link was followed). A no-op in the pinned sidebar. */
+  /** This copy is leaving while the sidebar opens or closes (it is inert and hidden from assistive tech): it carries no tour markers, so the one that arrives is the only one. */
+  readonly exiting: boolean;
+  /** Closes the panel (a link was followed). A no-op in the fixed sidebar. */
   readonly close: () => void;
 }
 
-const FIXED: ShellState = { collapsed: false, overlay: false, panel: false, close: () => {} };
+const FIXED: ShellState = { collapsed: false, panel: false, exiting: false, close: () => {} };
 
 export const ShellContext = createContext<ShellState>(FIXED);
 
-/** For the navigation and the sidebar's buttons: the shell's state, or the expanded, fixed sidebar outside a shell. */
+/** For the navigation and the sidebar's buttons: the shell's state, or the open, fixed sidebar outside a shell. */
 export function useShell(): ShellState {
   return useContext(ShellContext);
 }
 
-/** The remembered choice (pinned open), read once at the shell's first render so the page paints in its final shape. Storage may be blocked: then the icon rail. */
-export function readPinned(): boolean {
+/** The remembered choice (open), read once at the shell's first render so the page paints in its final shape. Storage may be blocked: then the closed pill. */
+export function readOpen(): boolean {
   try {
     return window.localStorage.getItem(NAV_STORAGE_KEY) === '0';
   } catch {
@@ -62,9 +58,9 @@ export function readPinned(): boolean {
   }
 }
 
-export function writePinned(pinned: boolean): void {
+export function writeOpen(open: boolean): void {
   try {
-    if (pinned) window.localStorage.setItem(NAV_STORAGE_KEY, '0');
+    if (open) window.localStorage.setItem(NAV_STORAGE_KEY, '0');
     else window.localStorage.removeItem(NAV_STORAGE_KEY);
   } catch {
     // the choice is kept for this visit only

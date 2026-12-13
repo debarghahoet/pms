@@ -1,24 +1,32 @@
-/* CMP-64 AppShell: a dashboard frame from layout tokens (11 §8.2, §11.4 rule 2): a fixed sidebar from 1024 px, a content
-   column beside it (banners, a sticky top bar, <main> on the tinted canvas), and below 1024 px the sidebar as a panel
-   from the start edge. Its width is one custom property, set from the collapsed state in CSS alone, so the first paint is
-   already final; the notice bar (§11.7) and a form's fixed action bar start where the column starts. */
+/* CMP-64 AppShell: a dashboard frame from layout tokens (11 §8.2, §11.4 rule 2). From 1024 px the sidebar is a floating pill while
+   closed (56 wide, 12 in from the window's top and start edges, as tall as its contents) and a full-height 256 panel while open,
+   beside a content column (banners, a sticky top bar, <main> on the tinted canvas); below 1024 px it is a panel from the start edge.
+   The column's start is one custom property, set from the sidebar's state in CSS alone, so the first paint is already final; the
+   notice bar (§11.7) and a form's fixed action bar start where the column starts. Opening and closing move by transform and
+   opacity only (ui-standards 3.7f, Motion). */
 @layer components {
   .root {
     /* the sidebar's width in the page's flow: none until the sidebar is fixed beside it */
     --layout-sidebar-size: 0px;
+    /* the pill's width: a 40 round button and the 8 of padding around it, each side (nested radii: 20 + 8 = the pill's 28) */
+    --pill-size: calc(var(--size-control-lg) + var(--space-4));
     display: flex;
     flex-direction: column;
     min-block-size: 100svh;
     background-color: var(--color-bg-subtle);                 /* the canvas the cards sit on */
   }
+  /* the column is drawn translated while the sidebar opens or closes: what is moved past the window's end is clipped, not scrolled to */
+  .root[data-moving="true"] {
+    overflow-x: clip;
+  }
 
-  /* 256 expanded; the rail is a 44 square with 8 each side and the sidebar's 1 px edge, 61: the body inside is exactly one square wide */
+  /* open: the 256 panel. closed: the pill's end edge, 12 + 56 (the content then starts the gutter after it) */
   @media (width >= 1024px) {
     .root:is([data-variant="signed-in"], [data-variant="pending"]) {
       --layout-sidebar-size: calc(var(--space-16) * 4);
     }
     .root:is([data-variant="signed-in"], [data-variant="pending"])[data-nav="collapsed"] {
-      --layout-sidebar-size: calc(var(--size-control-touch) + var(--space-4) + var(--size-border));
+      --layout-sidebar-size: calc(var(--space-3) + var(--pill-size));
     }
   }
 
@@ -48,27 +56,128 @@
     transform: none;
   }
 
-  /* ---- the sidebar: fixed to the window's start edge, as tall as it ----
-     The icon rail opens over the page on hover or keyboard focus (data-peek): the box takes the expanded width, above the top
-     bar, with a shadow and no scrim, while --layout-sidebar-size stays the rail's, so the page beside it does not move. The
-     width changes at once and the words fade in by opacity (data-motion="fade", set by the items), so nothing but opacity
-     moves (11 §23). */
+  /* ---- the open sidebar: fixed from the window's top to its bottom, 256 wide ----
+     It slides in from the start edge (transform only) over --motion-slow, and out over --motion-base with the exit easing. Its
+     first frame while it arrives is data-phase="hidden" (the AppShell sets it for one frame); it is not there at all at rest in the pill. */
   .sidebar {
     position: fixed;
     inset-block: 0;
     inset-inline-start: 0;
-    z-index: var(--z-sticky);
+    z-index: var(--z-banner);
     display: flex;
     box-sizing: border-box;
-    inline-size: var(--layout-sidebar-size);
+    inline-size: calc(var(--space-16) * 4);
     border-inline-end: var(--size-border) solid var(--color-border);
     background-color: var(--color-bg-canvas);
-    overflow: hidden;                                         /* nothing in either state is wider than its box; this is the last guard */
+    overflow: hidden;                                         /* nothing in it is wider than its box; this is the last guard */
+    transition-property: transform;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
   }
-  .sidebar[data-peek="true"] {
-    z-index: var(--z-dialog);                                 /* over the sticky top bar and the notice bar */
-    inline-size: calc(var(--space-16) * 4);                   /* 256, as pinned open */
-    box-shadow: var(--shadow-2);
+  .sidebar[data-phase="hidden"] {
+    transform: translateX(-100%);
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  [dir="rtl"] .sidebar[data-phase="hidden"] {
+    transform: translateX(100%);
+  }
+
+  /* ---- the closed sidebar: a floating pill, an element of its own and not a strip ----
+     12 from the window's top and start edges, 56 wide (40 round buttons and 8 of padding each side, the 1 border included), as tall
+     as what it holds and never the window's height: it stops 12 above the bottom edge and the icons scroll inside it. Its radius is
+     the buttons' 20 plus the 8 of padding (28), by the nesting formula: the container sets --nest-r and --nest-inset. It
+     fades by opacity while the sidebar opens (it is a leaving thing, so --motion-base and the exit easing) and fades back as it closes. */
+  .pill {
+    --nest-r: calc(var(--size-control-lg) / 2 + var(--space-2));   /* 28 */
+    --nest-inset: var(--space-2);                                    /* 8, from the outer edge */
+    position: fixed;
+    inset-block-start: var(--space-3);
+    inset-inline-start: var(--space-3);
+    z-index: var(--z-banner);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    inline-size: var(--pill-size);
+    max-block-size: calc(100svh - var(--space-6));                   /* 12 above the bottom edge, as 12 below the top */
+    padding: calc(var(--nest-inset) - var(--size-border));
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--nest-r);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-1);
+    transition-property: opacity;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  .pill[data-phase="hidden"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* the mark in the pill is the open button: a 40 round button showing the "PMS" mark; pointing at it or focusing it cross-fades (opacity, --motion-fast)
+     into the open-sidebar icon, which is its look then. It opens on a press, never on hover. */
+  .openButton {
+    box-sizing: border-box;
+    display: grid;
+    flex: none;
+    inline-size: var(--size-control-lg);
+    min-block-size: var(--size-control-lg);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));   /* 20 */
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
+    color: var(--color-text);
+    cursor: default;
+  }
+  .openMark,
+  .openIcon {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease);
+  }
+  .openIcon {
+    background-color: var(--color-bg-hover);
+    opacity: 0;
+  }
+  .openButton[data-pressed] .openIcon {
+    background-color: var(--color-bg-pressed);
+  }
+  .openButton[data-hovered] .openMark,
+  .openButton[data-focus-visible] .openMark {
+    opacity: 0;
+  }
+  .openButton[data-hovered] .openIcon,
+  .openButton[data-focus-visible] .openIcon {
+    opacity: 1;
+  }
+  .openButton[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+
+  /* the person at the pill's foot: a divider, then the avatar button */
+  .pillFoot {
+    display: grid;
+    flex: none;
+    justify-items: center;
+    padding-block-start: var(--space-2);
+    border-block-start: var(--size-border) solid var(--color-border);
+  }
+  .pendingMark {
+    display: block;
+    flex: none;
+    inline-size: var(--size-control-lg);
+    min-block-size: var(--size-control-lg);
+    border-radius: var(--radius-full);
+    background-color: var(--color-bg-hover);
   }
 
   .body {
@@ -93,13 +202,15 @@
     min-block-size: var(--size-control-lg);
   }
 
+  /* the open sidebar's brand: the round mark and the product's word, one link home */
   .brand {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     min-inline-size: 0;
-    padding-inline: var(--space-1-5);
-    border-radius: var(--radius-control);
+    padding-inline-start: var(--space-0-5);                   /* the mark's centre is over the items' icons' */
+    padding-inline-end: var(--space-3);
+    border-radius: var(--radius-full);
     corner-shape: var(--corner-shape);
     color: var(--color-text);
     text-decoration-line: none;
@@ -112,15 +223,14 @@
     outline-offset: var(--size-focus-ring-offset);
   }
 
-  /* the product mark: a 32 square of accent holding "PMS" */
+  /* the product mark: a 40 round of accent holding "PMS" (the same in the pill, where it is the open button's face) */
   .mark {
     display: grid;
     flex: none;
     place-items: center;
-    min-inline-size: var(--space-8);
-    min-block-size: var(--space-8);
-    border-radius: var(--radius-8);
-    corner-shape: var(--corner-shape);
+    inline-size: var(--size-control-lg);
+    min-block-size: var(--size-control-lg);
+    border-radius: var(--radius-full);
     background-color: var(--color-accent);
     color: var(--color-on-accent);
     font-family: var(--text-caption-family);
@@ -128,35 +238,6 @@
     font-weight: var(--font-weight-regular);
     line-height: var(--text-caption-lh);
     letter-spacing: var(--text-caption-tracking);
-  }
-
-  /* in the rail the mark alone, in a 44 square (the 32 mark centred), like every item under it */
-  .brand[data-collapsed="true"] {
-    flex: none;
-    justify-content: center;
-    inline-size: var(--size-control-touch);
-    min-block-size: var(--size-control-touch);
-    padding-inline: 0;
-  }
-  .root[data-nav="collapsed"] .brandRow {
-    min-block-size: var(--size-control-touch);
-  }
-  /* the pin button has no room beside the mark in the rail, so the row stacks: the mark, then the pin button, each a 44 square. The
-     row stacks the same way while the rail is open over the page, so the pin button stays where it was and nothing moves as it opens. */
-  .root[data-nav="collapsed"] .brandRow {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    gap: var(--space-1);
-  }
-  .root[data-nav="collapsed"]:not([data-peek="true"]) .brandRow {
-    align-items: center;
-  }
-  /* the pin button: an icon button at the control size; a 44 square in the rail, like every item there */
-  .pin[data-compact="true"],
-  .root[data-nav="collapsed"] .pendingButton {
-    min-inline-size: var(--size-control-touch);
-    min-block-size: var(--size-control-touch);
   }
 
   .brandName {
@@ -177,17 +258,18 @@
     min-block-size: 0;
     min-inline-size: 0;
   }
+  /* in the pill it is as tall as its icons, and shrinks (scrolls) only when the window is too short for all of them */
+  .scroll[data-pill="true"] {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+  }
 
   /* the person block alone: the body's 12 gap sets it apart from the navigation, so there is no rule and no padding of its own (ui-standards 2,
      3.7b: that is 13 of the 800 the sidebar fits in) */
   .footer {
     display: grid;
     flex: none;
-  }
-
-  /* in the rail every row is a 44 square, so the stand-ins are the same height */
-  .root[data-nav="collapsed"] .pendingRow {
-    min-block-size: var(--size-control-touch);
   }
 
   /* while the session loads: bars where the items will be */
@@ -201,6 +283,11 @@
     border-radius: var(--radius-control);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-hover);
+  }
+  /* in the pill the stand-ins are the round buttons' size */
+  .pendingRows[data-pill="true"] .pendingRow {
+    inline-size: var(--size-control-lg);
+    border-radius: var(--radius-full);
   }
   .pendingButton {
     display: block;
@@ -248,6 +335,30 @@
     min-inline-size: 0;
     margin-inline-start: var(--layout-sidebar-size);          /* the sidebar is fixed, so the column makes room for it */
   }
+  /* The column's new start is laid out at once, never animated. While the sidebar opens or closes the AppShell draws the column where
+     it was (--flip-offset, the distance in px, written by the shell) and lets it go to zero: FLIP, by transform alone. Opening is
+     --motion-slow with the entering easing, closing --motion-base with the exit easing, as the sidebar itself. */
+  .column {
+    --flip-offset: 0px;
+  }
+  .column[data-flip="start"] {
+    transform: translateX(var(--flip-offset));
+    transition-property: none;
+  }
+  .column[data-flip="run"] {
+    transform: none;
+    transition-property: transform;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--motion-ease);
+  }
+  .column[data-flip="run"][data-flip-direction="closed"] {
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  /* a form's fixed action bar would be fixed to the moving column, not the window, for those frames: it is out of sight until the move is over */
+  .root[data-moving="true"] :global([data-component="action-bar"][data-position="fixed-bottom"]) {
+    visibility: hidden;
+  }
 
   .topbar {
     position: sticky;
@@ -263,7 +374,8 @@
     align-items: center;
     column-gap: var(--space-3);
     max-inline-size: var(--layout-content-max);
-    margin-inline: auto;
+    margin-inline-start: 0;                                   /* the content starts at the gutter after the sidebar, never centred away from it (ui-standards 3.7d) */
+    margin-inline-end: auto;
     /* 10 + 36 + 9 + the 1 px hairline = 56; below 600 px 6 + 44 + 5 + 1 = 56 (D92) */
     padding-block: var(--size-header-padding-block) calc(var(--size-header-padding-block) - var(--size-border));
   }
@@ -296,7 +408,8 @@
   }
   .content {
     max-inline-size: var(--layout-content-max);
-    margin-inline: auto;
+    margin-inline-start: 0;                                   /* starts the gutter after the pill's or the sidebar's end edge, at any window width */
+    margin-inline-end: auto;
     padding-block: var(--space-header) var(--space-section);
   }
 
@@ -336,7 +449,7 @@
     inset-block: 0;
     inset-inline-start: 0;
     display: flex;
-    inline-size: min(calc(100% - var(--space-12)), calc(var(--space-16) * 4 + var(--space-4)));   /* 272, and a strip of the page always shows */
+    inline-size: min(calc(100% - var(--space-12)), calc(var(--space-16) * 4));   /* 256, as the open sidebar, and a strip of the page always shows */
     transition-property: opacity, transform;                  /* slides and fades at --motion-slow; leaves at --motion-base */
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--motion-ease);
@@ -361,10 +474,9 @@
     flex: 1 1 auto;
     min-inline-size: 0;
     overflow: hidden;
-    outline: var(--size-border) solid transparent;            /* takes no space; forced-colours mode draws it where it drops the shadow */
+    border-inline-end: var(--size-border) solid var(--color-border);   /* the open sidebar's look: the surface and one end border */
     background-color: var(--color-bg-canvas);
     color: var(--color-text);
-    box-shadow: var(--shadow-3);
   }
   /* React Aria focuses the panel itself when nothing inside takes focus: the kit's ring, drawn inside the edge */
   .surface:focus-visible {
@@ -374,7 +486,8 @@
 
   /* paper has no sidebar: the page takes the whole width, and the top bar is an ordinary row */
   @media print {
-    .sidebar {
+    .sidebar,
+    .pill {
       display: none;
     }
     .column {
