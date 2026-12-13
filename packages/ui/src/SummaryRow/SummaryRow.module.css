@@ -22,6 +22,11 @@
       grid-auto-flow: row;
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+    /* wrapped onto lines, a row in a fixed card (rule 3.3) can be taller than the card and scroll: a link on the first or the last
+       line keeps its whole focus ring (a ring's 2 + 2, one --space-1) at the scrolling edge (ui-standards, States) */
+    :global([data-fixed]) .list {
+      padding-block: var(--space-1);
+    }
   }
   @media (width < 600px) {
     .list {
