@@ -207,6 +207,21 @@ const DEPARTMENT_GOALS: readonly { dept: DeptKey; parent: number; plan: GoalPlan
   { dept: 'leadership', parent: 1, plan: { person: 'leadership.member.a', title: 'Review each department every month', weight: 0, keyResults: [kr('Department reviews held', 'number', 0, 12, 9, 'steady', { unit: 'reviews' })] } },
 ];
 
+/** The company's goals of the last quarter, closed. */
+const LAST_COMPANY_GOALS: readonly GoalPlan[] = [
+  { person: 'leadership.member.a', title: 'Close the year-end renewals', weight: 0, keyResults: [kr('Renewals closed', 'percent', 0, 100, 64, 'late'), kr('Net revenue retention', 'percent', 90, 100, 96, 'steady', { wobbles: true })] },
+  { person: 'leadership.member.a', title: 'Launch the partner programme', weight: 0, keyResults: [kr('Partners onboarded', 'number', 0, 10, 7, 'step', { unit: 'partners' }), kr('Partner leads passed', 'number', 0, 120, 84, 'steady', { unit: 'leads' })] },
+];
+
+/** Each department's goal of the last quarter, closed. */
+const LAST_DEPARTMENT_GOALS: readonly { dept: DeptKey; plan: GoalPlan }[] = [
+  { dept: 'tech', plan: { person: 'tech.head', title: 'Move the platform to the new cluster', weight: 0, keyResults: [kr('Services moved', 'number', 0, 12, 9, 'step', { unit: 'services' }), kr('Unplanned downtime', 'number', 60, 20, 31, 'fast', { unit: 'min', wobbles: true })] } },
+  { dept: 'product', plan: { person: 'product.head', title: 'Ship the first version of reports', weight: 0, keyResults: [kr('Report types shipped', 'number', 0, 6, 4, 'step', { unit: 'reports' }), kr('Customers using reports', 'percent', 0, 40, 27, 'late')] } },
+  { dept: 'marketing', plan: { person: 'marketing.head', title: 'Grow the newsletter', weight: 0, keyResults: [kr('Subscribers', 'number', 3000, 4000, 3720, 'steady', { unit: 'readers' }), kr('Open rate', 'percent', 28, 40, 35, 'steady', { wobbles: true })] } },
+  { dept: 'people', plan: { person: 'people.hr.sponsor', title: 'Set up the people system', weight: 0, keyResults: [kr('People records loaded', 'percent', 0, 100, 96, 'fast'), kr('Managers trained', 'number', 0, 12, 10, 'steady', { unit: 'managers' })] } },
+  { dept: 'leadership', plan: { person: 'leadership.member.a', title: 'Hold the quarterly planning', weight: 0, keyResults: [kr('Department plans agreed', 'number', 0, 4, 3, 'step', { unit: 'plans' })] } },
+];
+
 /** Tech Manager A's goals of the last quarter, closed. */
 const LAST_GOALS: readonly GoalPlan[] = [
   {
@@ -217,16 +232,16 @@ const LAST_GOALS: readonly GoalPlan[] = [
   },
   { person: 'tech.manager.a', title: 'Hold monthly career talks', weight: 40, keyResults: [kr('Career talks held', 'number', 0, 21, 15, 'steady', { unit: 'talks' })] },
   // every other report of Tech Manager A has a closed quarter too, so "vs last quarter" reads on each person's page as it does on the team's
-  { person: 'tech.engineer.02', title: 'Stabilise the billing tests', weight: 100, keyResults: [kr('Flaky billing tests', 'number', 18, 0, 4, 'fast', { unit: 'tests', wobbles: true }), kr('Tests moved to the new runner', 'percent', 0, 100, 82)] },
-  { person: 'tech.engineer.03', title: 'Finish the audit log design', weight: 60, keyResults: [kr('Design sections agreed', 'number', 0, 8, 7, 'steady', { unit: 'sections' }), kr('Reviewers signed off', 'boolean', 0, 1, 1, 'steady', { doneAgo: 20 })] },
-  { person: 'tech.engineer.03', title: 'Pair on the migrations', weight: 40, keyResults: [kr('Pairing sessions', 'number', 0, 10, 8, 'steady', { unit: 'sessions' })] },
-  { person: 'tech.engineer.04', title: 'Cut the build time', weight: 50, keyResults: [kr('Median build time', 'number', 22, 12, 14, 'fast', { unit: 'min', wobbles: true }), kr('Services with caching', 'number', 0, 10, 7, 'late', { unit: 'services' })] },
-  { person: 'tech.engineer.04', title: 'Update the contributor guide', weight: 50, keyResults: [kr('Guide pages reviewed', 'number', 0, 12, 12, 'steady', { unit: 'pages' })] },
-  { person: 'tech.engineer.05', title: 'Ship single sign-on', weight: 100, keyResults: [kr('Apps connected', 'number', 0, 5, 5, 'step', { unit: 'apps' }), kr('Failed sign-ins', 'percent', 6, 1, 2, 'fast', { wobbles: true })] },
-  { person: 'tech.engineer.06', title: 'Retire the old deploy script', weight: 60, keyResults: [kr('Services moved', 'number', 0, 9, 6, 'late', { unit: 'services' }), kr('Rollback drills held', 'number', 0, 3, 3, 'steady', { unit: 'drills' })] },
-  { person: 'tech.engineer.06', title: 'Improve incident notes', weight: 40, keyResults: [kr('Incidents with notes', 'percent', 40, 95, 88, 'fast')] },
-  { person: 'tech.sysadmin', title: 'Patch every server', weight: 100, keyResults: [kr('Servers patched', 'percent', 60, 100, 97, 'fast'), kr('Critical findings open', 'number', 12, 0, 1, 'fast', { unit: 'findings', wobbles: true })] },
-  { person: 'people.hr.admin.a', title: 'Prepare the review cycle', weight: 100, keyResults: [kr('Set-up steps done', 'number', 0, 10, 10, 'steady', { unit: 'steps' }), kr('People records checked', 'percent', 50, 100, 96, 'fast')] },
+  { person: 'tech.engineer.02', title: 'Stabilise the billing tests', weight: 100, keyResults: [kr('Flaky billing tests', 'number', 18, 0, 10, 'fast', { unit: 'tests', wobbles: true }), kr('Tests moved to the new runner', 'percent', 0, 100, 52)] },
+  { person: 'tech.engineer.03', title: 'Finish the audit log design', weight: 60, keyResults: [kr('Design sections agreed', 'number', 0, 8, 5, 'steady', { unit: 'sections' }), kr('Reviewers signed off', 'boolean', 0, 1, 0, 'steady')] },
+  { person: 'tech.engineer.03', title: 'Pair on the migrations', weight: 40, keyResults: [kr('Pairing sessions', 'number', 0, 10, 7, 'steady', { unit: 'sessions' })] },
+  { person: 'tech.engineer.04', title: 'Cut the build time', weight: 50, keyResults: [kr('Median build time', 'number', 22, 12, 17, 'fast', { unit: 'min', wobbles: true }), kr('Services with caching', 'number', 0, 10, 5, 'late', { unit: 'services' })] },
+  { person: 'tech.engineer.04', title: 'Update the contributor guide', weight: 50, keyResults: [kr('Guide pages reviewed', 'number', 0, 12, 7, 'steady', { unit: 'pages' })] },
+  { person: 'tech.engineer.05', title: 'Ship single sign-on', weight: 100, keyResults: [kr('Apps connected', 'number', 0, 5, 4, 'step', { unit: 'apps' }), kr('Failed sign-ins', 'percent', 6, 1, 3, 'fast', { wobbles: true })] },
+  { person: 'tech.engineer.06', title: 'Retire the old deploy script', weight: 60, keyResults: [kr('Services moved', 'number', 0, 9, 5, 'late', { unit: 'services' }), kr('Rollback drills held', 'number', 0, 3, 2, 'steady', { unit: 'drills' })] },
+  { person: 'tech.engineer.06', title: 'Improve incident notes', weight: 40, keyResults: [kr('Incidents with notes', 'percent', 40, 95, 70, 'fast')] },
+  { person: 'tech.sysadmin', title: 'Patch every server', weight: 100, keyResults: [kr('Servers patched', 'percent', 60, 100, 90, 'fast'), kr('Critical findings open', 'number', 12, 0, 3, 'fast', { unit: 'findings', wobbles: true })] },
+  { person: 'people.hr.admin.a', title: 'Prepare the review cycle', weight: 100, keyResults: [kr('Set-up steps done', 'number', 0, 10, 8, 'steady', { unit: 'steps' }), kr('People records checked', 'percent', 50, 100, 91, 'fast')] },
 ];
 
 const TARGETS: readonly TargetPlan[] = [
@@ -249,8 +264,22 @@ const TARGETS: readonly TargetPlan[] = [
 ];
 /** The last quarter's target, closed with its entries: [person, metric, target, the share reached]. */
 const LAST_TARGETS: readonly [string, string, number, number][] = [
-  ['tech.manager.a', '1:1s held with reports', 26, 25 / 26],
+  ['tech.manager.a', '1:1s held with reports', 26, 22 / 26],
   ['people.hr.admin.a', 'Record corrections closed', 36, 33 / 36],
+  ['tech.engineer.07', 'Reviews completed', 90, 0.82],
+  ['product.member.01', 'Customer calls held', 12, 0.92],
+  ['tech.engineer.01', 'Tickets closed', 50, 0.88],
+  ['tech.engineer.02', 'Pull requests reviewed', 60, 0.52],
+  ['tech.engineer.03', 'Story points delivered', 280, 0.84],
+  ['tech.engineer.04', 'Pull requests reviewed', 55, 0.86],
+  ['tech.engineer.05', 'Story points delivered', 280, 0.94],
+  ['tech.engineer.06', 'Bugs closed', 75, 0.64],
+  ['tech.sysadmin', 'Access requests closed', 140, 0.94],
+  ['tech.head', 'Releases shipped to customers', 110, 0.86],
+  ['product.head', 'Customer calls joined', 55, 0.7],
+  ['marketing.head', 'Campaigns launched', 36, 0.8],
+  ['people.hr.sponsor', 'Policy reviews completed', 28, 0.93],
+  ['leadership.member.a', 'Department check-ins held', 22, 0.82],
 ];
 
 /** The quarter's share gone on 10 Dec 2026 (71 of 92 days): the day the `share` figures were set for. */
@@ -374,6 +403,15 @@ export function writeCompanyGoals(w: SeedWriter, org: Org): void {
     counter.set(d.dept, n + 1);
     goal(d.plan, n, q, false, { level: 'department', dept: d.dept, parent: companyGoalId(d.parent) });
   }
+  // and last quarter's, closed: so the leadership member's and each head's Home reads "vs last quarter" as everyone's does
+  const last = quarterOf(org.asOf, 1);
+  for (const [n, plan] of LAST_COMPANY_GOALS.entries()) goal(plan, n, last, true, { level: 'company' });
+  const lastCounter = new Map<DeptKey, number>();
+  for (const d of LAST_DEPARTMENT_GOALS) {
+    const n = lastCounter.get(d.dept) ?? 0;
+    lastCounter.set(d.dept, n + 1);
+    goal(d.plan, n, last, true, { level: 'department', dept: d.dept });
+  }
 }
 
 function goalWriter(w: SeedWriter, org: Org) {
@@ -387,7 +425,8 @@ function goalWriter(w: SeedWriter, org: Org) {
     const level = options.level ?? 'individual';
     const person = org.id(plan.person);
     const manager = org.id(managerOf(plan.person));
-    const key = level === 'company' ? `now.company.${n}` : level === 'department' ? `now.dept.${options.dept}.${n}` : `${closed ? 'last' : 'now'}.${plan.person}.${n}`;
+    const when = closed ? 'last' : 'now';
+    const key = level === 'company' ? `${when}.company.${n}` : level === 'department' ? `${when}.dept.${options.dept}.${n}` : `${when}.${plan.person}.${n}`;
     const objective = seedId('ws_objective', 'showcase', key);
     const anchor = closed ? quarter.to : A;
     // made two days before the quarter, and a month before today at the latest, so a quarter that has just begun still has history
@@ -672,7 +711,6 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     target(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, t.quiet ?? 0);
   }
   for (const [person, metric, goalValue, share] of LAST_TARGETS) {
-    if (seededTargets.has(person)) continue;
     target({ person, metric, unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: goalValue }, Math.round(goalValue * share), last, `last.${person}.${metric}`, 0);
   }
 }
