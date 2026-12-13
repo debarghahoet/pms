@@ -78,7 +78,7 @@ export const targetWords = (target: Pick<WsTarget, 'unit' | 'targetValue'>): str
 
 /** What the card and the drawer's tables show for an entry's or an aggregate's value. */
 export const formatActual = (target: Pick<WsTarget, 'unit' | 'actualValue'>): string =>
-  target.actualValue === null ? TARGETS.card.noEntries : formatValue(target.unit, target.actualValue);
+  target.actualValue === null ? '—' : formatValue(target.unit, target.actualValue);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Status

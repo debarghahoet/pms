@@ -102,7 +102,6 @@ describe('My team: the standards, from its styles', () => {
     // lines of one item 4 < inside one item 8 < items of a list 12 < the drawer's groups 20
     expect(gapOf('.words')).toBe('--space-1');
     expect(gapOf('.person')).toBe('--space-2');
-    expect(gapOf('.standing')).toBe('--space-3');
     expect(gapOf('.stack')).toBe('--space-3');
     expect(gapOf('.row .rowLink[data-variant="standalone"]')).toBe('--space-3');
     expect(gapOf('.drawerBody')).toBe('--space-5');
@@ -188,10 +187,12 @@ describe('My team: one look (ui-standards 1.4, 2 and 5.3)', () => {
     expect(css).toMatch(/\.fact dt \{[^}]*color: var\(--color-text-muted\);/);
   });
 
-  it('starts the goals-by-status bars at the top of the card body (16 under the header), not centred in it', () => {
-    const standing = /\.standing \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    expect(standing).toMatch(/align-content: start;/);
-    expect(standing).not.toMatch(/min-block-size: 100%|align-content: center/);
+  it('draws goals by status with the bar list Insights uses, from the one shared component with the same props (O-02b)', () => {
+    const own = code('components/StandingCard.tsx');
+    expect(own).toMatch(/<GoalStatusBars label=\{S\.title\} labels=\{S\} counts=\{goals\} \/>/);
+    expect(own).not.toMatch(/ProgressBar/);
+    const insights = readFileSync(new URL('../insights/components/overview/GoalsCard.tsx', import.meta.url), 'utf8');
+    expect(insights).toMatch(/<GoalStatusBars label=\{G\.chart\} labels=\{G\.statuses\} counts=/);
   });
 
   it("gives the 'Last 1:1' column a width that fits a date and its suffix", () => {

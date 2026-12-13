@@ -173,7 +173,7 @@ export const INSIGHTS = {
     more: 'More for people',
     pager: { range: (from: number, to: number, total: number): string => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },
     none: { message: 'No one matches this department.', noMatch: 'No one matches that search.', clear: 'Clear search', action: 'Show all departments', addMessage: 'Add people to see how their goals, targets and feedback are going.', add: 'Add people' },
-    noValue: 'None yet',
+    noValue: '—',
     never: 'Never',
     columns: {
       person: 'Person',

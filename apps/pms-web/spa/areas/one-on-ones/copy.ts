@@ -13,7 +13,7 @@ export const ONE_ON_ONES = {
   tiles: {
     label: '1:1 figures',
     next: 'Next 1:1',
-    nextNone: 'None',
+    nextNone: '—',
     today: 'Today',
     tomorrow: 'Tomorrow',
     inDays: (days: number) => `In ${days} days`,
