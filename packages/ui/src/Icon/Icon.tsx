@@ -271,6 +271,8 @@ const SHAPES = {
   ),
   /** Show a card's content larger: two corners pointing out */
   maximize: <path d="M11.5 4.5h4v4M8.5 15.5h-4v-4M15.5 4.5l-4.5 4.5M4.5 15.5 9 11" />,
+  /** Open or close the sidebar: a window with its side panel marked off */
+  sidebar: <path d="M5.5 4h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 4v12" />,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof SHAPES;

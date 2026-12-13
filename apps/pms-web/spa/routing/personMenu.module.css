@@ -65,14 +65,24 @@
     color: var(--color-text-muted);
   }
 
-  /* the rail: the avatar alone, centred in a 44 square */
+  /* the pill: the avatar alone in a 40 round button, centred, at the pill's foot; its radius is the pill's nesting formula (20); the name is the
+     avatar's label and the button's tooltip, beside the pill */
   .block[data-collapsed="true"] {
     flex: none;
     justify-content: center;
-    inline-size: var(--size-control-touch);
-    min-block-size: var(--size-control-touch);
+    inline-size: var(--size-control-lg);
+    min-block-size: var(--size-control-lg);
     margin-inline: auto;
+    padding-block: 0;
     padding-inline: 0;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    background-color: transparent;
+  }
+  .block[data-collapsed="true"][data-hovered] {
+    background-color: var(--color-bg-hover);
+  }
+  .block[data-collapsed="true"][data-pressed] {
+    background-color: var(--color-bg-pressed);
   }
 
   /* the top bar's avatar: a square at the control size (44 below 600 px) */

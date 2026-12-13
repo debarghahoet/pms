@@ -22,7 +22,7 @@ export interface PersonMenuProps {
   session: Session;
   /**
    * Where it is drawn. `sidebar` (the default): a block at the foot of the sidebar, an avatar, the name and the main
-   * role; in the collapsed rail it is the avatar alone, in a square. `bar`: the avatar alone at the top bar's end, below 1024 px.
+   * role; in the closed pill it is the avatar alone, in a 40 round button at the pill's foot. `bar`: the avatar alone at the top bar's end, below 1024 px.
    * The shell puts one of them in the page, never both.
    */
   placement?: 'sidebar' | 'bar';
@@ -38,7 +38,7 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
   const { pending, signOut } = useSignOut(api);
   const { displayName } = session.person;
   // empty while no tour can start (an admin viewing as someone), so no entry shows then
-  const tour = useTour();
+  const tours = useTour();
 
   const main = session.roles[0];
   // what the person is to the workspace first: an admin, or a manager (anyone with reports); a role grant, then, names the rest
@@ -50,19 +50,22 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
         ? PERSON_MENU.roles[main.role]
         : PERSON_MENU.noRole;
   const collapsed = placement === 'sidebar' && shell.collapsed;
-  // the avatar alone, in the rail or in the top bar, has no visible words: its name is a tooltip as well as its label
+  // the tours' landmark is on the one copy that is in the page for good: not the copy that is leaving as the sidebar opens or closes, and not the
+  // narrow panel's, whose page the top bar's avatar (marked) is in
+  const tour = shell.exiting || shell.panel ? undefined : 'shell.person';
+  // the avatar alone, in the pill or in the top bar, has no visible words: its name is a tooltip as well as its label
   const nameless = placement === 'bar' || collapsed;
   // The button has no aria-label of its own: a label that differs from what the button shows (the initials, then the name) fails WCAG 2.5.3
   // (axe's label-content-name-mismatch). With the words showing, the name is read from them, the full name then the role, and the avatar is
-  // decoration. Alone (the rail, the top bar) its visible text is the initials, so the avatar is the image that names the button: it carries
+  // decoration. Alone (the pill, the top bar) its visible text is the initials, so the avatar is the image that names the button: it carries
   // the full name for a screen reader and the button's name is read from it, with no label to disagree with the initials.
   const trigger =
     placement === 'bar' ? (
-      <Button className={cx(styles.avatarButton)} isPending={pending} data-tour="shell.person">
+      <Button className={cx(styles.avatarButton)} isPending={pending} data-tour={tour}>
         <Avatar name={displayName} label={displayName} />
       </Button>
     ) : (
-      <Button className={cx(styles.block)} isPending={pending} data-collapsed={collapsed ? 'true' : 'false'} data-tour="shell.person">
+      <Button className={cx(styles.block)} isPending={pending} data-collapsed={collapsed ? 'true' : 'false'} data-tour={tour}>
         <Avatar name={displayName} {...(collapsed ? { label: displayName } : {})} />
         {collapsed ? null : (
           <>
@@ -81,11 +84,12 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
   return (
     <MenuTrigger>
       {/* the tours' last step points here (shared/tour/tours.ts, PERSON_MENU_BUTTON) */}
-      {/* always inside its tooltip, which is off while the name shows: opening the rail over the page remounts nothing */}
+      {/* always inside its tooltip, which is off while the name shows */}
       <Tooltip content={displayName} placement={placement === 'bar' ? 'bottom' : 'end'} disabled={!nameless}>
         {trigger}
       </Tooltip>
-      <Popover placement={placement === 'bar' ? 'bottom end' : 'top start'}>
+      {/* from the pill's foot the menu opens beside it, over the page; from the open sidebar's foot, above the block; from the bar, below it */}
+      <Popover placement={placement === 'bar' ? 'bottom end' : collapsed ? 'end bottom' : 'top start'} {...(collapsed ? { offset: 12 } : {})}>
         <Menu className={cx(list.menu)}>
           <MenuSection>
             <Header className={styles.header}>
@@ -101,11 +105,11 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
             </Header>
           </MenuSection>
           {/* Help: the guided tours this person may take; none while no tour can start (an admin viewing as someone) */}
-          {tour.tours.length === 0 ? null : (
+          {tours.tours.length === 0 ? null : (
             <MenuSection aria-label={SHELL.help}>
               <Header className={cx(styles.sectionLabel)}>{SHELL.help}</Header>
-              {tour.tours.map((choice) => (
-                <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(list.item)} onAction={() => tour.start(choice.id)}>
+              {tours.tours.map((choice) => (
+                <MenuItem key={choice.id} id={`tour-${choice.id}`} className={cx(list.item)} onAction={() => tours.start(choice.id)}>
                   {choice.label}
                 </MenuItem>
               ))}
