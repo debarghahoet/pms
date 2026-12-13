@@ -32,7 +32,7 @@
   }
   .message {
     margin: 0;
-    max-inline-size: 36ch;
+    max-inline-size: 48ch;
     color: var(--color-text-muted);
     font-size: var(--text-ui);
     line-height: var(--text-ui-lh);
@@ -57,7 +57,7 @@
   }
   .area {
     position: absolute;
-    inset-block: 72% var(--space-2);                          /* the lowest 28%: flat */
+    inset-block: 84% var(--space-2);                          /* the lowest sixth: flat, a ghost and not a bar */
     inset-inline: 0;
     background-color: var(--color-bg-track);
     border-block-start: var(--size-border) solid var(--color-border-strong);
