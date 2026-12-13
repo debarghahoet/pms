@@ -8,7 +8,7 @@ import { formatDate } from '../../../format.ts';
 import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { awaitsAssessment, isOverdue, reviewsHref, type ReviewsSearch, sharedDue } from '../model.ts';
+import { awaitsAssessment, isOverdue, reviewsHref, type ReviewsSearch, sharedDue, sharedOverdue } from '../model.ts';
 
 const T = REVIEWS.team.tiles;
 
@@ -21,12 +21,6 @@ export function sharedDueNote(items: WsReviewTeam['items'], state: WsReviewState
   if (!shared || due === null) return '';
   const words = formatDate(due, { dense: true, today });
   return !done && isOverdue(due, today) ? REVIEWS.overdue(words) : REVIEWS.due(words);
-}
-
-/** Whether that line says "Overdue since": the count it sits under then takes the danger tone, as the same fact does everywhere else (ui-standards, Status colour). */
-export function sharedOverdue(items: WsReviewTeam['items'], state: WsReviewState, today: string): boolean {
-  const { shared, due, done } = sharedDue(items, state);
-  return shared && due !== null && !done && isOverdue(due, today);
 }
 
 export function TeamTiles({ items, search, state, today }: { items: WsReviewTeam['items']; search: ReviewsSearch; state: WsReviewState; today: string }): ReactNode {

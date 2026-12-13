@@ -22,7 +22,8 @@ import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../test
 import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
-import { sharedDueNote, sharedOverdue } from './team/TeamTiles.tsx';
+import { sharedDueNote } from './team/TeamTiles.tsx';
+import { sharedOverdue } from './model.ts';
 import { addDays, cycleDefaults, keyFor, reviewsHref, reviewsSearch, tabsFor, tierOf } from './model.ts';
 
 // the whole suite runs on a loaded machine: a drawer or a page that takes a second to open is slow, not broken

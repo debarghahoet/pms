@@ -145,6 +145,12 @@ export function sharedDue(items: readonly Pick<WsReviewTeamItem, 'selfDueOn' | '
   const first = steps[0]?.due ?? null;
   return { shared: steps.every((step) => step.due === first), due: first, done: steps.every((step) => step.done) };
 }
+
+/** Whether the date everyone shares has gone by with a step of it still not done: what makes a count under it overdue, in the danger tone, as the same fact is elsewhere (ui-standards, Status colour). */
+export function sharedOverdue(items: readonly Pick<WsReviewTeamItem, 'selfDueOn' | 'managerDueOn' | 'selfSubmitted' | 'managerSubmitted'>[], state: WsReviewState, today: string): boolean {
+  const { shared, due, done } = sharedDue(items, state);
+  return shared && due !== null && !done && isOverdue(due, today);
+}
 export const daysLeft = (due: string, today: string): number => daysBetween(today, due);
 
 // --- grades ----------------------------------------------------------------------------------------------------------------

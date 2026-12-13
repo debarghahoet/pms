@@ -8,8 +8,7 @@ import { formatDate } from '../../../format.ts';
 import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { sharedOverdue } from '../team/TeamTiles.tsx';
-import { awaitsAssessment, daysLeft, needsYou, reviewHref, reviewsHref, selfDueNote, teamTileNote } from '../model.ts';
+import { awaitsAssessment, daysLeft, needsYou, reviewHref, reviewsHref, selfDueNote, sharedOverdue, teamTileNote } from '../model.ts';
 
 export interface MineTilesProps {
   /** The person's reviews, the ones that need them first; null while they load. */
