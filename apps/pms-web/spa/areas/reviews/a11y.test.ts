@@ -178,14 +178,18 @@ describe('Reviews: the grade scale by keyboard and screen reader', () => {
   };
   const names = () => within(screen.getByRole('table', { name: REVIEWS.grades.caption })).getAllByRole('row').slice(1).map((row) => (row.textContent ?? '').replace(/^Grade/, ''));
 
-  it("names the drawer's buttons for its grade, and leaves out a move that goes nowhere", async () => {
+  it("names the drawer's buttons for its grade, and holds a move that goes nowhere in its place, with its reason (the buttons never move between grades)", async () => {
     let drawer = await open('outstanding');
-    expect(within(drawer).queryByRole('button', { name: REVIEWS.grades.upFor('Outstanding') })).toBeNull();
+    const up = within(drawer).getByRole('button', { name: REVIEWS.grades.upFor('Outstanding') });
+    expect(up.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(up.getAttribute('aria-describedby') ?? '')?.textContent).toBe(REVIEWS.grades.firstGrade);
     expect(within(drawer).getByRole('button', { name: REVIEWS.grades.downFor('Outstanding') }).textContent).toBe(REVIEWS.grades.down);
     expect(within(drawer).getByRole('button', { name: REVIEWS.grades.removeFor('Outstanding') })).toBeTruthy();
     cleanup();
     drawer = await open('needs_improvement');
-    expect(within(drawer).queryByRole('button', { name: REVIEWS.grades.downFor('Needs improvement') })).toBeNull();
+    const down = within(drawer).getByRole('button', { name: REVIEWS.grades.downFor('Needs improvement') });
+    expect(down.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(down.getAttribute('aria-describedby') ?? '')?.textContent).toBe(REVIEWS.grades.lastGrade);
     expect(within(drawer).getByRole('button', { name: REVIEWS.grades.upFor('Needs improvement') })).toBeTruthy();
   });
 

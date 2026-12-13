@@ -26,4 +26,12 @@ describe('dialogs and drawers fade out as they close (O-35b)', () => {
       .map(({ at, text }) => `${at}  ${text.trim()}`);
     expect(found).toEqual([]);
   });
+
+  it('no dialog or drawer is open for good: a bare `isOpen` prop means its parent unmounts it to close (multi-line mounts included)', () => {
+    const found = files(ROOT)
+      .flatMap((path) => readFileSync(path, 'utf8').split('\n').map((text, i) => ({ at: `${relative(ROOT, path)}:${i + 1}`, text })))
+      .filter(({ text }) => /^\s*isOpen$/.test(text))
+      .map(({ at }) => at);
+    expect(found).toEqual([]);
+  });
 });

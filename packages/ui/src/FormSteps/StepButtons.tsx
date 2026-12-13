@@ -31,6 +31,8 @@ export const StepsRegistry = createContext<((spec: StepsSpec | null) => void) | 
 const UNUSED = { 'data-unused': '', inert: true, 'aria-hidden': true } as const;
 
 export interface StepButtonsProps extends StepsSpec {
+  /** While the form is not there yet: the id of the words saying why (the loading state's reason), and Next is held with it, as Previous is on the first part. */
+  heldReasonId?: string | undefined;
   /** The last part's action ("Submit feedback"), in the slot Next has before it. It is in the page, unseen, until the last part, so the slot is as wide as the wider of the two. */
   children?: ReactNode;
   className?: string | undefined;
@@ -42,7 +44,7 @@ export interface StepButtonsProps extends StepsSpec {
  * width on every part: nothing in the footer moves, and the hint beside it keeps its place too. Previous is on the first part too, disabled
  * with its reason. A `FormShell` draws these for its `FormSteps`; a drawer that keeps its own footer puts this in it.
  */
-export function StepButtons({ index, total, labels, onChange, children, className }: StepButtonsProps): ReactElement {
+export function StepButtons({ index, total, labels, onChange, heldReasonId, children, className }: StepButtonsProps): ReactElement {
   const firstId = useId();
   const last = index >= total - 1;
   return (
@@ -50,12 +52,12 @@ export function StepButtons({ index, total, labels, onChange, children, classNam
       <VisuallyHidden elementType="span" id={firstId}>
         {labels.first}
       </VisuallyHidden>
-      <Button type="button" variant="secondary" onPress={() => onChange(index - 1)} {...(index === 0 ? { disabledReasonId: firstId } : {})}>
+      <Button type="button" variant="secondary" onPress={() => onChange(index - 1)} {...(index === 0 ? { disabledReasonId: heldReasonId ?? firstId } : {})}>
         {labels.previous}
       </Button>
       <span className={styles.primary}>
         <span className={styles.slot} data-slot="next" {...(last ? UNUSED : {})}>
-          <Button type="button" variant="secondary" onPress={() => onChange(index + 1)}>
+          <Button type="button" variant="secondary" onPress={() => onChange(index + 1)} {...(heldReasonId === undefined ? {} : { disabledReasonId: heldReasonId })}>
             {labels.next}
           </Button>
         </span>
