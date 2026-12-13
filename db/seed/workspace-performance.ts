@@ -7,6 +7,7 @@ import { seedId } from './ids.ts';
 import type { Org } from './org.ts';
 import { type Grade, managerAssessment, type Potential, QUESTION_LIST, recommendsPromotion, selfReview } from './review-text.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
+import { parentOf } from './workspace-align.ts';
 import { sealedRow, type SeedWriter } from './writer.ts';
 
 type Status = 'on_track' | 'at_risk' | 'off_track';
@@ -207,6 +208,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         id: objective,
         level: 'individual',
         owner_person_id: person,
+        ...(parentOf(org, plan.key, n) === null ? {} : { parent_objective_id: parentOf(org, plan.key, n) }),
         title: goal.title,
         period_key: q.key,
         period_from: isoDate(q.from),
@@ -418,6 +420,8 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       proposed_grade: plan.grade,
       final_grade: plan.grade,
       published_at: when,
+      // the cycle is closed: everyone read and acknowledged their result
+      acknowledged_at: at(before.to + 23, 10),
       created_at: at(before.from + 7, 10),
       updated_at: when,
     });
