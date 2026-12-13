@@ -4,6 +4,7 @@
 // from seedId, every date is counted back from the as-of day (nothing is dated after it), and every row has a shape the app itself writes.
 // Values are in thousandths, so 40000 is 40. Nothing here is sealed: titles, notes and descriptions are plain columns. Role labels only.
 import { type Rng, rng, seedId } from './ids.ts';
+import { heldByWeek, hashOf, meetingPlans } from './meeting-plan.ts';
 import type { Org } from './org.ts';
 import type { DeptKey } from './roster.ts';
 import { type DayNumber, isoDate, isoWeekday, ist, parseIsoDate } from './time.ts';
@@ -61,6 +62,8 @@ interface TargetPlan {
   readonly share: number;
   /** The last entry was this many days before the day before the as-of day. */
   readonly quiet?: number;
+  /** Its entries are the 1:1s held with the person's reports, week by week, counted from the seed's own meetings (`share` is not used). */
+  readonly heldMeetings?: true;
 }
 
 const kr = (title: string, metric: KeyResultPlan['metric'], start: number, target: number, now: number, shape: Shape = 'steady', more: Partial<KeyResultPlan> = {}): KeyResultPlan => ({
@@ -274,8 +277,39 @@ const LAST_GOALS: readonly GoalPlan[] = [
   { person: 'people.hr.admin.a', title: 'Prepare the review cycle', weight: 100, keyResults: [kr('Set-up steps done', 'number', 0, 10, 8, 'steady', { unit: 'steps' }), kr('People records checked', 'percent', 50, 100, 91, 'fast')] },
 ];
 
+/** The company's goals of the quarter before the last, closed. */
+const EARLIER_COMPANY_GOALS: readonly GoalPlan[] = [
+  { person: 'leadership.member.a', title: 'Open the second sales region', weight: 0, keyResults: [kr('Regional revenue', 'number', 0, 60, 38, 'late', { unit: 'lakh' }), kr('Customers signed', 'number', 0, 15, 12, 'step', { unit: 'customers' })] },
+  { person: 'leadership.member.a', title: 'Move to the new office', weight: 0, keyResults: [kr('Teams moved', 'number', 0, 5, 5, 'steady', { unit: 'teams' }), kr('Desks ready', 'percent', 0, 100, 92, 'fast')] },
+];
+
+/** Each department's goal of the quarter before the last, closed. */
+const EARLIER_DEPARTMENT_GOALS: readonly { dept: DeptKey; plan: GoalPlan }[] = [
+  { dept: 'tech', plan: { person: 'tech.head', title: 'Set up the staging environment', weight: 0, keyResults: [kr('Services on staging', 'number', 0, 12, 8, 'steady', { unit: 'services' }), kr('Deploys to staging a week', 'number', 0, 20, 12, 'late', { unit: 'deploys' })] } },
+  { dept: 'product', plan: { person: 'product.head', title: 'Run the customer research round', weight: 0, keyResults: [kr('Interviews held', 'number', 0, 20, 19, 'steady', { unit: 'interviews' }), kr('Findings shared', 'boolean', 0, 1, 1, 'steady', { doneAgo: 15 })] } },
+  { dept: 'marketing', plan: { person: 'marketing.head', title: 'Rebuild the website', weight: 0, keyResults: [kr('Pages moved', 'percent', 0, 100, 58, 'late')] } },
+  { dept: 'people', plan: { person: 'people.hr.sponsor', title: 'Roll out the new handbook', weight: 0, keyResults: [kr('Sections published', 'number', 0, 14, 13, 'fast', { unit: 'sections' })] } },
+  { dept: 'leadership', plan: { person: 'leadership.member.a', title: 'Agree the annual plan', weight: 0, keyResults: [kr('Plan sections signed off', 'number', 0, 6, 4, 'steady', { unit: 'sections' })] } },
+];
+
+/** Tech Manager A's and his reports' goals of the quarter before the last, closed: where some ended higher than the quarter after, and some lower. */
+const EARLIER_GOALS: readonly GoalPlan[] = [
+  { person: 'tech.manager.a', title: 'Set up the on-call rota', weight: 60, keyResults: [kr('Weeks covered by a named person', 'number', 0, 13, 12, 'steady', { unit: 'weeks' }), kr('Handover notes written', 'percent', 0, 100, 78, 'fast')] },
+  { person: 'tech.manager.a', title: 'Run the quarterly planning', weight: 40, keyResults: [kr('Planning sessions held', 'number', 0, 4, 3, 'step', { unit: 'sessions' })] },
+  { person: 'tech.engineer.02', title: 'Cut the billing test run time', weight: 100, keyResults: [kr('Median run time', 'number', 40, 15, 29, 'fast', { unit: 'min', wobbles: true }), kr('Tests run in parallel', 'percent', 0, 100, 35)] },
+  { person: 'tech.engineer.03', title: 'Draft the audit log requirements', weight: 60, keyResults: [kr('Requirements agreed', 'number', 0, 12, 9, 'steady', { unit: 'items' })] },
+  { person: 'tech.engineer.03', title: 'Review the data retention rules', weight: 40, keyResults: [kr('Rules reviewed', 'number', 0, 8, 3, 'late', { unit: 'rules' })] },
+  { person: 'tech.engineer.04', title: 'Add tests to the oldest modules', weight: 50, keyResults: [kr('Modules with tests', 'number', 0, 10, 4, 'late', { unit: 'modules' })] },
+  { person: 'tech.engineer.04', title: 'Reduce build failures', weight: 50, keyResults: [kr('Failed builds', 'percent', 22, 5, 12, 'fast', { wobbles: true })] },
+  { person: 'tech.engineer.05', title: 'Move logins to the new provider', weight: 100, keyResults: [kr('Apps moved', 'number', 0, 5, 3, 'step', { unit: 'apps' }), kr('Staff signed in on the new provider', 'percent', 0, 100, 72, 'fast')] },
+  { person: 'tech.engineer.06', title: 'Write the release checklist', weight: 60, keyResults: [kr('Checklist items agreed', 'number', 0, 20, 18, 'fast', { unit: 'items' })] },
+  { person: 'tech.engineer.06', title: 'Run the rollback drills', weight: 40, keyResults: [kr('Drills held', 'number', 0, 4, 1, 'late', { unit: 'drills' })] },
+  { person: 'tech.sysadmin', title: 'Retire the old file server', weight: 100, keyResults: [kr('Teams moved', 'number', 0, 6, 6, 'steady', { unit: 'teams' }), kr('Data verified', 'percent', 0, 100, 94, 'fast')] },
+  { person: 'people.hr.admin.a', title: 'Tidy the onboarding checklist', weight: 100, keyResults: [kr('Steps rewritten', 'number', 0, 12, 7, 'steady', { unit: 'steps' }), kr('New joiners using it', 'percent', 0, 100, 60)] },
+];
+
 const TARGETS: readonly TargetPlan[] = [
-  { person: 'tech.manager.a', metric: '1:1s held with reports', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 30, share: 0.8 },
+  { person: 'tech.manager.a', metric: '1:1s held with reports', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 48, share: 0.8, heldMeetings: true },
   { person: 'tech.engineer.03', metric: 'Story points delivered', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 300, share: 0.57 },
   { person: 'tech.engineer.03', metric: 'Open production defects', unit: 'number', direction: 'lower', aggregation: 'latest', cadence: 'weekly', target: 10, share: 0.9 },
   { person: 'tech.engineer.04', metric: 'Code coverage', unit: 'percent', direction: 'higher', aggregation: 'latest', cadence: 'monthly', target: 80, share: 0.95 },
@@ -294,7 +328,7 @@ const TARGETS: readonly TargetPlan[] = [
 ];
 /** The last quarter's target, closed with its entries: [person, metric, target, the share reached]. */
 const LAST_TARGETS: readonly [string, string, number, number][] = [
-  ['tech.manager.a', '1:1s held with reports', 26, 22 / 26],
+  ['tech.manager.a', '1:1s held with reports', 44, 0],
   ['people.hr.admin.a', 'Record corrections closed', 36, 33 / 36],
   ['tech.engineer.07', 'Reviews completed', 90, 0.82],
   ['product.member.01', 'Customer calls held', 12, 0.92],
@@ -421,6 +455,8 @@ interface GoalOptions {
   readonly dept?: DeptKey;
   /** The goal this one is aligned to (it is written first). */
   readonly parent?: string | null;
+  /** The quarter before the last one: its ids are its own. */
+  readonly era?: 'earlier';
 }
 
 /** The company's goals and the departments' for this quarter, written before any goal of a person so that theirs can be aligned to them. */
@@ -442,6 +478,10 @@ export function writeCompanyGoals(w: SeedWriter, org: Org): void {
     lastCounter.set(d.dept, n + 1);
     goal(d.plan, n, last, true, { level: 'department', dept: d.dept });
   }
+  // and the quarter before that's, so "vs last quarter" reads on the quarter that is now last
+  const earlier = quarterOf(org.asOf, 2);
+  for (const [n, plan] of EARLIER_COMPANY_GOALS.entries()) goal(plan, n, earlier, true, { level: 'company', era: 'earlier' });
+  for (const d of EARLIER_DEPARTMENT_GOALS) goal(d.plan, 0, earlier, true, { level: 'department', dept: d.dept, era: 'earlier' });
 }
 
 function goalWriter(w: SeedWriter, org: Org) {
@@ -455,7 +495,7 @@ function goalWriter(w: SeedWriter, org: Org) {
     const level = options.level ?? 'individual';
     const person = org.id(plan.person);
     const manager = org.id(managerOf(plan.person));
-    const when = closed ? 'last' : 'now';
+    const when = options.era ?? (closed ? 'last' : 'now');
     const key = level === 'company' ? `${when}.company.${n}` : level === 'department' ? `${when}.dept.${options.dept}.${n}` : `${when}.${plan.person}.${n}`;
     const objective = seedId('ws_objective', 'showcase', key);
     const anchor = closed ? quarter.to : A;
@@ -643,6 +683,7 @@ function writeDrafts(w: SeedWriter, org: Org): void {
 export function writeShowcase(w: SeedWriter, org: Org): void {
   const { goal, weights, q, A, at, managerOf } = goalWriter(w, org);
   const last = quarterOf(A, 1);
+  const plans = meetingPlans(org);
   // people the seed's own plans already give goals (or targets) keep theirs: more would take their weights past 100 or repeat a metric
   const seededGoals = new Set(PLANS.map((p) => p.key));
   const seededClosed = new Set(PLANS.filter((p) => p.closed !== undefined).map((p) => p.key));
@@ -661,6 +702,13 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     goal(plan, n, q, false, { parent: parentOf(org, plan.person, n) });
   }
   for (const plan of LAST_GOALS) if (!seededClosed.has(plan.person)) goal(plan, next(plan.person, true), last, true);
+  const earlier = quarterOf(A, 2);
+  const earlierCount = new Map<string, number>();
+  for (const plan of EARLIER_GOALS) {
+    const n = earlierCount.get(plan.person) ?? 0;
+    earlierCount.set(plan.person, n + 1);
+    goal(plan, n, earlier, true, { era: 'earlier' });
+  }
   // everyone else of the working departments
   const planned = new Set([...GOALS, ...OTHER_GOALS].map((plan) => plan.person));
   const generic = org.people.filter(
@@ -683,7 +731,7 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
 
   // ---- targets
   const elapsed = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
-  const target = (t: { person: string; metric: string; unit: 'number' | 'percent'; direction: 'higher' | 'lower'; aggregation: 'sum' | 'latest'; cadence: 'weekly' | 'monthly'; target: number }, plan: number, quarter: Quarter, key: string, quiet: number): void => {
+  const target = (t: { person: string; metric: string; unit: 'number' | 'percent'; direction: 'higher' | 'lower'; aggregation: 'sum' | 'latest'; cadence: 'weekly' | 'monthly'; target: number }, plan: number, quarter: Quarter, key: string, quiet: number, counted?: readonly { day: DayNumber; value: number }[]): void => {
     const subject = org.id(t.person);
     const id = seedId('ws_target', 'showcase', key);
     const created = at(quarter.from - 2, 14, 10);
@@ -707,7 +755,9 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     const r = rng(`showcase|${key}`);
     const lastDay = Math.min(quarter.to, A - 1 - quiet);
     let days: DayNumber[] = [];
-    if (t.cadence === 'weekly') {
+    if (counted !== undefined) {
+      days = counted.map((c) => c.day);
+    } else if (t.cadence === 'weekly') {
       // Wednesdays from the second week; a few missed in the middle
       for (let d = quarter.from + 5; d <= lastDay; d++) if (isoWeekday(d) === 3) days.push(d);
       days = days.filter((_, i) => !(i > 0 && i < days.length - 1 && r.chance(0.1)));
@@ -724,7 +774,9 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     }
     const n = days.length;
     let values: number[];
-    if (t.aggregation === 'sum') {
+    if (counted !== undefined) {
+      values = counted.map((c) => c.value);
+    } else if (t.aggregation === 'sum') {
       const parts = days.map(() => 0.75 + r.next() * 0.5);
       const whole = parts.reduce((a, b) => a + b, 0);
       values = parts.map((p) => Math.max(0, Math.round((plan * p) / whole)));
@@ -756,7 +808,7 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
   for (const t of TARGETS) {
     if (seededTargets.has(t.person)) continue;
     const frac = t.aggregation === 'sum' ? Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED) : t.share;
-    target(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, t.quiet ?? 0);
+    target(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, t.quiet ?? 0, t.heldMeetings === undefined ? undefined : heldByWeek(plans, t.person, q.from, q.to, A));
   }
   for (const person of genericPeople) {
     const dept = org.get(person).spec.dept;
@@ -766,7 +818,16 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     const frac = Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED);
     target(t, Math.round(t.target * frac), q, `now.${person}.${metric}`, 0);
   }
+  // The closed targets of the last quarter and of the one before it. A count of the manager's 1:1s is read off the meetings themselves, so the target
+  // and the 1:1s module give one figure; the others are plans, the earlier quarter's reaching a different share of its own goal (some more, some less).
+  const meetingsMetric = TARGETS.find((t) => t.heldMeetings === true)?.metric;
   for (const [person, metric, goalValue, share] of LAST_TARGETS) {
-    target({ person, metric, unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: goalValue }, Math.round(goalValue * share), last, `last.${person}.${metric}`, 0);
+    const plain = { person, metric, unit: 'number' as const, direction: 'higher' as const, aggregation: 'sum' as const, cadence: 'weekly' as const };
+    const counts = (quarter: Quarter) => (metric === meetingsMetric ? heldByWeek(plans, person, quarter.from, quarter.to, A) : undefined);
+    target({ ...plain, target: goalValue }, Math.round(goalValue * share), last, `last.${person}.${metric}`, 0, counts(last));
+    const h = hashOf(`earlier-target|${person}|${metric}`);
+    const reached = Math.min(1.05, Math.max(0.35, share * (0.7 + (h % 60) / 100)));
+    const earlierGoal = Math.round(goalValue * 0.92);
+    target({ ...plain, target: earlierGoal }, Math.round(earlierGoal * reached), earlier, `earlier.${person}.${metric}`, 0, counts(earlier));
   }
 }

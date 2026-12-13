@@ -38,6 +38,9 @@ export interface PersonPlan {
   readonly closed?: string;
   /** Where the closed goal ended, 0 to 100 (85 when not said): near where the person stands now, so "vs last quarter" is a small change. */
   readonly closedProgress?: number;
+  /** A goal of the quarter before that, closed, and where it ended: so the last quarter has an earlier one to compare with. */
+  readonly earlier?: string;
+  readonly earlierProgress?: number;
   readonly targets: readonly TargetPlan[];
   /** A grade published in the older cycle. */
   readonly grade?: 'exceeds' | 'meets' | 'partially_meets';
@@ -53,6 +56,8 @@ export const PLANS: readonly PersonPlan[] = [
     ],
     closed: 'Retire the old job runner',
     closedProgress: 58,
+    earlier: 'Speed up the nightly jobs',
+    earlierProgress: 73,
     targets: [
       { metric: 'Pull requests reviewed', pace: 'behind' },
       { metric: 'Incidents followed up', pace: 'ahead' },
@@ -67,6 +72,8 @@ export const PLANS: readonly PersonPlan[] = [
     ],
     closed: 'Document the data model',
     closedProgress: 46,
+    earlier: 'Clear the support backlog',
+    earlierProgress: 40,
     targets: [{ metric: 'Tickets closed', pace: 'ahead' }],
     grade: 'meets',
   },
@@ -91,6 +98,8 @@ export const PLANS: readonly PersonPlan[] = [
     ],
     closed: 'Map the current onboarding journey',
     closedProgress: 68,
+    earlier: 'Write the product brief',
+    earlierProgress: 81,
     targets: [{ metric: 'Customer interviews held', pace: 'ahead' }],
     grade: 'meets',
   },
@@ -107,6 +116,8 @@ export const PLANS: readonly PersonPlan[] = [
     ],
     closed: 'Refresh the brand guidelines',
     closedProgress: 54,
+    earlier: 'Plan the autumn campaign',
+    earlierProgress: 49,
     targets: [{ metric: 'Articles published', pace: 'behind' }],
     grade: 'partially_meets',
   },
@@ -266,18 +277,23 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       }
     }
 
-    if (plan.closed !== undefined) {
-      const objective = seedId('ws_objective', plan.key, 'last');
-      const kr = seedId('ws_key_result', plan.key, 'last');
-      const born = last.from + 2;
+    // a goal of the last quarter and one of the quarter before it, each closed and weighing the whole of its quarter
+    for (const [tag, title, ended, quarter] of [
+      ['last', plan.closed, plan.closedProgress, last],
+      ['earlier', plan.earlier, plan.earlierProgress, quarterOf(A, 2)],
+    ] as const) {
+      if (title === undefined) continue;
+      const objective = seedId('ws_objective', plan.key, tag);
+      const kr = seedId('ws_key_result', plan.key, tag);
+      const born = quarter.from + 2;
       w.insert('ws_objective', {
         id: objective,
         level: 'individual',
         owner_person_id: person,
-        title: plan.closed,
-        period_key: last.key,
-        period_from: isoDate(last.from),
-        period_to: isoDate(last.to),
+        title,
+        period_key: quarter.key,
+        period_from: isoDate(quarter.from),
+        period_to: isoDate(quarter.to),
         state: 'closed',
         status: 'on_track',
         weight: 100,
@@ -286,31 +302,31 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         decided_at: at(born, 11),
         created_by_person_id: person,
         created_at: at(born, 10),
-        updated_at: at(last.to, 10),
+        updated_at: at(quarter.to, 10),
       });
       w.insert('ws_key_result', {
         id: kr,
         objective_id: objective,
-        title: `${plan.closed}: measure`,
+        title: `${title}: measure`,
         metric: 'percent',
         unit: '%',
         start_value: 0,
         target_value: 100000,
-        current_value: (plan.closedProgress ?? 85) * 1000,
+        current_value: (ended ?? 85) * 1000,
         weight: 1000,
         owner_person_id: person,
         ordinal: 0,
         created_at: at(born, 10),
-        updated_at: at(last.to, 10),
+        updated_at: at(quarter.to, 10),
       });
       w.insert('ws_kr_update', {
         id: seedId('ws_kr_update', kr, 0),
         key_result_id: kr,
-        value: (plan.closedProgress ?? 85) * 1000,
+        value: (ended ?? 85) * 1000,
         status: 'on_track',
         note: '',
         author_person_id: person,
-        created_at: at(last.to - 3, 15),
+        created_at: at(quarter.to - 3, 15),
       });
     }
 
