@@ -261,7 +261,7 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 ## 7. Screens for review and export
 
 - Captures for design review use the staging demo data, at 1440×900, in the light theme.
-- Captures hide the "Staging — synthetic data" banner (`[data-staging-only]`). The live staging site keeps it.
+- Captures leave out the "Staging — synthetic data" banner and the other `[data-staging-only]` nodes by taking them out of the page, not by hiding them: a hidden banner keeps the pill's offset, a layout no window has. The exporter fails a capture whose pill is not 12 from the top. The live staging site keeps the banner.
 - Every finished screen, component and foundation is exported to `ui-screens/` as SVG with editable text (`<text>` and `<tspan>`). Run `npm run export:ui`.
 
 ## 8. Worked example: Targets
