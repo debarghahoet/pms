@@ -4,6 +4,13 @@ import { prefersReducedMotion } from './media.ts';
 /** What a track's `::before` draws: the selected option's white pill. Its box is the selected option's; it is set as `--mark-x` and `--mark-w`. */
 const SELECTED = '[data-selected]';
 
+/**
+ * Where a track's mark was when the track went away, by the track's name, and when. A page of routed tabs is drawn again when its tab
+ * changes, so the new track is a new element: it takes the mark from where the last one left it, if that was a moment ago.
+ */
+const left = new Map<string, { x: number; w: number; at: number }>();
+const REMEMBER_MS = 1500;
+
 /** A motion token as the page has it now, trimmed, or '' where there is none (no stylesheet). */
 const token = (node: Element, name: string): string => getComputedStyle(node).getPropertyValue(name).trim();
 
@@ -30,29 +37,47 @@ export function useSelectionMark(track: RefObject<HTMLElement | null>, selected:
       const x = rtl ? -(node.clientWidth - (option.offsetLeft + option.offsetWidth)) : option.offsetLeft;
       return { x, w: option.offsetWidth };
     };
-    const place = (box: { x: number; w: number }): void => {
-      node.style.setProperty('--mark-x', `${box.x}px`);
-      node.style.setProperty('--mark-w', `${box.w}px`);
+    const name = node.getAttribute('aria-label') ?? '';
+    const before = name === '' ? undefined : left.get(name);
+    let carried = before !== undefined && performance.now() - before.at < REMEMBER_MS ? before : null;
+    // a glide in progress: where it began and when it ends, so that a track drawn again mid-glide carries the glide on from its start
+    let gliding: { x: number; w: number; until: number } | null = null;
+    // Works out where the mark should be and moves it there, gliding when it was somewhere else and something other than a resize moved it.
+    const update = (glide: boolean): void => {
+      const now = measure();
+      if (now === null) return;
+      const placed = node.dataset['mark'] === 'ready' ? { x: Number.parseFloat(node.style.getPropertyValue('--mark-x')), w: Number.parseFloat(node.style.getPropertyValue('--mark-w')) } : null;
+      const was = placed ?? carried;
+      carried = null;
+      if (placed !== null && placed.x === now.x && placed.w === now.w) return;
+      node.style.setProperty('--mark-x', `${now.x}px`);
+      node.style.setProperty('--mark-w', `${now.w}px`);
       node.dataset['mark'] = 'ready';
+      const ms = Number.parseFloat(token(node, '--motion-base'));
+      const easing = token(node, '--motion-ease');
+      if (glide && was !== null && ms > 0 && easing !== '' && !prefersReducedMotion() && typeof node.animate === 'function') {
+        gliding = { x: was.x, w: was.w, until: performance.now() + ms };
+        node.animate(
+          [{ transform: `translateX(${was.x}px) scaleX(${was.w / now.w})` }, { transform: `translateX(${now.x}px) scaleX(1)` }],
+          { duration: ms, easing, pseudoElement: '::before' },
+        );
+      }
     };
-    const was = node.dataset['mark'] === 'ready' ? { x: Number.parseFloat(node.style.getPropertyValue('--mark-x')), w: Number.parseFloat(node.style.getPropertyValue('--mark-w')) } : null;
-    const now = measure();
-    if (now === null) return undefined;
-    place(now);
-    const ms = Number.parseFloat(token(node, '--motion-base'));
-    const easing = token(node, '--motion-ease');
-    if (was !== null && (was.x !== now.x || was.w !== now.w) && ms > 0 && easing !== '' && !prefersReducedMotion() && typeof node.animate === 'function') {
-      node.animate(
-        [{ transform: `translateX(${was.x}px) scaleX(${was.w / now.w})` }, { transform: `translateX(${now.x}px) scaleX(1)` }],
-        { duration: ms, easing, pseudoElement: '::before' },
-      );
-    }
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const follow = new ResizeObserver(() => {
-      const next = measure();
-      if (next !== null) place(next);
-    });
-    follow.observe(node);
-    return () => follow.disconnect();
+    update(true);
+    // The options may arrive after this runs (a collection draws them a moment later), and the selected one changes by an attribute
+    // on the option: both are seen here, before the next paint. A change of size alone is followed at once.
+    const changed = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => update(true));
+    changed?.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-selected'] });
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => update(false));
+    resized?.observe(node);
+    return () => {
+      changed?.disconnect();
+      resized?.disconnect();
+      const x = Number.parseFloat(node.style.getPropertyValue('--mark-x'));
+      const w = Number.parseFloat(node.style.getPropertyValue('--mark-w'));
+      if (name === '') return;
+      if (gliding !== null && performance.now() < gliding.until) left.set(name, { x: gliding.x, w: gliding.w, at: performance.now() });
+      else if (Number.isFinite(x) && Number.isFinite(w)) left.set(name, { x, w, at: performance.now() });
+    };
   }, [track, selected, layout]);
 }
