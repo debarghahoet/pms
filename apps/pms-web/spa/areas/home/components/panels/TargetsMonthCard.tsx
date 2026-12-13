@@ -1,12 +1,12 @@
 // "Target achievement by month": the mean achievement of the person's targets at the end of each of the last six months, as
-// columns, the current month solid, a dashed line at the target. The legend above the chart names the columns and carries how far the latest
-// month moved (the tile above has the figure itself). With no target it says so, centred, in the same card.
+// columns, the current month solid, a dashed line at the target. The legend above the chart names the columns and carries their average over the months
+// shown (the tile above has the current month's figure). With no target it says so, centred, in the same card.
 import type { WsHome } from '@pms/contracts/api';
 import { Card, ChartLegend, ColumnChart, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { longMonth, shortMonth } from '../../../_kit/dates.ts';
 import { HOME_PAGE } from '../../copy.ts';
-import { latestChange } from '../../model.ts';
+import { seriesAverage } from '../../model.ts';
 import { HomeEmptyCard } from '../HomeEmptyCard.tsx';
 import styles from './panels.module.css';
 
@@ -16,13 +16,13 @@ const T = HOME_PAGE.byMonth;
 export const PANEL_CHART_HEIGHT = 186;
 
 export function TargetsMonthCard({ months }: { months: WsHome['targets']['byMonth'] }): ReactNode {
-  const change = latestChange(months.map((m) => m.achievement));
+  const average = seriesAverage(months.map((m) => m.achievement));
   const nothing = months.every((m) => m.achievement === null);
   if (nothing) return <HomeEmptyCard icon="target" heading={T.title} message={T.empty} />;
   return (
     <Card as="section" fixed className="motion-rise" padding="sm" icon="target" heading={T.title} more={{ label: T.more, items: [{ id: 'open', label: T.open, href: '/targets' }] }}>
       <div className={styles.chartBody}>
-        <ChartLegend className={cx(styles.legend)} items={[{ label: T.series, tone: 'primary', ...(change === null ? {} : { total: T.change(change) }) }]} />
+        <ChartLegend className={cx(styles.legend)} items={[{ label: T.series, tone: 'primary', ...(average === null ? {} : { total: T.average(average) }) }]} />
         <ColumnChart
           label={T.title}
           height={PANEL_CHART_HEIGHT}
