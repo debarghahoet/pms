@@ -1,4 +1,4 @@
-import { Children, type CSSProperties, type ReactElement, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Children, type ReactElement, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, VisuallyHidden } from 'react-aria-components';
 import { Button } from '../Button/Button.tsx';
 import { CountUp } from '../CountUp/CountUp.tsx';
