@@ -39,7 +39,7 @@ export const refusalText = (refusal: string): string | null => (refusal in REFUS
 export const invitationMessage = (origin: string): string =>
   [
     "You're invited to the performance workspace",
-    'Use it for your goals, 1:1s, feedback and reviews, all in one place.',
+    'Set your goals and see how they are going.',
     origin === '' ? 'Sign in at the address you were given.' : `Accept invitation: ${origin.replace(/\/+$/, '')}/sign-in?return=%2Fhome`,
     'Sign in with your work Google account.',
   ].join('\n\n');

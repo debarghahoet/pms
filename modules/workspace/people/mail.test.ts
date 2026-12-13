@@ -110,7 +110,7 @@ describe('the message', () => {
 
   it('says that the person was invited and where to sign in, in the words of the voice guide', () => {
     expect(invitationText('https://app.synthetic.example')).toBe(
-      "You're invited to the performance workspace\n\nUse it for your goals, 1:1s, feedback and reviews, all in one place.\n\nAccept invitation: https://app.synthetic.example/sign-in?return=%2Fhome\n\nSign in with your work Google account.",
+      "You're invited to the performance workspace\n\nSet your goals and see how they are going.\n\nAccept invitation: https://app.synthetic.example/sign-in?return=%2Fhome\n\nSign in with your work Google account.",
     );
     expect(invitationText('')).toContain('Sign in at the address you were given.');
   });

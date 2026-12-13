@@ -248,24 +248,24 @@ describe('My team: the people table', () => {
     expect(names()).toEqual(['Tech Engineer 01', 'Tech Engineer 02', 'Tech Manager C']);
     const card = section(TEAM.people.title);
     const headers = within(card).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(headers).toEqual([TEAM.people.columns.person, TEAM.people.columns.lastOneOnOne, TEAM.people.columns.review, TEAM.people.columns.attention, TEAM.people.columns.progress, TEAM.people.columns.targets]);
+    expect(headers).toEqual([TEAM.people.columns.person, TEAM.people.columns.lastOneOnOne, TEAM.people.columns.review, TEAM.people.columns.progress, TEAM.people.columns.targets]);
     const rows = within(card).getAllByRole('row').slice(1);
     const first = within(rows[0]!).getAllByRole('cell').map((c) => c.textContent);
     expect(first[0]).toContain('Wed 25 Nov');
     expect(first[1]).toContain(TEAM.people.stage.awaiting_manager);
-    expect(first[2]).toContain('3'); // the attention count: a goal not updated, a review to write, an action item late
-    expect(first[3]).toContain('35%');
-    expect(first[4]).toContain('30%');
+    expect(first[2]).toContain('35%');
+    expect(first[3]).toContain('30%');
     // a person with no goals, targets, review or 1:1 shows dashes, never a zero
     const last = within(rows[2]!).getAllByRole('cell').map((c) => c.textContent);
     expect(last.every((text) => (text ?? '').endsWith('—'))).toBe(true);
   });
 
-  it('names the attention count and shows the review as a stage chip', async () => {
+  it('shows the review as a stage chip, and no attention column: the list beside it holds that, so the count is shown once (ui-standards 5.3)', async () => {
     await openTeam(signedIn(MANAGER, team(() => TEAM_DATA)));
     const card = section(TEAM.people.title);
-    expect(within(card).getByText(TEAM.people.attentionName(3), { exact: false })).toBeTruthy();
-    expect(card.querySelectorAll('[data-component="status-chip"]').length).toBeGreaterThanOrEqual(3);
+    expect(card.querySelectorAll('[data-component="status-chip"]').length).toBeGreaterThanOrEqual(2);
+    expect(within(card).queryByText(/attention/i)).toBeNull();
+    expect(within(section(TEAM.attention.title)).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 
   it('keeps every row one line: the table truncates, and the kit sets its row at 44', async () => {

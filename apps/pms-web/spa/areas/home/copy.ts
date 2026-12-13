@@ -9,11 +9,8 @@ export const HOME_PAGE = {
   title: 'Home',
   /** The dashboard couldn't be read and there is nothing from an earlier read. */
   failed: "Your dashboard couldn't be loaded.",
-  greeting: {
-    morning: (name: string) => `Good morning, ${name}.`,
-    afternoon: (name: string) => `Good afternoon, ${name}.`,
-    evening: (name: string) => `Good evening, ${name}.`,
-  },
+  /** Under the title, by the hour. No name: a person's display name is not always a first name. */
+  greeting: { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' },
   /** A share, whole: "62%". */
   percent: (n: number): string => `${n}%`,
   /** A figure that is a link is named with what it counts, not by the figure alone: "Goals to approve: 2". */
@@ -53,7 +50,7 @@ export const HOME_PAGE = {
   attention: {
     title: 'Needs your attention',
     note: 'Most urgent first.',
-    more: 'More for needs your attention',
+    more: 'More for the attention list',
     open: { goals: 'Open goals', reviews: 'Open reviews', oneOnOnes: 'Open 1:1s' },
     viewAll: (count: number): string => `View all ${count}`,
     showFewer: 'Show fewer',
@@ -239,10 +236,10 @@ export const HOME_PAGE = {
     title: 'Up next',
     more: 'More for up next',
     open: 'Open 1:1s',
-    actions: (n: number): string => plural(n, 'action item', 'action items'),
-    overdue: (n: number): string => `${n} overdue`,
-    /** One plain line: the header's menu already offers "Schedule 1:1". */
-    empty: 'No 1:1s booked.',
+    /** The action items are a row of "Needs your attention" when they are due; here they are only a way in, never a count (ui-standards 5.3). */
+    openActions: 'Open action items',
+    /** One plain line: what is booked in the next days is in "Needs your attention", and the header's menu offers "Schedule 1:1". */
+    empty: 'Nothing else is booked.',
   },
 
   tiles: {
@@ -287,8 +284,6 @@ export const HOME_PAGE = {
     /** At risk and off track together, as the figure counts them. */
     atRisk: 'Goals at risk or off track',
     behind: 'Targets behind pace',
-    approvals: 'Goals to approve',
-    assessments: 'Manager reviews to write',
     lookFirst: 'Look at these first',
     person: 'Person',
     progressShort: 'Goal progress',

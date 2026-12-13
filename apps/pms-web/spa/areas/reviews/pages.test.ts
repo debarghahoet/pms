@@ -811,9 +811,20 @@ describe('One review', () => {
     expect(screen.getByText(/not found/i)).toBeTruthy();
   });
 
-  it('lets the person write their self review: the questions, the grade they suggest, and Send', async () => {
+  /** Presses a section's button and waits for the drawer it opens. */
+  const openDrawer = async (button: string): Promise<HTMLElement> => {
+    await act(() => fireEvent.click(screen.getByRole('button', { name: button })));
+    return screen.findByRole('dialog');
+  };
+
+  it('lets the person write their self review in a drawer: the questions, the grade they suggest, and Send', async () => {
     const detail = reviewDetail({ can: { writeSelf: true } });
     await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    // the page holds no form: the section says what it is, and a button opens the drawer
+    expect(screen.queryByLabelText(/What are you most proud/)).toBeNull();
+    expect(screen.getByRole('button', { name: REVIEWS.review.self.write })).toBeTruthy();
+    const drawer = await openDrawer(REVIEWS.review.self.write);
+    expect(within(drawer).getByRole('heading', { name: REVIEWS.review.self.heading })).toBeTruthy();
     // one part at a time: a list of the parts, the first question, and no Send until the last part
     expect(within(screen.getByRole('navigation', { name: REVIEWS.review.steps.label })).getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByLabelText(/What are you most proud/)).toBeTruthy();
@@ -839,6 +850,7 @@ describe('One review', () => {
       }),
     });
     await openApp(`/reviews/${fakeId(201)}`, worker);
+    await openDrawer(REVIEWS.review.self.write);
     // nothing answered: Send is on the last part, and sending names what is missing, takes the person to the first part with something to fix, and sends nothing
     await next();
     await next();
@@ -877,7 +889,8 @@ describe('One review', () => {
       }),
     });
     await openApp(`/reviews/${fakeId(201)}`, worker);
-    expect(screen.getByText('Shipped the rewrite.')).toBeTruthy(); // the person's self review, beside the form
+    expect(screen.getByText('Shipped the rewrite.')).toBeTruthy(); // the person's self review, on the page
+    await openDrawer(REVIEWS.review.manager.write);
     await act(() => fireEvent.change(screen.getByLabelText(REVIEWS.review.manager.comments, { exact: false }), { target: { value: 'Steady work.' } }));
     await next();
     await act(() => fireEvent.click(screen.getByRole('radio', { name: /Meets expectations/ })));
@@ -894,11 +907,79 @@ describe('One review', () => {
     expect(bodies.at(-1)).toEqual({ comments: 'Steady work.', proposedGrade: 'meets', proposedPotential: 'high', promotionRecommended: true, promotionNote: 'Ready.', submit: true });
   });
 
+  it('shows a saved draft as read-only text on the page, with "Edit" as the way back into the drawer, filled with what was saved', async () => {
+    const detail = reviewDetail({
+      can: { writeSelf: true },
+      self: { answers: [{ questionId: 'achievements', rating: null, text: 'Half-finished thought.' }], suggestedGrade: null, submittedAt: null },
+    });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    expect(screen.getByText('Half-finished thought.')).toBeTruthy();
+    expect(screen.getByText(REVIEWS.review.self.draftNote)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: REVIEWS.review.self.write })).toBeNull();
+    const drawer = await openDrawer(REVIEWS.review.self.edit);
+    expect((within(drawer).getByLabelText(/What are you most proud/) as HTMLTextAreaElement).value).toBe('Half-finished thought.');
+  });
+
+  it("offers no way into a form to someone who cannot write it: a manager reading the person's self review, the person reading the assessment", async () => {
+    const detail = reviewDetail({
+      viewer: { self: false, manager: true, recordedManager: false, admin: false },
+      self: { answers: [{ questionId: 'achievements', rating: null, text: 'Shipped the rewrite.' }], suggestedGrade: 'exceeds', submittedAt: '2026-12-02T05:30:00.000Z' },
+    });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    expect(screen.queryByRole('button', { name: new RegExp(`${REVIEWS.review.self.write}|${REVIEWS.review.self.edit}|${REVIEWS.review.manager.write}|${REVIEWS.review.manager.edit}`) })).toBeNull();
+  });
+
+  it("names the person once, in the title: the summary row has no Person column, for the person and for their manager", async () => {
+    for (const viewer of [{ self: true, manager: false, recordedManager: false, admin: false }, { self: false, manager: true, recordedManager: true, admin: false }]) {
+      const detail = reviewDetail({ viewer });
+      await openApp(`/reviews/${fakeId(201)}`, signedIn(viewer.self ? {} : MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+      const summary = await screen.findByRole('group', { name: REVIEWS.review.summary.heading });
+      expect(within(summary).queryByText('Person')).toBeNull();
+      expect(within(summary).queryByText('Report A1')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('says the promotion as plain text, like the other lines of the assessment, with its note under it', async () => {
+    const detail = reviewDetail({
+      viewer: { self: false, manager: true, recordedManager: true, admin: false },
+      cycleState: 'calibration',
+      assessment: { comments: 'Steady work.', submittedAt: '2026-12-05T05:30:00.000Z' },
+      promotion: { recommended: true, note: 'Ready for the next level.' },
+    });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    const term = screen.getByText(REVIEWS.review.manager.promotion, { selector: 'dt' });
+    const value = term.parentElement as HTMLElement;
+    expect(value.textContent).toContain(REVIEWS.review.manager.recommended);
+    expect(value.textContent).toContain('Ready for the next level.');
+    expect(value.querySelector('[data-component="status-chip"]')).toBeNull();
+  });
+
+  it("shows no person in the summary row (the title names them) and no final grade there (the result section has it), and the promotion line as plain text", async () => {
+    const detail = reviewDetail({
+      viewer: { self: false, manager: true, recordedManager: true, admin: false },
+      cycleState: 'calibration',
+      finalGrade: 'meets',
+      assessment: { comments: 'Steady work.', submittedAt: '2026-12-05T05:30:00.000Z' },
+      proposedGrade: 'meets',
+      promotion: { recommended: true, note: 'Ready for more.' },
+    });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    const summary = screen.getByRole('group', { name: REVIEWS.review.summary.heading });
+    expect(within(summary).queryByText('Report A1')).toBeNull();
+    expect(within(summary).queryByText('Person')).toBeNull();
+    expect(within(summary).queryByText(REVIEWS.review.result.finalGrade)).toBeNull();
+    const promotion = screen.getByText(REVIEWS.review.manager.recommended);
+    expect(promotion.closest('[data-component="status-chip"]')).toBeNull();
+    expect(screen.getByText('Ready for more.')).toBeTruthy();
+  });
+
   it('is read-only, with its reason, when an admin views as the person', async () => {
     const viewing: Partial<Session> = { viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2099-12-09T05:30:00.000Z' } };
     const detail = reviewDetail({ can: { writeSelf: true } });
     await openApp(`/reviews/${fakeId(201)}`, signedIn(viewing, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
     expect(screen.queryByRole('button', { name: REVIEWS.review.self.submit })).toBeNull();
+    expect(screen.queryByRole('button', { name: REVIEWS.review.self.write })).toBeNull(); // no way into the form
     expect(screen.getByText(REVIEWS.review.viewOnly)).toBeTruthy();
   });
 

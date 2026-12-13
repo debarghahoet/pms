@@ -2,15 +2,14 @@
 // foot. Rows are one line at the table's own height; the card is the row's height, so a longer page scrolls inside it under the header.
 // Each row opens the person's summary in a drawer (`?person=`), which links on to their page.
 import type { WsTeamMember } from '@pms/contracts/api';
-import { Avatar, Card, DataTable, EmptyState, ProgressBar, StatusChip } from '@pms/ui';
+import { Avatar, Card, DataTable, EmptyState, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { VisuallyHidden } from 'react-aria-components';
 import { formatDate } from '../../../format.ts';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { PEOPLE_COLUMNS } from '../columns.ts';
 import { TEAM } from '../copy.ts';
-import { attentionTotal, peopleFor, PEOPLE_PAGE, sortedPeople } from '../model.ts';
+import { peopleFor, PEOPLE_PAGE, sortedPeople } from '../model.ts';
 import { teamHref, type TeamSearch } from '../route.ts';
 import styles from './team.module.css';
 
@@ -43,17 +42,6 @@ export function PeopleCard({ people, search, today }: PeopleCardProps): ReactNod
     ),
     lastOneOnOne: (m) => (m.lastOneOnOneOn === null ? P.none : formatDate(m.lastOneOnOneOn, { dense: true, today })),
     review: (m) => (m.reviewStage === null ? P.none : stageChip(m.reviewStage)),
-    attention: (m) => {
-      const total = attentionTotal(m.attention);
-      return total === 0 ? (
-        P.none
-      ) : (
-        <StatusChip family="attention">
-          {total}
-          <VisuallyHidden elementType="span">{` ${P.attentionName(total)}`}</VisuallyHidden>
-        </StatusChip>
-      );
-    },
     progress: (m) =>
       m.goalProgress === null ? (
         P.none

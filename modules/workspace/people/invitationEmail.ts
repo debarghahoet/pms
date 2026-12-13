@@ -57,7 +57,7 @@ export function invitationText(appOrigin: string, who: InvitationWho = {}): stri
   const link = signInLink(appOrigin);
   const paragraphs = [
     invitationTitle({ orgName: org }),
-    `${by === null ? '' : `${by} invited you to join. `}Use it for your goals, 1:1s, feedback and reviews, all in one place.`,
+    `${by === null ? '' : `${by} invited you to join. `}Set your goals and see how they are going.`,
     link === null ? 'Sign in at the address you were given.' : `Accept invitation: ${link}`,
     'Sign in with your work Google account.',
     ...(by === null ? [] : [`You're getting this email because ${by} added you to ${workspace(org)}. You don't need to reply.`]),
@@ -151,7 +151,7 @@ export function invitationHtml(facts: InvitationFacts): string {
               </tr>
               <tr>
                 <td style="padding:16px 32px 0;">
-                  <p data-tone="ink" style="margin:0;${font}font-size:16px;line-height:26px;color:${INK};">${by === null ? '' : `${escapeHtml(by)} invited you to join. `}Use it for your goals, 1:1s, feedback and reviews, all in one place.</p>
+                  <p data-tone="ink" style="margin:0;${font}font-size:16px;line-height:26px;color:${INK};">${by === null ? '' : `${escapeHtml(by)} invited you to join. `}Set your goals and see how they are going.</p>
                 </td>
               </tr>
               <tr>

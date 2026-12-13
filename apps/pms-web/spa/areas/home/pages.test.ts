@@ -171,7 +171,8 @@ describe('Home: the data', () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(H.title);
     expect(document.title).toBe('Home · PMS');
-    expect(screen.getByText(/Good morning, Tech\./)).toBeTruthy();
+    expect(screen.getByText(H.greeting.morning)).toBeTruthy(); // the greeting adds no name
+    expect(screen.queryByText(/Good morning,/)).toBeNull();
     const attention = section(H.attention.title);
     const items = within(within(attention).getByRole('list')).getAllByRole('listitem');
     expect(items.map((item) => item.querySelector('a')?.getAttribute('href'))).toEqual([
@@ -268,8 +269,8 @@ describe('Home: the data', () => {
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
     expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
-    expect(hrefOf('3 action items', next)).toBe('/one-on-ones?tab=actions');
-    expect(within(next).getByText(H.upNext.overdue(1))).toBeTruthy();
+    // the action items and the overdue count are rows of "Needs your attention", not figures here again (ui-standards 5.3)
+    expect(next.textContent).not.toMatch(/action item|overdue/i);
     // every card's menu is its round three-dot button, at its top right
     for (const card of [cycle, months, next, section(H.progress.title), section(H.attention.title)]) expect(within(card).getAllByRole('button', { name: /^More for/ })).toHaveLength(1);
   });
@@ -303,7 +304,8 @@ describe('Home: the data', () => {
     expect(within(team).getByText('Tech Engineer B')).toBeTruthy();
     expect(hrefOf('Tech Engineer B', team)).toBe(`/people?person=${fakeId(2)}`); // a compact table: the row is the link
     expect(within(team).getByRole('button', { name: H.team.more })).toBeTruthy(); // Insights is in the card's menu
-    expect(hrefOf(H.linkName(H.team.approvals, '2'), screen.getByRole('group', { name: H.team.figures }))).toBe('/goals?view=team');
+    // goals to approve are a row of the attention list, so the figures do not count them again
+    expect(within(screen.getByRole('group', { name: H.team.figures })).queryByText(/to approve|to write/)).toBeNull();
     expect(within(section(H.attention.title)).getByRole('link', { name: /2 goals are waiting for your approval/ })).toBeTruthy();
     expect(screen.queryByRole('group', { name: H.setup.title })).toBeNull();
     expect(screen.getByRole('group', { name: H.kpis.progress })).toBeTruthy();
@@ -665,7 +667,6 @@ describe('Home: accessibility', () => {
   it("names a count that is a link by what it counts, in the manager's and the admin's blocks", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
     const team = screen.getByRole('group', { name: H.team.figures });
-    expect(within(team).getByRole('link', { name: H.linkName(H.team.approvals, '2') }).getAttribute('href')).toBe('/goals?view=team');
     expect(within(team).getByRole('link', { name: H.linkName(H.team.behind, '1') }).getAttribute('href')).toBe('/targets?view=team&pace=behind');
     cleanup();
     await openHome(signedIn({}, dashboard(() => ADMIN_NEW)));
