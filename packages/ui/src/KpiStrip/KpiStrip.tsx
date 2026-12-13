@@ -9,7 +9,7 @@ import { InfoTip } from '../InfoTip/InfoTip.tsx';
 import { ProgressBar, type ProgressTone } from '../ProgressBar/ProgressBar.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { SkeletonBar, useSkeleton } from '../Skeleton/Skeleton.tsx';
-import { Sparkline } from '../Sparkline/Sparkline.tsx';
+import { Sparkline, type SparklineTone } from '../Sparkline/Sparkline.tsx';
 import '../motion.css';
 import styles from './KpiStrip.module.css';
 
@@ -178,6 +178,11 @@ export interface KpiStripItemProps {
   loading?: boolean;
 }
 
+/** A sparkline takes its tile's status colour, as the value and the delta do; a tile with no status (neutral, waiting) keeps the accent. */
+export function sparkTone(tone: KpiTone | 'neutral' | undefined): SparklineTone {
+  return tone === 'positive' || tone === 'warning' || tone === 'danger' ? tone : 'accent';
+}
+
 /** The one unit that is never drawn: a count out of a total of zero ("3 of 0") reads as the count alone. */
 const NO_TOTAL_UNIT = 'of 0';
 
@@ -237,7 +242,7 @@ export function KpiStripItem(props: KpiStripItemProps): ReactElement {
             {loading ? null : columns !== undefined ? (
               columns.length >= 2 ? <MiniColumns values={columns} label={trendLabel ?? label} /> : null
             ) : trend !== undefined ? (
-              <Sparkline values={trend} label={trendLabel ?? label} />
+              <Sparkline values={trend} label={trendLabel ?? label} tone={sparkTone(tone)} />
             ) : null}
           </span>
         ) : null}

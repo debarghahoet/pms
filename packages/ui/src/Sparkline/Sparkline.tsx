@@ -18,12 +18,15 @@ export interface SparklineProps {
   summary?: string;
   /** A dot on the last value. On by default. */
   endDot?: boolean;
-  /** The line's colour. accent by default. Colour never carries the meaning: the shape and the summary do. */
+  /**
+   * The line's colour: the tone of the tile or card it sits in (positive, warning or danger, as its value and delta), so the line and the
+   * figure agree; accent when the tile has no status (neutral, waiting, info). Colour never carries the meaning: the shape and the summary do.
+   */
   tone?: SparklineTone;
   className?: string;
 }
 
-// The drawing's own units: a 4:1 box, 128 by 32 at its natural size, padded so the stroke and the dot are never clipped
+// The drawing's own units: a 4:1 box (drawn at 96 by 24 at most), padded so the stroke and the dot are never clipped
 const WIDTH = 128;
 const HEIGHT = 32;
 const PAD = 4;
@@ -54,8 +57,8 @@ function plot(values: readonly number[]): Point[] {
 }
 
 /**
- * A small trend line for a stat tile or a table row: pure SVG, a fixed 4:1 box (128 by 32 unless the
- * caller's class sets another width), no axes. It is an image with a name and a summary; a person who
+ * A small trend line for a stat tile or a table row: pure SVG, a fixed 4:1 box (96 by 24 unless the
+ * caller's class sets a narrower width), no axes. It is an image with a name and a summary; a person who
  * needs the numbers gets them from the figure beside it.
  */
 export function Sparkline({ values, label, summary, endDot = true, tone = 'accent', className }: SparklineProps): ReactElement {

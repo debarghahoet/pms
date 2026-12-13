@@ -81,6 +81,14 @@ describe('BarList', () => {
     expect(/\.value\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/grid-row:\s*2;/);
   });
 
+  it('draws a state row\'s bar in its family\'s colour, and a plain row in the accent', async () => {
+    render(h(BarList, { 'aria-label': 'Goals by status', rows: [{ id: 'a', label: 'On track', value: 3, family: 'good' }, { id: 'b', label: 'At risk', value: 2, family: 'attention' }, { id: 'c', label: 'Off track', value: 1, family: 'problem' }, { id: 'd', label: 'Other', value: 1 }] }));
+    expect([...document.querySelectorAll('li')].map((li) => li.getAttribute('data-family'))).toEqual(['good', 'attention', 'problem', null]);
+    const source = await moduleCss(new URL('./BarList.module.css', import.meta.url));
+    for (const family of ['idle', 'progress', 'waiting', 'good', 'attention', 'problem']) expect(source).toContain(`.row[data-family="${family}"] .fill`);
+    expect(/\.fill\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/background-color:\s*var\(--color-data-bar\);/);
+  });
+
   it('uses one weight and one size in a row, and no hover or border between rows', async () => {
     const source = await moduleCss(new URL('./BarList.module.css', import.meta.url));
     expect(source).not.toMatch(/:hover|\[data-hovered\]|border-block|border-bottom|font-weight-medium/);

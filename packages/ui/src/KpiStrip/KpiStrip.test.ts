@@ -71,6 +71,14 @@ describe('KpiStrip', () => {
     expect(document.querySelector('[data-component="sparkline"]')).not.toBeNull();
   });
 
+  it.each([['positive', 'positive'], ['warning', 'warning'], ['danger', 'danger'], ['waiting', 'accent'], ['neutral', 'accent']] as const)(
+    'draws its sparkline in the tile\'s status colour: a %s tile has a %s line',
+    (tone, line) => {
+      render(h(KpiStrip, null, h(KpiStripItem, { label: 'Progress', value: '60', helper: 'x', tone, trend: [1, 2, 3], trendLabel: 'Progress, last 3 weeks' })));
+      expect(document.querySelector('[data-component="sparkline"]')?.getAttribute('data-tone')).toBe(line);
+    },
+  );
+
   describe('styles', () => {
     it('is one row of equal, separate white tiles from 1024 px, two across below it, 20 apart, each on the card\'s edge and shadow', async () => {
       const source = await css();

@@ -1,10 +1,11 @@
-/* Sparkline: a 4:1 box, 128 wide at its natural size (the width is the only dimension; the height follows). Colour comes from
+/* Sparkline: a 4:1 box, 96 by 24 at its largest (ui-standards 6: sparklines are at most 96 by 24; the width is the only dimension and
+   the height follows). A caller's class may make it narrower, never wider. Colour comes from
    the tone's text colour through currentColor, so the line, the soft area and the dot always agree. */
 @layer components {
   .root {
     display: block;
     flex: none;
-    inline-size: calc(var(--space-16) * 2);                   /* 128 */
+    inline-size: calc(var(--space-12) * 2);                   /* 96, the most a sparkline may be */
     max-inline-size: 100%;
     aspect-ratio: 4 / 1;
     overflow: visible;                                        /* the dot's edge is never clipped */

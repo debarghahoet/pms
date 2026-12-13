@@ -48,6 +48,25 @@
     border-radius: var(--radius-full);
     background-color: var(--color-data-bar);
   }
+  /* a row that is a state takes its family's colour, the same as its chip */
+  .row[data-family="idle"] .fill {
+    background-color: var(--color-text-faint);
+  }
+  .row[data-family="progress"] .fill {
+    background-color: var(--color-progress-text);
+  }
+  .row[data-family="waiting"] .fill {
+    background-color: var(--color-waiting-text);
+  }
+  .row[data-family="good"] .fill {
+    background-color: var(--color-data-positive);
+  }
+  .row[data-family="attention"] .fill {
+    background-color: var(--color-data-caution);
+  }
+  .row[data-family="problem"] .fill {
+    background-color: var(--color-data-negative);
+  }
   .value {
     color: var(--color-text);
     font-size: var(--text-ui);
