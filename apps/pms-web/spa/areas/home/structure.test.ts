@@ -70,10 +70,10 @@ describe('Home: the chart card at a narrow width', () => {
     expect(css).toMatch(/\.fact \{[^}]*font-size: var\(--text-xs\);/);
     expect(css).not.toMatch(/\.fact dd \{[^}]*font-size/);
     expect(css).toMatch(/\.personWhen \{[^}]*font-size: var\(--text-xs\);/);
-    expect(read(join(ROOT, 'components/attention/attention.module.css'))).toMatch(/\.meta \{[^}]*font-size: var\(--text-xs\);/);
+    expect(read(join(ROOT, '../../shared/taskRow/taskRow.module.css'))).toMatch(/\.meta \{[^}]*font-size: var\(--text-xs\);/); // the shared task row's
     expect(read(join(ROOT, 'components/text.module.css'))).toMatch(/\.meta \{[^}]*font-size: var\(--text-xs\);/);
     // a row has two inks: no urgency word at the row's end, only the glyph's colour
-    expect(read(join(ROOT, 'components/attention/attention.module.css'))).not.toMatch(/\.relative/);
+    expect(read(join(ROOT, '../../shared/taskRow/taskRow.module.css'))).not.toMatch(/\.relative/);
   });
 });
 

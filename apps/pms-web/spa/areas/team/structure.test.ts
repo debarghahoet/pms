@@ -19,7 +19,8 @@ function sources(dir: string, pattern: RegExp): string[] {
 }
 
 const FILES = sources(ROOT, /\.(ts|tsx)$/);
-const STYLES = sources(ROOT, /\.css$/);
+// the area's styles and the shared task row's, which its attention list is drawn with
+const STYLES = [...sources(ROOT, /\.css$/), join(ROOT, '../../shared/taskRow/taskRow.module.css')];
 const read = (path: string): string => readFileSync(path, 'utf8');
 const rel = (path: string): string => relative(ROOT, path);
 

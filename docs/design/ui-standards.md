@@ -97,6 +97,7 @@ Grouping reads from space before colour or lines. Each level's gap is strictly l
 
 - A tinted tile never appears inside a list, table or chip, so headers and items can never be confused. **test** (IconTile renders only in the Card header slot)
 - A list does not repeat its card header's icon on every row. If every row would carry the same glyph, the rows carry none. **review**
+- A task is drawn by one row, `spa/shared/taskRow` (Home's "Needs your attention", My tasks' "Open tasks" and My team's attention list). Its glyph is the module the item belongs to (`TASK_GLYPH`), never where it stands: a state is said in words. Its one trailing affordance is a chevron. **test**
 
 ### Component anatomy: one skeleton, variants made for one use
 
