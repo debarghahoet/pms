@@ -123,9 +123,12 @@ describe('Tabs', () => {
     expect(declarations(css, '.tab').join()).toMatch(/border-radius:\s*max\(var\(--radius-2\), calc\(var\(--nest-r\) - var\(--nest-inset\)\)\)/);
     expect(declarations(css, '.tab').join()).toMatch(/flex:\s*none/);
     expect(declarations(css, '.tab').join()).toMatch(/min-block-size:\s*var\(--size-control-sm\)/);
-    // the selected state sets colours and the shadow only: no geometry, so selecting moves nothing
+    // the selected state sets the ink only; the white pill is the track's ::before, which glides (useSelectionMark.ts) and moves nothing
     const properties = declarations(css, '.tab[data-selected]').join(';').split(';').map((d) => d.split(':')[0]?.trim()).filter(Boolean);
-    expect(properties).toEqual(['border-color', 'background-color', 'box-shadow', 'color']);
+    expect(properties).toEqual(['color']);
+    expect(declarations(css, '.list::before').join()).toMatch(/background-color:\s*var\(--color-bg-canvas\)/);
+    expect(declarations(css, '.list::before').join()).toMatch(/box-shadow:\s*var\(--shadow-raised\)/);
+    expect(declarations(css, '.list::before').join()).toMatch(/transform:\s*translateX\(var\(--mark-x/);
     // the ring sits outside the pill and inside the track's inset (2 + 2 = 4), so the track's clip never cuts it
     expect(declarations(css, '.tab[data-focus-visible]').join()).toMatch(/outline-offset:\s*var\(--size-focus-ring-offset\)/);
     expect(declarations(css, '.count').join()).toMatch(/min-inline-size:\s*calc\(2ch/);

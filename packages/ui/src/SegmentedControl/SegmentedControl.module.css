@@ -5,6 +5,7 @@
   .track {
     --nest-r: var(--radius-segment-track);
     --nest-inset: var(--space-1);
+    position: relative;                                     /* the chosen mark is its ::before */
     box-sizing: border-box;
     display: inline-flex;
     flex: none;
@@ -18,7 +19,34 @@
     background-color: var(--color-bg-track);
   }
 
+  /* The chosen mark: the white pill with its hairline and the raised shadow, behind the options at the chosen one's place and width
+     (the component sets --mark-x and --mark-w); choosing glides it from the old option to the new by transform (useSelectionMark.ts). */
+  .track::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--nest-inset);
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    inline-size: var(--mark-w, 0px);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);
+    box-shadow: var(--shadow-raised);
+    transform: translateX(var(--mark-x, 0px));
+    transform-origin: 0 50%;
+    opacity: 0;                                             /* until the chosen option has been measured */
+    pointer-events: none;
+  }
+  [dir="rtl"] .track::before {
+    transform-origin: 100% 50%;
+  }
+  .track[data-mark="ready"]::before {
+    opacity: 1;
+  }
+
   .segment {
+    position: relative;                                     /* above the mark behind it */
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
@@ -59,10 +87,7 @@
     color: var(--color-text);
   }
   .segment[data-selected] {
-    border-color: var(--color-border);
-    background-color: var(--color-bg-canvas);
-    box-shadow: var(--shadow-raised);
-    color: var(--color-text);
+    color: var(--color-text);                               /* the pill itself is the mark behind it */
   }
   .segment[data-focus-visible] {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
