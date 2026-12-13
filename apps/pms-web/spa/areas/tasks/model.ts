@@ -5,6 +5,7 @@ import { daysBetween, formatDate, formatPeriod } from '../../format.ts';
 import { dueBadge, taskHref, taskTitle } from '../../shared/tasks.ts';
 import { attentionDue, attentionGroup, attentionRow } from './attention.ts';
 import { TASKS } from './copy.ts';
+import type { TaskRowData, Urgency } from './row.ts';
 import { GROUP_ORDER, type GroupKey } from './route.ts';
 
 /**
@@ -58,26 +59,7 @@ export function taskKey(task: Task): string {
   return task.kind === 'hold_checkin' ? `hold:${task.assignmentId}` : `acknowledge:${task.recordId}`;
 }
 
-export type Urgency = 'soon' | 'overdue';
-
-/** One row of the list, worked out from the task: its words, how urgent it is, and the whole sentence a screen reader gets with the link. */
-export interface TaskRowData {
-  key: string;
-  href: string;
-  title: string;
-  /** Under the title: what differs from row to row, then the due date, said once. */
-  meta: string;
-  /** Past its date, or due within two days: it colours the row's glyph red or amber (as Home's), and no word at the row's end repeats the date. */
-  urgency: Urgency | undefined;
-  /** The row's glyph: a draft is half drawn, a check-in to acknowledge is ticked. */
-  glyph: 'circle' | 'half-circle' | 'check-circle';
-  /** Its name for a screen reader: "Not started", "Draft", "To acknowledge". */
-  glyphLabel: string;
-  /** The link's description: its state, its context and its due sentence, in full. */
-  description: string;
-  /** A check-in not started: a write the PMS may refuse (read-only, view-only). */
-  starts: boolean;
-}
+export type { TaskRowData, Urgency } from './row.ts';
 
 const SEPARATOR = ' · ';
 

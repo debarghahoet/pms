@@ -4,7 +4,7 @@
 import type { WsHomeAttention } from '@pms/contracts/api';
 import { daysBetween, formatDate } from '../../format.ts';
 import { TASKS } from './copy.ts';
-import type { TaskRowData, Urgency } from './model.ts';
+import type { TaskRowData, Urgency } from './row.ts';
 import type { GroupKey } from './route.ts';
 
 /** Where an item opens: the record, or the list when a group of them is one item. */
