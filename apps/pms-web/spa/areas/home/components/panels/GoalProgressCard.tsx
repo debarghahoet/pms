@@ -1,10 +1,10 @@
 // "Progress over time": the person's goals against their team's (or, with no team, the company's) week by week, as a
-// smooth line or as columns. The chart is the card's whole body; its two lines are named in the legend above it, each with how far it moved in the latest week.
+// smooth line or as columns. The chart is the card's whole body; its two lines are named in the legend above it, each with its average over the weeks shown.
 import type { WsHome } from '@pms/contracts/api';
 import { AreaChart, Card, ChartLegend, SegmentedControl, cx } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { shortDay } from '../../../_kit/dates.ts';
-import { latestChange } from '../../model.ts';
+import { seriesAverage } from '../../model.ts';
 import { HomeEmptyCard } from '../HomeEmptyCard.tsx';
 import { HOME_PAGE } from '../../copy.ts';
 import styles from './panels.module.css';
@@ -18,18 +18,20 @@ export const CHART_HEIGHT = 334;
 
 export function GoalProgressCard({ series }: { series: WsHome['goals']['series'] }): ReactNode {
   const [kind, setKind] = useState<'area' | 'columns'>('area');
-  const compareName = series.compare === null ? null : G.compare[series.compare.kind];
+  // a line with no data is left out of the chart and of the legend (a "Company" with no line is never named)
+  const compare = series.compare === null || series.compare.values.every(noValue) ? null : series.compare;
+  const compareName = compare === null ? null : G.compare[compare.kind];
   // with no progress recorded yet there is nothing to draw or to name: the card keeps its height as the kit's empty card, with no legend
   const nothing = series.mine.every(noValue);
   if (nothing) return <HomeEmptyCard icon="line-chart" heading={G.title} message={G.empty} height="chart" />;
-  // the legend carries each line's movement over the latest week: the tile above the chart already says where progress stands (rule 5.3)
+  // the legend carries each line's total, its average over the weeks shown: the tile above the chart already says where progress stands now (rule 5.3)
   const totalOf = (values: readonly (number | null)[]): { total?: string } => {
-    const change = latestChange(values);
-    return change === null ? {} : { total: G.change(change) };
+    const average = seriesAverage(values);
+    return average === null ? {} : { total: G.average(average) };
   };
   const legend = [
     { label: G.mine, tone: 'primary' as const, shape: 'line' as const, ...totalOf(series.mine) },
-    ...(compareName === null || series.compare === null ? [] : [{ label: compareName, tone: 'secondary' as const, shape: 'line' as const, ...totalOf(series.compare.values) }]),
+    ...(compare === null || compareName === null ? [] : [{ label: compareName, tone: 'secondary' as const, shape: 'line' as const, ...totalOf(compare.values) }]),
   ];
   return (
     <Card
@@ -65,7 +67,7 @@ export function GoalProgressCard({ series }: { series: WsHome['goals']['series']
           emptyText={G.empty}
           series={[
             { id: 'mine', label: G.mine, tone: 'primary', values: series.mine },
-            ...(series.compare === null || compareName === null ? [] : [{ id: 'compare', label: compareName, tone: 'secondary' as const, values: series.compare.values }]),
+            ...(compare === null || compareName === null ? [] : [{ id: 'compare', label: compareName, tone: 'secondary' as const, values: compare.values }]),
           ]}
         />
       </div>

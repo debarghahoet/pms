@@ -22,6 +22,7 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
   const link = (term: string, value: string, href: string): ReactNode => <FactLink term={term} href={href}>{value}</FactLink>;
   return (
     <SummaryRow
+      fixed
       aria-label={T.figures}
       columns={[
         { id: 'reports', label: T.reports, value: formatCount(team.reports) },

@@ -1,5 +1,5 @@
 // The cycle's reviews in a card of the chart row's height: a filter between everyone and those who still need a final grade, the table
-// in the kit's one structure (five rows to a page, a sortable header), and the pager in the card's foot. The card's menu downloads the
+// in the kit's one structure (ten rows to a page, a sortable header), and the pager in the card's foot. The card's menu downloads the
 // rows as CSV. Sorting and paging are local; "everyone or needs a grade" is in the address.
 import type { WsGrade, WsReviewCalibrationRow } from '@pms/contracts/api';
 import { Button, Card, FilterSelect, Pager } from '@pms/ui';
@@ -11,8 +11,8 @@ import { CalibrationTable, type CalibrationSort } from './CalibrationTable.tsx';
 
 const C = REVIEWS.calibration;
 
-/** Rows to a page: five fit the card at 44 high under their header, so the card never scrolls. */
-export const PAGE_SIZE = 5;
+/** Rows to a page: ten, the standard's page of a table (ui-standards 4, "Table"). The card keeps its row's height, so rows past the fifth scroll under the sticky header. */
+export const PAGE_SIZE = 10;
 
 export interface CalibrationListProps {
   rows: readonly WsReviewCalibrationRow[];

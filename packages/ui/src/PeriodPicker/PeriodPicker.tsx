@@ -1,4 +1,4 @@
-import { type ReactElement, useId, useMemo } from 'react';
+import { type ReactElement, useId, useMemo, useRef } from 'react';
 import {
   Autocomplete, Header, Menu as AriaMenu, MenuItem, MenuSection, MenuTrigger, Text, VisuallyHidden, useFilter,
 } from 'react-aria-components';
@@ -9,6 +9,7 @@ import { Popover } from '../Popover/Popover.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { SearchField } from '../SearchField/SearchField.tsx';
+import { useClipped } from '../useClipped.ts';
 import styles from './PeriodPicker.module.css';
 
 /** One period of a series with no end (a quarter, a month, a year, a review cycle). */
@@ -78,12 +79,14 @@ export interface PeriodPickerProps {
 export function PeriodPicker(props: PeriodPickerProps): ReactElement {
   const { periods, value, onChange, current, valueLabel, labels = LABELS, tour, className } = props;
   const { contains } = useFilter({ sensitivity: 'base' });
+  const labelBox = useRef<HTMLSpanElement>(null);
   const earliestId = useId();
   const latestId = useId();
   const none = periods.length === 0;
   const index = periods.findIndex((period) => period.key === value);
   // no periods yet: the caller's words if it gave any (an empty string while they load, so the box stays and nothing flashes), else "No periods"
   const label = periods[index]?.label ?? valueLabel ?? (none ? labels.none : value);
+  const clipped = useClipped(labelBox, label);
   const here = periods.find((period) => period.key === current);
   const groups = useMemo(() => {
     const byYear = new Map<string, PeriodOption[]>();
@@ -106,7 +109,7 @@ export function PeriodPicker(props: PeriodPickerProps): ReactElement {
       <MenuTrigger>
         <Tooltip content={label} placement="bottom" disabled={label.length <= TOOLTIP_FROM}>
           <Button variant="secondary" size="md" className={cx(styles.trigger)} aria-label={`${props['aria-label']}: ${label}`}>
-            <span className={cx(styles.label)}>{label}</span>
+            <span ref={labelBox} className={cx(styles.label)} {...(clipped ? { 'data-clipped': '' } : {})}>{label}</span>
             <Icon name="chevron" direction="down" />
           </Button>
         </Tooltip>

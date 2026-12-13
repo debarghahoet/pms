@@ -128,3 +128,15 @@ describe('Sign-in: the product preview at every width (O-29)', () => {
     expect(new Set(rules.flatMap(chart))).toEqual(new Set(['--text-card-title', '--text-caption']));
   });
 });
+
+describe('Sign-in: the hero\'s gaps are on the ladder (O-07)', () => {
+  const css = read(join(ROOT, 'landing/hero.module.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const ladder = new Set(['--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-8']);
+
+  it('puts 4, 8, 12, 16, 20 or 32 between every part of the hero, never the 24 between the words and the sign-in', () => {
+    const used = [...css.matchAll(/(?:row-|column-)?gap:\s*var\((--space-[\w-]+)\)/g)].map((match) => match[1] as string);
+    expect(used.length).toBeGreaterThan(0);
+    for (const token of used) expect(ladder.has(token), token).toBe(true);
+    expect(css).toMatch(/\.text\s*{[^}]*justify-items:[^}]*gap:\s*var\(--space-4\);/);
+  });
+});

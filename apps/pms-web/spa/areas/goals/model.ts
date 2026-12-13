@@ -69,9 +69,8 @@ export const updatedOn = (instant: string): string => formatDate(istDateOf(insta
 /** A date range's end as the drawer shows it. */
 export const shortDate = (date: string): string => formatDate(date, { dense: true });
 
-/** How far a weekly series moved in its latest week, in points; null when either of its last two values is missing. */
-export function latestChange(values: readonly (number | null)[]): number | null {
-  const last = values[values.length - 1];
-  const before = values[values.length - 2];
-  return last === null || last === undefined || before === null || before === undefined ? null : Math.round(last) - Math.round(before);
+/** The mean of a series' values over the weeks (or months) the chart shows, rounded; null when it has none. It is the legend's total: a different fact from the tile's figure, which is where the series stands now (ui-standards 5.3). */
+export function seriesAverage(values: readonly (number | null)[]): number | null {
+  const present = values.filter((value): value is number => value !== null && Number.isFinite(value));
+  return present.length === 0 ? null : Math.round(present.reduce((sum, value) => sum + value, 0) / present.length);
 }

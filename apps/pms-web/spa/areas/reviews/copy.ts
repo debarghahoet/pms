@@ -36,7 +36,7 @@ export const REVIEWS = {
   potential: { high: 'High potential', medium: 'Medium potential', low: 'Low potential' },
   potentialShort: { high: 'High', medium: 'Medium', low: 'Low' },
   noGrade: 'Not graded yet',
-  none: 'None',
+  none: '—',
   period: (from: string, to: string) => `${from} to ${to}`,
   due: (date: string) => `Due ${date}`,
   overdue: (date: string) => `Overdue since ${date}`,
@@ -349,7 +349,7 @@ export const REVIEWS = {
       noManager: 'No manager',
       recommended: 'Recommended',
       held: 'Held back',
-      noGradeYet: 'None yet',
+      noGradeYet: '—',
       filter: { all: 'Everyone', todo: 'Needs a final grade' },
     },
     drawer: {
@@ -548,7 +548,7 @@ export const REVIEWS = {
     },
     context: {
       heading: 'This period',
-      noneYet: 'None yet',
+      noneYet: '—',
       averageValue: (percent: number): string => `${percent}% average`,
       count: (n: number): string => plural(n, 'grade', 'grades'),
       goals: { heading: 'Goal progress', average: 'Average progress', weight: (percent: number) => `${percent}% of goals`, keyResults: (n: number) => plural(n, 'key result', 'key results') },

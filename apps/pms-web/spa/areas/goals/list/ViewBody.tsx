@@ -5,7 +5,7 @@ import { Card } from '@pms/ui';
 import { type ReactNode, Suspense } from 'react';
 import { PageError } from '../../../shared/layout.tsx';
 import { elapsedPercent } from '../../../shared/status/kpiTone.ts';
-import { Dash } from '../../_kit/dash.tsx';
+import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { GOALS, type GoalsView } from '../copy.ts';
 import { Approvals } from '../lazy.ts';
 import { type GoalsSearch } from '../model.ts';
@@ -55,9 +55,11 @@ export function ViewBody({ view, search, data, context, approvals, manager }: Vi
           </Suspense>
         ) : (
           // the waiting list couldn't be read: say so in its own place, with the way to read it again, never a silent gap
-          <Card as="section" icon="clipboard" heading={GOALS.approvals.title}>
-            <PageError>{GOALS.approvals.failed}</PageError>
-          </Card>
+          <DashRow height="panel" columns="1">
+            <Card as="section" fixed icon="clipboard" heading={GOALS.approvals.title}>
+              <PageError>{GOALS.approvals.failed}</PageError>
+            </Card>
+          </DashRow>
         )
       ) : null}
       <GoalsCard view={view} data={data} search={search} />

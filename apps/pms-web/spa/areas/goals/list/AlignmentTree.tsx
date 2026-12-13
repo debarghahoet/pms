@@ -1,10 +1,9 @@
 // The alignment tab: the flat list as a hierarchy, to any depth (the indent stops growing at the fifth level, which a row's line then names), a goal under its parent when the parent is listed, else at the top. Each
-// row is a link to the goal's drawer, with its progress bar and its status as a word. A secondary tab, so it loads on its own.
+// row is a 56 high list row (a name and a quiet line, one line each) and a link to the goal's drawer, with its progress bar and its status as a word. A secondary tab, so it loads on its own.
 import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
 import { cx, ProgressBar, Tree, type TreeNode } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { BAR_TONE, StatusPill } from '../components/chips.tsx';
-import { Muted, Name, Words } from '../components/text.tsx';
 import { GOALS } from '../copy.ts';
 import { goalsHref, type GoalsSearch } from '../model.ts';
 import styles from './list.module.css';
@@ -24,13 +23,13 @@ function treeOf(items: readonly WsOkrObjectiveSummary[], search: GoalsSearch): T
     id: goal.id,
     textValue: goal.title,
     label: (
-      <Words>
-        <Name>{goal.title}</Name>
-        <Muted>
+      <span className={styles.treeWords}>
+        <span className={styles.treeName} title={goal.title}>{goal.title}</span>
+        <span className={styles.treeLine}>
           {depth >= MARKED_FROM ? `${GOALS.tree.depth(depth)} · ` : ''}
           {GOALS.tree.line(goal.level === 'department' ? (goal.orgUnit?.name ?? GOALS.levels.department) : GOALS.levels[goal.level], goal.owner.displayName)}
-        </Muted>
-      </Words>
+        </span>
+      </span>
     ),
     trailing: (
       <span className={styles.treeMeta}>
@@ -51,7 +50,7 @@ export function AlignmentTree({ items, search }: { items: readonly WsOkrObjectiv
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(items.filter((item) => item.childCount > 0).map((item) => item.id)));
   return (
     <div className="motion-rise">
-      <Tree label={GOALS.tree.label} className={cx(styles.tree)} nodes={treeOf(items, search)} expandedKeys={expanded} onExpandedChange={setExpanded} />
+      <Tree label={GOALS.tree.label} lines={2} className={cx(styles.tree)} nodes={treeOf(items, search)} expandedKeys={expanded} onExpandedChange={setExpanded} />
     </div>
   );
 }

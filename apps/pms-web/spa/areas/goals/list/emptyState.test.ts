@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { seriesAverage } from '../model.ts';
 import { GOALS, type GoalsView } from '../copy.ts';
 import { emptyPlan } from './emptyState.ts';
 
@@ -31,9 +32,10 @@ describe('the weekly chart with nothing to draw', () => {
 });
 
 describe('the weekly chart legend', () => {
-  it('states how far the average moved, never the figure the first tile already shows (rule 5.3)', () => {
-    expect(GOALS.chart.change(3)).toBe('+3 pts vs last week');
-    expect(GOALS.chart.change(-2)).toBe('−2 pts vs last week');
-    expect(GOALS.chart.change(0)).toBe('No change vs last week');
+  it('carries the series\' total, its average over the weeks shown, never the figure the first tile shows (rule 5.3) and never "No change"', () => {
+    expect(GOALS.chart.average(54)).toBe('54% average');
+    expect(seriesAverage([40, null, 50, 60])).toBe(50);
+    expect(seriesAverage([null, null])).toBeNull();
+    expect(JSON.stringify(GOALS.chart)).not.toMatch(/No change|vs last week/);
   });
 });

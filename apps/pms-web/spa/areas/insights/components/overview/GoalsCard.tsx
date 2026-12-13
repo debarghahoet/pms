@@ -1,14 +1,14 @@
-import { BarList, Card } from '@pms/ui';
+import { Card } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { GoalStatusBars } from '../../../../shared/status/GoalStatusBars.tsx';
 import { INSIGHTS } from '../../copy.ts';
-import { count } from '../../format.ts';
 import { insightsHref } from '../../search.ts';
 import { Ghost } from './Ghost.tsx';
 import type { OverviewProps } from './props.ts';
 
 const G = INSIGHTS.goals;
 
-/** Goals by status as the kit's bar list: each status, a bar and its count. A menu opens the people behind each status. */
+/** Goals by status, the bar list shared with Team: each status, a bar in its colour and its count. A menu opens the people behind each status. */
 export function GoalsCard({ overview, search }: OverviewProps): ReactNode {
   const g = overview?.goals;
   const open = (figure: 'goals_on_track' | 'goals_at_risk' | 'goals_off_track'): string => insightsHref(search, { figure, person: undefined });
@@ -26,15 +26,7 @@ export function GoalsCard({ overview, search }: OverviewProps): ReactNode {
       }}
     >
       <Ghost ready={g !== undefined}>
-        <BarList
-          aria-label={G.chart}
-          format={count}
-          rows={[
-            { id: 'on_track', label: G.statuses.on_track, value: g?.onTrack ?? 0 },
-            { id: 'at_risk', label: G.statuses.at_risk, value: g?.atRisk ?? 0 },
-            { id: 'off_track', label: G.statuses.off_track, value: g?.offTrack ?? 0 },
-          ]}
-        />
+        <GoalStatusBars label={G.chart} labels={G.statuses} counts={{ onTrack: g?.onTrack ?? 0, atRisk: g?.atRisk ?? 0, offTrack: g?.offTrack ?? 0 }} />
       </Ghost>
     </Card>
   );

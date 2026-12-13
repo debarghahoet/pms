@@ -166,6 +166,7 @@
 
   /* a figure of a summary row that opens its records is the ink of the figures beside it: only its focus ring says it is a link */
   .factLink[data-variant] {
+    min-inline-size: var(--size-target-min);                  /* a one-digit figure is still a 24 by 24 target (WCAG 2.5.8) */
     color: var(--color-text);
   }
 }

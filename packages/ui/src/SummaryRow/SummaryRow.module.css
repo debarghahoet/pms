@@ -2,7 +2,11 @@
    card gap, so columns sit no closer to each other than to the card's edge). From 1024 px one row; below it three across, and two below 600 px,
    wrapping. Every line is one line high and fades out at its edge. */
 @layer components {
+  /* in a dashboard row (a row token high, rule 3.3, `fixed`) the columns sit in the middle of the card; content-sized, nothing changes */
   .root {
+    display: grid;
+    align-content: center;
+    min-block-size: 100%;
     min-inline-size: 0;
   }
   .list {

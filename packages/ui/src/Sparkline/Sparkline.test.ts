@@ -79,6 +79,8 @@ describe('Sparkline', () => {
   it('holds a 4:1 box and colours only through tokens', async () => {
     const css = await moduleCss(new URL('./Sparkline.module.css', import.meta.url));
     expect(declarations(css, '.root').join()).toContain('aspect-ratio: 4 / 1');
+    expect(declarations(css, '.root').join()).toContain('inline-size: calc(var(--space-12) * 2)'); // 96 wide, so 96 by 24 at most (ui-standards 6)
+    for (const tone of ['positive', 'warning', 'danger']) expect(css).toContain(`.root[data-tone="${tone}"]`);
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|var\(--(gray|blue|green|amber|red)-/i);
   });
 });

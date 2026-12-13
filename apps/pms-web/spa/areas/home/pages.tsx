@@ -77,13 +77,21 @@ export function HomePage(): ReactNode {
           <UpNextCard meetings={upNextMeetings(data.oneOnOnes.upcoming, rows)} today={data.today} />
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
-        {data.team === null ? null : <TeamFacts data={data.team} />}
+        {data.team === null ? null : (
+          <DashRow height="kpi" columns="1">
+            <TeamFacts data={data.team} />
+          </DashRow>
+        )}
         {data.team === null || data.team.people.length === 0 ? null : (
           <DashRow height="panel" columns="1">
             <TeamCard data={data.team} />
           </DashRow>
         )}
-        {data.setup === null ? null : <SetupCard data={data.setup} />}
+        {data.setup === null ? null : (
+          <DashRow height="kpi" columns="1">
+            <SetupCard data={data.setup} />
+          </DashRow>
+        )}
       </Dash>
       <CheckinOverlays open="write" />
     </Page>

@@ -343,10 +343,9 @@ describe('My team: what needs the manager', () => {
     expect(chart.getAttribute('aria-label')).toBe(TEAM.progress.title);
     expect(chart.textContent).toContain('The team went from 40% on 18 Nov to 48% on 9 Dec.');
     const standing = section(TEAM.standing.title);
-    const bars = within(standing).getAllByRole('progressbar');
-    expect(bars.map((bar) => bar.getAttribute('aria-valuetext'))).toEqual(['1 goal', '1 goal', '0 goals']);
-    expect(bars.map((bar) => bar.getAttribute('data-tone'))).toEqual(['positive', 'warning', 'danger']); // the status colours, with the words beside them
-    expect(bars.map((bar) => bar.textContent)).toEqual([`${TEAM.standing.on_track}1 goal`, `${TEAM.standing.at_risk}1 goal`, `${TEAM.standing.off_track}0 goals`]);
+    const rows = within(standing).getAllByRole('listitem'); // the kit's bar list, as Insights shows it: label, bar, number
+    expect(rows.map((row) => row.textContent)).toEqual([`${TEAM.standing.on_track}1`, `${TEAM.standing.at_risk}1`, `${TEAM.standing.off_track}0`]);
+    expect(rows.map((row) => row.getAttribute('data-family'))).toEqual(['good', 'attention', 'problem']); // the status colours, with the words beside them
   });
 
   it('keeps both cards of a row, as the kit\'s empty card, when there is no progress or no open goal yet', async () => {
@@ -535,8 +534,9 @@ describe('Person: the page', () => {
     const reviews = section('Reviews');
     expect(reviews.textContent).toContain('Half-year review');
     expect(reviews.textContent).toContain(PERSON.stage.awaiting_manager);
-    const grade = within(reviews).getByText('First half review: Exceeds expectations').closest('[data-component="status-chip"]') as HTMLElement;
+    const grade = within(reviews).getByText('Exceeds expectations').closest('[data-component="status-chip"]') as HTMLElement;
     expect(grade.getAttribute('data-family')).toBe('good'); // the top tier is green
+    expect(grade.closest('li')?.textContent).toBe('First half reviewExceeds expectations'); // a list row: the cycle at the start, the grade's chip at the end
     const feedback = section('Feedback');
     expect(feedback.textContent).toContain(PERSON.cards.feedback.note);
     // "Received" is the tile's figure above: the card keeps only what the tiles do not say (rule 5.3)
@@ -570,8 +570,9 @@ describe('Person: the page', () => {
     expect(section('1:1s').querySelector('dl')).toBeNull(); // one line, not a row of zeros under it
     expect(section('Reviews').querySelector('dl')).toBeNull();
     expect(within(section('Check-ins')).getByText(PERSON.cards.checkins.empty)).toBeTruthy();
-    expect(within(section('Reviews')).getByText(PERSON.cards.reviews.noCycle)).toBeTruthy();
-    expect(within(section('Reviews')).getByText(PERSON.cards.reviews.noGrades)).toBeTruthy();
+    expect(within(section('Reviews')).getByText(PERSON.cards.reviews.empty)).toBeTruthy();
+    // an empty card is the kit's: one muted line, centred in the card (O-20), not a note at its top
+    for (const name of ['1:1s', 'Check-ins', 'Reviews']) expect(section(name).querySelector('[data-component="empty-card"]')).not.toBeNull();
     expect(screen.getByRole('group', { name: PERSON.kpi.progress }).textContent).toContain('—');
   });
 

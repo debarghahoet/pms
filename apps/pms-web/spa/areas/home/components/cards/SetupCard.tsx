@@ -14,6 +14,7 @@ export function SetupCard({ data: setup }: { data: NonNullable<WsHome['setup']> 
   const link = (term: string, href: string, value: string): ReactNode => <FactLink term={term} href={href}>{value}</FactLink>;
   return (
     <SummaryRow
+      fixed
       aria-label={S.title}
       columns={[
         { id: 'people', label: S.people, value: link(S.people, '/people?view=admin', formatCount(setup.people)) },

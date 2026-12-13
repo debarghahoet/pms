@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
+import type { StateFamily } from '../StatusChip/StatusChip.tsx';
 import styles from './BarList.module.css';
 
 export interface BarListRow {
@@ -9,6 +10,11 @@ export interface BarListRow {
   label: string;
   /** The count. Bars are drawn against the largest value in the list. */
   value: number;
+  /**
+   * The bar's colour, when the row is a state: its family from the SPA's one state map (good green, attention amber, problem red, and
+   * so on), so a status has the same colour here as on its chip. Left out, the bar is the accent, the main data series.
+   */
+  family?: StateFamily;
 }
 
 export interface BarListProps {
@@ -43,7 +49,7 @@ export function BarList({ rows, 'aria-label': label, format = (value) => WHOLE.f
         {shown.map((row) => {
           const share = peak > 0 && Number.isFinite(row.value) ? Math.max(0, row.value) / peak : 0;
           return (
-            <li key={row.id} className={styles.row}>
+            <li key={row.id} className={styles.row} {...(row.family ? { 'data-family': row.family } : {})}>
               <span className={styles.label} title={row.label}>
                 {row.label}
               </span>

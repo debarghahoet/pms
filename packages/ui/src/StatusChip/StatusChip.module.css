@@ -1,5 +1,5 @@
 /* StatusChip: DESIGN.md chip, a soft tinted pill: the tint and the status ink, no visible edge (the border is transparent, so
-   the height equation holds and forced-colours mode still draws one). Height: 16 line + 2 × 3 padding + 2 × 1 border = 24. Icon to word 6. */
+   the height equation holds and forced-colours mode still draws one). One line always: 24 high however long the words. Height: 16 line + 2 × 3 padding + 2 × 1 border = 24. Icon to word 6. */
 @layer components {
   .root {
     box-sizing: border-box;
@@ -8,7 +8,8 @@
     gap: var(--space-2);
     max-inline-size: 100%;
     min-block-size: var(--size-chip);
-    padding: var(--size-chip-padding-block) var(--space-2);
+    padding-block: var(--size-chip-padding-block);
+    padding-inline: var(--space-2) var(--space-0);
     border: var(--size-border) solid transparent;
     border-radius: var(--radius-chip);
     background-color: var(--color-neutral-bg);
@@ -19,9 +20,13 @@
     letter-spacing: var(--text-chip-tracking);
     vertical-align: middle;
   }
+  /* a chip is one line (ui-standards 1.7): a long status fades out at the pill's edge, and the whole text stays in the page for a screen reader */
   .text {
     min-inline-size: 0;
-    overflow-wrap: anywhere;                                  /* a long status wraps inside the pill, never truncates */
+    overflow: hidden;
+    white-space: nowrap;
+    padding-inline-end: var(--space-2);                       /* the pill's own end padding lives here, so the fade covers empty room when the words fit and the last letters when they do not */
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-2)), transparent);
   }
   .root[data-family="progress"] {
     background-color: var(--color-progress-bg);

@@ -5,6 +5,7 @@ import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
 import { Button, Card, DataTable, toast } from '@pms/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PageEmpty } from '../../../shared/layout.tsx';
+import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { useWrite } from '../../../shared/write.ts';
@@ -72,31 +73,33 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
     ),
   };
   return (
-    <Card as="section" icon="clipboard" heading={GOALS.approvals.title} footer={paged.pager}>
-      <div ref={box} className={styles.approvals}>
-        <Refusal error={approve.error} />
-        <DataTable
-          flush
-          caption={GOALS.tableCaption.approvals}
-          columns={APPROVAL_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null), ...(column.id === 'goal' ? { title: (goal: WsOkrObjectiveSummary) => goal.title } : {}) }))}
-          rows={shown}
-          rowKey={(goal) => goal.id}
-          rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
-          empty={
-            <PageEmpty title={GOALS.empty.approvals} level={3} />
-          }
-        />
-      </div>
-      {returning === null ? null : (
-        <ReturnDialog
-          goal={returning}
-          onClose={() => setReturning(null)}
-          onReturned={() => {
-            next.current = { id: neighbourOf(shown.map((item) => item.id), returning.id) };
-            setReturning(null);
-          }}
-        />
-      )}
-    </Card>
+    <DashRow height="panel" columns="1">
+      <Card as="section" fixed className="motion-rise" icon="clipboard" heading={GOALS.approvals.title} footer={paged.pager}>
+        <div ref={box} className={styles.approvals}>
+          <Refusal error={approve.error} />
+          <DataTable
+            flush
+            caption={GOALS.tableCaption.approvals}
+            columns={APPROVAL_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null), ...(column.id === 'goal' ? { title: (goal: WsOkrObjectiveSummary) => goal.title } : {}) }))}
+            rows={shown}
+            rowKey={(goal) => goal.id}
+            rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
+            empty={
+              <PageEmpty title={GOALS.empty.approvals} level={3} />
+            }
+          />
+        </div>
+        {returning === null ? null : (
+          <ReturnDialog
+            goal={returning}
+            onClose={() => setReturning(null)}
+            onReturned={() => {
+              next.current = { id: neighbourOf(shown.map((item) => item.id), returning.id) };
+              setReturning(null);
+            }}
+          />
+        )}
+      </Card>
+    </DashRow>
   );
 }

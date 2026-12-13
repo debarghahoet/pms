@@ -56,16 +56,6 @@
     }
   }
 
-  /* the status counts: a label over a bar and its count, one row for each, 12 apart */
-  .standing {
-    display: grid;
-    align-content: start;                                     /* the first row starts at the card body's top, 16 under the header */
-    gap: var(--space-3);                                      /* items of a list */
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
   /* facts of a card: a label and its value on one line, 44 high, the value at the end in tabular figures */
   .facts {
     display: grid;
@@ -146,14 +136,15 @@
     color: var(--color-text-muted);
   }
 
-  /* a row of past grades: chips side by side, 8 apart, wrapping */
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  /* a past grade's row: its cycle at the start, one line that fades at its edge, and the grade's chip at the end */
+  .lineName {
+    min-inline-size: 0;
+    padding-inline-end: var(--space-3);                       /* the fade covers this room when the name fits, and its last letters when it does not */
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-3)), transparent);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
   }
 
   .note {

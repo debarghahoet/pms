@@ -101,7 +101,7 @@ export const TARGETS = {
     rowActions: 'Actions',
     /** A row's menu, named by whose target it is, so the rows' menus are told apart. Begins with `rowActions`. */
     rowActionsLabel: (person: string, metric: string) => `Actions: ${person}, ${metric}`,
-    noEntries: 'None yet',
+    noEntries: '—',
     empty: {
       current: 'No team targets yet.',
       past: 'No past team targets.',

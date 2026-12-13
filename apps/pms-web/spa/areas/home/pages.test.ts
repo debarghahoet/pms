@@ -263,9 +263,10 @@ describe('Home: the data', () => {
     const months = section(H.byMonth.title);
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
-    // a chart card's legend line, with its total: how far the latest month moved (58 to 55), not the achievement tile's own figure (rule 5.3)
+    // a chart card's legend line, with its total: the average over the months shown, not the achievement tile's own figure (rule 5.3), and never "No change vs last month"
     const legend = months.querySelector('[data-component="chart-legend"]') as HTMLElement;
-    expect(legend.textContent).toBe(`${H.byMonth.series}${H.byMonth.change(-3)}`);
+    expect(legend.textContent).toBe(`${H.byMonth.series}${H.byMonth.average(58)}`);
+    expect(legend.textContent).not.toMatch(/No change/);
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
     expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
@@ -320,12 +321,23 @@ describe('Home: the data', () => {
     expect(screen.getByRole('menuitem', { name: H.secondary }).getAttribute('href')).toBe('/one-on-ones?schedule=new');
   });
 
-  it("states the progress chart's lines by how far they moved, never by the figure the tile above already shows (rule 5.3)", async () => {
+  it("gives each line of the progress chart its total, its average over the weeks shown, never the figure the tile above shows (rule 5.3) and never \"No change vs last week\"", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
     const legend = within(section(H.progress.title)).getByRole('list');
-    expect(legend.textContent).toMatch(/pts vs last week|No change vs last week/);
+    const items = within(legend).getAllByRole('listitem');
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) expect(item.textContent).toMatch(/\d+% average$/);
+    expect(legend.textContent).not.toMatch(/No change|vs last/);
     expect(legend.textContent).not.toContain(`${MANAGER.goals.averageProgress}%`);
     expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(String(MANAGER.goals.averageProgress));
+  });
+
+  it('leaves a line with no data out of the chart and out of its legend', async () => {
+    const noCompany = { ...MANAGER, goals: { ...MANAGER.goals, series: { ...MANAGER.goals.series, compare: { kind: 'company' as const, values: [null, null, null, null] } } } };
+    await openHome(signedIn({}, dashboard(() => noCompany)));
+    const card = section(H.progress.title);
+    expect(within(card).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(card).queryByText(H.progress.compare.company)).toBeNull();
   });
 
   it('marks the three tour landmarks', async () => {
@@ -433,13 +445,11 @@ describe('Home: the empty workspace', () => {
 
   it('shows progress as "2 of 5" and hides the list once every step is done', async () => {
     await openHome(signedIn({}, dashboard(() => BUSY)));
-    // something is ticked, so the steps are folded: the card says how far it is, and "Show steps" opens them
+    // the card never folds (it is a panel row high, rule 3.3): the steps are always there, and the bar says how far along it is
     const start = section(H.gettingStarted.title);
     // the header holds only its title and the overflow menu: no "2 of 5 done" subtitle, no loose text actions
     expect(within(start).queryByText(H.gettingStarted.progress(2, 5))).toBeNull();
     expect(within(start).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([H.gettingStarted.more]);
-    expect(within(start).queryByRole('progressbar')).toBeNull();
-    await choose(start, H.gettingStarted.more, H.gettingStarted.unfold);
     expect(within(start).getByRole('progressbar').getAttribute('aria-valuetext')).toBe(H.gettingStarted.progress(2, 5));
     // a done step is its tick, named "Done", and plain words; only the three still to do are links
     expect(within(start).getAllByRole('img', { name: H.gettingStarted.done })).toHaveLength(2);

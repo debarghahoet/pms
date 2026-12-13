@@ -14,6 +14,7 @@
     list-style-type: none;
   }
   .row {
+    box-sizing: border-box;
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) calc(var(--space-12) + var(--space-6));   /* the number column is 72, whatever the numbers: 7 digits fit, and every bar starts and ends in the same place */
     align-items: center;
@@ -48,6 +49,25 @@
     border-radius: var(--radius-full);
     background-color: var(--color-data-bar);
   }
+  /* a row that is a state takes its family's colour, the same as its chip */
+  .row[data-family="idle"] .fill {
+    background-color: var(--color-text-faint);
+  }
+  .row[data-family="progress"] .fill {
+    background-color: var(--color-progress-text);
+  }
+  .row[data-family="waiting"] .fill {
+    background-color: var(--color-waiting-text);
+  }
+  .row[data-family="good"] .fill {
+    background-color: var(--color-data-positive);
+  }
+  .row[data-family="attention"] .fill {
+    background-color: var(--color-data-caution);
+  }
+  .row[data-family="problem"] .fill {
+    background-color: var(--color-data-negative);
+  }
   .value {
     color: var(--color-text);
     font-size: var(--text-ui);
@@ -65,8 +85,7 @@
       grid-template-columns: minmax(0, 1fr) calc(var(--space-12) + var(--space-6));
       row-gap: var(--space-1);                                /* lines of one item */
       align-content: center;
-      padding-block: var(--space-2);
-      min-block-size: calc(var(--size-row-regular) + var(--space-3));
+      min-block-size: var(--size-row-list);                   /* 56: two lines, the label's 20, 4, the bar and number's 20, centred in it */
     }
     .label {
       grid-column: 1 / -1;

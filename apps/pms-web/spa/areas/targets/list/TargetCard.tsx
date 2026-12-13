@@ -9,7 +9,7 @@ import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { PaceChip } from '../components/StatusChips.tsx';
 import { Standing, StandingSkeleton } from '../components/Standing.tsx';
 import { TARGETS } from '../copy.ts';
-import { periodWords, takesEntries } from '../model.ts';
+import { paceBarTone, periodWords, takesEntries } from '../model.ts';
 import styles from './list.module.css';
 
 export interface TargetCardProps {
@@ -59,7 +59,7 @@ export function TargetCard({ target, href, onAddEntry, showPeriod = false, viewO
         </div>
       }
     >
-      <Standing target={target} trend={<Sparkline values={target.trend.map((value) => value / 1000)} label={TARGETS.card.trend(target.metricName)} tone={target.pace === 'behind' ? 'warning' : 'accent'} />} />
+      <Standing target={target} trend={<Sparkline values={target.trend.map((value) => value / 1000)} label={TARGETS.card.trend(target.metricName)} tone={paceBarTone(target.pace)} />} />
     </Card>
   );
 }

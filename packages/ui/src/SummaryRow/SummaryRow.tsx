@@ -22,6 +22,11 @@ export interface SummaryRowProps {
   columns: readonly SummaryColumn[];
   /** Names the group for a screen reader: "Goal summary". */
   'aria-label': string;
+  /**
+   * For a summary row that stands in a dashboard row (a row token high, rule 3.3): the card is as tall as the row, the columns sit in its
+   * middle, and what does not fit (a phone, where they wrap) scrolls inside. Leave it out on a detail page, where the row is its content's height.
+   */
+  fixed?: boolean;
   className?: string;
 }
 
@@ -34,10 +39,10 @@ export const SUMMARY_ROW_MAX = 6;
  *
  * Usage: `<SummaryRow aria-label="Goal summary" columns={[{ id: 'owner', label: 'Owner', value: 'Tech Manager A' }, { id: 'progress', label: 'Progress', value: '64%', bar: { value: 64, label: 'Progress' } }]} />`
  */
-export function SummaryRow({ columns, 'aria-label': label, className }: SummaryRowProps): ReactElement {
+export function SummaryRow({ columns, 'aria-label': label, fixed = false, className }: SummaryRowProps): ReactElement {
   const shown = columns.slice(0, SUMMARY_ROW_MAX);
   return (
-    <Card {...(className === undefined ? {} : { className })}>
+    <Card {...(fixed ? { fixed: true } : {})} {...(className === undefined ? {} : { className })}>
       <div role="group" aria-label={label} data-component="summary-row" className={styles.root}>
         <dl className={styles.list} data-count={shown.length}>
           {shown.map((column) => (

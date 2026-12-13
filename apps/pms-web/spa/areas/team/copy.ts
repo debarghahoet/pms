@@ -118,8 +118,8 @@ export const TEAM = {
   progress: {
     title: 'Team progress over time',
     series: 'Team',
-    /** The legend's figure: how far the team moved in the latest week, so it is not the goal progress tile's (ui-standards 5.3). */
-    change: (points: number): string => (points === 0 ? 'No change vs last week' : `${points > 0 ? '+' : '−'}${Math.abs(points)} pts vs last week`),
+    /** The legend's total: the team's average over the weeks shown, not where it stands now, which is the goal progress tile's figure (ui-standards 5.3). */
+    average: (percent: number): string => `${percent}% average`,
     empty: 'No goal progress recorded this quarter yet.',
     weekOf: (day: string): string => `Week to ${day}`,
     chartType: 'Chart type',
@@ -150,7 +150,7 @@ export const TEAM = {
     review: 'Review',
     attention: 'Needs attention',
     nothing: '—',
-    none: 'None',
+    none: '—',
     attentionNone: 'Nothing needs attention',
   },
   dates: { today: 'Today', tomorrow: 'Tomorrow' },
@@ -210,8 +210,8 @@ export const PERSON = {
       last: 'Last check-in',
       next: 'Next due',
       overdue: 'Overdue',
-      none: 'None yet',
-      noneDue: 'None due',
+      none: '—',
+      noneDue: '—',
       empty: 'No check-ins on record.',
       more: 'More for check-ins',
       open: 'Open check-ins',
@@ -221,6 +221,7 @@ export const PERSON = {
       grades: 'Past grades',
       noCycle: 'No review in the running cycle.',
       noGrades: 'No published grades yet.',
+      empty: 'No review or published grade yet.',
       more: 'More for reviews',
       open: 'Open the team’s reviews',
     },

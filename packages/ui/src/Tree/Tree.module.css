@@ -1,5 +1,5 @@
-/* Tree: rows on the table's row equation (24 content + 2 × 7.5 padding + 1 rule = 40), one level indented 24:
-   the toggle's own column. The toggle column is in every row, so nothing moves when a row gains children. */
+/* Tree: list rows, 44 high for one line and 56 for two (`lines`), whatever the level, with no rule between rows; one level indented 24: the
+   toggle's own column. The toggle column is in every row, so nothing moves when a row gains children. */
 @layer components {
   .root {
     display: grid;
@@ -13,12 +13,14 @@
   .item {
     --tree-item-level: 1;                                     /* React Aria sets it inline on each row */
     box-sizing: border-box;
-    padding-block: var(--size-row-regular-padding-block);
+    display: grid;
+    align-items: center;
+    min-block-size: var(--size-row-regular);                      /* 44: one line */
+    padding-block: 0;
     padding-inline: calc(var(--space-2) + (var(--tree-item-level) - 1) * var(--space-6)) var(--space-2);
-    border-block-end: var(--size-border) solid var(--color-border);
   }
-  .item:last-child {
-    border-block-end-color: transparent;                      /* the rule keeps its pixel, so every row is 40 */
+  .root[data-lines="2"] .item {
+    min-block-size: var(--size-row-list);                         /* 56: two lines */
   }
   .item[data-href] {
     cursor: pointer;
@@ -32,19 +34,17 @@
     outline-offset: calc(-1 * var(--size-focus-ring));
   }
 
-  /* below 600 px the trailing slot goes under the label, in the label's column */
+  /* the toggle's column, the label, then the trailing slot at the row's end (the same on a phone, where the row is as high as on a desktop) */
   .row {
     display: grid;
-    grid-template-columns: var(--space-6) minmax(0, 1fr);
+    grid-template-columns: var(--size-target-min) minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-1) var(--space-2);
-    min-block-size: var(--size-chip);
+    column-gap: var(--space-3);
+    min-inline-size: 0;
   }
   .toggleCell {
     display: grid;
     place-items: center;
-    align-self: start;
-    min-block-size: var(--size-chip);
   }
   .toggle {
     box-sizing: border-box;
@@ -69,40 +69,27 @@
     outline-offset: var(--size-focus-ring-offset);
   }
   .label {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;                                  /* long text wraps, never truncates (1.4.12) */
+    min-inline-size: 0;                                       /* a row keeps its height: the label's lines are one line each and fade at the edge (the caller's) */
   }
   .item[data-level="1"] .label {
     font-weight: var(--font-weight-regular);
   }
   .trailing {
-    grid-column: 2;
+    grid-column: 3;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-3);
+    justify-content: flex-end;
+    gap: var(--space-3);
     min-inline-size: 0;
   }
-  @media (width >= 600px) {
-    .row {
-      grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
-      column-gap: var(--space-3);
-    }
-    .trailing {
-      grid-column: 3;
-      justify-content: flex-end;
-    }
-  }
-  /* below 600 px the toggle is a 44 px target, and its column and the row grow with it, so a row never overlaps its neighbour's */
+  /* below 600 px the toggle is 24 wide and 44 high (a touch-high target that fits the 44 high row), so the label keeps the room */
   @media (width < 600px) {
     .row {
-      grid-template-columns: var(--size-control-touch) minmax(0, 1fr);
-    }
-    .toggleCell {
-      min-block-size: var(--size-control-touch);
+      column-gap: var(--space-2);
     }
     .toggle {
-      inline-size: var(--size-control-touch);
+      aspect-ratio: auto;
+      min-block-size: var(--size-control-touch);
     }
   }
   .empty {

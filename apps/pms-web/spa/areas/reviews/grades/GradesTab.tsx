@@ -6,10 +6,11 @@ import type { WsGrade } from '@pms/contracts/api';
 import { announce, Button, Card, DataTable } from '@pms/ui';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { PageError } from '../../../shared/layout.tsx';
+import { DashRow } from '../../_kit/dash.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { writeMessage } from '../../../shared/write.ts';
-import { ButtonRow, Muted, Stack } from '../components/layout.tsx';
+import { ButtonRow, Muted } from '../components/layout.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { WriteError } from '../components/fields.tsx';
 import { REVIEWS } from '../copy.ts';
@@ -96,7 +97,8 @@ export function GradesTab(): ReactNode {
     },
     meaning: (draft) => draft.description,
     band: (draft) => REVIEWS.band[draft.band],
-    share: (draft) => (draft.share === null ? G.noShare : `${draft.share}%`),  };
+    share: (draft) => (draft.share === null ? G.noShare : `${draft.share}%`),
+  };
   const sum = drafts.reduce<number>((total, draft) => total + (draft.share ?? 0), 0);
   const anyShare = drafts.some((draft) => draft.share !== null);
   const action = (
@@ -108,28 +110,27 @@ export function GradesTab(): ReactNode {
   return (
     <ReviewsFrame tabs={tabs} current="grades" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
-      <div data-tour="reviews.list">
-        <Stack>
-          <Card
-            as="section"
-            icon="chart"
-            heading={G.heading}
-            info={G.shareHelp}
-            footer={<ButtonRow>{drafts.length >= GRADES_MAX ? null : <Button variant="quiet" onPress={add}>{G.add}</Button>}<Muted aria-live="polite">{anyShare ? G.total(sum) : G.totalNone}</Muted></ButtonRow>}
-          >
-            <DataTable<GradeDraft>
-              flush
-              truncate
-              caption={G.caption}
-              rows={drafts}
-              rowKey={(draft) => draft.id}
-              rowHref={(draft) => reviewsHref(search, { tab: 'grades', grade: draft.id })}
-              columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
-            />
-          </Card>
-          <WriteError message={shown?.shares ?? shown?.count ?? writeMessage(save.error)} />
-        </Stack>
-      </div>
+      <DashRow height="chart" columns="1" tour="reviews.list">
+        <Card
+          as="section"
+          fixed
+          icon="chart"
+          heading={G.heading}
+          info={G.shareHelp}
+          footer={<ButtonRow>{drafts.length >= GRADES_MAX ? null : <Button variant="quiet" onPress={add}>{G.add}</Button>}<Muted aria-live="polite">{anyShare ? G.total(sum) : G.totalNone}</Muted></ButtonRow>}
+        >
+          <DataTable<GradeDraft>
+            flush
+            truncate
+            caption={G.caption}
+            rows={drafts}
+            rowKey={(draft) => draft.id}
+            rowHref={(draft) => reviewsHref(search, { tab: 'grades', grade: draft.id })}
+            columns={GRADE_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}
+          />
+        </Card>
+      </DashRow>
+      <WriteError message={shown?.shares ?? shown?.count ?? writeMessage(save.error)} />
       <GradeDrawer
         draft={editing}
         index={editingIndex}

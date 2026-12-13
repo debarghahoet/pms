@@ -1,7 +1,7 @@
-// A line of the period's figures: its name and a mark of its own at one end, its bar under them and a muted line of detail.
-// Shared by the goals, targets and earlier grades.
+// A line of the period's figures, a two-line list row 56 high: its name with a mark of its own at the end (a status, the period, a
+// grade), and under them its bar beside a muted detail. Each line is one line; a long name fades at its edge. Shared by the goals,
+// targets, 360 feedback and earlier grades.
 import type { ReactNode } from 'react';
-import { Muted } from '../../components/layout.tsx';
 import styles from './context.module.css';
 
 export interface FigureProps {
@@ -17,11 +17,15 @@ export function Figure({ name, aside, bar, detail }: FigureProps): ReactNode {
   return (
     <li className={styles.figure}>
       <div className={styles.head}>
-        <span className={styles.name}>{name}</span>
+        <span className={styles.name} title={name}>{name}</span>
         {aside}
       </div>
-      {bar}
-      {detail === undefined ? null : <Muted>{detail}</Muted>}
+      {bar === undefined && detail === undefined ? null : (
+        <div className={styles.sub}>
+          {bar === undefined ? null : <span className={styles.bar}>{bar}</span>}
+          {detail === undefined ? null : <span className={styles.detail}>{detail}</span>}
+        </div>
+      )}
     </li>
   );
 }
