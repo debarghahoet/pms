@@ -165,7 +165,7 @@ export const WsReviewGoalsContext = z.strictObject({
         title: z.string(),
         status: z.enum(WS_PROGRESS_STATUS),
         progress: z.int().min(0).max(100),
-        /** The objective's share of the person's goals, a whole percent. */
+        /** The objective's share of the goals listed, a whole percent: its weight in its quarter, or, when the period holds several quarters' goals, its share of them all. */
         weight: z.int().min(0).max(100),
         keyResultCount: z.int().min(0),
       }),
