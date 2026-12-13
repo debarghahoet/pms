@@ -367,6 +367,10 @@ describe('a manager: the people below them, and no one else', () => {
     const mine = await home(org.reportA1);
     expect(mine.review).toMatchObject({ cycleState: 'manager_review', next: 'wait', selfSubmitted: false });
     expect(mine.attention.some((a) => a.kind === 'self_review')).toBe(false);
+    // in calibration the ones not written are still owed, as the Reviews page's Team tab counts and calls them "Not written"
+    await run(`UPDATE ws_review_cycle SET state = 'calibration'`);
+    expect((await home(org.managerA)).team?.assessmentsWaiting).toBe(2);
+    await run(`UPDATE ws_review_cycle SET state = 'manager_review'`);
   });
 
   it("shows a published grade to its person only, and asks them to acknowledge it", async () => {

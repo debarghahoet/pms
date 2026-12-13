@@ -225,12 +225,13 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
         ORDER BY c.period_from DESC, c.created_at DESC, c.id LIMIT 1`,
       { me },
     ),
-    // AT.assessments: manager reviews they still owe, by cycle
+    // AT.assessments: manager reviews they still owe, by cycle: from the manager step on, one not written is owed whether or not it can still be (the
+    // Reviews page's Team tab counts the same, and calls the late ones "Not written")
     prepare(
       db,
       `SELECT c.id, c.name, c.manager_due_on, COUNT(*) AS n
          FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id
-        WHERE r.manager_person_id = :me AND c.state = 'manager_review' AND r.manager_submitted_at IS NULL
+        WHERE r.manager_person_id = :me AND c.state IN ('manager_review', 'calibration') AND r.manager_submitted_at IS NULL
         GROUP BY c.id ORDER BY c.manager_due_on IS NULL, c.manager_due_on, c.id LIMIT 5`,
       { me },
     ),
