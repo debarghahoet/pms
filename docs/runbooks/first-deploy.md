@@ -108,6 +108,10 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
    - it runs the @smoke journey.
 2. Read the run's summary. It lists both Worker version IDs and the bundle hashes.
 3. Run `seed-staging` once (Actions, seed-staging, Run workflow). It applies the migrations, then the synthetic seed. Run it again only after staging's database is recreated.
+   - **Staging already has an older seed or a real sign-in:** the seed's guards refuse the run, so use the wipe. Run `seed-staging` with the input `wipe` set to `wipe staging`. It empties `pms-staging` (every table, trigger and view), then migrates and seeds a fresh database, and finishes by checking that a review cycle in calibration has reviews.
+   - **Undo:** the run's summary records the D1 Time Travel bookmark from just before the wipe, with the restore command.
+   - **Order:** sign in to staging as the admin only after the run has finished. A sign-in before the seed puts a real person in the database and the guard trips again.
+   - The wipe never touches `pms-prod`, and its summary shows people counts by `created_via`, never names or emails.
 4. Open `APP_ORIGIN` for staging. Every page shows the staging banner. Sign in as a persona with the access code (08 §A4.1a), or with a build-team Google account once staging's OAuth client exists. Only synthetic data is loaded (08 §13.3).
 
 ## 7. First production release (only once every T-049 condition is met)
