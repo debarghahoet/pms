@@ -95,7 +95,7 @@ jobs:
           db() { npx wrangler d1 execute pms-staging --remote --env staging --config apps/pms-web/wrangler.toml "$@"; }
           db --json --command "SELECT type, name, tbl_name, sql FROM sqlite_master" > "$RUNNER_TEMP/objects.json"
           node db/tools/drop-all.mjs "$RUNNER_TEMP/objects.json" > "$RUNNER_TEMP/drop.sql"
-          echo "drop.sql: $(grep -c '^DROP TABLE' "$RUNNER_TEMP/drop.sql") tables, $(grep -c '^DROP TRIGGER' "$RUNNER_TEMP/drop.sql") triggers, $(grep -c '^DROP VIEW' "$RUNNER_TEMP/drop.sql" || true) views"
+          echo "drop.sql: $(grep -c '^DROP TABLE' "$RUNNER_TEMP/drop.sql") tables, $(grep -c '^DROP TRIGGER' "$RUNNER_TEMP/drop.sql") triggers, $(grep -c '^DROP VIEW' "$RUNNER_TEMP/drop.sql" || true) views, $(grep -c '^UPDATE' "$RUNNER_TEMP/drop.sql" || true) ring breaks"
           db --yes --file "$RUNNER_TEMP/drop.sql"
 
       - name: Wipe 4/4, check that no table is left
