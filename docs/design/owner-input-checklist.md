@@ -42,7 +42,7 @@ Items marked "all" apply to every screen in the release; the others apply where 
 | # | The owner's input | It matches when | Applies to |
 |---|---|---|---|
 | O-14 | Our own scrollbar | No native scrollbar anywhere; the ScrollArea thumb is 4 wide, inset, shows only while scrolling; the sidebar fits without scrolling at 800 high | all |
-| O-15 | Icon sidebar: expands on hover, pin or show-hide button; collapsed means truly collapsed | The rail shows icons only; it opens as an overlay on hover; a pin button keeps it open; no scrollbar, no hidden labels taking width, tooltips beside their icons | shell |
+| O-15 | (13 Dec, replaces the 10 Dec hover sidebar) "When the bar is collapsed, it's not like a full height thing … a big long pill … an individual element in the screen." "When the panel is closed, when you hover on the logo, it reveals the … sidebar extendable thing", which extends it into the full sidebar. The sidebar popping up on hover is "counterintuitive … under optimized". "The main thing that is throwing off the entire platform is the sidebar. I want that sidebar to be great." | Closed, the sidebar is a floating pill as tall as its icons, set in from the window's edges, with radii and padding as in ui-standards 3.7d; it never opens on hover; pointing at or focusing the mark turns it into the open-sidebar button, and a click opens the full-height sidebar with labels and a close button; the choice is remembered from the first paint; opening and closing glide by transform and opacity with no layout shift (3.7e, 3.7f); tooltips beside the icons; no scrollbar at 1440×800 | shell |
 | O-16 | Header icons and list icons must differ | A tinted tile appears only in card headers; list rows use a bare muted glyph | all |
 | O-17 | No hover states | No hover styling on cards, tiles, rows or charts; nothing appears only on hover; controls may shift their own fill by one step | all |
 | O-18 | A separate variant for each use | Page tabs, a view switch, PeriodPicker, FilterSelect and ComboBox are each used for their own job; no segmented row for data-driven sets | all |
@@ -70,6 +70,7 @@ Items marked "all" apply to every screen in the release; the others apply where 
 | O-30 | Design screens look real | Captures use demo data, show no staging banner, and contain no wrong values (no thousandths errors) | all captures |
 | O-31 | Accessible | axe passes with no violations; focus is visible; targets at least 24; contrast passes | all |
 | O-32 | Fast, fluid motion; zero layout shift | Motion only on transform and opacity with the motion tokens; reduced motion respected; CLS 0.000 | all |
+| O-35 | (13 Dec) "Go through all the animations … the tutorials don't feel well animated." | Every kind of thing moves the one way ui-standards Motion gives it (tooltips, menus, dialogs, drawers and their steps, tabs, messages, data arriving, page changes); the tour starts, moves between steps on a page (the card glides, the spotlight cross-fades) and ends as its rule says, never jumping or jittering; nothing loops or animates on its own | all, tour |
 
 ## Deliverables that come with the final release
 

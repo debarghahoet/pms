@@ -78,7 +78,10 @@ Grouping reads from space before colour or lines. Each level's gap is strictly l
 | 3.7 No native scrollbars. Every scrolling area is the kit's ScrollArea, and `overflow: auto` or `scroll` appears only in its styles. Dialogs, popovers, the tour, tabs that overflow, and the forms in drawers use it too. | lint |
 | 3.7a The ScrollArea's look: a 4 thumb, inset 4 from the edge, fully rounded, in ink at 20%. There is no track. It shows while the content scrolls and fades out 800 ms after; it never appears on hover. At rest, a soft fade at the edge signals that there is more content. | test |
 | 3.7b The sidebar fits without scrolling at 1440×800 and taller. It scrolls only on shorter screens. | test |
-| 3.7c The sidebar holds navigation only. The guided tours and Help live in the person menu; the pin is an icon button beside the mark. | review |
+| 3.7c The sidebar holds navigation only. The guided tours and Help live in the person menu. It opens and closes by a click: in the pill, the mark itself is the "Open sidebar" button; in the open panel, a "Close sidebar" icon button sits beside the mark. | review |
+| 3.7d The owner's rule (13 Dec): closed, the sidebar is a floating pill, not a strip from top to bottom. From 1024 px the pill sits 12 from the window's top and start edges, 56 wide, as tall as what it holds (never the window's height), fully rounded (radius 28), on the surface colour with a 1 border and `--shadow-1`. It holds the mark and the navigation icons as 40 round buttons with 8 padding around them, so the pill's radius is the buttons' 20 plus the 8 (nested radii). The page's content starts 32 (the gutter) after the pill's end edge. On a window too short for every icon, the icons scroll inside the pill (ScrollArea) and the pill stops 12 above the bottom edge. | test |
+| 3.7e The owner's rule (13 Dec): the sidebar never opens on hover. Pointing at a navigation icon shows only its tooltip beside it. Pointing at or focusing the mark swaps it for the open-sidebar icon (a cross-fade on opacity, `--motion-fast`), which is the button's look while the pointer or focus is on it; its tooltip says "Open sidebar". A click opens the full sidebar: a panel from the top of the window to the bottom, 256 wide, with the mark, the product word, the close button and every item's label. The choice is remembered, and the first paint is already the remembered one. | test |
+| 3.7f Opening and closing move by transform and opacity only (Motion, below): the panel slides in from the start edge while the pill fades out, and the page's content glides from its old start to its new one (its new place is set at once and it is drawn from the old place back to zero, so nothing is a layout shift). Closing runs the same way back, with the exit easing. | test |
 | 3.8 Details live behind a click: a drawer for one item, an expanding row for a breakdown, a dialog only to confirm. The default view shows the summary. | review |
 
 ## 4. One look for each kind of thing
@@ -133,7 +136,7 @@ Rules:
 | Table below 600 px | Each row becomes a card: the row header is its title, then one "label  value" line per column. The label column is as wide as the longest label, up to two fifths of the card, and a label breaks only between words, never inside one ("Assessment", not "Assess / ment"). Every value in a card starts at the same x. A value wraps rather than fading out. | test |
 | Segmented control | A grey track with a white active pill, used for switching views. Tabs are not used for this. | review |
 | Tabs | The owner's rule (10 Dec): every page's tabs look like the segmented control (Targets' "My targets / Team targets"): a grey track (radius 14, inset 4) holding 32 pills, the selected tab the white raised pill. No underlined tabs anywhere. The track is 40, and selecting changes colour and shadow only. | test |
-| Guided tour | The owner's rule (10 Dec): the tour never jitters or shifts. The spotlight and card are placed by `translate` from a corner that never moves, so following a target or changing step is never a layout shift. The card keeps one size from step to step (every step's words share one cell), so its buttons never move. On Back or Next the spotlight closes (the dim stays whole, and a page change does not cross-fade over it) and the card fades out at once. Both come back only when the next target has stopped moving, and they never point at a page that is still changing or jump twice. | test |
+| Guided tour | The owner's rule (10 Dec): the tour never jitters or shifts. The spotlight and card are placed by `translate` from a corner that never moves, so following a target or changing step is never a layout shift. The card keeps one size from step to step (every step's words share one cell), so its buttons never move. The owner's rule (13 Dec): the tour feels well animated. It starts with the dim fading in (`--motion-slow`), then the spotlight fades in on the first target and the card rises 8 into place as it fades in (`--motion-base`). On Back or Next, when the next target is on the same page, already in view and still, the card glides to its new place (translate, `--motion-slow`, `--motion-ease`) while the spotlight cross-fades from the old target to the new one (opacity); the words change inside the card as it moves (old words fade out, new words fade in, `--motion-fast`). When the next target needs a scroll or another page, the spotlight closes (the dim stays whole, and a page change does not cross-fade over it) and the card fades out at once; the page scrolls smoothly; both come back only when the next target has stopped moving, and they never point at a page that is still changing or jump twice. Finishing or skipping fades everything out together (`--motion-base`, exit easing). Under reduced motion every one of these is a cut. | test |
 | Progress against pace | One bar: the fill shows achievement and a tick marks where the pace says it should be. Never two bars. | review |
 
 ### States: no hover states
@@ -151,6 +154,28 @@ The owner's rule (10 Dec): no hover states.
   - The global ring sits in the base layer, and a component's own ring always beats it. Every built stylesheet opens with the layer order (`@layer reset, tokens, base, components;`). **test** (`check:spa`)
 - Selected states live only in controls: the current navigation item, the active segment, checked rows. Content blocks are never shown as selected. **review**
 - Chart tooltips and the crosshair on hover are data, not a hover state, and they stay. **review**
+
+### Motion: one way to move for each kind of thing
+
+The owner's rule (13 Dec): every animation is reviewed, and each one feels considered. Motion explains where something came from and where it went; it never decorates.
+
+- Only `transform` and `opacity` animate. No width, height, inset, margin, padding, `clip-path`, colour or shadow transitions, except a control's one-step hover fill or ink (States, above), which is instant. **lint** (every `transition` and `animation` in kit and screen styles names only transform or opacity, or is a control's hover)
+- Durations and easings are the motion tokens only: `--motion-fast` (120) for tooltips, icon swaps and words changing in place; `--motion-base` (160) for menus, popovers, selects, chips, tab indicators and messages; `--motion-slow` (200) for drawers, dialogs, the sidebar and the tour's moves. Entering uses `--motion-ease`; leaving uses `--motion-ease-exit` and the next shorter token, so leaving is quicker than arriving. **lint**
+- Each kind of thing moves one way:
+  - Tooltip: fades in beside its trigger, no movement; it fades out at once.
+  - Menu, popover, select list and date picker: fades in and moves 4 from its trigger's side; it leaves by fading.
+  - Dialog: the scrim fades in; the dialog fades in and grows from 0.98 to 1.
+  - Drawer: the scrim fades in; the drawer slides in from the end edge. Its steps change by a cross-fade with an 8 move in the direction of travel (Next from the end side, Back from the start side); its frame and buttons never move.
+  - Sidebar: as in 3.7f.
+  - Tabs and segmented controls: the selected mark glides from the old option to the new one.
+  - Inline message and notice: fades in and rises 8; it leaves by fading.
+  - A folded section ("More options"): its content appears at full size and fades in; nothing animates height.
+  - Data arriving: the skeleton's boxes are the content's boxes, so the content only fades in (`--motion-fast`); KPI values count up once, on their first data.
+  - Page change: the shell never moves; the new page's content fades in (`--motion-fast`).
+  - The tour: as in its row under Other kinds.
+- Nothing moves on its own: no loops, pulses or attention effects, except a spinner while something is busy. Nothing animates on a later visit to the same data. **review**
+- Under reduced motion every duration is 0 (the tokens do this), count-ups show their final value, and every move above is a cut. **test**
+- Motion never causes a layout shift: anything that moves is out of flow or moves by transform, and a page's layout is final on its first paint (CLS 0.000). **test**
 
 ### A separate variant for each use
 
