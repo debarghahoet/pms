@@ -138,7 +138,7 @@
     grid-area: 1 / 1;
     display: grid;
     place-items: center;
-    border-radius: inherit;
+    border-radius: max(var(--radius-2), calc(var(--nest-r) - var(--nest-inset)));
     transition-property: opacity;
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease);
