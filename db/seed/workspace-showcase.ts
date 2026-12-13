@@ -222,6 +222,36 @@ const LAST_DEPARTMENT_GOALS: readonly { dept: DeptKey; plan: GoalPlan }[] = [
   { dept: 'leadership', plan: { person: 'leadership.member.a', title: 'Hold the quarterly planning', weight: 0, keyResults: [kr('Department plans agreed', 'number', 0, 4, 3, 'step', { unit: 'plans' })] } },
 ];
 
+/**
+ * Everyone else of the working departments has a goal and half of them a target, so a head's team page and Insights read as a company's would, not
+ * with a dash for most of its people. Each is one goal with one key result, near the pace of the quarter; the words depend on the department.
+ */
+const GENERIC: Readonly<Partial<Record<DeptKey, readonly (readonly [string, string])[]>>> = {
+  tech: [
+    ['Reduce production incidents', 'Incidents followed up and closed'],
+    ['Improve the test coverage of the owned services', 'Services above the coverage line'],
+    ['Shorten the release cycle', 'Releases on the new pipeline'],
+    ['Write the runbooks for the owned services', 'Runbooks written and reviewed'],
+    ['Cut cloud spend on the owned services', 'Spend reduction reached'],
+  ],
+  product: [
+    ['Improve the first-week experience', 'Customer interviews turned into changes'],
+    ['Define the success measures for the next release', 'Measures agreed and tracked'],
+    ['Tidy the product backlog', 'Items refined and ranked'],
+  ],
+  marketing: [
+    ['Lift conversion on the main campaign', 'Share of the conversion goal reached'],
+    ['Publish the content plan for the quarter', 'Pieces published'],
+    ['Run the creative tests for the quarter', 'Tests completed'],
+    ['Keep the weekly scorecard current', 'Weeks entered on time'],
+  ],
+  people: [
+    ['Answer employee questions within a day', 'Questions answered within a day'],
+    ['Keep the people records correct', 'Records verified'],
+  ],
+};
+const GENERIC_TARGETS: Readonly<Partial<Record<DeptKey, string>>> = { tech: 'Pull requests reviewed', product: 'Customer calls held', marketing: 'Creative assets shipped', people: 'Employee questions closed' };
+
 /** Tech Manager A's goals of the last quarter, closed. */
 const LAST_GOALS: readonly GoalPlan[] = [
   {
@@ -617,6 +647,7 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
   const seededGoals = new Set(PLANS.map((p) => p.key));
   const seededClosed = new Set(PLANS.filter((p) => p.closed !== undefined).map((p) => p.key));
   const seededTargets = new Set(PLANS.filter((p) => p.targets.length > 0).map((p) => p.key));
+  const genericPeople: string[] = [];
   const counter = new Map<string, number>();
   const next = (person: string, closed: boolean): number => {
     const k = `${closed ? 'last' : 'now'}|${person}`;
@@ -630,6 +661,23 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     goal(plan, n, q, false, { parent: parentOf(org, plan.person, n) });
   }
   for (const plan of LAST_GOALS) if (!seededClosed.has(plan.person)) goal(plan, next(plan.person, true), last, true);
+  // everyone else of the working departments
+  const planned = new Set([...GOALS, ...OTHER_GOALS].map((plan) => plan.person));
+  const generic = org.people.filter(
+    (p) => p.status === 'active' && GENERIC[p.spec.dept] !== undefined && p.spec.manager !== undefined && !p.spec.key.endsWith('.head') && !seededGoals.has(p.spec.key) && !planned.has(p.spec.key),
+  );
+  const share = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
+  for (const person of generic) {
+    const pool = GENERIC[person.spec.dept] ?? [];
+    const h = Number.parseInt(seedId('generic', person.spec.key).slice(0, 8), 16);
+    const [title, keyResult] = pool[h % pool.length] as readonly [string, string];
+    const status: Status = h % 10 < 7 ? 'on_track' : h % 10 < 9 ? 'at_risk' : 'off_track';
+    const pace = status === 'on_track' ? 1.05 : status === 'at_risk' ? 0.8 : 0.55;
+    const now = Math.max(6, Math.min(97, Math.round(100 * share * pace * (0.9 + ((h >>> 8) % 20) / 100))));
+    const n = next(person.spec.key, false);
+    goal({ person: person.spec.key, title, weight: 100, keyResults: [kr(keyResult, 'percent', 0, 100, now, status === 'at_risk' ? 'stall' : 'steady', { status })] }, n, q, false, { parent: parentOf(org, person.spec.key, n) });
+  }
+  genericPeople.push(...generic.filter((p, i) => i % 2 === 0).map((p) => p.spec.key));
   writeDrafts(w, org);
   for (const [key, sum] of weights) if (sum !== 100) throw new Error(`seed: ${key} has goal weights adding to ${sum}, not 100`);
 
@@ -709,6 +757,14 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     if (seededTargets.has(t.person)) continue;
     const frac = t.aggregation === 'sum' ? Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED) : t.share;
     target(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, t.quiet ?? 0);
+  }
+  for (const person of genericPeople) {
+    const dept = org.get(person).spec.dept;
+    const metric = GENERIC_TARGETS[dept] ?? '';
+    const h = Number.parseInt(seedId('generic-target', person).slice(0, 8), 16);
+    const t: TargetPlan = { person, metric, unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 50, share: 0.6 + (h % 40) / 100 };
+    const frac = Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED);
+    target(t, Math.round(t.target * frac), q, `now.${person}.${metric}`, 0);
   }
   for (const [person, metric, goalValue, share] of LAST_TARGETS) {
     target({ person, metric, unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: goalValue }, Math.round(goalValue * share), last, `last.${person}.${metric}`, 0);
