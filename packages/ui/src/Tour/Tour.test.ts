@@ -5,7 +5,7 @@ import { type ReactElement, createElement as h, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unmountAnnouncer } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { moduleCss } from '../testing/moduleCss.ts';
-import { placeTourCard } from './geometry.ts';
+import { SPOT_PAD, SPOT_RADIUS, dimPath, placeTourCard } from './geometry.ts';
 import { Tour } from './Tour.tsx';
 import type { TourOutcome, TourStep } from './tourTypes.ts';
 
@@ -562,6 +562,22 @@ describe('Tour motion', () => {
     const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
     const rule = [...css.matchAll(/\.dim\s*\{([^}]*)\}/g)].map((m) => m[1]).join(';');
     expect(rule).not.toMatch(/transition|animation|opacity/);
+  });
+});
+
+describe('the dim\'s cut-outs', () => {
+  it('are as far from the target and as round as the slot\'s CSS says (--space-1 and --radius-popover)', async () => {
+    const tokens = await moduleCss(new URL('../tokens.css', import.meta.url));
+    const px = (name: string): number => Number.parseFloat(new RegExp(`${name}:\\s*([\\d.]+)px`).exec(tokens)?.[1] ?? 'NaN');
+    expect([SPOT_PAD, SPOT_RADIUS]).toEqual([px('--space-1'), px('--radius-12')]);
+    expect(tokens).toMatch(/--radius-popover:\s*var\(--radius-12\)/);
+  });
+
+  it('leave out a second cut-out that overlaps the first, so the dim never fills in where they meet', () => {
+    const apart = dimPath([{ left: 0, top: 0, width: 50, height: 20 }, { left: 200, top: 0, width: 50, height: 20 }]);
+    const together = dimPath([{ left: 0, top: 0, width: 50, height: 20 }, { left: 20, top: 0, width: 50, height: 20 }]);
+    expect(apart.match(/M/g)).toHaveLength(3);
+    expect(together.match(/M/g)).toHaveLength(2);
   });
 });
 
