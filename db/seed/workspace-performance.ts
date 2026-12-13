@@ -146,8 +146,8 @@ const hashOf = (text: string): number => Number.parseInt(seedId('calibration', t
  * own people and Tech Manager A are in it, then his other reports, then others of the three teams by name; each has a manager on the
  * as-of day. In grade order by a hash of the key, so the grades do not follow the names. */
 function calibrationPeople(org: Org): string[] {
-  // the heads are in the cycle too, reviewed by the leadership member, so each head's Reviews page is not empty
-  const keys = [...PLANS.map((p) => p.key), MANAGER_REVIEWED, 'tech.head', 'product.head', 'marketing.head'];
+  // the heads, the head of People and the admin are in the cycle too (each reviewed by their own manager), so their Reviews page is not empty
+  const keys = [...PLANS.map((p) => p.key), MANAGER_REVIEWED, 'tech.head', 'product.head', 'marketing.head', 'people.hr.sponsor', 'people.hr.admin.a'];
   const taken = new Set(keys);
   const eligible = org.people
     .filter((p) => !taken.has(p.spec.key) && p.status === 'active' && ['tech', 'product', 'marketing'].includes(p.spec.dept) && org.managerOn(p.spec.key, org.asOf) !== undefined)
