@@ -2,7 +2,7 @@
 // which getting-started lists show.
 import type { Task, WsHomeAttention, WsHomeChecklist } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
-import { attentionHref, attentionRows, checklistView, dueText, firstName, taskRow, urgencyOf, whenText } from './model.ts';
+import { attentionHref, attentionRows, checklistView, dueText, taskRow, upNextMeetings, urgencyOf, whenText } from './model.ts';
 import { homeHref, homeSearch } from './route.ts';
 
 const TODAY = '2026-12-09';
@@ -142,9 +142,26 @@ describe('the getting-started lists', () => {
   });
 });
 
-describe('the greeting', () => {
-  it('takes the first name', () => {
-    expect(firstName('  Tech   Engineer A ')).toBe('Tech');
+describe('Up next', () => {
+  const meeting = (n: number) => ({ id: id(n), with: { id: id(1), displayName: 'Tech Manager A' }, scheduledOn: '2026-12-10', startTime: null });
+  const soon = (n: number | null): WsHomeAttention => ({ kind: 'meeting_soon', id: n === null ? null : id(n), title: null, detail: 'Tech Manager A', dueOn: '2026-12-10', count: 1 });
+  const upcoming = [meeting(60), meeting(61), meeting(62)];
+
+  it('lists every meeting when the attention list holds none of them', () => {
+    expect(upNextMeetings(upcoming, attentionRows([], [], TODAY)).map((m) => m.id)).toEqual([id(60), id(61), id(62)]);
+  });
+
+  it('leaves out a meeting that is a row of the attention list, so no fact is shown twice', () => {
+    expect(upNextMeetings(upcoming, attentionRows([soon(60), soon(62)], [], TODAY)).map((m) => m.id)).toEqual([id(61)]);
+  });
+
+  it('leaves out all of them when the attention list groups the next 1:1s into one row, and has nothing left to show', () => {
+    expect(upNextMeetings(upcoming, attentionRows([soon(null)], [], TODAY))).toEqual([]);
+  });
+
+  it('keeps a meeting whose action items are in the list: that row is about the follow-ups, not the meeting', () => {
+    const items: WsHomeAttention[] = [{ kind: 'action_items_due', id: id(60), title: null, detail: 'Tech Manager A', dueOn: '2026-12-08', count: 2 }];
+    expect(upNextMeetings(upcoming, attentionRows(items, [], TODAY))).toHaveLength(3);
   });
 });
 

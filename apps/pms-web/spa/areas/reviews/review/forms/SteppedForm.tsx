@@ -1,5 +1,5 @@
-// A review form shown one part at a time: the kit's FormSteps (the step list, the current part, Previous and Next) inside a FormShell,
-// whose footer keeps the save status and hint and shows the send action only on the last part. Next is a move, never a send: it validates
+// A review form shown one part at a time, in a drawer: the kit's FormSteps (the step list, the current part, Previous and Next) inside a
+// FormShell in its drawer layout, whose footer keeps the save status and hint and shows the send action only on the last part. Next is a move, never a send: it validates
 // nothing and writes nothing but the draft the form already saves. Sending checks every part, and goes to the first part with something to
 // fix, so the error summary's links land on a field that is in the page. The forms bring their parts, their checks and their send.
 import { FormShell, FormSteps } from '@pms/ui';
@@ -26,8 +26,12 @@ export interface FormPart {
 }
 
 export interface SteppedFormProps<D> {
+  /** Names the drawer's scrolling body: the drawer's title. */
+  title: string;
   /** Named: the list of parts ("Parts of this form"). */
   label: string;
+  /** What the last send was refused for, said above the parts, where the person is looking. */
+  notice?: ReactNode;
   parts: readonly FormPart[];
   draft: D;
   /** Saves the draft without a toast; resolves with the time it was saved. */
@@ -41,13 +45,15 @@ export interface SteppedFormProps<D> {
   hint: string;
 }
 
-export function SteppedForm<D>({ label, parts, draft, save, check, send, submitLabel, pendingLabel, hint }: SteppedFormProps<D>): ReactNode {
+export function SteppedForm<D>({ title, label, notice, parts, draft, save, check, send, submitLabel, pendingLabel, hint }: SteppedFormProps<D>): ReactNode {
   const [current, setCurrent] = useState(0);
   const [errors, setErrors] = useState<readonly FieldError[]>([]);
   const last = current >= parts.length - 1;
   const errorOf = (fieldId: string): string | undefined => errors.find((error) => error.fieldId === fieldId)?.message;
   return (
     <FormShell
+      layout="drawer"
+      label={title}
       variant="draft"
       draft={draft}
       onSave={async () => formatTime((await save(draft)).at)}
@@ -72,6 +78,7 @@ export function SteppedForm<D>({ label, parts, draft, save, check, send, submitL
       pendingLabel={pendingLabel}
       hint={hint}
     >
+      {notice}
       <FormSteps
         aria-label={label}
         steps={parts.map((part) => ({ id: part.id, label: part.label, done: part.done, content: part.content(errorOf) }))}

@@ -14,7 +14,7 @@ export const SIGNING_IN = 'Signing you in…';
  */
 export const SIGN_IN_PAGE = {
   title: 'Sign in',
-  headline: 'Goals, conversations and reviews, in one place.',
+  headline: 'See how your work adds up to the company’s goals.',
   lead: 'Follow goals from the company down to each person, and run feedback and reviews alongside them.',
   note: 'Only people your HR team has invited can sign in.',
   action: `Sign in with ${IDENTITY_PROVIDER}`,

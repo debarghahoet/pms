@@ -20,7 +20,7 @@ import reviewStyles from './review/review.module.css';
 const reviewsApi = getRouteApi('/signed-in/reviews');
 
 const NO_CELL = () => null;
-const SUMMARY_IDS = ['person', 'manager', 'period', 'selfDue', 'managerDue'] as const;
+const SUMMARY_IDS = ['role', 'manager', 'period', 'selfDue', 'managerDue'] as const;
 
 /** Lines of text-height bars where a card's words will be, hidden from a screen reader. */
 function SkeletonLines({ lines }: { lines: readonly `${number}%`[] }): ReactNode {

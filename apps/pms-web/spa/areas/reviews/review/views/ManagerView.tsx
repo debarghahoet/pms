@@ -1,7 +1,7 @@
 // The manager's assessment as read-only text: what was written, the grade and potential proposed, and the promotion
 // recommendation. Nothing here writes.
 import type { WsReviewDetail } from '@pms/contracts/api';
-import { PlainText, StatusChip, SummaryList } from '@pms/ui';
+import { PlainText, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDateTime } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
@@ -24,7 +24,7 @@ export function ManagerView({ detail }: { detail: WsReviewDetail }): ReactNode {
       value:
         promotion === null ? null : (
           <Stack gap="tight">
-            <StatusChip>{promotion.recommended ? M.recommended : M.notRecommended}</StatusChip>
+            <span>{promotion.recommended ? M.recommended : M.notRecommended}</span>
             {promotion.recommended && promotion.note !== '' ? <PlainText text={promotion.note} /> : null}
           </Stack>
         ),

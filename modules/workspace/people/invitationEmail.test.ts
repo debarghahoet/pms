@@ -15,7 +15,7 @@ describe('the words', () => {
     expect(text).toBe(
       [
         "You're invited to the Synthetic performance workspace",
-        'Admin Person invited you to join. Use it for your goals, 1:1s, feedback and reviews, all in one place.',
+        'Admin Person invited you to join. Set your goals and see how they are going.',
         `Accept invitation: ${ORIGIN}/sign-in?return=%2Fhome`,
         'Sign in with your work Google account.',
         "You're getting this email because Admin Person added you to the Synthetic performance workspace. You don't need to reply.",
@@ -25,7 +25,7 @@ describe('the words', () => {
 
   it('are the copied invitation when no one is named: the same sentences, without the inviter and the footer', () => {
     expect(invitationText(ORIGIN)).toBe(
-      "You're invited to the performance workspace\n\nUse it for your goals, 1:1s, feedback and reviews, all in one place.\n\nAccept invitation: https://app.synthetic.example/sign-in?return=%2Fhome\n\nSign in with your work Google account.",
+      "You're invited to the performance workspace\n\nSet your goals and see how they are going.\n\nAccept invitation: https://app.synthetic.example/sign-in?return=%2Fhome\n\nSign in with your work Google account.",
     );
     expect(invitationText('')).toContain('Sign in at the address you were given.');
     expect(signInLink('https://app.synthetic.example/')).toBe('https://app.synthetic.example/sign-in?return=%2Fhome');
@@ -96,7 +96,7 @@ describe('the HTML', () => {
     const strip = page.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '\n').replace(/&#39;/g, "'").replace(/&zwnj;|&nbsp;/g, '');
     for (const sentence of [
       "You're invited to the Synthetic performance workspace",
-      'Admin Person invited you to join. Use it for your goals, 1:1s, feedback and reviews, all in one place.',
+      'Admin Person invited you to join. Set your goals and see how they are going.',
       'Sign in with your work Google account.',
       "You're getting this email because Admin Person added you to the Synthetic performance workspace. You don't need to reply.",
     ]) {

@@ -73,7 +73,7 @@ const KPI = {
 
 const ATTENTION = {
   title: 'Needs your attention',
-  more: 'More for needs your attention',
+  more: 'More for the attention list',
   empty: 'Nothing needs you right now.',
   viewAll: (count: number): string => `View all ${count}`,
   showFewer: 'Show fewer',
@@ -108,9 +108,7 @@ export const TEAM = {
     caption: 'People on your team',
     more: 'More for people',
     openInsights: 'Open Insights',
-    columns: { person: 'Person', lastOneOnOne: 'Last 1:1', review: 'Review', attention: 'Attention', progress: 'Goal progress', targets: 'Targets' },
-    /** An attention count's accessible name: the figure alone says little. */
-    attentionName: (n: number): string => `${plural(n, 'item needs', 'items need')} attention`,
+    columns: { person: 'Person', lastOneOnOne: 'Last 1:1', review: 'Review', progress: 'Goal progress', targets: 'Targets' },
     noMatch: { direct: 'No one reports to you directly.', attention: 'No one needs attention right now.' },
     stage: STAGES,
     none: '—',

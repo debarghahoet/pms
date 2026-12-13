@@ -14,7 +14,10 @@ const T = HOME_PAGE.team;
 
 type Person = NonNullable<WsHome['team']>['people'][number];
 
-/** The manager's six counts as the kit's summary row: label over value, each count that has records behind it a link. */
+/**
+ * The manager's four counts as the kit's summary row: label over value, each count that has records behind it a link. The goals to
+ * approve and the manager reviews to write are rows of "Needs your attention", so they are not counted here again (ui-standards 5.3).
+ */
 export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> }): ReactNode {
   const link = (term: string, value: string, href: string): ReactNode => <FactLink term={term} href={href}>{value}</FactLink>;
   return (
@@ -25,8 +28,6 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
         { id: 'progress', label: T.progress, value: team.averageProgress === null ? <span title={T.emptyAvg}>{HOME_PAGE.noFigure}<VisuallyHidden elementType="span">{`. ${T.emptyAvg}`}</VisuallyHidden></span> : HOME_PAGE.percent(team.averageProgress) },
         { id: 'risk', label: T.atRisk, value: link(T.atRisk, formatCount(team.goalsAtRisk), '/goals?view=team') },
         { id: 'behind', label: T.behind, value: link(T.behind, formatCount(team.targetsBehind), '/targets?view=team&pace=behind') },
-        { id: 'approvals', label: T.approvals, value: link(T.approvals, formatCount(team.approvalsWaiting), '/goals?view=team') },
-        { id: 'assessments', label: T.assessments, value: link(T.assessments, formatCount(team.assessmentsWaiting), '/reviews?tab=team') },
       ]}
     />
   );

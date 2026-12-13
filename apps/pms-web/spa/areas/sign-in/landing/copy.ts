@@ -9,7 +9,7 @@ export const MODULES_SECTION = { title: "What's inside" } as const;
 export const MODULES: readonly { icon: IconName; title: string; text: string }[] = [
   { icon: 'goal', title: 'Goals and OKRs', text: 'Goals run from the company down to each person.' },
   { icon: 'target', title: 'Targets', text: 'Entries and pace for roles that run on numbers.' },
-  { icon: 'calendar', title: '1:1s', text: 'Agendas, notes and action items in one place.' },
+  { icon: 'calendar', title: '1:1s', text: 'Notes and follow-ups from each conversation.' },
   { icon: 'message', title: '360 feedback', text: 'Ask peers and reports how your work lands.' },
   { icon: 'clipboard', title: 'Reviews and calibration', text: 'Self and manager reviews, then a 9-box.' },
   { icon: 'insights', title: 'Insights', text: 'Progress and trends across teams and quarters.' },
