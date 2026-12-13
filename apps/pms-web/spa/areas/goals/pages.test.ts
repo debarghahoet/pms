@@ -314,60 +314,63 @@ describe('Goals: creating one', () => {
 });
 
 describe('Goals: approval from the Team tab', () => {
-  it('lists what waits for the manager and approves a goal at once', async () => {
+  const approvalsWorker = (decisions: unknown[]) => {
     const waiting = goal(7, { title: 'Reduce build time', owner: REPORT, state: 'draft', approvalState: 'submitted', weight: 40 });
-    let approved = false;
-    const posted: unknown[] = [];
     const worker = signedIn(
       { capabilities: ['workspace.manager'] },
       {
         ...on(WS_OKR_ENDPOINTS['API-200'], ({ query }) =>
-          query?.view === 'approvals' ? listOf(approved ? [] : [waiting], { previous: null }) : listOf([goal(8, { title: 'Mentor two engineers', owner: REPORT })], { previous: null }),
+          query?.view === 'approvals' ? listOf([waiting], { previous: null }) : listOf([goal(8, { title: 'Mentor two engineers', owner: REPORT })], { previous: null }),
         ),
         ...on(WS_OKR_ENDPOINTS['API-217'], () => ({ ...CONTEXT, can: { ...CONTEXT.can, assign: true } })),
+        ...on(WS_OKR_ENDPOINTS['API-202'], () => detailOf(waiting, { can: { edit: false, submit: false, decide: true, changeState: false, addKeyResult: false, alignChild: false } })),
+        ...on(WS_OKR_ENDPOINTS['API-211'], () => ({ items: [] })),
+        ...on(WS_OKR_ENDPOINTS['API-212'], () => ({ items: [] })),
+        ...on(WS_OKR_ENDPOINTS['API-215'], () => ({ items: [] })),
         ...on(WS_OKR_ENDPOINTS['API-205'], ({ body }) => {
-          posted.push(body);
-          approved = true;
+          decisions.push(body);
           return { id: waiting.id };
         }),
       },
     );
+    return { worker, waiting };
+  };
+
+  it('lists what waits for the manager, one row each, and repeats no buttons: the row is the target (O-03)', async () => {
+    const { worker, waiting } = approvalsWorker([]);
     await openGoals(worker, '/goals?view=team');
-    expect(within(screen.getAllByRole('tablist', { name: GOALS.tabs.label })[0] as HTMLElement).getAllByRole('tab').map((tab) => tab.textContent)).toContain('Team');
     const section = screen.getByRole('region', { name: GOALS.approvals.title });
     expect(section.getAttribute('data-component')).toBe('card'); // a table with a title is a card, as the goals list's is
     expect(within(section).getByRole('heading', { level: 2, name: GOALS.approvals.title })).toBeTruthy();
-    expect(within(section).getByText('Reduce build time')).toBeTruthy();
-    expect(within(section).getByRole('button', { name: GOALS.approvals.returnLabel('Reduce build time') })).toBeTruthy();
-    await act(() => fireEvent.click(within(section).getByRole('button', { name: GOALS.approvals.approveLabel('Reduce build time') })));
-    expect(within(section).queryByText('Reduce build time')).toBeNull(); // gone as the press lands
-    await waitFor(() => expect(posted).toEqual([{ decision: 'approve' }]));
+    const link = within(section).getByRole('link', { name: /Reduce build time/ });
+    expect(link.getAttribute('href')).toContain(`objective=${waiting.id}`); // opens the goal, where it is approved or returned
+    expect(within(section).queryAllByRole('button', { name: new RegExp(`^(${GOALS.approvals.approve}|${GOALS.approvals.returnIt})\\b`) })).toHaveLength(0);
+  });
+
+  it('approves a goal from the goal the row opens', async () => {
+    const decisions: unknown[] = [];
+    const { worker } = approvalsWorker(decisions);
+    await openGoals(worker, `/goals?view=team&objective=${fakeId(7)}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Reduce build time' });
+    const approve = await within(drawer).findByRole('button', { name: GOALS.approvals.approve });
+    await act(() => fireEvent.click(approve));
+    await waitFor(() => expect(decisions).toEqual([{ decision: 'approve' }]));
     expect((await screen.findAllByText(GOALS.approvals.approved)).length).toBeGreaterThan(0);
-    expect(within(section).getByText(GOALS.empty.approvals)).toBeTruthy();
   });
 
   it('needs a note to return a goal, and sends it with the decision', async () => {
-    const waiting = goal(7, { title: 'Reduce build time', owner: REPORT, state: 'draft', approvalState: 'submitted' });
-    const posted: unknown[] = [];
-    const worker = signedIn(
-      { capabilities: ['workspace.manager'] },
-      {
-        ...on(WS_OKR_ENDPOINTS['API-200'], ({ query }) => listOf(query?.view === 'approvals' ? [waiting] : [], { previous: null })),
-        ...on(WS_OKR_ENDPOINTS['API-217'], () => ({ ...CONTEXT, can: { ...CONTEXT.can, assign: true } })),
-        ...on(WS_OKR_ENDPOINTS['API-205'], ({ body }) => {
-          posted.push(body);
-          return { id: waiting.id };
-        }),
-      },
-    );
-    await openGoals(worker, '/goals?view=team');
-    await act(() => fireEvent.click(within(screen.getByRole('region', { name: GOALS.approvals.title })).getByRole('button', { name: GOALS.approvals.returnLabel('Reduce build time') })));
-    const dialog = await screen.findByRole('dialog', { name: GOALS.approvals.returnTitle });
-    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: GOALS.approvals.returnConfirm })));
-    expect(await within(dialog).findByText(GOALS.approvals.needNote)).toBeTruthy();
-    typeInto(within(dialog).getByRole('textbox', { name: GOALS.approvals.returnNote }), 'Make the target measurable.');
-    await act(() => fireEvent.click(within(dialog).getByRole('button', { name: GOALS.approvals.returnConfirm })));
-    await waitFor(() => expect(posted).toEqual([{ decision: 'return', note: 'Make the target measurable.' }]));
+    const decisions: unknown[] = [];
+    const { worker } = approvalsWorker(decisions);
+    await openGoals(worker, `/goals?view=team&objective=${fakeId(7)}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Reduce build time' });
+    const giveBack = await within(drawer).findByRole('button', { name: GOALS.approvals.returnIt });
+    await act(() => fireEvent.click(giveBack));
+    const confirm = await within(drawer).findByRole('button', { name: GOALS.approvals.returnConfirm });
+    await act(() => fireEvent.click(confirm));
+    expect(await within(drawer).findByText(GOALS.approvals.needNote)).toBeTruthy();
+    typeInto(within(drawer).getByRole('textbox', { name: GOALS.approvals.returnNote }), 'Make the target measurable.');
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: GOALS.approvals.returnConfirm })));
+    await waitFor(() => expect(decisions).toEqual([{ decision: 'return', note: 'Make the target measurable.' }]));
     expect((await screen.findAllByText(GOALS.approvals.returnedToast)).length).toBeGreaterThan(0);
   });
 });
