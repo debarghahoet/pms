@@ -26,7 +26,10 @@ export function MoreOptions({ label, forceOpen = false, children }: MoreOptionsP
           <Icon name="chevron" direction="down" />
         </span>
       </summary>
-      <div className={styles.moreBody}>{children}</div>
+      {/* appears at full size and fades in (Motion): nothing animates height */}
+      <div className={styles.moreBody} data-motion="arrive">
+        {children}
+      </div>
     </details>
   );
 }
