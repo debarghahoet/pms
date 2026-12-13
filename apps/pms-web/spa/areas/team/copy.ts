@@ -221,6 +221,7 @@ export const PERSON = {
       grades: 'Past grades',
       noCycle: 'No review in the running cycle.',
       noGrades: 'No published grades yet.',
+      empty: 'No review or published grade yet.',
       more: 'More for reviews',
       open: 'Open the team’s reviews',
     },

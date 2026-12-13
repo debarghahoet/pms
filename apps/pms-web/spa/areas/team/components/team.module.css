@@ -136,14 +136,14 @@
     color: var(--color-text-muted);
   }
 
-  /* a row of past grades: chips side by side, 8 apart, wrapping */
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  /* a past grade's row: its cycle at the start, one line that fades at its edge, and the grade's chip at the end */
+  .lineName {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
   }
 
   .note {
