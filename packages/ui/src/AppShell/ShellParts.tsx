@@ -5,7 +5,7 @@ import { Icon } from '../Icon/Icon.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './AppShell.module.css';
-import { SIDEBAR_BUTTON } from './shell.ts';
+import { MARK_TEXT, SIDEBAR_BUTTON } from './shell.ts';
 
 /** The brand's second word, beside the "PMS" mark in the open sidebar. */
 const BRAND_NAME = 'Performance';
@@ -17,7 +17,7 @@ const BRAND_NAME = 'Performance';
 export function Brand({ homeHref, onPress }: { homeHref: string; onPress?: (() => void) | undefined }): ReactElement {
   return (
     <Link href={homeHref} className={cx(styles.brand)} {...(onPress ? { onPress } : {})}>
-      <span className={styles.mark}>PMS</span>
+      <span className={styles.mark}>{MARK_TEXT}</span>
       <span className={styles.brandName} aria-hidden="true">
         {BRAND_NAME}
       </span>
@@ -33,9 +33,9 @@ export function Brand({ homeHref, onPress }: { homeHref: string; onPress?: (() =
 export function OpenButton({ onPress, buttonRef }: { onPress: () => void; buttonRef: Ref<HTMLButtonElement> }): ReactElement {
   return (
     <Tooltip content={SIDEBAR_BUTTON.open} placement="end">
-      <AriaButton ref={buttonRef} className={cx(styles.openButton)} aria-label={SIDEBAR_BUTTON.open} aria-expanded={false} onPress={onPress}>
+      <AriaButton ref={buttonRef} className={cx(styles.openButton)} aria-label={SIDEBAR_BUTTON.openName} aria-expanded={false} onPress={onPress}>
         <span className={cx(styles.mark, styles.openMark)} aria-hidden="true">
-          PMS
+          {MARK_TEXT}
         </span>
         <span className={styles.openIcon} aria-hidden="true">
           <Icon name="sidebar" />

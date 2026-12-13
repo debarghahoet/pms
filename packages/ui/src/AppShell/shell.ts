@@ -10,12 +10,16 @@ export type ShellPlacement = 'sidebar' | 'bar';
 /** The narrow screen's button, and the name of the panel it opens. */
 export const NAV_MENU = { button: 'Menu', list: 'Main menu' } as const;
 
+/** The letters the mark shows, in the pill and in the open sidebar's brand link. */
+export const MARK_TEXT = 'PMS';
+
 /**
  * The sidebar's two buttons, by state (ui-standards 3.7c): in the pill the mark itself is "Open sidebar" (a click opens the full
- * sidebar, never a hover); in the open sidebar a "Close sidebar" icon button sits at the end of the mark's row. These words are each
- * button's accessible name and its tooltip.
+ * sidebar, never a hover); in the open sidebar a "Close sidebar" icon button sits at the end of the mark's row. `open` and `close`
+ * are the tooltips and the close button's name. The open button shows the mark's letters, so its accessible name starts with them
+ * (`openName`, WCAG 2.5.3 label in name; axe `label-content-name-mismatch`): speech input can say the word it sees.
  */
-export const SIDEBAR_BUTTON = { open: 'Open sidebar', close: 'Close sidebar' } as const;
+export const SIDEBAR_BUTTON = { open: 'Open sidebar', openName: `${MARK_TEXT}, open sidebar`, close: 'Close sidebar' } as const;
 
 /** The panel's close button. */
 export const PANEL_CLOSE = 'Close menu';

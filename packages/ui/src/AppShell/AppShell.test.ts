@@ -293,7 +293,7 @@ describe('AppShell (CMP-64)', () => {
     /** The remembered choice: open. Nothing stored (or the older 1) is the closed pill. */
     const OPEN = '0';
     const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
-    const mark = () => screen.getByRole('button', { name: SIDEBAR_BUTTON.open });
+    const mark = () => screen.getByRole('button', { name: SIDEBAR_BUTTON.openName });
     const closeButton = () => screen.getByRole('button', { name: SIDEBAR_BUTTON.close });
     const tokens = async (): Promise<(name: string) => number> => {
       const source = await readCss(new URL('../tokens.css', import.meta.url));
@@ -319,18 +319,21 @@ describe('AppShell (CMP-64)', () => {
     it('holds the mark, the navigation icons, then the person at its foot, in that order, each an icon-only control with a name', () => {
       render(signedIn());
       const controls = [...sidebar().querySelectorAll<HTMLElement>('a, button')];
-      expect(controls.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual([SIDEBAR_BUTTON.open, 'Tasks', 'Goals', 'Person']);
+      expect(controls.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual([SIDEBAR_BUTTON.openName, 'Tasks', 'Goals', 'Person']);
       expect(controls.at(-1)?.closest('[class*="pillFoot"]')).not.toBeNull();
       for (const el of controls.filter((control) => control.tagName === 'A')) expect(el.dataset['collapsed']).toBe('true');
     });
 
-    it('swaps the mark for the open-sidebar icon in the same button: both are drawn and hidden from assistive tech, the name is "Open sidebar"', () => {
+    it('swaps the mark for the open-sidebar icon in the same button: both are drawn and hidden from assistive tech, the name starts with the mark letters', () => {
       render(signedIn());
       const button = mark();
       expect(button.querySelector('[class*="openMark"]')?.textContent).toBe('PMS');
       expect(button.querySelector('[class*="openIcon"] svg')).not.toBeNull();
       for (const part of button.querySelectorAll('[class*="openMark"], [class*="openIcon"]')) expect(part.getAttribute('aria-hidden')).toBe('true');
       expect(button.textContent).toBe('PMS'); // the icon has no words
+      // label in name (WCAG 2.5.3): what the mark shows begins the name, and the tooltip names the action
+      expect(button.getAttribute('aria-label')).toBe('PMS, open sidebar');
+      expect(button.getAttribute('aria-label')?.toLowerCase().startsWith(button.textContent.toLowerCase())).toBe(true);
     });
 
     it('cross-fades the swap by opacity at --motion-fast, while the pointer or the keyboard focus is on the mark', async () => {
@@ -355,7 +358,9 @@ describe('AppShell (CMP-64)', () => {
         });
         const tip = await screen.findByRole('tooltip');
         expect(tip.dataset['placement']).toBe('right');
-        expect(tip.textContent).toBe(el.getAttribute('aria-label'));
+        // an icon's tooltip is its name; the mark's tooltip names the action, which ends its name ("PMS, open sidebar")
+        if (el === mark()) expect([tip.textContent, el.getAttribute('aria-label')]).toEqual([SIDEBAR_BUTTON.open, SIDEBAR_BUTTON.openName]);
+        else expect(tip.textContent).toBe(el.getAttribute('aria-label'));
         await act(async () => {
           el.blur();
         });
@@ -377,7 +382,7 @@ describe('AppShell (CMP-64)', () => {
       expect(closeButton().textContent).toBe('');
       expect(within(sidebar()).getByRole('link', { name: 'Goals' }).textContent).toBe('Goals');
       expect(screen.getByRole('navigation', { name: 'Main' }).dataset['collapsed']).toBe('false');
-      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.open })).toBeNull();
+      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.openName })).toBeNull();
     });
 
     it('closes on a press of "Close sidebar", back to the pill, and forgets the choice (the key and its values are the ones people already have)', () => {
@@ -478,7 +483,7 @@ describe('AppShell (CMP-64)', () => {
       expect(within(panel).getByRole('link', { name: 'PMS' })).toBeTruthy(); // the mark row
       expect(within(panel).getByRole('button', { name: PANEL_CLOSE })).toBeTruthy();
       expect(within(panel).getByRole('button', { name: 'Person' }).dataset['person']).toBe('sidebar'); // the person menu at the foot
-      expect(within(panel).queryByRole('button', { name: SIDEBAR_BUTTON.open })).toBeNull();
+      expect(within(panel).queryByRole('button', { name: SIDEBAR_BUTTON.openName })).toBeNull();
     });
 
     it("holds the mark's and the navigation's places while the session loads, in the pill's shape", () => {
@@ -486,7 +491,7 @@ describe('AppShell (CMP-64)', () => {
       expect(sidebar().dataset['collapsed']).toBe('true');
       expect(sidebar().querySelector('[class*="pendingMark"]')).not.toBeNull();
       expect(sidebar().querySelectorAll('[class*="pendingRow"]').length).toBeGreaterThan(5);
-      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.open })).toBeNull();
+      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.openName })).toBeNull();
     });
 
     it('has no tour or Help row in the foot: the person block is its only content', () => {

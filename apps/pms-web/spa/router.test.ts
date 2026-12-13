@@ -285,7 +285,7 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
     const focusable = document.querySelectorAll('a[href], button');
     expect(focusable[0]?.textContent).toBe('Skip to main content');
     expect(document.querySelectorAll('main')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Open sidebar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'PMS, open sidebar' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/home');
   });
 

@@ -160,14 +160,14 @@ describe('the pill and the open sidebar', () => {
     await openApp('/home', signedIn({ capabilities: ['workspace.admin'] }));
     expect(nav()).toBe('collapsed');
     expect(screen.getByRole('navigation', { name: 'Main' }).getAttribute('data-collapsed')).toBe('true');
-    expect(within(sidebar()).getByRole('button', { name: 'Open sidebar' })).toBeTruthy();
+    expect(within(sidebar()).getByRole('button', { name: 'PMS, open sidebar' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy(); // every link keeps its name
     expect(within(sidebar()).getByRole('button', { name: 'Admin' }).getAttribute('data-tour')).toBe('shell.admin');
   });
 
   it('keeps the choice across pages and visits: open, move, open the app afresh; and closing forgets it', async () => {
     const { go } = await openApp('/home', signedIn());
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' })));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'PMS, open sidebar' })));
     await go('/goals');
     expect(nav()).toBe('expanded');
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe(OPEN);
