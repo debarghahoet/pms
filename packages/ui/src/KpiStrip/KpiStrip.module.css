@@ -145,17 +145,17 @@
   .value {
     white-space: nowrap;                                      /* one line: the figure keeps its row */
   }
-  /* a status colour takes the figure and its percent sign, nothing else in the tile ("of 6", the change and the line below stay neutral) */
-  .item[data-tone="positive"] :is(.value, .unit[data-flush]) {
+  /* a status colour takes the figure and its unit when the unit is the figure's own ("%", "goals"), nothing else in the tile ("of 6", the change and the line below stay neutral) */
+  .item[data-tone="positive"] :is(.value, .unit[data-ink]) {
     color: var(--color-success-text);
   }
-  .item[data-tone="warning"] :is(.value, .unit[data-flush]) {
+  .item[data-tone="warning"] :is(.value, .unit[data-ink]) {
     color: var(--color-warning-text);
   }
-  .item[data-tone="danger"] :is(.value, .unit[data-flush]) {
+  .item[data-tone="danger"] :is(.value, .unit[data-ink]) {
     color: var(--color-danger-text);
   }
-  .item[data-tone="waiting"] :is(.value, .unit[data-flush]) {
+  .item[data-tone="waiting"] :is(.value, .unit[data-ink]) {
     color: var(--color-waiting-text);
   }
   .unit {

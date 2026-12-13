@@ -161,19 +161,22 @@ describe('KpiStrip', () => {
       h(KpiStrip, null,
         h(KpiStripItem, { label: 'On track', value: '2', unit: 'of 6', helper: 'x', tone: 'positive' }),
         h(KpiStripItem, { label: 'Progress', value: '57', unit: '%', helper: 'x', tone: 'warning' }),
-        h(KpiStripItem, { label: 'Waiting', value: '3', helper: 'x', tone: 'waiting' }),
+        h(KpiStripItem, { label: 'Waiting', value: '3', unit: 'goals', helper: 'x', tone: 'waiting' }),
         h(KpiStripItem, { label: 'Plain', value: '9', helper: 'x' }),
       ),
     );
     const tones = [...document.querySelectorAll<HTMLElement>('[data-component="kpi-strip-item"]')].map((el) => el.dataset['tone']);
     expect(tones).toEqual(['positive', 'warning', 'waiting', undefined]);
+    // a word unit takes the figure's colour; "of 6" does not (O-21)
+    const inked = [...document.querySelectorAll<HTMLElement>('[data-component="kpi-strip-item"]')].map((el) => [...el.querySelectorAll('[data-ink]')].map((u) => u.textContent));
+    expect(inked).toEqual([[], ['%'], ['goals'], []]);
     const source = await css();
     for (const [tone, token] of [['positive', 'success'], ['warning', 'warning'], ['danger', 'danger'], ['waiting', 'waiting']] as const) {
-      const colour = rule(source, `.item[data-tone="${tone}"] :is(.value, .unit[data-flush])`);
+      const colour = rule(source, `.item[data-tone="${tone}"] :is(.value, .unit[data-ink])`);
       expect(colour).toMatch(new RegExp(`color:\\s*var\\(--color-${token}-text\\);`));
     }
     // nothing but those two elements takes a status colour: the label, helper and the unit "of 6" are not in any tone rule
-    expect(source.match(/data-tone="[a-z]+"\][^{]*/g)?.every((sel) => /:is\(\.value, \.unit\[data-flush\]\)/.test(sel))).toBe(true);
+    expect(source.match(/data-tone="[a-z]+"\][^{]*/g)?.every((sel) => /:is\(\.value, \.unit\[data-ink\]\)/.test(sel))).toBe(true);
   });
 });
 

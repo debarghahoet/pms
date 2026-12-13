@@ -23,6 +23,12 @@ export function sharedDueNote(items: WsReviewTeam['items'], state: WsReviewState
   return !done && isOverdue(due, today) ? REVIEWS.overdue(words) : REVIEWS.due(words);
 }
 
+/** Whether that line says "Overdue since": the count it sits under then takes the danger tone, as the same fact does everywhere else (ui-standards, Status colour). */
+export function sharedOverdue(items: WsReviewTeam['items'], state: WsReviewState, today: string): boolean {
+  const { shared, due, done } = sharedDue(items, state);
+  return shared && due !== null && !done && isOverdue(due, today);
+}
+
 export function TeamTiles({ items, search, state, today }: { items: WsReviewTeam['items']; search: ReviewsSearch; state: WsReviewState; today: string }): ReactNode {
   const dueNote = sharedDueNote(items, state, today);
   const selfStage = state === 'self_review';
@@ -37,7 +43,7 @@ export function TeamTiles({ items, search, state, today }: { items: WsReviewTeam
         label={T.toWrite}
         value={toWrite}
         unit={T.ofPeople(direct.length)}
-        tone={countTone('entry_due', toWrite)}
+        tone={countTone(sharedOverdue(items, state, today) && !selfStage ? 'overdue' : 'entry_due', toWrite)}
         helper={selfStage ? '' : dueNote}
         {...(toWrite === 0 ? {} : { href: reviewsHref({ ...search, tab: 'team' }, { show: 'todo' }), linkText: T.show })}
       />

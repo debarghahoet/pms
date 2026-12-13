@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averageTone, countTone, elapsedPercent } from './kpiTone.ts';
+import { averageTone, countTone, elapsedPercent, glyphTone } from './kpiTone.ts';
 
 describe('KPI value tone', () => {
   it('colours a count by the family of its state, and a waiting count purple', () => {
@@ -38,5 +38,14 @@ describe('KPI value tone', () => {
   it('counts the share of a period gone from its dates, day by day', () => {
     expect(elapsedPercent('2026-10-01', '2026-12-31', '2026-12-10')).toBe(Math.round((71 * 100) / 92));
     expect(elapsedPercent('2026-10-01', '2026-12-31', '2027-02-01')).toBe(100);
+  });
+});
+
+describe('list glyph tone (O-16)', () => {
+  it('is muted for every state but due (amber) and overdue (red), and for a zero', () => {
+    for (const state of ['waiting', 'at_risk', 'behind', 'off_track', 'on_track', 'neutral'] as const) expect(glyphTone(state, 3), state).toBeUndefined();
+    expect(glyphTone('entry_due', 2)).toBe('warning');
+    expect(glyphTone('overdue', 2)).toBe('danger');
+    expect(glyphTone('overdue', 0)).toBeUndefined();
   });
 });

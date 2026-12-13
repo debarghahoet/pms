@@ -87,9 +87,6 @@
   .glyph[data-tone="danger"] {
     color: var(--color-danger-text);
   }
-  .glyph[data-tone="waiting"] {
-    color: var(--color-waiting-text);
-  }
 
   /* the reviews card's body: the cycle's state as a chip on a line of its own (a chip high, with or without one), then the stages */
   .cycleBody {

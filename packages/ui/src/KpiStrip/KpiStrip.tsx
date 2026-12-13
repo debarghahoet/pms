@@ -160,7 +160,7 @@ export interface KpiStripItemProps {
   info?: string | undefined;
   /**
    * The colour of the figure and its unit, from its state (green on track, amber at risk or due, purple waiting, red off track or
-   * overdue); left out, the neutral ink. The label, the "of 6", the Delta and the line below stay neutral.
+   * overdue); left out, the neutral ink. A word unit ("goals") takes it with the figure. The label, the "of 6", the Delta and the line below stay neutral.
    */
   tone?: KpiTone | 'neutral' | undefined;
   /** Values for a small trend line at the end of the label's row; an empty list keeps its box while there is no history. */
@@ -182,6 +182,9 @@ export interface KpiStripItemProps {
 export function sparkTone(tone: KpiTone | 'neutral' | undefined): SparklineTone {
   return tone === 'positive' || tone === 'warning' || tone === 'danger' ? tone : 'accent';
 }
+
+/** A unit that says how much there is in all ('of 12') stays neutral; a unit of the value itself ('%', 'goals', 'people') is the value's colour. */
+const OF_TOTAL = /^of\s/i;
 
 /** The one unit that is never drawn: a count out of a total of zero ("3 of 0") reads as the count alone. */
 const NO_TOTAL_UNIT = 'of 0';
@@ -254,7 +257,7 @@ export function KpiStripItem(props: KpiStripItemProps): ReactElement {
               <span className={styles.value}>
                 {countUp && typeof value === 'number' ? <CountUp value={value} {...(typeof countUp === 'object' ? { format: countUp } : {})} /> : value}
               </span>
-              {shownUnit ? <span className={styles.unit} {...(shownUnit.startsWith('%') ? { 'data-flush': '' } : {})}>{shownUnit}</span> : null}
+              {shownUnit ? <span className={styles.unit} {...(shownUnit.startsWith('%') ? { 'data-flush': '' } : {})} {...(OF_TOTAL.test(shownUnit) ? {} : { 'data-ink': '' })}>{shownUnit}</span> : null}
             </>
           )}
         </span>
