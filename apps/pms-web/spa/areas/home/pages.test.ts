@@ -265,10 +265,9 @@ describe('Home: the data', () => {
     const months = section(H.byMonth.title);
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
-    // a chart card's legend line, with its total: the average over the months shown, not the achievement tile's own figure (rule 5.3), and never "No change vs last month"
+    // a chart card's legend line, with its total: how far the columns moved over the months shown (60% in October, 55% now), not the achievement tile's own figure (rule 5.3)
     const legend = months.querySelector('[data-component="chart-legend"]') as HTMLElement;
-    expect(legend.textContent).toBe(`${H.byMonth.series}${H.byMonth.average(58)}`);
-    expect(legend.textContent).not.toMatch(/No change/);
+    expect(legend.textContent).toBe(`${H.byMonth.series}-5 pts since Oct`);
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
     expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
@@ -323,13 +322,13 @@ describe('Home: the data', () => {
     expect(screen.getByRole('menuitem', { name: H.secondary }).getAttribute('href')).toBe('/one-on-ones?schedule=new');
   });
 
-  it("gives each line of the progress chart its total, its average over the weeks shown, never the figure the tile above shows (rule 5.3) and never \"No change vs last week\"", async () => {
+  it("gives each line of the progress chart its total, how far it moved over the weeks shown, never an average of the line and never the figure the tile above shows (rule 5.3)", async () => {
     await openHome(signedIn({}, dashboard(() => MANAGER)));
     const legend = within(section(H.progress.title)).getByRole('list');
     const items = within(legend).getAllByRole('listitem');
     expect(items.length).toBeGreaterThan(0);
-    for (const item of items) expect(item.textContent).toMatch(/\d+% average$/);
-    expect(legend.textContent).not.toMatch(/No change|vs last/);
+    expect(items.map((item) => item.textContent)).toEqual([`${H.progress.mine}+22 pts since 18 Nov`, `${H.progress.compare.company}+20 pts since 18 Nov`]);
+    expect(legend.textContent).not.toMatch(/average/);
     expect(legend.textContent).not.toContain(`${MANAGER.goals.averageProgress}%`);
     expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(String(MANAGER.goals.averageProgress));
   });

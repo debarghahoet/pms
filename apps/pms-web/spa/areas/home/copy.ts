@@ -189,8 +189,6 @@ export const HOME_PAGE = {
     compare: { team: 'My team', company: 'Company' } as const,
     weekOf: (day: string): string => `Week ending ${day}`,
     empty: 'No progress recorded yet.',
-    /** The legend's total for a line: its average over the weeks shown, not where it stands now, which is the progress tile's figure (ui-standards 5.3). */
-    average: (percent: number): string => `${percent}% average`,
   },
 
   /** The review cycle gauge. */
@@ -217,9 +215,8 @@ export const HOME_PAGE = {
   /** The target achievement columns. */
   byMonth: {
     title: 'Achievement by month',
-    /** The legend's name for the columns; its total is their average over the months shown, not the current month, which is the achievement tile's figure (ui-standards 5.3). */
+    /** The legend's name for the columns; its total is how far they moved over the months shown (_kit/seriesChange.ts), not the current month, which is the achievement tile's figure (ui-standards 5.3). */
     series: 'Achievement',
-    average: (percent: number): string => `${percent}% average`,
     more: 'More for target achievement',
     open: 'Open targets',
     reference: 'Target 100%',

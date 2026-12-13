@@ -120,8 +120,6 @@ export const TEAM = {
   progress: {
     title: 'Team progress over time',
     series: 'Team',
-    /** The legend's total: the team's average over the weeks shown, not where it stands now, which is the goal progress tile's figure (ui-standards 5.3). */
-    average: (percent: number): string => `${percent}% average`,
     empty: 'No goal progress recorded this quarter yet.',
     weekOf: (day: string): string => `Week to ${day}`,
     chartType: 'Chart type',

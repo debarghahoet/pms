@@ -1,10 +1,10 @@
 // "Progress over time": the person's goals against their team's (or, with no team, the company's) week by week, as a
-// smooth line or as columns. The chart is the card's whole body; its two lines are named in the legend above it, each with its average over the weeks shown.
+// smooth line or as columns. The chart is the card's whole body; its two lines are named in the legend above it, each with how far it moved over the weeks shown.
 import type { WsHome } from '@pms/contracts/api';
 import { AreaChart, Card, ChartLegend, SegmentedControl, cx } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { shortDay } from '../../../_kit/dates.ts';
-import { seriesAverage } from '../../model.ts';
+import { legendChange } from '../../../_kit/seriesChange.ts';
 import { HomeEmptyCard } from '../HomeEmptyCard.tsx';
 import { HOME_PAGE } from '../../copy.ts';
 import styles from './panels.module.css';
@@ -24,11 +24,9 @@ export function GoalProgressCard({ series }: { series: WsHome['goals']['series']
   // with no progress recorded yet there is nothing to draw or to name: the card keeps its height as the kit's empty card, with no legend
   const nothing = series.mine.every(noValue);
   if (nothing) return <HomeEmptyCard icon="line-chart" heading={G.title} message={G.empty} height="chart" />;
-  // the legend carries each line's total, its average over the weeks shown: the tile above the chart already says where progress stands now (rule 5.3)
-  const totalOf = (values: readonly (number | null)[]): { total?: string } => {
-    const average = seriesAverage(values);
-    return average === null ? {} : { total: G.average(average) };
-  };
+  // the legend carries each line's total, how far it moved over the weeks shown: the tile above the chart already says where progress stands now (rule 5.3)
+  const weeks = series.weeks.map(shortDay);
+  const totalOf = (values: readonly (number | null)[]): { total?: string } => legendChange(values, weeks);
   const legend = [
     { label: G.mine, tone: 'primary' as const, shape: 'line' as const, ...totalOf(series.mine) },
     ...(compare === null || compareName === null ? [] : [{ label: compareName, tone: 'secondary' as const, shape: 'line' as const, ...totalOf(compare.values) }]),

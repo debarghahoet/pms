@@ -9,8 +9,9 @@ import { averageTone, countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { DashRow } from '../../_kit/dash.tsx';
 import { shortDay } from '../../_kit/dates.ts';
+import { legendChange } from '../../_kit/seriesChange.ts';
 import { GOALS } from '../copy.ts';
-import { goalsHref, type GoalsSearch, seriesAverage } from '../model.ts';
+import { goalsHref, type GoalsSearch } from '../model.ts';
 import styles from './list.module.css';
 
 export interface OverviewProps {
@@ -82,10 +83,9 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
   const title = GOALS.tiles.average;
   const rows = weekly;
   const series: AreaSeries[] = [{ id: 'main', label: title, tone: 'primary', values: rows?.all ?? [] }];
-  // a chart with nothing to draw names no series; with a line, the legend carries its average over the weeks shown (the tile says where it stands)
+  // a chart with nothing to draw names no series; with a line, the legend carries how far it moved over the weeks shown (the tile says where it stands)
   const drawn = (rows?.all ?? []).some((value) => value !== null);
-  const average = seriesAverage(rows?.all ?? []);
-  const legend = drawn ? series.map((s) => ({ label: s.label, tone: s.tone, shape: 'line' as const, ...(average === null ? {} : { total: GOALS.chart.average(average) }) })) : [];
+  const legend = drawn ? series.map((s) => ({ label: s.label, tone: s.tone, shape: 'line' as const, ...legendChange(rows?.all ?? [], rows?.weeks.map(shortDay) ?? []) })) : [];
   return (
     <>
       {figures}

@@ -133,9 +133,10 @@ describe('Goals: one look (ui-standards 4 and 5.3)', () => {
     expect(read('detail/KeyResultRow.tsx')).toMatch(/<Menu[^>]*kind="more"/s);
   });
 
-  it("gives the weekly chart's legend its series' total, the average over the weeks shown, so the average-progress tile's figure is not on the page twice", () => {
+  it("gives the weekly chart's legend its series' total, how far the line moved over the weeks shown (never its mean), so the average-progress tile's figure is not on the page twice", () => {
     const overview = read('list/Overview.tsx');
-    expect(overview).toMatch(/GOALS\.chart\.average\(average\)/);
+    expect(overview).toMatch(/legendChange\(/);
+    expect(overview).not.toMatch(/seriesAverage|chart\.average/);
     expect(overview).not.toMatch(/GOALS\.chart\.percent\(lastWeek\)/);
     // and a chart with nothing to draw names no series
     expect(overview).toMatch(/drawn \? series\.map/); // an empty `items` list draws no legend (the kit's ChartLegend)
