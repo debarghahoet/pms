@@ -272,7 +272,7 @@ describe('the workspace demo data in the plain tier', () => {
   it("seeds the managers' teams with goals, targets and reviews, in thousandths and in every state the screens show", async () => {
     const goals = await all<{ status: string; state: string }>(`SELECT DISTINCT status, state FROM ws_objective WHERE level = 'individual'`);
     expect(new Set(goals.map((g) => g.status))).toEqual(new Set(['on_track', 'at_risk', 'off_track']));
-    expect(new Set(goals.map((g) => g.state))).toEqual(new Set(['active', 'closed']));
+    expect(new Set(goals.map((g) => g.state))).toEqual(new Set(['active', 'closed', 'draft']));
     // each goal has its key result, and each key result is read at what its last update says
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_objective o WHERE NOT EXISTS (SELECT 1 FROM ws_key_result k WHERE k.objective_id = o.id)`)).n).toBe(0);
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k WHERE current_value <> COALESCE((SELECT u.value FROM ws_kr_update u WHERE u.key_result_id = k.id ORDER BY u.created_at DESC LIMIT 1), current_value)`)).n).toBe(0);
@@ -388,7 +388,7 @@ describe('the workspace demo data in the plain tier', () => {
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_target t WHERE NOT EXISTS (SELECT 1 FROM ws_target_entry e WHERE e.target_id = t.id)`)).n).toBe(0);
     // the change log is the app's own wording, and every goal of the showcase has one
     const actions = await all<{ action: string }>(`SELECT DISTINCT action FROM ws_activity WHERE entity_kind = 'objective' ORDER BY 1`);
-    expect(actions.map((a) => a.action)).toEqual(['approved', 'closed', 'created', 'key_result_added', 'progress_updated', 'submitted']);
+    expect(actions.map((a) => a.action)).toEqual(['approved', 'closed', 'created', 'key_result_added', 'progress_updated', 'returned', 'submitted']);
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_activity WHERE created_at > ?1`, `${seed.asOf}T23:59:59.999Z`)).n).toBe(0);
   });
 
@@ -462,7 +462,7 @@ describe('the content tier', () => {
     const answered = await one<{ id: string; ct: string }>(`SELECT id, answers_ct AS ct FROM ws_feedback_reviewer WHERE state = 'submitted' LIMIT 1`);
     expect(JSON.parse(await open(ring, answered.ct, row('ws_feedback_reviewer', 'answers_ct', answered.id)))).toBeInstanceOf(Array);
     // an open action item is late on one meeting, so the screens show an overdue one
-    const late = await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting_item i JOIN ws_meeting m ON m.id = i.meeting_id WHERE i.kind = 'action_item' AND i.done = 0 AND i.due_on < '2026-12-01'`);
+    const late = await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting_item i JOIN ws_meeting m ON m.id = i.meeting_id WHERE i.kind = 'action_item' AND i.done = 0 AND i.due_on < ?1`, seed.asOf);
     expect(late.n).toBeGreaterThan(0);
   });
 

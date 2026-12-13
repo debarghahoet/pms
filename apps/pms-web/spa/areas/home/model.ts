@@ -99,16 +99,13 @@ const rowOf = (item: WsHomeAttention, today: string): AttentionRow => {
   };
 };
 
-/** How many rows the attention list holds at most. */
-export const ATTENTION_MAX = 12;
-
 /**
  * What needs the person: the workspace's items and the check-in tasks in one list, the overdue first, in the order the
- * server gave within each group, at most {@link ATTENTION_MAX}.
+ * server gave within each group. None is left out, so "View all N" is the whole list that My tasks shows.
  */
 export function attentionRows(items: readonly WsHomeAttention[], tasks: readonly Task[], today: string, query = ''): AttentionRow[] {
   const rows: AttentionRow[] = [...items.map((item) => rowOf(item, today)), ...tasks.map((task) => taskRow(task, today, query))];
-  return [...rows.filter((row) => row.urgency === 'overdue'), ...rows.filter((row) => row.urgency !== 'overdue')].slice(0, ATTENTION_MAX);
+  return [...rows.filter((row) => row.urgency === 'overdue'), ...rows.filter((row) => row.urgency !== 'overdue')];
 }
 
 /** Whether a list is finished: every step done. */

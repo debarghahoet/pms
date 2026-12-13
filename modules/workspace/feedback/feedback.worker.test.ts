@@ -244,7 +244,12 @@ describe('feedback given without being asked', () => {
     expect(about.map((entry) => entry.requestedBy.displayName).sort()).toEqual(['Peer P1', 'Peer P2']);
     const results = await run<WsFeedbackResults>(org.reportA1, 'API-263', { params: { id: shared } });
     expect(results.comments).toMatchObject([{ text: 'Great handling of the release.', author: { displayName: 'Peer P1' }, relationship: 'peer' }]);
-    expect((await run<WsFeedbackOverview>(peers[0]!, 'API-260')).given).toMatchObject([{ id: shared, sharedWithManager: true }]);
+    // Given lists every feedback a person has submitted: this one given unasked, and the answers they sent on a request about someone else
+    const given = (await run<WsFeedbackOverview>(peers[0]!, 'API-260')).given;
+    expect(given.find((entry) => entry.id === shared)).toMatchObject({ sharedWithManager: true });
+    expect(given.filter((entry) => entry.id !== shared).length).toBeGreaterThan(0);
+    // a self assessment is not feedback given
+    expect((await run<WsFeedbackOverview>(org.reportA1, 'API-260')).given).toEqual([]);
     expect((await run<WsFeedbackDetail>(peers[0]!, 'API-262', { params: { id: shared } })).mine?.answers[0]?.text).toBe('Great handling of the release.');
     await expect(run(peers[0]!, 'API-268', { body: { subjectId: peers[0]!.id, note: 'Me', shareWithManager: false } })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });

@@ -425,3 +425,17 @@ describe('an administrator who is not in a meeting changes nothing in it', () =>
     await expect(go('API-250', org.admin, { params: { id }, body: { itemIds: [item.id] } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });
+
+describe('a meeting whose day has gone by and was never marked held', () => {
+  it('is Past, never Upcoming, never the next one and never counted as upcoming', async () => {
+    const missed = await schedule(org.managerB, org.reportB1);
+    const before = (await go<WsMeetingList>('API-240', org.reportB1)).figures.upcoming;
+    await rows("UPDATE ws_meeting SET scheduled_on = '2026-12-02' WHERE id = ?1", missed.id);
+    const upcoming = await go<WsMeetingList>('API-240', org.reportB1);
+    expect(upcoming.items.map((m) => m.id)).not.toContain(missed.id);
+    expect(upcoming.figures.next?.id).not.toBe(missed.id);
+    expect(upcoming.figures.upcoming).toBe(before - 1);
+    const past = await go<WsMeetingList>('API-240', org.reportB1, { query: { view: 'past' } });
+    expect(past.items.find((m) => m.id === missed.id)?.state).toBe('scheduled');
+  });
+});

@@ -1,6 +1,8 @@
 // The synthetic seed as files (08 §13.3, §A2; WI-LL-07), for `wrangler d1 execute --file` after the migrations.
 //   npm run db:seed                         writes dist/seed/: seed-plain.sql, seed-content.sql if a KEK is set, people/
-//   npm run db:seed -- --as-of 2027-01-05   another "today" for the seed (2026-10-01 to 2027-03-15)
+//   npm run db:seed -- --as-of 2027-01-05   another "today" for the seed (2026-10-01 to 2027-03-15); with none, today's IST date when
+//                                           it is in that range, else the seed's default. The demo is read against the real clock, so it
+//                                           has to be seeded on the day it is shown: meetings, goals and reviews are all dated from it.
 //   npm run db:seed -- --require-content    fails if CONTENT_KEK_V<n> and KEK_CURRENT are not in the environment
 //   npm run db:seed:local                   writes the files, then applies them to the local staging copy
 // Both SQL files are idempotent (a second run writes nothing) and start with a guard that aborts the whole file on
@@ -13,6 +15,7 @@ import { parseArgs } from 'node:util';
 import { COMPANY_SETTINGS_SEED } from '@pms/contracts/config';
 import { readSources } from '../../tools/config-load.ts';
 import { buildSeed } from '../seed/build.ts';
+import { EARLIEST_AS_OF, LATEST_AS_OF } from '../seed/org.ts';
 import { currentKek, seedSealer } from '../seed/seal.ts';
 import { seedSql, SYNTHETIC_ONLY_GUARD, tierStatements } from '../seed/sql.ts';
 import { executeLocalFile, repoRoot } from './lib.mjs';
@@ -28,7 +31,10 @@ const { values } = parseArgs({
 
 const out = resolve(repoRoot, values.out);
 mkdirSync(join(out, 'people'), { recursive: true });
-const seed = await buildSeed({ sources: readSources(repoRoot), ...(values['as-of'] ? { asOf: values['as-of'] } : {}) });
+/** Today's date in IST (UTC+05:30), when the seed supports it: the demo's "today" is the day it is built, unless one was asked for. */
+const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const asOf = values['as-of'] ?? (todayIst >= EARLIEST_AS_OF && todayIst <= LATEST_AS_OF ? todayIst : undefined);
+const seed = await buildSeed({ sources: readSources(repoRoot), ...(asOf ? { asOf } : {}) });
 
 const write = (name, lines) => {
   writeFileSync(join(out, name), `${lines.join('\n')}\n`);

@@ -6,8 +6,8 @@ import { seedId } from './ids.ts';
 import type { Org } from './org.ts';
 import { SEED_INVITED } from './roster.ts';
 import { writePerformance } from './workspace-performance.ts';
-import { writeShowcase } from './workspace-showcase.ts';
-import { type DayNumber, isoDate, ist } from './time.ts';
+import { writeCompanyGoals, writeShowcase } from './workspace-showcase.ts';
+import { type DayNumber, isoDate, isoWeekday, ist } from './time.ts';
 import { sealedRow, type SeedWriter } from './writer.ts';
 
 /** The one invitation whose email failed to send; the rest went out. */
@@ -56,8 +56,15 @@ const PRIVATE_NOTES = ['Ask about the team rota. Check how the newest joiner is 
 
 /** [organizer, participant, how often]: a manager and each of their people, and a few managers and their manager. */
 const PAIRS: readonly (readonly [string, string, 'weekly' | 'fortnightly' | 'monthly'])[] = [
+  // Tech Manager A holds a 1:1 with each of the eight people who report to him
   ['tech.manager.a', 'tech.engineer.07', 'fortnightly'],
   ['tech.manager.a', 'tech.engineer.01', 'fortnightly'],
+  ['tech.manager.a', 'tech.engineer.02', 'fortnightly'],
+  ['tech.manager.a', 'tech.engineer.03', 'fortnightly'],
+  ['tech.manager.a', 'tech.engineer.04', 'fortnightly'],
+  ['tech.manager.a', 'tech.engineer.05', 'fortnightly'],
+  ['tech.manager.a', 'tech.engineer.06', 'fortnightly'],
+  ['tech.manager.a', 'tech.sysadmin', 'fortnightly'],
   ['tech.manager.b', 'tech.engineer.08', 'weekly'],
   ['tech.manager.c', 'tech.engineer.13', 'fortnightly'],
   ['tech.head', 'tech.manager.a', 'monthly'],
@@ -68,14 +75,19 @@ const PAIRS: readonly (readonly [string, string, 'weekly' | 'fortnightly' | 'mon
   ['marketing.head', 'marketing.content.lead', 'monthly'],
   ['people.hr.admin.a', 'tech.manager.a', 'monthly'],
   ['people.hr.sponsor', 'people.hr.admin.a', 'weekly'],
+  // the leadership member meets each head
+  ['leadership.member.a', 'tech.head', 'monthly'],
+  ['leadership.member.a', 'product.head', 'monthly'],
+  ['leadership.member.a', 'marketing.head', 'monthly'],
+  ['leadership.member.a', 'people.hr.sponsor', 'monthly'],
 ];
-
 export function writeWorkspace(w: SeedWriter, org: Org): void {
   const A: DayNumber = org.asOf;
   const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
   writeInvitations(w, org, A, at);
   writeMeetings(w, org, A, at);
   writeFeedback(w, org, A, at);
+  writeCompanyGoals(w, org);
   writePerformance(w, org);
   writeShowcase(w, org);
 }
@@ -99,18 +111,32 @@ function writeInvitations(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumb
   }
 }
 
+/** The pair whose middle meeting was cancelled, and the one with a meeting nobody marked held (it is in the past, so it is listed there). */
+const CANCELLED_PAIR = 'tech.head|tech.manager.a';
+const MISSED_PAIR = 'tech.manager.c|tech.engineer.13';
+
+/** The weekday on or before `day`: a 1:1 is never on a Saturday or a Sunday. Moving a meeting by whole weeks keeps it on a weekday. */
+const weekdayOnOrBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day - (isoWeekday(day) - 5) : day);
+/** The weekday on or after `day`. */
+const weekdayOnOrAfter = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day + (8 - isoWeekday(day)) : day);
+
 function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
   for (const [p, [organizer, participant, cadence]] of PAIRS.entries()) {
     const step = cadence === 'weekly' ? 7 : cadence === 'fortnightly' ? 14 : 28;
     const series = seedId('ws_series', organizer, participant);
     const orgId = org.id(organizer);
     const partId = org.id(participant);
-    // two behind it (completed, the earlier one with a note), one ahead (scheduled); one pair has a cancelled one in the middle
-    const slots: readonly { n: number; day: DayNumber; state: 'completed' | 'cancelled' | 'scheduled' }[] = [
-      { n: 0, day: A - 2 * step - (p % 3), state: 'completed' },
-      { n: 1, day: A - step - (p % 3), state: p === 4 ? 'cancelled' : 'completed' },
-      { n: 2, day: A + 1 + ((p * 2) % step > 9 ? 9 : (p * 2) % 9), state: 'scheduled' },
+    // The latest meeting held was 1 to 3 days ago (a weekly pair) or up to eight (the rest), so every pair has one within the last three weeks and
+    // the next, a whole cadence after it, is still ahead; the one after that is booked as well. Weeks apart keep them all on weekdays.
+    const latest = weekdayOnOrBefore(A - 1 - ((p * 3) % (step === 7 ? 3 : 8)));
+    const slots: { n: number; day: DayNumber; state: 'completed' | 'cancelled' | 'scheduled' }[] = [
+      { n: 0, day: latest - step, state: 'completed' },
+      { n: 1, day: latest, state: `${organizer}|${participant}` === CANCELLED_PAIR ? 'cancelled' : 'completed' },
+      { n: 2, day: latest + step, state: 'scheduled' },
+      { n: 3, day: latest + 2 * step, state: 'scheduled' },
     ];
+    // a meeting in the past that never happened stays "scheduled" in the data; the app lists it under Past, as not held
+    if (`${organizer}|${participant}` === MISSED_PAIR) slots.push({ n: 4, day: latest - Math.floor(step / 2), state: 'scheduled' });
     for (const slot of slots) {
       const id = seedId('ws_meeting', organizer, participant, slot.n);
       const when = at(slot.day, 10, 30);
@@ -124,14 +150,14 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
         series_id: series,
         state: slot.state,
         completed_at: slot.state === 'completed' ? at(slot.day, 11, 20) : null,
-        created_at: at(slot.day - 7, 10),
-        updated_at: slot.state === 'scheduled' ? at(A - 1, 9) : when,
+        created_at: at(Math.min(slot.day - 7, A - 2), 10),
+        updated_at: slot.state === 'scheduled' ? at(Math.min(slot.day - 7, A - 1), 9) : when,
       });
-      if (slot.state === 'cancelled') continue;
+      if (slot.state === 'cancelled' || slot.n === 4) continue;
       const done = slot.state === 'completed';
-      const created = at(slot.day - 3, 9);
-      const businessDay = isoDate(slot.day - 3);
-      const points = 2 + ((p + slot.n) % 3);
+      const created = at(Math.min(slot.day - 3, A - 1), 9);
+      const businessDay = isoDate(Math.min(slot.day - 3, A - 1));
+      const points = slot.n === 3 ? 1 : 2 + ((p + slot.n) % 3);
       for (let k = 0; k < points; k++) {
         const itemId = seedId('ws_meeting_item', id, 'point', k);
         w.insert(
@@ -144,7 +170,7 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
             author_person_id: k % 2 === 0 ? orgId : partId,
             owner_person_id: null,
             due_on: null,
-            done: done || (k === 0 && slot.n === 2 && p % 2 === 0) ? 1 : 0,
+            done: done ? 1 : 0,
             ordinal: k,
             carried_from_item_id: null,
             created_at: created,
@@ -153,12 +179,14 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
           'content',
         );
       }
-      const actions = done ? 1 : 2;
+      // Action items are due after the meeting they came from. The last meeting held has one done and one still open (a few days after it, so on some
+      // pairs it is late); the meeting ahead has two still to do; the one after has none yet.
+      const actions = slot.n === 3 ? 0 : done && slot.n === 0 ? 1 : 2;
       for (let k = 0; k < actions; k++) {
         const itemId = seedId('ws_meeting_item', id, 'action', k);
         const owner = k % 2 === 0 ? partId : orgId;
-        // on the next meeting, one action is a few days late and one is still ahead
-        const due = done ? slot.day + 5 : k === 0 && p % 3 === 0 ? A - 2 : A + 5 + k * 4;
+        const due = weekdayOnOrAfter(slot.day + (done ? 3 : 4 + k * 4));
+        const finished = done && (slot.n === 0 || k === 0);
         w.insert(
           'ws_meeting_item',
           {
@@ -169,7 +197,7 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
             author_person_id: orgId,
             owner_person_id: owner,
             due_on: isoDate(due),
-            done: done ? 1 : 0,
+            done: finished ? 1 : 0,
             ordinal: points + k,
             carried_from_item_id: null,
             created_at: created,
@@ -178,6 +206,7 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
           'content',
         );
       }
+      if (slot.n === 3) continue;
       // a shared note on every meeting that has happened or is coming; a private one from the organizer on most
       const sharedId = seedId('ws_meeting_note', id, 'shared');
       w.insert(
@@ -231,7 +260,7 @@ function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
       kind: 'request',
       title,
       questions_json: questions,
-      due_on: isoDate(due),
+      due_on: isoDate(weekdayOnOrBefore(due)),
       anonymity,
       state,
       released_at: released ? at(A - 3, 16) : null,
@@ -341,4 +370,31 @@ function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
   given('given-1', 'tech.engineer.07', 'people.hr.admin.a', 'peer', true, A - 5, 'Thank you for the careful review last week. It saved us a late fix.');
   given('given-2', 'tech.engineer.01', 'tech.engineer.07', 'peer', false, A - 9, 'The pairing session on the migration was really useful.');
   given('given-3', 'tech.manager.a', 'tech.engineer.07', 'report', true, A - 14, 'The weekly notes make it easy to know what is expected of us.');
+
+  // Each of Tech Manager A's reports has feedback in all three ways, so their person page shows what they were sent (released), what they asked for
+  // and what they gave. Tech Manager A is a reviewer on each, so Given lists what he has submitted as well as what he gave unasked.
+  const reports = org.people
+    .filter((p) => p.status === 'active' && org.managerOn(p.spec.key, A) === 'tech.manager.a')
+    .map((p) => p.spec.key)
+    .sort();
+  const around = (i: number, by: number): string => reports[(i + by) % reports.length] as string;
+  for (const [i, key] of reports.entries()) {
+    const name = org.get(key).spec.name;
+    if (key !== 'tech.engineer.07') {
+      request(`released-r-${key}`, key, 'tech.manager.a', `Feedback for ${name}`, 'released', 'named', A - 28 - i, A - 14 - i, [
+        { key, relationship: 'self', state: 'submitted' },
+        { key: 'tech.manager.a', relationship: 'manager', state: 'submitted' },
+        { key: around(i, 1), relationship: 'peer', state: 'submitted' },
+        { key: around(i, 2), relationship: 'peer', state: 'submitted' },
+      ]);
+    }
+    request(`asked-r-${key}`, key, key, `Feedback for ${name}`, 'open', 'anonymous', A - 4 - (i % 3), A + 8 + (i % 4), [
+      { key: 'tech.manager.a', relationship: 'manager', state: 'pending' },
+      { key: around(i, 3), relationship: 'peer', state: 'submitted' },
+      { key: around(i, 4), relationship: 'peer', state: 'pending' },
+    ]);
+    given(`given-r-${key}`, around(i, 1), key, 'peer', true, A - 4 - i, 'Thank you for taking the time to walk me through that change.');
+  }
+  given('given-m-1', 'tech.engineer.04', 'tech.manager.a', 'manager', true, A - 6, 'The coverage work this month made the next release much calmer.');
+  given('given-m-2', 'tech.engineer.01', 'tech.manager.a', 'manager', false, A - 12, 'Please raise blockers in the channel earlier; people want to help.');
 }

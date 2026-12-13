@@ -1,6 +1,9 @@
 // My tasks' words (09 SCR-02, §3.4, §3.5, §9.4; 12 CMP-35, CMP-47), built on proposal: AG-00 lifted the AG-01 gate
 // for the proof of concept (14 §5), so AG-01 reconciles them with 09 later. Words 09 doesn't give are marked.
+import type { WsHomeAttention } from '@pms/contracts/api';
 import { TASK_WORDS } from '../../shared/copy.ts';
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const TASKS = {
   title: 'My tasks',
@@ -12,13 +15,58 @@ export const TASKS = {
    */
   empty: 'Nothing to do right now.',
   /** The card the tasks sit in, the filter over it, and how a row says when. */
-  card: { heading: 'Open tasks', info: 'Check-ins to hold and to acknowledge, the most urgent first.', more: 'More for open tasks', filterLabel: 'Task filters', sharedFoot: (context: string) => `Each task is from ${context}` },
+  card: { heading: 'Open tasks', info: 'What needs you: check-ins to hold and acknowledge, reviews, feedback, goals, 1:1s and targets, the most urgent first.', more: 'More for open tasks', filterLabel: 'Task filters', sharedFoot: (context: string) => `Each task is from ${context}` },
   /** The due filter: its label sits inside the control ("Due: All"), its first choice filters nothing. */
   filters: { label: 'Due', all: 'All', overdue: 'Overdue', thisWeek: 'This week', later: 'Later' } as const,
   row: {
     dueOn: (date: string): string => `Due ${date}`,
     wasDueOn: (date: string): string => `Was due ${date}`,
-    glyph: { pending: 'Not started', in_progress: 'Draft', acknowledge: 'To acknowledge' },
+    glyph: { pending: 'Not started', in_progress: 'Draft', acknowledge: 'To acknowledge', todo: 'To do' },
+    dueToday: 'Due today',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+  },
+  /** The workspace's items beside the check-ins: the same words as Home's "Needs your attention" (a test holds them to it). */
+  attention: {
+    kind: {
+      feedback_to_give: 'Feedback',
+      self_review: 'Review',
+      review_acknowledge: 'Review',
+      assessments_waiting: 'Review',
+      key_result_stale: 'Goal',
+      target_behind: 'Target',
+      action_items_due: '1:1',
+      meeting_soon: '1:1',
+      approvals_waiting: 'Approval',
+      goal_returned: 'Goal',
+    } as const satisfies Record<WsHomeAttention['kind'], string>,
+    heading: (item: WsHomeAttention): string => {
+      const group = item.id === null;
+      const about = item.detail ?? '';
+      switch (item.kind) {
+        case 'feedback_to_give':
+          return group ? `Answer ${plural(item.count, 'feedback request', 'feedback requests')}` : (item.title ?? 'Give feedback');
+        case 'self_review':
+          return 'Write your self review';
+        case 'review_acknowledge':
+          return 'Read and acknowledge your review';
+        case 'assessments_waiting':
+          return `Write ${plural(item.count, 'manager review', 'manager reviews')}`;
+        case 'key_result_stale':
+          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : `${item.title ?? 'A key result'} needs an update`;
+        case 'target_behind':
+          return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? 'A target'} is behind pace`;
+        case 'action_items_due':
+          if (about === '') return `${plural(item.count, 'action item', 'action items')} to follow up`;
+          return item.count === 1 ? `Follow up with ${about}` : `${plural(item.count, 'action item', 'action items')} with ${about}`;
+        case 'meeting_soon':
+          return group ? `${plural(item.count, '1:1', '1:1s')} in the next 7 days` : `1:1 with ${about}`;
+        case 'approvals_waiting':
+          return `${plural(item.count, 'goal is', 'goals are')} waiting for your approval`;
+        case 'goal_returned':
+          return group ? `${plural(item.count, 'goal was', 'goals were')} sent back to you` : `Revise ${item.title ?? 'your goal'}`;
+      }
+    },
   },
   tiles: {
     overdue: 'Overdue',

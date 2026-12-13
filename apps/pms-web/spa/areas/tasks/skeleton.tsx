@@ -15,7 +15,7 @@ export function TasksPending(): ReactNode {
     <Page title={TASKS.title} busy>
       <Dash>
         <Filter due={undefined} />
-        <Tiles tasks={null} today="" />
+        <Tiles groups={null} />
         <DashRow height="chart" columns="1">
           <TasksCard rows={null} shared="" canStart={false} />
         </DashRow>

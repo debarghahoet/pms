@@ -8,9 +8,9 @@ import { CYCLE_COLUMNS } from '../columns.ts';
 import { REVIEWS } from '../copy.ts';
 import { percentOf } from '../model.ts';
 
-/** The count a cycle's stage is waiting on: self reviews while they are being written, and so on. */
+/** The count a cycle's stage is waiting on: self reviews while they are being written, and so on. A closed cycle's is the reviews it published (those acknowledged are among them). */
 function stageProgress({ counts, state }: WsReviewCycleSummary): { done: number; total: number } {
-  const done = state === 'draft' || state === 'self_review' ? counts.selfSubmitted : state === 'manager_review' ? counts.managerSubmitted : state === 'calibration' ? counts.graded : counts.acknowledged;
+  const done = state === 'draft' || state === 'self_review' ? counts.selfSubmitted : state === 'manager_review' ? counts.managerSubmitted : state === 'calibration' ? counts.graded : state === 'published' ? counts.acknowledged : counts.published;
   return { done, total: counts.total };
 }
 

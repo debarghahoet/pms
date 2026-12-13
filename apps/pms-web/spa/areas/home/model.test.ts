@@ -114,9 +114,9 @@ describe('the attention list', () => {
     }
   });
 
-  it('holds at most twelve rows', () => {
+  it('leaves none out, so "View all" is the whole list My tasks shows', () => {
     const many = Array.from({ length: 15 }, (_, n) => item({ id: id(n + 1) }));
-    expect(attentionRows(many, [], TODAY)).toHaveLength(12);
+    expect(attentionRows(many, [], TODAY)).toHaveLength(15);
   });
 });
 

@@ -10,7 +10,7 @@ import { CycleToolbar } from '../components/CycleToolbar.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { useGo } from '../components/useGo.ts';
 import { REVIEWS } from '../copy.ts';
-import { reviewHref, reviewsHref, sharedDue } from '../model.ts';
+import { awaitsAssessment, reviewHref, reviewsHref, sharedDue } from '../model.ts';
 import { useReviewsTab } from '../useReviewsTab.ts';
 import { TeamTable } from './TeamTable.tsx';
 import { TeamTiles } from './TeamTiles.tsx';
@@ -21,9 +21,9 @@ export function TeamTab(): ReactNode {
   const { loaded, tabs, search } = useReviewsTab('team');
   const go = useGo();
   const { cycle, cycles, items: all } = loaded.data;
-  const todo = all.filter((item) => item.canWrite);
+  const todo = cycle === null ? [] : all.filter((item) => awaitsAssessment(item, cycle.state));
   const rows = search.show === 'todo' ? todo : all;
-  const next = todo[0];
+  const next = all.find((item) => item.canWrite);
   const today = istToday();
   // one due date for everyone is said once, in the figures; a Due column is for rows that differ, judged on the whole cycle, not on a page
   const oneDue = cycle === null || sharedDue(all, cycle.state).shared;

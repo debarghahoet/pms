@@ -8,7 +8,7 @@ import { formatDate } from '../../../format.ts';
 import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { isOverdue, reviewsHref, type ReviewsSearch, sharedDue } from '../model.ts';
+import { awaitsAssessment, isOverdue, reviewsHref, type ReviewsSearch, sharedDue } from '../model.ts';
 
 const T = REVIEWS.team.tiles;
 
@@ -26,7 +26,7 @@ export function sharedDueNote(items: WsReviewTeam['items'], state: WsReviewState
 export function TeamTiles({ items, search, state, today }: { items: WsReviewTeam['items']; search: ReviewsSearch; state: WsReviewState; today: string }): ReactNode {
   const dueNote = sharedDueNote(items, state, today);
   const selfStage = state === 'self_review';
-  const toWrite = items.filter((item) => item.canWrite).length;
+  const toWrite = items.filter((item) => awaitsAssessment(item, state)).length;
   const direct = items.filter((item) => item.direct);
   const selfIn = items.filter((item) => item.selfSubmitted).length;
   const written = direct.filter((item) => item.managerSubmitted).length;

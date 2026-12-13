@@ -147,10 +147,18 @@ export const feedbackEndpoints: readonly WsRoute[] = [
       ...(isViewOnly(ctx)
         ? []
         : [
+            // every feedback the person has submitted: what they gave unasked, and what they answered on a request about someone else
+            // (a self assessment is not feedback given); an answer is shared once the request is released, when its summary is read
             prepare(
               ctx.db,
-              `SELECT r.id, r.subject_person_id, r.released_at, ${SHARED_SQL} AS shared
-                 FROM ws_feedback_request r WHERE r.kind = 'given' AND r.requested_by_person_id = :me ORDER BY r.created_at DESC, r.id LIMIT :limit`,
+              `SELECT id, subject_person_id, released_at, shared FROM (
+                 SELECT r.id, r.subject_person_id, r.released_at, ${SHARED_SQL} AS shared, r.created_at
+                   FROM ws_feedback_request r WHERE r.kind = 'given' AND r.requested_by_person_id = :me
+                 UNION ALL
+                 SELECT r.id, r.subject_person_id, rv.submitted_at, r.state = 'released', r.created_at
+                   FROM ws_feedback_reviewer rv JOIN ws_feedback_request r ON r.id = rv.request_id
+                  WHERE r.kind = 'request' AND rv.reviewer_person_id = :me AND rv.state = 'submitted' AND rv.relationship <> 'self' AND r.subject_person_id <> :me)
+               ORDER BY released_at DESC, id LIMIT :limit`,
               base,
             ),
           ]),

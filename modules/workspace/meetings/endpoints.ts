@@ -83,17 +83,19 @@ export const meetingsEndpoints: readonly WsRoute[] = [
     if (everyone && !ctx.actor.isAdmin) throw forbidden('meeting_scope_admin');
     const me = ctx.actor.personId;
     const MINE = '(m.organizer_person_id = :me OR m.participant_person_id = :me)';
+    // Upcoming is what is still ahead: scheduled and not yet past. A meeting whose day has gone by and was never marked held did not happen, so it is
+    // Past (the app says "Not held"), beside the completed and the cancelled; it is never the next one, and never counted as upcoming.
     const [state, order] =
       query.view === 'upcoming'
-        ? [`m.state = 'scheduled'`, `m.scheduled_on, COALESCE(m.start_time, '99:99'), m.id`]
-        : [`m.state IN ('completed', 'cancelled')`, `m.scheduled_on DESC, COALESCE(m.start_time, '') DESC, m.id`];
+        ? [`m.state = 'scheduled' AND m.scheduled_on >= :today`, `m.scheduled_on, COALESCE(m.start_time, '99:99'), m.id`]
+        : [`(m.state IN ('completed', 'cancelled') OR (m.state = 'scheduled' AND m.scheduled_on < :today))`, `m.scheduled_on DESC, COALESCE(m.start_time, '') DESC, m.id`];
     const carried = `NOT EXISTS (SELECT 1 FROM ws_meeting_item c WHERE c.carried_from_item_id = i.id)`;
     const mine = (extra: string) => `SELECT COUNT(*) FROM ws_meeting m WHERE ${MINE} AND ${extra}`;
     const [rows, nextRows, figureRows] = await wsRead(ctx, [
       prepare(
         ctx.db,
         `SELECT ${MEETING_LIST_COLUMNS} FROM ws_meeting m WHERE ${state}${everyone ? '' : ` AND ${MINE}`} ORDER BY ${order} LIMIT ${WS_MEETING_LIMITS.listRows + 1}`,
-        everyone ? {} : { me },
+        everyone ? { today: ctx.today } : { me, today: ctx.today },
       ),
       prepare(
         ctx.db,
@@ -103,7 +105,7 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       ),
       prepare(
         ctx.db,
-        `SELECT (${mine(`m.state = 'scheduled'`)}) AS upcoming,
+        `SELECT (${mine(`m.state = 'scheduled' AND m.scheduled_on >= :today`)}) AS upcoming,
                 (${mine(`m.state = 'completed' AND m.scheduled_on BETWEEN :from30 AND :today`)}) AS last30,
                 (${mine(`m.state = 'completed' AND m.scheduled_on BETWEEN :from60 AND :to30`)}) AS previous30,
                 (SELECT COUNT(*) FROM ws_meeting_item i WHERE i.kind = 'action_item' AND i.done = 0 AND i.owner_person_id = :me AND ${carried}) AS open_actions,

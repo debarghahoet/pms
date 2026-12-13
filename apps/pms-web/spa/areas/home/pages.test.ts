@@ -547,7 +547,7 @@ describe('Home: loading and errors', () => {
       answer = resolve;
     });
     const worker = signedIn({}, dashboard(() => ready.then(() => BUSY) as never));
-    const { router } = await openApp('/tasks', worker);
+    const { router } = await openApp('/nowhere', worker);
     act(() => {
       void router.navigate({ to: '/home' });
     });

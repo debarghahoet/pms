@@ -121,6 +121,13 @@ export function cycleDefaults(today: string): CycleDefaults {
   };
 }
 
+/**
+ * An assessment still to write: a direct report's review with no assessment yet, once the cycle is past the self reviews (before that the table says
+ * "Not open yet"). It does not ask whether the manager can still write it: one that was not written in time is counted, as the table's "Not written".
+ */
+export const awaitsAssessment = (item: Pick<WsReviewTeamItem, 'direct' | 'managerSubmitted'>, state: WsReviewState): boolean =>
+  item.direct && !item.managerSubmitted && state !== 'draft' && state !== 'self_review';
+
 export const isOverdue = (due: string | null, today: string): boolean => due !== null && due < today;
 
 /** The due date of a team review in a cycle's stage, and whether its step is done: the self review's while it is open, the assessment's after. */

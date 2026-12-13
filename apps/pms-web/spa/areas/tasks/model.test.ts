@@ -1,9 +1,13 @@
 // My tasks' model (09 SCR-02, §3.4; UX-07, UX-08): groups and the words around each task, from today's IST date.
 // A task's link, name and due badge are tested with them, in ../../shared/tasks.test.ts.
 // Synthetic people only, named by role.
-import type { Task } from '@pms/contracts/api';
+import { WS_HOME_ATTENTION_KINDS, type Task, type WsHomeAttention } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
-import { THIS_WEEK_DAYS, groupOf, groupTasks, taskContext, taskKey } from './model.ts';
+import { HOME_PAGE } from '../home/copy.ts';
+import { attentionHref as homeHref, attentionRows as homeRows } from '../home/model.ts';
+import { TASKS } from './copy.ts';
+import { attentionGroup, attentionHref, attentionRow } from './attention.ts';
+import { THIS_WEEK_DAYS, groupOf, groupTasks, listOf, taskContext, taskKey } from './model.ts';
 
 const TODAY = '2027-02-24'; // a Wednesday
 
@@ -58,3 +62,53 @@ describe('each task (09 §3.4)', () => {
     expect(taskContext(acknowledge('2027-02-26'))).toEqual(['Tech growth check-ins']);
   });
 });
+
+describe('what needs the person: the same list as Home', () => {
+  const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const item = (kind: WsHomeAttention['kind'], more: Partial<WsHomeAttention> = {}): WsHomeAttention => ({ kind, id: id(1), title: 'Renewal rate', detail: 'Engineer C', dueOn: '2027-02-26', count: 1, ...more });
+
+  it('says every kind in the words Home says it in, and opens it at the same address, one by one and as a group', () => {
+    for (const kind of WS_HOME_ATTENTION_KINDS) {
+      for (const more of [{}, { id: null, count: 4 }, { count: 2 }]) {
+        const one = item(kind, more);
+        expect(attentionRow(one, TODAY).title, `${kind} ${JSON.stringify(more)}`).toBe(HOME_PAGE.attention.heading(one));
+        expect(attentionHref(one)).toBe(homeHref(one));
+        expect(attentionRow(one, TODAY).href).toBe(homeHref(one));
+        expect(TASKS_KIND(kind)).toBe(HOME_PAGE.attention.kind[kind]);
+      }
+    }
+  });
+
+  it('holds the same rows as Home, whatever the order: nothing is left out of either', () => {
+    const items = WS_HOME_ATTENTION_KINDS.map((kind, n) => item(kind, { id: id(n + 1) }));
+    const tasks = [hold('2027-02-20'), hold('2027-03-31', { assignmentId: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a' })];
+    const mine = listOf(tasks, items, TODAY, undefined).entries.map((entry) => entry.row.title).sort();
+    const home = homeRows(items, tasks, TODAY).map((row) => row.title).sort();
+    expect(mine).toEqual(home);
+  });
+
+  it('puts an item in a group by its date, and one with none (a goal to update, a target behind) among this week', () => {
+    expect(attentionGroup(item('feedback_to_give', { dueOn: '2027-02-20' }), TODAY)).toBe('overdue');
+    expect(attentionGroup(item('feedback_to_give', { dueOn: '2027-02-28' }), TODAY)).toBe('thisWeek');
+    expect(attentionGroup(item('feedback_to_give', { dueOn: '2027-03-30' }), TODAY)).toBe('later');
+    expect(attentionGroup(item('key_result_stale', { dueOn: null }), TODAY)).toBe('thisWeek');
+    expect(attentionGroup(item('target_behind', { dueOn: '2027-03-31' }), TODAY)).toBe('thisWeek');
+  });
+
+  it('counts every open item in the figures whatever the filter, and lists the most urgent group first', () => {
+    const items = [item('feedback_to_give', { dueOn: '2027-03-30' }), item('self_review', { dueOn: '2027-02-20' })];
+    const all = listOf([hold('2027-02-26')], items, TODAY, undefined);
+    expect(all.entries.map((entry) => entry.group)).toEqual(['overdue', 'thisWeek', 'later']);
+    const later = listOf([hold('2027-02-26')], items, TODAY, 'later');
+    expect(later.entries).toHaveLength(1);
+    expect(later.groups).toHaveLength(3);
+  });
+
+  it("says what check-ins share once only when the list holds nothing else", () => {
+    const twoTasks = [hold('2027-02-26'), hold('2027-02-27', { assignmentId: '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a' })];
+    expect(listOf(twoTasks, [], TODAY, undefined).shared).toEqual(['Tech growth check-ins', 'February 2027']);
+    expect(listOf(twoTasks, [item('self_review')], TODAY, undefined).shared).toEqual([]);
+  });
+});
+
+const TASKS_KIND = (kind: WsHomeAttention['kind']): string => TASKS.attention.kind[kind];

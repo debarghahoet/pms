@@ -5,7 +5,9 @@
 // Values are in thousandths, so 40000 is 40. Nothing here is sealed: titles, notes and descriptions are plain columns. Role labels only.
 import { type Rng, rng, seedId } from './ids.ts';
 import type { Org } from './org.ts';
+import type { DeptKey } from './roster.ts';
 import { type DayNumber, isoDate, isoWeekday, ist, parseIsoDate } from './time.ts';
+import { companyGoalId, parentOf } from './workspace-align.ts';
 import { PLANS, type Quarter, quarterOf } from './workspace-performance.ts';
 import type { SeedWriter } from './writer.ts';
 
@@ -138,6 +140,73 @@ const GOALS: readonly GoalPlan[] = [
   },
 ];
 
+/** This quarter's goals of the people who run the demo's other screens: the admin's own. */
+const OTHER_GOALS: readonly GoalPlan[] = [
+  {
+    person: 'people.hr.admin.a',
+    title: 'Get every self review in',
+    weight: 60,
+    keyResults: [kr('Self reviews submitted', 'percent', 0, 100, 94, 'fast'), kr('Nudge sent to late reviewers', 'boolean', 0, 1, 1, 'steady', { doneAgo: 12 })],
+  },
+  {
+    person: 'people.hr.admin.a',
+    title: 'Clear the open record corrections',
+    weight: 40,
+    keyResults: [kr('Open corrections', 'number', 25, 0, 5, 'fast', { unit: 'corrections', wobbles: true }), kr('Days to close a correction', 'number', 6, 2, 3, 'fast', { unit: 'days', wobbles: true })],
+  },
+];
+
+/** The company's goals of this quarter: the leadership member owns them. Each is under no other goal; departments align to them. */
+const COMPANY_GOALS: readonly GoalPlan[] = [
+  {
+    person: 'leadership.member.a',
+    title: 'Grow recurring revenue',
+    weight: 0,
+    description: 'Grow what customers pay us every month, and keep the customers we have.',
+    keyResults: [kr('Recurring revenue', 'number', 120, 150, 139, 'steady', { unit: 'lakh' }), kr('Net revenue retention', 'percent', 92, 100, 97, 'late', { wobbles: true })],
+  },
+  {
+    person: 'leadership.member.a',
+    title: 'Ship the platform roadmap',
+    weight: 0,
+    description: 'Deliver the milestones we promised customers this quarter.',
+    keyResults: [
+      kr('Milestones shipped', 'number', 0, 12, 8, 'step', { status: 'at_risk', unit: 'milestones', note: 'Two milestones wait on the access-control work.' }),
+      kr('Customer-reported defects', 'number', 40, 15, 24, 'fast', { unit: 'defects', wobbles: true }),
+    ],
+  },
+  {
+    person: 'leadership.member.a',
+    title: 'Build a stable, skilled team',
+    weight: 0,
+    description: 'Fill the senior roles and keep the people who do the work well.',
+    keyResults: [kr('Senior roles filled', 'number', 0, 6, 4, 'step', { unit: 'roles' }), kr('Regretted attrition', 'percent', 8, 4, 5.5, 'fast', { wobbles: true })],
+  },
+  {
+    person: 'leadership.member.a',
+    title: 'Deepen customer trust',
+    weight: 0,
+    description: 'Answer faster and fix what customers tell us is broken.',
+    keyResults: [
+      kr('Customer satisfaction', 'percent', 78, 90, 82, 'stall', { status: 'off_track', note: 'Support delays in November pulled it down.', wobbles: true }),
+      kr('First response time', 'number', 8, 2, 4, 'fast', { unit: 'hrs', wobbles: true }),
+    ],
+  },
+];
+
+/** Each department's goals of this quarter, owned by its head, under one of the company's goals (`parent` is its index in COMPANY_GOALS). */
+const DEPARTMENT_GOALS: readonly { dept: DeptKey; parent: number; plan: GoalPlan }[] = [
+  { dept: 'tech', parent: 1, plan: { person: 'tech.head', title: 'Raise delivery reliability', weight: 0, keyResults: [kr('Deploys without a rollback', 'percent', 90, 99, 96, 'steady'), kr('Time to restore service', 'number', 90, 30, 45, 'fast', { unit: 'min', wobbles: true })] } },
+  { dept: 'tech', parent: 2, plan: { person: 'tech.head', title: 'Hire and keep senior engineers', weight: 0, keyResults: [kr('Senior engineers hired', 'number', 0, 3, 2, 'step', { unit: 'engineers' }), kr('Days for a new engineer to ship', 'number', 20, 10, 13, 'fast', { unit: 'days', wobbles: true })] } },
+  { dept: 'product', parent: 0, plan: { person: 'product.head', title: 'Launch self-serve onboarding', weight: 0, keyResults: [kr('Accounts onboarded without help', 'percent', 20, 60, 44, 'late'), kr('Onboarding guide published', 'boolean', 0, 1, 1, 'steady', { doneAgo: 20 })] } },
+  { dept: 'product', parent: 3, plan: { person: 'product.head', title: 'Raise product satisfaction', weight: 0, keyResults: [kr('Product satisfaction', 'percent', 75, 88, 80, 'steady', { wobbles: true }), kr('Feature requests answered', 'percent', 40, 90, 63, 'steady')] } },
+  { dept: 'marketing', parent: 0, plan: { person: 'marketing.head', title: 'Grow the qualified pipeline', weight: 0, keyResults: [kr('Qualified leads', 'number', 0, 1200, 930, 'steady', { unit: 'leads' }), kr('Cost per qualified lead', 'number', 900, 700, 780, 'fast', { unit: 'rupees', wobbles: true })] } },
+  { dept: 'marketing', parent: 3, plan: { person: 'marketing.head', title: 'Grow reach through content', weight: 0, keyResults: [kr('Newsletter subscribers', 'number', 4000, 6000, 5100, 'steady', { unit: 'readers' }), kr('Customer stories published', 'number', 0, 8, 5, 'step', { unit: 'stories' })] } },
+  { dept: 'people', parent: 2, plan: { person: 'people.hr.sponsor', title: 'Run the half-year review on time', weight: 0, keyResults: [kr('Reviews completed', 'percent', 0, 100, 85, 'late'), kr('Managers trained', 'number', 0, 12, 12, 'fast', { unit: 'managers' })] } },
+  { dept: 'people', parent: 2, plan: { person: 'people.hr.sponsor', title: 'Make people records trustworthy', weight: 0, keyResults: [kr('Records verified', 'percent', 70, 100, 93, 'fast'), kr('Open corrections', 'number', 25, 0, 4, 'fast', { unit: 'corrections', wobbles: true })] } },
+  { dept: 'leadership', parent: 1, plan: { person: 'leadership.member.a', title: 'Review each department every month', weight: 0, keyResults: [kr('Department reviews held', 'number', 0, 12, 9, 'steady', { unit: 'reviews' })] } },
+];
+
 /** Tech Manager A's goals of the last quarter, closed. */
 const LAST_GOALS: readonly GoalPlan[] = [
   {
@@ -147,6 +216,17 @@ const LAST_GOALS: readonly GoalPlan[] = [
     keyResults: [kr('Roadmap items agreed', 'number', 0, 15, 11, 'fast', { unit: 'items' }), kr('Items delivered on the date', 'percent', 0, 80, 56)],
   },
   { person: 'tech.manager.a', title: 'Hold monthly career talks', weight: 40, keyResults: [kr('Career talks held', 'number', 0, 21, 15, 'steady', { unit: 'talks' })] },
+  // every other report of Tech Manager A has a closed quarter too, so "vs last quarter" reads on each person's page as it does on the team's
+  { person: 'tech.engineer.02', title: 'Stabilise the billing tests', weight: 100, keyResults: [kr('Flaky billing tests', 'number', 18, 0, 4, 'fast', { unit: 'tests', wobbles: true }), kr('Tests moved to the new runner', 'percent', 0, 100, 82)] },
+  { person: 'tech.engineer.03', title: 'Finish the audit log design', weight: 60, keyResults: [kr('Design sections agreed', 'number', 0, 8, 7, 'steady', { unit: 'sections' }), kr('Reviewers signed off', 'boolean', 0, 1, 1, 'steady', { doneAgo: 20 })] },
+  { person: 'tech.engineer.03', title: 'Pair on the migrations', weight: 40, keyResults: [kr('Pairing sessions', 'number', 0, 10, 8, 'steady', { unit: 'sessions' })] },
+  { person: 'tech.engineer.04', title: 'Cut the build time', weight: 50, keyResults: [kr('Median build time', 'number', 22, 12, 14, 'fast', { unit: 'min', wobbles: true }), kr('Services with caching', 'number', 0, 10, 7, 'late', { unit: 'services' })] },
+  { person: 'tech.engineer.04', title: 'Update the contributor guide', weight: 50, keyResults: [kr('Guide pages reviewed', 'number', 0, 12, 12, 'steady', { unit: 'pages' })] },
+  { person: 'tech.engineer.05', title: 'Ship single sign-on', weight: 100, keyResults: [kr('Apps connected', 'number', 0, 5, 5, 'step', { unit: 'apps' }), kr('Failed sign-ins', 'percent', 6, 1, 2, 'fast', { wobbles: true })] },
+  { person: 'tech.engineer.06', title: 'Retire the old deploy script', weight: 60, keyResults: [kr('Services moved', 'number', 0, 9, 6, 'late', { unit: 'services' }), kr('Rollback drills held', 'number', 0, 3, 3, 'steady', { unit: 'drills' })] },
+  { person: 'tech.engineer.06', title: 'Improve incident notes', weight: 40, keyResults: [kr('Incidents with notes', 'percent', 40, 95, 88, 'fast')] },
+  { person: 'tech.sysadmin', title: 'Patch every server', weight: 100, keyResults: [kr('Servers patched', 'percent', 60, 100, 97, 'fast'), kr('Critical findings open', 'number', 12, 0, 1, 'fast', { unit: 'findings', wobbles: true })] },
+  { person: 'people.hr.admin.a', title: 'Prepare the review cycle', weight: 100, keyResults: [kr('Set-up steps done', 'number', 0, 10, 10, 'steady', { unit: 'steps' }), kr('People records checked', 'percent', 50, 100, 96, 'fast')] },
 ];
 
 const TARGETS: readonly TargetPlan[] = [
@@ -159,12 +239,25 @@ const TARGETS: readonly TargetPlan[] = [
   { person: 'tech.engineer.06', metric: 'Bugs closed', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 80, share: 0.55, quiet: 7 },
   { person: 'tech.sysadmin', metric: 'Access requests closed', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 150, share: 0.92 },
   { person: 'tech.sysadmin', metric: 'Patch compliance', unit: 'percent', direction: 'higher', aggregation: 'latest', cadence: 'monthly', target: 95, share: 0.98 },
+  { person: 'people.hr.admin.a', metric: 'Record corrections closed', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 40, share: 0.8 },
+  { person: 'people.hr.admin.a', metric: 'Onboarding done in five days', unit: 'percent', direction: 'higher', aggregation: 'latest', cadence: 'monthly', target: 95, share: 0.96 },
+  { person: 'tech.head', metric: 'Releases shipped to customers', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 120, share: 0.85 },
+  { person: 'product.head', metric: 'Customer calls joined', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 60, share: 0.62 },
+  { person: 'marketing.head', metric: 'Campaigns launched', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 40, share: 0.78 },
+  { person: 'people.hr.sponsor', metric: 'Policy reviews completed', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 30, share: 0.9 },
+  { person: 'leadership.member.a', metric: 'Department check-ins held', unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 24, share: 0.75 },
 ];
 /** The last quarter's target, closed with its entries: [person, metric, target, the share reached]. */
-const LAST_TARGETS: readonly [string, string, number, number][] = [['tech.manager.a', '1:1s held with reports', 26, 25 / 26]];
+const LAST_TARGETS: readonly [string, string, number, number][] = [
+  ['tech.manager.a', '1:1s held with reports', 26, 25 / 26],
+  ['people.hr.admin.a', 'Record corrections closed', 36, 33 / 36],
+];
 
 /** The quarter's share gone on 10 Dec 2026 (71 of 92 days): the day the `share` figures were set for. */
 const REFERENCE_ELAPSED = 71 / 92;
+
+/** The weekday on or before `day`: a closing reading is never on a Saturday or a Sunday. */
+const weekdayOnOrBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day - (isoWeekday(day) - 5) : day);
 
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 const roundTo = (n: number, digits: number): number => Math.round(n * 10 ** digits) / 10 ** digits;
@@ -215,7 +308,7 @@ function readings(plan: KeyResultPlan, key: string, from: DayNumber, anchor: Day
   const fridays: DayNumber[] = [];
   for (let d = from; d <= lastFriday; d++) if (isoWeekday(d) === 5) fridays.push(d);
   const first = fridays[0];
-  const finalOn = plan.quiet === undefined ? anchor - 1 : null;
+  const finalOn = plan.quiet === undefined ? weekdayOnOrBefore(anchor - 1) : null;
   let seq: { day: DayNumber; value: number }[] = [];
   if (boolean) {
     const flip = plan.doneAgo === undefined ? null : anchor - plan.doneAgo;
@@ -263,22 +356,38 @@ function instant(day: DayNumber, j: number, ordinal: number): string {
   return `${isoDate(day)}T${pad(5 + ((j * 3 + ordinal * 2) % 7))}:${pad((j * 13 + ordinal * 17) % 60)}:${pad((j * 7) % 60)}.000Z`;
 }
 
-export function writeShowcase(w: SeedWriter, org: Org): void {
+/** What sets a goal apart from a person's own: the company's and a department's have no approval and no weight, and may sit under another. */
+interface GoalOptions {
+  readonly level?: 'company' | 'department';
+  readonly dept?: DeptKey;
+  /** The goal this one is aligned to (it is written first). */
+  readonly parent?: string | null;
+}
+
+/** The company's goals and the departments' for this quarter, written before any goal of a person so that theirs can be aligned to them. */
+export function writeCompanyGoals(w: SeedWriter, org: Org): void {
+  const { goal, q } = goalWriter(w, org);
+  for (const [n, plan] of COMPANY_GOALS.entries()) goal(plan, n, q, false, { level: 'company' });
+  const counter = new Map<DeptKey, number>();
+  for (const d of DEPARTMENT_GOALS) {
+    const n = counter.get(d.dept) ?? 0;
+    counter.set(d.dept, n + 1);
+    goal(d.plan, n, q, false, { level: 'department', dept: d.dept, parent: companyGoalId(d.parent) });
+  }
+}
+
+function goalWriter(w: SeedWriter, org: Org) {
   const A = org.asOf;
   const q = quarterOf(A);
-  const last = quarterOf(A, 1);
   const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
   const managerOf = (key: string): string => org.managerOn(key, A) ?? 'tech.head';
-  // people the seed's own plans already give goals (or targets) keep theirs: more would take their weights past 100 or repeat a metric
-  const seededGoals = new Set(PLANS.map((p) => p.key));
-  const seededClosed = new Set(PLANS.filter((p) => p.closed !== undefined).map((p) => p.key));
-  const seededTargets = new Set(PLANS.filter((p) => p.targets.length > 0).map((p) => p.key));
   const weights = new Map<string, number>();
 
-  const goal = (plan: GoalPlan, n: number, quarter: Quarter, closed: boolean): void => {
+  const goal = (plan: GoalPlan, n: number, quarter: Quarter, closed: boolean, options: GoalOptions = {}): void => {
+    const level = options.level ?? 'individual';
     const person = org.id(plan.person);
     const manager = org.id(managerOf(plan.person));
-    const key = `${closed ? 'last' : 'now'}.${plan.person}.${n}`;
+    const key = level === 'company' ? `now.company.${n}` : level === 'department' ? `now.dept.${options.dept}.${n}` : `${closed ? 'last' : 'now'}.${plan.person}.${n}`;
     const objective = seedId('ws_objective', 'showcase', key);
     const anchor = closed ? quarter.to : A;
     // made two days before the quarter, and a month before today at the latest, so a quarter that has just begun still has history
@@ -297,11 +406,14 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     // an objective was last touched by its newest update
     const newest = rows.flatMap((row) => row.readings.map((r, j) => instant(r.day, j, row.ordinal))).sort().pop() ?? created;
     const updated = closed ? at(quarter.to, 10) : newest;
-    weights.set(`${plan.person}|${quarter.key}`, (weights.get(`${plan.person}|${quarter.key}`) ?? 0) + plan.weight);
+    const individual = level === 'individual';
+    if (individual) weights.set(`${plan.person}|${quarter.key}`, (weights.get(`${plan.person}|${quarter.key}`) ?? 0) + plan.weight);
     w.insert('ws_objective', {
       id: objective,
-      level: 'individual',
+      level,
+      ...(level === 'department' && options.dept !== undefined ? { org_unit_id: org.deptId[options.dept] } : {}),
       owner_person_id: person,
+      ...(options.parent === undefined || options.parent === null ? {} : { parent_objective_id: options.parent }),
       title: plan.title,
       description: plan.description ?? '',
       period_key: quarter.key,
@@ -309,20 +421,20 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
       period_to: isoDate(quarter.to),
       state: closed ? 'closed' : 'active',
       status,
-      weight: plan.weight,
-      approval_state: 'approved',
-      submitted_at: submitted,
-      decided_by_person_id: manager,
-      decided_at: decided,
+      weight: individual ? plan.weight : 0,
+      approval_state: individual ? 'approved' : 'not_required',
+      ...(individual ? { submitted_at: submitted, decided_by_person_id: manager, decided_at: decided } : {}),
       created_by_person_id: person,
       created_at: created,
       updated_at: updated,
     });
-    const log: { at: string; actor: string; action: string; summary: string }[] = [
-      { at: created, actor: person, action: 'created', summary: 'Created this objective as a draft' },
-      { at: submitted, actor: person, action: 'submitted', summary: 'Submitted it for approval' },
-      { at: decided, actor: manager, action: 'approved', summary: 'Approved it' },
-    ];
+    const log: { at: string; actor: string; action: string; summary: string }[] = individual
+      ? [
+          { at: created, actor: person, action: 'created', summary: 'Created this objective as a draft' },
+          { at: submitted, actor: person, action: 'submitted', summary: 'Submitted it for approval' },
+          { at: decided, actor: manager, action: 'approved', summary: 'Approved it' },
+        ]
+      : [{ at: created, actor: person, action: 'created', summary: 'Created this objective' }];
     if (closed) log.push({ at: updated, actor: person, action: 'closed', summary: 'Closed it' });
     for (const row of rows) {
       const k = row.plan;
@@ -371,6 +483,101 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     }
   };
 
+  return { goal, weights, q, A, at, managerOf };
+}
+
+/** Goals not yet agreed: a person's own drafts, goals sent to their manager and waiting, and one sent back. They carry no weight until approved. */
+interface DraftPlan {
+  readonly person: string;
+  readonly title: string;
+  readonly keyResult: string;
+  readonly target: number;
+  readonly unit: string;
+  readonly approval: 'draft' | 'submitted' | 'returned';
+  /** Sent this many days before the as-of day. */
+  readonly ago?: number;
+  readonly note?: string;
+}
+const DRAFTS: readonly DraftPlan[] = [
+  { person: 'tech.manager.a', title: 'Introduce engineering levels', keyResult: 'Engineers placed on a level', target: 8, unit: 'engineers', approval: 'draft' },
+  { person: 'tech.manager.a', title: 'Run a hiring retrospective', keyResult: 'Process changes adopted', target: 4, unit: 'changes', approval: 'returned', ago: 6, note: 'Say how you will measure the changes, then send it again.' },
+  { person: 'tech.engineer.07', title: 'Learn the networking stack', keyResult: 'Design notes written', target: 5, unit: 'notes', approval: 'draft' },
+  { person: 'tech.engineer.03', title: 'Pilot the new deploy pipeline', keyResult: 'Services on the pipeline', target: 4, unit: 'services', approval: 'submitted', ago: 2 },
+  { person: 'tech.engineer.05', title: 'Document the access model', keyResult: 'Pages written', target: 10, unit: 'pages', approval: 'submitted', ago: 1 },
+  { person: 'tech.engineer.06', title: 'Cut the flaky tests', keyResult: 'Flaky tests fixed', target: 20, unit: 'tests', approval: 'submitted', ago: 4 },
+  { person: 'product.member.02', title: 'Run a pricing experiment', keyResult: 'Experiments completed', target: 3, unit: 'experiments', approval: 'submitted', ago: 2 },
+  { person: 'people.hr.admin.a', title: "Prepare next half's review cycle", keyResult: 'Set-up steps done', target: 10, unit: 'steps', approval: 'draft' },
+];
+
+function writeDrafts(w: SeedWriter, org: Org): void {
+  const A = org.asOf;
+  const q = quarterOf(A);
+  const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
+  for (const [i, d] of DRAFTS.entries()) {
+    const person = org.id(d.person);
+    const manager = org.managerOn(d.person, A) ?? 'tech.head';
+    const objective = seedId('ws_objective', 'draft', d.person, i);
+    const created = at(A - (d.ago ?? 0) - 3, 10, 20 + i);
+    const sentDay = weekdayOnOrBefore(A - (d.ago ?? 0));
+    const submitted = d.ago === undefined ? null : at(sentDay, 11, 5 + i);
+    const decided = d.approval === 'returned' && d.ago !== undefined ? at(weekdayOnOrBefore(Math.min(A, sentDay + 1)), 15, 30) : null;
+    const updated = decided ?? submitted ?? created;
+    w.insert('ws_objective', {
+      id: objective,
+      level: 'individual',
+      owner_person_id: person,
+      ...(parentOf(org, d.person, 20 + i) === null ? {} : { parent_objective_id: parentOf(org, d.person, 20 + i) }),
+      title: d.title,
+      description: '',
+      period_key: q.key,
+      period_from: isoDate(q.from),
+      period_to: isoDate(q.to),
+      state: 'draft',
+      status: 'on_track',
+      weight: 0,
+      approval_state: d.approval,
+      ...(submitted === null ? {} : { submitted_at: submitted }),
+      ...(decided === null ? {} : { decided_by_person_id: org.id(manager), decided_at: decided, decision_note: d.note ?? null }),
+      created_by_person_id: person,
+      created_at: created,
+      updated_at: updated,
+    });
+    const krId = seedId('ws_key_result', 'draft', d.person, i);
+    w.insert('ws_key_result', {
+      id: krId,
+      objective_id: objective,
+      title: d.keyResult,
+      metric: 'number',
+      unit: d.unit,
+      start_value: 0,
+      target_value: d.target * TH,
+      current_value: 0,
+      weight: TH,
+      owner_person_id: person,
+      ordinal: 0,
+      state: 'active',
+      created_at: created,
+      updated_at: created,
+    });
+    const log: { at: string; actor: string; action: string; summary: string }[] = [
+      { at: created, actor: person, action: 'created', summary: 'Created this objective as a draft' },
+      { at: created, actor: person, action: 'key_result_added', summary: `Added the key result "${d.keyResult}"` },
+    ];
+    if (submitted !== null) log.push({ at: submitted, actor: person, action: 'submitted', summary: 'Submitted it for approval' });
+    if (decided !== null) log.push({ at: decided, actor: org.id(manager), action: 'returned', summary: 'Returned it with a note for the owner to change' });
+    for (const [j, entry] of log.entries()) {
+      w.insert('ws_activity', { id: seedId('ws_activity', objective, j), entity_kind: 'objective', entity_id: objective, actor_person_id: entry.actor, action: entry.action, summary: entry.summary, created_at: entry.at });
+    }
+  }
+}
+
+export function writeShowcase(w: SeedWriter, org: Org): void {
+  const { goal, weights, q, A, at, managerOf } = goalWriter(w, org);
+  const last = quarterOf(A, 1);
+  // people the seed's own plans already give goals (or targets) keep theirs: more would take their weights past 100 or repeat a metric
+  const seededGoals = new Set(PLANS.map((p) => p.key));
+  const seededClosed = new Set(PLANS.filter((p) => p.closed !== undefined).map((p) => p.key));
+  const seededTargets = new Set(PLANS.filter((p) => p.targets.length > 0).map((p) => p.key));
   const counter = new Map<string, number>();
   const next = (person: string, closed: boolean): number => {
     const k = `${closed ? 'last' : 'now'}|${person}`;
@@ -378,8 +585,13 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     counter.set(k, n + 1);
     return n;
   };
-  for (const plan of GOALS) if (!seededGoals.has(plan.person)) goal(plan, next(plan.person, false), q, false);
+  for (const plan of [...GOALS, ...OTHER_GOALS]) {
+    if (seededGoals.has(plan.person)) continue;
+    const n = next(plan.person, false);
+    goal(plan, n, q, false, { parent: parentOf(org, plan.person, n) });
+  }
   for (const plan of LAST_GOALS) if (!seededClosed.has(plan.person)) goal(plan, next(plan.person, true), last, true);
+  writeDrafts(w, org);
   for (const [key, sum] of weights) if (sum !== 100) throw new Error(`seed: ${key} has goal weights adding to ${sum}, not 100`);
 
   // ---- targets
