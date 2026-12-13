@@ -8,7 +8,7 @@ import { Notice } from '../Banner/Notice.tsx';
 import { RouterProvider } from 'react-aria-components';
 import { RoleNav } from '../RoleNav/RoleNav.tsx';
 import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
-import { NAV_MENU, NAV_STORAGE_KEY, PANEL_CLOSE, PEEK_CLOSE_DELAY, PEEK_OPEN_DELAY, SIDEBAR_TOGGLE, useShell } from './shell.ts';
+import { NAV_MENU, NAV_STORAGE_KEY, PANEL_CLOSE, SIDEBAR_BUTTON, useShell } from './shell.ts';
 
 /** The module's source, read from disk: Vitest turns a CSS import into an empty module. */
 async function readCss(url: URL): Promise<string> {
@@ -137,7 +137,8 @@ describe('AppShell (CMP-64)', () => {
     expect(screen.getByRole('heading', { name: 'My tasks' }).closest('main')).toBe(mains[0]);
   });
 
-  it('links "PMS" to the home it is given, once, at the top of the sidebar', () => {
+  it('links "PMS" to the home it is given, once, at the top of the open sidebar', () => {
+    window.localStorage.setItem(NAV_STORAGE_KEY, '0');
     render(signedIn({ homeHref: '/home' }));
     const links = screen.getAllByRole('link', { name: 'PMS' });
     expect(links).toHaveLength(1);
@@ -193,10 +194,10 @@ describe('AppShell (CMP-64)', () => {
     render(h(AppShell, { variant: 'pending', homeHref: '/tasks' }));
     expect(root().getAttribute('data-variant')).toBe('pending');
     expect(screen.queryByRole('navigation')).toBeNull();
-    expect(screen.getByRole('link', { name: 'PMS' }).closest('[data-component="sidebar"]')).not.toBeNull();
+    expect(document.querySelector('[data-component="sidebar"]')).not.toBeNull();
     expect(screen.getAllByRole('main')).toHaveLength(1);
     expect(document.querySelectorAll('[data-component="sidebar"] [aria-hidden="true"] span').length).toBeGreaterThan(5);
-    expect(screen.queryByRole('button', { name: SIDEBAR_TOGGLE.collapse })).toBeNull();
+    expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.close })).toBeNull();
   });
 
   it('orders the frame: skip link, sidebar, then the content column (banners, main; and the top bar when there is a chip or search), then the notice bar, which is out of flow', () => {
@@ -287,157 +288,168 @@ describe('AppShell (CMP-64)', () => {
     });
   });
 
-  describe('the pinned sidebar is remembered', () => {
-    /** The remembered choice of a pinned sidebar. */
-    const PINNED = '0';
+  describe('the sidebar: a floating pill while closed, the full sidebar while open, by a click only (ui-standards 3.7c to 3.7f)', () => {
+    /** The remembered choice: open. Nothing stored (or the older 1) is the closed pill. */
+    const OPEN = '0';
+    const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
+    const mark = () => screen.getByRole('button', { name: SIDEBAR_BUTTON.open });
+    const closeButton = () => screen.getByRole('button', { name: SIDEBAR_BUTTON.close });
+    const tokens = async (): Promise<(name: string) => number> => {
+      const source = await readCss(new URL('../tokens.css', import.meta.url));
+      const value = (name: string): number => {
+        const raw = new RegExp(`${name}:\\s*([^;]+);`).exec(source)?.[1]?.trim() ?? '';
+        const alias = /^var\((--[\w-]+)\)$/.exec(raw)?.[1];
+        return alias === undefined ? Number.parseFloat(raw) : value(alias);
+      };
+      return value;
+    };
 
-    it('starts as the icon rail, and the pin control names what it does', () => {
+    it('starts as the pill: the mark is the "Open sidebar" button, the navigation is icons, and there is no close button', () => {
       render(signedIn());
       expect(root().dataset['nav']).toBe('collapsed');
-      expect(screen.getByRole('button', { name: SIDEBAR_TOGGLE.expand }).getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelectorAll('[data-component="sidebar"]')).toHaveLength(1);
+      expect(sidebar().dataset['collapsed']).toBe('true');
+      expect(mark().getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByRole('navigation', { name: 'Main' }).dataset['collapsed']).toBe('true');
+      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.close })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'PMS' })).toBeNull();
     });
 
-    it('pins the full sidebar open on press, and writes the choice down', () => {
+    it('holds the mark, the navigation icons, then the person at its foot, in that order, each an icon-only control with a name', () => {
+      render(signedIn());
+      const controls = [...sidebar().querySelectorAll<HTMLElement>('a, button')];
+      expect(controls.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual([SIDEBAR_BUTTON.open, 'Tasks', 'Goals', 'Person']);
+      expect(controls.at(-1)?.closest('[class*="pillFoot"]')).not.toBeNull();
+      for (const el of controls.filter((control) => control.tagName === 'A')) expect(el.dataset['collapsed']).toBe('true');
+    });
+
+    it('swaps the mark for the open-sidebar icon in the same button: both are drawn and hidden from assistive tech, the name is "Open sidebar"', () => {
+      render(signedIn());
+      const button = mark();
+      expect(button.querySelector('[class*="openMark"]')?.textContent).toBe('PMS');
+      expect(button.querySelector('[class*="openIcon"] svg')).not.toBeNull();
+      for (const part of button.querySelectorAll('[class*="openMark"], [class*="openIcon"]')) expect(part.getAttribute('aria-hidden')).toBe('true');
+      expect(button.textContent).toBe('PMS'); // the icon has no words
+    });
+
+    it('cross-fades the swap by opacity at --motion-fast, while the pointer or the keyboard focus is on the mark', async () => {
+      const source = await css();
+      for (const part of ['.openMark, .openIcon']) {
+        const body = /\.openMark,\s*\.openIcon\s*{([^}]*)}/.exec(source)?.[1] ?? '';
+        expect(part).toBeTruthy();
+        expect(body).toMatch(/transition-property:\s*opacity;/);
+        expect(body).toMatch(/transition-duration:\s*var\(--motion-fast\);/);
+      }
+      expect(source).toMatch(/\.openButton\[data-hovered\] \.openMark,\s*\.openButton\[data-focus-visible\] \.openMark\s*{\s*opacity:\s*0;/);
+      expect(source).toMatch(/\.openButton\[data-hovered\] \.openIcon,\s*\.openButton\[data-focus-visible\] \.openIcon\s*{\s*opacity:\s*1;/);
+      expect(rule(source, '.openIcon')).toMatch(/opacity:\s*0;/);
+    });
+
+    it('names the mark in its tooltip, beside it, and every icon in the pill the same way', async () => {
+      render(signedIn());
+      for (const el of [mark(), screen.getByRole('link', { name: 'Tasks' })]) {
+        await act(async () => {
+          fireEvent.keyDown(document.body, { key: 'Tab' });
+          el.focus();
+        });
+        const tip = await screen.findByRole('tooltip');
+        expect(tip.dataset['placement']).toBe('right');
+        expect(tip.textContent).toBe(el.getAttribute('aria-label'));
+        await act(async () => {
+          el.blur();
+        });
+      }
+    });
+
+    it('opens on a press: the full sidebar with the mark and the product word, the close button, every label; the choice is written down', () => {
       render(signedIn());
       act(() => {
-        fireEvent.click(screen.getByRole('button', { name: SIDEBAR_TOGGLE.expand }));
+        fireEvent.click(mark());
       });
       expect(root().dataset['nav']).toBe('expanded');
-      expect(window.localStorage.getItem(NAV_STORAGE_KEY)).toBe(PINNED);
+      expect(window.localStorage.getItem(NAV_STORAGE_KEY)).toBe(OPEN);
+      expect(document.querySelectorAll('[data-component="sidebar"]')).toHaveLength(1);
+      expect(sidebar().dataset['collapsed']).toBe('false');
+      expect(sidebar().textContent).toContain('Performance');
+      expect(within(sidebar()).getByRole('link', { name: 'PMS' })).toBeTruthy();
+      expect(closeButton().getAttribute('aria-expanded')).toBe('true');
+      expect(closeButton().textContent).toBe('');
+      expect(within(sidebar()).getByRole('link', { name: 'Goals' }).textContent).toBe('Goals');
       expect(screen.getByRole('navigation', { name: 'Main' }).dataset['collapsed']).toBe('false');
-      expect(screen.getByRole('button', { name: SIDEBAR_TOGGLE.collapse }).getAttribute('aria-expanded')).toBe('true');
-      expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.open })).toBeNull();
     });
 
-    it('still opens as the rail for a visit that left it there before the sidebar was pinned', () => {
+    it('closes on a press of "Close sidebar", back to the pill, and forgets the choice (the key and its values are the ones people already have)', () => {
+      window.localStorage.setItem(NAV_STORAGE_KEY, OPEN);
+      render(signedIn());
+      act(() => {
+        fireEvent.click(closeButton());
+      });
+      expect(root().dataset['nav']).toBe('collapsed');
+      expect(window.localStorage.getItem(NAV_STORAGE_KEY)).toBeNull();
+      expect(NAV_STORAGE_KEY).toBe('pms.nav.collapsed');
+    });
+
+    it('moves keyboard focus with the press: from the mark to the close button, and back', () => {
+      render(signedIn());
+      mark().focus();
+      act(() => {
+        fireEvent.click(mark());
+      });
+      expect(document.activeElement).toBe(closeButton());
+      act(() => {
+        fireEvent.click(closeButton());
+      });
+      expect(document.activeElement).toBe(mark());
+    });
+
+    it('never opens on hover: pointing at or focusing the pill, the mark and the icons changes nothing, and nothing in the shell listens for it', async () => {
+      render(signedIn());
+      for (const target of [sidebar(), mark(), screen.getByRole('link', { name: 'Goals' })]) {
+        fireEvent.pointerEnter(target, { pointerType: 'mouse' });
+        fireEvent.pointerOver(target, { pointerType: 'mouse' });
+        fireEvent.mouseEnter(target);
+        fireEvent.mouseOver(target);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      expect(root().dataset['nav']).toBe('collapsed');
+      expect(sidebar().dataset['collapsed']).toBe('true');
+      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.close })).toBeNull();
+      expect(window.localStorage.getItem(NAV_STORAGE_KEY)).toBeNull();
+      for (const file of ['./AppShell.tsx', './SidebarBody.tsx', './ShellParts.tsx']) {
+        const source = await readCss(new URL(file, import.meta.url));
+        expect(source, file).not.toMatch(/usePeek|data-peek|onPointerEnter|onMouseEnter|onPointerOver|onMouseOver|onHover/);
+      }
+    });
+
+    it('paints the remembered shape from the very first render, so nothing shifts or moves when the page loads', () => {
+      // no effect has run: render once, synchronously, and read the DOM as the first paint would
+      const closed = renderToStaticMarkup(signedIn());
+      expect(closed).toContain('data-nav="collapsed"');
+      expect(closed).toContain('data-collapsed="true"');
+      window.localStorage.setItem(NAV_STORAGE_KEY, OPEN);
+      const open = renderToStaticMarkup(signedIn());
+      expect(open).toContain('data-nav="expanded"');
+      expect(open).toContain('data-collapsed="false"');
+      expect(open).toContain('data-moving="false"');
+      expect(open).toContain('data-phase="shown"'); // in its end state: nothing animates on first paint
+    });
+
+    it('keeps the choice across pages and visits, and still reads the older value 1 as the pill', () => {
+      const first = render(signedIn());
+      act(() => {
+        fireEvent.click(mark());
+      });
+      first.unmount();
+      render(signedIn());
+      expect(root().dataset['nav']).toBe('expanded');
+      cleanup();
       window.localStorage.setItem(NAV_STORAGE_KEY, '1');
       render(signedIn());
       expect(root().dataset['nav']).toBe('collapsed');
     });
 
-    describe('the rail holds compact squares', () => {
-      const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
-
-      it('draws the mark alone as a link named "PMS", with a tooltip beside it, and the product word only when pinned open', async () => {
-        window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
-        const { unmount } = render(signedIn());
-        expect(sidebar().textContent).toContain('Performance');
-        unmount();
-        window.localStorage.clear();
-        render(signedIn());
-        expect(sidebar().textContent).not.toContain('Performance');
-        const brand = screen.getByRole('link', { name: 'PMS' });
-        expect(brand.dataset['collapsed']).toBe('true');
-        expect([...brand.children].map((child) => child.textContent)).toEqual(['PMS']);
-        await act(async () => {
-          fireEvent.keyDown(document.body, { key: 'Tab' });
-          brand.focus();
-        });
-        const tip = await screen.findByRole('tooltip');
-        expect(within(tip).getByText('PMS')).toBeTruthy();
-        expect(tip.dataset['placement']).toBe('right');
-      });
-
-      it('makes every control in the sidebar an icon-only item with a name, and a tooltip on focus, beside it', async () => {
-        render(signedIn());
-        const controls = [...sidebar().querySelectorAll<HTMLElement>('a, button')].filter((el) => el.dataset['person'] === undefined);
-        // the mark, the pin button, two links
-        expect(controls.map((el) => el.getAttribute('aria-label') ?? el.textContent)).toEqual(['PMS', SIDEBAR_TOGGLE.expand, 'Tasks', 'Goals']);
-        for (const el of controls) {
-          if (el.tagName === 'A' || el.dataset['compact'] === undefined) expect(el.dataset['collapsed']).toBe('true');
-          if (el.tagName === 'BUTTON') expect(el.textContent).toBe('');
-          await act(async () => {
-            fireEvent.keyDown(document.body, { key: 'Tab' });
-            el.focus();
-          });
-          const tip = await screen.findByRole('tooltip');
-          expect(tip.dataset['placement']).toBe('right');
-          await act(async () => {
-            el.blur();
-          });
-        }
-      });
-
-      it('keeps the pinned sidebar as it was: the words are in every item, and there are no tooltips', () => {
-        window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
-        render(signedIn());
-        expect(sidebar().textContent).toContain('Tasks');
-        // the pin button is an icon beside the mark, named by its label: it draws no words of its own
-        expect(screen.getByRole('button', { name: SIDEBAR_TOGGLE.collapse }).textContent).toBe('');
-        expect(screen.queryByRole('tooltip')).toBeNull();
-      });
-
-      it('has a scroller that never scrolls sideways, and only up and down when the items do not fit the height (the kit\'s ScrollArea)', async () => {
-        const scroll = rule(await css(), '.scroll');
-        expect(scroll).toMatch(/min-block-size:\s*0;/);
-        expect(scroll).toMatch(/min-inline-size:\s*0;/);
-        const area = await scrollAreaCss();
-        expect(area).toMatch(/overflow:\s*hidden auto;/);
-        expect(area).toMatch(/scrollbar-width:\s*none;/);
-      });
-
-      it('shows no native scrollbar anywhere, in the rail or open: the ScrollArea draws its own thumb over the content', async () => {
-        const area = await scrollAreaCss();
-        expect(area).toMatch(/\.view::-webkit-scrollbar\s*{\s*display:\s*none;/);
-      });
-
-      it("makes the rail's body exactly one square wide: 44 + 8 each side + the 1 px edge", async () => {
-        const source = await css();
-        expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--size-control-touch\) \+ var\(--space-4\) \+ var\(--size-border\)\);/);
-        expect(rule(source, '.sidebar')).toMatch(/box-sizing:\s*border-box;/);
-        expect(rule(source, '.sidebar')).toMatch(/border-inline-end:\s*var\(--size-border\) solid/);
-        expect(rule(source, '.body')).toMatch(/padding-inline:\s*var\(--space-2\);/);
-      });
-
-      it('gives the mark and the pin button a square, and the stand-ins the square\'s height, in the rail, so nothing moves when the items arrive', async () => {
-        const source = await css();
-        const brand = /\.brand\[data-collapsed="true"\]\s*{([^}]*)}/.exec(source)?.[1] ?? '';
-        expect(brand).toMatch(/inline-size:\s*var\(--size-control-touch\);/);
-        expect(brand).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
-        expect(/\.root\[data-nav="collapsed"\] \.pendingRow\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
-        const pin = /\.pin\[data-compact="true"\],\s*\.root\[data-nav="collapsed"\] \.pendingButton\s*{([^}]*)}/.exec(source)?.[1] ?? '';
-        expect(pin).toMatch(/min-inline-size:\s*var\(--size-control-touch\);/);
-        expect(pin).toMatch(/min-block-size:\s*var\(--size-control-touch\);/);
-      });
-
-      it('adds no motion in the rail: the stylesheet moves only the scrim and the panel, by opacity and transform', async () => {
-        const source = await css();
-        expect(source).not.toMatch(/\.brandName\s*{[^}]*transition/);
-      });
-    });
-
-    it('goes back to icons on unpin, and forgets the choice', () => {
-      window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
-      render(signedIn());
-      act(() => {
-        fireEvent.click(screen.getByRole('button', { name: SIDEBAR_TOGGLE.collapse }));
-      });
-      expect(root().dataset['nav']).toBe('collapsed');
-      expect(window.localStorage.getItem(NAV_STORAGE_KEY)).toBeNull();
-    });
-
-    it('paints the remembered shape from the very first render, so nothing shifts when the page loads', () => {
-      // no effect has run: render once, synchronously, and read the DOM as the first paint would
-      const rail = renderToStaticMarkup(signedIn());
-      expect(rail).toContain('data-nav="collapsed"');
-      expect(rail).toContain('data-collapsed="true"');
-      window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
-      const pinned = renderToStaticMarkup(signedIn());
-      expect(pinned).toContain('data-nav="expanded"');
-      expect(pinned).toContain('data-collapsed="false"');
-    });
-
-    it('is the same shape a new shell paints, so moving between pages keeps it', () => {
-      const first = render(signedIn());
-      act(() => {
-        fireEvent.click(screen.getByRole('button', { name: SIDEBAR_TOGGLE.expand }));
-      });
-      first.unmount();
-      render(signedIn());
-      expect(root().dataset['nav']).toBe('expanded');
-    });
-
-    it('is the icon rail, without a word, where storage is blocked', () => {
+    it('is the pill, and opens for this visit, where storage is blocked', () => {
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('blocked');
       });
@@ -447,12 +459,12 @@ describe('AppShell (CMP-64)', () => {
       render(signedIn());
       expect(root().dataset['nav']).toBe('collapsed');
       act(() => {
-        fireEvent.click(screen.getByRole('button', { name: SIDEBAR_TOGGLE.expand }));
+        fireEvent.click(mark());
       });
-      expect(root().dataset['nav']).toBe('expanded'); // for this visit
+      expect(root().dataset['nav']).toBe('expanded');
     });
 
-    it('leaves the narrow screen\'s panel expanded: only the fixed sidebar is ever a rail', async () => {
+    it("leaves the narrow screen's panel as the open sidebar's look, whatever was remembered: only the fixed sidebar is ever the pill", async () => {
       window.localStorage.setItem(NAV_STORAGE_KEY, '1');
       viewport.set(false);
       render(signedIn());
@@ -462,312 +474,246 @@ describe('AppShell (CMP-64)', () => {
       });
       const panel = await screen.findByRole('dialog', { name: NAV_MENU.list });
       expect(within(panel).getByRole('navigation', { name: 'Main' }).dataset['collapsed']).toBe('false');
-      expect(within(panel).queryByRole('button', { name: SIDEBAR_TOGGLE.expand })).toBeNull();
+      expect(within(panel).getByRole('link', { name: 'PMS' })).toBeTruthy(); // the mark row
+      expect(within(panel).getByRole('button', { name: PANEL_CLOSE })).toBeTruthy();
+      expect(within(panel).getByRole('button', { name: 'Person' }).dataset['person']).toBe('sidebar'); // the person menu at the foot
+      expect(within(panel).queryByRole('button', { name: SIDEBAR_BUTTON.open })).toBeNull();
     });
 
-    it('holds the pin button\'s place while the session loads, so the brand row never changes height', () => {
+    it("holds the mark's and the navigation's places while the session loads, in the pill's shape", () => {
       render(h(AppShell, { variant: 'pending', homeHref: '/tasks' }));
-      expect(document.querySelector('[class*="brandRow"] [class*="pendingButton"]')).not.toBeNull();
-      expect(screen.queryByRole('button', { name: SIDEBAR_TOGGLE.expand })).toBeNull();
+      expect(sidebar().dataset['collapsed']).toBe('true');
+      expect(sidebar().querySelector('[class*="pendingMark"]')).not.toBeNull();
+      expect(sidebar().querySelectorAll('[class*="pendingRow"]').length).toBeGreaterThan(5);
+      expect(screen.queryByRole('button', { name: SIDEBAR_BUTTON.open })).toBeNull();
     });
 
-    it('has no tour or Help row in the foot: the person block is its only content, which is what lets the sidebar fit 800 high with Admin open', () => {
+    it('has no tour or Help row in the foot: the person block is its only content', () => {
+      window.localStorage.setItem(NAV_STORAGE_KEY, OPEN);
       render(signedIn());
       const footer = document.querySelector('[class*="footer"]') as HTMLElement;
       expect([...footer.children].map((child) => (child as HTMLElement).dataset['person'])).toEqual(['sidebar']);
     });
 
-    it('puts the pin button in the brand row beside the mark when pinned open, as a compact icon button with a tooltip and an accessible name', async () => {
-      window.localStorage.setItem(NAV_STORAGE_KEY, PINNED);
-      render(signedIn());
-      const row = document.querySelector('[class*="brandRow"]') as HTMLElement;
-      const pin = within(row).getByRole('button', { name: SIDEBAR_TOGGLE.collapse });
-      expect(within(row).getByRole('link', { name: 'PMS' })).toBeTruthy();
-      expect(pin.dataset['compact']).toBe('false');
-      expect(pin.querySelector('svg')).not.toBeNull();
-      await act(async () => {
-        fireEvent.keyDown(document.body, { key: 'Tab' });
-        pin.focus();
-      });
-      expect((await screen.findByRole('tooltip')).textContent).toBe(SIDEBAR_TOGGLE.collapse);
-    });
-
-    it('keeps the pin button in the rail, under the mark, so a touch screen can still pin the menu', async () => {
-      render(signedIn());
-      const row = document.querySelector('[class*="brandRow"]') as HTMLElement;
-      const pin = within(row).getByRole('button', { name: SIDEBAR_TOGGLE.expand });
-      expect(pin.dataset['compact']).toBe('true');
-      expect(await css()).toMatch(/\.root\[data-nav="collapsed"\] \.brandRow\s*{[^}]*flex-direction:\s*column;/);
-    });
-  });
-
-  describe('the icon rail opens over the page', () => {
-    const sidebar = () => document.querySelector('[data-component="sidebar"]') as HTMLElement;
-    const tick = async (ms: number) => {
-      await act(async () => {
-        vi.advanceTimersByTime(ms);
-      });
-    };
-    const enter = (pointerType = 'mouse') =>
-      act(() => {
-        fireEvent.pointerEnter(sidebar(), { pointerType });
-      });
-    const leave = (pointerType = 'mouse') =>
-      act(() => {
-        fireEvent.pointerLeave(sidebar(), { pointerType });
-      });
-    const open = () => sidebar().dataset['peek'] === 'true';
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('waits 150 ms after the pointer comes onto it before it opens, and 250 ms after it leaves before it closes', async () => {
-      expect([PEEK_OPEN_DELAY, PEEK_CLOSE_DELAY]).toEqual([150, 250]);
-      render(signedIn());
-      await enter();
-      await tick(PEEK_OPEN_DELAY - 1);
-      expect(open()).toBe(false);
-      await tick(1);
-      expect(open()).toBe(true);
-      await leave();
-      await tick(PEEK_CLOSE_DELAY - 1);
-      expect(open()).toBe(true);
-      await tick(1);
-      expect(open()).toBe(false);
-    });
-
-    it('opens nothing for a pointer that only passes across, and stays open for one that slips off and back', async () => {
-      render(signedIn());
-      await enter();
-      await tick(PEEK_OPEN_DELAY - 50);
-      await leave();
-      await tick(PEEK_OPEN_DELAY);
-      expect(open()).toBe(false);
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      expect(open()).toBe(true);
-      await leave();
-      await tick(PEEK_CLOSE_DELAY - 50);
-      await enter();
-      await tick(PEEK_CLOSE_DELAY);
-      expect(open()).toBe(true);
-    });
-
-    it('shows the items with their words and no tooltips while it is open, and goes back to the squares when it closes', async () => {
-      render(signedIn());
-      expect(screen.getByRole('link', { name: 'Goals' }).textContent).toBe('');
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      expect(screen.getByRole('link', { name: 'Goals' }).textContent).toBe('Goals');
-      expect(sidebar().textContent).toContain('Performance');
-      expect(screen.getByRole('navigation', { name: 'Main' }).dataset['collapsed']).toBe('false');
-      expect(screen.queryByRole('tooltip')).toBeNull();
-      await leave();
-      await tick(PEEK_CLOSE_DELAY);
-      expect(screen.getByRole('link', { name: 'Goals' }).textContent).toBe('');
-    });
-
-    it('does not move the page: the shell stays the rail, so the column keeps the rail\'s inset, and the sidebar alone is wider', async () => {
-      render(signedIn());
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      expect(root().dataset['nav']).toBe('collapsed'); // --layout-sidebar-size, which the column and the bars read, is the rail's
-      expect(sidebar().dataset['collapsed']).toBe('true');
-      expect(sidebar().dataset['peek']).toBe('true');
-    });
-
-    it('keeps every link in place as it opens: the same elements, so keyboard focus is not lost', async () => {
-      render(signedIn());
-      const links = screen.getAllByRole('link');
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      expect(screen.getAllByRole('link').every((link, index) => link === links[index])).toBe(true);
-    });
-
-    it('opens on keyboard focus, and closes 250 ms after focus moves out of it', async () => {
-      render(signedIn());
-      await act(async () => {
-        fireEvent.keyDown(document.body, { key: 'Tab' });
-        screen.getByRole('link', { name: 'Goals' }).focus();
-      });
-      await tick(PEEK_OPEN_DELAY);
-      expect(open()).toBe(true);
-      await act(async () => {
-        screen.getByRole('link', { name: 'Goals' }).blur();
-      });
-      await tick(PEEK_CLOSE_DELAY);
-      expect(open()).toBe(false);
-    });
-
-    it('stays open while the pointer or the focus is still inside, whichever has left', async () => {
-      render(signedIn());
-      await act(async () => {
-        fireEvent.keyDown(document.body, { key: 'Tab' });
-        screen.getByRole('link', { name: 'Goals' }).focus();
-      });
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      await leave();
-      await tick(PEEK_CLOSE_DELAY * 2);
-      expect(open()).toBe(true); // focus is still in it
-    });
-
-    it('closes on Escape at once, and for a link that was followed, and stays closed until the pointer has left and come back', async () => {
-      render(signedIn());
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      await act(async () => {
-        fireEvent.keyDown(screen.getByRole('link', { name: 'Goals' }), { key: 'Escape' });
-      });
-      expect(open()).toBe(false);
-      await tick(PEEK_OPEN_DELAY * 3); // the pointer never left, so it does not open again
-      expect(open()).toBe(false);
-      await leave();
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      expect(open()).toBe(true);
-      await act(async () => {
-        fireEvent.click(screen.getByRole('link', { name: 'Goals' }));
-      });
-      expect(open()).toBe(false);
-    });
-
-    it('has no hover when it is pinned open: nothing opens, and nothing is wider', async () => {
-      window.localStorage.setItem(NAV_STORAGE_KEY, '0');
-      render(signedIn());
-      await enter();
-      await tick(PEEK_OPEN_DELAY * 4);
-      expect(open()).toBe(false);
-      expect(root().dataset['nav']).toBe('expanded');
-    });
-
-    it('closes when the sidebar is pinned open from inside it', async () => {
-      render(signedIn());
-      await enter();
-      await tick(PEEK_OPEN_DELAY);
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: SIDEBAR_TOGGLE.expand }));
-      });
-      expect(open()).toBe(false);
-      expect(root().dataset['nav']).toBe('expanded');
-    });
-
-    it('ignores a touch, which has no hover: the pin button is the way in on a touch screen', async () => {
-      render(signedIn());
-      await enter('touch');
-      await tick(PEEK_OPEN_DELAY * 4);
-      expect(open()).toBe(false);
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: SIDEBAR_TOGGLE.expand }));
-      });
-      expect(root().dataset['nav']).toBe('expanded');
-    });
-
-    it('does not open on a narrow screen, where the panel is the sidebar, nor in the minimal frame', async () => {
-      viewport.set(false);
-      render(signedIn());
-      expect(document.querySelector('[data-component="sidebar"]')).toBeNull();
-      cleanup();
-      viewport.set(true);
-      render(h(AppShell, { variant: 'minimal', homeHref: '/' }, 'x'));
-      expect(document.querySelector('[data-component="sidebar"]')).toBeNull();
-    });
-
-    describe('with an Admin item', () => {
-      const ADMIN_NAV = h(RoleNav, {
-        groups: [
-          ...GROUPS,
-          {
-            id: 'org',
-            label: 'Organisation',
-            items: [
-              {
-                id: 'admin',
-                label: 'Admin',
-                icon: 'settings' as const,
-                items: [
-                  { id: 'people', label: 'People', href: '/people', icon: 'users' as const },
-                  { id: 'departments', label: 'Departments', href: '/people?view=departments', icon: 'building' as const },
-                ],
-              },
-            ],
-          },
-        ],
-        current: { id: 'tasks', at: 'page' },
-      });
-      const admin = () => screen.getByRole('button', { name: 'Admin' });
-      const keyboardFocus = (el: HTMLElement) =>
-        act(async () => {
-          fireEvent.keyDown(document.body, { key: 'Tab' });
-          el.focus();
+    describe('moves by transform and opacity, each part its own way', () => {
+      /** The tokens are in force: the duration the stylesheet gives is read, as a browser without reduced motion would. */
+      const withMotion = (): void => {
+        const real = window.getComputedStyle.bind(window);
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((element: Element, pseudo?: string | null) => {
+          const style = real(element, pseudo);
+          return new Proxy(style, {
+            get: (target, key) => {
+              if (key === 'getPropertyValue') return (name: string) => (name === '--motion-slow' ? '200ms' : name === '--motion-base' ? '160ms' : target.getPropertyValue(name));
+              const value = Reflect.get(target, key) as unknown;
+              return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+            },
+          });
         });
+      };
+      /** The column's left edge follows the sidebar's size, as the stylesheet lays it out. */
+      const layoutColumn = (): void => {
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+          const left = this.className.includes('column') ? (root().dataset['nav'] === 'collapsed' ? 68 : 256) : 0;
+          const height = this.tagName === 'HEADER' ? 56 : 0;
+          return { height, width: 0, x: left, y: 0, top: 0, left, right: left, bottom: height, toJSON: () => ({}) } as DOMRect;
+        });
+      };
 
-      it('keeps the Admin button, the same element with its focus, as the rail opens over the page and as it closes', async () => {
-        render(signedIn({ nav: ADMIN_NAV }));
-        const button = admin();
-        await keyboardFocus(button);
-        await tick(PEEK_OPEN_DELAY);
-        expect(open()).toBe(true);
-        expect(admin()).toBe(button); // not replaced: a focused item must not lose its focus as its words arrive
-        expect(document.activeElement).toBe(button);
-        expect(button.textContent).toContain('Admin');
-        expect(button.getAttribute('aria-expanded')).toBe('false');
-        expect(button.getAttribute('aria-haspopup')).toBe('false'); // a disclosure here, not a flyout: it must not hold the overlay open
+      it('opening: both parts are in the page while they cross, the pill leaving (inert, no tour marker) and the panel arriving; the pill goes when it is over', async () => {
+        withMotion();
+        layoutColumn();
+        render(signedIn());
+        act(() => {
+          fireEvent.click(mark());
+        });
+        const parts = document.querySelectorAll<HTMLElement>('[data-component="sidebar"]');
+        expect(parts).toHaveLength(2);
+        const [pill, panel] = [...parts];
+        expect(pill?.dataset['collapsed']).toBe('true');
+        expect(pill?.dataset['phase']).toBe('hidden');
+        expect(pill?.hasAttribute('inert')).toBe(true);
+        expect(pill?.getAttribute('aria-hidden')).toBe('true');
+        expect(panel?.dataset['phase']).toBe('shown');
+        expect(root().dataset['moving']).toBe('true');
+        await waitFor(() => expect(document.querySelectorAll('[data-component="sidebar"]')).toHaveLength(1), { timeout: 1000 });
+        expect(sidebar().dataset['collapsed']).toBe('false');
+        expect(root().dataset['moving']).toBe('false');
       });
 
-      it('does not hold the overlay open for an open Admin group, which is a disclosure and not a popup', async () => {
-        render(signedIn({ nav: ADMIN_NAV }));
-        await enter();
-        await tick(PEEK_OPEN_DELAY);
-        await act(async () => {
-          fireEvent.click(admin());
+      it("opening: the column's new start is set at once and it is drawn back at its old place, then let go (FLIP: 68 to 256 is 188)", async () => {
+        withMotion();
+        layoutColumn();
+        render(signedIn());
+        const column = document.querySelector('[class*="column"]') as HTMLElement;
+        act(() => {
+          fireEvent.click(mark());
         });
-        expect(admin().getAttribute('aria-expanded')).toBe('true');
-        await act(async () => {
-          admin().blur(); // a mouse press leaves no visible focus in a browser; happy-dom cannot say, so it is let go here
-        });
-        await leave();
-        await tick(PEEK_CLOSE_DELAY);
-        expect(open()).toBe(false);
+        expect(column.dataset['flip']).toBe('run');
+        expect(column.dataset['flipDirection']).toBe('open');
+        expect(column.style.getPropertyValue('--flip-offset')).toBe('-188px');
+        await waitFor(() => expect(column.dataset['flip']).toBeUndefined(), { timeout: 1000 });
+        expect(column.style.getPropertyValue('--flip-offset')).toBe('');
       });
 
-      it('after a link under Admin is followed from the keyboard, closes the overlay, puts focus back on the Admin button, and opens again once both have left', async () => {
-        render(signedIn({ nav: ADMIN_NAV }));
-        await enter();
-        await tick(PEEK_OPEN_DELAY);
-        await act(async () => {
-          fireEvent.click(admin());
+      it('closing: the same in reverse, the panel leaving and the pill arriving, the column drawn 188 forward', async () => {
+        window.localStorage.setItem(NAV_STORAGE_KEY, OPEN);
+        withMotion();
+        layoutColumn();
+        render(signedIn());
+        const column = document.querySelector('[class*="column"]') as HTMLElement;
+        act(() => {
+          fireEvent.click(closeButton());
         });
-        const link = screen.getByRole('link', { name: 'People' });
-        await keyboardFocus(link);
-        await act(async () => {
-          fireEvent.click(link); // Enter on a link: the press closes the overlay, and the group goes with it
+        const [pill, panel] = [...document.querySelectorAll<HTMLElement>('[data-component="sidebar"]')];
+        expect(pill?.dataset['collapsed']).toBe('true');
+        expect(pill?.dataset['phase']).toBe('shown');
+        expect(panel?.dataset['phase']).toBe('hidden');
+        expect(panel?.hasAttribute('inert')).toBe(true);
+        expect(column.dataset['flipDirection']).toBe('closed');
+        expect(column.style.getPropertyValue('--flip-offset')).toBe('188px');
+        await waitFor(() => expect(document.querySelectorAll('[data-component="sidebar"]')).toHaveLength(1), { timeout: 1000 });
+      });
+
+      it('cuts, with nothing left behind, where the motion tokens are 0 (reduced motion): one part at a time, no phases', () => {
+        layoutColumn();
+        render(signedIn());
+        act(() => {
+          fireEvent.click(mark());
         });
-        expect(open()).toBe(false);
-        expect(screen.queryByRole('link', { name: 'People' })).toBeNull();
-        expect(document.activeElement).toBe(admin()); // not the page's body
-        await leave();
-        await act(async () => {
-          admin().blur();
-        });
-        await enter();
-        await tick(PEEK_OPEN_DELAY);
-        expect(open()).toBe(true); // a stale "focus is inside" must not keep it shut
+        expect(document.querySelectorAll('[data-component="sidebar"]')).toHaveLength(1);
+        expect(root().dataset['moving']).toBe('false');
+        expect((document.querySelector('[class*="column"]') as HTMLElement).dataset['flip']).toBeUndefined();
+      });
+
+      it('moves only transform and opacity, by the motion tokens, in every rule of the shell and its navigation', async () => {
+        const sources = [await css(), await readCss(new URL('../RoleNav/RoleNav.module.css', import.meta.url)), await readCss(new URL('../../../../apps/pms-web/spa/routing/personMenu.module.css', import.meta.url))];
+        let found = 0;
+        for (const source of sources) {
+          expect(source).not.toMatch(/(^|[\s;{])transition:/);
+          expect(source).not.toMatch(/@keyframes|animation/);
+          for (const [, value] of source.matchAll(/transition-property:\s*([^;]+);/g)) {
+            found += 1;
+            expect(value?.trim()).toMatch(/^(none|opacity|transform|opacity, transform)$/);
+          }
+          for (const [, value] of source.matchAll(/transition-duration:\s*([^;]+);/g)) expect(value?.trim()).toMatch(/^var\(--motion-(fast|base|slow)\);$|^var\(--motion-(fast|base|slow)\)$/);
+          for (const [, value] of source.matchAll(/transition-timing-function:\s*([^;]+);/g)) expect(value?.trim()).toMatch(/^var\(--motion-ease(-exit)?\)$/);
+        }
+        expect(found).toBeGreaterThanOrEqual(6);
+      });
+
+      it('slides the panel in over --motion-slow with the entering ease, out over --motion-base with the exit ease, from the start edge; the pill fades by opacity', async () => {
+        const source = await css();
+        const panel = rule(source, '.sidebar');
+        expect(panel).toMatch(/transition-property:\s*transform;/);
+        expect(panel).toMatch(/transition-duration:\s*var\(--motion-slow\);/);
+        expect(panel).toMatch(/transition-timing-function:\s*var\(--motion-ease\);/);
+        const hidden = rule(source, '.sidebar[data-phase="hidden"]');
+        expect(hidden).toMatch(/transform:\s*translateX\(-100%\);/);
+        expect(hidden).toMatch(/transition-duration:\s*var\(--motion-base\);/);
+        expect(hidden).toMatch(/transition-timing-function:\s*var\(--motion-ease-exit\);/);
+        expect(rule(source, '[dir="rtl"] .sidebar[data-phase="hidden"]')).toMatch(/translateX\(100%\)/);
+        const pill = rule(source, '.pill');
+        expect(pill).toMatch(/transition-property:\s*opacity;/);
+        expect(pill).toMatch(/transition-duration:\s*var\(--motion-base\);/);
+        expect(rule(source, '.pill[data-phase="hidden"]')).toMatch(/opacity:\s*0;/);
+      });
+
+      it('glides the column by transform alone: the offset first with no transition, then zero over the sidebar\'s own duration and ease', async () => {
+        const source = await css();
+        expect(rule(source, '.column[data-flip="start"]')).toMatch(/transform:\s*translateX\(var\(--flip-offset\)\);\s*transition-property:\s*none;/);
+        const run = rule(source, '.column[data-flip="run"]');
+        expect(run).toMatch(/transform:\s*none;/);
+        expect(run).toMatch(/transition-property:\s*transform;/);
+        expect(run).toMatch(/transition-duration:\s*var\(--motion-slow\);/);
+        const closing = rule(source, '.column[data-flip="run"][data-flip-direction="closed"]');
+        expect(closing).toMatch(/transition-duration:\s*var\(--motion-base\);/);
+        expect(closing).toMatch(/transition-timing-function:\s*var\(--motion-ease-exit\);/);
+        expect(rule(source, '.column')).not.toMatch(/transition/); // at rest the column has none: a page never animates its layout
+        expect(source).not.toMatch(/transition-property:[^;]*(width|margin|inset|padding|height|left|right)/);
       });
     });
 
-    it('lays the open rail over the page without a scrim, above the top bar, with a shadow; and moves nothing but opacity', async () => {
-      const source = await css();
-      const peek = rule(source, '.sidebar[data-peek="true"]');
-      expect(peek).toMatch(/inline-size:\s*calc\(var\(--space-16\) \* 4\);/);
-      expect(peek).toMatch(/z-index:\s*var\(--z-dialog\);/);
-      expect(peek).toMatch(/box-shadow:\s*var\(--shadow-2\);/);
-      // the page's inset is the rail's whatever the sidebar's own width is: the width is not read from --layout-sidebar-size here
-      expect(source).not.toMatch(/data-peek="true"\][^{]*{[^}]*--layout-sidebar-size/);
-      expect(source).not.toMatch(/data-peek[^{]*{[^}]*(transition|transform|animation|width|margin)/);
+    describe('geometry, from the tokens the stylesheets use', () => {
+      it('makes the pill 56 wide, 12 in from the top and start edges, with radius 28 (the buttons\' 20 plus the 8 of padding), a 1 border and --shadow-1', async () => {
+        const px = await tokens();
+        const source = await css();
+        const pill = rule(source, '.pill');
+        expect(pill).toMatch(/position:\s*fixed;/);
+        expect(pill).toMatch(/inset-block-start:\s*var\(--space-3\);/);
+        expect(pill).toMatch(/inset-inline-start:\s*var\(--space-3\);/);
+        expect(pill).toMatch(/inline-size:\s*var\(--pill-size\);/);
+        expect(pill).toMatch(/border:\s*var\(--size-border\) solid var\(--color-border\);/);
+        expect(pill).toMatch(/border-radius:\s*var\(--nest-r\);/);
+        expect(pill).toMatch(/box-shadow:\s*var\(--shadow-1\);/);
+        expect(pill).toMatch(/background-color:\s*var\(--color-bg-canvas\);/);
+        expect(pill).not.toMatch(/block-size:\s*100/);   // as tall as its contents, never the window's height
+        const button = px('--size-control-lg');
+        expect(button).toBe(40);
+        expect(px('--space-3')).toBe(12);
+        expect(/--pill-size:\s*calc\(var\(--size-control-lg\) \+ var\(--space-4\)\)/.test(source)).toBe(true);
+        expect(button + px('--space-4')).toBe(56);                                   // 40 and 8 of padding each side, the 1 border included
+        expect(/--nest-r:\s*calc\(var\(--size-control-lg\) \/ 2 \+ var\(--space-2\)\)/.test(pill)).toBe(true);
+        expect(/--nest-inset:\s*var\(--space-2\)/.test(pill)).toBe(true);
+        expect(button / 2 + px('--space-2')).toBe(28);                               // the pill's radius
+        expect(28 - px('--space-2')).toBe(20);                                       // the buttons' radius, by the nesting formula
+        expect(pill).toMatch(/padding:\s*calc\(var\(--nest-inset\) - var\(--size-border\)\);/);   // 8 from the outer edge, border included
+      });
+
+      it('stops 12 above the bottom edge when the window is short: it scrolls its icons inside (the kit\'s ScrollArea), as the foot and the mark stay', async () => {
+        const source = await css();
+        expect(rule(source, '.pill')).toMatch(/max-block-size:\s*calc\(100svh - var\(--space-6\)\);/);   // 12 above and 12 below
+        expect(rule(source, '.scroll[data-pill="true"]')).toMatch(/flex:\s*0 1 auto;/);
+        expect(rule(source, '.openButton')).toMatch(/flex:\s*none;/);
+        expect(rule(source, '.pillFoot')).toMatch(/flex:\s*none;/);
+      });
+
+      it("round buttons: the pill's icons, the mark and the person are 40 with the nested radius", async () => {
+        const nav = await readCss(new URL('../RoleNav/RoleNav.module.css', import.meta.url));
+        const link = /\.link\[data-collapsed="true"\]\s*{([^}]*)}/.exec(nav)?.[1] ?? '';
+        expect(link).toMatch(/inline-size:\s*var\(--size-control-lg\);/);
+        expect(link).toMatch(/min-block-size:\s*var\(--size-control-lg\);/);
+        expect(link).toMatch(/border-radius:\s*max\(var\(--radius-2\), calc\(var\(--nest-r\) - var\(--nest-inset\)\)\);/);
+        const open = rule(await css(), '.openButton');
+        expect(open).toMatch(/inline-size:\s*var\(--size-control-lg\);/);
+        expect(open).toMatch(/border-radius:\s*max\(var\(--radius-2\), calc\(var\(--nest-r\) - var\(--nest-inset\)\)\);/);
+        // the current item: the accent tint and the accent icon, never a bar; the others stay muted
+        expect(nav).toMatch(/\.link\[aria-current\]\s*{\s*background-color:\s*var\(--color-accent-subtle-bg\);/);
+        expect(nav).toMatch(/\.link\[aria-current\] svg\s*{\s*color:\s*var\(--color-accent\);/);
+        expect(/\.link\[data-collapsed="true"\]::before\s*{([^}]*)}/.exec(nav)?.[1]).toMatch(/display:\s*none;/);
+      });
+
+      it("starts the page's content the gutter (32) after the pill's end edge (12 + 56), and after the open sidebar's 256", async () => {
+        const px = await tokens();
+        const source = await css();
+        expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--space-3\) \+ var\(--pill-size\)\);/);
+        const pillEnd = px('--space-3') + px('--size-control-lg') + px('--space-4');
+        expect(pillEnd).toBe(68);
+        expect(pillEnd + px('--layout-gutter')).toBe(100);
+        expect(256 + px('--layout-gutter')).toBe(288);
+        expect(rule(source, '.column')).toMatch(/margin-inline-start:\s*var\(--layout-sidebar-size\);/);
+        expect(rule(source, '.main')).toMatch(/padding-inline:\s*var\(--space-page\);/);
+        // never centred away from its start, at any window width
+        expect(rule(source, '.content')).toMatch(/margin-inline-start:\s*0;\s*margin-inline-end:\s*auto;/);
+      });
+
+      it('makes the open sidebar 256 wide, from the window\'s top to its bottom, on the surface colour with one end border', async () => {
+        const panel = rule(await css(), '.sidebar');
+        expect(panel).toMatch(/inset-block:\s*0;/);
+        expect(panel).toMatch(/inset-inline-start:\s*0;/);
+        expect(panel).toMatch(/inline-size:\s*calc\(var\(--space-16\) \* 4\);/);
+        expect(panel).toMatch(/border-inline-end:\s*var\(--size-border\) solid var\(--color-border\);/);
+        expect(panel).toMatch(/background-color:\s*var\(--color-bg-canvas\);/);
+      });
+
+      it('has a scroller that never scrolls sideways, and only up and down when the items do not fit the height (the kit\'s ScrollArea)', async () => {
+        const scroll = rule(await css(), '.scroll');
+        expect(scroll).toMatch(/min-block-size:\s*0;/);
+        expect(scroll).toMatch(/min-inline-size:\s*0;/);
+        const area = await scrollAreaCss();
+        expect(area).toMatch(/overflow:\s*hidden auto;/);
+        expect(area).toMatch(/scrollbar-width:\s*none;/);
+        expect(area).toMatch(/\.view::-webkit-scrollbar\s*{\s*display:\s*none;/);
+      });
     });
   });
 
@@ -950,18 +896,18 @@ describe('AppShell (CMP-64)', () => {
       expect(shown.split(';').map((d) => d.split(':')[0]?.trim()).filter(Boolean).sort()).toEqual(['outline', 'outline-offset', 'transform']);
     });
 
-    it('centres the content at most 1280 wide, between the gutters', async () => {
+    it('limits the content to 1280 wide, between the gutters', async () => {
       const source = await css();
       expect(rule(source, '.content')).toMatch(/max-inline-size:\s*var\(--layout-content-max\);/);
       expect(rule(source, '.main')).toMatch(/padding-inline:\s*var\(--space-page\);/);
     });
 
     describe("the content column's insets", () => {
-      it('is as wide as the sidebar is, set in CSS from the collapsed state and only from 1024 px: 256 expanded, 61 in the rail (a 44 square, 8 each side and the edge)', async () => {
+      it('is as wide as the sidebar is, set in CSS from its state and only from 1024 px: 256 open, 68 as a pill (12 in from the edge and 56 wide)', async () => {
         const source = await css();
         expect(rule(source, '.root')).toMatch(/--layout-sidebar-size:\s*0px;/);
         expect(source).toMatch(/@media \(width >= 1024px\)\s*{\s*\.root:is\(\[data-variant="signed-in"\], \[data-variant="pending"\]\)\s*{\s*--layout-sidebar-size:\s*calc\(var\(--space-16\) \* 4\);\s*}/);
-        expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--size-control-touch\) \+ var\(--space-4\) \+ var\(--size-border\)\);/);
+        expect(source).toMatch(/\[data-nav="collapsed"\]\s*{\s*--layout-sidebar-size:\s*calc\(var\(--space-3\) \+ var\(--pill-size\)\);/);
       });
 
       it('keeps the column clear of the fixed sidebar, which takes exactly that width', async () => {
@@ -969,7 +915,7 @@ describe('AppShell (CMP-64)', () => {
         expect(rule(source, '.column')).toMatch(/margin-inline-start:\s*var\(--layout-sidebar-size\);/);
         const sidebar = rule(source, '.sidebar');
         expect(sidebar).toMatch(/position:\s*fixed;/);
-        expect(sidebar).toMatch(/inline-size:\s*var\(--layout-sidebar-size\);/);
+        expect(sidebar).toMatch(/inline-size:\s*calc\(var\(--space-16\) \* 4\);/);
         expect(sidebar).toMatch(/inset-inline-start:\s*0;/);
       });
 
@@ -987,7 +933,7 @@ describe('AppShell (CMP-64)', () => {
     });
   });
 
-  describe('the pinned sidebar fits without scrolling from 800 high (ui-standards 3.7b)', () => {
+  describe('the open sidebar fits without scrolling from 800 high (ui-standards 3.7b)', () => {
     /** A token's px value, with aliases followed, from the generated tokens. */
     async function tokens(): Promise<(name: string) => number> {
       const source = await readCss(new URL('../tokens.css', import.meta.url));
