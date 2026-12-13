@@ -19,6 +19,25 @@ async function css(): Promise<string> {
   return source.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
+describe('Page: data arriving', () => {
+  const body = (): Element | null => document.querySelector('[data-component="page"] > div:last-child');
+
+  it('fades in (--motion-fast) only when it replaces a skeleton page, never when it is drawn with its data', async () => {
+    const skeleton = render(h(Page, { title: 'Goals', busy: true }));
+    expect(body()?.getAttribute('data-motion')).toBeNull();
+    skeleton.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 5)); // a skeleton that has gone is forgotten once the next page has been drawn
+    render(h(Page, { title: 'Goals' }, h('p', null, 'Data')));
+    expect(body()?.getAttribute('data-motion')).toBeNull(); // a later visit, or a page whose data was ready: no animation
+  });
+
+  it('is drawn in the same commit that removes the skeleton: the real page fades in over the skeleton\'s boxes', () => {
+    const { rerender } = render(h('div', null, h(Page, { key: 'pending', title: 'Goals', busy: true })));
+    rerender(h('div', null, h(Page, { key: 'real', title: 'Goals' }, h('p', null, 'Data'))));
+    expect(body()?.getAttribute('data-motion')).toBe('arrive');
+  });
+});
+
 describe('Page', () => {
   it('is the page header, with the one h1 that names the tab, then the body; wide unless asked for the measure', () => {
     const { rerender } = render(h(Page, { title: 'Goals' }, h('p', null, 'A section')));

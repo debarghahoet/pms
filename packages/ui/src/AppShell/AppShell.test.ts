@@ -635,6 +635,15 @@ describe('AppShell (CMP-64)', () => {
     });
 
     describe('geometry, from the tokens the stylesheets use', () => {
+      it('starts 12 below staging\'s strip when the strip is shown, and as before (12 from the top) when it is not', async () => {
+        const source = await css();
+        expect(rule(source, '.pill')).toMatch(/inset-block-start:\s*var\(--space-3\);/); // production: no strip
+        const staging = rule(source, '.root:has([data-component="banner"][data-kind="environment"]) .pill');
+        expect(staging).toMatch(/--strip-size:\s*calc\(var\(--space-2\) \+ var\(--text-help-lh\) \+ var\(--size-border\)\);/); // 4 + 4, one line of help text, its hairline
+        expect(staging).toMatch(/inset-block-start:\s*calc\(var\(--strip-size\) \+ var\(--space-3\)\);/);
+        expect(staging).toMatch(/max-block-size:\s*calc\(100svh - var\(--strip-size\) - var\(--space-6\)\);/); // 12 above the bottom edge still
+      });
+
       it('makes the pill 56 wide, 12 in from the top and start edges, with radius 28 (the buttons\' 20 plus the 8 of padding), a 1 border and --shadow-1', async () => {
         const px = await tokens();
         const source = await css();
