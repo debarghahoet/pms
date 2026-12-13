@@ -89,11 +89,12 @@ export const FEEDBACK = {
     noDue: 'No due date',
     notReleased: 'Not yet',
     responsesText: (submitted: number, invited: number): string => (invited === 0 ? String(submitted) : `${String(submitted)} of ${String(invited)}`),
-    open: 'Open details',
     answer: 'Give feedback',
     edit: 'Edit answers',
     answerAgain: 'Answer instead',
-    /** The name of a row's answer link: what it does, and for whom, so a column of them is not a column of the same words. */
+    /** The words a row's link starts with, said to a screen reader only: what the row does, then (the name beside it) for whom. */
+    answerLead: (action: string): string => `${action} for `,
+    /** The name of a row's link: what it does, and for whom, so a column of rows is not a column of the same words. */
     answerFor: (action: string, name: string): string => `${action} for ${name}`,
     /** A request someone gave without being asked, in Requested's "From" column. */
     givenBy: (name: string): string => `${name} (given to you)`,

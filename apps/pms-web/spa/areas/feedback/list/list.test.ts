@@ -30,8 +30,11 @@ describe('Feedback: the data', () => {
     expect(within(table).getByText('Report A1')).toBeTruthy();
     expect(within(table).getByText(FEEDBACK.relationship.peer)).toBeTruthy();
     expect(within(table).getByText(FEEDBACK.status.reviewer.pending)).toBeTruthy();
-    // the link names whom it is for, so a column of them is not a column of the same words
-    expect(within(table).getByRole('link', { name: FEEDBACK.table.answerFor(FEEDBACK.table.answer, 'Report A1') }).getAttribute('href')).toBe(`/feedback?tab=give&respond=${REQ.give}`);
+    // the row is the target: it opens the response drawer, named for what it does and whom it is for, and no row repeats a labelled "Give feedback" button
+    const row = within(table).getByRole('link', { name: FEEDBACK.table.answerFor(FEEDBACK.table.answer, 'Report A1') });
+    expect(row.getAttribute('href')).toBe(`/feedback?tab=give&respond=${REQ.give}`);
+    expect(within(table).queryAllByRole('button', { name: new RegExp(FEEDBACK.table.answer) })).toEqual([]);
+    expect(within(table).getAllByRole('link')).toHaveLength(within(table).getAllByRole('row').length - 1); // one link a row: the row itself
 
     for (const landmark of ['feedback.primary', 'feedback.views', 'feedback.list']) expect(document.querySelector(`[data-tour="${landmark}"]`), landmark).not.toBeNull();
     expect(screen.getByRole('button', { name: FEEDBACK.actions.newRequest }).getAttribute('data-tour')).toBe('feedback.primary');

@@ -114,7 +114,8 @@ describe('Feedback: a new request', () => {
     expect(screen.getByRole('button', { name: FEEDBACK.actions.newRequest }).getAttribute('aria-disabled')).toBe('true');
     await act(() => fireEvent.click(screen.getByRole('button', { name: FEEDBACK.actions.more })));
     expect((await screen.findByRole('menuitem', { name: new RegExp(FEEDBACK.actions.give) })).getAttribute('aria-disabled')).toBe('true');
-    expect(within(screen.getByRole('table', { name: FEEDBACK.table.give })).queryByRole('link', { name: FEEDBACK.table.answer })).toBeNull();
+    // no row offers to answer (a row opens the request's details instead): the response drawer is not shown while viewing as someone
+    expect(within(screen.getByRole('table', { name: FEEDBACK.table.give })).queryAllByRole('link', { name: new RegExp(FEEDBACK.table.answer) })).toEqual([]);
   });
 });
 

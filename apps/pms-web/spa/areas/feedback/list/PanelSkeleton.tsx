@@ -8,7 +8,7 @@ import { TableCard } from './TableCard.tsx';
 
 /** The columns each tab's table has, by their headers: the same as the loaded list's, in the same order. */
 const HEADERS: Record<FeedbackTab, readonly string[]> = {
-  give: [FEEDBACK.table.person, FEEDBACK.table.role, FEEDBACK.table.due, FEEDBACK.table.status, FEEDBACK.table.open],
+  give: [FEEDBACK.table.person, FEEDBACK.table.role, FEEDBACK.table.due, FEEDBACK.table.status],
   about: [FEEDBACK.table.from, FEEDBACK.table.type, FEEDBACK.table.status, FEEDBACK.table.released],
   requested: [FEEDBACK.table.person, FEEDBACK.table.from, FEEDBACK.table.due, FEEDBACK.table.status, FEEDBACK.table.responses],
   given: [FEEDBACK.table.person, FEEDBACK.table.sharing, FEEDBACK.table.when],
@@ -28,7 +28,6 @@ export function PanelSkeleton({ tab }: { tab: FeedbackTab }): ReactNode {
         id: `c${String(index)}`,
         header,
         cell: (row: number) => <SkeletonBar width={WIDTHS[(row + index) % WIDTHS.length] ?? '40%'} />,
-        ...(tab === 'give' && index === 4 ? { hideHeader: true } : {}),
         ...(tab === 'requested' && index === 4 ? { align: 'end' as const } : {}),
       }))}
       rows={PLACEHOLDER_ROWS}
