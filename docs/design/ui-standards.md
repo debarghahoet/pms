@@ -97,7 +97,6 @@ Grouping reads from space before colour or lines. Each level's gap is strictly l
 
 - A tinted tile never appears inside a list, table or chip, so headers and items can never be confused. **test** (IconTile renders only in the Card header slot)
 - A list does not repeat its card header's icon on every row. If every row would carry the same glyph, the rows carry none. **review**
-- A task is drawn by one row, `spa/shared/taskRow` (Home's "Needs your attention", My tasks' "Open tasks" and My team's attention list). Its glyph is the module the item belongs to (`TASK_GLYPH`), never where it stands: a state is said in words. Its one trailing affordance is a chevron. **test**
 
 ### Component anatomy: one skeleton, variants made for one use
 
@@ -116,7 +115,6 @@ Each component has one skeleton. A variant changes what goes in a slot, never th
 Rules:
 - Definitions live in the info tooltip, never in a subtitle line. **review**
 - A chart legend carries the totals, which are not repeated elsewhere in the card. **review**
-- The total of a series of levels (goal progress by week, achievement by month) is how far it moved over the period shown, "+31 pts since 1 Oct", from `legendChange` in `areas/_kit/seriesChange.ts`. It is never the mean of the points: a level averaged over time is a second, different "average progress" next to the tile. **test**
 - Deltas are coloured by meaning. Each metric declares whether up is good; its delta chip is green for a good change, red for a bad one, and neutral for none. **test**
 - A KPI strip of more than four tiles scrolls sideways in a ScrollArea with a next arrow; tiles never shrink below their minimum width (`--layout-kpi-min`, 280). The arrows sit in a row above the tiles and never cover a figure. Below 600 px there are no arrows: the strip is swiped, and the next tile peeking in at the edge is the cue. **test**
 - Below 600 wide every KPI strip scrolls sideways, one tile at a time, rather than stacking or squeezing. **test**
