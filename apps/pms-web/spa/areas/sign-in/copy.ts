@@ -15,7 +15,7 @@ export const SIGNING_IN = 'Signing you in…';
 export const SIGN_IN_PAGE = {
   title: 'Sign in',
   headline: 'See how your work adds up to the company’s goals.',
-  lead: 'Follow goals from the company down to each person, and run feedback and reviews alongside them.',
+  lead: 'Set goals with your manager and look back on them when review time comes.',
   note: 'Only people your HR team has invited can sign in.',
   action: `Sign in with ${IDENTITY_PROVIDER}`,
   // *(proposal)* a deployment still waiting for its OAuth client: the button is held, and this says why

@@ -57,7 +57,7 @@ const KPI = {
     achievement: "The average achievement of your team's targets, each counted up to 100%.",
     held: '1:1s completed this quarter in which someone on your team took part, each counted once.',
     reviews: "How many of your team's reviews in the running cycle have a manager review submitted.",
-    feedbackGiven: 'Feedback your team gave unasked this quarter, where you may see it.',
+    feedbackGiven: 'Feedback your team gave unasked this quarter, that you can see.',
   },
   viewGoals: 'View the team’s goals',
   viewTargets: 'View the team’s targets',

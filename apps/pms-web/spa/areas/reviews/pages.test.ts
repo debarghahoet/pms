@@ -955,6 +955,25 @@ describe('One review', () => {
     expect(value.querySelector('[data-component="status-chip"]')).toBeNull();
   });
 
+  it("shows no person in the summary row (the title names them) and no final grade there (the result section has it), and the promotion line as plain text", async () => {
+    const detail = reviewDetail({
+      viewer: { self: false, manager: true, recordedManager: true, admin: false },
+      cycleState: 'calibration',
+      finalGrade: 'meets',
+      assessment: { comments: 'Steady work.', submittedAt: '2026-12-05T05:30:00.000Z' },
+      proposedGrade: 'meets',
+      promotion: { recommended: true, note: 'Ready for more.' },
+    });
+    await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail)));
+    const summary = screen.getByRole('group', { name: REVIEWS.review.summary.heading });
+    expect(within(summary).queryByText('Report A1')).toBeNull();
+    expect(within(summary).queryByText('Person')).toBeNull();
+    expect(within(summary).queryByText(REVIEWS.review.result.finalGrade)).toBeNull();
+    const promotion = screen.getByText(REVIEWS.review.manager.recommended);
+    expect(promotion.closest('[data-component="status-chip"]')).toBeNull();
+    expect(screen.getByText('Ready for more.')).toBeTruthy();
+  });
+
   it('is read-only, with its reason, when an admin views as the person', async () => {
     const viewing: Partial<Session> = { viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2099-12-09T05:30:00.000Z' } };
     const detail = reviewDetail({ can: { writeSelf: true } });
