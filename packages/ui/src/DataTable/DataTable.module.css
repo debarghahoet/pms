@@ -293,6 +293,18 @@
       overflow: visible;
       mask-image: none;
     }
+    /* a value wraps, whatever the app's cell wraps it in: a one-line wrapper (nowrap) or a long unbroken word would run past the card's edge.
+       White-space normal, min-width 0 and anywhere-breaking go to the cell, its content and every box in it but the chips, which are one line. */
+    .cell:not([data-row-header], [data-header="hidden"]),
+    .cell:not([data-row-header], [data-header="hidden"]) > .content,
+    .root .cell:not([data-row-header], [data-header="hidden"]) > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"])) {
+      min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .root .cell:not([data-row-header], [data-header="hidden"]) > .content :is(a, button:not([data-shape="icon"])) {
+      overflow: visible;                                      /* a link wider than its line wraps its own words and keeps its ring, so nothing is cut */
+    }
     .cell:is([data-row-header], [data-header="hidden"]) > .content {
       grid-column: 1 / -1;                                    /* the title line, and a line without a label, use the full width */
     }

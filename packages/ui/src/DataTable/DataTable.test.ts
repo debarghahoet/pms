@@ -308,4 +308,17 @@ describe('DataTable', () => {
     expect(source).toMatch(/\.content > :is\(a, button:not\(\[data-shape="icon"\]\)\)/);
     expect(source).not.toMatch(/\.content > :is\(a, button\) {/);
   });
+
+  it('wraps a stacked value however the app wrapped it: white-space normal, min-width 0 and anywhere-breaking on the cell, its content and every box in it (O-13)', async () => {
+    const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+    const stacked = /@media \(width < 600px\) {([\s\S]*)}\s*}\s*$/.exec(source)?.[1] ?? '';
+    // the rule that reaches the boxes inside .content (an app's one-line `white-space: nowrap` wrapper), above a single class's specificity
+    const reach = /\.root \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) > \.content :where\([^)]*\)[^{]*{([^}]*)}/.exec(stacked);
+    expect(reach?.[1]).toMatch(/min-inline-size:\s*0;/);
+    expect(reach?.[1]).toMatch(/white-space:\s*normal;/);
+    expect(reach?.[1]).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(stacked).toMatch(/:where\(\*:not\([^)]*status-chip/); // a chip stays one line
+    // a link or button wider than its line wraps its own words, and nothing is clipped
+    expect(stacked).toMatch(/\.content :is\(a, button:not\(\[data-shape="icon"\]\)\) {[^}]*overflow:\s*visible;/);
+  });
 });
