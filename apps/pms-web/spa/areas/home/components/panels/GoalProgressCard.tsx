@@ -23,7 +23,7 @@ export function GoalProgressCard({ series }: { series: WsHome['goals']['series']
   const compareName = compare === null ? null : G.compare[compare.kind];
   // with no progress recorded yet there is nothing to draw or to name: the card keeps its height as the kit's empty card, with no legend
   const nothing = series.mine.every(noValue);
-  if (nothing) return <HomeEmptyCard icon="line-chart" heading={G.title} message={G.empty} height="chart" />;
+  if (nothing) return <HomeEmptyCard icon="line-chart" kind="line" heading={G.title} message={G.empty} height="chart" />;
   // the legend carries each line's total, its average over the weeks shown: the tile above the chart already says where progress stands now (rule 5.3)
   const totalOf = (values: readonly (number | null)[]): { total?: string } => {
     const average = seriesAverage(values);

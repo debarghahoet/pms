@@ -11,10 +11,6 @@
     font-weight: var(--text-ui-weight);
     letter-spacing: var(--text-ui-tracking);
   }
-  .empty {
-    margin: 0;
-    color: var(--color-text-muted);
-  }
   .rows,
   .legend {
     display: grid;

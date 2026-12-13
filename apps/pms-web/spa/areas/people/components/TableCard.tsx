@@ -32,7 +32,7 @@ export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, ro
   return (
     <DashRow height="chart" columns="1" tour="people.list">
       {empty !== undefined && failed === undefined && !loading ? (
-        <EmptyCard heading={heading} info={info} icon="users" message={empty.message} {...(empty.action === undefined ? {} : { action: empty.action })} />
+        <EmptyCard kind="table" heading={heading} info={info} icon="users" message={empty.message} {...(empty.action === undefined ? {} : { action: empty.action })} />
       ) : (
         <Card as="section" fixed padding="sm" icon="users" heading={heading} info={info} {...(more === undefined ? {} : { more })} {...(footer === undefined ? {} : { footer })}>
           {failed ?? <DataTable flush truncate caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading} {...(rowHref === undefined ? {} : { rowHref })} />}

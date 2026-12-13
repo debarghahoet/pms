@@ -34,7 +34,7 @@ export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, ro
   if (!loading && rows.length === 0 && empty !== undefined) {
     return (
       <DashRow height="chart" columns="1" {...(tour === undefined ? {} : { tour })}>
-        <EmptyCard heading={heading} {...(info === undefined ? {} : { info })} icon={icon} message={empty.message} {...(empty.action === undefined ? {} : { action: empty.action })} />
+        <EmptyCard kind="table" heading={heading} {...(info === undefined ? {} : { info })} icon={icon} message={empty.message} {...(empty.action === undefined ? {} : { action: empty.action })} />
       </DashRow>
     );
   }

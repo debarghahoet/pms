@@ -4,6 +4,7 @@ import { cx } from '../cx.ts';
 import { ONE_DECIMAL, clampPercent } from '../format.ts';
 import '../motion.css';
 import styles from './BarChart.module.css';
+import { EmptyBody } from '../Placeholder/Placeholder.tsx';
 
 export type BarTone = 'accent' | 'neutral' | 'positive' | 'warning' | 'danger';
 
@@ -40,6 +41,9 @@ const percent = new Intl.NumberFormat('en-IN', { style: 'percent', maximumFracti
 const amount = (value: number): number => (Number.isFinite(value) ? Math.max(0, value) : 0);
 const valueOf = (d: BarDatum): string => d.valueText ?? ONE_DECIMAL.format(amount(d.value));
 
+/** The empty chart's box: a few rows' height, so a bar list with nothing in it still shows its ghost. */
+const EMPTY_HEIGHT = 120;
+
 /**
  * Horizontal bars with their labels and values in text, or one stacked bar for a breakdown with its
  * legend. Pure CSS and SVG-free: each bar is a track and a fill that slides in by transform. Every
@@ -57,7 +61,7 @@ export function BarChart({ label, data, variant = 'bars', max, summary, emptyTex
   } as const;
   const hint = summary ? <VisuallyHidden elementType="span" id={summaryId}>{summary}</VisuallyHidden> : null;
 
-  if (data.length === 0) return <div {...root} role="group"><p className={styles.empty}>{emptyText}</p>{hint}</div>;
+  if (data.length === 0) return <div {...root} role="group"><EmptyBody kind="bar" message={emptyText} minBlockSize={EMPTY_HEIGHT} />{hint}</div>;
 
   if (variant === 'stacked') {
     const total = data.reduce((sum, d) => sum + amount(d.value), 0);

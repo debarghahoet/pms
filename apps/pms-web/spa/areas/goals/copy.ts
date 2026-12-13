@@ -14,7 +14,7 @@ export const GOALS = {
     more: 'More for the weekly chart',
     open: 'Open alignment',
     weekOf: (day: string): string => `Week ending ${day}`,
-    empty: 'Weekly progress shows here once goals have updates.',
+    empty: 'Weekly progress shows up after the first goal update.',
     /** The legend's total: the average over the weeks shown, not where it stands now, which is the average progress tile's figure (ui-standards 5.3). */
     average: (percent: number): string => `${percent}% average`,
     /** A value on the y axis: "60%". */

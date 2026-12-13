@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { cx } from '../cx.ts';
+import { Placeholder, type PlaceholderKind } from '../Placeholder/Placeholder.tsx';
 import styles from './EmptyState.module.css';
 
 export interface EmptyStateProps {
@@ -25,21 +26,29 @@ export interface EmptyStateProps {
    * at the end, in one row from 600 px (stacked below), for a card on a dashboard that has nothing in it yet.
    */
   size?: 'regular' | 'compact';
+  /**
+   * The static placeholder behind the line (ui-standards 4, Empty card), so an empty panel never looks blank. By default a panel that
+   * reserves four rows or more holds a table's ghost (a header and three rows); a small area holds none. `false` leaves it out.
+   */
+  placeholder?: PlaceholderKind | false;
   className?: string;
 }
 
 /** The empty state of a list or a panel: one muted, centred line (the title) and at most one action. */
-export function EmptyState({ title, action, headingLevel = 3, reserveRows, bordered = false, size = 'regular', className }: EmptyStateProps): ReactElement {
+export function EmptyState({ title, action, headingLevel = 3, reserveRows, bordered = false, size = 'regular', placeholder, className }: EmptyStateProps): ReactElement {
   const Heading = `h${headingLevel}` as const;
   const rows = reserveRows !== undefined && Number.isFinite(reserveRows) ? Math.max(0, Math.floor(reserveRows)) : 0;
+  const ghost = placeholder === undefined ? (rows >= 4 && size !== 'compact' ? 'table' : false) : placeholder;
   return (
     <div
       className={cx(styles.root, className)}
       data-component="empty-state"
       data-bordered={bordered || undefined}
       data-size={size === 'compact' ? 'compact' : undefined}
+      data-ghost={ghost === false ? undefined : ghost}
       {...(rows > 0 ? { style: { '--empty-rows': rows } as CSSProperties } : {})}
     >
+      {ghost === false ? null : <Placeholder kind={ghost} />}
       <div className={styles.message}>
         <Heading className={styles.title}>{title}</Heading>
       </div>

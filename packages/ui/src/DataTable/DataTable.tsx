@@ -2,6 +2,7 @@ import { type CSSProperties, type MouseEvent, type ReactElement, type ReactNode,
 import { Link as AriaLink, VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import '../motion.css';
+import { Placeholder } from '../Placeholder/Placeholder.tsx';
 import { SKELETON_ROWS, SkeletonBar, type SkeletonBarProps, useSkeleton } from '../Skeleton/Skeleton.tsx';
 import styles from './DataTable.module.css';
 
@@ -194,7 +195,10 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
           {isEmpty && empty !== undefined ? (
             <tr role="row" className={styles.row} data-empty="true">
               <td role="cell" colSpan={columns.length} className={styles.emptyCell}>
-                <div className={styles.emptyBox}>{empty}</div>
+                <div className={styles.emptyBox}>
+                  <Placeholder kind="table" className={styles.ghost} />
+                  <div className={styles.emptyOver}>{empty}</div>
+                </div>
               </td>
             </tr>
           ) : null}

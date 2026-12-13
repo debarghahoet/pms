@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
+import { EmptyBody, type PlaceholderKind } from '../Placeholder/Placeholder.tsx';
 import { Card, type CardProps } from './Card.tsx';
 import styles from './EmptyCard.module.css';
 
@@ -18,6 +19,8 @@ export interface EmptyCardProps {
   action?: { label: string; onPress: () => void };
   /** The height of the row it sits in, so the card keeps it empty, loading or full (`--layout-row-kpi`, `-chart` or `-panel`). Leave it out inside a DashRow, whose row sets the height. */
   height?: 'kpi' | 'chart' | 'panel';
+  /** What the card stands for, so its body holds a ghost of it (ui-standards 4, Empty card): a chart type, `rows` (a list, the default), `table`, or `kpi` (a tile's "—"). */
+  kind?: PlaceholderKind;
   as?: CardProps['as'];
   className?: string;
 }
@@ -26,9 +29,11 @@ export interface EmptyCardProps {
  * The empty state of a card: the same header and the same height as the card it stands for, with one muted line centred in the body and
  * at most one button. It is a variant of the card skeleton, not a different component (ui-standards 4: Plain; actionable).
  *
+ * The body holds a static placeholder of the card's kind with the line centred over it, so an empty card never looks blank.
+ *
  * Usage: `<EmptyCard heading="Needs your attention" message="Nothing is waiting for you." height="chart" />`, or with `action={{ label: 'Add goal', onPress }}`.
  */
-export function EmptyCard({ heading, info, icon, headingLevel, message, action, height, as = 'section', className }: EmptyCardProps): ReactElement {
+export function EmptyCard({ heading, info, icon, headingLevel, message, action, height, kind, as = 'section', className }: EmptyCardProps): ReactElement {
   return (
     <Card
       fixed
@@ -40,12 +45,13 @@ export function EmptyCard({ heading, info, icon, headingLevel, message, action, 
       className={cx(height === undefined ? undefined : styles[height], className)}
     >
       <div className={styles.empty} data-component="empty-card">
-        <p className={styles.message}>{message}</p>
-        {action ? (
-          <Button variant="quiet" size="sm" onPress={action.onPress}>
-            {action.label}
-          </Button>
-        ) : null}
+        <EmptyBody kind={kind ?? (height === 'kpi' ? 'kpi' : 'rows')} message={message}>
+          {action ? (
+            <Button variant="quiet" size="sm" onPress={action.onPress}>
+              {action.label}
+            </Button>
+          ) : null}
+        </EmptyBody>
       </div>
     </Card>
   );

@@ -6,7 +6,7 @@ import { INSIGHTS } from '../copy.ts';
 
 /** Nothing to measure yet: the figures stay, and this card says what makes them appear. */
 export function EmptyInsights({ action }: { action: { label: string; onPress: () => void } }): ReactNode {
-  return <EmptyCard heading={INSIGHTS.tabs.overview} info={INSIGHTS.activity.info} icon="line-chart" message={INSIGHTS.empty.message} action={action} />;
+  return <EmptyCard heading={INSIGHTS.tabs.overview} info={INSIGHTS.activity.info} icon="line-chart" kind="area" message={INSIGHTS.empty.message} action={action} />;
 }
 
 /** A department with nobody in it (a stale link, or one outside a manager's reach): the way out is every department. */
