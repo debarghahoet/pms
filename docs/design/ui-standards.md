@@ -110,7 +110,7 @@ Each component has one skeleton. A variant changes what goes in a slot, never th
 | Table card | A header with search and a fixed filter set; sortable columns show a sort arrow. Rows as in the Table row below. | Standard; compact |
 | Bar list | Label, thin bar, right-aligned number. At most five rows, then "View all". | — |
 | Summary row | Up to six label-over-value columns; a column may hold an inline bar or sparkline. Used at the top of detail pages. | — |
-| Empty card | Keeps its row height: one muted line, centred, and at most one button when the person can fix it. An empty panel that stands in for a whole list (`PageEmpty`) is as tall as a table card's skeleton, its header and five rows, on every page. | Plain; actionable |
+| Empty card | Keeps its row height and never looks blank (owner, 14 Dec): a static placeholder of what will appear fills the body. A chart card shows a faint ghost of its chart type: dashed gridlines and one flat grey shape, with no axis values and no legend totals. A list or table card shows three grey placeholder rows in the row's shape. A KPI tile shows its label with "—". Over the placeholder, one muted line, centred at every width, says what will show here, plus at most one button when the person can fix it. The placeholder is neutral grey, never a status or series colour. It holds no digits, names or dates, never moves, is hidden from screen readers, and differs from the loading skeleton. An empty panel that stands in for a whole list (`PageEmpty`) is as tall as a table card's skeleton, its header and five rows, on every page. | Plain; actionable |
 
 Rules:
 - Definitions live in the info tooltip, never in a subtitle line. **review**

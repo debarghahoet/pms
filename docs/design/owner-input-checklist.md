@@ -71,6 +71,7 @@ Items marked "all" apply to every screen in the release; the others apply where 
 | O-31 | Accessible | axe passes with no violations; focus is visible; targets at least 24; contrast passes | all |
 | O-32 | Fast, fluid motion; zero layout shift | Motion only on transform and opacity with the motion tokens; reduced motion respected; CLS 0.000 | all |
 | O-35 | (13 Dec) "Go through all the animations … the tutorials don't feel well animated." | Every kind of thing moves the one way ui-standards Motion gives it (tooltips, menus, dialogs, drawers and their steps, tabs, messages, data arriving, page changes); the tour starts, moves between steps on a page (the card glides, the spotlight cross-fades) and ends as its rule says, never jumping or jittering; nothing loops or animates on its own | all, tour |
+| O-36 | (14 Dec) "The empty states … have nothing there … skeletons or primitives … it does not have to be data" | Every empty card and empty page shows the static placeholder its kind has in ui-standards (Empty card), with one centred muted line; no invented numbers; an empty quarter and a brand-new workspace both read as intentional at 1440 and 360 | all |
 
 ## Deliverables that come with the final release
 
