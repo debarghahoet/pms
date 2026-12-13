@@ -52,7 +52,7 @@ export function Gauge({ value, label, valueText, caption, summary, className }: 
     <div className={cx(styles.root, className)} data-component="gauge" role="img" aria-label={label} aria-describedby={`${uid}-d`}>
       <span id={`${uid}-d`} hidden>{summary ?? (typeof caption === 'string' ? `${figure} ${caption}` : figure)}</span>
       <div className={styles.field} aria-hidden="true" />
-      <svg className={styles.svg} viewBox={`0 0 ${W} ${H}`} data-motion="fade" aria-hidden="true" focusable="false">
+      <svg className={styles.svg} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id={`${uid}-g`} gradientUnits="userSpaceOnUse" x1={CX - R} y1="0" x2={CX + R} y2="0">
             <stop offset="0" className={styles.stopStart} />

@@ -21,7 +21,7 @@ export function Versions({ record, shownSeq, me }: { record: RecordFull; shownSe
       ),
   }));
   return (
-    <Card as="section" fixed padding="sm" className="motion-rise" icon="clock" heading={VERSIONS.heading}>
+    <Card as="section" fixed padding="sm" icon="clock" heading={VERSIONS.heading}>
       <Timeline label={VERSIONS.heading} entries={entries} />
     </Card>
   );

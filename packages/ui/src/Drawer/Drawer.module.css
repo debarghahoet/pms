@@ -117,9 +117,6 @@
     corner-shape: var(--corner-shape);
     background-color: transparent;
     color: var(--color-text-muted);
-    transition-property: transform;                           /* gives a little when pressed */
-    transition-duration: var(--motion-fast);
-    transition-timing-function: var(--motion-ease);
   }
   .close[data-hovered] {
     background-color: var(--color-bg-hover);
@@ -128,18 +125,10 @@
   .close[data-pressed] {
     background-color: var(--color-bg-pressed);
     color: var(--color-text);
-    transform: scale(0.94);
   }
   .close[data-focus-visible] {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: var(--size-focus-ring-offset);
-  }
-
-  /* the tokens are 0 ms under reduced motion; the give on press is movement too, so it goes as well */
-  @media (prefers-reduced-motion: reduce) {
-    .close[data-pressed] {
-      transform: none;
-    }
   }
 
   /* the body is the kit's ScrollArea (its own thumb, no native bar); the padding and the gaps are the content's */

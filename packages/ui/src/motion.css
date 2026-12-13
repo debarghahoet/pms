@@ -1,16 +1,21 @@
 /*
- * motion.css: the kit's keyframes, in the tokens layer (11 §13.1), exempt from the component lint.
- * Keyframes live only here (11 §12.3), and so does each binding: a CSS Module would rename an
- * animation name it uses, so a component sets the data attribute and this file animates it.
- * Durations are --motion-* tokens; tokens.css sets them to 0 ms under reduced motion (D94), so
- * the spinner then stands still: the static indicator of 11 §11.12.
+ * motion.css: the kit's keyframes and motion utilities, in the tokens layer (11 §13.1), exempt from the component lint.
+ * Keyframes live only here (11 §12.3), and so does each binding: a CSS Module would rename an animation name it uses, so a
+ * component sets the data attribute and this file animates it. Durations are --motion-* tokens; tokens.css sets them to
+ * 0 ms under reduced motion (D94), so every move below is then a cut and the spinner stands still.
  *
- * The rules of everything here: only transform and opacity move, so nothing lays out again; entering
- * eases with --motion-ease; every duration and delay is a multiple of a token, so reduced motion
- * zeroes it; `animation-fill-mode: backwards` holds the first frame through a delay and leaves no
- * transform behind. A screen uses the utilities by class name or by data attribute, whichever is
- * nearer to hand: `.motion-rise` is `[data-motion="rise"]`. This layer is below `components`, so a
- * component that declares its own transform or transition keeps it.
+ * One way to move for each kind of thing (ui-standards, Motion). Only transform and opacity move, so nothing lays out
+ * again; entering eases with --motion-ease; `animation-fill-mode: backwards` holds the first frame and leaves no
+ * transform behind. A screen uses a utility by class name or by data attribute, whichever is nearer to hand:
+ * `.motion-rise` is `[data-motion="rise"]`. This layer is below `components`, so a component that declares its own
+ * transform or transition keeps it.
+ *   rise    an inline message, a notice or a toast: fades in and rises 8 (--motion-base)
+ *   arrive  data and pages arriving: fades in, no movement (--motion-fast)
+ *   fade    the sidebar's words as it opens: fades in (--motion-slow)
+ *   step-*  a drawer's steps: the new part fades in from the end side (Next) or the start side (Back), moving 8 (--motion-base); the old
+ *           part leaves by fading and moving the same way on (--motion-fast)
+ *   spin    a busy indicator, the one thing that loops
+ * Menus, dialogs, drawers, tooltips, the tabs' mark and the tour move by their own transitions, in their own modules.
  */
 @layer tokens {
   @keyframes pms-spin {
@@ -19,7 +24,7 @@
     }
   }
 
-  /* fades in and rises 8 px into place: cards, list rows, a region that has just loaded */
+  /* fades in and rises 8 px into place: a message or a notice */
   @keyframes pms-rise {
     from {
       opacity: 0;
@@ -27,33 +32,9 @@
     }
   }
 
-  /* fades in and drops 8 px into place: what arrives from the top edge (a toast) */
-  @keyframes pms-drop {
-    from {
-      opacity: 0;
-      transform: translateY(calc(-1 * var(--space-2)));
-    }
-  }
-
   @keyframes pms-fade {
     from {
       opacity: 0;
-    }
-  }
-
-  /* a bar grows from its baseline: scaleY from the bottom edge (a chart's columns) */
-  @keyframes pms-grow {
-    from {
-      opacity: 0;
-      transform: scaleY(0);
-    }
-  }
-
-  /* a bar grows from its start edge: scaleX (a share bar's segments) */
-  @keyframes pms-grow-x {
-    from {
-      opacity: 0;
-      transform: scaleX(0);
     }
   }
 
@@ -65,90 +46,63 @@
     animation-iteration-count: infinite;
   }
 
-  /*
-   * Entrances. Each runs once, when the element is added. For a list, set `--index` to the row's
-   * position (`style={{ '--index': i }}`): each row starts 20 ms after the one before, and the
-   * delay stops growing at the sixth row, so the last row has landed 300 ms after the first began
-   * (100 ms of delay, 200 ms of motion), however long the list is.
-   */
+  /* a step arrives from where the person is going: the end side for Next, the start side for Back (mirrored in right-to-left) */
+  @keyframes pms-step-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--step-move) * var(--dir-sign, 1)));
+    }
+  }
+  @keyframes pms-step-out {
+    to {
+      opacity: 0;
+      transform: translateX(calc(-1 * var(--step-move) * var(--dir-sign, 1)));
+    }
+  }
+  [dir="rtl"] {
+    --dir-sign: -1;
+  }
+  [data-motion="step-next"],
+  [data-motion="step-out-next"] {
+    --step-move: var(--space-2);
+  }
+  [data-motion="step-back"],
+  [data-motion="step-out-back"] {
+    --step-move: calc(-1 * var(--space-2));
+  }
+  [data-motion="step-next"],
+  [data-motion="step-back"] {
+    animation: pms-step-in var(--motion-base) var(--motion-ease) backwards;
+  }
+  [data-motion="step-out-next"],
+  [data-motion="step-out-back"] {
+    animation: pms-step-out var(--motion-fast) var(--motion-ease-exit) forwards;
+  }
+
   .motion-rise,
   [data-motion="rise"] {
     animation-name: pms-rise;
+    animation-duration: var(--motion-base);
   }
-  .motion-drop,
-  [data-motion="drop"] {
-    animation-name: pms-drop;
+  .motion-arrive,
+  [data-motion="arrive"] {
+    animation-name: pms-fade;
+    animation-duration: var(--motion-fast);
   }
   .motion-fade,
   [data-motion="fade"] {
     animation-name: pms-fade;
-  }
-  .motion-grow,
-  [data-motion="grow"] {
-    animation-name: pms-grow;
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-  }
-  .motion-grow-x,
-  [data-motion="grow-x"] {
-    animation-name: pms-grow-x;
-    transform-box: fill-box;
-    transform-origin: 0 50%;
-  }
-  :is(.motion-rise, .motion-drop, .motion-fade, .motion-grow, .motion-grow-x, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"], [data-motion="grow"], [data-motion="grow-x"]) {
     animation-duration: var(--motion-slow);
+  }
+  :is(.motion-rise, .motion-arrive, .motion-fade, [data-motion="rise"], [data-motion="arrive"], [data-motion="fade"]) {
     animation-timing-function: var(--motion-ease);
-    animation-delay: calc(var(--motion-fast) / 6 * min(var(--index, 0), 5));
     animation-fill-mode: backwards;
   }
 
-  /*
-   * Swaps. For what stays on the screen and changes rather than arriving: a guided tour's spotlight and card between
-   * steps. With `data-swap="out"` it fades away quickly (--motion-fast, the exit ease); without, it fades back in
-   * (--motion-slow, --motion-ease). "swap-rise" also drops 8 px as it goes and rises back as it returns, as pms-rise
-   * does. Drawn out first and then let in, it enters the same way, so a swap needs no keyframes. Only opacity and
-   * transform change; a component that places the element uses `translate`, which this leaves alone.
-   */
-  .motion-swap,
-  [data-motion="swap"],
-  .motion-swap-rise,
-  [data-motion="swap-rise"] {
-    transition-property: opacity, transform;
-    transition-duration: var(--motion-slow);
-    transition-timing-function: var(--motion-ease);
-  }
-  :is(.motion-swap, [data-motion="swap"], .motion-swap-rise, [data-motion="swap-rise"])[data-swap="out"] {
-    opacity: 0;
-    transition-duration: var(--motion-fast);
-    transition-timing-function: var(--motion-ease-exit);
-  }
-  :is(.motion-swap-rise, [data-motion="swap-rise"])[data-swap="out"] {
-    transform: translateY(var(--space-2));
-  }
-
-  /*
-   * An interactive card's response: it lifts 1 px under a pointer that can hover, and gives a
-   * little when pressed. The transform takes no part in layout, so the neighbours stay put, and
-   * the press is answered at once: nothing waits for the transition.
-   */
-  .motion-press,
-  [data-motion="press"] {
-    transition-property: transform;
-    transition-duration: var(--motion-fast);
-    transition-timing-function: var(--motion-ease);
-  }
-  :is(.motion-press, [data-motion="press"]):active {
-    transform: scale(0.985);
-  }
-
-  /* the tokens are already 0 ms here; this also drops the lift and the give, which are movement too */
+  /* the tokens are already 0 ms here; this also drops the rise, which is movement too */
   @media (prefers-reduced-motion: reduce) {
-    :is(.motion-rise, .motion-drop, .motion-fade, .motion-grow, .motion-grow-x, [data-motion="rise"], [data-motion="drop"], [data-motion="fade"], [data-motion="grow"], [data-motion="grow-x"]) {
+    :is(.motion-rise, .motion-arrive, .motion-fade, [data-motion="rise"], [data-motion="arrive"], [data-motion="fade"], [data-motion^="step-"]) {
       animation-name: none;
-    }
-    :is(.motion-press, [data-motion="press"]):active,
-    :is(.motion-swap-rise, [data-motion="swap-rise"])[data-swap="out"] {
-      transform: none;
     }
   }
 }

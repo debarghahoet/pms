@@ -45,7 +45,6 @@ export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, ro
         as="section"
         fixed
         padding="sm"
-        className="motion-rise"
         icon={icon}
         heading={heading}
         {...(info === undefined ? {} : { info })}

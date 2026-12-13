@@ -44,7 +44,7 @@ export function AttentionItemSkeleton(): ReactNode {
 
 export function AttentionItem({ row }: { row: AttentionRow }): ReactNode {
   return (
-    <li className={cx(styles.row, 'motion-rise')}>
+    <li className={styles.row}>
       {/* the link is named by what it shows, title then meta (WCAG 2.5.3): a label that differs from the visible words fails axe's label-content-name-mismatch; the space between the lines is for that rule's reading of the text */}
       <Link variant="standalone" href={row.href} className={cx(styles.rowLink)}>
         <span className={styles.glyph} data-urgency={row.urgency ?? undefined} aria-hidden="true">

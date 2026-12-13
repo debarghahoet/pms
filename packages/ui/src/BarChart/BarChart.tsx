@@ -73,7 +73,7 @@ export function BarChart({ label, data, variant = 'bars', max, summary, emptyTex
         </div>
         <ul className={styles.legend}>
           {data.map((d, i) => (
-            <li key={`${i}-${d.label}`} className={styles.item} data-motion="rise" style={{ '--index': i } as CSSProperties}>
+            <li key={`${i}-${d.label}`} className={styles.item}>
               <span className={styles.swatch} data-tone={d.tone ?? STACK_TONES[i % STACK_TONES.length]} aria-hidden="true" />
               <span className={styles.name}>{d.label}</span>
               <span className={styles.figure}>
@@ -93,7 +93,7 @@ export function BarChart({ label, data, variant = 'bars', max, summary, emptyTex
     <div {...root} role="group">
       <ul className={styles.rows}>
         {data.map((d, i) => (
-          <li key={`${i}-${d.label}`} className={styles.row} data-tone={d.tone ?? 'accent'} data-motion="rise" style={{ '--index': i } as CSSProperties}>
+          <li key={`${i}-${d.label}`} className={styles.row} data-tone={d.tone ?? 'accent'}>
             <span className={styles.name}>{d.label}</span>
             <span className={styles.figure}>{valueOf(d)}</span>
             <span className={styles.track} aria-hidden="true">

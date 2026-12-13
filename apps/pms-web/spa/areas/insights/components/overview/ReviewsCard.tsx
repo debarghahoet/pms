@@ -32,7 +32,6 @@ export function ReviewsCard({ overview, search }: OverviewProps): ReactNode {
     <Card
       as="section"
       fixed
-      className="motion-rise"
       icon="clipboard"
       heading={cycle === null ? R.title : R.cycleName(cycle.name)}
       info={R.info}

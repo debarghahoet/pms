@@ -74,7 +74,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
   };
   return (
     <DashRow height="panel" columns="1">
-      <Card as="section" fixed className="motion-rise" icon="clipboard" heading={GOALS.approvals.title} footer={paged.pager}>
+      <Card as="section" fixed icon="clipboard" heading={GOALS.approvals.title} footer={paged.pager}>
         <div ref={box} className={styles.approvals}>
           <Refusal error={approve.error} />
           <DataTable

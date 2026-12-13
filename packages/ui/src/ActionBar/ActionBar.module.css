@@ -28,7 +28,8 @@
   /* the rows line up with the form above it: AppShell's content column, centred, then FormShell's measure from its start */
   .root[data-position="fixed-bottom"] .bar {
     max-inline-size: var(--layout-content-max);
-    margin-inline: auto;
+    margin-inline-start: 0;                                 /* start-aligned, as <main>'s content is beside the pill */
+    margin-inline-end: auto;
   }
   .root[data-position="fixed-bottom"] .status,
   .root[data-position="fixed-bottom"] .row {

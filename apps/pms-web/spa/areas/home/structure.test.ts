@@ -56,7 +56,7 @@ describe('Home: the chart card at a narrow width', () => {
   const css = read(join(ROOT, 'components/panels/panels.module.css'));
 
   it("keeps the progress chart's header on one line, so its plot below keeps the room the row gives it", () => {
-    expect(read(join(ROOT, 'components/panels/GoalProgressCard.tsx'))).toMatch(/cx\('motion-rise', styles\.chartCard\)/);
+    expect(read(join(ROOT, 'components/panels/GoalProgressCard.tsx'))).toMatch(/cx\(styles\.chartCard\)/);
     // the header is the card's first child; its title block (the header's second child) may shrink to nothing, and the title fades out
     expect(css).toMatch(/\.chartCard > :first-child \{\s*flex-wrap: nowrap;/);
     expect(css).toMatch(/\.chartCard > :first-child > :nth-child\(2\) \{\s*min-inline-size: 0;/);

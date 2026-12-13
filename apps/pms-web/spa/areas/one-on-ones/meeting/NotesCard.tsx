@@ -53,7 +53,7 @@ export function NotesCard({ meeting, side, viewOnly, visibility, notes }: NotesC
     </span>
   ) : undefined;
   return (
-    <Card as="section" fixed padding="sm" className="motion-rise" icon={isPrivate ? 'user' : 'users'} heading={isPrivate ? words.privateTitle : words.sharedTitle} info={isPrivate ? words.privateHelp : words.sharedHelp} {...(foot === undefined ? {} : { footer: foot })}>
+    <Card as="section" fixed padding="sm" icon={isPrivate ? 'user' : 'users'} heading={isPrivate ? words.privateTitle : words.sharedTitle} info={isPrivate ? words.privateHelp : words.sharedHelp} {...(foot === undefined ? {} : { footer: foot })}>
       <div className={styles.body}>
         {isPrivate && viewOnly ? (
           <InlineMessage variant="locked">{ONE_ON_ONES.meeting.privateHidden}</InlineMessage>

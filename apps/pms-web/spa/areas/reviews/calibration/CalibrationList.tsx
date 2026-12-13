@@ -46,7 +46,6 @@ export function CalibrationList({ rows, scale, hrefOf, todo, onShow, onShowAll }
     <Card
       as="section"
       fixed
-      className="motion-rise"
       icon="users"
       heading={todo ? C.table.todoHeading : C.table.heading}
       footer={<Pager start={start} pageSize={PAGE_SIZE} total={sorted.length} onChange={setStart} labels={C.table.page} />}

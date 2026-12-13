@@ -177,13 +177,12 @@ export function AreaChart(props: AreaChartProps): ReactElement {
               {primary && pointsOf(primary).length > 1 ? (
                 <path
                   className={styles.fill}
-                  data-motion="fade"
                   fill={`url(#${uid}-fill)`}
                   d={`${monotonePath(pointsOf(primary))}L${(pointsOf(primary).at(-1) as Pt).x} ${plot.y + plot.h}L${(pointsOf(primary)[0] as Pt).x} ${plot.y + plot.h}Z`}
                 />
               ) : null}
               {[...series].reverse().map((s) => (
-                <path key={s.id} className={cx(styles.line, s.tone === 'secondary' && styles.lineSecondary)} data-motion="fade" d={monotonePath(pointsOf(s))} />
+                <path key={s.id} className={cx(styles.line, s.tone === 'secondary' && styles.lineSecondary)} d={monotonePath(pointsOf(s))} />
               ))}
               {active !== null ? (
                 <g>
@@ -200,7 +199,7 @@ export function AreaChart(props: AreaChartProps): ReactElement {
                   if (v === null || !Number.isFinite(v)) return null;
                   const h = Math.max(2, plot.h - (yAt(v) - plot.y));
                   const x = xAt(i) - (series.length * barW + (series.length - 1) * 4) / 2 + si * (barW + 4);
-                  return <path key={`${s.id}-${i}`} className={cx(styles.column, s.tone === 'secondary' && styles.columnSecondary)} data-motion="grow" style={{ '--index': i } as CSSProperties} d={columnPath(x, plot.y + plot.h - h, barW, h, 5)} />;
+                  return <path key={`${s.id}-${i}`} className={cx(styles.column, s.tone === 'secondary' && styles.columnSecondary)} d={columnPath(x, plot.y + plot.h - h, barW, h, 5)} />;
                 }),
               )}
             </>

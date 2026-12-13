@@ -4,6 +4,7 @@ import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { Menu } from '../Menu/Menu.tsx';
 import { useElementWidth } from '../useElementWidth.ts';
+import { useSelectionMark } from '../useSelectionMark.ts';
 import styles from './Tabs.module.css';
 
 /** One tab: its key, its words, and optionally a count and a link. */
@@ -119,6 +120,9 @@ export function Tabs(props: TabsProps): ReactElement {
     : tabs.map(() => true);
   const hidden = tabs.filter((_, i) => keep[i] === false);
 
+  const list = useRef<HTMLDivElement>(null);
+  useSelectionMark(list, selected, `${key}|${keep.join()}`);
+
   const choose = (next: string): void => {
     setOwn(next);
     onSelectionChange?.(next);
@@ -133,7 +137,7 @@ export function Tabs(props: TabsProps): ReactElement {
       data-component="tabs"
     >
       <div ref={barRef} className={cx(styles.bar)}>
-        <TabList aria-label={props['aria-label']} className={cx(styles.list)} {...(tour === undefined ? {} : { 'data-tour': tour })}>
+        <TabList ref={list} aria-label={props['aria-label']} className={cx(styles.list)} {...(tour === undefined ? {} : { 'data-tour': tour })}>
           {tabs.filter((_, i) => keep[i] !== false).map((tab) => (
             <Tab key={tab.id} id={tab.id} {...(tab.href !== undefined ? { href: tab.href } : {})} className={cx(styles.tab)}>
               <TabLabel tab={tab} />

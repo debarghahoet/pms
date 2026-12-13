@@ -14,9 +14,9 @@
     background-color: var(--color-bg-canvas);
     color: var(--color-text);
     box-shadow: var(--shadow-2);
-    /* appear: opacity plus a 4 px rise, --motion-fast with --motion-ease (11 §7.4) */
+    /* a menu, popover, select list or date picker fades in and moves 4 from its trigger's side: --motion-base with --motion-ease */
     transition-property: opacity, transform;
-    transition-duration: var(--motion-fast);
+    transition-duration: var(--motion-base);
     transition-timing-function: var(--motion-ease);
   }
   .scroll {
@@ -38,9 +38,10 @@
   .root[data-entering][data-placement="right"] {
     transform: translateX(calc(-1 * var(--space-1)));
   }
-  /* exits fade at --motion-fast with --motion-ease-exit; reduced motion sets every duration to 0 in tokens.css */
+  /* it leaves by fading only, at the next shorter token (--motion-fast) with --motion-ease-exit; reduced motion sets every duration to 0 in tokens.css */
   .root[data-exiting] {
     opacity: 0;
+    transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease-exit);
   }
 }

@@ -8,7 +8,7 @@
     display: flex;                                            /* the dialog centres by auto margins; a tall one scrolls inside itself (.scroll) */
     padding: var(--space-page);
     background-color: var(--color-scrim);
-    transition-property: opacity;                             /* the scrim fades in at --motion-slow (11 §7.4) */
+    transition-property: opacity;                             /* the scrim fades in at --motion-slow; it leaves at --motion-base */
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--motion-ease);
   }
@@ -17,7 +17,7 @@
   }
   .overlay[data-exiting] {
     opacity: 0;
-    transition-duration: var(--motion-fast);
+    transition-duration: var(--motion-base);
     transition-timing-function: var(--motion-ease-exit);
   }
 
@@ -25,8 +25,8 @@
   .modal {
     margin: auto;
     max-inline-size: var(--layout-measure);
-    transition-property: opacity, transform;                  /* opacity and scale(0.98 → 1) at --motion-base (11 §15.3) */
-    transition-duration: var(--motion-base);
+    transition-property: opacity, transform;                  /* the dialog fades in and grows 0.98 → 1 over --motion-slow; it leaves at --motion-base */
+    transition-duration: var(--motion-slow);
     transition-timing-function: var(--motion-ease);
   }
   .modal[data-entering] {
@@ -35,8 +35,7 @@
   }
   .modal[data-exiting] {
     opacity: 0;
-    transform: scale(0.98);
-    transition-duration: var(--motion-fast);
+    transition-duration: var(--motion-base);
     transition-timing-function: var(--motion-ease-exit);
   }
 

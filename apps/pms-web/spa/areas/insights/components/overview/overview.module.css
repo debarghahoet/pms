@@ -19,22 +19,6 @@
     min-inline-size: 0;
   }
 
-  .row:nth-child(2) {
-    --index: 1;
-  }
-  .row:nth-child(3) {
-    --index: 2;
-  }
-  .row:nth-child(4) {
-    --index: 3;
-  }
-  .row:nth-child(5) {
-    --index: 4;
-  }
-  .row:nth-child(n + 6) {
-    --index: 5;
-  }
-
   /* a bare 16 glyph, what it counts (fades out when long) and how many, 12 apart; the whole row is the link */
   .row .rowBody,
   .row .rowBody[data-variant="standalone"] {

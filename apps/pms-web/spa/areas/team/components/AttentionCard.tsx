@@ -16,12 +16,11 @@ export function AttentionCard({ rows }: { rows: readonly AttentionRow[] }): Reac
   const listId = useId();
   const [all, setAll] = useState(false);
   const more = rows.length > ATTENTION_FIRST;
-  if (rows.length === 0) return <EmptyCard className="motion-rise" icon="tasks" heading={A.title} message={A.empty} />;
+  if (rows.length === 0) return <EmptyCard icon="tasks" heading={A.title} message={A.empty} />;
   return (
     <Card
       as="section"
       fixed
-      className="motion-rise"
       padding="sm"
       icon="tasks"
       heading={A.title}

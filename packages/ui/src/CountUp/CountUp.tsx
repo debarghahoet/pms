@@ -9,7 +9,7 @@ export interface CountUpProps {
   value: number;
   /** Intl options for the figure. Whole numbers by default; pass `{ maximumFractionDigits: 1 }` or `{ style: 'percent' }` for others. */
   format?: Intl.NumberFormatOptions;
-  /** The number the first count starts from. 0 by default. Later changes count from the figure on show. */
+  /** The number the first count starts from. 0 by default. */
   from?: number;
   /** How long a count takes, in ms. By default two `--motion-slow` steps, read from the token, so it is 0 (the value at once) under reduced motion. */
   duration?: number;
@@ -32,11 +32,23 @@ export function motionToken(name: string): number {
 }
 const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
 
+/**
+ * The pages whose figures have counted: a figure counts up once, on its first data (Motion), so a later visit to a page shows its
+ * figures at once, and so does a later change of a figure on show. A page is marked once its first figures have all begun, so
+ * every figure of the first visit counts together.
+ */
+const counted = new Set<string>();
+const pageOf = (): string => (typeof window === 'undefined' ? '' : window.location.pathname);
+/** Forgets which pages have counted (a test starts from a clean visit). */
+export function forgetCounted(): void {
+  counted.clear();
+}
+
 // ease-out cubic: quick at first, settling on the value
 const settle = (t: number): number => 1 - (1 - t) ** 3;
 
 /**
- * A figure that counts from where it was to where it is now. Its box is fixed: the final figure, in
+ * A figure that counts up once, on its first data (later changes and later visits show it at once). Its box is fixed: the final figure, in
  * tabular numerals, sizes an invisible copy, and the counting figure is drawn over it without taking
  * room, so nothing around it moves. Frames write the text node directly, not through React state, so a
  * count re-renders nothing. A figure that would shrink to fewer characters (1,000 to 5) is shown at once, because the
@@ -52,7 +64,9 @@ export function CountUp({ value, format = WHOLE, from = 0, duration, locale = 'e
   useLayoutEffect(() => {
     const node = text.current;
     if (!node) return undefined;
-    const start = shown.current ?? from;
+    // a later change of the figure, and a later visit to the page, show the figure at once
+    const again = shown.current !== null || counted.has(pageOf());
+    const start = again ? value : from;
     const ms = duration ?? COUNT_UP_STEPS * motionToken(COUNT_UP_TOKEN);
     const draw = (n: number): void => {
       shown.current = n;
@@ -65,6 +79,8 @@ export function CountUp({ value, format = WHOLE, from = 0, duration, locale = 'e
       return undefined;
     }
     draw(start);
+    const page = pageOf();
+    const mark = setTimeout(() => counted.add(page), 0);
     let frame = 0;
     let began: number | undefined;
     const step = (now: number): void => {
@@ -74,7 +90,10 @@ export function CountUp({ value, format = WHOLE, from = 0, duration, locale = 'e
       if (t < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      clearTimeout(mark);
+      cancelAnimationFrame(frame);
+    };
   }, [value, from, duration, formatter]);
 
   const final = formatter.format(value);

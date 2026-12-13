@@ -27,7 +27,7 @@ const ATTENTION: readonly { figure: InsightsFigure; icon: IconName; state: Count
 
 export function AttentionCard({ overview, search }: OverviewProps): ReactNode {
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="tasks" heading={INSIGHTS.attention.title} info={INSIGHTS.attention.info}>
+    <Card as="section" fixed padding="sm" icon="tasks" heading={INSIGHTS.attention.title} info={INSIGHTS.attention.info}>
       <ul className={styles.rows} role="list">
         {ATTENTION.map((line) => {
           const n = overview === null ? null : line.count(overview);
@@ -56,7 +56,7 @@ export function AttentionCard({ overview, search }: OverviewProps): ReactNode {
             </>
           );
           return (
-            <li key={line.figure} className={cx(styles.row, 'motion-rise')}>
+            <li key={line.figure} className={styles.row}>
               {n > 0 ? (
                 <Link variant="standalone" href={insightsHref(search, { figure: line.figure, person: undefined })} aria-label={INSIGHTS.attention.rowName(line.label, n)} className={cx(styles.rowBody)}>
                   {body}

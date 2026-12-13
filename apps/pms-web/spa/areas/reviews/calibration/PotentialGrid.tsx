@@ -58,7 +58,6 @@ export function PotentialGrid({ calibration, onOpen }: PotentialGridProps): Reac
     <Card
       as="section"
       fixed
-      className="motion-rise"
       icon="grid"
       heading={G.heading}
       footer={

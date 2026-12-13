@@ -15,7 +15,7 @@
 | fixed box | position, inset | fixed; inset-inline 0, inset-block-end 0, at every width (AG-00's decision, §12) |
 | fixed box | padding-inline | --layout-gutter: `<main>`'s, so the rows start where the page's do |
 | fixed box | border-block-start, background, z-index | --size-border solid --color-border (a hairline where content scrolls under it); --color-bg-canvas; --z-sticky |
-| fixed bar | max-inline-size, margin-inline | --layout-content-max, auto: AppShell's content column |
+| fixed bar | max-inline-size, margin-inline | --layout-content-max, start-aligned (margin-inline-start 0, end auto): AppShell's content column, which starts the gutter after the pill |
 | fixed status line and row | max-inline-size | --layout-measure: FormShell's, from the column's start |
 | bar | padding-block, gap | --space-3; --space-2 between the status line and the row |
 | bar | background | --color-bg-canvas |

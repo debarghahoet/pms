@@ -14,6 +14,11 @@ export interface TourStep {
   title: string;
   /** One or two sentences. */
   body: string;
+  /**
+   * The page the step belongs on, where the tour spans pages. Back or Next between two steps of one page (or where either names
+   * no page) may glide, the card moving to its new place; between two pages the tour closes and opens again.
+   */
+  route?: string;
 }
 
 /** Finished: the person pressed Done. Dismissed: they skipped, pressed Escape, or no step could be shown. */
@@ -68,3 +73,10 @@ export const TOUR_SETTLE_FRAMES = 3;
 export const TOUR_SETTLE_MS = 1000;
 /** After a scroll is asked for, a target that has not moved by this long is taken as already where it will stay. */
 export const TOUR_SCROLL_START_MS = 150;
+/**
+ * A glide, Back or Next to a target already in view, needs it still: the same box this many frames running within this long, or the
+ * step is shown the long way (the spotlight closes, the card fades out, the target settles, both return).
+ */
+export const TOUR_GLIDE_STILL_MS = 150;
+/** The card has finished moving this long after its glide began, beyond the token's own duration, and presses count again. */
+export const TOUR_GLIDE_SLACK_MS = 50;

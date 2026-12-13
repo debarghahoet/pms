@@ -27,7 +27,7 @@
     }
   }
 
-  /* it arrives by motion.css's drop; it leaves by this transition, quicker, when the queue marks it */
+  /* it arrives by motion.css's rise (a notice fades in and rises 8); it leaves by this transition, by fading only and quicker, when the queue marks it */
   .toast {
     box-sizing: border-box;
     display: grid;
@@ -48,13 +48,12 @@
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);
     pointer-events: auto;
-    transition-property: opacity, transform;
+    transition-property: opacity;
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease-exit);
   }
   .toast[data-exiting] {
     opacity: 0;
-    transform: translateY(var(--space-1));                    /* back down to the bottom edge it came from */
     pointer-events: none;
   }
   @media (width < 600px) {

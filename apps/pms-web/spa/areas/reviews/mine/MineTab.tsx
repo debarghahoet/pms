@@ -4,7 +4,6 @@ import { Button } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { istToday } from '../../../format.ts';
 import { CardGrid, PageEmpty, PageError, Section } from '../../../shared/layout.tsx';
-import { STAGGER } from '../components/layout.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { useGo } from '../components/useGo.ts';
 import { REVIEWS } from '../copy.ts';
@@ -44,9 +43,9 @@ export function MineTab(): ReactNode {
         />
       ) : (
         <Section title={REVIEWS.mine.heading} tour="reviews.list">
-          <CardGrid columns={2} as="list" className={STAGGER}>
+          <CardGrid columns={2} as="list">
             {items.map((item) => (
-              <li key={item.id} className="motion-rise">
+              <li key={item.id}>
                 <ReviewCard item={item} today={today} />
               </li>
             ))}

@@ -24,7 +24,6 @@ export function AttentionCard({ rows }: { rows: readonly AttentionRow[] }): Reac
     <Card
       as="section"
       fixed
-      className="motion-rise"
       padding="sm"
       icon="tasks"
       heading={A.title}

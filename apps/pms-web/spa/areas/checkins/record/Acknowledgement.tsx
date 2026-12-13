@@ -57,7 +57,7 @@ function AckPanel({ record }: { record: RecordFull }): ReactNode {
   };
 
   return (
-    <Card as="section" fixed padding="sm" className="motion-rise" icon="check-circle" heading={ACKNOWLEDGE.heading}>
+    <Card as="section" fixed padding="sm" icon="check-circle" heading={ACKNOWLEDGE.heading}>
       <div className={styles.stack}>
         {acknowledged && !done ? null : (
           <AckForm record={record} pending={pending} viewOnly={viewOnly} settled={done} onSubmit={(note) => void acknowledge(note)} />

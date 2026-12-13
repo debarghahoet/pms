@@ -69,14 +69,6 @@
   [dir="rtl"] .fill {
     transform: translateX(calc(100% - var(--bar)));
   }
-  @starting-style {
-    .fill {
-      transform: translateX(-100%);
-    }
-    [dir="rtl"] .fill {
-      transform: translateX(100%);
-    }
-  }
   .row[data-tone="neutral"] .fill {
     background-color: var(--color-text-muted);
   }
@@ -105,14 +97,6 @@
     transition-property: transform;
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--motion-ease);
-  }
-  @starting-style {
-    .segments {
-      transform: translateX(-100%);
-    }
-    [dir="rtl"] .segments {
-      transform: translateX(100%);
-    }
   }
   .segment {
     background-color: var(--color-data-bar);

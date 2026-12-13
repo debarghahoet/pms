@@ -16,7 +16,6 @@ export function GoalsCard({ overview, search }: OverviewProps): ReactNode {
     <Card
       as="section"
       fixed
-      className="motion-rise"
       icon="goal"
       heading={G.title}
       info={G.info}

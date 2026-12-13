@@ -37,7 +37,6 @@ export function ActionsCard({ meeting, side, today, viewOnly, items, onAdd, onEd
       as="section"
       fixed
       padding="sm"
-      className="motion-rise"
       icon="tasks"
       heading={words.actionsTitle}
       info={words.actionsInfo}

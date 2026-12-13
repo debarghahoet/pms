@@ -247,7 +247,8 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
       answer = resolve;
     });
     mount('/tasks', fakeWorker({ 'GET /api/v1/session': () => ready.then(() => json(SESSION)) }));
-    await waitFor(() => expect(screen.getByRole('link', { name: 'PMS' })).toBeTruthy()); // after 300 ms (UX-29)
+    // after 300 ms (UX-29): the signed-in frame's shape with stand-in rows; its mark is not a control until the session is in
+    await waitFor(() => expect(document.querySelector('[data-component="app-shell"][data-variant="pending"]')).not.toBeNull());
     expect(document.querySelectorAll('main')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
@@ -269,7 +270,8 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
     expect(document.querySelector('[data-component="notice"][data-kind="read-only"]')?.textContent).toContain('The PMS is read-only for maintenance.');
     cleanup();
     // locked, the API answers every other read MAINTENANCE: an answer of any other kind would end the maintenance page
-    await open('/tasks', signedIn({ mode: 'locked' }, { 'GET /api/v1/me/tasks': () => apiError('MAINTENANCE', 503) }));
+    // (My tasks also reads Home's attention list, API-330, so both of its reads answer MAINTENANCE)
+    await open('/tasks', signedIn({ mode: 'locked' }, { 'GET /api/v1/me/tasks': () => apiError('MAINTENANCE', 503), 'GET /api/v1/home': () => apiError('MAINTENANCE', 503) }));
     const h1 = await heading();
     expect(h1.textContent).toBe('The PMS is temporarily unavailable');
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
@@ -278,12 +280,13 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
 });
 
 describe('the signed-in shell (CMP-64, CMP-65)', () => {
-  it('puts the skip link first and one <main> on the page, with "PMS" going to Home', async () => {
+  it('puts the skip link first and one <main> on the page; the mark opens the sidebar and Home is in the navigation (ui-standards 3.7e)', async () => {
     await open('/tasks');
     const focusable = document.querySelectorAll('a[href], button');
     expect(focusable[0]?.textContent).toBe('Skip to main content');
     expect(document.querySelectorAll('main')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
+    expect(screen.getByRole('button', { name: 'Open sidebar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/home');
   });
 
   // Which items a session gets, and in what order, is routing/nav.ts's to decide and its test's to check.

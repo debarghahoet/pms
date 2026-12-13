@@ -65,14 +65,14 @@
   .notice {
     border-block-start-width: var(--size-border);             /* its edge faces the page above it */
     border-block-end-width: 0;
-    transition-property: opacity, transform;                  /* it rises in at --motion-base (11 §15.3) */
+    transition-property: opacity, transform;                  /* a notice fades in and rises 8 over --motion-base, and leaves by fading */
     transition-duration: var(--motion-base);
     transition-timing-function: var(--motion-ease);
   }
   @starting-style {
     .notice {
       opacity: 0;
-      transform: translateY(100%);
+      transform: translateY(var(--space-2));
     }
   }
 }

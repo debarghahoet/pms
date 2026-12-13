@@ -18,7 +18,7 @@ const C = PERSON.cards.targets;
 const toneOf = (pace: TargetRow['pace']): ProgressTone => (pace === 'behind' ? 'warning' : pace === null ? 'neutral' : 'positive');
 
 export function TargetsCard({ targets }: { targets: WsTeamPerson['targets'] }): ReactNode {
-  if (targets.items.length === 0) return <EmptyCard className="motion-rise" icon="target" heading={C.title} message={C.empty} />;
+  if (targets.items.length === 0) return <EmptyCard icon="target" heading={C.title} message={C.empty} />;
   const cells: Record<string, (t: TargetRow) => ReactNode> = {
     target: (t) => t.metricName,
     pace: (t) => <StateChip kind="targetPace" state={t.pace ?? 'not_started'}>{paceText(t.pace)}</StateChip>,
@@ -29,7 +29,7 @@ export function TargetsCard({ targets }: { targets: WsTeamPerson['targets'] }): 
     ),
   };
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="target" heading={C.title} more={{ label: C.more, items: [{ id: 'open', label: C.open, href: '/targets?view=team' }] }}>
+    <Card as="section" fixed padding="sm" icon="target" heading={C.title} more={{ label: C.more, items: [{ id: 'open', label: C.open, href: '/targets?view=team' }] }}>
       <DataTable<TargetRow>
         caption={C.caption}
         flush

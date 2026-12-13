@@ -37,7 +37,7 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
 /** The reports to look at first, in a card of the panel row's height, with a link to Insights for everyone else. */
 export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }): ReactNode {
   return (
-    <Card as="section" fixed className="motion-rise" icon="users" heading={T.lookFirst} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
+    <Card as="section" fixed icon="users" heading={T.lookFirst} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>
         <DataTable<Person>
           caption={T.lookFirst}

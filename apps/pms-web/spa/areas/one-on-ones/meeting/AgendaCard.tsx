@@ -75,7 +75,6 @@ export function AgendaCard({ meeting, side, viewOnly, items, onEdit, onRemove, o
       as="section"
       fixed
       padding="sm"
-      className="motion-rise"
       icon="message"
       heading={words.title}
       info={words.info}

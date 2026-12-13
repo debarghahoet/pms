@@ -12,5 +12,5 @@ export interface HomeEmptyCardProps extends Omit<EmptyCardProps, 'action'> {
 
 export function HomeEmptyCard({ action, ...card }: HomeEmptyCardProps): ReactNode {
   const navigate = useNavigate();
-  return <EmptyCard className="motion-rise" {...card} {...(action === undefined ? {} : { action: { label: action.label, onPress: () => void navigate({ href: action.href }) } })} />;
+  return <EmptyCard {...card} {...(action === undefined ? {} : { action: { label: action.label, onPress: () => void navigate({ href: action.href }) } })} />;
 }

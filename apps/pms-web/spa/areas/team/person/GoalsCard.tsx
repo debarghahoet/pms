@@ -32,7 +32,7 @@ function statusChip(g: GoalRow): ReactNode {
 }
 
 export function GoalsCard({ goals }: { goals: WsTeamPerson['goals'] }): ReactNode {
-  if (goals.items.length === 0) return <EmptyCard className="motion-rise" icon="goal" heading={C.title} message={C.empty} />;
+  if (goals.items.length === 0) return <EmptyCard icon="goal" heading={C.title} message={C.empty} />;
   const cells: Record<string, (g: GoalRow) => ReactNode> = {
     goal: (g) => g.title,
     status: statusChip,
@@ -43,7 +43,7 @@ export function GoalsCard({ goals }: { goals: WsTeamPerson['goals'] }): ReactNod
     ),
   };
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="goal" heading={C.title} more={{ label: C.more, items: [{ id: 'open', label: C.open, href: '/goals?view=team' }] }}>
+    <Card as="section" fixed padding="sm" icon="goal" heading={C.title} more={{ label: C.more, items: [{ id: 'open', label: C.open, href: '/goals?view=team' }] }}>
       <DataTable<GoalRow>
         caption={C.caption}
         flush

@@ -1,6 +1,7 @@
-import { type CSSProperties, type MouseEvent, type ReactElement, type ReactNode, useId } from 'react';
+import { type CSSProperties, type MouseEvent, type ReactElement, type ReactNode, useId, useState } from 'react';
 import { Link as AriaLink, VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
+import '../motion.css';
 import { SKELETON_ROWS, SkeletonBar, type SkeletonBarProps, useSkeleton } from '../Skeleton/Skeleton.tsx';
 import styles from './DataTable.module.css';
 
@@ -116,6 +117,9 @@ function followRowLink(event: MouseEvent<HTMLTableRowElement>): void {
 export function DataTable<T>({ caption, showCaption = false, columns, rows, rowKey, rowHref, loading = false, empty, density = 'regular', flush = false, truncate = true, sort, onSort, className }: DataTableProps<T>): ReactElement {
   const captionId = useId();
   const skeleton = useSkeleton(loading);
+  // rows that arrive over the skeleton's boxes only fade in (Motion: data arriving); a table that was never loading draws its rows at once
+  const [sawLoading, setSawLoading] = useState(loading);
+  if (loading && !sawLoading) setSawLoading(true);
   const isEmpty = !loading && rows.length === 0;
   checkColumnOrder(caption, columns);
 
@@ -199,7 +203,7 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
             : rows.map((row) => {
                 const href = rowHref?.(row);
                 return (
-                  <tr key={rowKey(row)} role="row" className={styles.row} {...(href ? { 'data-link': 'true', onClick: followRowLink } : {})}>
+                  <tr key={rowKey(row)} role="row" className={styles.row} {...(sawLoading ? { 'data-motion': 'arrive' } : {})} {...(href ? { 'data-link': 'true', onClick: followRowLink } : {})}>
                     {columns.map((column, c) => {
                       const shown = column.cell(row);
                       const tip = column.title?.(row) ?? (typeof shown === 'string' ? shown : undefined);

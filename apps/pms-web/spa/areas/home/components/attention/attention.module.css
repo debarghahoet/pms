@@ -21,27 +21,6 @@
     align-items: center;
   }
 
-  /* each row enters 20 ms after the one before it (the kit's `--index`), the sixth and later together */
-  .row:nth-child(2) {
-    --index: 1;
-  }
-
-  .row:nth-child(3) {
-    --index: 2;
-  }
-
-  .row:nth-child(4) {
-    --index: 3;
-  }
-
-  .row:nth-child(5) {
-    --index: 4;
-  }
-
-  .row:nth-child(n + 6) {
-    --index: 5;
-  }
-
   .row .rowLink[data-variant="standalone"] {
     display: grid;
     grid-template-columns: var(--size-icon-sm) minmax(0, 1fr) var(--size-icon-md);

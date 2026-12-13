@@ -175,10 +175,10 @@ describe('AreaChart', () => {
     expect(document.querySelector('[data-component="chart-tooltip"]')).toBeNull();
   });
 
-  it('draws columns instead when asked, each growing from its baseline', () => {
+  it('draws columns instead when asked, with no movement of their own (data arriving only fades in, as the page does)', () => {
     render(h(AreaChart, { ...props, kind: 'columns' }));
     expect(document.querySelector('[data-component="area-chart"]')?.getAttribute('data-kind')).toBe('columns');
-    expect(document.querySelectorAll('[data-motion="grow"]').length).toBe(8);
+    expect(document.querySelectorAll('[data-motion]').length).toBe(0);
   });
 });
 

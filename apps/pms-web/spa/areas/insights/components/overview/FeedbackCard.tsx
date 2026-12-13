@@ -14,7 +14,7 @@ export function FeedbackCard({ overview }: OverviewProps): ReactNode {
   const f = overview?.feedback;
   const summary = f === undefined || f.asked === 0 ? F.none : F.summary(f.responded, f.asked);
   return (
-    <Card as="section" fixed className="motion-rise" icon="message" heading={F.title} info={F.info}>
+    <Card as="section" fixed icon="message" heading={F.title} info={F.info}>
       <div className={styles.ringBody}>
         <Ghost ready={f !== undefined}>
           <Donut label={F.chart} value={f?.responseRate ?? 0} valueText={f !== undefined && f.asked > 0 && f.responded === 0 ? INSIGHTS.figures.outOf(0, f.asked) : percentOrDash(f?.responseRate ?? null)} caption={F.caption} summary={summary} tone="accent" />

@@ -42,7 +42,7 @@ export function DetailBody({ detail }: { detail: WsFeedbackDetail }): ReactNode 
   const given = detail.kind === 'given';
   const note = visibilityNote(detail);
   return (
-    <div className={styles.body} data-motion="fade">
+    <div className={styles.body} data-motion="arrive">
       <div className={styles.chips}>
         <RequestStateChip state={detail.state} />
       </div>

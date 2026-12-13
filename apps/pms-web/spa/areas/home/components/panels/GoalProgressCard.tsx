@@ -37,7 +37,7 @@ export function GoalProgressCard({ series }: { series: WsHome['goals']['series']
     <Card
       as="section"
       fixed
-      className={cx('motion-rise', styles.chartCard)}
+      className={cx(styles.chartCard)}
       icon="line-chart"
       heading={G.title}
       view={

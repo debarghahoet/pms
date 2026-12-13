@@ -33,7 +33,7 @@ export function ResponsesSection({ data }: { data: WsFeedbackResults }): ReactNo
       {data.responses.length === 0 ? (
         <EmptyCard heading={R.title} info={R.note} icon="users" message={R.empty} />
       ) : (
-        <Card as="section" fixed padding="sm" className="motion-rise" icon="users" heading={R.title} info={R.note}>
+        <Card as="section" fixed padding="sm" icon="users" heading={R.title} info={R.note}>
           <ul className={styles.questions} role="list">
             {data.responses.map((response) => (
               <li key={response.reviewer.id} className={styles.question}>

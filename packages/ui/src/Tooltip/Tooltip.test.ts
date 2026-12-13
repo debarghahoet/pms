@@ -82,10 +82,10 @@ describe('Tooltip', () => {
     expect(declarations(css, '.root[data-exiting]').join()).toContain('var(--motion-ease-exit)');
   });
 
-  it('opens beside its trigger for `end` and `start` (the sidebar rail\'s squares), with a wider gap that clears the rail\'s edge', () => {
+  it('opens beside its trigger for `end` and `start` (the sidebar rail\'s squares), with a wider gap that clears the pill\'s edge by the standard 8', () => {
     render(h(Tooltip, { content: 'Calibration', placement: 'end', children: h(Button, { 'aria-label': 'Calibration', children: 'C' }) }));
     focusByKeyboard(screen.getByRole('button', { name: 'Calibration' }));
     expect(tip()?.dataset['placement']).toBe('right');
-    expect(TOOLTIP_OFFSET).toEqual({ vertical: 8, beside: 12 }); // --space-2 above or below, --space-3 beside
+    expect(TOOLTIP_OFFSET).toEqual({ vertical: 8, beside: 16 }); // --space-2 above or below; beside, the pill's 8 of padding plus --space-2
   });
 });

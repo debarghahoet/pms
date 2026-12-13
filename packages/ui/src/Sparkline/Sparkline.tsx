@@ -72,7 +72,6 @@ export function Sparkline({ values, label, summary, endDot = true, tone = 'accen
       className={cx(styles.root, className)}
       data-component="sparkline"
       data-tone={tone}
-      data-motion="fade"
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       role="img"
       aria-label={label}

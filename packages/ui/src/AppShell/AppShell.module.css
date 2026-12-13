@@ -87,7 +87,8 @@
      12 from the window's top and start edges, 56 wide (40 round buttons and 8 of padding each side, the 1 border included), as tall
      as what it holds and never the window's height: it stops 12 above the bottom edge and the icons scroll inside it. Its radius is
      the buttons' 20 plus the 8 of padding (28), by the nesting formula: the container sets --nest-r and --nest-inset. It
-     fades by opacity while the sidebar opens (it is a leaving thing, so --motion-base and the exit easing) and fades back as it closes. */
+     fades by opacity while the sidebar opens (it is leaving, so the exit easing) and fades back in as it closes (arriving, so the
+     entering easing); a transition takes its timing from the state it goes to, so each state names its own. Both at --motion-base. */
   .pill {
     --nest-r: calc(var(--size-control-lg) / 2 + var(--space-2));   /* 28 */
     --nest-inset: var(--space-2);                                    /* 8, from the outer edge */
@@ -109,11 +110,19 @@
     box-shadow: var(--shadow-1);
     transition-property: opacity;
     transition-duration: var(--motion-base);
-    transition-timing-function: var(--motion-ease-exit);
+    transition-timing-function: var(--motion-ease);
   }
   .pill[data-phase="hidden"] {
     opacity: 0;
     pointer-events: none;
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  /* staging's one-line strip (4 + one line of help text + its hairline) runs along the top of the column; the pill then starts 12 below it,
+     and stops 12 above the bottom edge as before. Production draws no strip, so nothing changes there. */
+  .root:has([data-component="banner"][data-kind="environment"]) .pill {
+    --strip-size: calc(var(--space-2) + var(--text-help-lh) + var(--size-border));
+    inset-block-start: calc(var(--strip-size) + var(--space-3));
+    max-block-size: calc(100svh - var(--strip-size) - var(--space-6));
   }
 
   /* the mark in the pill is the open button: a 40 round button showing the "PMS" mark; pointing at it or focusing it cross-fades (opacity, --motion-fast)

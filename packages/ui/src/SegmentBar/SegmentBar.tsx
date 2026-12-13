@@ -42,7 +42,7 @@ export function SegmentBar({ label, data, summary, className }: SegmentBarProps)
             <span className={styles.percent}>{shareOf(amount(d.value), total)}%</span>
             <span className={styles.well}>
               <span className={styles.gap} style={{ flexGrow: largest - amount(d.value) } as CSSProperties} />
-              <span className={styles.bar} data-tone={tone(i)} data-motion="grow" style={{ flexGrow: amount(d.value), '--index': i } as CSSProperties} />
+              <span className={styles.bar} data-tone={tone(i)} style={{ flexGrow: amount(d.value) } as CSSProperties} />
             </span>
           </li>
         ))}

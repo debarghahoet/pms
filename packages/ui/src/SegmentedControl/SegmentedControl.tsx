@@ -1,8 +1,9 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useRef } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { Icon, type IconName } from '../Icon/Icon.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
+import { useSelectionMark } from '../useSelectionMark.ts';
 import styles from './SegmentedControl.module.css';
 
 /** One option of the control. Words, or an icon with the name it speaks and shows as a tooltip. */
@@ -36,8 +37,11 @@ export interface SegmentedControlProps {
  * radio semantics, and by its pill, its strong text and its raised edge for everyone else, so never by colour alone.
  */
 export function SegmentedControl({ 'aria-label': label, options, value, onChange, size = 'md', tour, className }: SegmentedControlProps): ReactElement {
+  const track = useRef<HTMLDivElement>(null);
+  useSelectionMark(track, value, `${size}|${options.map((option) => option.label).join()}`);
   return (
     <ToggleButtonGroup
+      ref={track}
       aria-label={label}
       selectionMode="single"
       disallowEmptySelection

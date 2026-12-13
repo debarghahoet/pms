@@ -40,7 +40,7 @@ export default {
       '/^(height|block-size)$/': ['0', 'auto', '100%', '1lh', '/^var\\(--size-(icon|checkbox|radio)/'],   // no fixed-height text boxes
       '/^(max-height|max-block-size)$/': ['none', '/svh/'],
       'z-index': ['/^var\\(--z-/'],
-      'transition-property': ['none', '/^(opacity|transform)(, (opacity|transform))?$/'],
+      'transition-property': ['none', '/^(opacity|transform|translate)(, (opacity|transform|translate))*$/'],   // translate is a transform: the tour's card is placed by it and glides by it
       '/^(transition|animation)-duration$/': ['/^var\\(--motion-/'],
       '/^(font-size|line-height)$/': ['/^var\\(--text-/', 'inherit'],
       'font-weight': ['/^var\\(--(font-weight|text)-/', 'inherit'],

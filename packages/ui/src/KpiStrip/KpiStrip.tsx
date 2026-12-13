@@ -203,8 +203,6 @@ function MiniColumns({ values, label }: { values: readonly number[]; label: stri
           <rect
             key={i}
             className={i === values.length - 1 ? styles.columnNow : styles.column}
-            data-motion="grow"
-            style={{ '--index': i } as CSSProperties}
             x={i * (COLUMN_W + COLUMN_GAP)}
             y={COLUMN_H - h}
             width={COLUMN_W}

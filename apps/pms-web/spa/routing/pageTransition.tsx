@@ -1,6 +1,6 @@
 // A page change's cross-fade (docs/dev/workspace-ui.md): the router runs each change of page inside the browser's
 // view transition, and `PageOutlet` is the one box that takes part, so the page's content fades while the header and
-// everything else in the shell stays as it is. pageTransition.module.css has the timing (--motion-base, opacity
+// everything else in the shell stays as it is. pageTransition.module.css has the timing (--motion-fast, opacity
 // only) and takes the whole thing away under reduced motion. A browser without view transitions swaps at once.
 import type { AnyRoute, RouterOptions } from '@tanstack/react-router';
 import type { ReactNode } from 'react';

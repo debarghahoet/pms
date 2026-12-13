@@ -10,7 +10,7 @@ import styles from './record.module.css';
 export function AckStatus({ record }: { record: RecordFull }): ReactNode {
   const on = record.ack.acknowledgedAt ? formatDate(istDateOf(record.ack.acknowledgedAt)) : null;
   return (
-    <Card as="section" fixed padding="sm" className="motion-rise" icon="check-circle" heading={ACKNOWLEDGE.heading}>
+    <Card as="section" fixed padding="sm" icon="check-circle" heading={ACKNOWLEDGE.heading}>
       <div className={styles.stack}>
         <div className={styles.confirmation}>
           <p>{on ? ACKNOWLEDGE.doneOther(on) : ACKNOWLEDGE.awaitingOther(record.subject.displayName)}</p>

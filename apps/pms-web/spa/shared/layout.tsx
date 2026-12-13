@@ -3,7 +3,7 @@
 // these, so the pages line up and a page's skeleton stands in the boxes its data lands in.
 import { Card, EmptyState, InlineMessage, PageHeader, type PageHeaderProps, SKELETON_ROWS, SkeletonBar, cx } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
-import { type ReactElement, type ReactNode, useId } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useId, useState } from 'react';
 import { TryAgain } from '../routing/outcomes.tsx';
 import { PAGE_STATES } from './copy.ts';
 import styles from './layout.module.css';
@@ -22,12 +22,30 @@ export interface PageProps extends PageHeaderProps {
   children?: ReactNode;
 }
 
+/**
+ * True while a skeleton page is on the screen. The page that replaces it is data arriving, and fades in (Motion: the
+ * skeleton's boxes are the content's boxes, so the content only fades in). A page drawn with its data at once (a visit
+ * to cached data, or a change of page) does not: the page change has its own fade, and nothing animates twice.
+ */
+let skeletonUp = false;
+
 /** A page: its header (the one `<h1>`, which also names the tab), then its sections. */
 export function Page({ width = 'wide', busy = false, children, ...header }: PageProps): ReactElement {
+  const [arrives] = useState(() => !busy && skeletonUp);
+  useEffect(() => {
+    skeletonUp = busy;
+    return busy
+      ? () => {
+          setTimeout(() => {
+            skeletonUp = false;
+          }, 0);
+        }
+      : undefined;
+  }, [busy]);
   return (
     <div className={styles.page} data-width={width} data-component="page">
       <PageHeader {...header} />
-      <div className={styles.body} {...(busy ? { 'aria-busy': true, 'data-skeleton': 'shown' } : {})}>
+      <div className={styles.body} {...(busy ? { 'aria-busy': true, 'data-skeleton': 'shown' } : {})} {...(arrives ? { 'data-motion': 'arrive' } : {})}>
         {children}
       </div>
     </div>

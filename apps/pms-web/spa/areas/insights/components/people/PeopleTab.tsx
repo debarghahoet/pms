@@ -56,7 +56,6 @@ export function PeopleTab({ rows, search, onSort, onAddPeople, onShowAllDepartme
       <Card
         as="section"
         fixed
-        className="motion-rise"
         padding="sm"
         icon="chart"
         heading={INSIGHTS.people.cardTitle}

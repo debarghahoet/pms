@@ -93,15 +93,6 @@
   [dir="rtl"] .fill {
     transform: translateX(calc(100% - var(--bar)));
   }
-  /* a bar that has just been added grows from empty; where the rule is not known it simply appears */
-  @starting-style {
-    .fill {
-      transform: translateX(-100%);
-    }
-    [dir="rtl"] .fill {
-      transform: translateX(100%);
-    }
-  }
   .root[data-tone="neutral"] .fill {
     background-color: var(--color-text-muted);
   }

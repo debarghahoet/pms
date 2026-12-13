@@ -28,9 +28,9 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
   // nothing to say beyond "none": one muted line and no row of zeros under it (the figure above says how many were held)
   const bare = oneOnOnes.meetings.length === 0 && oneOnOnes.lastOn === null && oneOnOnes.openActions === 0 && oneOnOnes.overdueActions === 0;
   // an empty card is one muted line, centred in the card (the kit's empty card), not a note at the top
-  if (bare) return <EmptyCard className="motion-rise" icon="calendar" heading={c.title} message={c.empty} />;
+  if (bare) return <EmptyCard icon="calendar" heading={c.title} message={c.empty} />;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
+    <Card as="section" fixed padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
       <div className={styles.stack}>
         {oneOnOnes.meetings.length === 0 ? null : (
           <ul className={styles.lines} aria-label={c.caption}>
@@ -60,9 +60,9 @@ export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.checkins;
   const { checkins, today } = data;
   const nothing = checkins.lastOn === null && checkins.nextDueOn === null;
-  if (nothing) return <EmptyCard className="motion-rise" icon="tasks" heading={c.title} message={c.empty} />;
+  if (nothing) return <EmptyCard icon="tasks" heading={c.title} message={c.empty} />;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="tasks" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/tasks' }] }}>
+    <Card as="section" fixed padding="sm" icon="tasks" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/tasks' }] }}>
       <dl className={styles.facts}>
         <Fact term={c.last}>{checkins.lastOn === null ? c.none : formatDate(checkins.lastOn, { dense: true, today })}</Fact>
         <Fact term={c.next}>{checkins.nextDueOn === null ? c.noneDue : formatDate(checkins.nextDueOn, { dense: true, today })}</Fact>
@@ -75,9 +75,9 @@ export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
 export function ReviewsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.reviews;
   const { review, grades } = data;
-  if (review === null && grades.length === 0) return <EmptyCard className="motion-rise" icon="clipboard" heading={c.title} message={c.empty} />;
+  if (review === null && grades.length === 0) return <EmptyCard icon="clipboard" heading={c.title} message={c.empty} />;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="clipboard" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/reviews?tab=team' }] }}>
+    <Card as="section" fixed padding="sm" icon="clipboard" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/reviews?tab=team' }] }}>
       <div className={styles.stack}>
         {review === null ? (
           <p className={styles.note}>{c.noCycle}</p>
@@ -114,7 +114,7 @@ export function FeedbackCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.feedback;
   const { feedback } = data;
   return (
-    <Card as="section" fixed className="motion-rise" padding="sm" icon="message" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/feedback' }] }}>
+    <Card as="section" fixed padding="sm" icon="message" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/feedback' }] }}>
       <div className={styles.stack}>
         <dl className={styles.facts}>
           <Fact term={c.requested}>{formatCount(feedback.requested)}</Fact>

@@ -1,8 +1,10 @@
-import { type ReactElement, type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
+import { prefersReducedMotion } from '../media.ts';
+import '../motion.css';
 import styles from './FormSteps.module.css';
 
 /** More parts than this are never listed inline: a long or data-driven set shows "Part 2 of 6" at every width (ui-standards 4, Scale). */
@@ -58,6 +60,22 @@ export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange
   const step = steps[index];
   const panel = useRef<HTMLDivElement>(null);
   const first = useRef(true);
+  // the part on show and the one just left: the new part fades in from the side the person is going to, and the old one fades away
+  // over it (motion.css's step-*); the frame, the step list and the buttons never move
+  const latest = useRef({ index, content: step?.content });
+  const [travel, setTravel] = useState<{ way: 'next' | 'back'; left: ReactNode; id: number } | null>(null);
+  useLayoutEffect(() => {
+    const was = latest.current;
+    if (was.index !== index && !prefersReducedMotion()) setTravel({ way: index > was.index ? 'next' : 'back', left: was.content, id: (travel?.id ?? 0) + 1 });
+  }, [index]);
+  useLayoutEffect(() => {
+    latest.current = { index, content: step?.content };
+  });
+  useEffect(() => {
+    if (travel === null) return undefined;
+    const timer = setTimeout(() => setTravel(null), 600); // where an animation never ends (a hidden tab), the old part does not linger
+    return () => clearTimeout(timer);
+  }, [travel]);
   const panelId = useId();
   const firstId = useId();
   useEffect(() => {
@@ -90,7 +108,14 @@ export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange
         )}
       </nav>
       <div ref={panel} id={panelId} className={styles.panel} role="group" aria-label={step?.label ?? label} tabIndex={-1} data-part="panel">
-        {step?.content}
+        <div className={styles.content} {...(travel === null ? {} : { 'data-motion': `step-${travel.way}` })}>
+          {step?.content}
+        </div>
+        {travel === null ? null : (
+          <div key={travel.id} className={styles.leaving} data-motion={`step-out-${travel.way}`} aria-hidden="true" inert>
+            <div className={styles.content}>{travel.left}</div>
+          </div>
+        )}
       </div>
       <div className={styles.actions}>
         <VisuallyHidden elementType="span" id={firstId}>

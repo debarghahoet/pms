@@ -104,12 +104,12 @@ describe('the box that cross-fades', () => {
 });
 
 describe('the stylesheet', () => {
-  it('takes the document out, names only the outlet, and animates nothing but the two pictures, for --motion-base', async () => {
+  it('takes the document out, names only the outlet, and animates nothing but the two pictures, for --motion-fast', async () => {
     const source = await css();
     expect(source).toMatch(/:global\(html\)\s*\{\s*view-transition-name:\s*none;\s*\}/);
     expect(source).toMatch(/\.outlet\s*\{\s*view-transition-name:\s*pms-page;\s*\}/);
     expect(source).toMatch(/::view-transition-group\(pms-page\)\)\s*\{\s*animation-name:\s*none;\s*\}/);
-    expect([...source.matchAll(/animation-duration:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['var(--motion-base)']);
+    expect([...source.matchAll(/animation-duration:\s*([^;]+);/g)].map((m) => m[1])).toEqual(['var(--motion-fast)']);
     // every declaration is one of these: no size, no place, no keyframes of its own
     expect([...new Set([...source.matchAll(/^\s*([a-z-]+):\s/gm)].map((m) => m[1]))].sort()).toEqual([
       'animation-duration',

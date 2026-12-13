@@ -19,8 +19,10 @@ export interface TourCardProps {
   words: readonly TourCardWords[];
   index: number;
   placement: TourPlacement;
-  /** Faded out (and 8 px lower) between steps; it stays in the page, so a button that has focus keeps it. */
+  /** Faded out between steps; it stays in the page, so a button that has focus keeps it. */
   away?: boolean;
+  /** Moving to its new place (Back or Next on one page): its `translate` transitions, and its words change as it goes. */
+  gliding?: boolean;
   /** Before the first step shows: drawn, so it can be measured, but out of reach of pointer, keyboard and screen reader. */
   hidden?: boolean;
   onSkip: () => void;
@@ -33,10 +35,10 @@ export interface TourCardProps {
  * holds no state and calls the API of nothing.
  *
  * It never changes size between steps (ui-standards, Guided tour): every step's words share one grid cell, the others
- * hidden but keeping their box (11 §11.12's swap), so the card is as tall as its tallest step and Skip, Back and Next
+ * transparent but keeping their box, so the card is as tall as its tallest step and Skip, Back and Next
  * stay where they are; Next and Done share one cell the same way, so Back does not move on the last step.
  */
-export function TourCard({ ref, labels, words, index, placement, away = false, hidden = false, onSkip, onBack, onNext }: TourCardProps): ReactElement {
+export function TourCard({ ref, labels, words, index, placement, away = false, gliding = false, hidden = false, onSkip, onBack, onNext }: TourCardProps): ReactElement {
   const total = words.length;
   const last = index === total - 1;
   return (
@@ -47,8 +49,9 @@ export function TourCard({ ref, labels, words, index, placement, away = false, h
       aria-label={labels.region}
       tabIndex={-1}
       className={styles.card}
-      data-motion="swap-rise"
-      data-swap={away || hidden ? 'out' : undefined}
+      data-motion={away || hidden ? undefined : 'rise'}
+      data-away={away || hidden ? '' : undefined}
+      data-glide={gliding ? '' : undefined}
       data-placement={placement}
       {...(hidden ? { inert: true, 'aria-hidden': true } : {})}
     >

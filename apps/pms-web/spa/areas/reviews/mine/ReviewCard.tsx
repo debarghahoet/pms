@@ -26,7 +26,6 @@ export function ReviewCard({ item, today }: { item: WsReviewMineItem; today: str
       headingLevel={3}
       heading={item.cycle.name}
       href={reviewHref(item.id)}
-      className="motion-press"
     >
       <div className={styles.cardBody}>
         <Muted as="p">{REVIEWS.period(formatDate(item.cycle.periodFrom, { dense: true, today }), formatDate(item.cycle.periodTo, { dense: true, today }))}</Muted>
