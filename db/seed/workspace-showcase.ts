@@ -564,7 +564,7 @@ function writeDrafts(w: SeedWriter, org: Org): void {
       { at: created, actor: person, action: 'key_result_added', summary: `Added the key result "${d.keyResult}"` },
     ];
     if (submitted !== null) log.push({ at: submitted, actor: person, action: 'submitted', summary: 'Submitted it for approval' });
-    if (decided !== null) log.push({ at: decided, actor: org.id(manager), action: 'returned', summary: 'Sent it back with a note' });
+    if (decided !== null) log.push({ at: decided, actor: org.id(manager), action: 'returned', summary: 'Returned it with a note for the owner to change' });
     for (const [j, entry] of log.entries()) {
       w.insert('ws_activity', { id: seedId('ws_activity', objective, j), entity_kind: 'objective', entity_id: objective, actor_person_id: entry.actor, action: entry.action, summary: entry.summary, created_at: entry.at });
     }
