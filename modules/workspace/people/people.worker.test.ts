@@ -201,7 +201,7 @@ describe('invitations', () => {
     expect(mail.sent[0]?.text).toBe(
       [
         "You're invited to the performance workspace",
-        'HR Admin A invited you to join. Use it for your goals, 1:1s, feedback and reviews, all in one place.',
+        'HR Admin A invited you to join. Set your goals and see how they are going.',
         'Accept invitation: https://app.synthetic.example/sign-in?return=%2Fhome',
         'Sign in with your work Google account.',
         "You're getting this email because HR Admin A added you to the performance workspace. You don't need to reply.",

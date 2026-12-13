@@ -7,12 +7,26 @@
 # - The content tier (check-in records, goals, evidence) needs the repository secret STAGING_CONTENT_KEK_V1,
 #   the same value as pms-web's staging Worker secret CONTENT_KEK_V1. Without it, only the plain tier is
 #   seeded: people, personas, programmes, cycles and scorecards.
+# - Wipe: when staging already holds an older seed or a real sign-in, the guards above refuse the run and the seed
+#   (insert-only) could not update old rows anyway. Run with the input `wipe` set to `wipe staging`: before the
+#   migrations the run empties pms-staging (every table, trigger and view, d1_migrations included), then migrates
+#   and seeds a fresh database. Only the database named pms-staging is ever touched; never production.
+#   Time Travel can undo a wipe: the run's summary records the bookmark from just before it and the restore command.
+#   The run's summary also lists how many people there were by created_via (counts only; the repo and its logs are public).
+#   After a wipe, the admin must sign in to staging only once the run has finished: a sign-in before the seed puts a
+#   real person in the database and the guard trips again. A run with the input left empty does not wipe.
 # - The Cloudflare token is in the environment of the wrangler steps only.
 # Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: seed-staging
 
 on:
   workflow_dispatch:
+    inputs:
+      wipe:
+        description: "To empty staging's database before seeding, type: wipe staging"
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -39,6 +53,67 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+
+      # Opt-in wipe (inputs.wipe). pms-staging by name with --env staging, so production is out of reach.
+      - name: Wipe 1/4, record the Time Travel bookmark (restore point)
+        if: inputs.wipe == 'wipe staging'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          bookmark=$(npx wrangler d1 time-travel info pms-staging --json --env staging --config apps/pms-web/wrangler.toml | jq -r '.bookmark')
+          test -n "$bookmark" && test "$bookmark" != null
+          {
+            echo "### Wiping pms-staging"
+            echo "- D1 Time Travel bookmark before the wipe: \`$bookmark\`"
+            echo "- To undo: \`npx wrangler d1 time-travel restore pms-staging --env staging --config apps/pms-web/wrangler.toml --bookmark $bookmark\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wipe 2/4, count the people before the wipe (counts only)
+        if: inputs.wipe == 'wipe staging'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # No emails or names: this log and summary are public. A database with no person table yet has nothing to count.
+          if npx wrangler d1 execute pms-staging --remote --env staging --config apps/pms-web/wrangler.toml --json \
+              --command "SELECT created_via, count(*) AS n FROM person GROUP BY created_via ORDER BY created_via" > "$RUNNER_TEMP/people-before.json"; then
+            { echo "- People before the wipe, by created_via:"; jq -r '.[0].results[] | "  - \(.created_via): \(.n)"' "$RUNNER_TEMP/people-before.json"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- People before the wipe: no person table to count" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Wipe 3/4, drop every table, trigger and view
+        if: inputs.wipe == 'wipe staging'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          db() { npx wrangler d1 execute pms-staging --remote --env staging --config apps/pms-web/wrangler.toml "$@"; }
+          db --json --command "SELECT type, name, tbl_name, sql FROM sqlite_master" > "$RUNNER_TEMP/objects.json"
+          node db/tools/drop-all.mjs "$RUNNER_TEMP/objects.json" > "$RUNNER_TEMP/drop.sql"
+          echo "drop.sql: $(grep -c '^DROP TABLE' "$RUNNER_TEMP/drop.sql") tables, $(grep -c '^DROP TRIGGER' "$RUNNER_TEMP/drop.sql") triggers, $(grep -c '^DROP VIEW' "$RUNNER_TEMP/drop.sql" || true) views, $(grep -c '^UPDATE' "$RUNNER_TEMP/drop.sql" || true) ring breaks"
+          db --yes --file "$RUNNER_TEMP/drop.sql"
+
+      - name: Wipe 4/4, check that no table is left
+        if: inputs.wipe == 'wipe staging'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute pms-staging --remote --env staging --config apps/pms-web/wrangler.toml --json \
+            --command "SELECT type, name, tbl_name, sql FROM sqlite_master" > "$RUNNER_TEMP/objects-after.json"
+          left=$(node db/tools/drop-all.mjs "$RUNNER_TEMP/objects-after.json" --list-tables)
+          if [ -n "$left" ]; then
+            echo "::error::The wipe left tables behind:"
+            echo "$left"
+            exit 1
+          fi
+          echo "- After the wipe: 0 tables. Migrations and the seed follow." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apply migrations to pms-staging first (D70)
         env:
@@ -70,3 +145,23 @@ jobs:
           apply "$RUNNER_TEMP/seed/seed-plain.sql"
           if [ -f "$RUNNER_TEMP/seed/seed-content.sql" ]; then apply "$RUNNER_TEMP/seed/seed-content.sql"; fi
           echo "### Staging seeded: $(ls "$RUNNER_TEMP/seed" | grep -c '\.sql$') SQL files applied" >> "$GITHUB_STEP_SUMMARY"
+
+      # Only after a wipe: the fresh seed must have a review cycle in calibration with reviews. Read-only; counts only.
+      - name: Check the review cycles after the wipe
+        if: inputs.wipe == 'wipe staging'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute pms-staging --remote --env staging --config apps/pms-web/wrangler.toml --json \
+            --command "SELECT c.state AS state, count(DISTINCT c.id) AS cycles, count(r.id) AS reviews FROM ws_review_cycle c LEFT JOIN ws_review r ON r.cycle_id = c.id GROUP BY c.state ORDER BY c.state" > "$RUNNER_TEMP/cycles.json"
+          {
+            echo "- Review cycles after the seed, by state:"
+            jq -r '.[0].results[] | "  - \(.state): \(.cycles) cycle(s), \(.reviews) review(s)"' "$RUNNER_TEMP/cycles.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+          ok=$(jq '[.[0].results[] | select(.state == "calibration" and .reviews > 0)] | length' "$RUNNER_TEMP/cycles.json")
+          if [ "$ok" -lt 1 ]; then
+            echo "::error::No review cycle in calibration with reviews after the seed."
+            exit 1
+          fi

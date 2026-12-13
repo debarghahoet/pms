@@ -57,7 +57,7 @@ const KPI = {
     achievement: "The average achievement of your team's targets, each counted up to 100%.",
     held: '1:1s completed this quarter in which someone on your team took part, each counted once.',
     reviews: "How many of your team's reviews in the running cycle have a manager review submitted.",
-    feedbackGiven: 'Feedback your team gave unasked this quarter, where you may see it.',
+    feedbackGiven: 'Feedback your team gave unasked this quarter, that you can see.',
   },
   viewGoals: 'View the team’s goals',
   viewTargets: 'View the team’s targets',
@@ -73,7 +73,7 @@ const KPI = {
 
 const ATTENTION = {
   title: 'Needs your attention',
-  more: 'More for needs your attention',
+  more: 'More for the attention list',
   empty: 'Nothing needs you right now.',
   viewAll: (count: number): string => `View all ${count}`,
   showFewer: 'Show fewer',
@@ -108,9 +108,7 @@ export const TEAM = {
     caption: 'People on your team',
     more: 'More for people',
     openInsights: 'Open Insights',
-    columns: { person: 'Person', lastOneOnOne: 'Last 1:1', review: 'Review', attention: 'Attention', progress: 'Goal progress', targets: 'Targets' },
-    /** An attention count's accessible name: the figure alone says little. */
-    attentionName: (n: number): string => `${plural(n, 'item needs', 'items need')} attention`,
+    columns: { person: 'Person', lastOneOnOne: 'Last 1:1', review: 'Review', progress: 'Goal progress', targets: 'Targets' },
     noMatch: { direct: 'No one reports to you directly.', attention: 'No one needs attention right now.' },
     stage: STAGES,
     none: '—',

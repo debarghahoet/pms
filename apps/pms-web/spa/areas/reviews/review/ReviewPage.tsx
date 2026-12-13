@@ -1,7 +1,7 @@
-// One review, on its own page (long writing gets a page, not an overlay): who and when at the top, the self review, the
-// manager's assessment and the final result in the order they happen, and the period's figures beside them. The person
-// writes their self review here, the recorded manager the assessment, and the person acknowledges their result; for anyone
-// else, and for an admin viewing as someone, it is read-only.
+// One review, on its own page: who and when at the top, the self review, the manager's assessment and the final result in the
+// order they happen, and the period's figures beside them. The page shows the written parts as read-only text. The person writes
+// their self review, and the recorded manager the assessment, in a drawer a button in that section opens, and the person
+// acknowledges their result here; for anyone else, and for an admin viewing as someone, it is read-only.
 import { InlineMessage } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -53,7 +53,7 @@ export function ReviewPage(): ReactNode {
       {outOfDate ? <PageError variant="warning" /> : null}
       {viewOnly && (can.writeSelf || can.writeManager || can.acknowledge) ? <InlineMessage variant="info">{R.viewOnly}</InlineMessage> : null}
       {/* full width above the two columns: beside the period's figures its six facts would be cut short */}
-      <ReviewSummary detail={data} today={today} finalVisible={finalVisible} />
+      <ReviewSummary detail={data} today={today} />
       <div className={styles.layout}>
         <Stack gap="section">
           <SelfSection detail={data} viewOnly={viewOnly} />

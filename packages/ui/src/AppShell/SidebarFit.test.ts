@@ -1,4 +1,4 @@
-// Layout test for ui-standards 3.7b and checklist O-14: the sidebar, pinned open with the Admin group expanded, fits without scrolling
+// Layout test for ui-standards 3.7b and checklist O-14: the open sidebar, with the Admin group expanded, and the closed pill fit without scrolling
 // at 1440x800 and taller. No layout engine runs here, so the height is added up from the very values the stylesheets use: each
 // number below is read from a rule of AppShell.module.css, RoleNav.module.css or tokens.css, so a changed token or rule moves the
 // sum. The browser check (the nav's scrollHeight against its clientHeight at 800) is in the lane's screenshots.
@@ -36,7 +36,7 @@ function declared(source: string, selector: string, prop: string, token: (name: 
 
 const VIEWPORT = 800;
 
-describe('the sidebar fits 800 high, pinned open with the Admin group expanded (ui-standards 3.7b)', async () => {
+describe('the open sidebar fits 800 high, with the Admin group expanded (ui-standards 3.7b)', async () => {
   const [shell, nav, tokens] = await Promise.all([shellCss(), navCss(), tokenCss()]);
   const token = tokenTable(tokens);
   const own = (selector: string, prop: string): number => declared(shell, selector, prop, token);
@@ -79,8 +79,34 @@ describe('the sidebar fits 800 high, pinned open with the Admin group expanded (
     expect(footer).not.toMatch(/border|padding/);
   });
 
-  it('keeps the brand row one item high, with the pin button beside the mark', () => {
+  it('keeps the brand row one item high, with the close button beside the mark', () => {
     expect(brandRow).toBe(item);
-    expect(token('--size-control-md')).toBeLessThanOrEqual(brandRow); // the 36 pin button fits the 40 row
+    expect(token('--size-control-md')).toBeLessThanOrEqual(brandRow); // the 36 close button fits the 40 row
+  });
+});
+
+describe('the closed pill fits 800 high with nothing scrolling, and stops 12 above the bottom edge on a shorter window (ui-standards 3.7b, 3.7d)', async () => {
+  const [shell, nav, tokens] = await Promise.all([shellCss(), navCss(), tokenCss()]);
+  const token = tokenTable(tokens);
+  const own = (selector: string, prop: string): number => declared(shell, selector, prop, token);
+
+  const button = token('--size-control-lg');                                   // the round buttons: 40
+  const inset = token('--space-2');                                           // 8 from the pill's outer edge, border included
+  const gap = own('.pill', 'gap');
+  const itemGap = declared(nav, '.items', 'gap', token);
+  const hairline = token('--space-3');                                        // a group's heading in the pill: 12, with the line in the middle
+  const foot = inset + token('--size-border') + button;                       // 8, the divider, the 40 avatar button
+  // the largest menu: Performance (8 items for a manager with check-in work), Insights (1), Organisation (Admin, a flyout: 1)
+  const nav10 = 10 * button + 7 * itemGap + 2 * hairline;                     // no heading above the first group
+  const pillHeight = 2 * inset + button + gap + nav10 + gap + foot;
+
+  it('adds up to what the browser measures: 573 high for a manager (16 + 40 + 8 + 452 + 8 + 49)', () => {
+    expect(nav10).toBe(452);
+    expect(pillHeight).toBe(573);
+  });
+
+  it('leaves room: 12 above the top, the pill, and 12 below it, with 800 high', () => {
+    expect(token('--space-3') + pillHeight + token('--space-3')).toBeLessThanOrEqual(VIEWPORT);
+    expect(/max-block-size:\s*calc\(100svh - var\(--space-6\)\)/.test(shell)).toBe(true);   // 12 + 12 = 24 less than the window
   });
 });

@@ -48,12 +48,11 @@ const slug = (s) =>
     .replace(/^-|-$/g, '');
 const log = (...a) => console.log(...a);
 
-// Where the pointer rests while a screen is captured: on the page's top edge, clear of the icon rail. The rail opens over the page
-// when the pointer is on it, and it covers the links at the page's start, so a pointer left at 0,0 opens it in the capture.
+// Where the pointer rests while a screen is captured: on the page's top edge, clear of the sidebar's pill. The sidebar never opens on
+// hover, but pointing at the pill's mark swaps it for the open-sidebar icon, so a pointer left at 0,0 would show that in the capture.
 const PARK = { x: 1100, y: 2 };
 async function parkPointer(page) {
   await page.mouse.move(PARK.x, PARK.y).catch(() => {});
-  await page.waitForFunction(() => !document.querySelector('[data-component="app-shell"][data-peek="true"]'), null, { timeout: 3000 }).catch(() => {});
 }
 
 // What no screen may show: an error page's words. The outcome-* screens are the one place they belong.
@@ -536,9 +535,7 @@ async function overlays(page) {
     await closeOverlay(page);
   });
   await step('overlay-menu-person', async () => {
-    // a person reaches the avatar with the pointer, the rail opens under it, and the press opens the menu beside the open rail
-    await page.locator('[data-tour="shell.person"]').hover();
-    await page.waitForFunction(() => document.querySelector('[data-component="app-shell"][data-peek="true"]'), null, { timeout: 4000 }).catch(() => {});
+    // a person presses the avatar at the pill's foot, and the menu opens beside the pill
     await page.locator('[data-tour="shell.person"]').click();
     await page.locator('[role="menu"]').first().waitFor({ state: 'visible' });
     await capture(page, 'overlay-menu-person', { keepPointer: true });

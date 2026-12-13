@@ -16,9 +16,9 @@ import { SHELL } from './copy.ts';
 
 const STORAGE_KEY = 'pms.nav.collapsed';
 
-/** Pinned open: the full sidebar, with the words. Nothing stored is the icon rail. */
-const PINNED = '0';
-const pin = () => window.localStorage.setItem(STORAGE_KEY, PINNED);
+/** Open: the full sidebar, with the words. Nothing stored is the closed pill. */
+const OPEN = '0';
+const pin = () => window.localStorage.setItem(STORAGE_KEY, OPEN);
 
 beforeEach(() => {
   mountAnnouncer();
@@ -142,10 +142,10 @@ describe("the sidebar's navigation (09 §3.1)", () => {
     vi.unstubAllGlobals();
   });
 
-  it('has the mark with its pin button, and the person block, in the sidebar and nowhere else', async () => {
+  it('has the mark with its close button, and the person block, in the open sidebar and nowhere else', async () => {
     await openApp('/home', signedIn());
     expect(within(sidebar()).getByRole('link', { name: 'PMS' }).getAttribute('href')).toBe('/home');
-    expect(within(sidebar()).getByRole('button', { name: 'Unpin menu' })).toBeTruthy();
+    expect(within(sidebar()).getByRole('button', { name: 'Close sidebar' })).toBeTruthy();
     // the person's block is the only one: the top bar's avatar is for narrow screens
     expect(screen.getAllByRole('button', PERSON_BUTTON)).toHaveLength(1);
     expect(within(sidebar()).getByRole('button', PERSON_BUTTON)).toBeTruthy();
@@ -153,34 +153,34 @@ describe("the sidebar's navigation (09 §3.1)", () => {
   });
 });
 
-describe('the icon rail and the pin', () => {
+describe('the pill and the open sidebar', () => {
   const nav = () => document.querySelector('[data-component="app-shell"]')?.getAttribute('data-nav');
 
-  it('is the icon rail by default, with every link named and the Admin item one icon', async () => {
+  it('is the pill by default, with every link named and the Admin item one icon', async () => {
     await openApp('/home', signedIn({ capabilities: ['workspace.admin'] }));
     expect(nav()).toBe('collapsed');
     expect(screen.getByRole('navigation', { name: 'Main' }).getAttribute('data-collapsed')).toBe('true');
-    expect(within(sidebar()).getByRole('button', { name: 'Pin menu' })).toBeTruthy();
+    expect(within(sidebar()).getByRole('button', { name: 'Open sidebar' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy(); // every link keeps its name
     expect(within(sidebar()).getByRole('button', { name: 'Admin' }).getAttribute('data-tour')).toBe('shell.admin');
   });
 
-  it('keeps the choice across pages and visits: pin, move, open the app afresh; and unpinning forgets it', async () => {
+  it('keeps the choice across pages and visits: open, move, open the app afresh; and closing forgets it', async () => {
     const { go } = await openApp('/home', signedIn());
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Pin menu' })));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' })));
     await go('/goals');
     expect(nav()).toBe('expanded');
-    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(PINNED);
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(OPEN);
     cleanup();
     await openApp('/targets', signedIn());
     expect(nav()).toBe('expanded');
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Unpin menu' })));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Close sidebar' })));
     expect(nav()).toBe('collapsed');
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 });
 
-describe('the person menu in the collapsed rail', () => {
+describe('the person menu in the closed pill', () => {
   it('opens through its tooltip wrapper, and signs out from the same menu', async () => {
     window.localStorage.setItem(STORAGE_KEY, '1');
     await openApp('/home', signedIn({ roles: [{ role: 'hr_admin', validTo: null }] }));

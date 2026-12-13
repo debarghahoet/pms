@@ -144,8 +144,16 @@ export function primaryOf(home: WsHome): { action: PrimaryAction; href: string }
   return { action: 'updateProgress', href: '/goals?view=mine' };
 }
 
-/** The first name, for the greeting. */
-export const firstName = (displayName: string): string => displayName.trim().split(/\s+/)[0] ?? displayName;
+/**
+ * The next one-on-ones that are not already a row of "Needs your attention" (ui-standards 5.3: no fact twice): a meeting that row names
+ * (one 1:1 by its record, or every 1:1 of the next days when they are grouped into one row) is left out, so "Up next" holds only what
+ * is scheduled further on.
+ */
+export function upNextMeetings(upcoming: WsHome['oneOnOnes']['upcoming'], rows: readonly AttentionRow[]): WsHome['oneOnOnes']['upcoming'] {
+  const grouped = rows.some((row) => row.key === 'meeting_soon:group');
+  const named = new Set(rows.filter((row) => row.kind === 'meeting_soon').map((row) => row.key.split(':')[1]));
+  return grouped ? [] : upcoming.filter((meeting) => !named.has(meeting.id));
+}
 
 /** How far a weekly or monthly series moved in its latest step, in points; null when either of its last two values is missing. */
 export function latestChange(values: readonly (number | null)[]): number | null {

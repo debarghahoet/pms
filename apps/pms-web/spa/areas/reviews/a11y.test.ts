@@ -34,6 +34,11 @@ const MANAGER: Partial<Session> = { capabilities: ['workspace.manager'] };
 const next = () => act(() => fireEvent.click(screen.getByRole('button', { name: REVIEWS.review.steps.next })));
 const click = (element: HTMLElement) => act(() => fireEvent.click(element));
 const press = (name: string) => click(screen.getByRole('button', { name }));
+/** The form is in a drawer a button opens. */
+const openForm = async (button: string): Promise<void> => {
+  await press(button);
+  await screen.findByRole('dialog');
+};
 
 const SCALE = [
   { key: 'outstanding', label: 'Outstanding', description: 'Well beyond the role.', band: 'high', expectedShare: 10 },
@@ -132,6 +137,7 @@ describe('Reviews: headings and tables', () => {
 describe('Reviews: required fields said in words', () => {
   it("marks the self review's required question, its optional one and the grade", async () => {
     await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail())));
+    await openForm(REVIEWS.review.self.write);
     expect(description(screen.getByLabelText(/What are you most proud/))).toContain(REVIEWS.required);
     await next();
     expect(description(screen.getByLabelText(/Where do you want to grow/))).toContain(REVIEWS.review.self.optional);
@@ -143,12 +149,14 @@ describe('Reviews: required fields said in words', () => {
 
   it("says how much of the limit a written answer has used, and says Required on the manager's fields", async () => {
     await openApp(`/reviews/${fakeId(201)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => detail())));
+    await openForm(REVIEWS.review.self.write);
     await act(() => fireEvent.change(screen.getByLabelText(/What are you most proud/), { target: { value: 'Shipped it.' } }));
     expect(description(screen.getByLabelText(/What are you most proud/))).toContain(REVIEWS.charCount(11, 4000));
     cleanup();
 
     const managerView = detail({ viewer: { self: false, manager: true, recordedManager: true, admin: false }, can: { writeSelf: false, writeManager: true, calibrate: false, acknowledge: false }, cycle: { ...detail().cycle, ...brief(2, 'manager_review') } });
     await openApp(`/reviews/${fakeId(201)}`, signedIn(MANAGER, on(WS_REVIEWS_ENDPOINTS['API-282'], () => managerView)));
+    await openForm(REVIEWS.review.manager.write);
     for (const name of [REVIEWS.review.manager.comments, REVIEWS.review.manager.grade, REVIEWS.review.manager.potential]) {
       const field = screen.queryByRole('radiogroup', { name }) ?? screen.getByLabelText(name);
       expect(description(field), name).toContain(REVIEWS.required);

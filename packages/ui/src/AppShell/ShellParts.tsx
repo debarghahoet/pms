@@ -1,41 +1,65 @@
-import { type ReactElement, type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactElement, type ReactNode, type Ref, useLayoutEffect, useRef } from 'react';
 import { Button as AriaButton, Link } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './AppShell.module.css';
-import { SIDEBAR_TOGGLE, useShell } from './shell.ts';
+import { SIDEBAR_BUTTON } from './shell.ts';
 
-/** The brand's second word, beside the "PMS" mark; not drawn in the rail. */
+/** The brand's second word, beside the "PMS" mark in the open sidebar. */
 const BRAND_NAME = 'Performance';
 
 /**
- * The brand: the "PMS" mark and, with room, the product's word. The link's name is "PMS" alone; the word is decoration.
- * In the collapsed rail it is the mark alone, in a square, with the name as its tooltip.
+ * The brand in the open sidebar and the narrow screen's panel: the round "PMS" mark and the product's word. The link's name is "PMS"
+ * alone; the word is decoration. (In the closed pill the mark is the "Open sidebar" button, not a link: OpenButton.)
  */
 export function Brand({ homeHref, onPress }: { homeHref: string; onPress?: (() => void) | undefined }): ReactElement {
-  const shell = useShell();
-  const rail = shell.collapsed;
-  // always inside its tooltip (switched off while the words show), so opening the rail over the page remounts nothing
   return (
-    <Tooltip content="PMS" placement="end" disabled={!rail}>
-      <Link href={homeHref} className={cx(styles.brand)} data-collapsed={rail ? 'true' : 'false'} {...(onPress ? { onPress } : {})}>
-        <span className={styles.mark}>PMS</span>
-        {rail ? null : (
-          <span className={styles.brandName} aria-hidden="true" {...(shell.overlay ? { 'data-motion': 'fade' } : {})}>
-            {BRAND_NAME}
-          </span>
-        )}
-      </Link>
+    <Link href={homeHref} className={cx(styles.brand)} {...(onPress ? { onPress } : {})}>
+      <span className={styles.mark}>PMS</span>
+      <span className={styles.brandName} aria-hidden="true">
+        {BRAND_NAME}
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * The closed sidebar's mark, which is also its way open (ui-standards 3.7e): a 40 round button that shows the "PMS" mark, and while the
+ * pointer or keyboard focus is on it cross-fades (opacity) into the "panel open" icon, which is its look then. It is named
+ * "Open sidebar", in its tooltip too. It opens on a press, never on hover.
+ */
+export function OpenButton({ onPress, buttonRef }: { onPress: () => void; buttonRef: Ref<HTMLButtonElement> }): ReactElement {
+  return (
+    <Tooltip content={SIDEBAR_BUTTON.open} placement="end">
+      <AriaButton ref={buttonRef} className={cx(styles.openButton)} aria-label={SIDEBAR_BUTTON.open} aria-expanded={false} onPress={onPress}>
+        <span className={cx(styles.mark, styles.openMark)} aria-hidden="true">
+          PMS
+        </span>
+        <span className={styles.openIcon} aria-hidden="true">
+          <Icon name="sidebar" />
+        </span>
+      </AriaButton>
+    </Tooltip>
+  );
+}
+
+/** The open sidebar's close button, at the end of the mark's row: an icon button named "Close sidebar". */
+export function CloseButton({ onPress, buttonRef }: { onPress: () => void; buttonRef: Ref<HTMLButtonElement> }): ReactElement {
+  return (
+    <Tooltip content={SIDEBAR_BUTTON.close} placement="bottom">
+      <AriaButton ref={buttonRef} className={cx(styles.iconButton)} aria-label={SIDEBAR_BUTTON.close} aria-expanded onPress={onPress}>
+        <Icon name="sidebar" />
+      </AriaButton>
     </Tooltip>
   );
 }
 
 /** Stand-ins for the sidebar's rows while the session loads: the same rows in the same places the real ones take. */
-export function PendingRows(): ReactElement {
+export function PendingRows({ pill = false }: { pill?: boolean }): ReactElement {
   return (
-    <div className={styles.pendingRows} aria-hidden="true">
+    <div className={styles.pendingRows} data-pill={pill ? 'true' : 'false'} aria-hidden="true">
       {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
         <span key={row} className={styles.pendingRow} />
       ))}
@@ -43,34 +67,18 @@ export function PendingRows(): ReactElement {
   );
 }
 
-/** The navigation's scroll area: when the window is too short for every item, the current item is brought into view as the page changes. */
-export function NavScroll({ watch, children }: { watch: unknown; children: ReactNode }): ReactElement {
+/**
+ * The navigation's scroll area: when the window is too short for every item, the current item is brought into view as the page changes.
+ * In the pill it is as tall as its icons and shrinks only when the window is too short (the pill then stops 12 above the bottom edge).
+ */
+export function NavScroll({ watch, pill = false, children }: { watch: unknown; pill?: boolean; children: ReactNode }): ReactElement {
   const area = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     area.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }, [watch]);
   return (
-    <div ref={area} className={styles.scroll}>
+    <div ref={area} className={styles.scroll} data-pill={pill ? 'true' : 'false'}>
       <ScrollArea aria-label="Main menu">{children}</ScrollArea>
     </div>
-  );
-}
-
-/**
- * The pin button, a compact icon button beside the product mark: "Unpin menu" while the sidebar is pinned open, "Pin menu" while it is
- * the icon rail. Its name is its `aria-label` and its tooltip. In the rail (and while the rail is open over the page) there is no room
- * beside the mark, so it sits under it in a 44 square like every item there, in the same place in both, so nothing moves as the rail
- * opens. It is one element in every state, so keyboard focus survives the rail opening.
- */
-export function PinButton({ pinned, onPress }: { pinned: boolean; onPress: () => void }): ReactElement {
-  const shell = useShell();
-  const rail = shell.collapsed || shell.overlay;
-  const label = pinned ? SIDEBAR_TOGGLE.collapse : SIDEBAR_TOGGLE.expand;
-  return (
-    <Tooltip content={label} placement={rail ? 'end' : 'bottom'}>
-      <AriaButton className={cx(styles.iconButton, styles.pin)} aria-label={label} aria-expanded={pinned} data-compact={rail ? 'true' : 'false'} onPress={onPress}>
-        <Icon name={pinned ? 'collapse' : 'expand'} />
-      </AriaButton>
-    </Tooltip>
   );
 }

@@ -449,7 +449,6 @@ export const REVIEWS = {
     tooLong: (max: number) => `Use at most ${formatCount(max)} characters.`,
     summary: {
       heading: 'About this review',
-      person: 'Person',
       role: 'Role',
       manager: 'Manager',
       period: 'Period',
@@ -457,7 +456,6 @@ export const REVIEWS = {
       managerDue: 'Manager review due',
       stage: 'Stage',
       noManager: 'No manager recorded',
-      grade: 'Final grade',
     },
     viewOnly: "You're viewing this review as someone else. Nothing here can be changed.",
     /** Said only before the stage that opens the part: after it the part says what became of it (`self.notSentClosed`, `manager.notWrittenClosed`). */
@@ -468,6 +466,9 @@ export const REVIEWS = {
     self: {
       heading: 'Self review',
       note: 'Say how the period went, in your own words. Your manager reads this before they write theirs.',
+      /** The button that opens the form's drawer: first time, and again while it is a draft. */
+      write: 'Write your self review',
+      edit: 'Edit your self review',
       submit: 'Send self review',
       submitting: 'Sending…',
       hint: 'Your draft saves as you type.',
@@ -490,6 +491,8 @@ export const REVIEWS = {
     },
     manager: {
       heading: 'Manager’s assessment',
+      write: 'Write the assessment',
+      edit: 'Edit the assessment',
       parts: { comments: 'Assessment', grade: 'Grade', potential: 'Potential', promotion: 'Promotion' },
       note: 'Write how the period went, then propose a grade and a potential. Admins settle the final grade.',
       submit: 'Submit assessment',
@@ -517,8 +520,9 @@ export const REVIEWS = {
       gradeRequired: 'Choose a proposed grade.',
       potentialRequired: 'Choose a potential.',
       promotionNoteRequired: 'Say why they are ready.',
-      recommended: 'Recommended for promotion',
-      notRecommended: 'Not recommended for promotion',
+      /** The promotion line's value: plain text like the other lines, under the term "Recommend for promotion". */
+      recommended: 'Recommended',
+      notRecommended: 'Not recommended',
       yourManager: 'Your manager’s comments',
     },
     result: {

@@ -22,7 +22,7 @@ import { UpNextCard } from './components/panels/UpNextCard.tsx';
 import { SetupCard } from './components/cards/SetupCard.tsx';
 import { TeamCard, TeamFacts } from './components/cards/TeamCard.tsx';
 import { HOME_PAGE } from './copy.ts';
-import { attentionRows, firstName, primaryOf } from './model.ts';
+import { attentionRows, primaryOf, upNextMeetings } from './model.ts';
 import styles from './components/panels/panels.module.css';
 
 const homeApi = getRouteApi('/signed-in/home');
@@ -42,12 +42,13 @@ export function HomePage(): ReactNode {
     );
   }
 
+  const rows = attentionRows(data.attention, tasks, data.today, search.period === undefined ? '' : `period=${search.period}`);
   const primary = primaryOf(data);
   const creating = primary.action !== 'updateProgress' && !viewOnly;
   return (
     <Page
       title={H.title}
-      meta={H.greeting[data.greeting](firstName(data.me.displayName))}
+      meta={H.greeting[data.greeting]}
       actions={
         <>
           <NavButton variant="primary" data-tour="home.primary" href={viewOnly ? '/goals' : primary.href}>
@@ -68,12 +69,12 @@ export function HomePage(): ReactNode {
         <HomeKpis data={data} />
         <DashRow height="chart" columns="2-1">
           <GoalProgressCard series={data.goals.series} />
-          <AttentionCard rows={attentionRows(data.attention, tasks, data.today, search.period === undefined ? '' : `period=${search.period}`)} />
+          <AttentionCard rows={rows} />
         </DashRow>
         <DashRow height="panel" columns="1-1-1">
           <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} />
           <TargetsMonthCard months={data.targets.byMonth} />
-          <UpNextCard data={data.oneOnOnes} today={data.today} />
+          <UpNextCard meetings={upNextMeetings(data.oneOnOnes.upcoming, rows)} today={data.today} />
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
         {data.team === null ? null : <TeamFacts data={data.team} />}
