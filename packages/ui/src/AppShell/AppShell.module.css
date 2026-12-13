@@ -90,7 +90,7 @@
      fades by opacity while the sidebar opens (it is leaving, so the exit easing) and fades back in as it closes (arriving, so the
      entering easing); a transition takes its timing from the state it goes to, so each state names its own. Both at --motion-base. */
   .pill {
-    --nest-r: calc(var(--size-control-lg) / 2 + var(--space-2));   /* 28 */
+    --nest-r: var(--radius-sidebar);                                 /* 28: the buttons' 20 + 8 (DESIGN.md nesting.sidebar-pill) */
     --nest-inset: var(--space-2);                                    /* 8, from the outer edge */
     position: fixed;
     inset-block-start: var(--space-3);

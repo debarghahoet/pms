@@ -51,6 +51,19 @@ const HOSTS = moduleFiles(join(repo, 'packages'))
   .map((f) => ({ file: relative(repo, f), css: readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }))
   .filter(({ css }) => /--nest-r\s*:/.test(css));
 
+/**
+ * The container's own rule: the block whose corner is var(--nest-r), or else the block that declares --nest-r (a module may set the
+ * pair on its root and round a part inside it). Its corner, padding and border are what the maths is about; another rule in the same
+ * module (a selection mark drawn by ::before, a part further down) is not the container.
+ */
+function hostRule(css: string): string {
+  const corner = css.search(/border-radius\s*:\s*var\(--nest-r\)\s*;/);
+  const at = corner >= 0 ? corner : css.search(/--nest-r\s*:/);
+  const open = css.lastIndexOf('{', at);
+  const close = css.indexOf('}', at);
+  return css.slice(open + 1, close);
+}
+
 describe('nested radii (11 §6.3)', () => {
   it('reads DESIGN.md\'s concentric pairs, including the popover\'s 12, 4 → 8 (outer = inner + inset)', () => {
     expect(PAIRS).toContainEqual({ name: 'popover-menu-item', outer: 12, inset: 4, inner: 8 });
@@ -61,15 +74,17 @@ describe('nested radii (11 §6.3)', () => {
   });
 
   it.each(HOSTS.map((h) => [h.file, h.css]))('%s', (_file, css) => {
-    const decl = (name: string): string => new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(css)?.[1]?.trim() ?? '';
-    const outer = px(decl('--nest-r'));
-    const inset = px(decl('--nest-inset'));
+    const rule = hostRule(css);
+    const first = (name: string, text: string): string => new RegExp(`${name}\\s*:\\s*([^;]+);`).exec(text)?.[1]?.trim() ?? '';
+    const decl = (name: string): string => first(name, rule); // the container's own corner and padding
+    const outer = px(first('--nest-r', css)); // the pair, wherever the module sets it
+    const inset = px(first('--nest-inset', css));
     const pair = PAIRS.find((p) => p.outer === outer && p.inset === inset);
     expect(pair, `no concentric pair in DESIGN.md for ${outer}, ${inset}`).toBeDefined();
     expect(Math.max(px('var(--radius-2)'), outer - inset)).toBe(pair?.inner);
     // the container's own corner is its pair's outer radius, and its padding makes the inset exact
     expect(decl('border-radius')).toBe('var(--nest-r)');
-    const bordered = /(^|\s)border\s*:\s*var\(--size-border\)/m.test(css);
+    const bordered = /(^|\s)border\s*:\s*var\(--size-border\)/m.test(rule);
     expect(decl('padding')).toBe(bordered ? 'calc(var(--nest-inset) - var(--size-border))' : 'var(--nest-inset)');
   });
 });

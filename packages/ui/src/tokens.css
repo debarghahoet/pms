@@ -285,6 +285,7 @@
   --radius-14: 14px;
   --radius-16: 16px;
   --radius-20: 20px;
+  --radius-28: 28px;
   --radius-full: 9999px;
   --radius-control: var(--radius-10);
   --radius-checkbox: var(--radius-4);
@@ -293,6 +294,7 @@
   --radius-card: var(--radius-16);
   --radius-popover: var(--radius-12);
   --radius-dialog: var(--radius-20);
+  --radius-sidebar: var(--radius-28);
 
   /* Semantic: corner shape */
   --corner-shape: round;

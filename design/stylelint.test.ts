@@ -187,7 +187,7 @@ describe('no unlayered component CSS (11 §13.1)', () => {
 // React Aria sets --trigger-width inline on a Select's or ComboBox's popover
 // 11 §11.7 rule 6: NoticeBar's ResizeObserver writes --dock-size on the root; AppShell reads it
 // 11 §11.7 rule 7: the fixed ActionBar (AG-00's decision) writes --dock-offset there; NoticeBar and AppShell read it
-const LOCAL = new Set(['--nest-r', '--nest-inset', '--bar', '--trigger-width', '--dock-size', '--dock-offset']);
+const LOCAL = new Set(['--nest-r', '--nest-inset', '--bar', '--trigger-width', '--dock-size', '--dock-offset', '--mark-x', '--mark-w']); // --mark-*: the selection mark's place, written inline by useSelectionMark
 
 describe('every custom property a module reads exists', () => {
   const tokens = new Set(readFileSync(join(repo, 'packages/ui/src/tokens.css'), 'utf8').match(/--[\w-]+(?=\s*:)/g));

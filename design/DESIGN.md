@@ -306,6 +306,7 @@ rounded:
   "14": 14px
   "16": 16px
   "20": 20px
+  "28": 28px              # the closed sidebar's pill only (ui-standards 3.7d: its 40 round buttons' 20 + its 8 of padding)
   full: 9999px
   control: "{rounded.10}"
   checkbox: "{rounded.4}"
@@ -314,6 +315,7 @@ rounded:
   card: "{rounded.16}"
   popover: "{rounded.12}"
   dialog: "{rounded.20}"
+  sidebar: "{rounded.28}"
 
 shape:
   corner: round           # v1 (D93)
@@ -631,6 +633,12 @@ nesting:
   # Modes: concentric | own (inset >= r_outer) | clip (flush child: inset = border width)
   #        | ring-out (ring radius = r + offset; the rule in force)
   #        | ring-in (r - offset; D92: menu items and listbox options)
+  sidebar-pill:
+    # the closed sidebar (ui-standards 3.7d): a 56 wide pill holding 40 round buttons at 8 from its edge (13 Dec)
+    container: "{rounded.sidebar}"
+    inset: "{spacing.2}"
+    mode: concentric
+    expect: "{rounded.20}"
   popover-menu-item:
     container: "{rounded.popover}"
     inset: "{spacing.1}"

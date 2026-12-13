@@ -813,7 +813,8 @@ export function main(argv: readonly string[]): number {
   say('\n(g) Baseline conformance, derivations and primitive use');
   const baseline: [string, [string, number][]][] = [
     ['spacing', [['0', 0], ['0-5', 2], ['1', 4], ['1-5', 6], ['2', 8], ['3', 12], ['4', 16], ['5', 20], ['6', 24], ['8', 32], ['10', 40], ['12', 48], ['16', 64]]],
-    ['rounded', [['0', 0], ['2', 2], ['4', 4], ['6', 6], ['8', 8], ['10', 10], ['12', 12], ['14', 14], ['16', 16], ['20', 20], ['full', 9999]]],
+    // 28: the closed sidebar's pill, by the owner's rule of 13 Dec (ui-standards 3.7d: its 40 round buttons' 20 + 8 of padding)
+    ['rounded', [['0', 0], ['2', 2], ['4', 4], ['6', 6], ['8', 8], ['10', 10], ['12', 12], ['14', 14], ['16', 16], ['20', 20], ['28', 28], ['full', 9999]]],
   ];
   for (const [g, exp] of baseline) {
     const got = new Map<string, number>();
