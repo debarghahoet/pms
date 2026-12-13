@@ -8,6 +8,7 @@ import { PageEmpty } from '../../../shared/layout.tsx';
 import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
+import { useOverlayTarget } from '../../../shared/useOverlayTarget.ts';
 import { useWrite } from '../../../shared/write.ts';
 import { GoalCell, PersonCell } from '../components/cells.tsx';
 import { Refusal } from '../components/Refusal.tsx';
@@ -23,6 +24,8 @@ import styles from './list.module.css';
 export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSummary[]; search: GoalsSearch }): ReactNode {
   const viewOnly = useViewOnly();
   const [returning, setReturning] = useState<WsOkrObjectiveSummary | null>(null);
+  // the dialog stays mounted as it closes, so it fades out (the goal it showed is held while it does)
+  const returnDialog = useOverlayTarget(returning);
   // approved at once on the screen: the row leaves as the press lands, and comes back if the server refuses
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const approve = useWrite(approveGoal, {
@@ -89,12 +92,14 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
             }
           />
         </div>
-        {returning === null ? null : (
+        {returnDialog.shown === undefined ? null : (
           <ReturnDialog
-            goal={returning}
+            key={returnDialog.key}
+            goal={returnDialog.shown}
+            isOpen={returnDialog.open}
             onClose={() => setReturning(null)}
             onReturned={() => {
-              next.current = { id: neighbourOf(shown.map((item) => item.id), returning.id) };
+              next.current = { id: neighbourOf(shown.map((item) => item.id), returnDialog.shown?.id ?? '') };
               setReturning(null);
             }}
           />

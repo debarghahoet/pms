@@ -18,7 +18,7 @@ import { useTargetForm } from './useTargetForm.ts';
 
 const STEPS = ['who', 'what', 'when'] as const;
 
-export function CreateTargetDrawer({ onClose, viewOnly }: { onClose: () => void; viewOnly: boolean }): ReactNode {
+export function CreateTargetDrawer({ onClose, viewOnly, isOpen = true }: { onClose: () => void; viewOnly: boolean; isOpen?: boolean }): ReactNode {
   const [subjects, setSubjects] = useState<string[]>([]);
   const [step, setStep] = useState(0);
   const [peopleError, setPeopleError] = useState<string | undefined>(undefined);
@@ -49,7 +49,7 @@ export function CreateTargetDrawer({ onClose, viewOnly }: { onClose: () => void;
       title={TARGETS.form.createTitle}
       description={TARGETS.form.createDescription}
       size="lg"
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

@@ -11,18 +11,20 @@ export interface EntryDialogProps {
   /** The target the form starts on. */
   initialId?: string | undefined;
   viewOnly: boolean;
+  /** The page keeps it mounted and drives this, so it fades out as it closes. */
+  isOpen?: boolean;
   onClose: () => void;
 }
 
 /** Add an entry in a dialog over the page: from a card, a row's menu, or the header (then with a list to choose a target from). */
-export function EntryDialog({ targets, initialId, viewOnly, onClose }: EntryDialogProps): ReactNode {
+export function EntryDialog({ targets, initialId, viewOnly, isOpen = true, onClose }: EntryDialogProps): ReactNode {
   const form = useEntryForm(targets, initialId, onClose);
   return (
     <Dialog
       variant="form"
       title={TARGETS.entry.title}
       {...(form.target ? { description: TARGETS.entry.description(form.target.metricName, form.target.periodLabel) } : {})}
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

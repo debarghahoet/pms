@@ -7,7 +7,7 @@ import { TARGETS } from '../copy.ts';
 import { archiveTarget, WRITE_REFRESH } from '../queries.ts';
 
 /** Asks before archiving a target: it leaves the lists and takes no more entries, and keeps what it has. */
-export function ArchiveDialog({ target, viewOnly, onClose }: { target: WsTarget; viewOnly: boolean; onClose: () => void }): ReactNode {
+export function ArchiveDialog({ target, viewOnly, isOpen = true, onClose }: { target: WsTarget; viewOnly: boolean; isOpen?: boolean; onClose: () => void }): ReactNode {
   const archive = useWrite(archiveTarget, {
     invalidates: WRITE_REFRESH,
     onDone: () => {
@@ -21,7 +21,7 @@ export function ArchiveDialog({ target, viewOnly, onClose }: { target: WsTarget;
       variant="confirm"
       title={TARGETS.archive.title(target.metricName)}
       description={TARGETS.archive.body}
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

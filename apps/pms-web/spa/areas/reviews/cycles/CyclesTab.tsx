@@ -7,6 +7,7 @@ import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
+import { useOverlayTarget } from '../../../shared/useOverlayTarget.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { REVIEWS } from '../copy.ts';
@@ -22,6 +23,8 @@ export function CyclesTab(): ReactNode {
   const viewOnly = useViewOnly();
   const details = useSearchOverlay('detail');
   const creating = useSearchOverlay('new');
+  // the new-cycle drawer stays mounted as it closes, so it slides out; each opening starts clean
+  const newCycle = useOverlayTarget(creating.value === '1' ? true : null);
   const cycles = loaded.data.items;
   const latest = cycles.find((cycle) => cycle.state !== 'closed') ?? cycles[0];
   // every cycle there ever was is a table of ten to a page, whatever the number
@@ -51,7 +54,7 @@ export function CyclesTab(): ReactNode {
       )}
       {/* one overlay at a time: an address that asks for both opens the new-cycle drawer alone */}
       <CycleDrawer id={creating.value === '1' ? undefined : details.value} summary={cycles.find((cycle) => cycle.id === details.value)} onOpenChange={details.onOpenChange} />
-      {creating.value === '1' ? <NewCycleDrawer /> : null}
+      {newCycle.shown === undefined ? null : <NewCycleDrawer key={newCycle.key} />}
     </ReviewsFrame>
   );
 }

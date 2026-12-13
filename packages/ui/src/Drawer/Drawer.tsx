@@ -4,6 +4,7 @@ import { cx } from '../cx.ts';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Icon } from '../Icon/Icon.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
+import { useHeld } from '../useHeld.ts';
 import styles from './Drawer.module.css';
 
 /** The drawer's scrolling body: the kit's ScrollArea, padded as a card. Drawer draws it; a form that fills the drawer draws it too. */
@@ -79,7 +80,9 @@ function useTitleFocus(): RefObject<HTMLHeadingElement | null> {
  * transform and opacity alone, and leaves quicker than it arrives.
  */
 export function Drawer(props: DrawerProps): ReactElement {
-  const { title, description, children, footer, size = 'md', fill = false, isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', className } = props;
+  const { size = 'md', fill = false, isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', className } = props;
+  // closed by its page, it leaves showing what it showed: a page that empties its content as it closes does not make the panel slide out blank
+  const { title, description, children, footer } = useHeld(isOpen !== false, { title: props.title, description: props.description, children: props.children, footer: props.footer });
   const descriptionId = useId();
   const titleRef = useTitleFocus();
   return (

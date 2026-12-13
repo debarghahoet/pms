@@ -51,7 +51,7 @@ export function NewCycleDrawer(): ReactNode {
       title={N.title}
       description={N.description}
       size="lg"
-      isOpen
+      isOpen={overlay.value === '1'}
       onOpenChange={overlay.onOpenChange}
       isDismissable={!create.isPending}
       isKeyboardDismissDisabled={create.isPending}
