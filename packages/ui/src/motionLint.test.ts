@@ -42,7 +42,7 @@ function split(value: string, separator: ',' | ' '): string[] {
   return parts;
 }
 
-const isTime = (word: string): boolean => /^-?[\d.]+m?s$/.test(word) || word.startsWith('var(--motion') || word.startsWith('calc(var(--motion');
+const isTime = (word: string): boolean => /^-?[\d.]+m?s$/.test(word) || /^var\(--motion-(?:fast|base|slow|spin)\)$/.test(word) || word.startsWith('calc(var(--motion');
 
 interface Found {
   file: string;

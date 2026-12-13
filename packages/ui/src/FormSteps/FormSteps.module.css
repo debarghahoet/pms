@@ -77,10 +77,21 @@
   }
 
   .panel {
+    position: relative;                                       /* the part that is leaving lies over the new one */
+    min-inline-size: 0;
+  }
+  .content {
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
     min-inline-size: 0;
+  }
+  /* the part that has just been left: out of flow, over the new part, fading away (motion.css's step-out); it takes no press and no room */
+  .leaving {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
   }
   .panel:focus-visible {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);

@@ -12,6 +12,8 @@
  *   rise    an inline message, a notice or a toast: fades in and rises 8 (--motion-base)
  *   arrive  data and pages arriving: fades in, no movement (--motion-fast)
  *   fade    the sidebar's words as it opens: fades in (--motion-slow)
+ *   step-*  a drawer's steps: the new part fades in from the end side (Next) or the start side (Back), moving 8 (--motion-base); the old
+ *           part leaves by fading and moving the same way on (--motion-fast)
  *   spin    a busy indicator, the one thing that loops
  * Menus, dialogs, drawers, tooltips, the tabs' mark and the tour move by their own transitions, in their own modules.
  */
@@ -44,6 +46,39 @@
     animation-iteration-count: infinite;
   }
 
+  /* a step arrives from where the person is going: the end side for Next, the start side for Back (mirrored in right-to-left) */
+  @keyframes pms-step-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--step-move) * var(--dir-sign, 1)));
+    }
+  }
+  @keyframes pms-step-out {
+    to {
+      opacity: 0;
+      transform: translateX(calc(-1 * var(--step-move) * var(--dir-sign, 1)));
+    }
+  }
+  [dir="rtl"] {
+    --dir-sign: -1;
+  }
+  [data-motion="step-next"],
+  [data-motion="step-out-next"] {
+    --step-move: var(--space-2);
+  }
+  [data-motion="step-back"],
+  [data-motion="step-out-back"] {
+    --step-move: calc(-1 * var(--space-2));
+  }
+  [data-motion="step-next"],
+  [data-motion="step-back"] {
+    animation: pms-step-in var(--motion-base) var(--motion-ease) backwards;
+  }
+  [data-motion="step-out-next"],
+  [data-motion="step-out-back"] {
+    animation: pms-step-out var(--motion-fast) var(--motion-ease-exit) forwards;
+  }
+
   .motion-rise,
   [data-motion="rise"] {
     animation-name: pms-rise;
@@ -66,7 +101,7 @@
 
   /* the tokens are already 0 ms here; this also drops the rise, which is movement too */
   @media (prefers-reduced-motion: reduce) {
-    :is(.motion-rise, .motion-arrive, .motion-fade, [data-motion="rise"], [data-motion="arrive"], [data-motion="fade"]) {
+    :is(.motion-rise, .motion-arrive, .motion-fade, [data-motion="rise"], [data-motion="arrive"], [data-motion="fade"], [data-motion^="step-"]) {
       animation-name: none;
     }
   }
