@@ -416,4 +416,31 @@ function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
   }
   given('given-m-1', 'tech.engineer.04', 'tech.manager.a', 'manager', true, A - 6, 'The coverage work this month made the next release much calmer.');
   given('given-m-2', 'tech.engineer.01', 'tech.manager.a', 'manager', false, A - 12, 'Please raise blockers in the channel earlier; people want to help.');
+
+  // The heads and the people team have feedback too: what they gave their people, and a released request about each head and the admin, so their
+  // Given and About me are not empty.
+  given('given-h-1', 'tech.manager.a', 'tech.head', 'manager', true, A - 8, 'You handled the hiring plan calmly. Please keep sharing the reasoning with the team.');
+  given('given-h-2', 'tech.manager.b', 'tech.head', 'manager', false, A - 15, 'The roadmap review went well. Bring the risks to the next one.');
+  given('given-l-1', 'tech.head', 'leadership.member.a', 'manager', true, A - 7, 'Thank you for the clear priorities this quarter.');
+  given('given-l-2', 'product.head', 'leadership.member.a', 'manager', true, A - 20, 'The planning session gave every team what it needed.');
+  given('given-a-1', 'tech.engineer.04', 'people.hr.admin.a', 'peer', true, A - 11, 'The onboarding checklist saved us a week.');
+  request('released-head', 'tech.head', 'leadership.member.a', 'Feedback for Tech Head', 'released', 'anonymous', A - 30, A - 14, [
+    { key: 'tech.head', relationship: 'self', state: 'submitted' },
+    { key: 'leadership.member.a', relationship: 'manager', state: 'submitted' },
+    { key: 'tech.manager.a', relationship: 'report', state: 'submitted' },
+    { key: 'tech.manager.b', relationship: 'report', state: 'submitted' },
+    { key: 'tech.manager.c', relationship: 'report', state: 'submitted' },
+  ]);
+  request('released-lead', 'leadership.member.a', 'people.hr.sponsor', 'Feedback for Leadership Member A', 'released', 'anonymous', A - 31, A - 15, [
+    { key: 'leadership.member.a', relationship: 'self', state: 'submitted' },
+    { key: 'tech.head', relationship: 'report', state: 'submitted' },
+    { key: 'product.head', relationship: 'report', state: 'submitted' },
+    { key: 'marketing.head', relationship: 'report', state: 'submitted' },
+  ]);
+  request('released-admin', 'people.hr.admin.a', 'people.hr.sponsor', 'Feedback for HR Admin A', 'released', 'named', A - 33, A - 16, [
+    { key: 'people.hr.admin.a', relationship: 'self', state: 'submitted' },
+    { key: 'people.hr.sponsor', relationship: 'manager', state: 'submitted' },
+    { key: 'people.hr.admin.b', relationship: 'peer', state: 'submitted' },
+    { key: 'people.hrbp', relationship: 'peer', state: 'submitted' },
+  ]);
 }
