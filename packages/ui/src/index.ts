@@ -23,6 +23,8 @@ export type { FieldProps } from './Field/Field.tsx';
 export { SAVE_EVERY_MS, SAVE_STATUS } from './FormShell/autosave.ts';
 export { FormShell } from './FormShell/FormShell.tsx';
 export { FormSteps } from './FormSteps/FormSteps.tsx';
+export { StepButtons } from './FormSteps/StepButtons.tsx';
+export type { StepButtonLabels, StepButtonsProps } from './FormSteps/StepButtons.tsx';
 export type { FormStep, FormStepsLabels, FormStepsProps } from './FormSteps/FormSteps.tsx';
 export { formText } from './FormShell/formText.ts';
 export type { FormShellHandle, FormShellProps } from './FormShell/FormShell.tsx';

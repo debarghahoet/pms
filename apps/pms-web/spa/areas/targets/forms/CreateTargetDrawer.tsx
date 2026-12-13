@@ -1,7 +1,7 @@
 // Set a target for one or more people, in a drawer over the page, in three short steps: who, what is measured, and when and
 // how. The last step says it all in a summary. Next checks the step it leaves, so a mistake is shown where it was made.
 import { toThousandths, WS_TARGET_MAX_SUBJECTS } from '@pms/contracts/api';
-import { Button, Drawer, SummaryList } from '@pms/ui';
+import { Button, Drawer, StepButtons, SummaryList } from '@pms/ui';
 import { type ReactNode, useRef, useState } from 'react';
 import { formatDate, istToday } from '../../../format.ts';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
@@ -23,7 +23,6 @@ export function CreateTargetDrawer({ onClose, viewOnly, isOpen = true }: { onClo
   const [step, setStep] = useState(0);
   const [peopleError, setPeopleError] = useState<string | undefined>(undefined);
   const form = useTargetForm('create', undefined, newValues(istToday()), onClose);
-  const last = step === STEPS.length - 1;
   // each step lands on its first field, so a keyboard carries on from where the step began (the first step has the drawer's own focus)
   const body = useRef<HTMLDivElement | null>(null);
   useRefocus(body, step);
@@ -58,16 +57,17 @@ export function CreateTargetDrawer({ onClose, viewOnly, isOpen = true }: { onClo
       footer={
         <>
           <Button slot="close">{TARGETS.form.cancel}</Button>
-          {step === 0 ? null : <Button onPress={() => !form.isPending && setStep(step - 1)}>{TARGETS.form.back}</Button>}
-          {last ? (
-            <Button key="create" variant="primary" isPending={form.isPending} pendingLabel={TARGETS.form.creating} onPress={create} {...viewOnlyProps(viewOnly)}>
+          {/* Back, Next and Create in slots that keep their place on every step: the footer never moves */}
+          <StepButtons
+            index={step}
+            total={STEPS.length}
+            labels={{ previous: TARGETS.form.back, next: TARGETS.form.next, first: TARGETS.form.firstStep }}
+            onChange={(to) => (to > step ? next() : form.isPending ? undefined : setStep(to))}
+          >
+            <Button variant="primary" isPending={form.isPending} pendingLabel={TARGETS.form.creating} onPress={create} {...viewOnlyProps(viewOnly)}>
               {TARGETS.form.create}
             </Button>
-          ) : (
-            <Button key="next" variant="primary" onPress={next}>
-              {TARGETS.form.next}
-            </Button>
-          )}
+          </StepButtons>
         </>
       }
     >

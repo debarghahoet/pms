@@ -1,0 +1,39 @@
+/* StepButtons: Previous, then one slot for Next / the last part's action. Both of the slot's occupants are drawn and the unused one is hidden
+   (not removed), so each slot keeps its place and width on every part and nothing beside it moves. */
+@layer components {
+  .root {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .primary {
+    display: inline-grid;                                     /* Next and the last action in one cell: its width is the wider of them */
+    align-items: center;
+    justify-items: stretch;
+  }
+  .slot {
+    display: flex;
+    grid-area: 1 / 1;
+    justify-content: stretch;
+  }
+  .slot > * {
+    flex: 1 1 auto;
+  }
+  .slot[data-unused] {
+    visibility: hidden;                                       /* out of the tab order and the reading order, still holding its width */
+    pointer-events: none;
+  }
+
+  /* below 600 px the footer's buttons share its width: Previous and the one that follows */
+  @media (width < 600px) {
+    .root {
+      inline-size: 100%;
+    }
+    .root > :is(button, [role="button"]),
+    .primary {
+      flex: 1 1 0;
+    }
+  }
+}

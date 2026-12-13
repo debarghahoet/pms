@@ -2,7 +2,7 @@
 // fields are checked before sending (a required field is the field's own error; the rules are in request.ts), and a
 // refusal from the API shows beside the button, keeping what was typed.
 import { WS_FEEDBACK_MAX_REVIEWERS } from '@pms/contracts/api';
-import { Button, Drawer, FormSteps, InlineMessage, toast } from '@pms/ui';
+import { Button, Drawer, FormSteps, InlineMessage, StepButtons, toast } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { ApiError } from '../../../apiClient.ts';
 import { istToday } from '../../../format.ts';
@@ -89,7 +89,6 @@ export function NewRequestDrawer(): ReactNode {
   const reviewerError = errors.reviewers ?? (fields.includes('reviewers') ? FEEDBACK.newRequest.refusedReviewer : undefined);
   const dueError = errors.due ?? (fields.includes('dueOn') ? FEEDBACK.newRequest.dueInvalid : undefined);
 
-  const last = part === 1;
   return (
     <Drawer
       title={FEEDBACK.newRequest.title}
@@ -102,11 +101,12 @@ export function NewRequestDrawer(): ReactNode {
       footer={
         <>
           <Button slot="close">{FEEDBACK.newRequest.cancel}</Button>
-          {last ? (
+          {/* Previous, Next and the send in slots that keep their place on both parts: the footer never moves */}
+          <StepButtons index={part} total={2} labels={FEEDBACK.respond.steps} onChange={setPart}>
             <Button variant="primary" {...viewOnlyProps(viewOnly)} isPending={send.isPending} pendingLabel={FEEDBACK.newRequest.sending} onPress={submit}>
               {FEEDBACK.newRequest.send}
             </Button>
-          ) : null}
+          </StepButtons>
         </>
       }
     >

@@ -160,9 +160,12 @@ describe('the write drawer: focus, and what it reads', () => {
     await act(async () => release());
     await within(drawer).findByLabelText('Pointer 1 of 3');
     expect(drawer.querySelector('[data-part="drawer-pending"]')).toBeNull();
-    expect(drawerBox(drawer)).toEqual(loading);
-    // Discard only: the send waits for the last part
+    // the same boxes; the footer gains Previous and Next when the form is in, in its row, which is a button high either way
+    const loaded = drawerBox(drawer);
+    expect({ ...loaded, footer: { ...loaded.footer, buttons: 0 } }).toEqual({ ...loading, footer: { ...loading.footer, buttons: 0 } });
+    // loading: Discard only. Loaded: Discard, Previous and Next, the send waiting hidden in Next's slot until the last part
     expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: true, buttons: 1 } });
+    expect(loaded.footer.buttons).toBe(3);
   });
 });
 

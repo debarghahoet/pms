@@ -7,6 +7,7 @@ import { FormShell, type FormShellProps } from '../FormShell/FormShell.tsx';
 import { TextField } from '../TextField/TextField.tsx';
 import { declarations, moduleCss } from '../testing/moduleCss.ts';
 import { FormSteps, type FormStep, type FormStepsLabels } from './FormSteps.tsx';
+import { StepButtons } from './StepButtons.tsx';
 
 afterEach(() => {
   cleanup();
@@ -20,7 +21,11 @@ const steps = (done: readonly boolean[] = [false, false, false]): FormStep[] =>
 function page(extra: { done?: readonly boolean[]; start?: number } = {}): ReactElement {
   const Page = (): ReactElement => {
     const [current, setCurrent] = useState(extra.start ?? 0);
-    return h(FormSteps, { 'aria-label': 'Parts', steps: steps(extra.done), current, onCurrentChange: setCurrent, labels: LABELS });
+    // the steps draw no buttons: the footer does, here a StepButtons of the host's own
+    return h('div', null,
+      h(FormSteps, { 'aria-label': 'Parts', steps: steps(extra.done), current, onCurrentChange: setCurrent, labels: LABELS }),
+      h(StepButtons, { index: current, total: 3, labels: LABELS, onChange: setCurrent }, h('button', { type: 'submit' }, 'Send')),
+    );
   };
   return h(Page);
 }
@@ -44,14 +49,18 @@ describe('FormSteps', () => {
     expect(items[0]?.hasAttribute('data-done')).toBe(true);
   });
 
-  it('moves with Next and Previous, puts focus on the new part, and has no Next on the last part', () => {
+  it('moves with Next and Previous, puts focus on the new part, and holds Next\'s slot for the last action on the last part', () => {
     render(page());
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
     expect(screen.getByRole('textbox', { name: 'Field Two' })).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Two' }));
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
     expect(screen.getByRole('textbox', { name: 'Field Three' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+    // Next is not drawn on the last part, but its slot is: it is hidden and out of the tab order, and the last action holds the place
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull(); // hidden from assistive technology
+    expect(document.querySelector('[data-slot="next"]')?.hasAttribute('data-unused')).toBe(true);
+    expect(document.querySelector('[data-slot="last"]')?.hasAttribute('data-unused')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Previous' })));
     expect(screen.getByRole('textbox', { name: 'Field Two' })).toBeTruthy();
   });
@@ -101,10 +110,9 @@ describe('FormSteps', () => {
     expect(screen.getByRole('textbox', { name: 'Field Three' })).toBeTruthy();
   });
 
-  it('works inside a FormShell whose submit comes only on the last part, the footer keeping its status', () => {
+  it('inside a FormShell, its footer draws Previous, Next and the submit in slots that keep their place on every part, with the hint and the status', () => {
     const Page = (): ReactElement => {
       const [current, setCurrent] = useState(0);
-      const last = current === 2;
       const props: FormShellProps<{ a: string }> = {
         variant: 'draft',
         draft: { a: 'x' },
@@ -115,16 +123,33 @@ describe('FormSteps', () => {
         submitLabel: 'Send',
         pendingLabel: 'Sending',
         hint: 'Ctrl+Enter sends',
-        hideSubmit: !last,
+        hideSubmit: current !== 2,
         children: h(FormSteps, { 'aria-label': 'Parts', steps: steps(), current, onCurrentChange: setCurrent, labels: LABELS }),
       };
       return h(FormShell<{ a: string }> as never, props);
     };
     render(h(Page));
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
+    const footer = (): HTMLElement => document.querySelector<HTMLElement>('[data-component="action-bar"]')!;
+    const layout = (): string[] => [...footer().querySelectorAll('button, [class*="hint"]')].map((n) => n.textContent ?? '');
+    const before = layout();
+    expect(before).toEqual(['Previous', 'Next', 'Send', 'Ctrl+Enter sends']);
+    // the steps' own part holds no buttons: they are in the footer only
+    const inSteps = [...document.querySelectorAll('[data-component="form-steps"] button')].map((b) => b.textContent);
+    expect(inSteps.some((t) => /Previous|Next|Send/.test(t ?? ''))).toBe(false);
+    const unused = (slot: 'next' | 'last'): boolean => document.querySelector(`[data-slot="${slot}"]`)?.hasAttribute('data-unused') === true;
+    expect([unused('next'), unused('last')]).toEqual([false, true]);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
+    expect([unused('next'), unused('last')]).toEqual([true, false]);
+    expect(layout()).toEqual(before); // the same buttons in the same order, so the same boxes
     expect(screen.getByText('Ctrl+Enter sends')).toBeTruthy();
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Next' })));
-    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+  });
+
+  it('keeps both slot occupants in one grid cell so the slot is the wider one\'s width on every part', async () => {
+    const css = await moduleCss(new URL('./StepButtons.module.css', import.meta.url));
+    expect(declarations(css, '.primary').join()).toMatch(/display:\s*inline-grid/);
+    expect(declarations(css, '.slot').join()).toMatch(/grid-area:\s*1 \/ 1/);
+    expect(declarations(css, '.slot[data-unused]').join()).toMatch(/visibility:\s*hidden/);
+    expect(css).not.toMatch(/display:\s*none/);
   });
 });

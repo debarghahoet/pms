@@ -165,6 +165,8 @@ export const TARGETS = {
     periods: { month: 'This month', nextMonth: 'Next month', quarter: 'This quarter', custom: 'Custom dates' },
     next: 'Next',
     back: 'Back',
+    /** Why Back does nothing on the first step: read after the disabled button, never a silent one. */
+    firstStep: 'This is the first step',
     stepsLabel: 'Steps of setting a target',
     stepOf: (step: number, total: number): string => `Step ${step} of ${total}`,
     steps: { who: 'Who', what: 'What', when: 'When and how' },
