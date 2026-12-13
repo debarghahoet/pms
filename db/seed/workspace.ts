@@ -120,8 +120,26 @@ const weekdayOnOrBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? 
 /** The weekday on or after `day`. */
 const weekdayOnOrAfter = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day + (8 - isoWeekday(day)) : day);
 
+const hashOf = (text: string): number => Number.parseInt(seedId('one-on-one', text).slice(0, 8), 16);
+
+/**
+ * Everyone with an active manager meets them, so most people of a department have had a 1:1 in the last month and a few have not: the listed pairs
+ * above (written in full) and a lighter pair for each other person (a held meeting and the next, monthly), about one in eight left out.
+ */
+function allPairs(org: Org): { organizer: string; participant: string; cadence: 'weekly' | 'fortnightly' | 'monthly'; light: boolean }[] {
+  const listed = PAIRS.map(([organizer, participant, cadence]) => ({ organizer, participant, cadence, light: false }));
+  const met = new Set(PAIRS.map(([, participant]) => participant));
+  const more = org.people.flatMap((person) => {
+    const manager = person.spec.manager === undefined ? undefined : org.managerOn(person.spec.key, org.asOf);
+    if (person.status !== 'active' || manager === undefined || met.has(person.spec.key) || org.get(manager).status !== 'active') return [];
+    if (hashOf(person.spec.key) % 8 === 0) return [];
+    return [{ organizer: manager, participant: person.spec.key, cadence: 'monthly' as const, light: true }];
+  });
+  return [...listed, ...more];
+}
+
 function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
-  for (const [p, [organizer, participant, cadence]] of PAIRS.entries()) {
+  for (const [p, { organizer, participant, cadence, light }] of allPairs(org).entries()) {
     const step = cadence === 'weekly' ? 7 : cadence === 'fortnightly' ? 14 : 28;
     const series = seedId('ws_series', organizer, participant);
     const orgId = org.id(organizer);
@@ -135,6 +153,7 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
       { n: 2, day: latest + step, state: 'scheduled' },
       { n: 3, day: latest + 2 * step, state: 'scheduled' },
     ];
+    if (light) slots.splice(0, 4, ...slots.filter((slot) => slot.n === 1 || slot.n === 2));
     // a meeting in the past that never happened stays "scheduled" in the data; the app lists it under Past, as not held
     if (`${organizer}|${participant}` === MISSED_PAIR) slots.push({ n: 4, day: latest - Math.floor(step / 2), state: 'scheduled' });
     for (const slot of slots) {
@@ -157,7 +176,7 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
       const done = slot.state === 'completed';
       const created = at(Math.min(slot.day - 3, A - 1), 9);
       const businessDay = isoDate(Math.min(slot.day - 3, A - 1));
-      const points = slot.n === 3 ? 1 : 2 + ((p + slot.n) % 3);
+      const points = light ? slot.n : slot.n === 3 ? 1 : 2 + ((p + slot.n) % 3);
       for (let k = 0; k < points; k++) {
         const itemId = seedId('ws_meeting_item', id, 'point', k);
         w.insert(
@@ -181,12 +200,12 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
       }
       // Action items are due after the meeting they came from. The last meeting held has one done and one still open (a few days after it, so on some
       // pairs it is late); the meeting ahead has two still to do; the one after has none yet.
-      const actions = slot.n === 3 ? 0 : done && slot.n === 0 ? 1 : 2;
+      const actions = light ? 1 : slot.n === 3 ? 0 : done && slot.n === 0 ? 1 : 2;
       for (let k = 0; k < actions; k++) {
         const itemId = seedId('ws_meeting_item', id, 'action', k);
         const owner = k % 2 === 0 ? partId : orgId;
         const due = weekdayOnOrAfter(slot.day + (done ? 3 : 4 + k * 4));
-        const finished = done && (slot.n === 0 || k === 0);
+        const finished = done && (light ? hashOf(`${participant}|action`) % 3 !== 0 : slot.n === 0 || k === 0);
         w.insert(
           'ws_meeting_item',
           {
@@ -206,7 +225,7 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
           'content',
         );
       }
-      if (slot.n === 3) continue;
+      if (slot.n === 3 || (light && slot.n === 2)) continue;
       // a shared note on every meeting that has happened or is coming; a private one from the organizer on most
       const sharedId = seedId('ws_meeting_note', id, 'shared');
       w.insert(
@@ -397,4 +416,31 @@ function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
   }
   given('given-m-1', 'tech.engineer.04', 'tech.manager.a', 'manager', true, A - 6, 'The coverage work this month made the next release much calmer.');
   given('given-m-2', 'tech.engineer.01', 'tech.manager.a', 'manager', false, A - 12, 'Please raise blockers in the channel earlier; people want to help.');
+
+  // The heads and the people team have feedback too: what they gave their people, and a released request about each head and the admin, so their
+  // Given and About me are not empty.
+  given('given-h-1', 'tech.manager.a', 'tech.head', 'manager', true, A - 8, 'You handled the hiring plan calmly. Please keep sharing the reasoning with the team.');
+  given('given-h-2', 'tech.manager.b', 'tech.head', 'manager', false, A - 15, 'The roadmap review went well. Bring the risks to the next one.');
+  given('given-l-1', 'tech.head', 'leadership.member.a', 'manager', true, A - 7, 'Thank you for the clear priorities this quarter.');
+  given('given-l-2', 'product.head', 'leadership.member.a', 'manager', true, A - 20, 'The planning session gave every team what it needed.');
+  given('given-a-1', 'tech.engineer.04', 'people.hr.admin.a', 'peer', true, A - 11, 'The onboarding checklist saved us a week.');
+  request('released-head', 'tech.head', 'leadership.member.a', 'Feedback for Tech Head', 'released', 'anonymous', A - 30, A - 14, [
+    { key: 'tech.head', relationship: 'self', state: 'submitted' },
+    { key: 'leadership.member.a', relationship: 'manager', state: 'submitted' },
+    { key: 'tech.manager.a', relationship: 'report', state: 'submitted' },
+    { key: 'tech.manager.b', relationship: 'report', state: 'submitted' },
+    { key: 'tech.manager.c', relationship: 'report', state: 'submitted' },
+  ]);
+  request('released-lead', 'leadership.member.a', 'people.hr.sponsor', 'Feedback for Leadership Member A', 'released', 'anonymous', A - 31, A - 15, [
+    { key: 'leadership.member.a', relationship: 'self', state: 'submitted' },
+    { key: 'tech.head', relationship: 'report', state: 'submitted' },
+    { key: 'product.head', relationship: 'report', state: 'submitted' },
+    { key: 'marketing.head', relationship: 'report', state: 'submitted' },
+  ]);
+  request('released-admin', 'people.hr.admin.a', 'people.hr.sponsor', 'Feedback for HR Admin A', 'released', 'named', A - 33, A - 16, [
+    { key: 'people.hr.admin.a', relationship: 'self', state: 'submitted' },
+    { key: 'people.hr.sponsor', relationship: 'manager', state: 'submitted' },
+    { key: 'people.hr.admin.b', relationship: 'peer', state: 'submitted' },
+    { key: 'people.hrbp', relationship: 'peer', state: 'submitted' },
+  ]);
 }

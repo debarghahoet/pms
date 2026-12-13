@@ -36,6 +36,8 @@ export interface PersonPlan {
   readonly goals: readonly GoalPlan[];
   /** A goal of the last quarter, closed. */
   readonly closed?: string;
+  /** Where the closed goal ended, 0 to 100 (85 when not said): near where the person stands now, so "vs last quarter" is a small change. */
+  readonly closedProgress?: number;
   readonly targets: readonly TargetPlan[];
   /** A grade published in the older cycle. */
   readonly grade?: 'exceeds' | 'meets' | 'partially_meets';
@@ -50,6 +52,7 @@ export const PLANS: readonly PersonPlan[] = [
       { title: 'Mentor two newer engineers', status: 'on_track', progress: 50, weight: 25 },
     ],
     closed: 'Retire the old job runner',
+    closedProgress: 58,
     targets: [
       { metric: 'Pull requests reviewed', pace: 'behind' },
       { metric: 'Incidents followed up', pace: 'ahead' },
@@ -63,6 +66,7 @@ export const PLANS: readonly PersonPlan[] = [
       { title: 'Write the runbook for the on-call week', status: 'on_track', progress: 80, weight: 40 },
     ],
     closed: 'Document the data model',
+    closedProgress: 46,
     targets: [{ metric: 'Tickets closed', pace: 'ahead' }],
     grade: 'meets',
   },
@@ -86,6 +90,7 @@ export const PLANS: readonly PersonPlan[] = [
       { title: 'Interview ten customers', status: 'on_track', progress: 70, weight: 40, stale: true },
     ],
     closed: 'Map the current onboarding journey',
+    closedProgress: 68,
     targets: [{ metric: 'Customer interviews held', pace: 'ahead' }],
     grade: 'meets',
   },
@@ -101,6 +106,7 @@ export const PLANS: readonly PersonPlan[] = [
       { title: 'Lift newsletter sign-ups', status: 'off_track', progress: 25, weight: 50 },
     ],
     closed: 'Refresh the brand guidelines',
+    closedProgress: 54,
     targets: [{ metric: 'Articles published', pace: 'behind' }],
     grade: 'partially_meets',
   },
@@ -140,7 +146,8 @@ const hashOf = (text: string): number => Number.parseInt(seedId('calibration', t
  * own people and Tech Manager A are in it, then his other reports, then others of the three teams by name; each has a manager on the
  * as-of day. In grade order by a hash of the key, so the grades do not follow the names. */
 function calibrationPeople(org: Org): string[] {
-  const keys = [...PLANS.map((p) => p.key), MANAGER_REVIEWED];
+  // the heads, the head of People and the admin are in the cycle too (each reviewed by their own manager), so their Reviews page is not empty
+  const keys = [...PLANS.map((p) => p.key), MANAGER_REVIEWED, 'tech.head', 'product.head', 'marketing.head', 'people.hr.sponsor', 'people.hr.admin.a'];
   const taken = new Set(keys);
   const eligible = org.people
     .filter((p) => !taken.has(p.spec.key) && p.status === 'active' && ['tech', 'product', 'marketing'].includes(p.spec.dept) && org.managerOn(p.spec.key, org.asOf) !== undefined)
@@ -289,7 +296,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         unit: '%',
         start_value: 0,
         target_value: 100000,
-        current_value: 85000,
+        current_value: (plan.closedProgress ?? 85) * 1000,
         weight: 1000,
         owner_person_id: person,
         ordinal: 0,
@@ -299,7 +306,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       w.insert('ws_kr_update', {
         id: seedId('ws_kr_update', kr, 0),
         key_result_id: kr,
-        value: 85000,
+        value: (plan.closedProgress ?? 85) * 1000,
         status: 'on_track',
         note: '',
         author_person_id: person,

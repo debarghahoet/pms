@@ -89,6 +89,26 @@ export function describeSeedOn(asOf: string): void {
       }
     });
 
+    it("gives every persona's Home a last quarter to compare with, in goals and in targets", async () => {
+      for (const key of ['tech.engineer.07', 'tech.manager.a', 'people.hr.admin.a', 'tech.head', 'leadership.member.a', 'product.member.01']) {
+        const id = seed.org.id(key);
+        expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_objective WHERE owner_person_id = ?1 AND state = 'closed'`, id)).n, `${key} goals`).toBeGreaterThan(0);
+        expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_target WHERE subject_person_id = ?1 AND period_to < ?2`, id, asOf)).n, `${key} targets`).toBeGreaterThan(0);
+      }
+    });
+
+    it('has most people of a department with a 1:1 in the last 30 days, and a few without', async () => {
+      const people = await all<{ id: string; held: number }>(
+        `SELECT p.id, (SELECT count(*) FROM ws_meeting m WHERE m.state = 'completed' AND m.scheduled_on BETWEEN date(?1, '-30 days') AND ?1
+                         AND (m.organizer_person_id = p.id OR m.participant_person_id = p.id)) AS held
+           FROM person p JOIN org_unit u ON u.id = p.department_id WHERE u.name = 'Tech' AND p.status = 'active'`,
+        asOf,
+      );
+      const without = people.filter((p) => p.held === 0).length;
+      expect(without).toBeGreaterThan(0);
+      expect(without / people.length).toBeLessThan(0.25);
+    });
+
     it('keeps every 1:1 on a weekday, its action items due after it, and a past meeting that did not happen out of the ones ahead', async () => {
       expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting WHERE strftime('%w', scheduled_on) IN ('0', '6')`)).n).toBe(0);
       expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_meeting_item i JOIN ws_meeting m ON m.id = i.meeting_id WHERE i.kind = 'action_item' AND i.due_on <= m.scheduled_on`)).n).toBe(0);
