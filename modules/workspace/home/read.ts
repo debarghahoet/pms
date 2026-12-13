@@ -330,16 +330,19 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
         WHERE r.subject_person_id = :me AND r.state = 'released' AND r.released_at >= :monthsFromAt GROUP BY month LIMIT 12`,
       { me, monthsFromAt: w.monthsFromAt },
     ),
-    // AT.cycle: how far the latest started cycle has got, over the reviews the person may see: counts only
+    // AT.cycle: how far the latest started cycle has got: counts only. A manager's figures are over the people the Reviews page's Team tab lists (not
+    // themselves), anyone else's over their own review, and an admin's over the company's, so "of N" is the same N on every screen
     prepare(
       db,
       `SELECT c.id, c.name, COUNT(*) AS total, SUM(r.self_submitted_at IS NOT NULL) AS self_done,
               SUM(r.manager_submitted_at IS NOT NULL) AS manager_done, SUM(r.published_at IS NOT NULL) AS published
          FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id
         WHERE c.id = (SELECT x.id FROM ws_review_cycle x WHERE x.state <> 'draft' ORDER BY x.period_from DESC, x.created_at DESC, x.id LIMIT 1)
-          AND (:admin = 1 OR r.subject_person_id = :me OR r.subject_person_id IN ${REPORTS_OF_ME_SQL})
+          AND (:admin = 1
+            OR (r.subject_person_id <> :me AND r.subject_person_id <> :viewer AND (r.manager_person_id = :me OR r.manager_person_id IN ${REPORTS_OF_ME_SQL}))
+            OR (r.subject_person_id = :me AND NOT EXISTS ${REPORTS_OF_ME_SQL}))
         GROUP BY c.id`,
-      { me, today, admin: ctx.actor.isAdmin ? 1 : 0 },
+      { me, today, admin: ctx.actor.isAdmin ? 1 : 0, viewer: ctx.viewAs?.adminPersonId ?? '' },
     ),
     // AT.firstJoined: the earliest day anyone joined the workspace (the day their record was made, where none is given), where the period picker's list begins
     prepare(db, `SELECT MIN(COALESCE(joined_on, substr(created_at, 1, 10))) AS first_on FROM person`, {}),

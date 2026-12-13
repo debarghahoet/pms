@@ -13,7 +13,7 @@ export const ONE_ON_ONES = {
   tiles: {
     label: '1:1 figures',
     next: 'Next 1:1',
-    nextNone: 'None',
+    nextNone: '—',
     today: 'Today',
     tomorrow: 'Tomorrow',
     inDays: (days: number) => `In ${days} days`,
@@ -47,12 +47,12 @@ export const ONE_ON_ONES = {
     everyoneNote: 'You can see that these meetings exist, who they are between and when. Only the two people can see what is said in them.',
     when: { label: 'When', upcoming: 'Upcoming', past: 'Past' },
     filtersLabel: 'Meeting filters',
-    card: { upcoming: 'Upcoming meetings', past: 'Past meetings', everyone: 'All meetings', actions: 'Action items', info: { upcoming: 'Meetings you have booked, soonest first.', past: 'Meetings you completed or cancelled, latest first. Their agenda and notes are kept.', actions: 'Action items from all your meetings: who owns each, when it is due and the meeting it came from.' }, more: (label: string) => `More for ${label}` },
+    card: { upcoming: 'Upcoming meetings', past: 'Past meetings', everyone: 'All meetings', actions: 'Action items', info: { upcoming: 'Meetings you have booked, soonest first.', past: 'Meetings you held, cancelled or did not hold, latest first. Their agenda and notes are kept.', actions: 'Action items from all your meetings: who owns each, when it is due and the meeting it came from.' }, more: (label: string) => `More for ${label}` },
     foot: { more: 'Only the first 100 are shown.', range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`, previous: 'Previous page', next: 'Next page', first: 'This is the first page', last: 'This is the last page' },
     tryAgain: 'Try again',
   },
   cadence: { none: 'Does not repeat', weekly: 'Every week', fortnightly: 'Every two weeks', monthly: 'Every month' },
-  state: { scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled', overdue: 'Not completed' },
+  state: { scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled', overdue: 'Not held' },
   time: (value: string) => `${value} IST`,
 
   /** An empty table card is one plain sentence; the header's "Schedule 1:1" is the action, so the card has no button. */

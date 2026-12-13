@@ -8,7 +8,7 @@ import { formatDate } from '../../../format.ts';
 import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { daysLeft, needsYou, reviewHref, reviewsHref, selfDueNote, teamTileNote } from '../model.ts';
+import { awaitsAssessment, daysLeft, needsYou, reviewHref, reviewsHref, selfDueNote, teamTileNote } from '../model.ts';
 
 export interface MineTilesProps {
   /** The person's reviews, the ones that need them first; null while they load. */
@@ -23,7 +23,7 @@ export function MineTiles({ items, team, today }: MineTilesProps): ReactNode {
   const waiting = (items ?? []).filter(needsYou);
   const current = waiting[0] ?? items?.[0];
   const due = current?.next === 'write_self' ? current.selfDueOn : null;
-  const toWrite = team?.items.filter((row) => row.canWrite).length ?? 0;
+  const toWrite = team?.cycle == null ? 0 : team.items.filter((row) => awaitsAssessment(row, team.cycle?.state ?? 'draft')).length;
   const direct = team?.items.filter((row) => row.direct) ?? [];
   const days = due === null ? null : daysLeft(due, today);
   // the review's stage is the chip on its card below; the tiles hold only what the person has to do and when

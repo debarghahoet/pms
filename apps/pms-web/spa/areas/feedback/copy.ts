@@ -112,7 +112,7 @@ export const FEEDBACK = {
       give: 'Feedback you were asked to give. Open one to see the request, or give your answer from its row.',
       about: 'Feedback and requests about you, once they are released to you.',
       requested: 'Requests about the people you manage, with how many reviewers have answered.',
-      given: 'Feedback you gave without being asked, and whether the manager of the person it is for can read it.',
+      given: 'Every piece of feedback you have sent, whether you were asked or gave it unasked, and whether the manager of the person it is for can read it.',
     },
     more: 'Only the first rows are shown.',
     range: (from: number, to: number, total: number): string => `${String(from)}–${String(to)} of ${String(total)}`,
