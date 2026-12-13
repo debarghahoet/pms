@@ -77,6 +77,8 @@ const start = (steps?: readonly TourStep[], waitMs?: number): Run => {
   render(h(Harness, { run, ...(steps ? { steps } : {}), ...(waitMs ? { waitMs } : {}) }));
   return run;
 };
+/** A box variable of the open cut-out: the one the spotlight is on now. */
+const slotVar = (name: string): string | undefined => document.querySelector<HTMLElement>('[data-component="tour"] [data-slot][data-open]')?.style.getPropertyValue(name);
 const card = (): HTMLElement => screen.getByRole('dialog', { name: 'Guided tour' });
 const press = (name: string): void => {
   act(() => fireEvent.click(within(card()).getByRole('button', { name })));
@@ -115,10 +117,10 @@ describe('Tour', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     const root = document.querySelector<HTMLElement>('[data-component="tour"]');
     expect(root?.dataset['state']).toBe('shown');
-    expect(root?.style.getPropertyValue('--tour-x')).toBe('100px');
-    expect(root?.style.getPropertyValue('--tour-y')).toBe('60px');
-    expect(root?.style.getPropertyValue('--tour-width')).toBe('120px');
-    expect(root?.style.getPropertyValue('--tour-height')).toBe('36px');
+    expect(slotVar('--tour-x')).toBe('100px');
+    expect(slotVar('--tour-y')).toBe('60px');
+    expect(slotVar('--tour-width')).toBe('120px');
+    expect(slotVar('--tour-height')).toBe('36px');
     expect(root?.style.getPropertyValue('--tour-card-x')).toBe('100px');
     expect(root?.style.getPropertyValue('--tour-card-y')).toBe('108px'); // below: 60 + 36 + 12
     expect(card().dataset['placement']).toBe('bottom');
@@ -155,7 +157,7 @@ describe('Tour', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
     await at('Step 2 of 3');
-    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-x')).toBe('300px'));
+    await waitFor(() => expect(slotVar('--tour-x')).toBe('300px'));
   });
 
   it('looks only for the first selector at first, so a page still arriving is not pointed at its fallback', async () => {
@@ -166,7 +168,7 @@ describe('Tour', () => {
     press('Next');
     setTimeout(() => page('b-wide'), 250); // b-wide is placed at x = 100
     await at('Step 2 of 3', { timeout: 1500 });
-    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-x')).toBe('100px'));
+    await waitFor(() => expect(slotVar('--tour-x')).toBe('100px'));
   });
 
   it('treats an element with no box (display: none) as absent', async () => {
@@ -176,7 +178,7 @@ describe('Tour', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
     await at('Step 2 of 3');
-    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-x')).toBe('500px')); // b-narrow, the third element
+    await waitFor(() => expect(slotVar('--tour-x')).toBe('500px')); // b-narrow, the third element
   });
 
   it('skips a step whose target never appears, quietly and in the direction of travel', async () => {
@@ -304,10 +306,10 @@ describe('Tour', () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }));
     target.dataset['box'] = '100,300,120,36'; // as if the scroll had landed
     act(() => void window.dispatchEvent(new Event('scroll')));
-    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-y')).toBe('300px'));
+    await waitFor(() => expect(slotVar('--tour-y')).toBe('300px'));
     target.dataset['box'] = '100,320,100,36';
     act(() => void window.dispatchEvent(new Event('resize')));
-    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-component="tour"]')?.style.getPropertyValue('--tour-width')).toBe('100px'));
+    await waitFor(() => expect(slotVar('--tour-width')).toBe('100px'));
   });
 
   it('does not scroll a target that is already in view', async () => {
@@ -346,14 +348,16 @@ describe('Tour', () => {
     expect(screen.getByText('1/1')).toBeTruthy();
   });
 
-  it('animates by the motion utilities only: opacity and transform, and nothing of its own', async () => {
+  it('moves by opacity and transform only, on the motion tokens: the dim fades in, the card rises, nothing loops', async () => {
     page('a');
     start();
     await waitFor(() => expect(card()).toBeTruthy());
-    expect(card().dataset['motion']).toBe('swap-rise');
-    expect(document.querySelectorAll('[data-component="tour"] [data-motion="swap"]')).toHaveLength(3); // the spotlight, its cover and its ring
+    expect(card().dataset['motion']).toBe('rise'); // 8 up as it fades in (--motion-base)
+    expect(document.querySelector('[data-component="tour"] [data-motion="fade"]')).toBeTruthy(); // the dim, --motion-slow
     const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
-    expect(css).not.toMatch(/\btransition|\banimation|@keyframes/);
+    expect(css).not.toMatch(/@keyframes|animation/);
+    const properties = [...css.matchAll(/transition-property:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(properties.every((p) => /^(none|(opacity|translate)(, (opacity|translate))?)$/.test(p ?? ''))).toBe(true);
     expect(css).toMatch(/z-index:\s*var\(--z-popover\)/);
     expect(css).toMatch(/@media \(width < 600px\)/);
   });
@@ -361,14 +365,14 @@ describe('Tour', () => {
   it('is placed by translate from a corner that never moves, so following a target is never a layout shift', async () => {
     const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
     const rule = (name: string): string => [...css.matchAll(new RegExp(`\\.${name}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1] ?? '').join(';');
-    for (const part of ['spot', 'card']) {
+    for (const part of ['slot', 'card']) {
       // top and left never take a variable: the layout box stays put and `translate` moves it
       expect(rule(part)).toMatch(/\btop:\s*(0|100%);/);
       expect(rule(part)).not.toMatch(/\b(top|left):\s*[^;]*var\(/);
       expect(rule(part)).toMatch(/\btranslate:/);
-      expect(rule(part)).not.toMatch(/\btransform:/); // transform is the swap's, in motion.css
+      expect(rule(part)).not.toMatch(/\btransform:/); // transform is the rise's, in motion.css
     }
-    expect(rule('spot')).not.toMatch(/\b(width|height|inline-size|block-size):/);
+    expect(rule('slot')).not.toMatch(/(?<![-\w])(width|height|inline-size|block-size):/);
   });
 
   it('closes the spotlight and fades the card out at once on Next, and keeps the old words until the next target has settled', async () => {
@@ -376,16 +380,16 @@ describe('Tour', () => {
     start(STEPS, 1000);
     await waitFor(() => expect(card()).toBeTruthy());
     const root = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-component="tour"]');
-    expect(card().dataset['swap']).toBeUndefined();
-    press('Next');
+    expect(card().dataset['away']).toBeUndefined();
+    press('Next'); // the next target is on no page that is here: the long way
     expect(root()?.dataset['state']).toBe('moving');
-    expect(card().dataset['swap']).toBe('out');
-    expect(root()?.querySelector('[class*="cover"]')?.getAttribute('data-swap')).toBeNull(); // the cover is in: the cut-out is closed
+    expect(card().dataset['away']).toBe('');
+    expect(root()?.querySelector('[data-slot][data-open]')).toBeNull(); // both cut-outs are shut: the dim is whole
     expect(text()).toContain('Step 1 of 3');
     setTimeout(() => page('b-wide'), 200);
     await waitFor(() => expect(root()?.dataset['state']).toBe('shown'), { timeout: 1500 });
     expect(text()).toContain('Step 2 of 3');
-    expect(card().dataset['swap']).toBeUndefined();
+    expect(card().dataset['away']).toBeUndefined();
   });
 
   it('does nothing on a second Next while the card is away, so it cannot count from the wrong step', async () => {
@@ -412,8 +416,9 @@ describe('Tour', () => {
     const primary = within(card()).getByRole('button', { name: 'Next' });
     expect(primary.textContent).toContain('Done');
     const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
-    expect(css).toMatch(/\.text\[aria-hidden="true"\]\s*\{\s*visibility:\s*hidden/);
-    expect(css).toMatch(/\.swap > \[aria-hidden="true"\]\s*\{\s*visibility:\s*hidden/);
+    // the words that are not current are transparent, not removed: each keeps its box, and they cross-fade as the card moves
+    expect(css).toMatch(/\.text\[aria-hidden="true"\]\s*\{\s*opacity:\s*0/);
+    expect(css).toMatch(/\.swap > \[aria-hidden="true"\]\s*\{\s*opacity:\s*0/);
   });
 
   it('puts the spotlight on whole pixels, edges rounded, so the closed cut-out meets the dim without a seam', async () => {
@@ -421,8 +426,7 @@ describe('Tour', () => {
     (box.firstElementChild as HTMLElement).dataset['box'] = '100.4,60.6,120.4,35.8';
     start();
     await waitFor(() => expect(card()).toBeTruthy());
-    const root = document.querySelector<HTMLElement>('[data-component="tour"]');
-    expect(['--tour-x', '--tour-y', '--tour-width', '--tour-height'].map((name) => root?.style.getPropertyValue(name))).toEqual(['100px', '61px', '121px', '35px']); // right 220.8 → 221, bottom 96.4 → 96
+    expect(['--tour-x', '--tour-y', '--tour-width', '--tour-height'].map((name) => slotVar(name))).toEqual(['100px', '61px', '121px', '35px']); // right 220.8 → 221, bottom 96.4 → 96
   });
 
   it('opens on the element it found and stays on it: a leftover match of the selectors does not take the spotlight', async () => {
@@ -431,13 +435,12 @@ describe('Tour', () => {
     await waitFor(() => expect(card()).toBeTruthy());
     press('Next');
     await at('Step 2 of 3');
-    const root = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-component="tour"]');
-    expect(root()?.style.getPropertyValue('--tour-x')).toBe('300px'); // b-wide
+    expect(slotVar('--tour-x')).toBe('300px'); // b-wide
     // b-wide moves: the spotlight goes with it, and not to b-narrow, which also matches the step
     const wide = document.querySelector<HTMLElement>('[data-tour="b-wide"]');
     if (wide) wide.dataset['box'] = '340,60,120,36';
     act(() => void window.dispatchEvent(new Event('resize')));
-    await waitFor(() => expect(root()?.style.getPropertyValue('--tour-x')).toBe('340px'));
+    await waitFor(() => expect(slotVar('--tour-x')).toBe('340px'));
   });
 
   it('is drawn hidden and out of reach until the first step has settled', async () => {
@@ -451,6 +454,114 @@ describe('Tour', () => {
     expect(root?.querySelector('[role="dialog"]')?.hasAttribute('inert')).toBe(true);
     await waitFor(() => expect(card()).toBeTruthy());
     expect(document.querySelector('[inert]')).toBeNull();
+  });
+});
+
+describe('Tour motion', () => {
+  const root = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-component="tour"]');
+  const open = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-component="tour"] [data-slot][data-open]');
+
+  it('begins with the dim, and shows the spotlight and the card once it is in', async () => {
+    document.documentElement.style.setProperty('--motion-slow', '80ms');
+    page('a');
+    start();
+    expect(root()?.dataset['state']).toBe('waiting'); // the dim is drawn at once and fading in
+    expect(root()?.querySelector('[data-motion="fade"]')).toBeTruthy();
+    expect(open()).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(open()).toBeNull(); // not before the dim has finished
+    await waitFor(() => expect(open()).not.toBeNull());
+    document.documentElement.style.removeProperty('--motion-slow');
+  });
+
+  it('glides the card to the next target on the same page: nothing closes, the cut-outs swap, the words change in the card', async () => {
+    page('a', 'b-wide', 'c');
+    start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    const first = open();
+    expect(first?.dataset['slot']).toBe('0');
+    expect(card().dataset['glide']).toBeUndefined();
+    press('Next');
+    // the target is here, in view: the card never goes away, so it keeps its place in the page until it moves
+    expect(root()?.dataset['state']).toBe('shown');
+    expect(card().dataset['away']).toBeUndefined();
+    await at('Step 2 of 3');
+    expect(root()?.dataset['state']).toBe('shown');
+    expect(card().dataset['away']).toBeUndefined(); // it never faded out
+    expect(card().dataset['glide']).toBe(''); // its translate transitions while it moves
+    expect(card().style.cssText + root()?.style.cssText).toContain('--tour-card-x');
+    expect(open()?.dataset['slot']).toBe('1'); // the other cut-out opened on the new target
+    expect(first?.hasAttribute('data-open')).toBe(false); // and the old one closed in its place
+    expect(slotVar('--tour-x')).toBe('300px');
+    expect(first?.style.getPropertyValue('--tour-x')).toBe('100px'); // it stayed where it was while it faded
+    expect(document.querySelector('[data-component="tour"] [class*="dim"]')?.getAttribute('style')).toContain('clip-path'); // one dim, two cut-outs
+    // Back glides the same way, to the first cut-out again (once the card has arrived: a press while it moves is the long way)
+    await waitFor(() => expect(card().dataset['glide']).toBeUndefined());
+    press('Back');
+    await at('Step 1 of 3');
+    expect(open()?.dataset['slot']).toBe('0');
+  });
+
+  it('stops the card\'s glide transition once it has arrived, so a following target keeps pace', async () => {
+    page('a', 'b-wide');
+    start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Next');
+    await at('Step 2 of 3');
+    await waitFor(() => expect(card().dataset['glide']).toBeUndefined());
+  });
+
+  it('does not glide to a target that is on another page: the long way, the card fades out and the spotlight closes', async () => {
+    page('a');
+    start([STEPS[0] as TourStep, { ...(STEPS[1] as TourStep), route: '/goals' }], 1000);
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Next');
+    expect(root()?.dataset['state']).toBe('moving');
+    expect(card().dataset['away']).toBe('');
+    expect(open()).toBeNull();
+  });
+
+  it('does not glide to a target that is out of view: it is scrolled to the long way', async () => {
+    const box = page('a', 'b-wide');
+    (box.children[1] as HTMLElement).dataset['box'] = '300,1500,120,36';
+    start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Next');
+    expect(card().dataset['away']).toBe('');
+  });
+
+  it('finishes by fading everything out together, and tells its owner when that is done', async () => {
+    document.documentElement.style.setProperty('--motion-base', '60ms');
+    page('a');
+    const run = start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Skip tour');
+    expect(root()?.hasAttribute('data-closing')).toBe(true);
+    expect(run.closed).toEqual([]);
+    press('Skip tour'); // a second press while it fades changes nothing
+    await waitFor(() => expect(run.closed).toEqual(['dismissed']));
+    document.documentElement.style.removeProperty('--motion-base');
+  });
+
+  it('is a cut under reduced motion: where every duration is 0 the owner is told at once', async () => {
+    page('a');
+    const run = start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Skip tour');
+    expect(run.closed).toEqual(['dismissed']);
+  });
+
+  it('holds the dim whole while the two cut-outs cross-fade: the dim is one element, never animated, with both cut-outs in its clip', async () => {
+    page('a', 'b-wide');
+    start();
+    await waitFor(() => expect(card()).toBeTruthy());
+    press('Next');
+    await at('Step 2 of 3');
+    const dim = document.querySelector<HTMLElement>('[data-component="tour"] [class*="dim"]');
+    expect(dim?.style.clipPath.match(/M/g)?.length).toBe(3); // the screen, and one hole for each of the two targets
+    const css = await moduleCss(new URL('./Tour.module.css', import.meta.url));
+    const rule = [...css.matchAll(/\.dim\s*\{([^}]*)\}/g)].map((m) => m[1]).join(';');
+    expect(rule).not.toMatch(/transition|animation|opacity/);
   });
 });
 

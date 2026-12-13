@@ -1,28 +1,56 @@
-/* Tour: a spotlight and a card, both fixed to the screen so they take no part in the page's layout. The page stays
-   usable under them: the root and the spotlight let every press through, and only the card takes presses. The target's
-   box arrives as --tour-x, --tour-y, --tour-width and --tour-height, the card's place as --tour-card-x and
-   --tour-card-y (all set by the component). Both are placed with `translate` while their layout boxes stay pinned to
-   the screen's top left corner, so following a target or going to the next step is never a layout shift. Below 600 px
-   the card is a sheet at the bottom edge and ignores its place. */
+/* Tour: a dim with a cut-out, a spotlight, and a card, all fixed to the screen so they take no part in the page's layout. The
+   page stays usable under them: the root and the dim let every press through, and only the card takes presses. A cut-out's box
+   arrives as --tour-x, --tour-y, --tour-width and --tour-height on its slot, the card's place as --tour-card-x and --tour-card-y
+   on the root (all set by the component). Slots and card are placed with `translate` while their layout boxes stay pinned to the
+   screen's top left corner, so following a target or going to the next step is never a layout shift. Below 600 px the card is a
+   sheet at the bottom edge and ignores its place.
+
+   Motion (ui-standards, Guided tour; only opacity and transform, the --motion tokens): the dim fades in over --motion-slow as the tour
+   begins (motion.css's fade). A cut-out opens (its cover fades away and its ring fades in) over --motion-base, and closes over --motion-fast
+   with the exit easing; the card rises 8 into place as it fades in over --motion-base (motion.css's rise), and fades out over --motion-fast.
+   On Back or Next on one page the card glides to its new place (translate, --motion-slow) as two cut-outs cross-fade and the words change
+   inside it. Finishing fades the whole root out over --motion-base with the exit easing. */
 @layer components {
   .root {
-    --tour-x: 0px;                                            /* each of these six is set inline by the component */
-    --tour-y: 0px;
-    --tour-width: 0px;
-    --tour-height: 0px;
-    --tour-card-x: 0px;
+    --tour-card-x: 0px;                                       /* each of these is set inline by the component */
     --tour-card-y: 0px;
 
     position: fixed;
     inset: 0;
     z-index: var(--z-popover);
     pointer-events: none;
+    transition-property: opacity;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  .root[data-closing] {
+    opacity: 0;
+  }
+  .root[data-closing] .card {
+    pointer-events: none;
   }
 
-  /* the cut-out: the target's box with --space-1 around it, its corners the control's 6 plus that 4 (the popover's 10),
-     and a shadow as wide as any screen that darkens the rest of the page. Sized by its right and bottom insets from a
-     corner that never moves, and moved by translate. */
-  .spot {
+  /* the dim and its cut-outs' covers, which fade in together as the tour begins */
+  .screen {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+  /* the whole screen in the scrim's colour, less the cut-outs (a clip-path, set by the component): never animated, so the dim is one surface */
+  .dim {
+    position: absolute;
+    inset: 0;
+    background-color: var(--color-scrim);
+  }
+
+  /* a cut-out: the target's box with --space-1 around it, its corners the control's 6 plus that 4 (the popover's radius). Sized by its
+     right and bottom insets from a corner that never moves, and moved by translate. Its cover fills it with the scrim's own colour, so the
+     page reads as one dim surface; opening the cut-out takes the cover away and draws the ring. */
+  .slot {
+    --tour-x: 0px;                                            /* each of these four is set inline by the component */
+    --tour-y: 0px;
+    --tour-width: 0px;
+    --tour-height: 0px;
     position: fixed;
     top: 0;
     left: 0;
@@ -31,24 +59,39 @@
     translate: calc(var(--tour-x) - var(--space-1)) calc(var(--tour-y) - var(--space-1));
     border-radius: var(--radius-popover);
     corner-shape: var(--corner-shape);
-    box-shadow: 0 0 0 100vmax var(--color-scrim);
     pointer-events: none;
   }
-  /* between steps this fills the cut-out with the scrim's own colour, so the page reads as one dim surface */
   .cover {
     position: absolute;
     inset: 0;
     border-radius: var(--radius-popover);
     corner-shape: var(--corner-shape);
     background-color: var(--color-scrim);
+    transition-property: opacity;                             /* closing: the cut-out fades shut, --motion-fast with the exit easing */
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
   }
-  /* the accent ring round the cut-out, which fades as the cut-out closes */
+  .slot[data-open] .cover {
+    opacity: 0;
+    transition-duration: var(--motion-base);                  /* opening: --motion-base with the entering easing */
+    transition-timing-function: var(--motion-ease);
+  }
+  /* the accent ring round the cut-out, which fades with it */
   .ring {
     position: absolute;
     inset: 0;
     border-radius: var(--radius-popover);
     corner-shape: var(--corner-shape);
     outline: var(--size-focus-ring) solid var(--color-accent);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  .slot[data-open] .ring {
+    opacity: 1;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--motion-ease);
   }
 
   /* concentric with the card: padding --space-4 is wider than the card's 12 corner, so the buttons keep their own radius */
@@ -75,6 +118,18 @@
     line-height: var(--text-ui-lh);
     letter-spacing: var(--text-ui-tracking);
     pointer-events: auto;
+    transition-property: opacity;                             /* away: it fades out at once, --motion-fast with the exit easing */
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  .card[data-away] {
+    opacity: 0;
+  }
+  /* it glides to its new place over --motion-slow; a following target keeps pace, so the glide lasts only for a step's change */
+  .card[data-glide] {
+    transition-property: opacity, translate;
+    transition-duration: var(--motion-fast), var(--motion-slow);
+    transition-timing-function: var(--motion-ease-exit), var(--motion-ease);
   }
   .card:focus-visible {
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
@@ -90,24 +145,47 @@
   .stack {
     display: grid;
   }
+  /* The words change inside the card as it moves: the old fade out (--motion-fast, exit easing), then the new fade in (--motion-fast).
+     Each keeps its box in the cell, so nothing moves; a hidden step takes no press and is not selected. While the card is away the words
+     change at once, behind its fade. */
   .text {
     display: grid;
     grid-area: 1 / 1;
     align-content: start;
     gap: var(--space-2);
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  .text:not([aria-hidden="true"]) {
+    transition-timing-function: var(--motion-ease);
+    transition-delay: var(--motion-fast);                     /* after the old words have gone */
   }
   .text[aria-hidden="true"] {
-    visibility: hidden;                                       /* swapped in place: each keeps its box (11 §11.12) */
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
   }
-  /* Next and Done in one cell, so Back keeps its place on the last step */
+  /* Next and Done in one cell, so Back keeps its place on the last step; they swap the same way */
   .swap {
     display: inline-grid;
   }
   .swap > span {
     grid-area: 1 / 1;
+    transition-property: opacity;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--motion-ease-exit);
+  }
+  .swap > span:not([aria-hidden="true"]) {
+    transition-timing-function: var(--motion-ease);
+    transition-delay: var(--motion-fast);
   }
   .swap > [aria-hidden="true"] {
-    visibility: hidden;
+    opacity: 0;
+  }
+  .card[data-away] .text,
+  .card[data-away] .swap > span {
+    transition-property: none;
   }
   .progress {
     margin: 0;

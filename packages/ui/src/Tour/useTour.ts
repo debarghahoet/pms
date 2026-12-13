@@ -3,8 +3,8 @@ import { announce } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { prefersReducedMotion } from '../media.ts';
 import { MARGIN, type TourBox, type TourCardPosition, boxOf, findTourTarget, isSheet, isVisible, placeTourCard, sameBox } from './geometry.ts';
 import {
-  TOUR_LABELS, TOUR_POLL_MS, TOUR_PREFER_MS, TOUR_SCROLL_START_MS, TOUR_SETTLE_FRAMES, TOUR_SETTLE_MS, TOUR_TRACK_MS, TOUR_WAIT_MS,
-  type TourLabels, type TourOutcome, type TourProps,
+  TOUR_GLIDE_SLACK_MS, TOUR_GLIDE_STILL_MS, TOUR_LABELS, TOUR_POLL_MS, TOUR_PREFER_MS, TOUR_SCROLL_START_MS, TOUR_SETTLE_FRAMES, TOUR_SETTLE_MS, TOUR_TRACK_MS, TOUR_WAIT_MS,
+  type TourLabels, type TourOutcome, type TourProps, type TourStep,
 } from './tourTypes.ts';
 
 interface Shown {
@@ -22,6 +22,10 @@ export interface TourState {
   readonly away: boolean;
   /** The step whose words the card holds: the one on show, or the next once the card has faded out for it. */
   readonly content: number;
+  /** The card is gliding to its new place (Back or Next on one page): its `translate` transitions, and nothing fades. */
+  readonly gliding: boolean;
+  /** Finishing or skipping: everything is fading out together, and the tour ends when that has finished. */
+  readonly closing: boolean;
   /** Where the card goes, once it has been measured. */
   readonly position: TourCardPosition | null;
   readonly labels: TourLabels;
@@ -31,6 +35,18 @@ export interface TourState {
   /** Back (-1) or Next (+1) from the step on show; a step that cannot be shown is skipped in this direction. */
   readonly go: (direction: 1 | -1, from: number) => void;
 }
+
+/** A motion token as the page has it now, in ms: 0 where there is none (no stylesheet) and under reduced motion. */
+function tokenMs(name: string): number {
+  if (typeof document === 'undefined') return 0;
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const n = Number.parseFloat(raw);
+  if (!Number.isFinite(n)) return 0;
+  return raw.endsWith('ms') ? n : raw.endsWith('s') ? n * 1000 : 0;
+}
+
+/** Back or Next between these two steps stays on one page: the same route, or no route named for one of them. */
+const samePage = (a: TourStep, b: TourStep): boolean => a.route === undefined || b.route === undefined || a.route === b.route;
 
 /** The longest of an element's transitions as its styles stand now, delay included, in ms: 0 with none, or under reduced motion. */
 function transitionMs(el: Element | null): number {
@@ -51,10 +67,14 @@ function transitionMs(el: Element | null): number {
  * card, announces the step, moves focus and gives it back, and ends on Escape. It owns the timing and the measuring,
  * and draws nothing.
  *
- * Between steps nothing points at a page that is changing: Back or Next closes the spotlight and fades the card out at
- * once, before the owner navigates; the card's words change only once it has gone; and the next step shows only when
- * its target has kept the same box for a few frames (the page has arrived, a smooth scroll has ended). So the spotlight
- * opens once, where the target rests, and never jumps from the old page's leftovers to the new page's target.
+ * Two ways to go from one step to the next (ui-standards, Guided tour). When the next target is on the same page, already in
+ * view and still, the card glides to its new place while the spotlight cross-fades from the old target to the new one and the
+ * words change inside the card: nothing closes, so nothing flickers. When the next target needs a scroll or another page,
+ * Back or Next closes the spotlight and fades the card out at once, before the owner navigates; the card's words change only
+ * once it has gone; and the next step shows only when its target has kept the same box for a few frames (the page has
+ * arrived, a smooth scroll has ended). So the spotlight opens once, where the target rests, and never jumps from the old
+ * page's leftovers to the new page's target. The first step waits for the dim to have faded in; finishing fades everything out
+ * together before the owner is told.
  */
 export function useTour(props: TourProps): TourState {
   const { steps, isOpen, index, onIndexChange, onClose, waitMs = TOUR_WAIT_MS, preferMs = TOUR_PREFER_MS } = props;
@@ -73,6 +93,12 @@ export function useTour(props: TourProps): TourState {
   const [content, setContent] = useState<number | null>(null);
   // the step Back or Next was pressed on, while the owner has not moved yet (it may be navigating)
   const [leaving, setLeaving] = useState<number | null>(null);
+  // the step a glide is going to: the card stays, and the step is shown once its target is found still and in view
+  const [pending, setPending] = useState<number | null>(null);
+  // the card's `translate` transitions, from the commit that moves it until it has arrived
+  const [gliding, setGliding] = useState(false);
+  // finishing: everything fades out together, and the owner is told when it has
+  const [closing, setClosing] = useState(false);
   // the step's element went away while it showed, and is being waited for again
   const [lost, setLost] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -80,8 +106,14 @@ export function useTour(props: TourProps): TourState {
   const targetRef = useRef<HTMLElement | null>(null);
   const direction = useRef<1 | -1>(1);
   const anyShown = useRef(false);
+  const mountedAt = useRef(0);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // the step a glide has been asked to go to, read by the step's effect when the owner has moved
+  const pendingGlide = useRef<number | null>(null);
+  const glidingRef = useRef(false);
 
-  const away = shown === null || lost || leaving === index || shown.index !== index;
+  const away = shown === null || lost || leaving === index || (shown.index !== index && pending !== index);
   // when the card began to fade out, so that its words change only once it has gone
   const awaySince = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -95,6 +127,21 @@ export function useTour(props: TourProps): TourState {
     return () => clearTimeout(timer);
   }, [leaving, index]);
 
+  // a glide that has been asked for but not shown (its owner did not move) is given up after `waitMs`
+  useEffect(() => {
+    if (pending === null) return undefined;
+    const timer = setTimeout(() => setPending(null), live.current.waitMs);
+    return () => clearTimeout(timer);
+  }, [pending]);
+
+  // the card has arrived: its translate stops transitioning, so that following a scrolling target keeps pace with it
+  useEffect(() => {
+    glidingRef.current = gliding;
+    if (!gliding) return undefined;
+    const timer = setTimeout(() => setGliding(false), tokenMs('--motion-slow') + TOUR_GLIDE_SLACK_MS);
+    return () => clearTimeout(timer);
+  }, [gliding]);
+
   // opening and closing: a clean slate, and at the end focus goes back to where it was
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -102,11 +149,17 @@ export function useTour(props: TourProps): TourState {
     anyShown.current = false;
     direction.current = 1;
     opener.current = null;
+    mountedAt.current = performance.now();
+    closingRef.current = false;
     return () => {
+      clearTimeout(closeTimer.current);
       setShown(null);
       setPosition(null);
       setContent(null);
       setLeaving(null);
+      setPending(null);
+      setGliding(false);
+      setClosing(false);
       setLost(false);
       targetRef.current = null;
       const back = opener.current;
@@ -115,7 +168,19 @@ export function useTour(props: TourProps): TourState {
     };
   }, [isOpen]);
 
-  const finish = useCallback((outcome: TourOutcome) => live.current.onClose(outcome), []);
+  // Finishing or skipping: everything fades out together (--motion-base, the exit easing) and the owner is told when it is gone;
+  // with no motion (a duration of 0) it is told at once
+  const finish = useCallback((outcome: TourOutcome) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const ms = tokenMs('--motion-base');
+    if (!(ms > 0)) {
+      live.current.onClose(outcome);
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = setTimeout(() => live.current.onClose(outcome), ms);
+  }, []);
 
   // a step: wait for its element, let it come to rest, scroll it into view, show it; or give up quietly and move on
   useEffect(() => {
@@ -128,11 +193,13 @@ export function useTour(props: TourProps): TourState {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
 
-    const show = (el: HTMLElement): void => {
+    const show = (el: HTMLElement, glide = false): void => {
       targetRef.current = el;
       anyShown.current = true;
       setLost(false);
       setLeaving(null);
+      setPending(null);
+      if (glide) setGliding(true);
       setShown({ index: at, box: boxOf(el) });
     };
 
@@ -158,15 +225,16 @@ export function useTour(props: TourProps): TourState {
     };
 
     // The same box TOUR_SETTLE_FRAMES frames running, or TOUR_SETTLE_MS at the most. After a scroll the box must first
-    // have moved, unless it has not moved by TOUR_SCROLL_START_MS (then it was where it would stay).
-    function settle(el: HTMLElement, then: () => void, scrolled = false): void {
+    // have moved, unless it has not moved by TOUR_SCROLL_START_MS (then it was where it would stay). With a `limit`, a box that
+    // has not come to rest by then calls `unsettled` instead.
+    function settle(el: HTMLElement, then: () => void, scrolled = false, limit?: { ms: number; unsettled: () => void }): void {
       const begun = performance.now();
       let last = boxOf(el);
       let calm = 0;
       let moved = !scrolled;
       const tick = (): void => {
         frame = 0;
-        if (!el.isConnected || !isVisible(el)) return poll();
+        if (!el.isConnected || !isVisible(el)) return limit === undefined ? poll() : limit.unsettled();
         const box = boxOf(el);
         if (sameBox(box, last)) calm += 1;
         else {
@@ -175,25 +243,50 @@ export function useTour(props: TourProps): TourState {
         }
         last = box;
         const waited = performance.now() - begun;
-        if ((calm >= TOUR_SETTLE_FRAMES && (moved || waited >= TOUR_SCROLL_START_MS)) || waited >= TOUR_SETTLE_MS) return then();
+        if ((calm >= TOUR_SETTLE_FRAMES && (moved || waited >= TOUR_SCROLL_START_MS)) || waited >= (limit?.ms ?? TOUR_SETTLE_MS)) {
+          if (limit !== undefined && calm < TOUR_SETTLE_FRAMES) return limit.unsettled();
+          return then();
+        }
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
     }
 
-    // between steps the card has faded out before its words change; then the target settles, is scrolled into view
-    // if it must be, settles again, and shows
+    // after the target has settled: in view, it shows; out of view, it is scrolled to, settles again, and shows
+    const arrive = (el: HTMLElement): void => {
+      settle(el, () => {
+        if (fits(el)) return show(el);
+        bringIntoView(el);
+        settle(el, () => show(el), true);
+      });
+    };
+
+    // The long way, between steps: the card has faded out before its words change; then the target settles, is scrolled into view
+    // if it must be, settles again, and shows. The first step waits for the dim to have faded in.
     function prepare(el: HTMLElement): void {
-      const since = awaySince.current;
-      const wait = anyShown.current && since !== null ? Math.max(0, since + transitionMs(cardRef.current) - performance.now()) : 0;
+      // the card begins to fade out when it goes away (now, if that has not been drawn yet)
+      const since = awaySince.current ?? performance.now();
+      const wait = anyShown.current
+        ? Math.max(0, since + transitionMs(cardRef.current) - performance.now())
+        : Math.max(0, mountedAt.current + tokenMs('--motion-slow') - performance.now());
       timer = setTimeout(() => {
         setContent(at);
-        settle(el, () => {
-          if (fits(el)) return show(el);
-          bringIntoView(el);
-          settle(el, () => show(el), true);
-        });
+        arrive(el);
       }, wait);
+    }
+
+    // The short way: the card stays, and the target is found where it is, in view and still. It then moves to its new place
+    // as the spotlight cross-fades and the words change. Anything else (it moves, it is out of view) is the long way.
+    function glide(el: HTMLElement): void {
+      const longWay = (): void => {
+        setPending(null);
+        prepare(el);
+      };
+      settle(el, () => {
+        if (!fits(el)) return longWay();
+        setContent(at);
+        show(el, true);
+      }, false, { ms: TOUR_GLIDE_STILL_MS, unsettled: longWay });
     }
 
     function skip(): void {
@@ -211,7 +304,12 @@ export function useTour(props: TourProps): TourState {
     function poll(): void {
       if (current === undefined) return;
       const el = findTourTarget(current.target, tries * TOUR_POLL_MS < live.current.preferMs);
-      if (el !== null) return prepare(el);
+      if (el !== null) return pendingGlide.current === at ? glide(el) : prepare(el);
+      if (pendingGlide.current === at) {
+        // the target is not here yet: not a glide after all
+        setPending(null);
+        pendingGlide.current = null;
+      }
       tries += 1;
       if (tries >= attempts) return skip();
       timer = setTimeout(poll, TOUR_POLL_MS);
@@ -295,11 +393,29 @@ export function useTour(props: TourProps): TourState {
     return () => document.removeEventListener('keydown', onKey);
   }, [isOpen, finish]);
 
-  // the spotlight closes and the card fades out at once, before the owner navigates
+  // Back or Next. A next target on the same page, already in view, is glided to: the card stays and only moves. Anything else closes
+  // the spotlight and fades the card out at once, before the owner navigates.
   const go = useCallback((way: 1 | -1, from: number) => {
+    if (closingRef.current || pendingGlide.current !== null) return;
+    const { steps: all } = live.current;
+    const here = all[from];
+    const next = all[from + way];
     direction.current = way;
-    setLeaving(from);
+    // a press while the card is still on its way is not another glide: the spotlight closes and the card fades, as for a scroll
+    const el = !glidingRef.current && here !== undefined && next !== undefined && samePage(here, next) ? findTourTarget(next.target, true) ?? findTourTarget(next.target) : null;
+    const inView = el !== null && (() => {
+      const box = boxOf(el);
+      return box.top >= 0 && box.top + box.height <= window.innerHeight - (isSheet() ? (cardRef.current?.offsetHeight ?? 0) + MARGIN : 0);
+    })();
+    if (inView && el !== null) {
+      pendingGlide.current = from + way;
+      setPending(from + way);
+    } else setLeaving(from);
     live.current.onIndexChange(from + way);
   }, []);
-  return { shown, away, content: content ?? index, position, labels, cardRef, finish, go };
+  useEffect(() => {
+    // a glide is settled one way or the other once the step is shown or given up
+    if (pending === null) pendingGlide.current = null;
+  }, [pending]);
+  return { shown, away, content: content ?? index, gliding, closing, position, labels, cardRef, finish, go };
 }

@@ -65,3 +65,35 @@ export const sameBox = (a: TourBox, b: TourBox): boolean => a.top === b.top && a
 
 /** Below 600 px the card is a sheet at the bottom of the screen. */
 export const isSheet = (): boolean => typeof window.matchMedia === 'function' && window.matchMedia('(width < 600px)').matches;
+
+/** The room around a target that the spotlight keeps (CSS: --space-1), and its corner (CSS: --radius-popover). tokens.css has both; a test reads them. */
+export const SPOT_PAD = 4;
+export const SPOT_RADIUS = 12;
+
+/** The target's box with the spotlight's room around it. */
+export const padded = (box: TourBox): TourBox => ({ left: box.left - SPOT_PAD, top: box.top - SPOT_PAD, width: box.width + 2 * SPOT_PAD, height: box.height + 2 * SPOT_PAD });
+
+/** Whether two boxes share any area. */
+export const overlaps = (a: TourBox, b: TourBox): boolean => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+const round = (box: TourBox): string => {
+  const { left: x, top: y, width: w, height: h } = box;
+  const r = Math.min(SPOT_RADIUS, w / 2, h / 2);
+  return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+};
+
+/**
+ * The dim as a `clip-path`: the whole screen less each target's room (up to two: the target the spotlight is leaving and the one it
+ * is coming to, so the dim itself is one surface that never changes while the two cut-outs fade). Even-odd, so a cut-out is a hole;
+ * two that overlap would fill in where they meet, so the second is left out (its spotlight then closes at once).
+ */
+export function dimPath(boxes: readonly (TourBox | null)[]): string {
+  const holes: TourBox[] = [];
+  for (const box of boxes) {
+    if (box === null) continue;
+    const room = padded(box);
+    if (holes.every((hole) => !overlaps(hole, room))) holes.push(room);
+  }
+  const big = 100000;
+  return `path(evenodd, "M${-big} ${-big}H${big}V${big}H${-big}Z${holes.map(round).join('')}")`;
+}
