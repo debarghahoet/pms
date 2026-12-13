@@ -14,7 +14,7 @@ const rule = (css: string, selector: string): string => new RegExp(`(?:^|\\n)\\s
 describe('list rows are 44 or 56 high, with no rule between rows (O-02c)', () => {
   it('Home getting started: a step is 56, two lines, with no border', () => {
     const css = read('home/components/checklist/checklist.module.css');
-    expect(rule(css, '.step')).toMatch(/block-size:\s*var\(--size-row-list\);/);
+    expect(rule(css, '.step')).toMatch(/min-block-size:\s*var\(--size-row-list\);/);
     expect(rule(css, '.step')).not.toMatch(/border/);
     expect(css).not.toMatch(/border-block-start:\s*var\(--size-border\) solid/);
     expect(rule(css, '.words > *')).toMatch(/white-space:\s*nowrap;/); // one line each, so the row never grows
@@ -22,7 +22,7 @@ describe('list rows are 44 or 56 high, with no rule between rows (O-02c)', () =>
 
   it('the review page\'s goals, targets, questions and grades: a figure is 56, with no gap or rule between them', () => {
     const css = read('reviews/review/context/context.module.css');
-    expect(rule(css, '.figure')).toMatch(/block-size:\s*var\(--size-row-list\);/);
+    expect(rule(css, '.figure')).toMatch(/min-block-size:\s*var\(--size-row-list\);/);
     expect(rule(css, '.list')).not.toMatch(/gap|border/);
     expect(rule(css, '.name')).toMatch(/white-space:\s*nowrap;/);
   });

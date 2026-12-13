@@ -14,7 +14,7 @@
     display: grid;
     align-content: center;
     gap: var(--space-1);
-    block-size: var(--size-row-list);
+    min-block-size: var(--size-row-list);
     min-inline-size: 0;
   }
 

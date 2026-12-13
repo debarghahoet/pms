@@ -130,17 +130,17 @@ describe('Tree', () => {
     expect(screen.getByRole('treegrid', { name: 'Objectives' }).textContent).toBe('No objectives yet');
   });
 
-  it('makes the toggle a 44 px target below 600 px, in a column that fits the 44 high row', async () => {
+  it('makes the toggle a touch-high target below 600 px (24 wide, 44 high, inside the 44 high row), so the label keeps its room', async () => {
     const css = await moduleCss(new URL('./Tree.module.css', import.meta.url));
     const narrow = css.slice(css.indexOf('@media (width < 600px)'));
-    expect(declarations(narrow, '.toggle').join()).toMatch(/inline-size:\s*var\(--size-control-touch\)/);
-    expect(declarations(narrow, '.row').join()).toMatch(/grid-template-columns:\s*var\(--size-control-touch\)/);
+    expect(declarations(narrow, '.toggle').join()).toMatch(/min-block-size:\s*var\(--size-control-touch\)/);
+    expect(declarations(css, '.toggle').join()).toMatch(/inline-size:\s*var\(--size-target-min\)/);
   });
 
   it('keeps every row a list row, 44 high for one line and 56 for two, with no rule between rows (O-02c)', async () => {
     const css = await moduleCss(new URL('./Tree.module.css', import.meta.url));
-    expect(declarations(css, '.item').join()).toMatch(/block-size:\s*var\(--size-row-regular\)/);
-    expect(declarations(css, '.root[data-lines="2"] .item').join()).toMatch(/block-size:\s*var\(--size-row-list\)/);
+    expect(declarations(css, '.item').join()).toMatch(/min-block-size:\s*var\(--size-row-regular\)/);
+    expect(declarations(css, '.root[data-lines="2"] .item').join()).toMatch(/min-block-size:\s*var\(--size-row-list\)/);
     expect(css).not.toMatch(/border-block-end:\s*var\(--size-border\) solid/);
     render(h(Tree, { label: 'Objectives', nodes: NODES, expandedKeys: new Set<string>(), onExpandedChange: () => undefined, lines: 2 }));
     expect(screen.getByRole('treegrid', { name: 'Objectives' }).getAttribute('data-lines')).toBe('2');

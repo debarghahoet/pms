@@ -15,12 +15,12 @@
     box-sizing: border-box;
     display: grid;
     align-items: center;
-    block-size: var(--size-row-regular);                      /* 44: one line */
+    min-block-size: var(--size-row-regular);                      /* 44: one line */
     padding-block: 0;
     padding-inline: calc(var(--space-2) + (var(--tree-item-level) - 1) * var(--space-6)) var(--space-2);
   }
   .root[data-lines="2"] .item {
-    block-size: var(--size-row-list);                         /* 56: two lines */
+    min-block-size: var(--size-row-list);                         /* 56: two lines */
   }
   .item[data-href] {
     cursor: pointer;
@@ -82,14 +82,14 @@
     gap: var(--space-3);
     min-inline-size: 0;
   }
-  /* below 600 px the toggle is a 44 px target, and it fits the 44 high row */
+  /* below 600 px the toggle is 24 wide and 44 high (a touch-high target that fits the 44 high row), so the label keeps the room */
   @media (width < 600px) {
     .row {
-      grid-template-columns: var(--size-control-touch) minmax(0, 1fr) auto;
       column-gap: var(--space-2);
     }
     .toggle {
-      inline-size: var(--size-control-touch);
+      aspect-ratio: auto;
+      min-block-size: var(--size-control-touch);
     }
   }
   .empty {
