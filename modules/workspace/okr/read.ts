@@ -116,7 +116,8 @@ function weeklyStmts(ctx: WsContext, view: View, periodKey: string, filters: Fil
   ];
 }
 
-const HAS_PREVIOUS: readonly View[] = ['mine', 'team', 'department', 'company'];
+/** The views that read the quarter before as well, for the tiles' change "vs last quarter" (the alignment tree is the `all` view). */
+const HAS_PREVIOUS: readonly View[] = ['mine', 'team', 'department', 'company', 'all'];
 
 function figures(items: readonly WsOkrObjectiveSummary[]): { total: number; averageProgress: number } {
   const sum = items.reduce((total, item) => total + item.progress, 0);

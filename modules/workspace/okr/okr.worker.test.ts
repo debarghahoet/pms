@@ -341,6 +341,8 @@ describe('lists and comparison', () => {
     expect((await api<WsOkrList>(org.managerA, 'API-200', { query: { view: 'all' } })).periodKey).toBe(PERIOD); // the current quarter by default
     const company = await list(org.reportB1, 'all', { level: 'company' });
     expect(company.items).toHaveLength(1);
+    // the alignment tree (the `all` view) reads the quarter before as well, so its average progress can say how it changed
+    expect((await list(org.managerA, 'all')).previous).toEqual({ total: 0, averageProgress: 0 });
   });
 });
 
