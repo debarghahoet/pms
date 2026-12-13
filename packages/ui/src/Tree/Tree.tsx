@@ -35,6 +35,8 @@ export interface TreeProps {
   onExpandedChange: (keys: Set<string>) => void;
   /** Shown when there are no nodes (an EmptyState, or a sentence). */
   empty?: ReactNode;
+  /** Lines in a row: 1 (44 high, the default) or 2 (56 high, a name and a quiet line). Every row is the same, so the list reads evenly (ui-standards 4, List row). */
+  lines?: 1 | 2;
   className?: string;
 }
 
@@ -74,7 +76,7 @@ function renderNode(node: TreeNode): ReactElement {
  * between rows, Right expands or enters, Left collapses or goes to the parent, Home and End jump,
  * typing a name finds it. Expansion is controlled. Rows are not selectable.
  */
-export function Tree({ label, nodes, expandedKeys, onExpandedChange, empty, className }: TreeProps): ReactElement {
+export function Tree({ label, nodes, expandedKeys, onExpandedChange, empty, lines = 1, className }: TreeProps): ReactElement {
   return (
     <AriaTree
       aria-label={label}
@@ -86,6 +88,7 @@ export function Tree({ label, nodes, expandedKeys, onExpandedChange, empty, clas
       {...(empty === undefined ? {} : { renderEmptyState: () => <div className={styles.empty}>{empty}</div> })}
       className={cx(styles.root, className)}
       data-component="tree"
+      data-lines={lines}
     >
       {renderNode}
     </AriaTree>
