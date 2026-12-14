@@ -6,6 +6,9 @@
     <title>Performance</title>
     <!-- D90, 11 §11.5: preload the latin Manrope file, so it is there at first paint (the latin-ext file loads only where it is used). The same file as @pms/ui/fonts.css. -->
     <link rel="preload" href="../../../packages/ui/src/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- React Aria's usePress injects a <style id="react-aria-pressable-style"> unless an element with that id exists. Its rule is in
+         styles/index.css (the served stylesheet), and style-src 'self' would block the injected tag with an error on every page. -->
+    <meta name="react-aria-pressable-style" id="react-aria-pressable-style" content="styles/index.css" />
   </head>
   <body>
     <div id="root"></div>

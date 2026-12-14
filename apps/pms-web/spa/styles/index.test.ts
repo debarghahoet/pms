@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import mainSource from '../main.tsx?raw';
 
@@ -95,5 +98,16 @@ describe('the SPA stylesheet (11 §13.1)', () => {
   it('is imported by main.tsx before anything else, so its layer order comes first in the bundle', () => {
     const firstImport = /^import\s+([^;]+);/m.exec(mainSource)?.[1];
     expect(firstImport).toBe("'./styles/index.css'");
+  });
+});
+
+describe('the pressable rule React Aria would inject', () => {
+  it('is served in the stylesheet, and the page carries the id that stops the injection (blocked by style-src self)', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const read = (path: string): string => readFileSync(resolve(here, path), 'utf8');
+    const id = /STYLE_ID = '([^']+)'/.exec(read('../../../../node_modules/react-aria/dist/private/interactions/usePress.mjs'))?.[1];
+    expect(id).toBe('react-aria-pressable-style');
+    expect(read('../index.html')).toContain(`id="${id}"`);
+    expect(read('./index.css')).toMatch(/\[data-react-aria-pressable\]\s*\{\s*touch-action: pan-x pan-y pinch-zoom;/);
   });
 });
