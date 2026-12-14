@@ -138,12 +138,16 @@ jobs:
           jobs=$(live apps/pms-jobs/wrangler.toml)
           bookmark=$(npx wrangler d1 time-travel info DB --json --config apps/pms-web/wrangler.toml | jq -r '.bookmark')
           test -n "$bookmark" && test "$bookmark" != null
+          # where the database answers from, as D1 reports it on a read (informational: never fails the release)
+          region=$(npx wrangler d1 execute DB --remote --config apps/pms-web/wrangler.toml --command "SELECT 1 AS one" --json 2>/dev/null \
+            | jq -r '[.[] | .meta.served_by_region? // empty] | first // "not reported"' || echo "not reported")
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
           {
             echo "### Production: $GITHUB_REF_NAME ($GITHUB_SHA)"
             echo "- Live before: pms-web ${web:-none}, pms-jobs ${jobs:-none}"
             echo "- D1 Time Travel bookmark before migrations: \`$bookmark\`"
+            echo "- D1 served by region: \`$region\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apply migrations to pms-prod (D70)

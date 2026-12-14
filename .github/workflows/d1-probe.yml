@@ -1,0 +1,59 @@
+# A manual check on staging's real D1, read by hand from the run's summary:
+#  1. A write's history rows are made only when its UPDATE matched a row: `changes() > 0`, straight after the UPDATE and
+#     down a chain of conditional INSERTs (modules/workspace/core/db.ts, CHANGED). Local D1 holds that; this checks
+#     Cloudflare's own D1 does, on a scratch table that is created and dropped in the same call.
+#  2. Where the database answers from (D1 reports it on a query's result as meta.served_by_region, when it does).
+# Staging only. Nothing else in the database is read or written.
+name: d1-probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main' && vars.STAGING_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: changes() carries down a chain, and the database's region
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          sql="DROP TABLE IF EXISTS probe_batch_changes; CREATE TABLE probe_batch_changes (id INTEGER PRIMARY KEY, v INTEGER NOT NULL);"
+          sql+=" INSERT INTO probe_batch_changes (id, v) VALUES (1, 0); UPDATE probe_batch_changes SET v = 1 WHERE id = 1;"
+          sql+=" INSERT INTO probe_batch_changes (id, v) SELECT 2, changes() WHERE changes() > 0;"
+          sql+=" INSERT INTO probe_batch_changes (id, v) SELECT 3, changes() WHERE changes() > 0;"
+          sql+=" UPDATE probe_batch_changes SET v = 9 WHERE id = 999;"
+          sql+=" INSERT INTO probe_batch_changes (id, v) SELECT 4, changes() WHERE changes() > 0;"
+          sql+=" INSERT INTO probe_batch_changes (id, v) SELECT 5, changes() WHERE changes() > 0;"
+          sql+=" SELECT group_concat(id || ':' || v, ',') AS got FROM probe_batch_changes; DROP TABLE probe_batch_changes;"
+          npx wrangler d1 execute pms-staging --env staging --remote --config apps/pms-web/wrangler.toml --command "$sql" --json > out.json
+          got=$(jq -r '[.[] | .results[]? | .got? // empty] | first // "none"' out.json)
+          region=$(jq -r '[.[] | .meta.served_by_region? // empty] | first // "not reported"' out.json)
+          primary=$(jq -r '[.[] | .meta.served_by_primary? // empty] | first // "not reported"' out.json)
+          {
+            echo "### D1 probe on pms-staging"
+            echo "- changes() chain: \`$got\` (expected \`1:1,2:1,3:1\`)"
+            echo "- served by region: \`$region\`, by the primary: \`$primary\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$got" = "1:1,2:1,3:1"
