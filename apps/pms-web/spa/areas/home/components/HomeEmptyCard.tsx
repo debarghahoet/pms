@@ -5,12 +5,14 @@ import { EmptyCard, type EmptyCardProps } from '@pms/ui';
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
-export interface HomeEmptyCardProps extends Omit<EmptyCardProps, 'action'> {
+type OmitAction<T> = T extends unknown ? Omit<T, 'action'> : never;
+
+export type HomeEmptyCardProps = OmitAction<EmptyCardProps> & {
   /** The one way to fill it: where it goes, and what the button says. Left out, no button. */
   action?: { href: string; label: string };
-}
+};
 
 export function HomeEmptyCard({ action, ...card }: HomeEmptyCardProps): ReactNode {
   const navigate = useNavigate();
-  return <EmptyCard {...card} {...(action === undefined ? {} : { action: { label: action.label, onPress: () => void navigate({ href: action.href }) } })} />;
+  return <EmptyCard {...(card as OmitAction<EmptyCardProps>)} {...(action === undefined ? {} : { action: { label: action.label, onPress: () => void navigate({ href: action.href }) } })} />;
 }

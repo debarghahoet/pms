@@ -1,7 +1,7 @@
 // The workspace's page layout primitives (docs/dev/workspace-ui.md): a page with its header, sections, a card grid,
 // and the three states every read has besides its data: loading, failed and empty. Every workspace page is built from
 // these, so the pages line up and a page's skeleton stands in the boxes its data lands in.
-import { Card, EmptyState, InlineMessage, PageHeader, type PageHeaderProps, SKELETON_ROWS, SkeletonBar, cx } from '@pms/ui';
+import { Card, EmptyState, InlineMessage, PageHeader, type PageHeaderProps, type PlaceholderSpec, SKELETON_ROWS, SkeletonBar, cx } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import { type ReactElement, type ReactNode, useEffect, useId, useState } from 'react';
 import { TryAgain } from '../routing/outcomes.tsx';
@@ -158,6 +158,8 @@ export interface PageEmptyProps {
   level?: 2 | 3;
   /** `compact`: the words and the action in one row, for a panel on a dashboard (the kit's EmptyState `size`). */
   size?: 'regular' | 'compact';
+  /** The ghost behind the line, always chosen: `{ kind: 'rows' }` for a panel that stands alone, `false` inside a DataTable's `empty`, which draws the ghost in its own columns. */
+  placeholder: PlaceholderSpec | false;
 }
 
 /**
@@ -166,8 +168,8 @@ export interface PageEmptyProps {
  */
 export const EMPTY_PANEL_ROWS = 6;
 
-export function PageEmpty({ title, action, reserveRows = EMPTY_PANEL_ROWS, level = 2, size = 'regular' }: PageEmptyProps): ReactElement {
-  return <EmptyState title={title} action={action} headingLevel={level} bordered size={size} reserveRows={reserveRows} />;
+export function PageEmpty({ title, action, reserveRows = EMPTY_PANEL_ROWS, level = 2, size = 'regular', placeholder }: PageEmptyProps): ReactElement {
+  return <EmptyState title={title} action={action} headingLevel={level} bordered size={size} reserveRows={reserveRows} placeholder={placeholder} />;
 }
 
 const BAR_WIDTHS = [

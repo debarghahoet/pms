@@ -52,7 +52,7 @@ export function OneOnOnesPage(): ReactNode {
         <Dash>
           {data === null ? (
             <DashRow height="chart" columns="1">
-              <EmptyCard heading={ONE_ON_ONES.list.card[tab === 'actions' ? 'actions' : tab]} icon="calendar" message={ONE_ON_ONES.failed} action={{ label: ONE_ON_ONES.list.tryAgain, onPress: () => void router.invalidate() }} />
+              <EmptyCard kind="rows" heading={ONE_ON_ONES.list.card[tab === 'actions' ? 'actions' : tab]} icon="calendar" message={ONE_ON_ONES.failed} action={{ label: ONE_ON_ONES.list.tryAgain, onPress: () => void router.invalidate() }} />
             </DashRow>
           ) : (
             <>

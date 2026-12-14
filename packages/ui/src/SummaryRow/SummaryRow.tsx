@@ -24,7 +24,7 @@ export interface SummaryRowProps {
   'aria-label': string;
   /**
    * For a summary row that stands in a dashboard row (a row token high, rule 3.3): the card is as tall as the row, the columns sit in its
-   * middle, and what does not fit (a phone, where they wrap) scrolls inside. Leave it out on a detail page, where the row is its content's height.
+   * middle, and on a phone (below 600) the columns are one row that swipes sideways, a label-over-value column to a stop, so nothing hides in an inner scroll. Leave it out on a detail page, where the row is its content's height.
    */
   fixed?: boolean;
   className?: string;

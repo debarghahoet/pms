@@ -70,7 +70,7 @@ export function PeopleCard({ people, search, today }: PeopleCardProps): ReactNod
         rows={paged.rows}
         rowKey={(m) => m.person.id}
         rowHref={(m) => teamHref({ ...search, person: m.person.id })}
-        {...(shown.length === 0 && search.show !== undefined ? { empty: <EmptyState title={P.noMatch[search.show]} /> } : {})}
+        {...(shown.length === 0 && search.show !== undefined ? { empty: <EmptyState title={P.noMatch[search.show]} placeholder={false} /> } : {})}
       />
     </Card>
   );

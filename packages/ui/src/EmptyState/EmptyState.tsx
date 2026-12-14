@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { cx } from '../cx.ts';
-import { Placeholder, type PlaceholderKind } from '../Placeholder/Placeholder.tsx';
+import { Placeholder, type PlaceholderSpec } from '../Placeholder/Placeholder.tsx';
 import styles from './EmptyState.module.css';
 
 export interface EmptyStateProps {
@@ -27,30 +27,30 @@ export interface EmptyStateProps {
    */
   size?: 'regular' | 'compact';
   /**
-   * The static placeholder behind the line (ui-standards 4, Empty card), so an empty panel never looks blank. By default a panel that
-   * reserves four rows or more holds a table's ghost (a header and three rows), a smaller one three quiet rows, and a compact one
-   * none. `false` leaves it out.
+   * The static placeholder behind the line (ui-standards 4, Empty card), so an empty panel never looks blank. Always chosen, never a default: a
+   * list's `{ kind: 'rows' }`, a chart's kind, or `{ kind: 'table', columns }` in the table's own columns. `false` for a state that sits
+   * where one is drawn already (a table draws its own under the state it is given) or that has no room for one (a compact line).
    */
-  placeholder?: PlaceholderKind | false;
+  placeholder: PlaceholderSpec | false;
   className?: string;
 }
 
 /** The empty state of a list or a panel: one muted, centred line (the title) and at most one action. */
-export function EmptyState({ title, action, headingLevel = 3, reserveRows, bordered = false, size = 'regular', placeholder, className }: EmptyStateProps): ReactElement {
+export function EmptyState({ title, action, headingLevel = 3, reserveRows, bordered = false, placeholder, size = 'regular', className }: EmptyStateProps): ReactElement {
   const Heading = `h${headingLevel}` as const;
   const rows = reserveRows !== undefined && Number.isFinite(reserveRows) ? Math.max(0, Math.floor(reserveRows)) : 0;
-  // every empty panel holds a placeholder (O-36): a table's when it reserves a table's rows, three quiet rows otherwise; a compact one has no room
-  const ghost = placeholder === undefined ? (size === 'compact' ? false : rows >= 4 ? 'table' : 'rows') : placeholder;
+  // every empty panel holds a placeholder (O-36), the one it is given
+  const ghost = placeholder;
   return (
     <div
       className={cx(styles.root, className)}
       data-component="empty-state"
       data-bordered={bordered || undefined}
       data-size={size === 'compact' ? 'compact' : undefined}
-      data-ghost={ghost === false ? undefined : ghost}
+      data-ghost={ghost === false ? undefined : ghost.kind}
       {...(rows > 0 ? { style: { '--empty-rows': rows } as CSSProperties } : {})}
     >
-      {ghost === false ? null : <Placeholder kind={ghost} />}
+      {ghost === false ? null : ghost.kind === 'table' ? <Placeholder kind="table" columns={ghost.columns} /> : <Placeholder kind={ghost.kind} />}
       <div className={styles.message}>
         <Heading className={styles.title}>{title}</Heading>
       </div>

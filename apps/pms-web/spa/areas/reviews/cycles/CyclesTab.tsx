@@ -41,7 +41,7 @@ export function CyclesTab(): ReactNode {
     <ReviewsFrame tabs={tabs} current="cycles" actions={create(REVIEWS.cycles.create)}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
       {latest === undefined ? (
-        <PageEmpty title={REVIEWS.cycles.empty.title} />
+        <PageEmpty title={REVIEWS.cycles.empty.title} placeholder={{ kind: 'rows' }} />
       ) : (
         <>
           <CycleTiles cycle={latest} href={open(latest.id)} />

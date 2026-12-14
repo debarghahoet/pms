@@ -196,8 +196,8 @@ describe('DataTable', () => {
     expect(block('.cell')).toMatch(/grid-template-columns:\s*subgrid;/);                        // every value in a card starts at the same x
     expect(block('.cell')).toMatch(/grid-column:\s*1 \/ -1;/);
     expect(block('.cellLabel')).toMatch(/overflow-wrap:\s*normal;/);                              // "Assessment", never "Assess / ment"
-    expect(block('.emptyCell')).toMatch(/grid-column:\s*1 \/ -1;/);
-    const value = /\.root\[data-truncate\] \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) {([^}]*)}/.exec(stacked)?.[1] ?? '';
+    // every cell, the title line too: nothing in a stacked row is cut (O-13)
+    const value = /\.root\[data-truncate\] \.cell {([^}]*)}/.exec(stacked)?.[1] ?? '';
     expect(value).toMatch(/white-space:\s*normal;/);
     expect(value).toMatch(/overflow:\s*visible;/);
     expect(stacked).toMatch(/> \.content {[^}]*flex-wrap:\s*wrap;/);

@@ -142,6 +142,26 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
       : <td key={column.id} role="cell" {...shared}>{inner}</td>;
   };
 
+  // with nothing to show the table is its ghost: no header row of real labels, no body of one cell, but the one placeholder drawn in this
+  // table's own columns with the empty state's line centred over it, the same as an empty card of a table (O-02). The caption stays for assistive tech.
+  if (isEmpty && empty !== undefined) {
+    return (
+      <div
+        className={cx(styles.root, className)}
+        data-component="data-table"
+        data-density={density}
+        data-empty="true"
+        {...(flush ? { 'data-flush': '' } : {})}
+        style={{ '--columns': Math.max(1, columns.length) } as CSSProperties}
+      >
+        <VisuallyHidden elementType="span">{caption}</VisuallyHidden>
+        <div className={styles.emptyBox}>
+          <Placeholder kind="table" columns={columns} className={styles.ghost} />
+          <div className={styles.emptyOver}>{empty}</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className={cx(styles.root, className)}
@@ -192,16 +212,6 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
                 </tr>
               ))
             : null}
-          {isEmpty && empty !== undefined ? (
-            <tr role="row" className={styles.row} data-empty="true">
-              <td role="cell" colSpan={columns.length} className={styles.emptyCell}>
-                <div className={styles.emptyBox}>
-                  <Placeholder kind="table" className={styles.ghost} />
-                  <div className={styles.emptyOver}>{empty}</div>
-                </div>
-              </td>
-            </tr>
-          ) : null}
           {loading
             ? null
             : rows.map((row) => {

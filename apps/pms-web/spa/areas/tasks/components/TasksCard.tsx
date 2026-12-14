@@ -18,7 +18,7 @@ export interface TasksCardProps extends Pick<TaskRowProps, 'canStart' | 'heldRea
 }
 
 export function TasksCard({ rows, shared, message, canStart, heldReasonId }: TasksCardProps): ReactNode {
-  if (message !== undefined) return <EmptyCard heading={TASKS.card.heading} info={TASKS.card.info} icon="tasks" message={message.text} {...(message.action === undefined ? {} : { action: message.action })} />;
+  if (message !== undefined) return <EmptyCard kind="rows" heading={TASKS.card.heading} info={TASKS.card.info} icon="tasks" message={message.text} {...(message.action === undefined ? {} : { action: message.action })} />;
   return (
     <Card as="section" fixed padding="sm" icon="tasks" heading={TASKS.card.heading} info={TASKS.card.info} {...(shared === '' ? {} : { footer: <span className={styles.shared}>{TASKS.card.sharedFoot(shared)}</span> })}>
       {rows === null ? (

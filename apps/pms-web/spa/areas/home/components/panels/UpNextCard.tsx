@@ -17,7 +17,7 @@ export interface UpNextCardProps {
 }
 
 export function UpNextCard({ meetings, today }: UpNextCardProps): ReactNode {
-  if (meetings.length === 0) return <HomeEmptyCard icon="calendar" heading={U.title} message={U.empty} />;
+  if (meetings.length === 0) return <HomeEmptyCard icon="calendar" kind="rows" heading={U.title} message={U.empty} />;
   return (
     <Card
       as="section"
@@ -36,7 +36,7 @@ export function UpNextCard({ meetings, today }: UpNextCardProps): ReactNode {
       <ul className={styles.people} role="list">
         {meetings.map((meeting) => (
           <li key={meeting.id} className={styles.person}>
-            <Avatar name={meeting.with.displayName} />
+            <Avatar name={meeting.with.displayName} size="sm" />
             <Link variant="standalone" href={`/one-on-ones/meetings/${meeting.id}`} className={cx(styles.personLink)}>
               <span className={styles.personName}>{meeting.with.displayName}</span>
               <span className={styles.personWhen}>{whenText(meeting.scheduledOn, today, meeting.startTime)}</span>

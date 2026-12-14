@@ -204,9 +204,13 @@
     cursor: pointer;
   }
 
-  /* the empty body keeps the 5 skeleton rows' height: 5 × 44 (each row, the last one too, carries its 1 px rule) */
-  .emptyCell {
-    padding: 0;
+  /* an empty table is its ghost (the placeholder in the table's own columns) with the empty state's line centred over it, no header row and no blank
+     strip; it keeps the 5 skeleton rows' height (5 × 44) and, in a card, fills the card's body */
+  .root[data-empty] {
+    display: grid;
+  }
+  .root[data-empty][data-flush] {
+    block-size: 100%;
   }
   .emptyBox {
     position: relative;                                       /* the placeholder fills it, the empty state sits over it */
@@ -283,26 +287,27 @@
     .cell[data-align="end"] > .content {
       justify-content: flex-start;
     }
-    /* a stacked row has no fixed height, so a value is never cut: it wraps (to a second line when it must) instead of fading out. The title line keeps its one line. */
-    .root[data-truncate] .cell:not([data-row-header], [data-header="hidden"]) {
+    /* a stacked row has no fixed height, so nothing in it is ever cut: the title line wraps like every value (white-space normal, anywhere-breaking,
+       no one-line box, no fade) instead of stopping mid-letter (O-13). */
+    .root[data-truncate] .cell {
       overflow: visible;
       white-space: normal;
     }
-    .root[data-truncate] .cell:not([data-row-header], [data-header="hidden"]) > .content {
+    .root[data-truncate] .cell > .content {
       flex-wrap: wrap;
       overflow: visible;
       mask-image: none;
     }
-    /* a value wraps, whatever the app's cell wraps it in: a one-line wrapper (nowrap) or a long unbroken word would run past the card's edge.
+    /* text wraps, whatever the app's cell wraps it in: a one-line wrapper (nowrap) or a long unbroken word would run past the card's edge.
        White-space normal, min-width 0 and anywhere-breaking go to the cell, its content and every box in it but the chips, which are one line. */
-    .cell:not([data-row-header], [data-header="hidden"]),
-    .cell:not([data-row-header], [data-header="hidden"]) > .content,
-    .root .cell:not([data-row-header], [data-header="hidden"]) > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"])) {
+    .cell,
+    .cell > .content,
+    .root .cell > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"])) {
       min-inline-size: 0;
       white-space: normal;
       overflow-wrap: anywhere;
     }
-    .root .cell:not([data-row-header], [data-header="hidden"]) > .content :is(a, button:not([data-shape="icon"])) {
+    .root .cell > .content :is(a, button:not([data-shape="icon"])) {
       overflow: visible;                                      /* a link wider than its line wraps its own words and keeps its ring, so nothing is cut */
     }
     .cell:is([data-row-header], [data-header="hidden"]) > .content {
@@ -316,20 +321,9 @@
     .root[data-truncate] .cell:has(:focus-visible, [data-focus-visible]) {
       overflow: visible;
     }
-    .emptyCell {
-      display: block;
-      grid-column: 1 / -1;
-    }
-    .row[data-empty] {
-      padding: 0;
-    }
-    /* up to 5 stacked skeleton rows (each is 2 × 12 padding + its lines, 24 each and 8 apart, + 1 rule; the last has no rule), but never taller than a
-       panel row: a wide table's five stacked rows are over a thousand high, and the line centred in that is scrolled out of a card's view (O-20b) */
+    /* the stacked ghost's three rows (the first cell on a line of its own, the rest two to a line) are as tall as a panel row, whatever the columns */
     .root[data-density] .emptyBox {
-      min-block-size: min(
-        calc(5 * (var(--space-6) + var(--columns) * var(--size-chip) + (var(--columns) - 1) * var(--space-2) + var(--size-border)) - var(--size-border)),
-        var(--layout-row-panel-touch)
-      );
+      min-block-size: var(--layout-row-panel-touch);
     }
   }
 }

@@ -18,7 +18,7 @@ export function AttentionCard({ rows }: { rows: readonly AttentionRow[] }): Reac
   const [all, setAll] = useState(false);
   const more = rows.length > ATTENTION_FIRST;
   if (rows.length === 0) {
-    return <HomeEmptyCard icon="tasks" heading={A.title} message={A.empty} />;
+    return <HomeEmptyCard icon="tasks" kind="rows" heading={A.title} message={A.empty} />;
   }
   return (
     <Card

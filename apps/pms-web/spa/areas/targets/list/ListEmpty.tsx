@@ -18,11 +18,14 @@ export interface ListEmptyProps extends ListState {
  * own empty list points to the team's.
  */
 export function ListEmpty({ team, scope, hasTargets, access, onOpenTeam, onClearFilters }: ListEmptyProps): ReactNode {
+  // the team's table draws its own ghost in its columns under this line; My targets' cards stand on their own
+  const ghost = team ? false : ({ kind: 'rows' } as const);
   if (hasTargets) {
     return (
       <PageEmpty
         title={TARGETS.noMatch.message}
         level={2}
+        placeholder={ghost}
         action={
           <Button variant="quiet" size="sm" onPress={onClearFilters}>
             {TARGETS.noMatch.action}
@@ -36,6 +39,7 @@ export function ListEmpty({ team, scope, hasTargets, access, onOpenTeam, onClear
     <PageEmpty
       title={emptyCopy({ team, scope })}
       level={2}
+      placeholder={ghost}
       action={
         action === null ? null : (
           <Button variant="quiet" size="sm" onPress={onOpenTeam}>

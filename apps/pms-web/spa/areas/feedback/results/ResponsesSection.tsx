@@ -31,7 +31,7 @@ export function ResponsesSection({ data }: { data: WsFeedbackResults }): ReactNo
   return (
     <DashRow height="chart" columns="1">
       {data.responses.length === 0 ? (
-        <EmptyCard heading={R.title} info={R.note} icon="users" message={R.empty} />
+        <EmptyCard kind="rows" heading={R.title} info={R.note} icon="users" message={R.empty} />
       ) : (
         <Card as="section" fixed padding="sm" icon="users" heading={R.title} info={R.note}>
           <ul className={styles.questions} role="list">

@@ -4,5 +4,5 @@ import { EmptyState } from '@pms/ui';
 import type { ReactNode } from 'react';
 
 export function PanelEmpty({ title, action }: { title: string; action?: ReactNode }): ReactNode {
-  return <EmptyState title={title} headingLevel={3} bordered {...(action === undefined || action === null ? {} : { action })} />;
+  return <EmptyState title={title} headingLevel={3} bordered placeholder={{ kind: 'rows' }} {...(action === undefined || action === null ? {} : { action })} />;
 }

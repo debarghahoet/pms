@@ -64,7 +64,7 @@ export function PersonBody({ data, admin, hrefOf, headingLevel }: PersonBodyProp
   return (
     <div className={styles.details}>
       <div className={styles.head}>
-        <Avatar name={person.displayName} size="lg" />
+        <Avatar name={person.displayName} />
         <Name>{PEOPLE.role(person.designation, person.department?.name ?? null) || PEOPLE.noDesignation}</Name>
       </div>
       <SummaryList items={items} />

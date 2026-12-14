@@ -129,7 +129,7 @@ describe('Feedback: the response drawer', () => {
     expect(await screen.findByRole('dialog', { name: 'Feedback for Report A1' })).toBeTruthy();
   });
 
-  it('is the same box while the request loads as when it has loaded: panel, one scrolling body, and the footer with its buttons', async () => {
+  it('is the same box while the request loads as when it has loaded: panel, one scrolling body, and the footer with Previous, Next and the hint in the slots a stepped form has (O-32)', async () => {
     let release: (answer: WsFeedbackDetail) => void = () => undefined;
     const held = new Promise<WsFeedbackDetail>((resolve) => (release = resolve));
     const worker = signedIn({}, { ...overview(() => OVERVIEW), ...on(WS_FEEDBACK_ENDPOINTS['API-262'], () => held), ...sendsOk });
@@ -137,12 +137,14 @@ describe('Feedback: the response drawer', () => {
     const panel = await drawer();
     expect(panel.querySelector('[data-part="drawer-pending"]')).toBeTruthy();
     const loading = drawerBox(panel);
-    expect(within(panel).getByRole('button', { name: T.submit }).getAttribute('aria-disabled')).toBe('true'); // held, with its reason
-    await act(async () => release(DETAIL));
-    await within(panel).findByRole('textbox', { name: QUESTIONS[1]?.text ?? '' });
+    // the default set of questions comes a part at a time, so the held footer is the stepped one: Next held with its reason, the send in the slot after it
+    expect(within(panel).getByRole('button', { name: T.steps.next }).getAttribute('aria-disabled')).toBe('true');
+    expect(within(panel).getByRole('button', { name: T.steps.previous }).getAttribute('aria-disabled')).toBe('true');
+    await act(async () => release(LONG));
+    await within(panel).findByRole('radiogroup', { name: new RegExp(QUESTIONS[0]?.text ?? '') });
     expect(panel.querySelector('[data-part="drawer-pending"]')).toBeNull();
     expect(drawerBox(panel)).toEqual(loading);
-    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: false, buttons: 2 } });
+    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: false, buttons: 3 } });
   });
 
   it('declines with a reason from the drawer, and closes', async () => {

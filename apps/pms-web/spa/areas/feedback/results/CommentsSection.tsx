@@ -13,7 +13,7 @@ export function CommentsSection({ data }: { data: WsFeedbackResults }): ReactNod
   return (
     <DashRow height="chart" columns="1">
       {withComments.length === 0 ? (
-        <EmptyCard heading={R.title} info={R.note} icon="message" message={R.empty} />
+        <EmptyCard kind="rows" heading={R.title} info={R.note} icon="message" message={R.empty} />
       ) : (
         <Card as="section" fixed padding="sm" icon="message" heading={R.title} info={R.note}>
           <ul className={styles.questions} role="list">

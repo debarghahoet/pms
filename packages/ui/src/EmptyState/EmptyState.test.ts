@@ -7,12 +7,14 @@ import { EmptyState } from './EmptyState.tsx';
 
 afterEach(cleanup);
 
+const ROWS = { kind: 'rows' } as const;
 const root = (): HTMLElement => document.querySelector<HTMLElement>('[data-component="empty-state"]')!;
 
 describe('EmptyState', () => {
   it('is one line (the title) and at most one action: children and a second action are no longer drawn', () => {
     render(h(EmptyState, {
       title: 'No goals yet.',
+      placeholder: { kind: 'rows' },
       action: h('button', null, 'Add a goal'),
       secondaryAction: h('a', { href: '/help/goals' }, 'How goals work'),
     }, 'Goals you own or contribute to appear here.'));
@@ -34,7 +36,7 @@ describe('EmptyState', () => {
   });
 
   it('leaves out what it has nothing for, and takes its heading level from the page', () => {
-    render(h(EmptyState, { title: 'No feedback requests', headingLevel: 2 }));
+    render(h(EmptyState, { placeholder: ROWS, title: 'No feedback requests', headingLevel: 2 }));
     expect(screen.getByRole('heading', { level: 2 })).toBeTruthy();
     // the three quiet rows behind it (O-36) and the line: no paragraph, no actions
     expect(root().children).toHaveLength(2);
@@ -45,21 +47,21 @@ describe('EmptyState', () => {
   });
 
   it('reserves whole rows of block size, and can draw its own card', () => {
-    render(h(EmptyState, { title: 'No one-on-ones yet', reserveRows: 6.9, bordered: true }));
+    render(h(EmptyState, { placeholder: ROWS, title: 'No one-on-ones yet', reserveRows: 6.9, bordered: true }));
     expect(root().style.getPropertyValue('--empty-rows')).toBe('6');
     expect(root().getAttribute('data-bordered')).toBe('true');
   });
 
   it('ignores a reserve that is not a positive number', () => {
-    render(h(EmptyState, { title: 'Nothing here', reserveRows: Number.NaN }));
+    render(h(EmptyState, { placeholder: ROWS, title: 'Nothing here', reserveRows: Number.NaN }));
     expect(root().style.getPropertyValue('--empty-rows')).toBe('');
   });
 
   it('is centred by default and a row of words and action when compact', () => {
-    render(h(EmptyState, { title: 'No goals', action: h('button', null, 'Add') }));
+    render(h(EmptyState, { placeholder: ROWS, title: 'No goals', action: h('button', null, 'Add') }));
     expect(root().getAttribute('data-size')).toBeNull();
     cleanup();
-    render(h(EmptyState, { title: 'No goals', size: 'compact', action: h('button', null, 'Add') }));
+    render(h(EmptyState, { placeholder: ROWS, title: 'No goals', size: 'compact', action: h('button', null, 'Add') }));
     expect(root().getAttribute('data-size')).toBe('compact');
   });
 });

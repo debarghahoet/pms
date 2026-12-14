@@ -85,9 +85,9 @@ export function CalibrationList({ rows, scale, hrefOf, todo, onShow, onShowAll }
         hrefOf={hrefOf}
         empty={
           todo ? (
-            <PageEmpty title={C.tiles.allSet} level={3} action={<Button variant="quiet" onPress={onShowAll}>{REVIEWS.team.noMatch.action}</Button>} />
+            <PageEmpty title={C.tiles.allSet} level={3} placeholder={false} action={<Button variant="quiet" onPress={onShowAll}>{REVIEWS.team.noMatch.action}</Button>} />
           ) : (
-            <PageEmpty title={C.tiles.nobody} level={3} />
+            <PageEmpty title={C.tiles.nobody} level={3} placeholder={false} />
           )
         }
       />

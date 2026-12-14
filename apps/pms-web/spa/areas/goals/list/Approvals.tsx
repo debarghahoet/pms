@@ -32,7 +32,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
           rows={paged.rows}
           rowKey={(goal) => goal.id}
           rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
-          empty={<PageEmpty title={GOALS.empty.approvals} level={3} />}
+          empty={<PageEmpty title={GOALS.empty.approvals} level={3} placeholder={false} />}
         />
       </Card>
     </DashRow>

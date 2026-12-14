@@ -5,6 +5,7 @@
   /* in a dashboard row (a row token high, rule 3.3, `fixed`) the columns sit in the middle of the card; content-sized, nothing changes */
   .root {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: center;
     min-block-size: 100%;
     min-inline-size: 0;
@@ -31,6 +32,27 @@
   @media (width < 600px) {
     .list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* in a dashboard row (a fixed card, 136 high) the card does not grow, so the columns are one row that swipes sideways, one label-over-value
+       column to a stop and the next peeking in at the edge, like the KPI strips: nothing wraps into a second line that would hide in an inner
+       scroll (O-03). The 4 of room round it holds a link's focus ring inside the scroller's clip. */
+    :global([data-fixed]) .list {
+      grid-auto-flow: column;
+      grid-template-columns: none;
+      grid-auto-columns: minmax(calc(var(--space-16) * 2), max-content);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--space-1);
+      scrollbar-width: none;                                  /* swiped: the next column peeking in is the cue, as in a KPI strip */
+      padding-inline: var(--space-1);
+      margin-inline: calc(-1 * var(--space-1));
+    }
+    :global([data-fixed]) .list::-webkit-scrollbar {
+      display: none;
+    }
+    :global([data-fixed]) .column {
+      scroll-snap-align: start;
     }
   }
   .column {

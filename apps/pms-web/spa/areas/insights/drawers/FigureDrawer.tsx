@@ -32,7 +32,7 @@ export function FigureDrawer({ figure, items, onOpenChange }: FigureDrawerProps)
       onOpenChange={onOpenChange}
     >
       {figure === undefined ? null : people.length === 0 ? (
-        <EmptyState title={INSIGHTS.drawer.none} />
+        <EmptyState title={INSIGHTS.drawer.none} placeholder={{ kind: 'rows' }} />
       ) : (
         <ul className={styles.people}>
           {people.map(({ item, count }) => (

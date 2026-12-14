@@ -73,7 +73,7 @@ export type { AvatarProps } from './Avatar/Avatar.tsx';
 export { Card } from './Card/Card.tsx';
 export type { CardExpand, CardProps } from './Card/Card.tsx';
 export { EmptyBody, Placeholder } from './Placeholder/Placeholder.tsx';
-export type { EmptyBodyProps, PlaceholderKind, PlaceholderProps } from './Placeholder/Placeholder.tsx';
+export type { EmptyBodyProps, PlaceholderColumn, PlaceholderKind, PlaceholderProps, PlaceholderSpec } from './Placeholder/Placeholder.tsx';
 export { EmptyCard } from './Card/EmptyCard.tsx';
 export type { EmptyCardProps } from './Card/EmptyCard.tsx';
 export { DataTable, columnOrderViolations } from './DataTable/DataTable.tsx';
