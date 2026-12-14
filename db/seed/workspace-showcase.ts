@@ -264,17 +264,17 @@ const LAST_GOALS: readonly GoalPlan[] = [
     weight: 60,
     keyResults: [kr('Roadmap items agreed', 'number', 0, 15, 11, 'fast', { unit: 'items' }), kr('Items delivered on the date', 'percent', 0, 80, 56)],
   },
-  { person: 'tech.manager.a', title: 'Hold monthly career talks', weight: 40, keyResults: [kr('Career talks held', 'number', 0, 21, 15, 'steady', { unit: 'talks' })] },
+  { person: 'tech.manager.a', title: 'Hold monthly career talks', weight: 40, keyResults: [kr('Career talks held', 'number', 0, 21, 18, 'steady', { unit: 'talks' })] },
   // every other report of Tech Manager A has a closed quarter too, so "vs last quarter" reads on each person's page as it does on the team's
   { person: 'tech.engineer.02', title: 'Stabilise the billing tests', weight: 100, keyResults: [kr('Flaky billing tests', 'number', 18, 0, 10, 'fast', { unit: 'tests', wobbles: true }), kr('Tests moved to the new runner', 'percent', 0, 100, 52)] },
   { person: 'tech.engineer.03', title: 'Finish the audit log design', weight: 60, keyResults: [kr('Design sections agreed', 'number', 0, 8, 5, 'steady', { unit: 'sections' }), kr('Reviewers signed off', 'boolean', 0, 1, 0, 'steady')] },
-  { person: 'tech.engineer.03', title: 'Pair on the migrations', weight: 40, keyResults: [kr('Pairing sessions', 'number', 0, 10, 7, 'steady', { unit: 'sessions' })] },
+  { person: 'tech.engineer.03', title: 'Pair on the migrations', weight: 40, keyResults: [kr('Pairing sessions', 'number', 0, 10, 9, 'steady', { unit: 'sessions' })] },
   { person: 'tech.engineer.04', title: 'Cut the build time', weight: 50, keyResults: [kr('Median build time', 'number', 22, 12, 17, 'fast', { unit: 'min', wobbles: true }), kr('Services with caching', 'number', 0, 10, 5, 'late', { unit: 'services' })] },
   { person: 'tech.engineer.04', title: 'Update the contributor guide', weight: 50, keyResults: [kr('Guide pages reviewed', 'number', 0, 12, 7, 'steady', { unit: 'pages' })] },
   { person: 'tech.engineer.05', title: 'Ship single sign-on', weight: 100, keyResults: [kr('Apps connected', 'number', 0, 5, 4, 'step', { unit: 'apps' }), kr('Failed sign-ins', 'percent', 6, 1, 3, 'fast', { wobbles: true })] },
   { person: 'tech.engineer.06', title: 'Retire the old deploy script', weight: 60, keyResults: [kr('Services moved', 'number', 0, 9, 5, 'late', { unit: 'services' }), kr('Rollback drills held', 'number', 0, 3, 2, 'steady', { unit: 'drills' })] },
   { person: 'tech.engineer.06', title: 'Improve incident notes', weight: 40, keyResults: [kr('Incidents with notes', 'percent', 40, 95, 70, 'fast')] },
-  { person: 'tech.sysadmin', title: 'Patch every server', weight: 100, keyResults: [kr('Servers patched', 'percent', 60, 100, 90, 'fast'), kr('Critical findings open', 'number', 12, 0, 3, 'fast', { unit: 'findings', wobbles: true })] },
+  { person: 'tech.sysadmin', title: 'Patch every server', weight: 100, keyResults: [kr('Servers patched', 'percent', 60, 100, 98, 'fast'), kr('Critical findings open', 'number', 12, 0, 1, 'fast', { unit: 'findings', wobbles: true })] },
   { person: 'people.hr.admin.a', title: 'Prepare the review cycle', weight: 100, keyResults: [kr('Set-up steps done', 'number', 0, 10, 8, 'steady', { unit: 'steps' }), kr('People records checked', 'percent', 50, 100, 91, 'fast')] },
 ];
 

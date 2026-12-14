@@ -26,10 +26,11 @@ export function figureChange(now: number | null | undefined, before: number | nu
 export function sharesOf(parts: readonly number[], total = 100): number[] {
   const whole = parts.reduce((sum, part) => sum + Math.max(0, part), 0);
   if (whole <= 0) return parts.map(() => 0);
-  const exact = parts.map((part) => (Math.max(0, part) * total) / whole);
-  const out = exact.map((value) => Math.floor(value));
+  // remainders are compared as whole numbers over `whole` (part * total mod whole), so equal shares tie exactly and the earlier part wins, with no float noise
+  const scaled = parts.map((part) => Math.max(0, part) * total);
+  const out = scaled.map((value) => Math.floor(value / whole));
   let left = total - out.reduce((sum, value) => sum + value, 0);
-  const order = exact.map((value, index) => ({ index, rest: value - Math.floor(value) })).filter(({ index }) => (parts[index] ?? 0) > 0).sort((a, b) => b.rest - a.rest || a.index - b.index);
+  const order = scaled.map((value, index) => ({ index, rest: value - Math.floor(value / whole) * whole })).filter(({ index }) => (parts[index] ?? 0) > 0).sort((a, b) => b.rest - a.rest || a.index - b.index);
   for (const { index } of order) {
     if (left <= 0) break;
     out[index] = (out[index] ?? 0) + 1;
