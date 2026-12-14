@@ -92,11 +92,14 @@ describe('every empty path holds a placeholder', () => {
     expect(kinds).toEqual(['table', 'table']); // the table's own, and the one its empty state brings, which its CSS hides
   });
 
-  it('an empty panel that reserves four rows or more holds a table\'s ghost; a small area holds none', () => {
+  it('an empty panel that reserves four rows or more holds a table\'s ghost, a smaller one three quiet rows, a compact one none', () => {
     render(h(EmptyState, { title: 'No people yet.', reserveRows: 6, bordered: true }));
     only('table');
     cleanup();
     render(h(EmptyState, { title: 'Nothing here.' }));
+    only('rows');
+    cleanup();
+    render(h(EmptyState, { title: 'Nothing here.', size: 'compact' }));
     expect(ghosts()).toHaveLength(0);
   });
 });

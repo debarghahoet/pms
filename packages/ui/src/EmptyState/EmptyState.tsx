@@ -28,7 +28,8 @@ export interface EmptyStateProps {
   size?: 'regular' | 'compact';
   /**
    * The static placeholder behind the line (ui-standards 4, Empty card), so an empty panel never looks blank. By default a panel that
-   * reserves four rows or more holds a table's ghost (a header and three rows); a small area holds none. `false` leaves it out.
+   * reserves four rows or more holds a table's ghost (a header and three rows), a smaller one three quiet rows, and a compact one
+   * none. `false` leaves it out.
    */
   placeholder?: PlaceholderKind | false;
   className?: string;
@@ -38,7 +39,8 @@ export interface EmptyStateProps {
 export function EmptyState({ title, action, headingLevel = 3, reserveRows, bordered = false, size = 'regular', placeholder, className }: EmptyStateProps): ReactElement {
   const Heading = `h${headingLevel}` as const;
   const rows = reserveRows !== undefined && Number.isFinite(reserveRows) ? Math.max(0, Math.floor(reserveRows)) : 0;
-  const ghost = placeholder === undefined ? (rows >= 4 && size !== 'compact' ? 'table' : false) : placeholder;
+  // every empty panel holds a placeholder (O-36): a table's when it reserves a table's rows, three quiet rows otherwise; a compact one has no room
+  const ghost = placeholder === undefined ? (size === 'compact' ? false : rows >= 4 ? 'table' : 'rows') : placeholder;
   return (
     <div
       className={cx(styles.root, className)}

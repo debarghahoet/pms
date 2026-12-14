@@ -36,7 +36,9 @@ describe('EmptyState', () => {
   it('leaves out what it has nothing for, and takes its heading level from the page', () => {
     render(h(EmptyState, { title: 'No feedback requests', headingLevel: 2 }));
     expect(screen.getByRole('heading', { level: 2 })).toBeTruthy();
-    expect(root().children).toHaveLength(1);
+    // the three quiet rows behind it (O-36) and the line: no paragraph, no actions
+    expect(root().children).toHaveLength(2);
+    expect(root().getAttribute('data-ghost')).toBe('rows');
     expect(root().querySelector('p')).toBeNull();
     expect(root().hasAttribute('data-bordered')).toBe(false);
     expect(root().style.getPropertyValue('--empty-rows')).toBe('');
