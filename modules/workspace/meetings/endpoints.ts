@@ -355,28 +355,41 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       if (body.kind === 'talking_point' && row.state !== 'scheduled') throw conflict('meeting_not_scheduled');
       const ownerId = body.kind === 'action_item' ? (body.ownerId ?? ctx.actor.personId) : null;
       if (ownerId !== null && ownerId !== row.organizer_person_id && ownerId !== row.participant_person_id) throw invalid(['ownerId']);
-      const stats = await wsFirst<{ n: number; m: number }>(
-        ctx,
-        'SELECT COUNT(*) AS n, COALESCE(MAX(ordinal), -1) AS m FROM ws_meeting_item WHERE meeting_id = :id AND kind = :kind',
-        { id: row.id, kind: body.kind },
-      );
-      if ((stats?.n ?? 0) >= WS_MEETING_LIMITS.itemsPerKind) throw conflict('meeting_item_limit');
       const id = uuid();
-      const ordinal = (stats?.m ?? -1) + 1;
       const dueOn = body.kind === 'action_item' ? (body.dueOn ?? null) : null;
       const textCt = await seal(ctx, body.text, itemAt(id));
-      await wsWrite(
+      // The cap and the next place are the write's own: counted and taken inside its transaction, so items added at the
+      // same moment each get a place of their own and the 51st is refused, however many requests are in flight.
+      const [placed] = await wsWrite(
         ctx,
         [
           prepare(
             ctx.db,
             `INSERT INTO ws_meeting_item (id, meeting_id, kind, text_ct, author_person_id, owner_person_id, due_on, done, ordinal, carried_from_item_id, created_at, updated_at)
-             VALUES (:id, :meeting, :kind, :text, :author, :owner, :due, 0, :ordinal, NULL, :at, :at)`,
-            { id, meeting: row.id, kind: body.kind, text: textCt, author: ctx.actor.personId, owner: ownerId, due: dueOn, ordinal, at: ctx.now },
+             VALUES (:id, :meeting, :kind, :text, :author, :owner, :due, 0,
+                     COALESCE((SELECT MAX(x.ordinal) FROM ws_meeting_item x WHERE x.meeting_id = :meeting AND x.kind = :kind), -1) + 1, NULL, :at, :at)`,
+            { id, meeting: row.id, kind: body.kind, text: textCt, author: ctx.actor.personId, owner: ownerId, due: dueOn, at: ctx.now },
           ),
         ],
-        { audit: meetingAudit(ctx, [id], [body.kind], 'ws_meeting_item') },
+        {
+          audit: meetingAudit(ctx, [id], [body.kind], 'ws_meeting_item'),
+          guards: [
+            {
+              ok: `(SELECT COUNT(*) FROM ws_meeting_item c WHERE c.meeting_id = :gMeeting AND c.kind = :gKind) < :gMax`,
+              params: { gMeeting: row.id, gKind: body.kind, gMax: WS_MEETING_LIMITS.itemsPerKind },
+              error: () => conflict('meeting_item_limit'),
+            },
+            // and the meeting is still open to it: a cancelled one takes nothing, a talking point wants one still scheduled
+            {
+              ok: body.kind === 'talking_point' ? `EXISTS (SELECT 1 FROM ws_meeting m WHERE m.id = :gMeeting AND m.state = 'scheduled')` : `EXISTS (SELECT 1 FROM ws_meeting m WHERE m.id = :gMeeting AND m.state <> 'cancelled')`,
+              params: { gMeeting: row.id },
+              error: () => conflict(body.kind === 'talking_point' ? 'meeting_not_scheduled' : 'meeting_cancelled'),
+            },
+          ],
+          reads: [prepare(ctx.db, 'SELECT ordinal FROM ws_meeting_item WHERE id = :id', { id })],
+        },
       );
+      const ordinal = Number(placed?.[0]?.ordinal);
       return { id, kind: body.kind, text: body.text, authorId: ctx.actor.personId, ownerId, dueOn, done: false, ordinal, carriedOver: false, carriedForward: false };
     },
     { content: true },
