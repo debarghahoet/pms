@@ -130,7 +130,10 @@ export function planPair(pair: MeetingPair, index: number, A: DayNumber): PairPl
   const key = `${pair.organizer}|${pair.participant}`;
   // The latest meeting held was 1 to 3 days ago (a weekly pair) or up to eight (the rest), so every pair has one within the last three weeks and
   // the next, a whole cadence after it, is still ahead; the one after that is booked as well. Weeks apart keep them all on weekdays.
-  const latest = weekdayOnOrBefore(A - 1 - ((index * 3) % (step === 7 ? 3 : 8)));
+  // A lighter pair meets monthly, so its meetings fall in every week of the month: the latest held is spread over the last 25 days by the pair's own hash (its next,
+  // 28 days on, is still ahead), where every monthly pair on the same few days made the weeks' counts rise and fall in fours (a saw-tooth in Insights).
+  const back = pair.light ? hashOf(`spread|${key}`) % 25 : (index * 3) % (step === 7 ? 3 : 8);
+  const latest = weekdayOnOrBefore(A - 1 - back);
   const slots: MeetingSlot[] = [
     { n: 0, day: latest - step, state: 'completed' },
     { n: 1, day: latest, state: key === CANCELLED_PAIR ? 'cancelled' : 'completed' },
