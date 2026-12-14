@@ -14,7 +14,7 @@ describe("a progress chart's legend", () => {
   it('counts from the first week the line has a point, and says a fall with its sign and no change in words', () => {
     expect(legendChange([null, 50, 44, 45], WEEKS)).toEqual({ total: '-5 pts since 8 Oct' });
     expect(legendChange([30, 30, null, 30], WEEKS)).toEqual({ total: 'No change since 1 Oct' });
-    expect(changeText({ change: 1, since: 'Jul' })).toBe('+1 pts since Jul');
+    expect(changeText({ change: 1, since: 'Jul' })).toBe('+1 pt since Jul');
   });
 
   it('has nothing to say of a line with fewer than two points', () => {
