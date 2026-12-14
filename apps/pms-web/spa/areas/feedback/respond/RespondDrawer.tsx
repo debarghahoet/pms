@@ -59,7 +59,8 @@ function RespondContent({ id, typed, onTyped }: { id: string; typed: Draft | nul
 
   if (viewOnly) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;
   if (read.isError && opened === null) return <Said><InlineMessage variant={isMissing(read.error) ? 'info' : 'error'}>{isMissing(read.error) ? FEEDBACK.drawer.missing : T.failed}</InlineMessage></Said>;
-  if (opened === null) return <DrawerPending label={T.titleLoading} reason={T.loading} action={T.submit} end={T.decline} hint={T.hint} />;
+  // the default question set is six, which comes a part at a time: the held footer has Previous, Next and the send in the slots the form's has
+  if (opened === null) return <DrawerPending label={T.titleLoading} reason={T.loading} action={T.submit} steps={T.steps} end={T.decline} hint={T.hint} />;
   const mine = opened.mine;
   if (mine === null) return <Said><InlineMessage variant="info">{`${T.notReviewer.title}. ${T.notReviewer.body}`}</InlineMessage></Said>;
   if (mine.withheld) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;
