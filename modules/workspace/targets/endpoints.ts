@@ -9,6 +9,7 @@ import {
   WS_TARGET_MAX_PERIOD_DAYS,
   WS_TARGETS_ENDPOINTS,
 } from '@pms/contracts/api';
+import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { daysBetween, type IsoDate } from '@pms/platform/time';
 import {
@@ -28,6 +29,7 @@ import {
   relationTo,
   type Stmt,
   type WsContext,
+  type WsGuard,
   wsAll,
   wsFirst,
   wsRead,
@@ -80,17 +82,18 @@ async function actableTarget(ctx: WsContext, id: string): Promise<TargetRow> {
   return row;
 }
 
-/** Another active target of the same person with this metric and period (both compared without regard to capitals): two of them would split one number's entries. */
-async function hasTwin(ctx: WsContext, subjectIds: readonly string[], metric: string, label: string, exceptId: string | null): Promise<boolean> {
-  const found = await wsFirst<{ id: string }>(
-    ctx,
-    `SELECT t.id FROM ws_target t
-      WHERE t.state = 'active' AND t.subject_person_id IN (SELECT value FROM json_each(:ids))
-        AND lower(t.metric_name) = lower(:metric) AND lower(t.period_label) = lower(:label) AND t.id <> :except LIMIT 1`,
-    { ids: JSON.stringify(subjectIds), metric, label, except: exceptId ?? '' },
-  );
-  return found !== null;
-}
+/**
+ * A guard of the write: no other active target of these people has this metric and period (both compared without regard
+ * to capitals): two of them would split one number's entries. Tested in the write's own transaction, so two requests at the
+ * same moment cannot both make one.
+ */
+const noTwinGuard = (subjectIds: readonly string[], metric: string, label: string, exceptId: string | null, error: () => AppError): WsGuard => ({
+  ok: `NOT EXISTS (SELECT 1 FROM ws_target t
+        WHERE t.state = 'active' AND t.subject_person_id IN (SELECT value FROM json_each(:tIds))
+          AND lower(t.metric_name) = lower(:tMetric) AND lower(t.period_label) = lower(:tLabel) AND t.id <> :tExcept)`,
+  params: { tIds: JSON.stringify(subjectIds), tMetric: metric, tLabel: label, tExcept: exceptId ?? '' },
+  error,
+});
 
 export const targetsEndpoints: readonly WsRoute[] = [
   // API-220: my own targets. Everyone signed in has a basis to read their own.
@@ -181,7 +184,6 @@ export const targetsEndpoints: readonly WsRoute[] = [
       if (subjects.some((id) => id !== ctx.actor.personId && !reports.has(id))) throw notFound('subject_unknown');
       if (subjects.includes(ctx.actor.personId)) throw forbidden('target_self');
     }
-    if (await hasTwin(ctx, subjects, body.metricName, body.periodLabel, null)) throw invalid(['subjectPersonIds'], 'target_exists');
 
     const ids = subjects.map(() => uuid());
     const changes: Stmt[] = subjects.flatMap((subject, index): Stmt[] => {
@@ -214,6 +216,7 @@ export const targetsEndpoints: readonly WsRoute[] = [
         basis: ctx.actor.isAdmin ? 'admin' : 'manager',
         fields: ['metricName', 'unit', 'direction', 'aggregation', 'cadence', 'periodLabel', 'periodFrom', 'periodTo', 'targetValue'],
       }),
+      guards: [noTwinGuard(subjects, body.metricName, body.periodLabel, null, () => invalid(['subjectPersonIds'], 'target_exists'))],
     });
     return { ids };
   }),
@@ -223,15 +226,15 @@ export const targetsEndpoints: readonly WsRoute[] = [
     const row = await actableTarget(ctx, params.id);
     if (row.state === 'archived') throw conflict('target_archived');
     if (periodTooLong(body.periodFrom, body.periodTo)) throw invalid(['periodTo']);
-    if (await hasTwin(ctx, [row.subject_id], body.metricName, body.periodLabel, row.id)) throw invalid(['metricName'], 'target_exists');
+    // both rules are the write's own guards, tested in this order: no twin, and no entry left outside the period (an entry
+    // outside it would still be counted, so the period may only change to one that covers every entry)
+    const guards: WsGuard[] = [noTwinGuard([row.subject_id], body.metricName, body.periodLabel, row.id, () => invalid(['metricName'], 'target_exists'))];
     if (body.periodFrom !== row.period_from || body.periodTo !== row.period_to) {
-      // an entry outside the period would still be counted, so the period may only change to one that covers every entry
-      const outside = await wsFirst<{ hit: number }>(
-        ctx,
-        'SELECT 1 AS hit FROM ws_target_entry WHERE target_id = :id AND (entry_on < :from OR entry_on > :to) LIMIT 1',
-        { id: row.id, from: body.periodFrom, to: body.periodTo },
-      );
-      if (outside !== null) throw invalid(['periodFrom', 'periodTo'], 'entries_outside_period');
+      guards.push({
+        ok: 'NOT EXISTS (SELECT 1 FROM ws_target_entry e WHERE e.target_id = :pTarget AND (e.entry_on < :pFrom OR e.entry_on > :pTo))',
+        params: { pTarget: row.id, pFrom: body.periodFrom, pTo: body.periodTo },
+        error: () => invalid(['periodFrom', 'periodTo'], 'entries_outside_period'),
+      });
     }
     const { fields, words } = changedFields(row, body);
     const changes: Stmt[] = [
@@ -258,6 +261,7 @@ export const targetsEndpoints: readonly WsRoute[] = [
     if (words.length > 0) changes.push(activity(ctx, { entityKind: 'target', entityId: row.id, action: 'updated', summary: sentence(words) }));
     await wsWrite(ctx, changes, {
       audit: audit(ctx, { action: 'target.write', resource: 'ws_target', ids: [row.id], subjectPersonId: row.subject_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields }),
+      guards,
     });
     return { id: row.id };
   }),
@@ -307,6 +311,15 @@ export const targetsEndpoints: readonly WsRoute[] = [
           basis: relation.self ? 'self' : relation.admin ? 'admin' : 'manager',
           fields: ['entryOn', 'value', 'note'],
         }),
+        // the target is as it was read: still active, and its period still holds the date
+        guards: [
+          { ok: `EXISTS (SELECT 1 FROM ws_target t WHERE t.id = :gTarget AND t.state = 'active')`, params: { gTarget: row.id }, error: () => conflict('target_archived') },
+          {
+            ok: 'EXISTS (SELECT 1 FROM ws_target t WHERE t.id = :gTarget AND t.period_from <= :gOn AND t.period_to >= :gOn)',
+            params: { gTarget: row.id, gOn: body.entryOn },
+            error: () => invalid(['entryOn']),
+          },
+        ],
       },
     );
     return { id, replaced: existing !== null };

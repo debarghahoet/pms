@@ -166,6 +166,46 @@ export async function ctxFor(
   return options.content === true ? withKeys(base) : base;
 }
 
+/**
+ * `ctx` with a rival: `rival` runs to its end right before the first batch that writes (an INSERT, UPDATE or DELETE), so
+ * everything the request read before its write was true when it read it, and false by the time it writes. It is a race
+ * run the same way every time. A request that only reads, or whose batch has no write, is not interrupted. The rival
+ * runs once.
+ */
+export function withRivalBeforeWrite(ctx: WsContext, rival: () => Promise<unknown>): WsContext {
+  const sqlOf = new WeakMap<object, string>();
+  let done = false;
+  const db = new Proxy(ctx.db, {
+    get(target, key) {
+      if (key === 'prepare') {
+        return (sql: string) => {
+          const stmt = target.prepare(sql);
+          sqlOf.set(stmt, sql);
+          const bind = stmt.bind.bind(stmt);
+          stmt.bind = (...values: unknown[]) => {
+            const bound = bind(...values);
+            sqlOf.set(bound, sql);
+            return bound;
+          };
+          return stmt;
+        };
+      }
+      if (key === 'batch') {
+        return async (stmts: D1PreparedStatement[]) => {
+          if (!done && stmts.some((stmt) => /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sqlOf.get(stmt) ?? ''))) {
+            done = true;
+            await rival();
+          }
+          return target.batch(stmts);
+        };
+      }
+      const value = Reflect.get(target, key) as unknown;
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  return { ...ctx, db };
+}
+
 async function withKeys(ctx: WsContext): Promise<WsContext> {
   keys ??= contentKeys(await importKeks(TEST_KEK));
   return { ...ctx, keys };
