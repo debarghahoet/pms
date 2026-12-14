@@ -22,7 +22,7 @@ const submitted = async (): Promise<string> => {
 };
 const linesOf = async (id: string, action: string): Promise<number> => (await rows(`SELECT id FROM ws_activity WHERE entity_id = ?1 AND action = ?2`, id, action)).length;
 const eventsOf = async (id: string, field: string): Promise<number> =>
-  (await rows<{ resource_ids_json: string; details_json: string }>(`SELECT resource_ids_json, details_json FROM audit_event WHERE action = 'objective.write'`)).filter(
+  (await rows<{ resource_ids_json: string; details_json: string }>(`SELECT resource_ids_json, details_json FROM audit_event WHERE action IN ('objective.write', 'key_result.write')`)).filter(
     (e) => e.resource_ids_json.includes(id) && e.details_json.includes(`"${field}"`),
   ).length;
 
@@ -66,5 +66,17 @@ describe('deleting a comment that was just deleted', () => {
     const ctx = await victim(org.reportA1, () => run(org.reportA1, 'API-214', { params: { id: comment } }));
     await expect(call(okrEndpoints, 'API-214', ctx, { params: { id: comment } })).resolves.toEqual({ id: comment });
     expect(await eventsOf(comment, 'deleted_at')).toBe(1);
+  });
+});
+
+describe('removing a key result that was just removed', () => {
+  it('answers as before and makes one line and one event', async () => {
+    const goal = await draft();
+    await run(org.reportA1, 'API-207', { params: { id: goal }, body: { title: 'A key result', metric: 'number', targetValue: 10_000 } });
+    const kr = (await rows<{ id: string }>(`SELECT id FROM ws_key_result WHERE objective_id = ?1`, goal))[0]!.id;
+    const ctx = await victim(org.reportA1, () => run(org.reportA1, 'API-209', { params: { id: kr } }));
+    await expect(call(okrEndpoints, 'API-209', ctx, { params: { id: kr } })).resolves.toEqual({ id: kr });
+    expect(await linesOf(goal, 'key_result_removed')).toBe(1);
+    expect(await eventsOf(kr, 'state')).toBe(1);
   });
 });

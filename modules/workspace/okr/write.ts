@@ -14,6 +14,7 @@ import {
   invalid,
   isActivePerson,
   isManagerOf,
+  lineMade,
   notFound,
   prepare,
   relationTo,
@@ -470,14 +471,18 @@ export const writeEndpoints: readonly WsRoute[] = [
 
   endpoint(WS_OKR_ENDPOINTS['API-209'], async (ctx, { params }) => {
     const { kr, objective, basis } = await editableKeyResult(ctx, params.id);
+    // the key result's own UPDATE comes first, then its line; the objective's touch and the event wait on the line, so a key
+    // result another request has just removed is not removed twice
+    const lineId = uuid();
+    const removed = lineMade(lineId);
     await wsWrite(
       ctx,
       [
-        prepare(ctx.db, `UPDATE ws_key_result SET state = 'cancelled', updated_at = :at WHERE id = :id`, { at: ctx.now, id: kr.id }),
-        touch(ctx, objective.id),
-        note(ctx, objective, 'key_result_removed', `Removed the key result "${kr.title}"`),
+        prepare(ctx.db, `UPDATE ws_key_result SET state = 'cancelled', updated_at = :at WHERE id = :id AND state = 'active'`, { at: ctx.now, id: kr.id }),
+        activity(ctx, { id: lineId, entityKind: 'objective', entityId: objective.id, action: 'key_result_removed', summary: `Removed the key result "${kr.title}"` }, CHANGED),
+        prepare(ctx.db, `UPDATE ws_objective SET updated_at = :at WHERE id = :id AND ${removed.sql}`, { at: ctx.now, id: objective.id, ...removed.params }),
       ],
-      { audit: keyResultAudit(ctx, objective, kr.id, basis, ['state']) },
+      { audit: audit(ctx, { action: 'key_result.write', resource: 'ws_key_result', ids: [kr.id], subjectPersonId: objective.owner_person_id, basis, fields: ['state'] }, removed) },
     );
     return { id: kr.id };
   }),
