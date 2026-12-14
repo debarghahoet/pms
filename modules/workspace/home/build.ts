@@ -18,7 +18,6 @@ import { isViewOnly, type WsContext, wsRead, type WsRow } from '../core/index.ts
 import {
   asTrend,
   type EntryFacts,
-  type EntryStats,
   type GoalFacts,
   goalProgress,
   meanAchievement,
@@ -26,7 +25,6 @@ import {
   monthKeys,
   monthReadAt,
   monthStart,
-  NO_ENTRIES,
   seriesDates,
   standingOf,
   statsAsOf,
@@ -354,16 +352,10 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   if (isManager) {
     const teamGoals = goalsFrom(at(AT.teamGoals));
     const progressOf = (g: GoalRecord): number => goalProgress(g, new Map(), null) ?? 0;
-    const behindBy = new Map<string, number>();
-    for (const r of at(AT.teamTargets)) {
-      const stats: EntryStats = num(r.n) === 0 ? NO_ENTRIES : { count: num(r.n), total: num(r.total), latest: r.latest === null ? null : num(r.latest) };
-      if (standingOf(targetOf(r), stats, today).pace === 'behind') {
-        behindBy.set(text(r.subject_person_id), (behindBy.get(text(r.subject_person_id)) ?? 0) + 1);
-      }
-    }
     // The reports to look at first are My team's: who needs a look, and in what order, is the contract's one rule (`attentionKinds`), the one the team page's
     // table and drawer and a person's page use, over the same counts, so Home never lists someone the drawer says needs nothing, nor the other way round.
-    const people = teamMembers(ctx, key, teamAt)
+    const members = teamMembers(ctx, key, teamAt);
+    const people = members
       .filter((member) => needsAttention(member.attention))
       .sort((a, b) => moreAttention(a.attention, b.attention) || a.person.displayName.localeCompare(b.person.displayName))
       .slice(0, 6)
@@ -377,8 +369,9 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     team = {
       reports: reportRows.length,
       averageProgress: mean(teamGoals.map(progressOf)),
-      goalsAtRisk: teamGoals.filter((g) => !g.closed && g.status !== 'on_track').length,
-      targetsBehind: [...behindBy.values()].reduce((a, b) => a + b, 0),
+      // the summary adds up the same per-person counts the list beside it shows (one attention rule), so its totals always match the rows
+      goalsAtRisk: members.reduce((sum, member) => sum + member.attention.goalsAtRisk, 0),
+      targetsBehind: members.reduce((sum, member) => sum + member.attention.targetsBehind, 0),
       approvalsWaiting,
       assessmentsWaiting: assessmentRows.reduce((sum, r) => sum + num(r.n), 0),
       people,

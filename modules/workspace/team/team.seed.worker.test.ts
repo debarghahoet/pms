@@ -130,6 +130,9 @@ describe('one attention rule: the drawer, the person page and Home agree', () =>
       for (const entry of h.team?.people ?? []) expect(attentionKinds(entry.attention).length).toBeGreaterThan(0);
       const flagged = t.people.filter((m) => needsAttention(m.attention));
       if (flagged.length <= 6) expect(h.team?.people.length).toBe(flagged.length);
+      // and Home's summary row adds up the same counts, so "Targets behind pace" and the list beside it never disagree
+      expect(h.team?.goalsAtRisk).toBe(t.people.reduce((sum, m) => sum + m.attention.goalsAtRisk, 0));
+      expect(h.team?.targetsBehind).toBe(t.people.reduce((sum, m) => sum + m.attention.targetsBehind, 0));
     }
   });
 
