@@ -19,6 +19,7 @@ import {
   activePerson,
   activity,
   audit,
+  CHANGED,
   conflict,
   endpoint,
   forbidden,
@@ -250,10 +251,12 @@ export const adminEndpoints: readonly WsRoute[] = [
 
     const changes = [];
     if (cycle.state === 'draft') {
-      // the roster was made with the cycle: starting it takes today's managers, and drops anyone who has left since
+      // the roster was made with the cycle: starting it takes today's managers, and drops anyone who has left since.
+      // Only while the cycle is still in draft: one that another request has just started is left as that request made it.
+      const inDraft = `EXISTS (SELECT 1 FROM ws_review_cycle c WHERE c.id = :cycle AND c.state = 'draft')`;
       changes.push(
-        prepare(ctx.db, `DELETE FROM ws_review WHERE cycle_id = :cycle AND subject_person_id NOT IN (SELECT p.id FROM person p WHERE ${activePerson('p')})`, { cycle: cycle.id }),
-        prepare(ctx.db, `UPDATE ws_review SET manager_person_id = ${CURRENT_MANAGER('ws_review.subject_person_id')}, updated_at = :at WHERE cycle_id = :cycle`, {
+        prepare(ctx.db, `DELETE FROM ws_review WHERE cycle_id = :cycle AND ${inDraft} AND subject_person_id NOT IN (SELECT p.id FROM person p WHERE ${activePerson('p')})`, { cycle: cycle.id }),
+        prepare(ctx.db, `UPDATE ws_review SET manager_person_id = ${CURRENT_MANAGER('ws_review.subject_person_id')}, updated_at = :at WHERE cycle_id = :cycle AND ${inDraft}`, {
           cycle: cycle.id,
           at: ctx.now,
           today: ctx.today,
@@ -273,10 +276,11 @@ export const adminEndpoints: readonly WsRoute[] = [
     }
     changes.push(
       prepare(ctx.db, `UPDATE ws_review_cycle SET state = :next, updated_at = :at WHERE id = :cycle AND state = :from`, { next, at: ctx.now, cycle: cycle.id, from: cycle.state }),
-      activity(ctx, { entityKind: 'review_cycle', entityId: cycle.id, action: next === 'published' ? 'published' : 'advanced', summary: `Moved the cycle to ${STATE_WORDS[next]}` }),
+      // the cycle's own UPDATE comes last, so its line and its event wait on it having moved the cycle
+      activity(ctx, { entityKind: 'review_cycle', entityId: cycle.id, action: next === 'published' ? 'published' : 'advanced', summary: `Moved the cycle to ${STATE_WORDS[next]}` }, CHANGED),
     );
     await wsWrite(ctx, changes, {
-      audit: audit(ctx, { action: next === 'published' ? 'review.publish' : 'review.write', resource: 'ws_review_cycle', ids: [cycle.id], basis: 'admin', fields: ['state'] }),
+      audit: audit(ctx, { action: next === 'published' ? 'review.publish' : 'review.write', resource: 'ws_review_cycle', ids: [cycle.id], basis: 'admin', fields: ['state'] }, CHANGED),
     });
     return { id: cycle.id, state: next, published: next === 'published' ? counts.graded : 0 };
   }),

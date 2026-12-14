@@ -24,6 +24,7 @@ import {
   activePerson,
   activity,
   audit,
+  CHANGED,
   conflict,
   endpoint,
   forbidden,
@@ -411,7 +412,7 @@ export const feedbackEndpoints: readonly WsRoute[] = [
             { ct, at: ctx.now, id: row.my_id, request: row.id },
           ),
         ],
-        { audit: audit(ctx, { action: 'feedback.write', resource: 'ws_feedback_reviewer', ids: [row.my_id], subjectPersonId: row.subject_person_id, fields: ['answers'] }) },
+        { audit: audit(ctx, { action: 'feedback.write', resource: 'ws_feedback_reviewer', ids: [row.my_id], subjectPersonId: row.subject_person_id, fields: ['answers'] }, CHANGED) },
       );
       return { id: row.id, state: 'submitted' as const };
     },
@@ -435,7 +436,7 @@ export const feedbackEndpoints: readonly WsRoute[] = [
           { reason: body.reason, at: ctx.now, id: row.my_id, request: row.id },
         ),
       ],
-      { audit: audit(ctx, { action: 'feedback.write', resource: 'ws_feedback_reviewer', ids: [row.my_id], subjectPersonId: row.subject_person_id, fields: ['state', 'declineReason'] }) },
+      { audit: audit(ctx, { action: 'feedback.write', resource: 'ws_feedback_reviewer', ids: [row.my_id], subjectPersonId: row.subject_person_id, fields: ['state', 'declineReason'] }, CHANGED) },
     );
     return { id: row.id, state: 'declined' as const };
   }),
@@ -452,9 +453,9 @@ export const feedbackEndpoints: readonly WsRoute[] = [
       ctx,
       [
         prepare(ctx.db, `UPDATE ws_feedback_request SET state = 'closed', updated_at = :at WHERE id = :id AND state = 'open'`, { at: ctx.now, id: row.id }),
-        activity(ctx, { entityKind: 'feedback_request', entityId: row.id, action: 'closed', summary: 'Closed the request to new answers' }),
+        activity(ctx, { entityKind: 'feedback_request', entityId: row.id, action: 'closed', summary: 'Closed the request to new answers' }, CHANGED),
       ],
-      { audit: audit(ctx, { action: 'feedback.write', resource: 'ws_feedback_request', ids: [row.id], subjectPersonId: row.subject_person_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields: ['state'] }) },
+      { audit: audit(ctx, { action: 'feedback.write', resource: 'ws_feedback_request', ids: [row.id], subjectPersonId: row.subject_person_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields: ['state'] }, CHANGED) },
     );
     return { id: row.id, state: 'closed' as const };
   }),
@@ -476,9 +477,9 @@ export const feedbackEndpoints: readonly WsRoute[] = [
           `UPDATE ws_feedback_request SET state = 'released', released_at = :at, released_by_person_id = :by, updated_at = :at WHERE id = :id AND state IN ('open','closed')`,
           { at: ctx.now, by: ctx.actor.personId, id: row.id },
         ),
-        activity(ctx, { entityKind: 'feedback_request', entityId: row.id, action: 'released', summary: 'Released the results to the person they are about' }),
+        activity(ctx, { entityKind: 'feedback_request', entityId: row.id, action: 'released', summary: 'Released the results to the person they are about' }, CHANGED),
       ],
-      { audit: audit(ctx, { action: 'feedback.release', resource: 'ws_feedback_request', ids: [row.id], subjectPersonId: row.subject_person_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields: ['state'] }) },
+      { audit: audit(ctx, { action: 'feedback.release', resource: 'ws_feedback_request', ids: [row.id], subjectPersonId: row.subject_person_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields: ['state'] }, CHANGED) },
     );
     return { id: row.id, state: 'released' as const };
   }),

@@ -7,7 +7,7 @@
 // head named today and replaced today is removed, as a same-day assignment is in person.ts).
 import type { WS_PEOPLE_ENDPOINTS, WsPeopleDepartmentWritten } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
-import { audit, isActivePerson, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsInput } from '../core/index.ts';
+import { audit, isActivePerson, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard, type WsInput } from '../core/index.ts';
 import { departmentsStmt, toDepartment } from './read.ts';
 import { refusal, requireAdmin } from './rules.ts';
 
@@ -36,6 +36,27 @@ async function nameTaken(ctx: WsContext, name: string, exceptId: string | null):
   );
   return found !== null;
 }
+
+/**
+ * Guards of the write: the answers above are given early, from a read; these hold the write to the same rules in its own
+ * transaction, so two admins at the same moment cannot both take a name or close a loop.
+ */
+const nameFreeGuard = (name: string, exceptId: string | null): WsGuard => ({
+  ok: `NOT EXISTS (SELECT 1 FROM org_unit WHERE kind = 'department' AND archived = 0 AND lower(name) = lower(:gName) AND id <> :gNameExcept)`,
+  params: { gName: name, gNameExcept: exceptId ?? '' },
+  error: () => refusal('department_name_taken'),
+});
+
+const noLoopGuard = (parentId: string, unitId: string): WsGuard => ({
+  ok: `NOT EXISTS (
+    WITH RECURSIVE up (id, depth) AS (
+      SELECT :gParent, 0
+      UNION ALL
+      SELECT u.parent_id, up.depth + 1 FROM org_unit u JOIN up ON u.id = up.id WHERE u.parent_id IS NOT NULL AND up.depth < 25
+    ) SELECT 1 FROM up WHERE id = :gUnit)`,
+  params: { gParent: parentId, gUnit: unitId },
+  error: () => refusal('parent_cycle'),
+});
 
 async function parentIsDepartment(ctx: WsContext, id: string): Promise<boolean> {
   return (await wsFirst(ctx, `SELECT 1 AS hit FROM org_unit WHERE id = :id AND kind = 'department' AND archived = 0`, { id })) !== null;
@@ -98,6 +119,7 @@ export async function addDepartment(ctx: WsContext, body: AddBody): Promise<WsPe
     {
       audit: audit(ctx, { action: 'workspace.setting', resource: 'org_unit', ids: [id], basis: 'admin', fields: ['name', ...(parentId === null ? [] : ['parent']), ...(headId === null ? [] : ['head'])] }),
       reads: [departmentsStmt(ctx, id)],
+      guards: [nameFreeGuard(body.name, null)],
     },
   );
   const row = read?.[0];
@@ -116,9 +138,11 @@ export async function updateDepartment(ctx: WsContext, id: string, body: UpdateB
   const binds: Record<string, string | null> = { id, now: ctx.now };
   const fields: string[] = [];
   const changes: Stmt[] = [];
+  const guards: WsGuard[] = [];
 
   if (body.name !== undefined && body.name !== current.name) {
     if (await nameTaken(ctx, body.name, id)) throw refusal('department_name_taken');
+    guards.push(nameFreeGuard(body.name, id));
     sets.push('name = :name');
     binds.name = body.name;
     fields.push('name');
@@ -127,6 +151,7 @@ export async function updateDepartment(ctx: WsContext, id: string, body: UpdateB
     if (body.parentId !== null) {
       if (body.parentId === id || (await leadsTo(ctx, body.parentId, id))) throw refusal('parent_cycle');
       if (!(await parentIsDepartment(ctx, body.parentId))) throw refusal('parent_not_found');
+      guards.push(noLoopGuard(body.parentId, id));
       sets.push('parent_id = :parent');
       binds.parent = body.parentId;
     } else {
@@ -147,6 +172,7 @@ export async function updateDepartment(ctx: WsContext, id: string, body: UpdateB
   const [read] = await wsWrite(ctx, changes, {
     audit: audit(ctx, { action: 'workspace.setting', resource: 'org_unit', ids: [id], basis: 'admin', fields }),
     reads: [departmentsStmt(ctx, id)],
+    guards,
   });
   const changed = read?.[0];
   if (changed === undefined) throw notFound('department_unknown');

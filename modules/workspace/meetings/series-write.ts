@@ -2,22 +2,19 @@
 // meeting at a time. Whatever ends or moves one meeting of it makes sure the next waits, from the rhythm (./series.ts),
 // and moves the unfinished items on: a copy per item, sealed afresh (a sealed value belongs to its row), pointing back
 // at the one it continues. Every insert here is conditional on the meeting's own update having happened in the same
-// batch, so a request that lost a race to another changes nothing.
+// batch (its activity line is there: `lineMade`), so a request that lost a race to another changes nothing.
 import { WS_MEETING_LIMITS } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import type { IsoDate } from '@pms/platform/time';
-import { open, prepare, seal, type Stmt, type WsContext, wsAll } from '../core/index.ts';
+import { open, prepare, seal, type Stmt, type WsContext, type WsWhen, wsAll } from '../core/index.ts';
 import { ITEM_COLUMNS, type ItemRow, itemAt, type MeetingRow, mapAll } from './model.ts';
 
-/** SQL: the meeting `:source` was just set to `:gstate` by this request (its `updated_at` is the request's instant). */
-const JUST_SET = `EXISTS (SELECT 1 FROM ws_meeting g WHERE g.id = :source AND g.state = :gstate AND g.updated_at = :at)`;
-
 /** The meeting that follows `row` in its series, as a statement for the batch; `on` is its date. */
-export function nextMeetingStmt(ctx: WsContext, row: MeetingRow, id: string, on: IsoDate, justSet: 'completed' | 'cancelled' | 'scheduled'): Stmt {
+export function nextMeetingStmt(ctx: WsContext, row: MeetingRow, id: string, on: IsoDate, when: WsWhen): Stmt {
   return prepare(
     ctx.db,
     `INSERT INTO ws_meeting (id, organizer_person_id, participant_person_id, scheduled_on, start_time, cadence, series_id, state, completed_at, created_at, updated_at)
-     SELECT :id, :organizer, :participant, :on, :time, :cadence, :series, 'scheduled', NULL, :at, :at WHERE ${JUST_SET}`,
+     SELECT :id, :organizer, :participant, :on, :time, :cadence, :series, 'scheduled', NULL, :at, :at WHERE ${when.sql}`,
     {
       id,
       organizer: row.organizer_person_id,
@@ -27,8 +24,7 @@ export function nextMeetingStmt(ctx: WsContext, row: MeetingRow, id: string, on:
       cadence: row.cadence,
       series: row.series_id,
       at: ctx.now,
-      source: row.id,
-      gstate: justSet,
+      ...when.params,
     },
   );
 }
@@ -74,14 +70,15 @@ export function openItemsOf(ctx: WsContext, meetingId: string): Promise<ItemRow[
  * Statements that copy `items` of `from` to the end of `toMeetingId`'s agenda and action items. Needs the content keys.
  * The copies carry the author, owner and due date; the originals stay as they were, marked as moved on by the copy.
  * Only as many of each kind move as the target has `room` for, in the order they stand, so no meeting ever holds more
- * than the limit; the rest stay open where they were, still in the action items list.
+ * than the limit; the rest stay open where they were, still in the action items list. `room` is what was read; each copy
+ * also counts the target's items as the batch runs, so an item added there in between cannot take it past the limit.
  */
 export async function carryStmts(
   ctx: WsContext,
   from: MeetingRow,
   toMeetingId: string,
   candidates: readonly ItemRow[],
-  justSet: 'completed' | 'cancelled' | 'scheduled',
+  when: WsWhen,
   room: Room,
 ): Promise<{ stmts: Stmt[]; talkingPoints: number; actionItems: number }> {
   const left = { ...room };
@@ -99,7 +96,8 @@ export async function carryStmts(
       `INSERT INTO ws_meeting_item (id, meeting_id, kind, text_ct, author_person_id, owner_person_id, due_on, done, ordinal, carried_from_item_id, created_at, updated_at)
        SELECT :id, :meeting, :kind, :text, :author, :owner, :due, 0,
               COALESCE((SELECT MAX(x.ordinal) FROM ws_meeting_item x WHERE x.meeting_id = :meeting AND x.kind = :kind), -1) + 1,
-              :from, :at, :at WHERE ${JUST_SET}`,
+              :from, :at, :at WHERE ${when.sql}
+               AND (SELECT COUNT(*) FROM ws_meeting_item k WHERE k.meeting_id = :meeting AND k.kind = :kind) < :cap`,
       {
         id,
         meeting: toMeetingId,
@@ -110,8 +108,8 @@ export async function carryStmts(
         due: item.due_on,
         from: item.id,
         at: ctx.now,
-        source: from.id,
-        gstate: justSet,
+        cap: WS_MEETING_LIMITS.itemsPerKind,
+        ...when.params,
       },
     ),
   );

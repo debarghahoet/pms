@@ -8,6 +8,7 @@
 import { type WsAnswer, WS_REVIEWS_ENDPOINTS, type WsQuestionSet } from '@pms/contracts/api';
 import {
   audit,
+  CHANGED,
   conflict,
   endpoint,
   forbidden,
@@ -81,7 +82,7 @@ export const writeEndpoints: readonly WsRoute[] = [
             { ct: selfCt, submitted: body.submit ? ctx.now : null, at: ctx.now, id: row.id },
           ),
         ],
-        { audit: audit(ctx, { action: 'review.write', resource: 'ws_review', ids: [row.id], subjectPersonId: row.subject_person_id, basis: 'self', fields: ['self'] }) },
+        { audit: audit(ctx, { action: 'review.write', resource: 'ws_review', ids: [row.id], subjectPersonId: row.subject_person_id, basis: 'self', fields: ['self'] }, CHANGED) },
       );
       return { id: row.id, at: ctx.now };
     },
@@ -142,7 +143,7 @@ export const writeEndpoints: readonly WsRoute[] = [
           subjectPersonId: row.subject_person_id,
           basis: 'manager',
           fields: body.submit ? ['manager', 'proposed_grade', 'proposed_potential', 'promotion'] : ['manager'],
-        }),
+        }, CHANGED),
       });
       return { id: row.id, at: ctx.now };
     },
@@ -174,7 +175,7 @@ export const writeEndpoints: readonly WsRoute[] = [
             },
           ),
         ],
-        { audit: audit(ctx, { action: 'review.write', resource: 'ws_review', ids: [row.id], subjectPersonId: row.subject_person_id, basis: 'admin', fields: ['final_grade', 'final_potential', 'calibration_note'] }) },
+        { audit: audit(ctx, { action: 'review.write', resource: 'ws_review', ids: [row.id], subjectPersonId: row.subject_person_id, basis: 'admin', fields: ['final_grade', 'final_potential', 'calibration_note'] }, CHANGED) },
       );
       return { id: row.id, at: ctx.now };
     },
@@ -200,7 +201,7 @@ export const writeEndpoints: readonly WsRoute[] = [
             { note: comment === '' ? null : await seal(ctx, comment, sealedAt(row.id, 'ack_note_ct')), at: ctx.now, id: row.id },
           ),
         ],
-        { audit: audit(ctx, { action: 'review.write', resource: 'ws_review', ids: [row.id], subjectPersonId: row.subject_person_id, basis: 'self', fields: ['acknowledged_at', 'ack_note'] }) },
+        { audit: audit(ctx, { action: 'review.write', resource: 'ws_review', ids: [row.id], subjectPersonId: row.subject_person_id, basis: 'self', fields: ['acknowledged_at', 'ack_note'] }, CHANGED) },
       );
       return { id: row.id, at: ctx.now };
     },

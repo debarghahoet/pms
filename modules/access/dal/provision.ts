@@ -58,8 +58,20 @@ export type ProvisionRefusal =
   | 'role_invalid';
 
 export type ProvisionResult =
-  | { readonly ok: true; readonly personId: string; readonly personRef: string }
+  /** `reads` are the rows of the `also` reads, in order, read after the writes in the same batch. */
+  | { readonly ok: true; readonly personId: string; readonly personRef: string; readonly reads: readonly (readonly Row[])[] }
   | { readonly ok: false; readonly refusal: ProvisionRefusal };
+
+/**
+ * More statements for the batch that makes the person, built once their ids are known: what must exist with them or not
+ * at all (an invitation, a history line, the admin's own audit events), and SELECTs to read back after the writes. They
+ * run after the person's own rows, in the same transaction: if any fails, no person is made.
+ */
+export interface ProvisionAlso {
+  readonly changes?: readonly Stmt[];
+  readonly audit?: readonly Stmt[];
+  readonly reads?: readonly Stmt[];
+}
 
 /** Who adds the person and where the request came from. The workspace's handler context has this shape. */
 export interface ProvisionContext {
@@ -205,7 +217,12 @@ const BY_EMAIL = 'SELECT p.id, (SELECT r.ref FROM person_ref r WHERE r.person_id
  * nothing. The person is `active`; a joining date ahead of today is what keeps them out until then (AZ-11 b). Their
  * department and line start today, since that is when this request says so, whatever the joining date.
  */
-export async function provisionPerson(db: D1Database, input: ProvisionPersonInput, ctx: ProvisionContext): Promise<ProvisionResult> {
+export async function provisionPerson(
+  db: D1Database,
+  input: ProvisionPersonInput,
+  ctx: ProvisionContext,
+  also?: (made: { readonly personId: string; readonly personRef: string }) => ProvisionAlso,
+): Promise<ProvisionResult> {
   const no = (refusal: ProvisionRefusal): ProvisionResult => ({ ok: false, refusal });
   const { now, budget, actor } = ctx;
   const today = istDate(now);
@@ -323,14 +340,20 @@ export async function provisionPerson(db: D1Database, input: ProvisionPersonInpu
        AND (:m IS NULL OR EXISTS (SELECT 1 FROM person m WHERE m.id = :m AND m.status <> 'exited'))`,
     { d: departmentId, m: managerId },
   );
+  const extra = also?.({ personId: person.id, personRef: person.ref });
+  let out: Awaited<ReturnType<typeof runBatch>>;
   try {
-    await runBatch(db, { guard, changes, audit: [audit], outbox: [] }, { budget });
+    out = await runBatch(
+      db,
+      { guard, changes: [...changes, ...(extra?.changes ?? [])], audit: [audit, ...(extra?.audit ?? [])], outbox: [], reads: extra?.reads ?? [] },
+      { budget },
+    );
   } catch (e) {
     // Another request added the address between the read and the batch (`ux_person_email`).
     if (isAppError(e) && e.code === 'CONFLICT_DUPLICATE') return no('email_in_use');
     throw e;
   }
-  return { ok: true, personId: person.id, personRef: person.ref };
+  return { ok: true, personId: person.id, personRef: person.ref, reads: out.replayed ? [] : out.reads.map((r) => r.results as Row[]) };
 }
 
 /** `BOOTSTRAP_ADMIN_EMAIL`: one or more addresses, comma-separated, compared lower case. */

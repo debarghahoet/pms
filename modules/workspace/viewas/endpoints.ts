@@ -11,7 +11,7 @@ import { ineligibility } from '@pms/access';
 import { auditInsert } from '@pms/audit';
 import { WS_VIEW_AS_MINUTES, WS_VIEWAS_ENDPOINTS } from '@pms/contracts/api';
 import { addMs, istDate } from '@pms/platform/time';
-import { endpoint, forbidden, invalid, isViewOnly, prepare, wsFirst, wsWrite, type WsContext, type WsRoute } from '../core/index.ts';
+import { CHANGED, endpoint, forbidden, invalid, isViewOnly, prepare, wsFirst, wsWrite, type WsContext, type WsRoute, type WsWhen } from '../core/index.ts';
 
 /** The viewing's resource in the audit trail: the session's row, which holds the reason. */
 const RESOURCE = 'ws_view_as';
@@ -25,7 +25,7 @@ interface TargetRow {
 }
 
 /** An audit event of this module: `actorRef` is the admin's, never the viewed person's. */
-function event(ctx: WsContext, action: 'admin.view_as_start' | 'admin.view_as_stop', actorRef: string | null, hash: string, subjectPersonId: string) {
+function event(ctx: WsContext, action: 'admin.view_as_start' | 'admin.view_as_stop', actorRef: string | null, hash: string, subjectPersonId: string, when?: WsWhen) {
   return auditInsert(
     ctx.db,
     {
@@ -38,6 +38,7 @@ function event(ctx: WsContext, action: 'admin.view_as_start' | 'admin.view_as_st
       basis: 'hr_admin',
     },
     { kind: 'none' },
+    when,
   );
 }
 
@@ -88,7 +89,8 @@ export const viewAsEndpoints: readonly WsRoute[] = [
       ctx,
       [prepare(ctx.db, 'UPDATE ws_view_as SET ended_at = :at WHERE session_id_hash = :h AND ended_at IS NULL', { at: ctx.now, h: hash })],
       // The actor is the admin, though `ctx.actor` is the person they are viewing.
-      { audit: [event(ctx, 'admin.view_as_stop', ctx.viewAs.adminPersonRef, hash, ctx.actor.personId)] },
+      // a viewing another request has just ended is not ended twice: its event is made only if the UPDATE matched
+      { audit: [event(ctx, 'admin.view_as_stop', ctx.viewAs.adminPersonRef, hash, ctx.actor.personId, CHANGED)] },
     );
     return { stopped: true };
   }),

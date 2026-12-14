@@ -7,7 +7,7 @@
 import { guardExists, runBatch, type Guard } from '@pms/platform/db';
 import { AppError } from '@pms/platform/errors';
 import { type ProvisionRefusal } from '@pms/access';
-import { forbidden, type Stmt, type WsContext, type WsRow } from '../core/index.ts';
+import { forbidden, type Stmt, type WsContext, type WsGuard, type WsRow } from '../core/index.ts';
 
 /** The refusals a screen words. Anything else the server says is generic. */
 export type PeopleRefusal =
@@ -79,18 +79,22 @@ export function allowedDomains(env: Readonly<Record<string, unknown>>): string[]
  * joined (a joining date still ahead is refused at sign-in), and their sign-in link is not disabled. A batch that removes
  * an admin carries this, so two admins removed at the same moment cannot leave none.
  */
-export function anotherAdminGuard(ctx: WsContext, personId: string): Guard {
-  return guardExists(
-    ctx.db,
-    'last_admin',
-    `SELECT 1 FROM role_grant g JOIN person a ON a.id = g.person_id
+const ANOTHER_ADMIN = `SELECT 1 FROM role_grant g JOIN person a ON a.id = g.person_id
       WHERE g.role = 'hr_admin' AND g.state = 'active' AND g.valid_from <= :today AND (g.valid_to IS NULL OR g.valid_to >= :today)
         AND g.person_id <> :p AND a.status IN ('active','on_notice') AND a.suspended = 0 AND (a.exited_on IS NULL OR a.exited_on >= :today)
         AND a.joined_on IS NOT NULL AND a.joined_on <= :today
-        AND NOT EXISTS (SELECT 1 FROM identity_link l WHERE l.person_id = a.id AND l.state = 'disabled')`,
-    { p: personId, today: ctx.today },
-  );
+        AND NOT EXISTS (SELECT 1 FROM identity_link l WHERE l.person_id = a.id AND l.state = 'disabled')`;
+
+export function anotherAdminGuard(ctx: WsContext, personId: string): Guard {
+  return guardExists(ctx.db, 'last_admin', ANOTHER_ADMIN, { p: personId, today: ctx.today });
 }
+
+/** The same rule as a guard for `wsWrite`'s `guards`, refused as `last_admin`. */
+export const anotherAdminOk = (ctx: WsContext, personId: string): WsGuard => ({
+  ok: `EXISTS (${ANOTHER_ADMIN})`,
+  params: { p: personId, today: ctx.today },
+  error: () => refusal('last_admin'),
+});
 
 /** `wsWrite`, with a guard. The batch fails whole, naming the guard, when its precondition no longer holds. */
 export async function guardedWrite(

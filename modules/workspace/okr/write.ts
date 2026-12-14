@@ -7,25 +7,28 @@ import { uuid } from '@pms/platform/ids';
 import {
   activity,
   audit,
+  CHANGED,
   conflict,
   endpoint,
   forbidden,
   invalid,
   isActivePerson,
   isManagerOf,
+  lineMade,
   notFound,
   prepare,
   relationTo,
   type SqlParams,
   type Stmt,
   type WsContext,
+  type WsGuard,
+  type WsWhen,
   wsFirst,
   wsRead,
   wsWrite,
   type WsRoute,
 } from '../core/index.ts';
 import {
-  assignedWeight,
   type Basis,
   canRead,
   canWriteDepartment,
@@ -108,16 +111,30 @@ async function checkParent(ctx: WsContext, parentId: string, child: { id: string
   if (chain.length + height > max) throw invalid(['parentObjectiveId']);
 }
 
-/** An individual objective's weight may not take its owner's quarter past 100. */
-async function checkWeight(ctx: WsContext, ownerId: string, periodKey: string, weight: number, exceptId: string | null): Promise<void> {
-  if (weight + (await assignedWeight(ctx, ownerId, periodKey, exceptId)) > 100) throw invalid(['weight']);
-}
+/**
+ * An individual objective's weight may not take its owner's quarter past 100 (cancelled goals do not count; `exceptId` is
+ * the goal being changed). A guard of the write, so the total is added up in the write's own transaction: two saves at
+ * the same moment cannot both pass. Refused with the same answer the old check gave.
+ */
+const weightGuard = (ownerId: string, periodKey: string, weight: number, exceptId: string | null): WsGuard => ({
+  ok: `:wWeight + COALESCE((SELECT SUM(o.weight) FROM ws_objective o
+         WHERE o.owner_person_id = :wOwner AND o.period_key = :wPeriod AND o.level = 'individual' AND o.state <> 'cancelled' AND o.id <> :wExcept), 0) <= 100`,
+  params: { wWeight: weight, wOwner: ownerId, wPeriod: periodKey, wExcept: exceptId ?? '' },
+  error: () => invalid(['weight']),
+});
 
-const objectiveAudit = (ctx: WsContext, row: Pick<ObjectiveRow, 'id' | 'owner_person_id'>, basis: Basis, fields: readonly string[]): Stmt[] =>
-  audit(ctx, { action: 'objective.write', resource: 'ws_objective', ids: [row.id], subjectPersonId: row.owner_person_id, basis, fields });
+/** A goal holds at most `MAX_KEY_RESULTS` active key results; counted by the write that adds one. */
+const keyResultRoomGuard = (objectiveId: string): WsGuard => ({
+  ok: `(SELECT COUNT(*) FROM ws_key_result k WHERE k.objective_id = :kObjective AND k.state = 'active') < :kMax`,
+  params: { kObjective: objectiveId, kMax: MAX_KEY_RESULTS },
+  error: () => conflict('too_many_key_results'),
+});
 
-const note = (ctx: WsContext, row: Pick<ObjectiveRow, 'id'>, action: string, summary: string): Stmt =>
-  activity(ctx, { entityKind: 'objective', entityId: row.id, action, summary });
+const objectiveAudit = (ctx: WsContext, row: Pick<ObjectiveRow, 'id' | 'owner_person_id'>, basis: Basis, fields: readonly string[], when?: WsWhen): Stmt[] =>
+  audit(ctx, { action: 'objective.write', resource: 'ws_objective', ids: [row.id], subjectPersonId: row.owner_person_id, basis, fields }, when);
+
+const note = (ctx: WsContext, row: Pick<ObjectiveRow, 'id'>, action: string, summary: string, when?: WsWhen): Stmt =>
+  activity(ctx, { entityKind: 'objective', entityId: row.id, action, summary }, when);
 
 const touch = (ctx: WsContext, id: string): Stmt => prepare(ctx.db, `UPDATE ws_objective SET updated_at = :at WHERE id = :id`, { at: ctx.now, id });
 
@@ -196,7 +213,6 @@ export const writeEndpoints: readonly WsRoute[] = [
       await checkParent(ctx, body.parentObjectiveId, { id: null, periodKey: body.periodKey });
     }
     const weight = body.level === 'individual' ? (body.weight ?? 0) : 0;
-    if (weight > 0) await checkWeight(ctx, ownerId, body.periodKey, weight, null);
 
     // an owner's own goal waits for approval; one made for a person by their managers or an admin is live at once
     const needsApproval = body.level === 'individual' && ownerId === me;
@@ -230,7 +246,7 @@ export const writeEndpoints: readonly WsRoute[] = [
         ),
         note(ctx, { id }, 'created', needsApproval ? 'Created this objective as a draft' : 'Created this objective'),
       ],
-      { audit: objectiveAudit(ctx, { id, owner_person_id: ownerId }, basis, ['create']) },
+      { audit: objectiveAudit(ctx, { id, owner_person_id: ownerId }, basis, ['create']), guards: weight > 0 ? [weightGuard(ownerId, body.periodKey, weight, null)] : [] },
     );
     return { id };
   }),
@@ -243,6 +259,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     const values: Record<string, string | number | null> = { id: row.id, at: ctx.now };
     const fields: string[] = [];
     const lines: string[] = [];
+    const guards: WsGuard[] = [];
     if (body.title !== undefined && body.title !== row.title) {
       sets.push('title = :title');
       values.title = body.title;
@@ -266,7 +283,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     }
     if (body.weight !== undefined && body.weight !== row.weight) {
       if (row.level !== 'individual') throw invalid(['weight']);
-      await checkWeight(ctx, row.owner_person_id, row.period_key, body.weight, row.id);
+      guards.push(weightGuard(row.owner_person_id, row.period_key, body.weight, row.id));
       sets.push('weight = :weight');
       values.weight = body.weight;
       fields.push('weight');
@@ -285,7 +302,7 @@ export const writeEndpoints: readonly WsRoute[] = [
           prepare(ctx.db, `UPDATE ws_objective SET ${sets.join(', ')} WHERE id = :id`, values as SqlParams),
           note(ctx, row, body.status !== undefined && fields.length === 1 && fields[0] === 'status' ? 'status_changed' : 'edited', `Changed the ${lines.join(', ')}`),
         ],
-        { audit: objectiveAudit(ctx, row, basis, fields) },
+        { audit: objectiveAudit(ctx, row, basis, fields), guards },
       );
     }
     return { id: row.id };
@@ -298,10 +315,14 @@ export const writeEndpoints: readonly WsRoute[] = [
     await wsWrite(
       ctx,
       [
-        prepare(ctx.db, `UPDATE ws_objective SET approval_state = 'submitted', submitted_at = :at, updated_at = :at WHERE id = :id`, { at: ctx.now, id: row.id }),
-        note(ctx, row, 'submitted', 'Submitted it for approval'),
+        // the UPDATE repeats the state read above, so a draft another request has just submitted (or withdrawn) is not submitted twice
+        prepare(ctx.db, `UPDATE ws_objective SET approval_state = 'submitted', submitted_at = :at, updated_at = :at WHERE id = :id AND state = 'draft' AND approval_state IN ('draft', 'returned')`, {
+          at: ctx.now,
+          id: row.id,
+        }),
+        note(ctx, row, 'submitted', 'Submitted it for approval', CHANGED),
       ],
-      { audit: objectiveAudit(ctx, row, 'self', ['approval_state']) },
+      { audit: objectiveAudit(ctx, row, 'self', ['approval_state'], CHANGED) },
     );
     return { id: row.id };
   }),
@@ -322,13 +343,14 @@ export const writeEndpoints: readonly WsRoute[] = [
       [
         prepare(
           ctx.db,
-          `UPDATE ws_objective SET state = :state, approval_state = :approval, decided_by_person_id = :me, decided_at = :at, decision_note = :note, updated_at = :at WHERE id = :id`,
+          `UPDATE ws_objective SET state = :state, approval_state = :approval, decided_by_person_id = :me, decided_at = :at, decision_note = :note, updated_at = :at
+            WHERE id = :id AND level = 'individual' AND state = 'draft' AND approval_state = 'submitted'`,
           // the note is for the owner to act on, so only a return keeps it; an approved goal is read by everyone
           { state: approving ? 'active' : 'draft', approval: approving ? 'approved' : 'returned', me, at: ctx.now, note: approving ? null : decisionNote, id: row.id },
         ),
-        note(ctx, row, approving ? 'approved' : 'returned', approving ? 'Approved it' : 'Returned it with a note for the owner to change'),
+        note(ctx, row, approving ? 'approved' : 'returned', approving ? 'Approved it' : 'Returned it with a note for the owner to change', CHANGED),
       ],
-      { audit: objectiveAudit(ctx, row, ctx.actor.isAdmin ? 'admin' : 'manager', approving ? ['state', 'approval_state'] : ['state', 'approval_state', 'decision_note']) },
+      { audit: objectiveAudit(ctx, row, ctx.actor.isAdmin ? 'admin' : 'manager', approving ? ['state', 'approval_state'] : ['state', 'approval_state', 'decision_note'], CHANGED) },
     );
     return { id: row.id };
   }),
@@ -344,10 +366,10 @@ export const writeEndpoints: readonly WsRoute[] = [
     await wsWrite(
       ctx,
       [
-        prepare(ctx.db, `UPDATE ws_objective SET state = :state, updated_at = :at WHERE id = :id`, { state: body.state, at: ctx.now, id: row.id }),
-        note(ctx, row, body.state === 'active' ? 'reopened' : body.state, words[body.state]),
+        prepare(ctx.db, `UPDATE ws_objective SET state = :state, updated_at = :at WHERE id = :id AND state = :from`, { state: body.state, at: ctx.now, id: row.id, from: row.state }),
+        note(ctx, row, body.state === 'active' ? 'reopened' : body.state, words[body.state], CHANGED),
       ],
-      { audit: objectiveAudit(ctx, row, basis, ['state']) },
+      { audit: objectiveAudit(ctx, row, basis, ['state'], CHANGED) },
     );
     return { id: row.id };
   }),
@@ -361,12 +383,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     const target = isBoolean ? 1000 : body.targetValue;
     if (target === undefined || target === start) throw invalid(['targetValue']);
     const ownerId = body.ownerPersonId ?? row.owner_person_id;
-    const [count, activeOwner] = await Promise.all([
-      wsFirst<{ n: number }>(ctx, `SELECT COUNT(*) AS n FROM ws_key_result WHERE objective_id = :id AND state = 'active'`, { id: row.id }),
-      isActivePerson(ctx, ownerId),
-    ]);
-    if (!activeOwner) throw invalid(['ownerPersonId']);
-    if ((count?.n ?? 0) >= MAX_KEY_RESULTS) throw conflict('too_many_key_results');
+    if (!(await isActivePerson(ctx, ownerId))) throw invalid(['ownerPersonId']);
     const id = uuid();
     await wsWrite(
       ctx,
@@ -392,7 +409,7 @@ export const writeEndpoints: readonly WsRoute[] = [
         touch(ctx, row.id),
         note(ctx, row, 'key_result_added', `Added the key result "${body.title}"`),
       ],
-      { audit: keyResultAudit(ctx, row, id, basis, ['create']) },
+      { audit: keyResultAudit(ctx, row, id, basis, ['create']), guards: [keyResultRoomGuard(row.id)] },
     );
     return { id };
   }),
@@ -454,14 +471,18 @@ export const writeEndpoints: readonly WsRoute[] = [
 
   endpoint(WS_OKR_ENDPOINTS['API-209'], async (ctx, { params }) => {
     const { kr, objective, basis } = await editableKeyResult(ctx, params.id);
+    // the key result's own UPDATE comes first, then its line; the objective's touch and the event wait on the line, so a key
+    // result another request has just removed is not removed twice
+    const lineId = uuid();
+    const removed = lineMade(lineId);
     await wsWrite(
       ctx,
       [
-        prepare(ctx.db, `UPDATE ws_key_result SET state = 'cancelled', updated_at = :at WHERE id = :id`, { at: ctx.now, id: kr.id }),
-        touch(ctx, objective.id),
-        note(ctx, objective, 'key_result_removed', `Removed the key result "${kr.title}"`),
+        prepare(ctx.db, `UPDATE ws_key_result SET state = 'cancelled', updated_at = :at WHERE id = :id AND state = 'active'`, { at: ctx.now, id: kr.id }),
+        activity(ctx, { id: lineId, entityKind: 'objective', entityId: objective.id, action: 'key_result_removed', summary: `Removed the key result "${kr.title}"` }, CHANGED),
+        prepare(ctx.db, `UPDATE ws_objective SET updated_at = :at WHERE id = :id AND ${removed.sql}`, { at: ctx.now, id: objective.id, ...removed.params }),
       ],
-      { audit: keyResultAudit(ctx, objective, kr.id, basis, ['state']) },
+      { audit: audit(ctx, { action: 'key_result.write', resource: 'ws_key_result', ids: [kr.id], subjectPersonId: objective.owner_person_id, basis, fields: ['state'] }, removed) },
     );
     return { id: kr.id };
   }),
@@ -533,8 +554,8 @@ export const writeEndpoints: readonly WsRoute[] = [
     if (comment === null) throw notFound('comment_unknown');
     const row = await readable(ctx, comment.entity_id);
     if (comment.author_person_id !== ctx.actor.personId) throw forbidden('comment_not_author');
-    await wsWrite(ctx, [prepare(ctx.db, `UPDATE ws_comment SET deleted_at = :at WHERE id = :id`, { at: ctx.now, id: comment.id })], {
-      audit: audit(ctx, { action: 'objective.write', resource: 'ws_comment', ids: [comment.id], subjectPersonId: row.owner_person_id, fields: ['deleted_at'] }),
+    await wsWrite(ctx, [prepare(ctx.db, `UPDATE ws_comment SET deleted_at = :at WHERE id = :id AND deleted_at IS NULL`, { at: ctx.now, id: comment.id })], {
+      audit: audit(ctx, { action: 'objective.write', resource: 'ws_comment', ids: [comment.id], subjectPersonId: row.owner_person_id, fields: ['deleted_at'] }, CHANGED),
     });
     return { id: comment.id };
   }),

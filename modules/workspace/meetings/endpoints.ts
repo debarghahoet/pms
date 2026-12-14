@@ -5,17 +5,20 @@
 // while viewing as the author. Text is sealed (talking points, action items, notes); no list here shows any, except the
 // action items list, which says so.
 import { type WsMeetingNote, type WsMeetingRef, type WsMeetingSummary, WS_MEETINGS_ENDPOINTS as C, WS_MEETING_LIMITS } from '@pms/contracts/api';
+import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { addDays, daysBetween, type IsoDate } from '@pms/platform/time';
 import {
   activity,
   audit,
+  CHANGED,
   conflict,
   endpoint,
   forbidden,
   invalid,
   isActivePerson,
   isViewOnly,
+  lineMade,
   notFound,
   open,
   peopleByIds,
@@ -29,6 +32,7 @@ import {
   wsWrite,
   type WsContext,
   type WsRoute,
+  type WsWhen,
 } from '../core/index.ts';
 import {
   countsOf,
@@ -58,8 +62,8 @@ const repeats = (row: MeetingRow): row is MeetingRow & { cadence: Cadence; serie
 const later = (a: IsoDate, b: IsoDate): IsoDate => (a > b ? a : b);
 
 /** The audit event of a write to one meeting. `fields` names what changed, never its text. */
-const meetingAudit = (ctx: WsContext, ids: readonly string[], fields: readonly string[], resource = 'ws_meeting') =>
-  audit(ctx, { action: 'meeting.write', resource, ids, basis: 'self', fields });
+const meetingAudit = (ctx: WsContext, ids: readonly string[], fields: readonly string[], resource = 'ws_meeting', when?: WsWhen) =>
+  audit(ctx, { action: 'meeting.write', resource, ids, basis: 'self', fields }, when);
 
 /** A meeting named for the answer. */
 const refOf = (id: string, scheduledOn: string, state: WsMeetingRef['state']): WsMeetingRef => ({ id, scheduledOn, state });
@@ -251,27 +255,31 @@ export const meetingsEndpoints: readonly WsRoute[] = [
     const dateMoved = on !== row.scheduled_on;
     const others = await otherScheduled(ctx, row);
     const whole = repeats(row) && body.scope === 'following';
-    const move = (id: string, date: IsoDate) =>
-      prepare(ctx.db, `UPDATE ws_meeting SET scheduled_on = :on, start_time = :time, updated_at = :at WHERE id = :id AND state = 'scheduled'`, {
+    // the meeting's own move comes first, then its line; the rest of the series moves, the next one is made and the event is
+    // written only if the line was made, which it is only if the move matched the meeting (it was still scheduled)
+    const lineId = uuid();
+    const moved = lineMade(lineId);
+    const move = (id: string, date: IsoDate, gate?: WsWhen) =>
+      prepare(ctx.db, `UPDATE ws_meeting SET scheduled_on = :on, start_time = :time, updated_at = :at WHERE id = :id AND state = 'scheduled'${gate === undefined ? '' : ` AND ${gate.sql}`}`, {
         on: date,
         time: body.startTime,
         at: ctx.now,
         id,
+        ...gate?.params,
       });
-    const changes = [move(row.id, on)];
+    const changes = [move(row.id, on), activity(ctx, { id: lineId, entityKind: 'meeting', entityId: row.id, action: 'rescheduled', summary: `Moved the meeting to ${on}` }, CHANGED)];
     let next: WsMeetingRef | null = others[0] === undefined ? null : refOf(others[0].id, others[0].scheduled_on, 'scheduled');
     if (whole) {
       const shift = daysBetween(row.scheduled_on, on);
-      for (const other of others) changes.push(move(other.id, later(addDays(other.scheduled_on, shift), ctx.today)));
+      for (const other of others) changes.push(move(other.id, later(addDays(other.scheduled_on, shift), ctx.today), moved));
     } else if (repeats(row) && dateMoved && others.length === 0) {
       // moving this one alone: the series keeps its rhythm, so the next one is made now, from the date it had
       const id = uuid();
       const nextOn = nextOccurrence(row.scheduled_on, row.cadence, later(row.scheduled_on, on));
-      changes.push(nextMeetingStmt(ctx, row, id, nextOn, 'scheduled'));
+      changes.push(nextMeetingStmt(ctx, row, id, nextOn, moved));
       next = refOf(id, nextOn, 'scheduled');
     }
-    changes.push(activity(ctx, { entityKind: 'meeting', entityId: row.id, action: 'rescheduled', summary: `Moved the meeting to ${on}` }));
-    await wsWrite(ctx, changes, { audit: meetingAudit(ctx, [row.id], ['scheduled_on', 'start_time']) });
+    await wsWrite(ctx, changes, { audit: meetingAudit(ctx, [row.id], ['scheduled_on', 'start_time'], 'ws_meeting', moved) });
     return { changed: whole ? others.length + 1 : 1, next, carried: { talkingPoints: 0, actionItems: 0 } };
   }),
 
@@ -285,14 +293,18 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       const others = await otherScheduled(ctx, row);
       const cancel = (where: string, binds: Record<string, string>) =>
         prepare(ctx.db, `UPDATE ws_meeting SET state = 'cancelled', updated_at = :at WHERE ${where} AND state = 'scheduled'`, { at: ctx.now, ...binds });
+      // the meeting's own UPDATE comes first and then its line, which is made only if the UPDATE matched a row; the rest of
+      // the batch (the next meeting, the carried items) and the event wait on that line
+      const lineId = uuid();
+      const cancelled = lineMade(lineId);
       const whole = repeats(row) && body.scope === 'following';
       if (!repeats(row) || whole) {
         // the series from this meeting's day on: one still scheduled before it is not "following" and stays as it is
         const changes = [
           repeats(row) && whole ? cancel('series_id = :series AND scheduled_on >= :on', { series: row.series_id, on: row.scheduled_on }) : cancel('id = :id', { id: row.id }),
+          activity(ctx, { id: lineId, entityKind: 'meeting', entityId: row.id, action: 'cancelled', summary: others.length > 0 ? 'Cancelled the meeting and the ones after it' : 'Cancelled the meeting' }, CHANGED),
         ];
-        changes.push(activity(ctx, { entityKind: 'meeting', entityId: row.id, action: 'cancelled', summary: others.length > 0 ? 'Cancelled the meeting and the ones after it' : 'Cancelled the meeting' }));
-        await wsWrite(ctx, changes, { audit: meetingAudit(ctx, [row.id, ...others.map((o) => o.id)].slice(0, 100), ['state']) });
+        await wsWrite(ctx, changes, { audit: meetingAudit(ctx, [row.id, ...others.map((o) => o.id)].slice(0, 100), ['state'], 'ws_meeting', cancelled) });
         return { changed: whole ? others.length + 1 : 1, next: null, carried: { talkingPoints: 0, actionItems: 0 } };
       }
       // skipping one meeting of a series: the next one is the one that waits, or is made now, and takes the open items
@@ -300,16 +312,16 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       const [items, room] = await Promise.all([openItemsOf(ctx, row.id), roomIn(ctx, target?.id ?? null)]);
       const targetId = target?.id ?? uuid();
       const targetOn = target?.scheduled_on ?? nextOccurrence(row.scheduled_on, row.cadence, later(row.scheduled_on, ctx.today));
-      const carried = await carryStmts(ctx, row, targetId, items, 'cancelled', room);
+      const carried = await carryStmts(ctx, row, targetId, items, cancelled, room);
       await wsWrite(
         ctx,
         [
           cancel('id = :id', { id: row.id }),
-          ...(target === null ? [nextMeetingStmt(ctx, row, targetId, targetOn, 'cancelled')] : []),
+          activity(ctx, { id: lineId, entityKind: 'meeting', entityId: row.id, action: 'cancelled', summary: 'Cancelled the meeting' }, CHANGED),
+          ...(target === null ? [nextMeetingStmt(ctx, row, targetId, targetOn, cancelled)] : []),
           ...carried.stmts,
-          activity(ctx, { entityKind: 'meeting', entityId: row.id, action: 'cancelled', summary: 'Cancelled the meeting' }),
         ],
-        { audit: meetingAudit(ctx, [row.id, targetId], ['state']) },
+        { audit: meetingAudit(ctx, [row.id, targetId], ['state'], 'ws_meeting', cancelled) },
       );
       return { changed: 1, next: refOf(targetId, targetOn, 'scheduled'), carried: { talkingPoints: carried.talkingPoints, actionItems: carried.actionItems } };
     },
@@ -327,9 +339,13 @@ export const meetingsEndpoints: readonly WsRoute[] = [
         at: ctx.now,
         id: row.id,
       });
-      const log = activity(ctx, { entityKind: 'meeting', entityId: row.id, action: 'completed', summary: 'Completed the meeting' });
+      // the line comes straight after the UPDATE and is made only if it matched a row; the next meeting, the carried items
+      // and the event wait on the line
+      const lineId = uuid();
+      const completed = lineMade(lineId);
+      const log = activity(ctx, { id: lineId, entityKind: 'meeting', entityId: row.id, action: 'completed', summary: 'Completed the meeting' }, CHANGED);
       if (!repeats(row)) {
-        await wsWrite(ctx, [complete, log], { audit: meetingAudit(ctx, [row.id], ['state', 'completed_at']) });
+        await wsWrite(ctx, [complete, log], { audit: meetingAudit(ctx, [row.id], ['state', 'completed_at'], 'ws_meeting', completed) });
         return { changed: 1, next: null, carried: { talkingPoints: 0, actionItems: 0 } };
       }
       const [others, items] = await Promise.all([otherScheduled(ctx, row), openItemsOf(ctx, row.id)]);
@@ -337,9 +353,9 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       const room = await roomIn(ctx, target?.id ?? null);
       const targetId = target?.id ?? uuid();
       const targetOn = target?.scheduled_on ?? nextOccurrence(row.scheduled_on, row.cadence, later(row.scheduled_on, ctx.today));
-      const carried = await carryStmts(ctx, row, targetId, items, 'completed', room);
-      await wsWrite(ctx, [complete, ...(target === null ? [nextMeetingStmt(ctx, row, targetId, targetOn, 'completed')] : []), ...carried.stmts, log], {
-        audit: meetingAudit(ctx, [row.id, targetId], ['state', 'completed_at']),
+      const carried = await carryStmts(ctx, row, targetId, items, completed, room);
+      await wsWrite(ctx, [complete, log, ...(target === null ? [nextMeetingStmt(ctx, row, targetId, targetOn, completed)] : []), ...carried.stmts], {
+        audit: meetingAudit(ctx, [row.id, targetId], ['state', 'completed_at'], 'ws_meeting', completed),
       });
       return { changed: 1, next: refOf(targetId, targetOn, 'scheduled'), carried: { talkingPoints: carried.talkingPoints, actionItems: carried.actionItems } };
     },
@@ -355,28 +371,41 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       if (body.kind === 'talking_point' && row.state !== 'scheduled') throw conflict('meeting_not_scheduled');
       const ownerId = body.kind === 'action_item' ? (body.ownerId ?? ctx.actor.personId) : null;
       if (ownerId !== null && ownerId !== row.organizer_person_id && ownerId !== row.participant_person_id) throw invalid(['ownerId']);
-      const stats = await wsFirst<{ n: number; m: number }>(
-        ctx,
-        'SELECT COUNT(*) AS n, COALESCE(MAX(ordinal), -1) AS m FROM ws_meeting_item WHERE meeting_id = :id AND kind = :kind',
-        { id: row.id, kind: body.kind },
-      );
-      if ((stats?.n ?? 0) >= WS_MEETING_LIMITS.itemsPerKind) throw conflict('meeting_item_limit');
       const id = uuid();
-      const ordinal = (stats?.m ?? -1) + 1;
       const dueOn = body.kind === 'action_item' ? (body.dueOn ?? null) : null;
       const textCt = await seal(ctx, body.text, itemAt(id));
-      await wsWrite(
+      // The cap and the next place are the write's own: counted and taken inside its transaction, so items added at the
+      // same moment each get a place of their own and the 51st is refused, however many requests are in flight.
+      const [placed] = await wsWrite(
         ctx,
         [
           prepare(
             ctx.db,
             `INSERT INTO ws_meeting_item (id, meeting_id, kind, text_ct, author_person_id, owner_person_id, due_on, done, ordinal, carried_from_item_id, created_at, updated_at)
-             VALUES (:id, :meeting, :kind, :text, :author, :owner, :due, 0, :ordinal, NULL, :at, :at)`,
-            { id, meeting: row.id, kind: body.kind, text: textCt, author: ctx.actor.personId, owner: ownerId, due: dueOn, ordinal, at: ctx.now },
+             VALUES (:id, :meeting, :kind, :text, :author, :owner, :due, 0,
+                     COALESCE((SELECT MAX(x.ordinal) FROM ws_meeting_item x WHERE x.meeting_id = :meeting AND x.kind = :kind), -1) + 1, NULL, :at, :at)`,
+            { id, meeting: row.id, kind: body.kind, text: textCt, author: ctx.actor.personId, owner: ownerId, due: dueOn, at: ctx.now },
           ),
         ],
-        { audit: meetingAudit(ctx, [id], [body.kind], 'ws_meeting_item') },
+        {
+          audit: meetingAudit(ctx, [id], [body.kind], 'ws_meeting_item'),
+          guards: [
+            {
+              ok: `(SELECT COUNT(*) FROM ws_meeting_item c WHERE c.meeting_id = :gMeeting AND c.kind = :gKind) < :gMax`,
+              params: { gMeeting: row.id, gKind: body.kind, gMax: WS_MEETING_LIMITS.itemsPerKind },
+              error: () => conflict('meeting_item_limit'),
+            },
+            // and the meeting is still open to it: a cancelled one takes nothing, a talking point wants one still scheduled
+            {
+              ok: body.kind === 'talking_point' ? `EXISTS (SELECT 1 FROM ws_meeting m WHERE m.id = :gMeeting AND m.state = 'scheduled')` : `EXISTS (SELECT 1 FROM ws_meeting m WHERE m.id = :gMeeting AND m.state <> 'cancelled')`,
+              params: { gMeeting: row.id },
+              error: () => conflict(body.kind === 'talking_point' ? 'meeting_not_scheduled' : 'meeting_cancelled'),
+            },
+          ],
+          reads: [prepare(ctx.db, 'SELECT ordinal FROM ws_meeting_item WHERE id = :id', { id })],
+        },
       );
+      const ordinal = Number(placed?.[0]?.ordinal);
       return { id, kind: body.kind, text: body.text, authorId: ctx.actor.personId, ownerId, dueOn, done: false, ordinal, carriedOver: false, carriedForward: false };
     },
     { content: true },
@@ -416,7 +445,7 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       }
       const fields = Object.keys(body);
       await wsWrite(ctx, [prepare(ctx.db, `UPDATE ws_meeting_item SET ${sets.join(', ')} WHERE id = :item AND meeting_id = :meeting`, binds)], {
-        audit: meetingAudit(ctx, [item.id], fields, 'ws_meeting_item'),
+        audit: meetingAudit(ctx, [item.id], fields, 'ws_meeting_item', CHANGED),
       });
       const text = body.text ?? (await open(ctx, item.text_ct, itemAt(item.id)));
       return toItem(
@@ -464,7 +493,8 @@ export const meetingsEndpoints: readonly WsRoute[] = [
         // one statement, so the self-reference is checked once the whole chain is gone
         prepare(ctx.db, 'DELETE FROM ws_meeting_item WHERE id IN (SELECT value FROM json_each(:ids))', { ids: JSON.stringify(ids) }),
       ],
-      { audit: meetingAudit(ctx, ids, ['removed'], 'ws_meeting_item') },
+      // the DELETE comes last: if it removed nothing (another request got there first) there is nothing to record
+      { audit: meetingAudit(ctx, ids, ['removed'], 'ws_meeting_item', CHANGED) },
     );
     return { id: item.id };
   }),
@@ -502,36 +532,64 @@ export const meetingsEndpoints: readonly WsRoute[] = [
     async (ctx, { params, body }) => {
       const row = await loadForWrite(ctx, params.id);
       if (row.state === 'cancelled') throw conflict('meeting_cancelled');
-      const existing = await wsFirst<{ id: string }>(
-        ctx,
-        `SELECT id FROM ws_meeting_note WHERE meeting_id = :id AND author_person_id = :me AND visibility = :visibility ORDER BY created_at, id LIMIT 1`,
-        { id: row.id, me: ctx.actor.personId, visibility: body.visibility },
-      );
-      if (body.body === '') {
-        if (existing !== null) {
-          await wsWrite(ctx, [prepare(ctx.db, 'DELETE FROM ws_meeting_note WHERE id = :note AND author_person_id = :me', { note: existing.id, me: ctx.actor.personId })], {
-            audit: meetingAudit(ctx, [existing.id], ['body', body.visibility], 'ws_meeting_note'),
-          });
-        }
-        return { note: null };
-      }
-      const id = existing?.id ?? uuid();
-      const bodyCt = await seal(ctx, body.body, noteAt(id));
-      const statement =
-        existing === null
-          ? prepare(
-              ctx.db,
-              `INSERT INTO ws_meeting_note (id, meeting_id, author_person_id, visibility, body_ct, created_at, updated_at) VALUES (:id, :meeting, :me, :visibility, :body, :at, :at)`,
-              { id, meeting: row.id, me: ctx.actor.personId, visibility: body.visibility, body: bodyCt, at: ctx.now },
-            )
-          : prepare(ctx.db, 'UPDATE ws_meeting_note SET body_ct = :body, updated_at = :at WHERE id = :id AND author_person_id = :me', {
-              id,
-              me: ctx.actor.personId,
-              body: bodyCt,
-              at: ctx.now,
+      // One note a person, meeting and visibility, held by the write itself (no unique key backs it): a first save only if
+      // there is still none, and a replacement only if the note is still there. A save that lost a race to another save or
+      // a removal of the same note reads the note again and writes once more, so the answer is the one it always was.
+      const save = async (): Promise<WsMeetingNote | null> => {
+        const existing = await wsFirst<{ id: string }>(
+          ctx,
+          `SELECT id FROM ws_meeting_note WHERE meeting_id = :id AND author_person_id = :me AND visibility = :visibility ORDER BY created_at, id LIMIT 1`,
+          { id: row.id, me: ctx.actor.personId, visibility: body.visibility },
+        );
+        if (body.body === '') {
+          if (existing !== null) {
+            // removing a note another request has just removed changes nothing, so records nothing
+            await wsWrite(ctx, [prepare(ctx.db, 'DELETE FROM ws_meeting_note WHERE id = :note AND author_person_id = :me', { note: existing.id, me: ctx.actor.personId })], {
+              audit: meetingAudit(ctx, [existing.id], ['body', body.visibility], 'ws_meeting_note', CHANGED),
             });
-      await wsWrite(ctx, [statement], { audit: meetingAudit(ctx, [id], ['body', body.visibility], 'ws_meeting_note') });
-      const note: WsMeetingNote = { id, authorId: ctx.actor.personId, visibility: body.visibility, body: body.body, updatedAt: ctx.now };
+          }
+          return null;
+        }
+        const id = existing?.id ?? uuid();
+        const bodyCt = await seal(ctx, body.body, noteAt(id));
+        const statement =
+          existing === null
+            ? prepare(
+                ctx.db,
+                `INSERT INTO ws_meeting_note (id, meeting_id, author_person_id, visibility, body_ct, created_at, updated_at) VALUES (:id, :meeting, :me, :visibility, :body, :at, :at)`,
+                { id, meeting: row.id, me: ctx.actor.personId, visibility: body.visibility, body: bodyCt, at: ctx.now },
+              )
+            : prepare(ctx.db, 'UPDATE ws_meeting_note SET body_ct = :body, updated_at = :at WHERE id = :id AND author_person_id = :me', {
+                id,
+                me: ctx.actor.personId,
+                body: bodyCt,
+                at: ctx.now,
+              });
+        await wsWrite(ctx, [statement], {
+          audit: meetingAudit(ctx, [id], ['body', body.visibility], 'ws_meeting_note'),
+          guards: [
+            existing === null
+              ? {
+                  ok: `NOT EXISTS (SELECT 1 FROM ws_meeting_note n WHERE n.meeting_id = :gMeeting AND n.author_person_id = :gMe AND n.visibility = :gVisibility)`,
+                  params: { gMeeting: row.id, gMe: ctx.actor.personId, gVisibility: body.visibility },
+                  error: () => conflict('meeting_note_changed'),
+                }
+              : {
+                  ok: `EXISTS (SELECT 1 FROM ws_meeting_note n WHERE n.id = :gNote AND n.author_person_id = :gMe)`,
+                  params: { gNote: id, gMe: ctx.actor.personId },
+                  error: () => conflict('meeting_note_changed'),
+                },
+          ],
+        });
+        return { id, authorId: ctx.actor.personId, visibility: body.visibility, body: body.body, updatedAt: ctx.now };
+      };
+      let note: WsMeetingNote | null;
+      try {
+        note = await save();
+      } catch (e) {
+        if (!(e instanceof AppError) || e.reason !== 'meeting_note_changed') throw e;
+        note = await save();
+      }
       return { note };
     },
     { content: true },

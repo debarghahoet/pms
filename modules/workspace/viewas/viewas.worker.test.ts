@@ -2,7 +2,7 @@
 // the bootstrap admin with provisionPerson. The central refusal of writes and the principal's swap are tested over
 // HTTP in apps/pms-web/src/routes/viewas.worker.test.ts.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { addPerson, call, createTestOrg, rows, type TestOrg } from '../core/testkit.ts';
+import { addPerson, call, createTestOrg, rows, type TestOrg, withRivalBeforeWrite } from '../core/testkit.ts';
 import type { WsContext } from '../core/index.ts';
 import { viewAsEndpoints } from './endpoints.ts';
 
@@ -78,5 +78,18 @@ describe('API-348 stop', () => {
 
   it('does nothing when there is nothing to stop', async () => {
     expect(await call(viewAsEndpoints, 'API-348', asSession(await org.ctx(org.admin), 'f'.repeat(64)))).toEqual({ stopped: false });
+  });
+});
+
+describe('API-348 stop, twice at the same moment', () => {
+  it('ends the viewing once and records one stop', async () => {
+    const hash = '9'.repeat(64);
+    await call(viewAsEndpoints, 'API-347', asSession(await org.ctx(org.admin), hash), { body: { personId: org.reportA1.id, reason: REASON } });
+    const viewing = { adminPersonId: org.admin.id, adminPersonRef: org.admin.ref, adminDisplayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' };
+    const stop = async () => ({ ...asSession(await org.ctx(org.reportA1), hash), viewAs: viewing }) as WsContext;
+    const ctx = withRivalBeforeWrite(await stop(), async () => call(viewAsEndpoints, 'API-348', await stop()));
+    expect(await call(viewAsEndpoints, 'API-348', ctx)).toEqual({ stopped: true });
+    const stops = await rows<{ resource_ids_json: string }>(`SELECT resource_ids_json FROM audit_event WHERE action = 'admin.view_as_stop'`);
+    expect(stops.filter((e) => e.resource_ids_json.includes(hash))).toHaveLength(1);
   });
 });

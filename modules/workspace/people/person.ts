@@ -11,11 +11,11 @@ import { bootstrapAdmins, endSessionsStmt, normalEmail, provisionPerson } from '
 import type { WS_PEOPLE_ENDPOINTS, WsPeopleAdded, WsPeopleInvited, WsPeopleWritten } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import { addMs } from '@pms/platform/time';
-import { activity, audit, isActivePerson, managerChain, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsInput } from '../core/index.ts';
-import { invitationReadStmt, invitationStmt, sendInvitation, toInvitation } from './invitation.ts';
+import { activePerson, activity, audit, CHAIN_UP_SQL, CHANGED, isActivePerson, lineMade, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard, type WsInput } from '../core/index.ts';
+import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvitation } from './invitation.ts';
 import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
-import { allowedDomains, anotherAdminGuard, guardedWrite, refusal, requireAdmin } from './rules.ts';
+import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
 
 type AddBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-305']>['body'];
 type UpdateBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-306']>['body'];
@@ -34,10 +34,21 @@ const APPROVAL_LIFE_MS = 14 * 24 * 3600_000;
 /** Why the admin role was granted here: the workspace has one approver, the admin who grants it. */
 const GRANT_REASON = 'workspace_admin';
 
+/**
+ * Adds a person in ONE batch: the person's own rows and their `team.joiner` event, the invitation row, the change-log line
+ * and the admin's `people.add`, `people.role` and `people.invite` events all commit together or not at all. The message is
+ * sent after that, so nothing is sent for an add that did not happen; the invitation row is written first with the state
+ * the message has until it is known to have gone (`not_configured` when no sender is set, otherwise `failed`: not yet
+ * confirmed, which "Invite again" repairs), and one small UPDATE then records a message that went out. Whatever happens to
+ * the message, the add stands.
+ */
 export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSender | null): Promise<WsPeopleAdded> {
   requireAdmin(ctx);
   if (body.managerId !== undefined && body.managerId !== null && !(await isActivePerson(ctx, body.managerId))) throw refusal('manager_not_found');
   const designation = body.designation === undefined || body.designation === '' ? null : body.designation;
+  const email = normalEmail(body.workEmail);
+  const fields = ['workEmail', 'displayName', ...(designation === null ? [] : ['designation']), ...(body.departmentId == null ? [] : ['department']), ...(body.managerId == null ? [] : ['manager'])];
+  const unsent: Sent = { sendState: mailer === null ? 'not_configured' : 'failed', sentAt: null };
   const made = await provisionPerson(
     ctx.db,
     {
@@ -52,30 +63,38 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
       allowedDomains: allowedDomains(ctx.env),
     },
     ctx,
+    ({ personId }) => ({
+      changes: [
+        invitationStmt(ctx, personId, email, unsent),
+        activity(ctx, { entityKind: 'person', entityId: personId, action: 'added', summary: 'Was added to the workspace' }),
+      ],
+      audit: [
+        ...audit(ctx, { action: 'people.add', resource: 'person', ids: [personId], subjectPersonId: personId, basis: 'admin', fields }),
+        ...(body.isAdmin ? audit(ctx, { action: 'people.role', resource: 'role_grant', ids: [personId], subjectPersonId: personId, basis: 'admin', fields: ['role'] }) : []),
+        ...audit(ctx, { action: 'people.invite', resource: 'ws_invitation', ids: [personId], subjectPersonId: personId, basis: 'admin', fields: ['sendState'] }),
+      ],
+      reads: [invitationReadStmt(ctx, personId)],
+    }),
   );
   if (!made.ok) throw refusal(made.refusal);
+  const stored = toInvitation(made.reads[0]?.[0]);
+  if (mailer === null) return { personId: made.personId, invitation: stored };
 
-  // The person exists from here on. Whatever happens to the message, the add stands: a failed send is a state the table
-  // shows, and Resend tries again.
-  const email = normalEmail(body.workEmail);
-  const sent = await sendInvitation(ctx, mailer, email);
-  const fields = ['workEmail', 'displayName', ...(designation === null ? [] : ['designation']), ...(body.departmentId == null ? [] : ['department']), ...(body.managerId == null ? [] : ['manager'])];
-  const [read] = await wsWrite(
-    ctx,
-    [
-      invitationStmt(ctx, made.personId, email, sent),
-      activity(ctx, { entityKind: 'person', entityId: made.personId, action: 'added', summary: 'Was added to the workspace' }),
-    ],
-    {
-      audit: [
-        ...audit(ctx, { action: 'people.add', resource: 'person', ids: [made.personId], subjectPersonId: made.personId, basis: 'admin', fields }),
-        ...(body.isAdmin ? audit(ctx, { action: 'people.role', resource: 'role_grant', ids: [made.personId], subjectPersonId: made.personId, basis: 'admin', fields: ['role'] }) : []),
-        ...audit(ctx, { action: 'people.invite', resource: 'ws_invitation', ids: [made.personId], subjectPersonId: made.personId, basis: 'admin', fields: ['sendState'] }),
-      ],
-      reads: [invitationReadStmt(ctx, made.personId)],
-    },
-  );
-  return { personId: made.personId, invitation: toInvitation(read?.[0]) };
+  // The person exists from here on. A failed send, even one that throws, is a state the table shows, and Resend tries again.
+  const sent = await sendInvitation(ctx, mailer, email).catch((): Sent => ({ sendState: 'failed', sentAt: null }));
+  if (sent.sendState !== 'sent') return { personId: made.personId, invitation: stored };
+  try {
+    const [read] = await wsWrite(
+      ctx,
+      [prepare(ctx.db, `UPDATE ws_invitation SET send_state = 'sent', last_sent_at = :at WHERE person_id = :p`, { at: ctx.now, p: made.personId })],
+      { reads: [invitationReadStmt(ctx, made.personId)] },
+    );
+    return { personId: made.personId, invitation: toInvitation(read?.[0]) };
+  } catch {
+    // The message went out but its state could not be recorded: the row keeps saying it is not confirmed, which "Invite
+    // again" repairs. The add, its history and its events are already committed.
+    return { personId: made.personId, invitation: stored };
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -171,17 +190,32 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
     managerId = found.id;
   }
   const managerChanged = managerId !== undefined && managerId !== (current.row.manager?.id ?? null);
+  const guards: WsGuard[] = [];
   if (managerChanged && managerId !== null && managerId !== undefined) {
     if (managerId === id) throw refusal('manager_self', { field: managerField });
-    if (!(await isActivePerson(ctx, managerId))) throw refusal('manager_not_found', { field: managerField });
-    // Nobody reports to someone who reports to them.
-    if ((await managerChain(ctx, managerId)).includes(id)) throw refusal('manager_below', { field: managerField });
+    // The new manager is a person who has not left, and nobody reports to someone who reports to them: both are the write's
+    // own guards, tested in its transaction (two admins moving two people under each other at the same moment must not make a loop).
+    guards.push(
+      {
+        ok: `EXISTS (SELECT 1 FROM person p WHERE p.id = :gManager AND ${activePerson('p')})`,
+        params: { gManager: managerId },
+        error: () => refusal('manager_not_found', { field: managerField }),
+      },
+      {
+        ok: `NOT EXISTS (SELECT 1 FROM (${CHAIN_UP_SQL.replaceAll(':p', ':gUp').replaceAll(':today', ':gToday')}) WHERE manager_id = :gSelf)`,
+        params: { gUp: managerId, gToday: ctx.today, gSelf: id },
+        error: () => refusal('manager_below', { field: managerField }),
+      },
+    );
   }
 
   const departmentChanged = body.departmentId !== undefined && body.departmentId !== (current.row.department?.id ?? null);
   if (departmentChanged && body.departmentId !== null && body.departmentId !== undefined) {
-    const found = await wsFirst<{ hit: number }>(ctx, `SELECT 1 AS hit FROM org_unit WHERE id = :d AND kind = 'department' AND archived = 0`, { d: body.departmentId });
-    if (found === null) throw refusal('department_not_found');
+    guards.push({
+      ok: `EXISTS (SELECT 1 FROM org_unit WHERE id = :gDepartment AND kind = 'department' AND archived = 0)`,
+      params: { gDepartment: body.departmentId },
+      error: () => refusal('department_not_found'),
+    });
   }
 
   // The columns that change: only those that differ, from a fixed list, so no text of the request is ever SQL.
@@ -233,9 +267,11 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
 
   // An admin whose joining date moves ahead cannot sign in until then: the same guard as removing the role.
   const leavesAdmins = joinedChanged && body.joinedOn !== undefined && body.joinedOn > ctx.today && current.row.isAdmin;
-  const [read] = await guardedWrite(ctx, leavesAdmins ? anotherAdminGuard(ctx, id) : undefined, changes, {
+  if (leavesAdmins) guards.push(anotherAdminOk(ctx, id));
+  const [read] = await wsWrite(ctx, changes, {
     audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields }),
     reads: [adminRowStmt(ctx, id)],
+    guards,
   });
   return { person: written(read) };
 }
@@ -287,7 +323,8 @@ export async function setRole(ctx: WsContext, id: string, admin: boolean): Promi
     ];
   }
   const [read] = await guardedWrite(ctx, guard, changes, {
-    audit: audit(ctx, { action: 'people.role', resource: 'role_grant', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['role'] }),
+    // a revoke that found no active grant (another request revoked it) records nothing
+    audit: audit(ctx, { action: 'people.role', resource: 'role_grant', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['role'] }, admin ? undefined : CHANGED),
     reads: [adminRowStmt(ctx, id)],
   });
   return { person: written(read) };
@@ -301,6 +338,9 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
   if (id === ctx.actor.personId) throw refusal('deactivate_self');
   const current = await loadFacts(ctx, id);
   if (current.status === 'exited') throw refusal('person_deactivated');
+  // the person's own UPDATE comes first, then its line (made only if the UPDATE matched, so a person another request has just
+  // deactivated is not deactivated twice); the audit event waits on the line
+  const lineId = uuid();
   const [read] = await guardedWrite(
     ctx,
     current.row.isAdmin ? anotherAdminGuard(ctx, id) : undefined,
@@ -310,6 +350,7 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
         today: ctx.today,
         now: ctx.now,
       }),
+      activity(ctx, { id: lineId, entityKind: 'person', entityId: id, action: 'deactivated', summary: 'Was deactivated' }, CHANGED),
       // an employment period may not end before it began (a joining date still ahead)
       prepare(
         ctx.db,
@@ -317,10 +358,9 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
         { id, today: ctx.today },
       ),
       endSessionsStmt(ctx.db, id),
-      activity(ctx, { entityKind: 'person', entityId: id, action: 'deactivated', summary: 'Was deactivated' }),
     ],
     {
-      audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status'] }),
+      audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status'] }, lineMade(lineId)),
       reads: [adminRowStmt(ctx, id)],
     },
   );
@@ -331,6 +371,7 @@ export async function reactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
   requireAdmin(ctx);
   const current = await loadFacts(ctx, id);
   if (current.status !== 'exited') throw refusal(current.suspended ? 'person_suspended' : 'person_active');
+  const lineId = uuid();
   const [read] = await guardedWrite(
     ctx,
     undefined,
@@ -340,6 +381,7 @@ export async function reactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
         `UPDATE person SET status = 'active', exited_on = NULL, on_notice_since = NULL, updated_at = :now, version = version + 1 WHERE id = :id AND status = 'exited'`,
         { id, now: ctx.now },
       ),
+      activity(ctx, { id: lineId, entityKind: 'person', entityId: id, action: 'reactivated', summary: 'Was reactivated' }, CHANGED),
       // The period that ended opens again (one a person, so nothing clashes, even on the day it was closed)...
       prepare(
         ctx.db,
@@ -355,10 +397,9 @@ export async function reactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
           WHERE p.id = :id AND NOT EXISTS (SELECT 1 FROM employment_period e WHERE e.person_id = p.id AND e.exited_on IS NULL)`,
         { new: uuid(), id, today: ctx.today, now: ctx.now },
       ),
-      activity(ctx, { entityKind: 'person', entityId: id, action: 'reactivated', summary: 'Was reactivated' }),
     ],
     {
-      audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status'] }),
+      audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status'] }, lineMade(lineId)),
       reads: [adminRowStmt(ctx, id)],
     },
   );
