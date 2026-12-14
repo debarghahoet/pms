@@ -18,6 +18,7 @@ import {
   activity,
   allReports,
   audit,
+  CHANGED,
   conflict,
   endpoint,
   forbidden,
@@ -258,9 +259,9 @@ export const targetsEndpoints: readonly WsRoute[] = [
         },
       ),
     ];
-    if (words.length > 0) changes.push(activity(ctx, { entityKind: 'target', entityId: row.id, action: 'updated', summary: sentence(words) }));
+    if (words.length > 0) changes.push(activity(ctx, { entityKind: 'target', entityId: row.id, action: 'updated', summary: sentence(words) }, CHANGED));
     await wsWrite(ctx, changes, {
-      audit: audit(ctx, { action: 'target.write', resource: 'ws_target', ids: [row.id], subjectPersonId: row.subject_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields }),
+      audit: audit(ctx, { action: 'target.write', resource: 'ws_target', ids: [row.id], subjectPersonId: row.subject_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields }, CHANGED),
       guards,
     });
     return { id: row.id };
@@ -274,9 +275,9 @@ export const targetsEndpoints: readonly WsRoute[] = [
       ctx,
       [
         prepare(ctx.db, `UPDATE ws_target SET state = 'archived', updated_at = :at WHERE id = :id AND state = 'active'`, { id: row.id, at: ctx.now }),
-        activity(ctx, { entityKind: 'target', entityId: row.id, action: 'archived', summary: 'Archived the target' }),
+        activity(ctx, { entityKind: 'target', entityId: row.id, action: 'archived', summary: 'Archived the target' }, CHANGED),
       ],
-      { audit: audit(ctx, { action: 'target.write', resource: 'ws_target', ids: [row.id], subjectPersonId: row.subject_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields: ['state'] }) },
+      { audit: audit(ctx, { action: 'target.write', resource: 'ws_target', ids: [row.id], subjectPersonId: row.subject_id, basis: ctx.actor.isAdmin ? 'admin' : 'manager', fields: ['state'] }, CHANGED) },
     );
     return { id: row.id };
   }),

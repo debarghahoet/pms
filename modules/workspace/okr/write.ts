@@ -7,6 +7,7 @@ import { uuid } from '@pms/platform/ids';
 import {
   activity,
   audit,
+  CHANGED,
   conflict,
   endpoint,
   forbidden,
@@ -20,6 +21,7 @@ import {
   type Stmt,
   type WsContext,
   type WsGuard,
+  type WsWhen,
   wsFirst,
   wsRead,
   wsWrite,
@@ -127,11 +129,11 @@ const keyResultRoomGuard = (objectiveId: string): WsGuard => ({
   error: () => conflict('too_many_key_results'),
 });
 
-const objectiveAudit = (ctx: WsContext, row: Pick<ObjectiveRow, 'id' | 'owner_person_id'>, basis: Basis, fields: readonly string[]): Stmt[] =>
-  audit(ctx, { action: 'objective.write', resource: 'ws_objective', ids: [row.id], subjectPersonId: row.owner_person_id, basis, fields });
+const objectiveAudit = (ctx: WsContext, row: Pick<ObjectiveRow, 'id' | 'owner_person_id'>, basis: Basis, fields: readonly string[], when?: WsWhen): Stmt[] =>
+  audit(ctx, { action: 'objective.write', resource: 'ws_objective', ids: [row.id], subjectPersonId: row.owner_person_id, basis, fields }, when);
 
-const note = (ctx: WsContext, row: Pick<ObjectiveRow, 'id'>, action: string, summary: string): Stmt =>
-  activity(ctx, { entityKind: 'objective', entityId: row.id, action, summary });
+const note = (ctx: WsContext, row: Pick<ObjectiveRow, 'id'>, action: string, summary: string, when?: WsWhen): Stmt =>
+  activity(ctx, { entityKind: 'objective', entityId: row.id, action, summary }, when);
 
 const touch = (ctx: WsContext, id: string): Stmt => prepare(ctx.db, `UPDATE ws_objective SET updated_at = :at WHERE id = :id`, { at: ctx.now, id });
 
@@ -312,10 +314,14 @@ export const writeEndpoints: readonly WsRoute[] = [
     await wsWrite(
       ctx,
       [
-        prepare(ctx.db, `UPDATE ws_objective SET approval_state = 'submitted', submitted_at = :at, updated_at = :at WHERE id = :id`, { at: ctx.now, id: row.id }),
-        note(ctx, row, 'submitted', 'Submitted it for approval'),
+        // the UPDATE repeats the state read above, so a draft another request has just submitted (or withdrawn) is not submitted twice
+        prepare(ctx.db, `UPDATE ws_objective SET approval_state = 'submitted', submitted_at = :at, updated_at = :at WHERE id = :id AND state = 'draft' AND approval_state IN ('draft', 'returned')`, {
+          at: ctx.now,
+          id: row.id,
+        }),
+        note(ctx, row, 'submitted', 'Submitted it for approval', CHANGED),
       ],
-      { audit: objectiveAudit(ctx, row, 'self', ['approval_state']) },
+      { audit: objectiveAudit(ctx, row, 'self', ['approval_state'], CHANGED) },
     );
     return { id: row.id };
   }),
@@ -336,13 +342,14 @@ export const writeEndpoints: readonly WsRoute[] = [
       [
         prepare(
           ctx.db,
-          `UPDATE ws_objective SET state = :state, approval_state = :approval, decided_by_person_id = :me, decided_at = :at, decision_note = :note, updated_at = :at WHERE id = :id`,
+          `UPDATE ws_objective SET state = :state, approval_state = :approval, decided_by_person_id = :me, decided_at = :at, decision_note = :note, updated_at = :at
+            WHERE id = :id AND level = 'individual' AND state = 'draft' AND approval_state = 'submitted'`,
           // the note is for the owner to act on, so only a return keeps it; an approved goal is read by everyone
           { state: approving ? 'active' : 'draft', approval: approving ? 'approved' : 'returned', me, at: ctx.now, note: approving ? null : decisionNote, id: row.id },
         ),
-        note(ctx, row, approving ? 'approved' : 'returned', approving ? 'Approved it' : 'Returned it with a note for the owner to change'),
+        note(ctx, row, approving ? 'approved' : 'returned', approving ? 'Approved it' : 'Returned it with a note for the owner to change', CHANGED),
       ],
-      { audit: objectiveAudit(ctx, row, ctx.actor.isAdmin ? 'admin' : 'manager', approving ? ['state', 'approval_state'] : ['state', 'approval_state', 'decision_note']) },
+      { audit: objectiveAudit(ctx, row, ctx.actor.isAdmin ? 'admin' : 'manager', approving ? ['state', 'approval_state'] : ['state', 'approval_state', 'decision_note'], CHANGED) },
     );
     return { id: row.id };
   }),
@@ -358,10 +365,10 @@ export const writeEndpoints: readonly WsRoute[] = [
     await wsWrite(
       ctx,
       [
-        prepare(ctx.db, `UPDATE ws_objective SET state = :state, updated_at = :at WHERE id = :id`, { state: body.state, at: ctx.now, id: row.id }),
-        note(ctx, row, body.state === 'active' ? 'reopened' : body.state, words[body.state]),
+        prepare(ctx.db, `UPDATE ws_objective SET state = :state, updated_at = :at WHERE id = :id AND state = :from`, { state: body.state, at: ctx.now, id: row.id, from: row.state }),
+        note(ctx, row, body.state === 'active' ? 'reopened' : body.state, words[body.state], CHANGED),
       ],
-      { audit: objectiveAudit(ctx, row, basis, ['state']) },
+      { audit: objectiveAudit(ctx, row, basis, ['state'], CHANGED) },
     );
     return { id: row.id };
   }),
@@ -542,8 +549,8 @@ export const writeEndpoints: readonly WsRoute[] = [
     if (comment === null) throw notFound('comment_unknown');
     const row = await readable(ctx, comment.entity_id);
     if (comment.author_person_id !== ctx.actor.personId) throw forbidden('comment_not_author');
-    await wsWrite(ctx, [prepare(ctx.db, `UPDATE ws_comment SET deleted_at = :at WHERE id = :id`, { at: ctx.now, id: comment.id })], {
-      audit: audit(ctx, { action: 'objective.write', resource: 'ws_comment', ids: [comment.id], subjectPersonId: row.owner_person_id, fields: ['deleted_at'] }),
+    await wsWrite(ctx, [prepare(ctx.db, `UPDATE ws_comment SET deleted_at = :at WHERE id = :id AND deleted_at IS NULL`, { at: ctx.now, id: comment.id })], {
+      audit: audit(ctx, { action: 'objective.write', resource: 'ws_comment', ids: [comment.id], subjectPersonId: row.owner_person_id, fields: ['deleted_at'] }, CHANGED),
     });
     return { id: comment.id };
   }),
