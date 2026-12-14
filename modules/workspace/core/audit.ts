@@ -4,6 +4,7 @@
 import { type AuditAction, auditInsert } from '@pms/audit';
 import type { Stmt } from '@pms/platform/db';
 import type { WsContext } from './context.ts';
+import type { WsWhen } from './db.ts';
 
 /** The workspace's action names in the audit allow-list (modules/outputs/audit/engine/actions.ts). */
 export type WsAuditAction = Extract<
@@ -37,8 +38,12 @@ export interface WsAuditEvent {
   readonly fields?: readonly string[];
 }
 
-/** The statements (one) that record `event`, for `wsWrite(ctx, changes, { audit: audit(ctx, event) })`. */
-export function audit(ctx: WsContext, event: WsAuditEvent): Stmt[] {
+/**
+ * The statements (one) that record `event`, for `wsWrite(ctx, changes, { audit: audit(ctx, event) })`. With `when` (such
+ * as `CHANGED`, for a write whose UPDATE came last) the event is made only if the condition holds, so a write that
+ * matched nothing leaves no event.
+ */
+export function audit(ctx: WsContext, event: WsAuditEvent, when?: WsWhen): Stmt[] {
   const ref = ctx.actor.personRef;
   return [
     auditInsert(
@@ -56,6 +61,7 @@ export function audit(ctx: WsContext, event: WsAuditEvent): Stmt[] {
         ...(event.fields === undefined ? {} : { details: { fields: [...event.fields] } }),
       },
       { kind: 'none' },
+      when,
     ),
   ];
 }

@@ -3,7 +3,7 @@
 export { activity, ACTIVITY_ACTION_MAX, ACTIVITY_SUMMARY_MAX, type WsActivityEntityKind, type WsActivityEvent } from './activity.ts';
 export { audit, type WsAuditAction, type WsAuditEvent } from './audit.ts';
 export { isViewOnly, type WsActor, type WsContext } from './context.ts';
-export { prepare, type SqlParams, type Stmt, wsAll, wsFirst, wsRead, type WsRow, wsWrite } from './db.ts';
+export { CHANGED, prepare, type SqlParams, type Stmt, wsAll, wsFirst, wsRead, type WsGuard, type WsRow, type WsWhen, wsWrite } from './db.ts';
 export { endpoint, type WsHandler, type WsInput, type WsOutput, type WsRoute } from './endpoint.ts';
 export { conflict, forbidden, invalid, notFound } from './errors.ts';
 export {

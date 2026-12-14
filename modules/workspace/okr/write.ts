@@ -19,13 +19,13 @@ import {
   type SqlParams,
   type Stmt,
   type WsContext,
+  type WsGuard,
   wsFirst,
   wsRead,
   wsWrite,
   type WsRoute,
 } from '../core/index.ts';
 import {
-  assignedWeight,
   type Basis,
   canRead,
   canWriteDepartment,
@@ -108,10 +108,24 @@ async function checkParent(ctx: WsContext, parentId: string, child: { id: string
   if (chain.length + height > max) throw invalid(['parentObjectiveId']);
 }
 
-/** An individual objective's weight may not take its owner's quarter past 100. */
-async function checkWeight(ctx: WsContext, ownerId: string, periodKey: string, weight: number, exceptId: string | null): Promise<void> {
-  if (weight + (await assignedWeight(ctx, ownerId, periodKey, exceptId)) > 100) throw invalid(['weight']);
-}
+/**
+ * An individual objective's weight may not take its owner's quarter past 100 (cancelled goals do not count; `exceptId` is
+ * the goal being changed). A guard of the write, so the total is added up in the write's own transaction: two saves at
+ * the same moment cannot both pass. Refused with the same answer the old check gave.
+ */
+const weightGuard = (ownerId: string, periodKey: string, weight: number, exceptId: string | null): WsGuard => ({
+  ok: `:wWeight + COALESCE((SELECT SUM(o.weight) FROM ws_objective o
+         WHERE o.owner_person_id = :wOwner AND o.period_key = :wPeriod AND o.level = 'individual' AND o.state <> 'cancelled' AND o.id <> :wExcept), 0) <= 100`,
+  params: { wWeight: weight, wOwner: ownerId, wPeriod: periodKey, wExcept: exceptId ?? '' },
+  error: () => invalid(['weight']),
+});
+
+/** A goal holds at most `MAX_KEY_RESULTS` active key results; counted by the write that adds one. */
+const keyResultRoomGuard = (objectiveId: string): WsGuard => ({
+  ok: `(SELECT COUNT(*) FROM ws_key_result k WHERE k.objective_id = :kObjective AND k.state = 'active') < :kMax`,
+  params: { kObjective: objectiveId, kMax: MAX_KEY_RESULTS },
+  error: () => conflict('too_many_key_results'),
+});
 
 const objectiveAudit = (ctx: WsContext, row: Pick<ObjectiveRow, 'id' | 'owner_person_id'>, basis: Basis, fields: readonly string[]): Stmt[] =>
   audit(ctx, { action: 'objective.write', resource: 'ws_objective', ids: [row.id], subjectPersonId: row.owner_person_id, basis, fields });
@@ -196,7 +210,6 @@ export const writeEndpoints: readonly WsRoute[] = [
       await checkParent(ctx, body.parentObjectiveId, { id: null, periodKey: body.periodKey });
     }
     const weight = body.level === 'individual' ? (body.weight ?? 0) : 0;
-    if (weight > 0) await checkWeight(ctx, ownerId, body.periodKey, weight, null);
 
     // an owner's own goal waits for approval; one made for a person by their managers or an admin is live at once
     const needsApproval = body.level === 'individual' && ownerId === me;
@@ -230,7 +243,7 @@ export const writeEndpoints: readonly WsRoute[] = [
         ),
         note(ctx, { id }, 'created', needsApproval ? 'Created this objective as a draft' : 'Created this objective'),
       ],
-      { audit: objectiveAudit(ctx, { id, owner_person_id: ownerId }, basis, ['create']) },
+      { audit: objectiveAudit(ctx, { id, owner_person_id: ownerId }, basis, ['create']), guards: weight > 0 ? [weightGuard(ownerId, body.periodKey, weight, null)] : [] },
     );
     return { id };
   }),
@@ -243,6 +256,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     const values: Record<string, string | number | null> = { id: row.id, at: ctx.now };
     const fields: string[] = [];
     const lines: string[] = [];
+    const guards: WsGuard[] = [];
     if (body.title !== undefined && body.title !== row.title) {
       sets.push('title = :title');
       values.title = body.title;
@@ -266,7 +280,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     }
     if (body.weight !== undefined && body.weight !== row.weight) {
       if (row.level !== 'individual') throw invalid(['weight']);
-      await checkWeight(ctx, row.owner_person_id, row.period_key, body.weight, row.id);
+      guards.push(weightGuard(row.owner_person_id, row.period_key, body.weight, row.id));
       sets.push('weight = :weight');
       values.weight = body.weight;
       fields.push('weight');
@@ -285,7 +299,7 @@ export const writeEndpoints: readonly WsRoute[] = [
           prepare(ctx.db, `UPDATE ws_objective SET ${sets.join(', ')} WHERE id = :id`, values as SqlParams),
           note(ctx, row, body.status !== undefined && fields.length === 1 && fields[0] === 'status' ? 'status_changed' : 'edited', `Changed the ${lines.join(', ')}`),
         ],
-        { audit: objectiveAudit(ctx, row, basis, fields) },
+        { audit: objectiveAudit(ctx, row, basis, fields), guards },
       );
     }
     return { id: row.id };
@@ -361,12 +375,7 @@ export const writeEndpoints: readonly WsRoute[] = [
     const target = isBoolean ? 1000 : body.targetValue;
     if (target === undefined || target === start) throw invalid(['targetValue']);
     const ownerId = body.ownerPersonId ?? row.owner_person_id;
-    const [count, activeOwner] = await Promise.all([
-      wsFirst<{ n: number }>(ctx, `SELECT COUNT(*) AS n FROM ws_key_result WHERE objective_id = :id AND state = 'active'`, { id: row.id }),
-      isActivePerson(ctx, ownerId),
-    ]);
-    if (!activeOwner) throw invalid(['ownerPersonId']);
-    if ((count?.n ?? 0) >= MAX_KEY_RESULTS) throw conflict('too_many_key_results');
+    if (!(await isActivePerson(ctx, ownerId))) throw invalid(['ownerPersonId']);
     const id = uuid();
     await wsWrite(
       ctx,
@@ -392,7 +401,7 @@ export const writeEndpoints: readonly WsRoute[] = [
         touch(ctx, row.id),
         note(ctx, row, 'key_result_added', `Added the key result "${body.title}"`),
       ],
-      { audit: keyResultAudit(ctx, row, id, basis, ['create']) },
+      { audit: keyResultAudit(ctx, row, id, basis, ['create']), guards: [keyResultRoomGuard(row.id)] },
     );
     return { id };
   }),
