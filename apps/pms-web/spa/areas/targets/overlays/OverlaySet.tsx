@@ -6,6 +6,7 @@ import { TargetDrawer } from '../detail/TargetDrawer.tsx';
 import { ArchiveDialog } from '../forms/ArchiveDialog.tsx';
 import { CreateTargetDrawer } from '../forms/CreateTargetDrawer.tsx';
 import { EntryDialog } from '../forms/EntryDialog.tsx';
+import { useOverlayTarget } from '../../../shared/useOverlayTarget.ts';
 import type { TargetsMode } from '../model.ts';
 import type { Overlays } from './useOverlays.ts';
 
@@ -22,13 +23,16 @@ export interface OverlaySetProps {
 }
 
 export function OverlaySet({ overlays, targetId, mode, summary, viewOnly, onDrawerOpenChange, onMode }: OverlaySetProps): ReactNode {
-  const { entering, creating, archiving } = overlays;
+  // each stays mounted as it closes, so it fades out; the request it showed is held while it does, and each opening starts clean
+  const entry = useOverlayTarget(overlays.entering);
+  const create = useOverlayTarget(overlays.creating ? true : null);
+  const archive = useOverlayTarget(overlays.archiving);
   return (
     <>
       <TargetDrawer id={targetId} mode={mode} summary={summary} viewOnly={viewOnly} onOpenChange={onDrawerOpenChange} onMode={onMode} onArchive={overlays.openArchive} />
-      {entering ? <EntryDialog targets={entering.targets} initialId={entering.initialId} viewOnly={viewOnly} onClose={overlays.closeEntry} /> : null}
-      {creating ? <CreateTargetDrawer viewOnly={viewOnly} onClose={overlays.closeCreate} /> : null}
-      {archiving ? <ArchiveDialog target={archiving} viewOnly={viewOnly} onClose={overlays.closeArchive} /> : null}
+      {entry.shown === undefined ? null : <EntryDialog key={entry.key} targets={entry.shown.targets} initialId={entry.shown.initialId} viewOnly={viewOnly} isOpen={entry.open} onClose={overlays.closeEntry} />}
+      {create.shown === undefined ? null : <CreateTargetDrawer key={create.key} viewOnly={viewOnly} isOpen={create.open} onClose={overlays.closeCreate} />}
+      {archive.shown === undefined ? null : <ArchiveDialog key={archive.key} target={archive.shown} viewOnly={viewOnly} isOpen={archive.open} onClose={overlays.closeArchive} />}
     </>
   );
 }

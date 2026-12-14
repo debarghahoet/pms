@@ -5,6 +5,7 @@ import {
 import { cx } from '../cx.ts';
 import { Icon, type IconName } from '../Icon/Icon.tsx';
 import { announce } from '../LiveAnnouncer/LiveAnnouncer.tsx';
+import { motionTokenMs } from '../motionMs.ts';
 import '../motion.css';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
 import styles from './Toast.module.css';
@@ -37,7 +38,7 @@ const SHAPE = { success: 'check-circle', info: 'info', error: 'error' } as const
 
 /** `--motion-fast` as the page has it now: 120 ms, or 0 under reduced motion (and where tokens.css is not loaded). */
 function exitMs(): number {
-  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-fast'));
+  const value = motionTokenMs('--motion-fast');
   return Number.isFinite(value) ? value : 0;
 }
 

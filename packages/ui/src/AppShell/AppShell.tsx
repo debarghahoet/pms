@@ -6,6 +6,7 @@ import { useBlockSizeProperty } from '../blockSize.ts';
 import { cx } from '../cx.ts';
 import { PageScrollbar } from '../PageScrollbar/PageScrollbar.tsx';
 import styles from './AppShell.module.css';
+import { motionTokenMs } from '../motionMs.ts';
 import { PillBody, SidebarBody } from './SidebarBody.tsx';
 import { NAV_MENU, ShellContext, type ShellPlacement, type ShellState, readOpen, useWide, writeOpen } from './shell.ts';
 import { TopBar } from './TopBar.tsx';
@@ -74,10 +75,8 @@ interface Motion {
 
 /** A motion token's duration in ms, read where it is in force (reduced motion makes every one 0, and then nothing moves: the shell cuts). */
 function motionMs(token: '--motion-base' | '--motion-slow'): number {
-  if (typeof document === 'undefined') return 0;
-  const value = window.getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-  const parsed = /^(-?[\d.]+)(ms|s)$/.exec(value);
-  return parsed ? Number(parsed[1]) * (parsed[2] === 's' ? 1000 : 1) : 0;
+  const ms = motionTokenMs(token);
+  return Number.isFinite(ms) ? ms : 0;
 }
 
 /**

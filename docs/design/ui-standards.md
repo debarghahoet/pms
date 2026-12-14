@@ -110,7 +110,7 @@ Each component has one skeleton. A variant changes what goes in a slot, never th
 | Table card | A header with search and a fixed filter set; sortable columns show a sort arrow. Rows as in the Table row below. | Standard; compact |
 | Bar list | Label, thin bar, right-aligned number. At most five rows, then "View all". | — |
 | Summary row | Up to six label-over-value columns; a column may hold an inline bar or sparkline. Used at the top of detail pages. | — |
-| Empty card | Keeps its row height: one muted line, centred, and at most one button when the person can fix it. An empty panel that stands in for a whole list (`PageEmpty`) is as tall as a table card's skeleton, its header and five rows, on every page. | Plain; actionable |
+| Empty card | Keeps its row height and never looks blank (owner, 14 Dec): a static placeholder of what will appear fills the body. A chart card shows a faint ghost of its chart type: dashed gridlines and one flat grey shape, with no axis values and no legend totals. A list or table card shows three grey placeholder rows in the row's shape. A KPI tile shows its label with "—". Over the placeholder, one muted line, centred at every width, says what will show here, plus at most one button when the person can fix it. The placeholder is neutral grey, never a status or series colour. It holds no digits, names or dates, never moves, is hidden from screen readers, and differs from the loading skeleton. An empty panel that stands in for a whole list (`PageEmpty`) is as tall as a table card's skeleton, its header and five rows, on every page. | Plain; actionable |
 
 Rules:
 - Definitions live in the info tooltip, never in a subtitle line. **review**
@@ -261,7 +261,7 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 ## 7. Screens for review and export
 
 - Captures for design review use the staging demo data, at 1440×900, in the light theme.
-- Captures hide the "Staging — synthetic data" banner (`[data-staging-only]`). The live staging site keeps it.
+- Captures leave out the "Staging — synthetic data" banner and the other `[data-staging-only]` nodes by taking them out of the page, not by hiding them: a hidden banner keeps the pill's offset, a layout no window has. The exporter fails a capture whose pill is not 12 from the top. The live staging site keeps the banner.
 - Every finished screen, component and foundation is exported to `ui-screens/` as SVG with editable text (`<text>` and `<tspan>`). Run `npm run export:ui`.
 
 ## 8. Worked example: Targets

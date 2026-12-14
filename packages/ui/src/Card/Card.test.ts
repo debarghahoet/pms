@@ -192,7 +192,9 @@ describe('EmptyCard', () => {
     expect(/\.panel\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--layout-row-panel\);/);
     expect(/\.kpi\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/var\(--layout-row-kpi\)/);
     expect(/\.chart\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/var\(--layout-row-chart\)/);
-    expect(/\.message\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/color:\s*var\(--color-text-muted\);/);
-    expect(/\.empty\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/align-content:\s*center;/);
+    expect(/\.empty\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/block-size:\s*100%;/);
+    const ghost = await moduleCss(new URL('../Placeholder/Placeholder.module.css', import.meta.url));
+    expect(/\.message\s*{([^}]*)}/.exec(ghost)?.[1]).toMatch(/color:\s*var\(--color-text-muted\);/);
+    expect(/\.message\s*{([^}]*)}/.exec(ghost)?.[1]).toMatch(/text-align:\s*center;/);
   });
 });

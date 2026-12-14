@@ -103,28 +103,6 @@ describe('Goals: where focus goes', () => {
     const back = await screen.findByRole('dialog', { name: 'Ship the billing rewrite' });
     await waitFor(() => expect(document.activeElement).toBe(within(back).getByRole('button', { name: GOALS.actions.edit })));
   });
-
-  it('moves to the next row’s Approve button when a goal is approved, never to the top of the page', async () => {
-    const first = goal(7, { title: 'Reduce build time', owner: REPORT, state: 'draft', approvalState: 'submitted' });
-    const second = goal(8, { title: 'Mentor two engineers', owner: REPORT, state: 'draft', approvalState: 'submitted' });
-    let approved = false;
-    const worker = signedIn(
-      { capabilities: ['workspace.manager'] },
-      {
-        ...on(WS_OKR_ENDPOINTS['API-200'], ({ query }) => (query?.view === 'approvals' ? listOf(approved ? [second] : [first, second], { previous: null }) : listOf([], { previous: null }))),
-        ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT),
-        ...on(WS_OKR_ENDPOINTS['API-205'], () => {
-          approved = true;
-          return { id: first.id };
-        }),
-      },
-    );
-    await openGoals(worker, '/goals?view=team');
-    const section = screen.getByRole('region', { name: GOALS.approvals.title });
-    expect(within(section).getAllByRole('button', { name: /^Approve goal: / })).toHaveLength(2);
-    await act(() => fireEvent.click(within(section).getByRole('button', { name: GOALS.approvals.approveLabel('Reduce build time') })));
-    await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: GOALS.approvals.approveLabel('Mentor two engineers') })));
-  });
 });
 
 describe('Goals: a refusal is shown where the person is looking', () => {

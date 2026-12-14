@@ -8,7 +8,7 @@ import { formatDate } from '../../../format.ts';
 import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { awaitsAssessment, daysLeft, needsYou, reviewHref, reviewsHref, selfDueNote, teamTileNote } from '../model.ts';
+import { awaitsAssessment, daysLeft, needsYou, reviewHref, reviewsHref, selfDueNote, sharedOverdue, teamTileNote } from '../model.ts';
 
 export interface MineTilesProps {
   /** The person's reviews, the ones that need them first; null while they load. */
@@ -51,7 +51,7 @@ export function MineTiles({ items, team, today }: MineTilesProps): ReactNode {
           label={REVIEWS.mine.tiles.team}
           value={team === null ? null : toWrite}
           {...(team === null ? {} : { unit: REVIEWS.team.tiles.ofPeople(direct.length) })}
-          tone={countTone('entry_due', toWrite)}
+          tone={countTone(team?.cycle != null && sharedOverdue(team.items, team.cycle.state, today) ? 'overdue' : 'entry_due', toWrite)}
           loading={loading}
           helper={loading ? '' : teamTileNote(team)}
           href={reviewsHref({}, { tab: 'team', show: 'todo' })}

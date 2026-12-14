@@ -8,7 +8,7 @@ import { formatDate } from '../../../format.ts';
 import { countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { REVIEWS } from '../copy.ts';
-import { awaitsAssessment, isOverdue, reviewsHref, type ReviewsSearch, sharedDue } from '../model.ts';
+import { awaitsAssessment, isOverdue, reviewsHref, type ReviewsSearch, sharedDue, sharedOverdue } from '../model.ts';
 
 const T = REVIEWS.team.tiles;
 
@@ -37,7 +37,7 @@ export function TeamTiles({ items, search, state, today }: { items: WsReviewTeam
         label={T.toWrite}
         value={toWrite}
         unit={T.ofPeople(direct.length)}
-        tone={countTone('entry_due', toWrite)}
+        tone={countTone(sharedOverdue(items, state, today) && !selfStage ? 'overdue' : 'entry_due', toWrite)}
         helper={selfStage ? '' : dueNote}
         {...(toWrite === 0 ? {} : { href: reviewsHref({ ...search, tab: 'team' }, { show: 'todo' }), linkText: T.show })}
       />

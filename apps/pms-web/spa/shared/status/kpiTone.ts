@@ -25,6 +25,15 @@ export function countTone(state: CountState, count: number | null | undefined): 
   return count === null || count === undefined || count <= 0 ? undefined : COUNT_TONE[state];
 }
 
+/**
+ * A list item's glyph is muted ink; only an item that is due takes amber, and one that is overdue red (ui-standards 4, Icon roles: List item).
+ * A state that is neither (waiting, at risk, behind, off track) is not urgent in that sense and leaves the glyph muted, so no list row is
+ * tinted by its family.
+ */
+export function glyphTone(state: CountState, count: number | null | undefined): KpiTone | undefined {
+  return state === 'entry_due' || state === 'overdue' ? countTone(state, count) : undefined;
+}
+
 /** The share of a period gone, 0 to 100, on a day; null before it starts. Dates are `YYYY-MM-DD`, compared as days. */
 export function elapsedPercent(from: string, to: string, today: string): number | null {
   const day = (iso: string): number => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;

@@ -1,11 +1,12 @@
 import {
-  type FormEvent, type KeyboardEvent, type ReactElement, type ReactNode, type Ref, useEffect, useImperativeHandle,
+  type FormEvent, type KeyboardEvent, type ReactElement, type ReactNode, type Ref, useCallback, useEffect, useImperativeHandle,
   useLayoutEffect, useRef, useState,
 } from 'react';
 import { ActionBar } from '../ActionBar/ActionBar.tsx';
 import { Button } from '../Button/Button.tsx';
 import { cx } from '../cx.ts';
 import { DrawerBody, DrawerFooter } from '../Drawer/Drawer.tsx';
+import { StepButtons, StepsRegistry, type StepsSpec } from '../FormSteps/StepButtons.tsx';
 import { ErrorSummary, type FormError } from '../ErrorSummary/ErrorSummary.tsx';
 import { type Live, createAutosave } from './autosave.ts';
 import styles from './FormShell.module.css';
@@ -68,7 +69,9 @@ export type FormShellProps<T> = Variant<T> & {
   /** "Ctrl+Enter submits" (W-03). */
   hint?: string;
   /**
-   * Leaves the primary action out of the footer, for a form shown in parts (FormSteps) until its last part: the footer keeps its save status and
+   * For a form shown in parts: leaves the primary action out of the footer until the last part, if no `FormSteps` has said which part it is on
+   * yet. A `FormSteps` inside does say, and then the footer draws Previous, Next and the primary action in fixed slots (`StepButtons`): the
+   * action is in its slot, unseen, until the last part, so nothing in the footer moves between parts. The footer keeps its save status and
    * hint. Ctrl+Enter still submits, so `validate` and `onSubmit` must treat a part that is not the last as "go on", not as a send.
    */
   hideSubmit?: boolean;
@@ -109,6 +112,12 @@ export function FormShell<T>(props: FormShellProps<T>): ReactElement {
   const [attempt, setAttempt] = useState(0);
   const focusSummary = useRef(false);
   const touched = useRef(false);
+
+  // a FormSteps inside says which part it is on; this form's footer then draws Previous, Next and the submit in slots that keep their place
+  const [steps, setSteps] = useState<StepsSpec | null>(null);
+  const register = useCallback((spec: StepsSpec | null): void => {
+    setSteps((was) => (was === spec || (was !== null && spec !== null && was.index === spec.index && was.total === spec.total && was.onChange === spec.onChange && was.labels.previous === spec.labels.previous && was.labels.next === spec.labels.next && was.labels.first === spec.labels.first) ? was : spec));
+  }, []);
 
   const blocked = blockedReasonId !== undefined;
   // submit-only has no draft and no onSave, so nothing is ever dirty
@@ -200,6 +209,17 @@ export function FormShell<T>(props: FormShellProps<T>): ReactElement {
   };
 
   const inDrawer = layout === 'drawer';
+  const submitButton = (
+    <Button
+      type="submit"
+      variant="primary"
+      isPending={submitting}
+      pendingLabel={pendingLabel}
+      {...(blockedReasonId ? { disabledReasonId: blockedReasonId } : {})}
+    >
+      {submitLabel}
+    </Button>
+  );
   const bar = (
     <ActionBar
       position={inDrawer ? 'drawer' : 'fixed-bottom'}
@@ -207,16 +227,10 @@ export function FormShell<T>(props: FormShellProps<T>): ReactElement {
       {...(hint ? { hint } : {})}
       {...(end ? { end } : {})}
     >
-      {hideSubmit ? null : (
-        <Button
-          type="submit"
-          variant="primary"
-          isPending={submitting}
-          pendingLabel={pendingLabel}
-          {...(blockedReasonId ? { disabledReasonId: blockedReasonId } : {})}
-        >
-          {submitLabel}
-        </Button>
+      {steps !== null ? (
+        <StepButtons {...steps}>{submitButton}</StepButtons>
+      ) : hideSubmit ? null : (
+        submitButton
       )}
       {secondary}
     </ActionBar>
@@ -229,32 +243,34 @@ export function FormShell<T>(props: FormShellProps<T>): ReactElement {
     </>
   );
   return (
-    <form
-      ref={form}
-      noValidate
-      className={cx(inDrawer ? styles.drawer : styles.root, className)}
-      data-component="form-shell"
-      data-variant={variant}
-      data-layout={layout}
-      onSubmit={submit}
-      onKeyDown={keyDown}
-      onInput={() => {
-        touched.current = true;
-      }}
-    >
-      {inDrawer ? (
-        <>
-          <DrawerBody label={label}>
-            <div className={styles.fields}>{fields}</div>
-          </DrawerBody>
-          <DrawerFooter>{bar}</DrawerFooter>
-        </>
-      ) : (
-        <>
-          {fields}
-          {bar}
-        </>
-      )}
-    </form>
+    <StepsRegistry value={register}>
+      <form
+        ref={form}
+        noValidate
+        className={cx(inDrawer ? styles.drawer : styles.root, className)}
+        data-component="form-shell"
+        data-variant={variant}
+        data-layout={layout}
+        onSubmit={submit}
+        onKeyDown={keyDown}
+        onInput={() => {
+          touched.current = true;
+        }}
+      >
+        {inDrawer ? (
+          <>
+            <DrawerBody label={label}>
+              <div className={styles.fields}>{fields}</div>
+            </DrawerBody>
+            <DrawerFooter>{bar}</DrawerFooter>
+          </>
+        ) : (
+          <>
+            {fields}
+            {bar}
+          </>
+        )}
+      </form>
+    </StepsRegistry>
   );
 }

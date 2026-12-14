@@ -4,7 +4,8 @@
 // have focus takes it after a move, since the one that was pressed may be gone.
 import type { WsReviewBand } from '@pms/contracts/api';
 import { Button, Drawer, NumberField, Select, SelectItem, TextArea, TextField } from '@pms/ui';
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { fieldError, requiredHelp } from '../components/fields.tsx';
 import { ButtonRow } from '../components/layout.tsx';
 import { REVIEWS } from '../copy.ts';
@@ -50,6 +51,7 @@ function useFocusWhen(wanted: boolean, ref: RefObject<HTMLElement | null>, onFoc
 
 export function GradeDrawer({ draft, index, total, canRemove, errors, focus, onFocused, onChange, onMove, onRemove, onOpenChange }: GradeDrawerProps): ReactNode {
   const name = draft === undefined ? G.title : draft.label.trim() === '' ? G.gradeN(index + 1) : draft.label.trim();
+  const edgeId = useId();
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
   const labelRef = useRef<HTMLInputElement>(null);
@@ -91,16 +93,19 @@ export function GradeDrawer({ draft, index, total, canRemove, errors, focus, onF
           </Select>
           <NumberField label={G.fields.share} unit="%" min={0} max={100} value={draft.share} onChange={(share) => onChange({ share })} />
           <ButtonRow>
-            {index === 0 ? null : (
-              <Button ref={upRef} size="sm" aria-label={G.upFor(name)} onPress={() => onMove(-1)}>
-                {G.up}
-              </Button>
-            )}
-            {index === total - 1 ? null : (
-              <Button ref={downRef} size="sm" aria-label={G.downFor(name)} onPress={() => onMove(1)}>
-                {G.down}
-              </Button>
-            )}
+            {/* both are always there, held with their reason at the ends: Move down never jumps to Move up's place as the grade changes */}
+            <VisuallyHidden elementType="span" id={`${edgeId}-first`}>
+              {G.firstGrade}
+            </VisuallyHidden>
+            <VisuallyHidden elementType="span" id={`${edgeId}-last`}>
+              {G.lastGrade}
+            </VisuallyHidden>
+            <Button ref={upRef} size="sm" aria-label={G.upFor(name)} onPress={() => onMove(-1)} {...(index === 0 ? { disabledReasonId: `${edgeId}-first` } : {})}>
+              {G.up}
+            </Button>
+            <Button ref={downRef} size="sm" aria-label={G.downFor(name)} onPress={() => onMove(1)} {...(index === total - 1 ? { disabledReasonId: `${edgeId}-last` } : {})}>
+              {G.down}
+            </Button>
           </ButtonRow>
         </div>
       )}

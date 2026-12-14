@@ -27,7 +27,7 @@ export function ReviewsCard({ overview, search }: OverviewProps): ReactNode {
   const r = overview?.reviews;
   const cycle = r?.cycle ?? null;
   const state = cycle === null || !isCycleState(cycle.state) ? null : cycle.state;
-  if (r !== undefined && cycle === null) return <EmptyCard heading={R.title} info={R.info} icon="clipboard" message={R.noCycle} />;
+  if (r !== undefined && cycle === null) return <EmptyCard heading={R.title} info={R.info} icon="clipboard" kind="bar" message={R.noCycle} />;
   return (
     <Card
       as="section"

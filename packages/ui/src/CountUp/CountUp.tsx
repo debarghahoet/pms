@@ -2,6 +2,7 @@ import { type ReactElement, useLayoutEffect, useMemo, useRef } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { prefersReducedMotion } from '../media.ts';
+import { motionTokenMs } from '../motionMs.ts';
 import styles from './CountUp.module.css';
 
 export interface CountUpProps {
@@ -23,13 +24,7 @@ export const COUNT_UP_STEPS = 2;
 const COUNT_UP_TOKEN = '--motion-slow';
 
 /** A motion token's duration in ms, read from the root. NaN where the token is not there (no stylesheet), which is read as no count. */
-export function motionToken(name: string): number {
-  if (typeof document === 'undefined') return Number.NaN;
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const value = Number.parseFloat(raw);
-  if (!Number.isFinite(value)) return Number.NaN;
-  return raw.endsWith('ms') ? value : raw.endsWith('s') ? value * 1000 : Number.NaN;
-}
+export const motionToken = (name: string): number => motionTokenMs(name);
 const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 };
 
 /**

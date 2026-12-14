@@ -19,7 +19,7 @@ export function ProgressCard({ series }: { series: WsTeam['series'] }): ReactNod
   const first = firstPoint(series.weeks, series.values);
   const last = latestPoint(series.weeks, series.values);
   // with no progress recorded yet there is nothing to draw or to name: the card keeps its height as the kit's empty card, with no legend
-  if (first === null || last === null) return <EmptyCard icon="line-chart" heading={G.title} message={G.empty} />;
+  if (first === null || last === null) return <EmptyCard icon="line-chart" kind="area" heading={G.title} message={G.empty} />;
   return (
     <Card
       as="section"

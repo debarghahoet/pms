@@ -12,21 +12,7 @@
   }
   .empty {
     display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: var(--space-3);
     block-size: 100%;
     min-inline-size: 0;
-    text-align: center;
-  }
-  .message {
-    margin: 0;
-    max-inline-size: 100%;
-    color: var(--color-text-muted);
-    font-size: var(--text-ui);
-    line-height: var(--text-ui-lh);
-    font-weight: var(--text-ui-weight);
-    letter-spacing: var(--text-ui-tracking);
-    overflow-wrap: anywhere;
   }
 }

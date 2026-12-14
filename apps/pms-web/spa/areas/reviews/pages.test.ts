@@ -23,6 +23,7 @@ import { expectOneLineRows } from '../../testing/oneLine.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { REVIEWS } from './copy.ts';
 import { sharedDueNote } from './team/TeamTiles.tsx';
+import { sharedOverdue } from './model.ts';
 import { addDays, cycleDefaults, keyFor, reviewsHref, reviewsSearch, tabsFor, tierOf } from './model.ts';
 
 // the whole suite runs on a loaded machine: a drawer or a page that takes a second to open is slow, not broken
@@ -289,6 +290,9 @@ describe('Team reviews', () => {
       expect(sharedDueNote(everyone, state, '2026-12-10')).toMatch(/^Due /);
     }
     expect(sharedDueNote(everyone, 'manager_review', '2027-02-01')).toMatch(/^Overdue since /); // an unwritten assessment past its date
+    // the count under that line takes the danger tone, as the same fact does elsewhere (O-21)
+    expect(sharedOverdue(everyone, 'manager_review', '2027-02-01')).toBe(true);
+    expect(sharedOverdue(everyone, 'manager_review', '2026-12-10')).toBe(false);
     expect(sharedDueNote(done, 'calibration', '2027-02-01')).toMatch(/^Due /); // everything written: it was on time
     expect(sharedDueNote([...done, { ...(done[0] as WsReviewTeam['items'][number]), managerDueOn: '2027-01-17' }], 'calibration', '2026-12-10')).toBe(''); // the rows differ: the column says it
   });

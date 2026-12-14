@@ -39,7 +39,7 @@ function AmendContent({ id, overlay, kept, onKept }: ContentProps): ReactNode {
       </DrawerNotice>
     );
   }
-  if (record === undefined) return <DrawerPending label={AMEND.drawerTitle} reason={WRITE.loading} hint={EDITOR.submitHint} />;
+  if (record === undefined) return <DrawerPending label={AMEND.drawerTitle} reason={WRITE.loading} action={AMEND.submit('')} steps={EDITOR.steps} hint={EDITOR.submitHint} />;
   const author = record.view === 'full' && (record.author.id === me || record.onBehalfOf?.id === me);
   if (record.view !== 'full' || !author || record.state !== 'submitted') {
     return (

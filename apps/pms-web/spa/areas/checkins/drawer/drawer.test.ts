@@ -161,8 +161,9 @@ describe('the write drawer: focus, and what it reads', () => {
     await within(drawer).findByLabelText('Pointer 1 of 3');
     expect(drawer.querySelector('[data-part="drawer-pending"]')).toBeNull();
     expect(drawerBox(drawer)).toEqual(loading);
-    // Discard only: the send waits for the last part
-    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: true, buttons: 1 } });
+    // Discard, Previous and Next held while it loads, and the same three when it is in: the send waits, unseen, in Next's slot until the last part,
+    // so the hint is where it will be (O-35c)
+    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: true, buttons: 3 } });
   });
 });
 

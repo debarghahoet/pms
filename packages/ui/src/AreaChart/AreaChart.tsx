@@ -6,6 +6,7 @@ import { cx } from '../cx.ts';
 import { useElementWidth } from '../useElementWidth.ts';
 import '../motion.css';
 import styles from './AreaChart.module.css';
+import { EmptyBody } from '../Placeholder/Placeholder.tsx';
 
 export interface AreaSeries {
   id: string;
@@ -110,7 +111,7 @@ export function AreaChart(props: AreaChartProps): ReactElement {
   if (!hasData) {
     return (
       <div {...rootProps} role="group" aria-label={label}>
-        <p className={styles.empty} style={{ minBlockSize: height }}>{emptyText}</p>
+        <EmptyBody kind={kind === 'columns' ? 'column' : 'area'} message={emptyText} minBlockSize={height} />
       </div>
     );
   }

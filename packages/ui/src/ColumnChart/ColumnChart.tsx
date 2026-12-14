@@ -6,6 +6,7 @@ import { cx } from '../cx.ts';
 import { useElementWidth } from '../useElementWidth.ts';
 import '../motion.css';
 import styles from './ColumnChart.module.css';
+import { EmptyBody } from '../Placeholder/Placeholder.tsx';
 
 export interface ColumnChartProps {
   /** Names the chart for assistive tech and as its heading in the page ("Target achievement by month"). */
@@ -109,7 +110,7 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
   if (!hasData) {
     return (
       <div {...rootProps} role="group" aria-label={label}>
-        <p className={styles.empty} style={{ minBlockSize: height }}>{emptyText}</p>
+        <EmptyBody kind="column" message={emptyText} minBlockSize={height} />
       </div>
     );
   }

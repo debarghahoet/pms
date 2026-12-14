@@ -17,7 +17,8 @@
 // is listed at the end of the run and the exit code is 1.
 //
 // One browser, one page at a time. For each screen: viewport 1440 wide, reduced motion, fonts ready, network idle, animations settled;
-// a capture-only stylesheet hides [data-staging-only]; then the page is saved as a PNG and as an SVG (tools/ui-export/serialize.js).
+// the staging-only nodes are taken out of the page (hiding them would keep the layout offset the staging strip gives the pill, a layout
+// that exists nowhere), and a capture-only stylesheet tidies the rest; then the page is saved as a PNG and as an SVG (tools/ui-export/serialize.js).
 import { chromium } from 'playwright';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -38,7 +39,7 @@ const serializer = join(here, 'serialize.js');
 const VIEWPORT = { width: 1440, height: 900 };
 const MAX_HEIGHT = 6000;
 // A drawer opened by its address takes focus as if by keyboard and rings its panel; the export draws it as a click leaves it.
-const CAPTURE_CSS = '[role="dialog"]:focus-visible{outline-color:transparent!important}[data-staging-only]{display:none!important}html{scrollbar-width:none!important;scrollbar-gutter:auto!important}::-webkit-scrollbar{display:none!important}*{caret-color:transparent!important}';
+const CAPTURE_CSS = '[role="dialog"]:focus-visible{outline-color:transparent!important}html{scrollbar-width:none!important;scrollbar-gutter:auto!important}::-webkit-scrollbar{display:none!important}*{caret-color:transparent!important}';
 
 const slug = (s) =>
   String(s)
@@ -116,12 +117,31 @@ async function settle(page, { loading = false } = {}) {
 }
 const captureCss = (page) =>
   page.evaluate((css) => {
+    // Out of the DOM, not display:none: the shell's `.root:has([data-component="banner"][data-kind="environment"]) .pill` offset (the pill
+    // starts 12 below the strip) matches a hidden banner too, so the capture would draw the pill at y 41, a layout no window has. Done after
+    // the last render of the screen, on nodes that are static in staging (the banner, the persona list): React does not touch them again.
+    for (const node of document.querySelectorAll('[data-staging-only]')) node.remove();
     if (document.getElementById('pms-export-capture')) return;
     const s = document.createElement('style');
     s.id = 'pms-export-capture';
     s.textContent = css;
     document.head.append(s);
   }, CAPTURE_CSS);
+
+/** The pill sits 12 from the window's top in every capture. The staging strip is not in the page, so a pill at any other y is a layout that exists nowhere. */
+const PILL_TOP = 12;
+async function assertPill(page, name) {
+  const found = await page.evaluate(() => {
+    const pill = document.querySelector('[data-component="sidebar"][data-collapsed="true"]');
+    if (!pill) return null;
+    const style = getComputedStyle(pill);
+    if (style.display === 'none' || style.visibility === 'hidden' || pill.getAttribute('data-phase') === 'hidden') return null;
+    return { top: pill.getBoundingClientRect().top, strip: document.querySelectorAll('[data-staging-only]').length };
+  });
+  if (found === null) return; // no pill in this capture (the open panel, a page without the shell, a narrow window)
+  if (found.strip > 0) throw new Error(`${name}: a staging-only node is still in the page`);
+  if (Math.round(found.top) !== PILL_TOP) throw new Error(`${name}: the pill's top is ${found.top}, not ${PILL_TOP}: the capture shows a layout that exists nowhere`);
+}
 
 /** The viewport height that shows the whole page: the document's, or a scrolling region's content, whichever is taller. */
 const neededHeight = (page) =>
@@ -257,6 +277,7 @@ async function capture(page, name, options = {}) {
       name,
     );
     refuse(name, svg, shown, height);
+    await assertPill(page, name);
     await page.screenshot({ path: join(pngDir, `${name}.png`) });
     writeFileSync(join(screensDir, `${name}.svg`), svg);
     screens.push(name);

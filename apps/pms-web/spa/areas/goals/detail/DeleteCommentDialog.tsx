@@ -1,5 +1,5 @@
-// The confirmation for deleting a comment. Mounted only while one is chosen, so it opens on "Keep comment", the harmless
-// choice, and a refusal from an earlier comment is never left over.
+// The confirmation for deleting a comment. Its panel keeps it mounted and drives `isOpen` (so it fades out as it closes) and keys
+// each opening, so it opens on "Keep comment", the harmless choice, and a refusal from an earlier comment is never left over.
 import { Button, Dialog, toast } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
@@ -8,7 +8,7 @@ import { Refusal } from '../components/Refusal.tsx';
 import { GOALS } from '../copy.ts';
 import { deleteComment, GOAL_READS } from '../queries.ts';
 
-export function DeleteCommentDialog({ commentId, onClose }: { commentId: string; onClose: () => void }): ReactNode {
+export function DeleteCommentDialog({ commentId, isOpen, onClose }: { commentId: string; isOpen: boolean; onClose: () => void }): ReactNode {
   const viewOnly = useViewOnly();
   const remove = useWrite(deleteComment, {
     invalidates: GOAL_READS,
@@ -22,7 +22,7 @@ export function DeleteCommentDialog({ commentId, onClose }: { commentId: string;
       variant="confirm"
       title={GOALS.confirm.deleteComment.title}
       description={GOALS.confirm.deleteComment.body}
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

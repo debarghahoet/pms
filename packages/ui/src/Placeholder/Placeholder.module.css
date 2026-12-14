@@ -1,0 +1,183 @@
+/* Placeholder: the static ghost an empty card holds its space with. Dashed outlines in the neutral border greys, never a status or series
+   colour, where the loading skeleton is a flat --color-bg-subtle fill. Nothing here moves. Ladder: row gap 8 < the body's padding 20 (card). */
+@layer components {
+  .body {
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+  .root {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+  }
+  .over {
+    position: relative;                                       /* above the placeholder, which is absolute */
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    max-inline-size: 100%;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-8);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-canvas);                 /* the line keeps its contrast over the ghost */
+    text-align: center;
+  }
+  .message {
+    margin: 0;
+    max-inline-size: 48ch;
+    color: var(--color-text-muted);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    font-weight: var(--text-ui-weight);
+    letter-spacing: var(--text-ui-tracking);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* charts: dashed gridlines (the chart frame's own) and one flat grey shape, no axis values and no legend */
+  .lines {
+    position: absolute;
+    inset-block: var(--space-2);
+    inset-inline: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .gridline {
+    display: block;
+    border-block-start: var(--size-border) dashed var(--color-chart-grid);
+  }
+  .area {
+    position: absolute;
+    inset-block: 84% var(--space-2);                          /* the lowest sixth: flat, a ghost and not a bar */
+    inset-inline: 0;
+    background-color: var(--color-bg-track);
+    border-block-start: var(--size-border) solid var(--color-border-strong);
+  }
+  .line {
+    position: absolute;
+    inset-block-start: 64%;
+    inset-inline: 0;
+    border-block-start: var(--space-1) solid var(--color-border-strong);   /* a flat line, 4 thick */
+    border-radius: var(--radius-4);
+    corner-shape: var(--corner-shape);
+  }
+  .columns {
+    position: absolute;
+    inset-block: var(--space-2);
+    inset-inline: var(--space-2);
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: 3fr 1fr;                              /* every column is the lowest quarter: flat */
+    gap: var(--space-3);
+  }
+  .column {
+    grid-row: 2;
+    min-inline-size: 0;
+    border-start-start-radius: var(--radius-4);
+    border-start-end-radius: var(--radius-4);
+    background-color: var(--color-bg-track);
+  }
+  .bars {
+    position: absolute;
+    inset-block: var(--space-2);
+    inset-inline: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+  .barRow {
+    inline-size: 64%;
+    min-block-size: var(--space-4);
+    border-radius: var(--radius-4);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-track);
+  }
+  .gauge,
+  .donut {
+    place-self: center;
+    box-sizing: border-box;
+    border: var(--space-4) solid var(--color-bg-track);
+  }
+  .gauge {
+    inline-size: calc(var(--space-16) * 3);
+    aspect-ratio: 2 / 1;
+    border-block-end: 0;
+    border-start-start-radius: var(--radius-full);
+    border-start-end-radius: var(--radius-full);
+  }
+  .donut {
+    inline-size: calc(var(--space-16) * 2);
+    aspect-ratio: 1;
+    border-radius: var(--radius-full);
+  }
+
+  /* lists and tables: three rows in the row's shape, outlined and dashed (the skeleton's rows are flat fills) */
+  .rows {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .head {
+    display: block;
+    inline-size: 100%;
+    min-block-size: var(--space-6);
+    border-block-end: var(--size-border) dashed var(--color-border);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-block-size: var(--space-10);
+    padding-inline: var(--space-3);
+    border: var(--size-border) dashed var(--color-border);
+    border-radius: var(--radius-8);
+    corner-shape: var(--corner-shape);
+  }
+  .dot {
+    flex: none;
+    inline-size: var(--space-5);
+    aspect-ratio: 1;
+    border: var(--size-border) dashed var(--color-border-strong);
+    border-radius: var(--radius-full);
+  }
+  .cell {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    min-block-size: var(--space-2);
+    border: var(--size-border) dashed var(--color-border-strong);
+    border-radius: var(--radius-4);
+    corner-shape: var(--corner-shape);
+  }
+  .row .cell:first-of-type {
+    flex-grow: 2;
+  }
+
+  /* a KPI tile: the label is the card's own; the figure's place holds "—", in the normal flow above the line */
+  .body[data-kind="kpi"] {
+    place-items: center;
+    align-content: center;
+    gap: var(--space-1);
+  }
+  .body[data-kind="kpi"] > .root {
+    position: static;
+    inset: auto;
+    justify-items: center;
+  }
+  .dash {
+    color: var(--color-text-muted);
+    font-size: var(--text-kpi);
+    line-height: var(--text-kpi-lh);
+    font-weight: var(--text-kpi-weight);
+    letter-spacing: var(--text-kpi-tracking);
+  }
+}

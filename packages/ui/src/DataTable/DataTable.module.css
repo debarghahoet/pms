@@ -209,9 +209,19 @@
     padding: 0;
   }
   .emptyBox {
+    position: relative;                                       /* the placeholder fills it, the empty state sits over it */
     display: grid;
     align-content: center;
     min-block-size: calc(var(--size-row-regular) * 5);
+  }
+  .emptyOver {
+    position: relative;
+    display: grid;
+    min-inline-size: 0;
+  }
+  /* the table owns the placeholder: an empty state in its body brings none of its own */
+  .emptyOver [data-component="placeholder"] {
+    display: none;
   }
   .root[data-density="compact"] .emptyBox {
     min-block-size: calc(var(--size-row-compact) * 5);
@@ -283,6 +293,18 @@
       overflow: visible;
       mask-image: none;
     }
+    /* a value wraps, whatever the app's cell wraps it in: a one-line wrapper (nowrap) or a long unbroken word would run past the card's edge.
+       White-space normal, min-width 0 and anywhere-breaking go to the cell, its content and every box in it but the chips, which are one line. */
+    .cell:not([data-row-header], [data-header="hidden"]),
+    .cell:not([data-row-header], [data-header="hidden"]) > .content,
+    .root .cell:not([data-row-header], [data-header="hidden"]) > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"])) {
+      min-inline-size: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .root .cell:not([data-row-header], [data-header="hidden"]) > .content :is(a, button:not([data-shape="icon"])) {
+      overflow: visible;                                      /* a link wider than its line wraps its own words and keeps its ring, so nothing is cut */
+    }
     .cell:is([data-row-header], [data-header="hidden"]) > .content {
       grid-column: 1 / -1;                                    /* the title line, and a line without a label, use the full width */
     }
@@ -301,9 +323,13 @@
     .row[data-empty] {
       padding: 0;
     }
-    /* 5 stacked skeleton rows: each is 2 × 12 padding + its lines (24 each, 8 apart) + 1 rule; the last has no rule */
+    /* up to 5 stacked skeleton rows (each is 2 × 12 padding + its lines, 24 each and 8 apart, + 1 rule; the last has no rule), but never taller than a
+       panel row: a wide table's five stacked rows are over a thousand high, and the line centred in that is scrolled out of a card's view (O-20b) */
     .root[data-density] .emptyBox {
-      min-block-size: calc(5 * (var(--space-6) + var(--columns) * var(--size-chip) + (var(--columns) - 1) * var(--space-2) + var(--size-border)) - var(--size-border));
+      min-block-size: min(
+        calc(5 * (var(--space-6) + var(--columns) * var(--size-chip) + (var(--columns) - 1) * var(--space-2) + var(--size-border)) - var(--size-border)),
+        var(--layout-row-panel-touch)
+      );
     }
   }
 }

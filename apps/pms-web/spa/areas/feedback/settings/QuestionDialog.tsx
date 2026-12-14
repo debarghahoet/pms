@@ -2,6 +2,7 @@
 import type { WsQuestion } from '@pms/contracts/api';
 import { Button, Checkbox, Dialog, Select, SelectItem, TextField } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
+import { useOverlayTarget } from '../../../shared/useOverlayTarget.ts';
 import { QUESTION_MAX } from '../common/limits.ts';
 import { FEEDBACK } from '../copy.ts';
 
@@ -17,7 +18,7 @@ export interface QuestionDialogProps {
   onClose: () => void;
 }
 
-function Form({ question, onSave, onClose }: { question: WsQuestion | null; onSave: QuestionDialogProps['onSave']; onClose: () => void }): ReactNode {
+function Form({ question, isOpen, onSave, onClose }: { question: WsQuestion | null; isOpen: boolean; onSave: QuestionDialogProps['onSave']; onClose: () => void }): ReactNode {
   const [text, setText] = useState(question?.text ?? '');
   const [kind, setKind] = useState<WsQuestion['kind']>(question?.kind ?? 'text');
   const [required, setRequired] = useState(question?.required ?? false);
@@ -33,7 +34,7 @@ function Form({ question, onSave, onClose }: { question: WsQuestion | null; onSa
     <Dialog
       variant="form"
       title={question === null ? FEEDBACK.settings.add : FEEDBACK.settings.edit}
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(open) => (open ? undefined : onClose())}
       actions={
         <>
@@ -53,7 +54,8 @@ function Form({ question, onSave, onClose }: { question: WsQuestion | null; onSa
   );
 }
 
-/** Mounted only while open, so each opening starts from its own question. */
+/** Kept mounted once opened, so it fades out as it closes; each opening starts from its own question. */
 export function QuestionDialog({ question, onSave, onClose }: QuestionDialogProps): ReactNode {
-  return question === undefined ? null : <Form key={question?.id ?? 'new'} question={question} onSave={onSave} onClose={onClose} />;
+  const target = useOverlayTarget(question === undefined ? null : { question });
+  return target.shown === undefined ? null : <Form key={`${target.key}:${target.shown.question?.id ?? 'new'}`} question={target.shown.question} isOpen={target.open} onSave={onSave} onClose={onClose} />;
 }

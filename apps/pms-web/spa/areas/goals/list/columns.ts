@@ -20,10 +20,9 @@ export function columnsFor(view: GoalsView): readonly Column[] {
   return [goal, owner, status, updated, progress];
 }
 
-/** The approvals list's columns: the goal, who, when, and the two buttons, whose header is hidden. */
+/** The approvals list's columns: the goal, who and when. The row opens the goal, which is where it is approved or returned. */
 export const APPROVAL_COLUMNS = [
-  { id: 'goal', header: GOALS.columns.goal, width: '38%' },
+  { id: 'goal', header: GOALS.columns.goal, width: '60%' },
   { id: 'owner', header: GOALS.columns.owner, width: '20%' },
-  { id: 'submitted', header: GOALS.columns.submitted, width: '16%' },
-  { id: 'actions', header: GOALS.columns.actions, width: '26%', align: 'end', hideHeader: true },
+  { id: 'submitted', header: GOALS.columns.submitted, width: '20%' },
 ] as const satisfies readonly Column[];

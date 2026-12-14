@@ -404,6 +404,9 @@ export const REVIEWS = {
     noShare: '—',
     needsAttention: 'Open this grade to fix it.',
     remove: 'Remove',
+    /** Why Move up / Move down does nothing at the ends: read after the held button, which stays in its place. */
+    firstGrade: 'This is the first grade',
+    lastGrade: 'This is the last grade',
     up: 'Move up',
     down: 'Move down',
     /** The same words with the grade's name, for the screen reader: each card has its own buttons. */

@@ -1,6 +1,7 @@
-import { type ReactElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { Button } from '../Button/Button.tsx';
+import { StepsRegistry } from './StepButtons.tsx';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { prefersReducedMotion } from '../media.ts';
@@ -47,10 +48,11 @@ export interface FormStepsProps {
 
 /**
  * A long form as parts shown one at a time: a compact step list (each part named, the done ones ticked, the current one marked, any of them
- * a press away), the current part's fields, and Previous and Next under them (Next is left out on the last part, where the form's own submit
- * action, in its footer, takes over). Below 600 px, and at every width when there are more than four parts, the list is "Part 2 of 4" instead. It draws no footer and no form of its own: put it
- * inside a `FormShell` (with `hideSubmit` until the last part) so autosave, the sticky footer and the leave guard stay the form's, and let the
- * form's `validate` check the current part before it moves on. When the step changes the new part takes focus, so a keyboard or a screen
+ * a press away) and the current part's fields. Below 600 px, and at every width when there are more than four parts, the list is "Part 2 of 4"
+ * instead. It draws no buttons and no footer, and no form of its own: Previous, Next and the submit are in the drawer's fixed footer, where
+ * they keep their place on every part (`StepButtons`). Put it inside a `FormShell`, which draws them in its footer for it (and keeps autosave,
+ * the sticky footer and the leave guard the form's), and let the form's `validate` check the current part before it moves on; in a drawer
+ * that keeps its own footer, put a `StepButtons` there. When the step changes the new part takes focus, so a keyboard or a screen
  * reader lands on it. The parts that are not shown are not in the page, so the form keeps their values in its own state, not in the fields.
  */
 export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange, labels, className }: FormStepsProps): ReactElement {
@@ -77,7 +79,18 @@ export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange
     return () => clearTimeout(timer);
   }, [travel]);
   const panelId = useId();
-  const firstId = useId();
+  // inside a FormShell: tell it which part this is, so its footer draws Previous, Next and the submit in slots that stay put
+  const register = useContext(StepsRegistry);
+  const change = useRef(onCurrentChange);
+  useLayoutEffect(() => {
+    change.current = onCurrentChange;
+  });
+  const onChange = useCallback((at: number): void => change.current(at), []);
+  const { previous, next, first: firstWords } = labels;
+  useLayoutEffect(() => {
+    register?.({ index, total, labels: { previous, next, first: firstWords }, onChange });
+  }, [register, index, total, previous, next, firstWords, onChange]);
+  useLayoutEffect(() => () => register?.(null), [register]);
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -115,19 +128,6 @@ export function FormSteps({ 'aria-label': label, steps, current, onCurrentChange
           <div key={travel.id} className={styles.leaving} data-motion={`step-out-${travel.way}`} aria-hidden="true" inert>
             <div className={styles.content}>{travel.left}</div>
           </div>
-        )}
-      </div>
-      <div className={styles.actions}>
-        <VisuallyHidden elementType="span" id={firstId}>
-          {labels.first}
-        </VisuallyHidden>
-        <Button type="button" variant="secondary" onPress={() => onCurrentChange(index - 1)} {...(index === 0 ? { disabledReasonId: firstId } : {})}>
-          {labels.previous}
-        </Button>
-        {index >= total - 1 ? null : (
-          <Button type="button" variant="secondary" onPress={() => onCurrentChange(index + 1)}>
-            {labels.next}
-          </Button>
         )}
       </div>
     </div>
