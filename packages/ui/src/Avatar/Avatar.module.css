@@ -1,4 +1,4 @@
-/* Avatar: a fixed square from the spacing scale (24 in rows, 32 in headers: ui-standards 2), round, on one neutral fill with the initials in muted ink
+/* Avatar: a fixed square from the spacing scale (24 in rows, 32 in headers: ui-standards 2; 40 only for a stack's large size), round, on one neutral fill with the initials in muted ink
    (text-muted on neutral-bg is the contrast pair `muted-neutral-bg`). Status hues are never used: they belong to status chips.
    The sizes are not control sizes, so they do not grow on touch screens. */
 @layer components {
@@ -24,5 +24,12 @@
   }
   .root[data-size="sm"] {
     inline-size: var(--space-6);
+  }
+  .root[data-size="lg"] {
+    inline-size: var(--space-10);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
   }
 }

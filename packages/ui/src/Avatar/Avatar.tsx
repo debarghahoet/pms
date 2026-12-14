@@ -5,8 +5,8 @@ import styles from './Avatar.module.css';
 export interface AvatarProps {
   /** The person's display name: the initials come from it. */
   name: string;
-  /** sm 24 (rows, chips), md 32 (default; headers), ui-standards 2. */
-  size?: 'sm' | 'md';
+  /** sm 24 (rows, chips), md 32 (default, and the one for headers: ui-standards 2), lg 40 (only the large avatar stack). */
+  size?: 'sm' | 'md' | 'lg';
   /**
    * An accessible name. Leave it out when the name is written beside the avatar (the usual case):
    * the avatar is then decorative and hidden from assistive tech.
