@@ -14,9 +14,10 @@ export function cycleCompletion(cycle: NonNullable<WsHome['cycle']>): number {
   return cycle.total === 0 ? 0 : Math.round(((cycle.selfDone + cycle.managerDone) / (2 * cycle.total)) * 100);
 }
 
-export function ReviewCycleCard({ cycle, isAdmin }: { cycle: WsHome['cycle']; isAdmin: boolean }): ReactNode {
+/** `empty` is the card's line with no cycle in the quarter; only the running quarter offers to start one. */
+export function ReviewCycleCard({ cycle, isAdmin, empty, canStart }: { cycle: WsHome['cycle']; isAdmin: boolean; empty: string; canStart: boolean }): ReactNode {
   if (cycle === null) {
-    return <HomeEmptyCard icon="cycle" kind="gauge" heading={R.title} message={R.empty} {...(isAdmin ? { action: { href: '/reviews', label: R.startCycle } } : {})} />;
+    return <HomeEmptyCard icon="cycle" kind="gauge" heading={R.title} message={empty} {...(isAdmin && canStart ? { action: { href: '/reviews', label: R.startCycle } } : {})} />;
   }
   return (
     <Card

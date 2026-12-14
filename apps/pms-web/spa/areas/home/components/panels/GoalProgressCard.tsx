@@ -16,14 +16,14 @@ const noValue = (value: number | null): boolean => value === null;
 /** The chart's height in px: the chart row (424) less the card's padding, header and gaps. */
 export const CHART_HEIGHT = 334;
 
-export function GoalProgressCard({ series }: { series: WsHome['goals']['series'] }): ReactNode {
+export function GoalProgressCard({ series, empty }: { series: WsHome['goals']['series']; empty: string }): ReactNode {
   const [kind, setKind] = useState<'area' | 'columns'>('area');
   // a line with no data is left out of the chart and of the legend (a "Company" with no line is never named)
   const compare = series.compare === null || series.compare.values.every(noValue) ? null : series.compare;
   const compareName = compare === null ? null : G.compare[compare.kind];
   // with no progress recorded yet there is nothing to draw or to name: the card keeps its height as the kit's empty card, with no legend
   const nothing = series.mine.every(noValue);
-  if (nothing) return <HomeEmptyCard icon="line-chart" kind="area" heading={G.title} message={G.empty} height="chart" />;
+  if (nothing) return <HomeEmptyCard icon="line-chart" kind="area" heading={G.title} message={empty} height="chart" />;
   // the legend carries each line's total, how far it moved over the weeks shown: the tile above the chart already says where progress stands now (rule 5.3)
   const weeks = series.weeks.map(shortDay);
   const totalOf = (values: readonly (number | null)[]): { total?: string } => legendChange(values, weeks);
@@ -62,7 +62,7 @@ export function GoalProgressCard({ series }: { series: WsHome['goals']['series']
           titles={series.weeks.map((d) => G.weekOf(shortDay(d)))}
           max={100}
           format={(v) => `${Math.round(v)}%`}
-          emptyText={G.empty}
+          emptyText={empty}
           series={[
             { id: 'mine', label: G.mine, tone: 'primary', values: series.mine },
             ...(compare === null || compareName === null ? [] : [{ id: 'compare', label: compareName, tone: 'secondary' as const, values: compare.values }]),

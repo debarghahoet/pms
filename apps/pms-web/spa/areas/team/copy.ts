@@ -2,7 +2,9 @@
 // formatted by the screens (en-IN, IST dates through spa/format.ts); the functions here only place them in a sentence. A unit agrees
 // with its number: copy gives it as a function of the count, never a fixed plural.
 import type { WsInsightsReviewStage, WsTeamAttentionKind } from '@pms/contracts/api';
+import { type PeriodState, periodLine } from '../../shared/period.ts';
 import { plural, pointsWord } from '../../shared/counts.ts';
+import { goalsNeedingLook } from '../../shared/status/goalAttention.ts';
 
 export { plural };
 
@@ -50,8 +52,8 @@ const KPI = {
   reviews: 'Reviews done',
   feedbackGiven: 'Feedback given',
   feedbackReceived: 'Feedback received',
-  noGoals: 'No goals this quarter',
-  noTargets: 'No targets this quarter',
+  noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter' : `No goals in ${name}`),
+  noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter' : `No targets in ${name}`),
   /** The definitions, in the info tooltips. */
   info: {
     progress: "The average progress of your team's goals this quarter, change against the goals of the quarter before when it ended.",
@@ -83,7 +85,7 @@ const ATTENTION = {
     goals_not_updated: (n: number): string => `${plural(n, 'goal', 'goals')} not updated`,
     reviews_waiting: (): string => 'Manager review waiting',
     actions_overdue: (n: number): string => `${plural(n, 'action item', 'action items')} overdue`,
-    goals_at_risk: (n: number): string => `${plural(n, 'goal', 'goals')} at risk`,
+    goals_at_risk: goalsNeedingLook,
     targets_behind: (n: number): string => `${plural(n, 'target', 'targets')} behind pace`,
   } satisfies Record<WsTeamAttentionKind, (n: number) => string>,
 } as const;
@@ -121,7 +123,7 @@ export const TEAM = {
   progress: {
     title: 'Team progress over time',
     series: 'Team',
-    empty: 'No goal progress recorded this quarter yet.',
+    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goal progress recorded this quarter yet.', past: (q) => `No goal progress was recorded in ${q}.` }),
     weekOf: (day: string): string => `Week to ${day}`,
     chartType: 'Chart type',
     asLine: 'Line',
@@ -136,7 +138,7 @@ export const TEAM = {
     on_track: 'On track',
     at_risk: 'At risk',
     off_track: 'Off track',
-    empty: 'No open goals this quarter yet.',
+    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No open goals this quarter yet.', past: (q) => `No goals were open in ${q}.` }),
     goals: (n: number): string => plural(n, 'goal', 'goals'),
     more: 'More for goals by status',
     open: 'Open the team’s goals',
@@ -177,7 +179,7 @@ export const PERSON = {
     goals: {
       title: 'Goals',
       caption: "The person's goals this quarter",
-      empty: 'No goals this quarter yet.',
+      empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals this quarter yet.', past: (q) => `No goals in ${q}.` }),
       columns: { goal: 'Goal', status: 'Status', progress: 'Progress' },
       more: 'More for goals',
       open: 'Open all goals',
@@ -186,7 +188,7 @@ export const PERSON = {
     targets: {
       title: 'Targets',
       caption: "The person's targets this quarter",
-      empty: 'No targets this quarter yet.',
+      empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No targets this quarter yet.', past: (q) => `No targets in ${q}.` }),
       columns: { target: 'Target', pace: 'Pace', achievement: 'Achievement' },
       more: 'More for targets',
       open: 'Open all targets',

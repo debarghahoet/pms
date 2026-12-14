@@ -7,6 +7,7 @@ import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, PageEmpty, PageError } from '../../shared/layout.tsx';
 import { useSearchOverlay } from '../../shared/overlay.ts';
+import { periodState } from '../../shared/period.ts';
 import { Dash, DashRow } from '../_kit/dash.tsx';
 import { AttentionCard } from './components/AttentionCard.tsx';
 import { PeopleCard } from './components/PeopleCard.tsx';
@@ -49,6 +50,8 @@ export function TeamPage(): ReactNode {
   }
 
   const current = team.periods.current;
+  const state = periodState(team.period.key, current);
+  const quarter = TEAM.period.name(team.period.key);
   const go = (change: Partial<typeof search>): void => void navigate({ href: teamHref({ ...search, person: undefined, ...change }) });
   const member = team.people.find((m) => m.person.id === drawer.value);
   return (
@@ -72,8 +75,8 @@ export function TeamPage(): ReactNode {
           <AttentionCard rows={attentionRows(team.attention, search.period)} />
         </DashRow>
         <DashRow height="panel" columns="2-1">
-          <ProgressCard series={team.series} />
-          <StandingCard goals={team.goals} />
+          <ProgressCard series={team.series} empty={TEAM.progress.empty(state, quarter)} />
+          <StandingCard goals={team.goals} empty={TEAM.standing.empty(state, quarter)} />
         </DashRow>
       </Dash>
       <PersonDrawer member={member} onOpenChange={drawer.onOpenChange} period={search.period} today={team.today} />

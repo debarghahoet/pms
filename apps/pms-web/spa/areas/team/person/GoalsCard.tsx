@@ -31,8 +31,8 @@ function statusChip(g: GoalRow): ReactNode {
   );
 }
 
-export function GoalsCard({ goals }: { goals: WsTeamPerson['goals'] }): ReactNode {
-  if (goals.items.length === 0) return <EmptyCard icon="goal" heading={C.title} message={C.empty} />;
+export function GoalsCard({ goals, empty }: { goals: WsTeamPerson['goals']; empty: string }): ReactNode {
+  if (goals.items.length === 0) return <EmptyCard icon="goal" heading={C.title} message={empty} />;
   const cells: Record<string, (g: GoalRow) => ReactNode> = {
     goal: (g) => g.title,
     status: statusChip,

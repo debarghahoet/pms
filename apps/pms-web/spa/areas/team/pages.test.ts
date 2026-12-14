@@ -229,9 +229,9 @@ describe('My team: the page', () => {
     const progress = screen.getByRole('group', { name: TEAM.kpi.progress });
     expect(progress.textContent).toContain('—');
     expect(progress.textContent).not.toContain('%');
-    expect(progress.textContent).toContain(TEAM.kpi.noGoals);
+    expect(progress.textContent).toContain(TEAM.kpi.noGoals('current', 'Q4 2026'));
     expect(progress.getAttribute('data-tone')).toBeNull();
-    expect(screen.getByRole('group', { name: TEAM.kpi.achievement }).textContent).toContain(TEAM.kpi.noTargets);
+    expect(screen.getByRole('group', { name: TEAM.kpi.achievement }).textContent).toContain(TEAM.kpi.noTargets('current', 'Q4 2026'));
   });
 
   it('says what the quarter before lacked, with no change chip, when the quarter before had no goals', async () => {
@@ -350,8 +350,8 @@ describe('My team: what needs the manager', () => {
 
   it('keeps both cards of a row, as the kit\'s empty card, when there is no progress or no open goal yet', async () => {
     await openTeam(signedIn(MANAGER, team(() => ({ ...TEAM_DATA, series: { weeks: TEAM_DATA.series.weeks, values: [null, null, null, null] }, goals: { ...TEAM_DATA.goals, onTrack: 0, atRisk: 0, offTrack: 0 } }))));
-    expect(within(section(TEAM.progress.title)).getByText(TEAM.progress.empty)).toBeTruthy();
-    expect(within(section(TEAM.standing.title)).getByText(TEAM.standing.empty)).toBeTruthy();
+    expect(within(section(TEAM.progress.title)).getByText(TEAM.progress.empty('current', 'Q4 2026'))).toBeTruthy();
+    expect(within(section(TEAM.standing.title)).getByText(TEAM.standing.empty('current', 'Q4 2026'))).toBeTruthy();
   });
 });
 
@@ -366,7 +366,7 @@ describe('My team: a person, in a drawer and then on their page', () => {
     const drawer = await screen.findByRole('dialog', { name: E1.person.displayName });
     expect(router.state.location.search).toEqual({ person: E1.person.id });
     expect(drawer.textContent).toContain('Software Engineer · Tech');
-    for (const text of ['35%', '30%', TEAM.kpi.held, TEAM.kpi.feedbackReceived, TEAM.drawer.next, TEAM.dates.tomorrow, TEAM.drawer.lastCheckin, 'Fri 20 Nov', TEAM.people.stage.awaiting_manager, '1 goal not updated', '1 goal at risk', '1 target behind pace']) {
+    for (const text of ['35%', '30%', TEAM.kpi.held, TEAM.kpi.feedbackReceived, TEAM.drawer.next, TEAM.dates.tomorrow, TEAM.drawer.lastCheckin, 'Fri 20 Nov', TEAM.people.stage.awaiting_manager, '1 goal not updated', '1 goal at risk or off track', '1 target behind pace']) {
       expect(drawer.textContent, text).toContain(text);
     }
     expect(drawer.textContent).not.toContain('SECRET');
@@ -564,8 +564,8 @@ describe('Person: the page', () => {
       review: null,
       grades: [],
     }));
-    expect(within(section('Goals')).getByText(PERSON.cards.goals.empty)).toBeTruthy();
-    expect(within(section('Targets')).getByText(PERSON.cards.targets.empty)).toBeTruthy();
+    expect(within(section('Goals')).getByText(PERSON.cards.goals.empty('current', 'Q4 2026'))).toBeTruthy();
+    expect(within(section('Targets')).getByText(PERSON.cards.targets.empty('current', 'Q4 2026'))).toBeTruthy();
     expect(within(section('1:1s')).getByText(PERSON.cards.oneOnOnes.empty)).toBeTruthy();
     expect(section('1:1s').querySelector('dl')).toBeNull(); // one line, not a row of zeros under it
     expect(section('Reviews').querySelector('dl')).toBeNull();

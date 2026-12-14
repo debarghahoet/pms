@@ -6,6 +6,7 @@ import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { averageTone, countTone, elapsedPercent } from '../../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../../_kit/Kpi.tsx';
+import { periodState } from '../../../../shared/period.ts';
 import { HOME_PAGE } from '../../copy.ts';
 
 const H = HOME_PAGE;
@@ -17,6 +18,8 @@ export interface HomeKpisProps {
 export function HomeKpis({ data }: HomeKpisProps): ReactNode {
   const { goals, targets, oneOnOnes, feedback, period } = data;
   const vs = H.period.vs;
+  const state = periodState(period.key, data.periods.current);
+  const name = H.period.name(period.key);
   const elapsed = elapsedPercent(period.from, period.to, data.today);
   // an average over no goals (or targets) is not a zero: a dash, no unit, no colour, and the line says why (ui-standards 4)
   const noGoals = goals.total === 0 || goals.averageProgress === null;
@@ -32,7 +35,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.progress)}
         href="/goals?view=mine"
         linkText={H.tiles.viewGoals}
-        {...(noGoals ? { helper: H.kpis.noGoals } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noGoalsBefore } : { delta: { value: goals.progressChange, unit: H.period.pts(goals.progressChange), period: vs } })}
+        {...(noGoals ? { helper: H.kpis.noGoals(state, name) } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noGoalsBefore } : { delta: { value: goals.progressChange, unit: H.period.pts(goals.progressChange), period: vs } })}
       />
       <Kpi
         label={H.kpis.achievement}
@@ -43,7 +46,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.achievement)}
         href="/targets"
         linkText={H.tiles.viewTargets}
-        {...(noTargets ? { helper: H.kpis.noTargets } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noTargetsBefore } : { delta: { value: targets.achievementChange, unit: H.period.pts(targets.achievementChange), period: vs } })}
+        {...(noTargets ? { helper: H.kpis.noTargets(state, name) } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noTargetsBefore } : { delta: { value: targets.achievementChange, unit: H.period.pts(targets.achievementChange), period: vs } })}
       />
       <Kpi
         label={H.kpis.held}

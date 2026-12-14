@@ -2,17 +2,17 @@
 // signed-in person about themself, so neither names a person: the dashboard is read for `ctx.actor`, and its team block
 // is the people below them, its set-up block the admin's. Nothing from another person's private records is read.
 import { WS_HOME_ENDPOINTS } from '@pms/contracts/api';
-import { endpoint, invalid, prepare, type WsRoute, wsWrite } from '../core/index.ts';
+import { endpoint, prepare, type WsRoute, wsWrite } from '../core/index.ts';
 import { buildHome } from './build.ts';
-import { isFuture, quarterOf } from './period.ts';
+import { quarterOf } from './period.ts';
 
 const C = WS_HOME_ENDPOINTS;
 
 export const homeEndpoints: readonly WsRoute[] = [
-  // The quarter asked for (the one that holds today's IST date when none is): a later one has nothing to read, and is refused.
+  // The quarter asked for (the one that holds today's IST date when none is). A later one is not an error: it has nothing yet, and is answered as an
+  // empty quarter (its figures over nothing, no weeks, no months), for the screens to say so in words.
   endpoint(C['API-330'], async (ctx, { query }) => {
     const quarter = query.period ?? quarterOf(ctx.today);
-    if (isFuture(quarter, ctx.today)) throw invalid(['period'], 'period_in_future');
     return buildHome(ctx, quarter);
   }),
 

@@ -6,12 +6,13 @@ import { Icon, Toolbar, cx } from '@pms/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, PageError } from '../../../shared/layout.tsx';
+import { periodState } from '../../../shared/period.ts';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { NavButton } from '../components/NavButton.tsx';
 import { PeriodControl } from '../components/PeriodControl.tsx';
 import styles from '../components/team.module.css';
-import { PERSON } from '../copy.ts';
+import { PERSON, TEAM } from '../copy.ts';
 import { personMeta } from '../model.ts';
 import { personHref } from '../route.ts';
 import { CheckinsCard, FeedbackCard, OneOnOnesCard, ReviewsCard } from './FactsCards.tsx';
@@ -36,6 +37,8 @@ export function PersonPage(): ReactNode {
     );
   }
   const current = data.periods.current;
+  const state = periodState(data.period.key, current);
+  const quarter = TEAM.period.name(data.period.key);
   return (
     <Page
       title={data.person.displayName}
@@ -59,8 +62,8 @@ export function PersonPage(): ReactNode {
         />
         <PersonKpis data={data} />
         <DashRow height="panel" columns="1-1">
-          <GoalsCard goals={data.goals} />
-          <TargetsCard targets={data.targets} />
+          <GoalsCard goals={data.goals} empty={PERSON.cards.goals.empty(state, quarter)} />
+          <TargetsCard targets={data.targets} empty={PERSON.cards.targets.empty(state, quarter)} />
         </DashRow>
         <DashRow height="chart" columns="1-1">
           <OneOnOnesCard data={data} />

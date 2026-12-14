@@ -24,7 +24,8 @@ import {
   goalProgress,
   meanAchievement,
   meanProgress,
-  monthKeys,
+  quarterMonths,
+  seriesAnchor,
   monthReadAt,
   monthStart,
   seriesDates,
@@ -122,13 +123,16 @@ function updatesOf(rows: readonly WsRow[]): Map<string, UpdateFacts[]> {
   return map;
 }
 
-/** The mean progress of goals at the end of each of the chart's weeks (today's point from where the goals stand now). */
-function weeklyProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, today: string): (number | null)[] {
-  return seriesDates(today as IsoDate).map((d) => meanProgress(goals, updates, d === today ? null : d));
+/**
+ * The mean progress of goals at the end of each of the chart's weeks, up to `anchor` (the quarter's last day once it is over, else today; today's point
+ * is read from where the goals stand now). A quarter that has not begun has no anchor and no weeks.
+ */
+function weeklyProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, anchor: string | null, today: string): (number | null)[] {
+  return anchor === null ? [] : seriesDates(anchor as IsoDate).map((d) => meanProgress(goals, updates, d === today ? null : d));
 }
 
-/** The mean achievement of the person's targets at the end of each month (today, for the current one). */
-function monthlyAchievement(targetRows: readonly WsRow[], entryRows: readonly WsRow[], today: string): { month: string; achievement: number | null }[] {
+/** The mean achievement of the person's targets at the end of each month of the quarter (the day the quarter's charts end on, for the last one). */
+function monthlyAchievement(targetRows: readonly WsRow[], entryRows: readonly WsRow[], months: readonly string[], today: string): { month: string; achievement: number | null }[] {
   const targets = targetRows.map(targetOf);
   const entries = new Map<string, EntryFacts[]>();
   for (const r of entryRows) {
@@ -136,7 +140,7 @@ function monthlyAchievement(targetRows: readonly WsRow[], entryRows: readonly Ws
     list.push({ on: text(r.entry_on), value: num(r.value) });
     entries.set(text(r.target_id), list);
   }
-  return monthKeys(today).map((month) => {
+  return months.map((month) => {
     const asOf = monthReadAt(month, today);
     const live = targets.filter((t) => t.periodFrom <= asOf && t.periodTo >= monthStart(month));
     return { month, achievement: meanAchievement(live.map((t) => standingOf(t, statsAsOf(entries.get(t.id) ?? [], asOf), asOf))) };
@@ -167,6 +171,11 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   const today = ctx.today;
   const viewOnly = isViewOnly(ctx);
   const period = periodOf(key);
+  // every trend, weekly line and monthly count follows the quarter chosen: weeks and months of that quarter only (none for one that has not begun)
+  const anchor = seriesAnchor(period, today);
+  const months = quarterMonths(period, today);
+  const monthsFrom = monthStart(months[0] ?? period.from.slice(0, 7));
+  const monthsTo = anchor ?? today;
   const window: Window = {
     from: period.from,
     to: period.to,
@@ -178,9 +187,11 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     previousToAt: istEndUtc(period.previousTo as IsoDate),
     soon: addDays(today, WS_HOME_SOON_DAYS),
     staleBefore: addMs(ctx.now, -WS_HOME_STALE_DAYS * DAY_MS),
-    seriesFrom: seriesDates(today)[0] ?? today,
-    monthsFrom: monthStart(monthKeys(today)[0] ?? today.slice(0, 7)),
-    monthsFromAt: istStartUtc(monthStart(monthKeys(today)[0] ?? today.slice(0, 7)) as IsoDate),
+    seriesFrom: anchor === null ? today : (seriesDates(anchor as IsoDate)[0] ?? today),
+    monthsFrom,
+    monthsFromAt: istStartUtc(monthsFrom as IsoDate),
+    monthsTo,
+    monthsToAt: istEndUtc(monthsTo as IsoDate),
   };
   // the team's own reads ride in the same batch (one query), after Home's: the list of who to look at first is made of them
   const home = homeStatements(ctx, window);
@@ -215,10 +226,10 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     averageProgress: now,
     previousTotal: previous.length,
     progressChange: figureChange(now, then),
-    trend: asTrend(trendDates(today).map((d) => meanProgress(current, updates, d === today ? null : d))),
+    trend: asTrend(anchor === null ? [] : trendDates(anchor as IsoDate).map((d) => meanProgress(current, updates, d === today ? null : d))),
     series: {
-      weeks: seriesDates(today),
-      mine: weeklyProgress(goalsFrom(at(AT.mineSeriesGoals)).filter(inWindow), updatesOf(at(AT.mineSeriesUpdates)), today),
+      weeks: anchor === null ? [] : seriesDates(anchor as IsoDate),
+      mine: weeklyProgress(goalsFrom(at(AT.mineSeriesGoals)).filter(inWindow), updatesOf(at(AT.mineSeriesUpdates)), anchor, today),
       compare: null,
     },
     top: [...current]
@@ -262,11 +273,11 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     previousTotal: previousTargets.length,
     previousBehind: previousTargets.length === 0 ? null : standingsThen.filter((s) => s.pace === 'behind').length,
     achievementChange: averageNow === null || averageThen === null ? null : averageNow - averageThen,
-    byMonth: monthlyAchievement(at(AT.targetsMonths), at(AT.entriesMonths), today),
+    byMonth: monthlyAchievement(at(AT.targetsMonths), at(AT.entriesMonths), months, anchor ?? today),
     trend: asTrend(
-      trendDates(today).map((d) =>
-        meanAchievement(currentTargets.filter((t) => t.periodFrom <= d).map((t) => standingAt(t, d))),
-      ),
+      anchor === null
+        ? []
+        : trendDates(anchor as IsoDate).map((d) => meanAchievement(currentTargets.filter((t) => t.periodFrom <= d).map((t) => standingAt(t, d)))),
     ),
     top: [...standingsNow]
       .sort(
@@ -299,7 +310,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     previousHeld: num(counts.previous_held),
     openActions: num(counts.open_actions),
     overdueActions: num(counts.overdue_actions),
-    heldByMonth: byMonth(at(AT.heldMonths), monthKeys(today)),
+    heldByMonth: byMonth(at(AT.heldMonths), months),
   };
   const toGiveRows = at(AT.toGive);
   const fb = at(AT.feedbackCounts)[0] ?? {};
@@ -312,7 +323,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     // what someone wrote about others is not shown to an admin looking in
     given: viewOnly ? null : num(fb.given),
     previousGiven: viewOnly ? null : num(fb.previous_given),
-    receivedByMonth: byMonth(at(AT.receivedMonths), monthKeys(today)),
+    receivedByMonth: byMonth(at(AT.receivedMonths), months),
   };
 
   // ---- review ----
@@ -347,8 +358,8 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   const cycleRow = at(AT.cycle)[0];
   // the chart's second line: the team's goals for a manager, else the company's
   goals.series.compare = isManager
-    ? { kind: 'team', values: weeklyProgress(goalsFrom(at(AT.teamSeriesGoals)).filter(inWindow), updatesOf(at(AT.teamSeriesUpdates)), today) }
-    : { kind: 'company', values: weeklyProgress(goalsFrom(at(AT.companySeriesGoals)).filter(inWindow), updatesOf(at(AT.companySeriesUpdates)), today) };
+    ? { kind: 'team', values: weeklyProgress(goalsFrom(at(AT.teamSeriesGoals)).filter(inWindow), updatesOf(at(AT.teamSeriesUpdates)), anchor, today) }
+    : { kind: 'company', values: weeklyProgress(goalsFrom(at(AT.companySeriesGoals)).filter(inWindow), updatesOf(at(AT.companySeriesUpdates)), anchor, today) };
   let team: WsHome['team'] = null;
   if (isManager) {
     const teamGoals = goalsFrom(at(AT.teamGoals));

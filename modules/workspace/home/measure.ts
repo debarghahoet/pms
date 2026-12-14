@@ -101,6 +101,25 @@ export function monthKeys(today: string): string[] {
   });
 }
 
+/**
+ * The day a quarter's charts end on: the quarter's last day once it is over, today while it runs, and none before it starts (a quarter that has
+ * not begun has no weeks or months to draw). Every trend, weekly line and monthly count of a quarter reads up to this day, so none shows another
+ * quarter's data beside the quarter chosen.
+ */
+export function seriesAnchor(period: { readonly from: string; readonly to: string }, today: string): string | null {
+  if (period.from > today) return null;
+  return period.to < today ? period.to : today;
+}
+
+/** The calendar months of a quarter that have begun, oldest first (`YYYY-MM`): none for a quarter that has not started. */
+export function quarterMonths(period: { readonly from: string; readonly to: string }, today: string): string[] {
+  const anchor = seriesAnchor(period, today);
+  if (anchor === null) return [];
+  const first = Number(period.from.slice(0, 4)) * 12 + Number(period.from.slice(5, 7)) - 1;
+  const last = Number(anchor.slice(0, 4)) * 12 + Number(anchor.slice(5, 7)) - 1;
+  return Array.from({ length: last - first + 1 }, (_, i) => `${Math.floor((first + i) / 12)}-${pad2(((first + i) % 12) + 1)}`);
+}
+
 /** The first day of a month (`YYYY-MM`). */
 export const monthStart = (month: string): string => `${month}-01`;
 
