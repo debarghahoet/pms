@@ -55,20 +55,26 @@
     display: block;
     border-block-start: var(--size-border) dashed var(--color-chart-grid);
   }
-  .area {
+  .wave {
     position: absolute;
-    inset-block: 84% var(--space-2);                          /* the lowest sixth: flat, a ghost and not a bar */
+    inset-block: 24% var(--space-2);                          /* the lower three quarters of the plot, under the gridlines */
     inset-inline: 0;
-    background-color: var(--color-bg-track);
-    border-block-start: var(--size-border) solid var(--color-border-strong);
   }
-  .line {
-    position: absolute;
-    inset-block-start: 64%;
-    inset-inline: 0;
-    border-block-start: var(--space-1) solid var(--color-border-strong);   /* a flat line, 4 thick */
-    border-radius: var(--radius-4);
-    corner-shape: var(--corner-shape);
+  .wave svg {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+  .waveFill {
+    fill: var(--color-bg-track);
+  }
+  .waveLine {
+    fill: transparent;
+    stroke: var(--color-border-strong);
+    stroke-width: calc(var(--size-border) * 2);
+    stroke-dasharray: 6 6;                                    /* dashed, like the gridlines: an outline, never a drawn series */
+    vector-effect: non-scaling-stroke;
   }
   .columns {
     position: absolute;
@@ -76,11 +82,11 @@
     inset-inline: var(--space-2);
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: 3fr 1fr;                              /* every column is the lowest quarter: flat */
+    grid-template-rows: repeat(10, 1fr);                      /* uneven heights, so the ghost reads as columns to come, never as a row of zeros */
     gap: var(--space-3);
   }
   .column {
-    grid-row: 2;
+    grid-row: 6 / -1;
     min-inline-size: 0;
     border-start-start-radius: var(--radius-4);
     border-start-end-radius: var(--radius-4);
@@ -94,13 +100,20 @@
     flex-direction: column;
     justify-content: space-evenly;
   }
+  .column:nth-child(2) { grid-row: 4 / -1; }
+  .column:nth-child(3) { grid-row: 7 / -1; }
+  .column:nth-child(4) { grid-row: 3 / -1; }
+  .column:nth-child(5) { grid-row: 5 / -1; }
+  .column:nth-child(6) { grid-row: 4 / -1; }
   .barRow {
-    inline-size: 64%;
+    inline-size: 72%;
     min-block-size: var(--space-4);
     border-radius: var(--radius-4);
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-track);
   }
+  .barRow:nth-child(2) { inline-size: 52%; }
+  .barRow:nth-child(3) { inline-size: 36%; }
   .gauge,
   .donut {
     place-self: center;

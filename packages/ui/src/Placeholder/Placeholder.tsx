@@ -3,6 +3,9 @@ import { cx } from '../cx.ts';
 import styles from './Placeholder.module.css';
 
 /** What the empty body stands in for: a chart type, a list's rows, a table, or a KPI tile's figure. */
+
+/** The ghost's curve, in a 100 × 40 box stretched to the plot: it rises gently and dips once, like most progress lines. */
+const WAVE = 'M0 32 C 12 30, 20 24, 32 25 S 52 15, 64 17 S 86 9, 100 7';
 export type PlaceholderKind = 'area' | 'line' | 'bar' | 'column' | 'gauge' | 'donut' | 'rows' | 'table' | 'kpi';
 
 export interface PlaceholderProps {
@@ -47,8 +50,15 @@ export function Placeholder({ kind, className }: PlaceholderProps): ReactElement
               <span key={i} className={styles.gridline} data-part="gridline" />
             ))}
           </span>
-          {kind === 'area' ? <span className={styles.area} /> : null}
-          {kind === 'line' ? <span className={styles.line} /> : null}
+          {kind === 'area' || kind === 'line' ? (
+            // a soft rising wave: the shape of a chart to come, with no axis, no value and no point anyone could read as data
+            <span className={styles.wave}>
+              <svg viewBox="0 0 100 40" preserveAspectRatio="none" focusable="false">
+                {kind === 'area' ? <path className={styles.waveFill} d={`${WAVE} L100 40 L0 40 Z`} /> : null}
+                <path className={styles.waveLine} d={WAVE} />
+              </svg>
+            </span>
+          ) : null}
           {kind === 'column' ? (
             <span className={styles.columns}>
               {range(6).map((i) => (
