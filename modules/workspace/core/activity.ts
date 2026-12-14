@@ -23,6 +23,8 @@ export interface WsActivityEvent {
   readonly action: string;
   /** One plain sentence for the page's history, at most 300 characters. Never sealed content. */
   readonly summary: string;
+  /** The line's id, when later statements of the same batch need to wait on the line having been made. */
+  readonly id?: string;
 }
 
 /**
@@ -37,7 +39,7 @@ export function activity(ctx: WsContext, event: WsActivityEvent, when?: WsWhen):
     `INSERT INTO ws_activity (id, entity_kind, entity_id, actor_person_id, action, summary, created_at)
      ${when === undefined ? 'VALUES (:id, :kind, :entity, :actor, :action, :summary, :at)' : `SELECT :id, :kind, :entity, :actor, :action, :summary, :at WHERE ${when.sql}`}`,
     {
-      id: uuid(),
+      id: event.id ?? uuid(),
       kind: event.entityKind,
       entity: event.entityId,
       actor: ctx.actor.personId,
