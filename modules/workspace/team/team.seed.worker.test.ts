@@ -2,12 +2,13 @@
 // manager's team has, the check-in counts are the ones My tasks would give, and the answers carry no sealed text. The seed is read through the
 // database, never through another module's code. The tests share one database.
 import { env } from 'cloudflare:test';
-import { attentionKinds, moreAttention, needsAttention, type WsHome, type WsTeam, type WsTeamPerson } from '@pms/contracts/api';
+import { attentionKinds, moreAttention, needsAttention, type WsHome, type WsOkrList, type WsTeam, type WsTeamPerson } from '@pms/contracts/api';
 import type { IsoInstant } from '@pms/platform/time';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seedTestDatabase } from '../../../db/seed/testkit.ts';
 import { call, ctxFor } from '../core/testkit.ts';
 import { homeEndpoints } from '../home/endpoints.ts';
+import { okrEndpoints } from '../okr/endpoints.ts';
 import { teamEndpoints } from './endpoints.ts';
 
 const NOW = '2026-12-02T05:30:00.000Z' as IsoInstant;
@@ -142,5 +143,25 @@ describe('one attention rule: the drawer, the person page and Home agree', () =>
     expect(flagged, 'a report with both').toBeDefined();
     expect(attentionKinds(flagged?.attention as WsTeam['people'][number]['attention']).map((k) => k.kind)).toEqual(expect.arrayContaining(['goals_at_risk', 'targets_behind']));
     expect((await home(managerA)).team?.people.map((p) => p.person.id)).toContain(flagged?.person.id);
+  });
+});
+
+describe('one average and one change, wherever goal progress is shown', () => {
+  it("reads the same figure and change on Home, Goals and My team for the same goals, for every person who has goals", async () => {
+    const goalsMine = async (personId: string) => call<WsOkrList>(okrEndpoints, 'API-200', await ctxFor(personId, { now: NOW }), { query: { view: 'mine' } });
+    let compared = 0;
+    for (const who of [managerA, engineer07, head, admin, await idOf('SYN-T101'), await idOf('SYN-T102'), await idOf('SYN-T103')]) {
+      const h = (await home(who)).goals;
+      const g = await goalsMine(who);
+      if (h.total === 0) continue;
+      compared += 1;
+      expect(h.total, 'goals counted').toBe(g.summary.total);
+      expect(h.averageProgress, 'average').toBe(g.summary.averageProgress);
+      if (g.previous !== null && g.previous.total > 0 && h.progressChange !== null) expect(h.progressChange, 'change').toBe(g.summary.averageProgress - g.previous.averageProgress);
+    }
+    expect(compared).toBeGreaterThan(3);
+    // a person's page and the team's table read the same average of the same goals as Home does for that person
+    const page = await person(managerA, engineer07);
+    expect(page.goals.averageProgress).toBe((await home(engineer07)).goals.averageProgress);
   });
 });
