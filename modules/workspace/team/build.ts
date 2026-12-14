@@ -4,6 +4,7 @@
 // two agree with each other and with Home.
 import {
   attentionKinds,
+  figureChange,
   moreAttention,
   needsAttention,
   type WsTeam,
@@ -72,7 +73,7 @@ function goalFigures(records: readonly GoalRecord[], previousUpdates: ReadonlyMa
     closed: current.filter((g) => g.closed).length,
     averageProgress: average,
     previousTotal: previous.length,
-    progressChange: average === null || before === null ? null : average - before,
+    progressChange: figureChange(average, before),
   };
 }
 
@@ -98,7 +99,7 @@ function targetFigures(rows: readonly WsRow[], period: WsHomePeriod, today: stri
     total: current.length,
     averageAchievement: average,
     previousTotal: previous.length,
-    achievementChange: average === null || before === null ? null : average - before,
+    achievementChange: figureChange(average, before),
   };
 }
 

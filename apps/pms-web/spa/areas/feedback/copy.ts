@@ -9,11 +9,11 @@ import type {
   WsFeedbackReviewerState,
 } from '@pms/contracts/api';
 import { ANSWER_MAX, QUESTION_MAX, QUESTIONS_MAX } from './common/limits.ts';
+import { plural } from '../../shared/counts.ts';
 
 /** A limit as people write it, with the grouping the rest of the app uses: 4,000. */
 const limit = (n: number): string => n.toLocaleString('en-IN');
 
-const plural = (count: number, one: string, many: string): string => `${String(count)} ${count === 1 ? one : many}`;
 
 export const FEEDBACK = {
   title: 'Feedback',

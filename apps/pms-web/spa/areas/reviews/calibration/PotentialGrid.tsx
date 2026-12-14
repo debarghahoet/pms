@@ -2,13 +2,12 @@
 // and in each cell only how many people sit there and a calm name for the cell (the share is said to assistive technology, not drawn). A fuller cell is a slightly
 // stronger tint of the one accent hue (three steps; empty is the neutral track), and always has its number. Every cell is a button
 // that opens the people in it in a side panel (`?cell=`); the arrow keys move between cells and Enter opens one.
-import type { WsReviewBand, WsReviewCalibration, WsReviewPotential } from '@pms/contracts/api';
+import { sharesOf, type WsReviewBand, type WsReviewCalibration, type WsReviewPotential } from '@pms/contracts/api';
 import { Card, ChartLegend, cx } from '@pms/ui';
 import { type KeyboardEvent, type ReactNode, useRef } from 'react';
 import { Button as CellButton } from 'react-aria-components';
 import { downloadCsv } from '../../_kit/csv.ts';
 import { REVIEWS } from '../copy.ts';
-import { percentOf } from '../model.ts';
 import styles from './calibration.module.css';
 
 const G = REVIEWS.calibration.grid;
@@ -42,6 +41,8 @@ export function PotentialGrid({ calibration, onOpen }: PotentialGridProps): Reac
     (calibration.grid.find((cell) => cell.band === band && cell.potential === potential)?.people ?? []).map((person) => person.displayName);
   const placed = calibration.grid.reduce((all, cell) => all + cell.people.length, 0);
   const total = calibration.rows.filter((row) => !row.own).length;
+  // the nine shares are said together, so they add to 100 (largest remainder), never 101 from rounding each cell on its own
+  const shares = sharesOf([...BANDS.flatMap((band) => POTENTIALS.map((potential) => peopleIn(band, potential).length)), Math.max(0, total - placed)]);
 
   const move = (event: KeyboardEvent<HTMLDivElement>): void => {
     const at = refs.current.findIndex((node) => node === document.activeElement);
@@ -100,8 +101,8 @@ export function PotentialGrid({ calibration, onOpen }: PotentialGridProps): Reac
             {POTENTIALS.map((potential, c) => {
               const count = peopleIn(band, potential).length;
               const name = G.names[band][potential];
-              const share = percentOf(count, total);
               const index = r * 3 + c;
+              const share = shares[index] ?? 0;
               return (
                 <CellButton
                   key={potential}

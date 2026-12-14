@@ -2,9 +2,9 @@
 // formatted by the screens (en-IN, IST dates through spa/format.ts); the functions here only place them in a sentence. A unit agrees
 // with its number: copy gives it as a function of the count, never a fixed plural.
 import type { WsInsightsReviewStage, WsTeamAttentionKind } from '@pms/contracts/api';
+import { plural, pointsWord } from '../../shared/counts.ts';
 
-/** "1 goal", "3 goals": a count and its noun. */
-export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+export { plural };
 
 const PERIOD = {
   /** Names the picker: what it chooses. */
@@ -27,8 +27,8 @@ const PERIOD = {
   /** What is missing, said under a figure when the quarter before had none to compare with (a change against nothing is not shown). */
   noGoalsBefore: 'No goals last quarter',
   noTargetsBefore: 'No targets last quarter',
-  /** After a change in a percentage: "+4 pts". */
-  pts: 'pts',
+  /** After a change in a percentage: "+4 pts", "+1 pt": the unit takes the change. */
+  pts: pointsWord,
 } as const;
 
 /** The review stages, in the words of a chip. */

@@ -75,6 +75,22 @@ describe('the overview', () => {
     expect(preview.textContent).toContain(PREVIEW.period);
   });
 
+  it("makes the goal tile the chart's latest point and its change the chart's change over the stated span", () => {
+    const { weeks, callout } = PREVIEW.chart;
+    const tile = PREVIEW.kpis[0];
+    const span = Number(/^vs (\d+) weeks ago$/.exec(PREVIEW.period)?.[1]);
+    expect(span).toBeGreaterThan(0);
+    expect(tile?.value).toBe(weeks.at(-1));
+    expect(tile?.delta).toBe((weeks.at(-1) ?? 0) - (weeks.at(-1 - span) ?? 0));
+    expect(callout).toBe(`W${weeks.length} · ${tile?.value}%`);
+    // the tree's company row is the same figure, and the department row is the average of the people under it
+    const [company, department, ...people] = PREVIEW.goals.rows;
+    expect(company?.percent).toBe(tile?.value);
+    expect(department?.percent).toBe(Math.round(people.reduce((sum, row) => sum + row.percent, 0) / people.length));
+    // its unit agrees with its change
+    expect(tile?.deltaUnit).toBe(tile?.delta === 1 ? 'pt' : 'pts');
+  });
+
   it('draws the preview from invented names and numbers', () => {
     const owners = PREVIEW.goals.rows.map((row) => row.meta).join(' ');
     expect(owners).not.toMatch(/@|\d/);

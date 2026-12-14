@@ -1,8 +1,7 @@
 // The targets area's words: every string it shows. Plain words, sentence case. Values and dates are formatted by model.ts and
 // spa/format.ts, so a function here takes them already formatted.
 import { WS_TARGET_MAX_SUBJECTS } from '@pms/contracts/api';
-
-const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+import { plural, pointsWord } from '../../shared/counts.ts';
 
 export const TARGETS = {
   title: 'Targets',
@@ -60,7 +59,8 @@ export const TARGETS = {
     showBehind: 'Show targets behind pace',
     showDue: 'Show targets due for an entry',
     showAll: 'Show all targets',
-    points: 'pts',
+    /** After a change in a percentage: "+4 pts", "+1 pt": the unit takes the change. */
+    points: pointsWord,
     percentUnit: '%',
     vsPace: (elapsed: number): string => `vs ${elapsed}% pace`,
     noTargets: 'No targets yet',

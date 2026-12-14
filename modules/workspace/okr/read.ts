@@ -1,6 +1,6 @@
 // The goals module's reads: API-200 (the list, the tree and the parent picker), API-202 (one objective), API-211, 212
 // and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
-import { WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrObjectiveSummary, type WsOkrWeekly } from '@pms/contracts/api';
+import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrObjectiveSummary, type WsOkrWeekly } from '@pms/contracts/api';
 import {
   endpoint,
   isManagerOf,
@@ -119,9 +119,9 @@ function weeklyStmts(ctx: WsContext, view: View, periodKey: string, filters: Fil
 /** The views that read the quarter before as well, for the tiles' change "vs last quarter" (the alignment tree is the `all` view). */
 const HAS_PREVIOUS: readonly View[] = ['mine', 'team', 'department', 'company', 'all'];
 
+/** The count and the average of the listed goals' whole percentages, by the one function Home and My team use (`meanOfPercents`); 0 over none. */
 function figures(items: readonly WsOkrObjectiveSummary[]): { total: number; averageProgress: number } {
-  const sum = items.reduce((total, item) => total + item.progress, 0);
-  return { total: items.length, averageProgress: items.length === 0 ? 0 : wholePercent(sum / items.length) };
+  return { total: items.length, averageProgress: meanOfPercents(items.map((item) => item.progress)) ?? 0 };
 }
 
 /** The quarter chart's series from the three weekly reads; empty where the view has none. */

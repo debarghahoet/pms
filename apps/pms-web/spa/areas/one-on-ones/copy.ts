@@ -15,7 +15,7 @@ export const ONE_ON_ONES = {
     nextNone: '—',
     today: 'Today',
     tomorrow: 'Tomorrow',
-    inDays: (days: number) => `In ${days} days`,
+    inDays: (days: number) => `In ${plural(days, 'day', 'days')}`,
     /** The line under "Today" or "In 3 days": who, and the time when there is one. The day is the figure above it, and is not said again as a date. */
     nextWith: (name: string, time: string | null) => (time === null ? `With ${name}` : `With ${name}, ${time}`),
     nextEmpty: 'Nothing is booked yet.',

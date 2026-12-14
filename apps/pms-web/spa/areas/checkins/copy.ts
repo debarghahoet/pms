@@ -1,6 +1,7 @@
 // The check-in screens' words (09 SCR-04, SCR-05, §3.5, §3.6, §3.7, §9.2, §9.5; 12 CMP-21, 32, 39, 40, 49, 50).
 // Strings marked *(proposal)* have no text in 09 yet; the build lead settles them with AG-01.
 import type { AMEND_REASONS, VISIBLE_TO_RELATIONS } from '@pms/contracts/api';
+import { plural } from '../../shared/counts.ts';
 
 type Relation = (typeof VISIBLE_TO_RELATIONS)[number];
 type AmendReason = Exclude<(typeof AMEND_REASONS)[number], 'returned'>;
@@ -96,7 +97,7 @@ export const AUTOSAVE = {
 export const MESSAGES = {
   dateMissing: 'Enter the date the check-in was held.', // *(proposal)*
   dateFuture: "The date can't be later than today.", // *(proposal)*: 09's names the window's opening, which isn't in the contract
-  pointersMin: (min: number) => `Add at least ${min} pointers.`,
+  pointersMin: (min: number) => `Add at least ${plural(min, 'pointer', 'pointers')}.`,
   pointerLong: (max: number) => `Keep each pointer to one line (${max} characters).`,
   answerMissing: 'Answer this question.', // *(proposal)*
   textLong: (max: number) => `Keep this to ${max} characters.`, // *(proposal)*

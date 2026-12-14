@@ -1,7 +1,7 @@
 // The goals chart's arithmetic, with no I/O: the weeks of a quarter, and the mean progress of a set of goals at the end of
 // each, read from the key results' update history (a key result's value on a date is its latest update by then, else where
 // it started). Pure functions over business dates (`YYYY-MM-DD`) and instants, so the rules are tested without a database.
-import { WS_OKR_WEEKLY_MAX } from '@pms/contracts/api';
+import { meanOfPercents, WS_OKR_WEEKLY_MAX } from '@pms/contracts/api';
 import { addDays, type IsoDate, istEndUtc } from '@pms/platform/time';
 import { keyResultProgress } from './progress.ts';
 
@@ -67,9 +67,9 @@ export function weeklyProgress(
         sum += keyResultProgress({ metric: kr.metric, start: kr.start, target: kr.target, current: value }) * kr.weight;
         weights += kr.weight;
       }
-      if (weights > 0) values.push(sum / weights);
+      if (weights > 0) values.push(Math.round(sum / weights));
     }
-    return values.length === 0 ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+    return meanOfPercents(values);
   });
 }
 
@@ -95,7 +95,7 @@ export function settleLastWeek(
 ): void {
   const last = weeks.length - 1;
   if (last < 0 || weeks[last] !== today) return;
-  const mean = (picked: readonly { readonly progress: number }[]): number | null => (picked.length === 0 ? null : Math.round(picked.reduce((sum, g) => sum + g.progress, 0) / picked.length));
+  const mean = (picked: readonly { readonly progress: number }[]): number | null => meanOfPercents(picked.map((g) => g.progress));
   series.all[last] = mean(goals);
   series.onTrack[last] = mean(goals.filter((g) => g.status === 'on_track'));
   series.atRisk[last] = mean(goals.filter((g) => g.status === 'at_risk'));

@@ -1,6 +1,7 @@
 // Every word the people area shows. Plain words, sentence case. Numbers and dates are formatted by the screens with
 // the shared helpers (en-IN, IST), never written here.
 import { formatCount } from '../../format.ts';
+import { plural } from '../../shared/counts.ts';
 
 /** What a refusal's `details.refusal` (the people module's reasons) says to the person. */
 const REFUSALS = {
@@ -369,7 +370,7 @@ export const PEOPLE = {
       heading: 'Adding people',
       doneHeading: 'Finished',
       /** Each person added, and each manager set, is a step: five steps can be three people. */
-      progress: (done: number, total: number): string => `${done} of ${total} steps`,
+      progress: (done: number, total: number): string => `${done} of ${plural(total, 'step', 'steps')}`,
       progressLabel: 'Progress',
       waiting: 'Pausing for a moment to stay within the request limit.',
     },

@@ -1,9 +1,9 @@
 // Home's words: the dashboard (API-330). Plain words, sentence case. Counts and dates are formatted by the screens
 // (en-IN, IST dates through spa/format.ts); the functions here only place them in a sentence.
 import type { WsHomeAttention, WsHomeChecklistAudience, WsHomeChecklistStep } from '@pms/contracts/api';
+import { plural, pointsWord } from '../../shared/counts.ts';
 
-/** "1 goal", "3 goals": a count and its noun, for the sentences here and the helpers that build them. */
-export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+export { plural };
 
 export const HOME_PAGE = {
   title: 'Home',
@@ -159,9 +159,8 @@ export const HOME_PAGE = {
     /** What is missing, said under a figure when the quarter before had none to compare with (a change against nothing is not shown). */
     noGoalsBefore: 'No goals last quarter',
     noTargetsBefore: 'No targets last quarter',
-    points: 'points',
-    /** After a change in a percentage: "+4 pts". */
-    pts: 'pts',
+    /** After a change in a percentage: "+4 pts", "+1 pt": the unit takes the change. */
+    pts: pointsWord,
   },
 
   /** The four figures of Home. */

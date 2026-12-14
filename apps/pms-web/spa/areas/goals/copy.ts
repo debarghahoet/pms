@@ -1,5 +1,6 @@
 // The goals area's words: objectives and key results. Plain words, sentence case. A person is never named here, only
 // by role in tests.
+import { plural, pointsWord } from '../../shared/counts.ts';
 
 export const GOALS = {
   title: 'Goals',
@@ -90,8 +91,8 @@ export const GOALS = {
     reviewDrafts: 'Review drafts',
     noGoalsBefore: 'No goals last quarter',
     vsLast: 'vs last quarter',
-    points: 'points',
-    pts: 'pts',
+    /** After a change in a percentage: "+4 pts", "+1 pt": the unit takes the change. */
+    pts: pointsWord,
     label: 'Goal figures',
     allGoals: 'All goals',
     weightLeft: (left: number): string => (left === 0 ? 'Fully assigned' : `${left}% still to assign`),
@@ -99,7 +100,7 @@ export const GOALS = {
   breakdown: {
     show: 'Show breakdown',
     title: 'Goals by status',
-    summary: (onTrack: number, total: number): string => `${onTrack} of ${total} goals are on track.`,
+    summary: (onTrack: number, total: number): string => `${onTrack} of ${plural(total, 'goal is', 'goals are')} on track.`,
   },
   columns: { goal: 'Goal', owner: 'Owner', progress: 'Progress', status: 'Status', weight: 'Weight', updated: 'Updated', stage: 'Stage', submitted: 'Submitted', actions: 'Actions' },
   tableCaption: {

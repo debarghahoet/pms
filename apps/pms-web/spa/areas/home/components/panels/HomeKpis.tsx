@@ -32,7 +32,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.progress)}
         href="/goals?view=mine"
         linkText={H.tiles.viewGoals}
-        {...(noGoals ? { helper: H.kpis.noGoals } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noGoalsBefore } : { delta: { value: goals.progressChange, unit: H.period.pts, period: vs } })}
+        {...(noGoals ? { helper: H.kpis.noGoals } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: H.period.noGoalsBefore } : { delta: { value: goals.progressChange, unit: H.period.pts(goals.progressChange), period: vs } })}
       />
       <Kpi
         label={H.kpis.achievement}
@@ -43,7 +43,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
         trendLabel={H.tiles.sparkline(H.kpis.achievement)}
         href="/targets"
         linkText={H.tiles.viewTargets}
-        {...(noTargets ? { helper: H.kpis.noTargets } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noTargetsBefore } : { delta: { value: targets.achievementChange, unit: H.period.pts, period: vs } })}
+        {...(noTargets ? { helper: H.kpis.noTargets } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: H.period.noTargetsBefore } : { delta: { value: targets.achievementChange, unit: H.period.pts(targets.achievementChange), period: vs } })}
       />
       <Kpi
         label={H.kpis.held}

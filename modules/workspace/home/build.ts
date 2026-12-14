@@ -2,6 +2,8 @@
 // query is made here and nothing sealed is read; a person's own drafts, a team's figures and an admin's set-up are each
 // built only for the people entitled to see them.
 import {
+  figureChange,
+  meanOfPercents,
   moreAttention,
   needsAttention,
   type WsHome,
@@ -68,7 +70,6 @@ function gradeLabel(scaleJson: unknown, key: string): string | null {
   }
 }
 
-const mean = (values: readonly number[]): number | null => (values.length === 0 ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length));
 
 /** The order attention items are shown in when they are equally urgent. */
 const KIND_ORDER: readonly WsHomeAttention['kind'][] = [
@@ -213,7 +214,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     closed: current.filter((g) => g.closed).length,
     averageProgress: now,
     previousTotal: previous.length,
-    progressChange: now === null || then === null ? null : now - then,
+    progressChange: figureChange(now, then),
     trend: asTrend(trendDates(today).map((d) => meanProgress(current, updates, d === today ? null : d))),
     series: {
       weeks: seriesDates(today),
@@ -351,7 +352,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   let team: WsHome['team'] = null;
   if (isManager) {
     const teamGoals = goalsFrom(at(AT.teamGoals));
-    const progressOf = (g: GoalRecord): number => goalProgress(g, new Map(), null) ?? 0;
+    const progressOf = (g: GoalRecord): number => Math.round(goalProgress(g, new Map(), null) ?? 0);
     // The reports to look at first are My team's: who needs a look, and in what order, is the contract's one rule (`attentionKinds`), the one the team page's
     // table and drawer and a person's page use, over the same counts, so Home never lists someone the drawer says needs nothing, nor the other way round.
     const members = teamMembers(ctx, key, teamAt);
@@ -368,7 +369,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
       }));
     team = {
       reports: reportRows.length,
-      averageProgress: mean(teamGoals.map(progressOf)),
+      averageProgress: meanOfPercents(teamGoals.map(progressOf)),
       // the summary adds up the same per-person counts the list beside it shows (one attention rule), so its totals always match the rows
       goalsAtRisk: members.reduce((sum, member) => sum + member.attention.goalsAtRisk, 0),
       targetsBehind: members.reduce((sum, member) => sum + member.attention.targetsBehind, 0),
