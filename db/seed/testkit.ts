@@ -31,9 +31,9 @@ export async function contentStatements(seed: Seed, secrets: Readonly<Record<str
 }
 
 /** Migrates `db` and applies the plain tier, then the content tier unless `content` is false. */
-export async function seedTestDatabase(db: D1Database, options: { readonly asOf?: string; readonly content?: boolean } = {}): Promise<Seed> {
+export async function seedTestDatabase(db: D1Database, options: { readonly asOf?: string; readonly content?: boolean; readonly peopleOnly?: boolean } = {}): Promise<Seed> {
   await applyMigrations(db);
-  const seed = await buildSeed({ sources: SEED_SOURCES, ...(options.asOf ? { asOf: options.asOf } : {}) });
+  const seed = await buildSeed({ sources: SEED_SOURCES, ...(options.asOf ? { asOf: options.asOf } : {}), ...(options.peopleOnly ? { peopleOnly: true } : {}) });
   await applyStatements(db, await seedSql(seed, 'plain'));
   if (options.content !== false) await applyStatements(db, await contentStatements(seed));
   return seed;

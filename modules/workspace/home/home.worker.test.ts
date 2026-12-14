@@ -206,19 +206,17 @@ describe('the person: what is theirs', () => {
     expect(h.setup).toBeNull();
   });
 
-  it('draws the charts: twelve weeks of progress against the company, six months of achievement, one-on-ones and feedback by month, and the cycle', async () => {
+  it('draws the charts: twelve weeks of progress against the company, and the months of the quarter for achievement, one-on-ones and feedback, and the cycle', async () => {
     const h = await home(org.reportA1);
     expect(h.goals.series.weeks).toHaveLength(12);
     expect(h.goals.series.weeks.at(-1)).toBe('2026-12-09');
     expect(h.goals.series.mine.at(-1)).toBe(35); // where the goals stand today
     expect(h.goals.series.mine[0]).toBe(20); // 23 Sep: the first goal had 20 since 15 Sep; the second did not exist yet
     expect(h.goals.series.compare).toEqual({ kind: 'company', values: h.goals.series.weeks.map(() => null) }); // no company goal in this data
-    expect(h.targets.byMonth.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
-    expect(h.targets.byMonth.map((m) => m.achievement)).toEqual([0, 70, 70, 0, 30, 30]);
+    // the months of the quarter chosen (Q4: October to the current month), never the months of another quarter
+    expect(h.targets.byMonth.map((m) => m.month)).toEqual(['2026-10', '2026-11', '2026-12']);
+    expect(h.targets.byMonth.map((m) => m.achievement)).toEqual([0, 30, 30]);
     expect(h.oneOnOnes.heldByMonth).toEqual([
-      { month: '2026-07', count: 0 },
-      { month: '2026-08', count: 0 },
-      { month: '2026-09', count: 1 },
       { month: '2026-10', count: 0 },
       { month: '2026-11', count: 1 },
       { month: '2026-12', count: 0 },
@@ -309,11 +307,41 @@ describe('the person: what is theirs', () => {
     }
   });
 
-  it('refuses a quarter that is not one, and one that has not begun', async () => {
+  it('draws every chart of a closed quarter from that quarter, and shows no cycle that did not cover it', async () => {
+    const q3 = await home(org.reportA1, { period: '2026-Q3' });
+    expect(q3.goals.series.weeks.at(-1)).toBe('2026-09-30'); // the chart ends where the quarter ended, not today
+    expect(q3.targets.byMonth.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09']);
+    expect(q3.oneOnOnes.heldByMonth.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09']);
+    expect(q3.feedback.receivedByMonth.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09']);
+    const q1 = await home(org.reportA1, { period: '2026-Q1' });
+    expect(q1.goals.series.weeks.at(-1)).toBe('2026-03-31');
+    expect(q1.goals.series.mine.every((v) => v === null)).toBe(true);
+    expect(q1.goals.trend).toEqual([]);
+    expect(q1.targets.byMonth.map((m) => m.month)).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(q1.targets.byMonth.every((m) => m.achievement === null)).toBe(true);
+    expect(q1.oneOnOnes.heldByMonth.every((m) => m.count === 0)).toBe(true);
+    // the half-year cycle (Jul to Dec 2026) did not cover Q1, so Q1 has no cycle; the quarters it did cover have it
+    expect(q1.cycle).toBeNull();
+    expect((await home(org.admin, { period: '2026-Q4' })).cycle).not.toBeNull();
+  });
+
+  it('answers a quarter that has not begun as an empty quarter, not an error', async () => {
+    const future = await home(org.reportA1, { period: '2027-Q3' });
+    expect(future.period.key).toBe('2027-Q3');
+    expect(future.goals).toMatchObject({ total: 0, averageProgress: null, trend: [], series: { weeks: [], mine: [] } });
+    expect(future.targets).toMatchObject({ total: 0, averageAchievement: null, trend: [], byMonth: [] });
+    expect(future.oneOnOnes).toMatchObject({ held: 0, heldByMonth: [] });
+    expect(future.feedback).toMatchObject({ received: 0, receivedByMonth: [] });
+    expect(future.cycle).toBeNull();
+    expect(future.periods.current).toBe('2026-Q4'); // the picker still stops at the current quarter
+    const manager = await home(org.managerA, { period: '2027-Q3' });
+    expect(manager.team).toMatchObject({ averageProgress: null, goalsAtRisk: 0, targetsBehind: 0 });
+  });
+
+  it('refuses a quarter that is not one', async () => {
     await expect(home(org.reportA1, { period: 'decade' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(home(org.reportA1, { period: 'quarter' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(home(org.reportA1, { period: '2026-Q5' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(home(org.reportA1, { period: '2027-Q1' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(home(org.reportA1, { period: '2026-Q4' })).resolves.toBeTruthy(); // the current one is fine
   });
 });

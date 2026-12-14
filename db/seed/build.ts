@@ -21,6 +21,12 @@ export interface SeedOptions {
   /** The definition files under config/ (programmes and the company rating), as text. */
   readonly sources: readonly ConfigSource[];
   readonly asOf?: string;
+  /**
+   * A brand-new workspace: the departments, the people and who reports to whom, and nothing they would have done since (no goals, targets,
+   * 1:1s, feedback, reviews, check-ins or cycles). It is how a new client's first day looks, for checking the screens that have nothing in them.
+   * Synthetic only, and built into a database of its own (db/tools/seed.mjs `--people-only`).
+   */
+  readonly peopleOnly?: boolean;
 }
 
 export interface Seed {
@@ -42,6 +48,7 @@ export async function buildSeed(options: SeedOptions): Promise<Seed> {
     goLiveFileSha256: await sha256Hex(goLive.text),
     goLiveFileNameSha256: await sha256Hex(goLive.name),
   });
+  if (options.peopleOnly === true) return { asOf, ops: w.ops, org, cycles: [], files: peopleFiles(org) };
   await writeProgrammes(w, org, defs);
   const cycles = writeCycles(w, org, defs);
   writeObjectives(w, org, cycles);

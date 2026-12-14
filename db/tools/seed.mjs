@@ -3,6 +3,7 @@
 //   npm run db:seed -- --as-of 2027-01-05   another "today" for the seed (2026-10-01 to 2027-03-15); with none, today's IST date when
 //                                           it is in that range, else the seed's default. The demo is read against the real clock, so it
 //                                           has to be seeded on the day it is shown: meetings, goals and reviews are all dated from it.
+//   npm run db:seed -- --people-only        a brand-new workspace: departments and people only, no goals, targets, 1:1s, feedback, reviews or cycles
 //   npm run db:seed -- --require-content    fails if CONTENT_KEK_V<n> and KEK_CURRENT are not in the environment
 //   npm run db:seed:local                   writes the files, then applies them to the local staging copy
 // Both SQL files are idempotent (a second run writes nothing) and start with a guard that aborts the whole file on
@@ -26,6 +27,7 @@ const { values } = parseArgs({
     'as-of': { type: 'string' },
     'require-content': { type: 'boolean', default: false },
     'apply-local': { type: 'boolean', default: false },
+    'people-only': { type: 'boolean', default: false },
   },
 });
 
@@ -34,7 +36,7 @@ mkdirSync(join(out, 'people'), { recursive: true });
 /** Today's date in IST (UTC+05:30), when the seed supports it: the demo's "today" is the day it is built, unless one was asked for. */
 const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 const asOf = values['as-of'] ?? (todayIst >= EARLIEST_AS_OF && todayIst <= LATEST_AS_OF ? todayIst : undefined);
-const seed = await buildSeed({ sources: readSources(repoRoot), ...(asOf ? { asOf } : {}) });
+const seed = await buildSeed({ sources: readSources(repoRoot), ...(asOf ? { asOf } : {}), ...(values['people-only'] ? { peopleOnly: true } : {}) });
 
 const write = (name, lines) => {
   writeFileSync(join(out, name), `${lines.join('\n')}\n`);
