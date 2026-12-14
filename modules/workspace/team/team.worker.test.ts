@@ -264,9 +264,16 @@ describe('one person: the same numbers as their own Home', () => {
     expect(aboutHead?.feedbackReceived).toBe(1);
   });
 
-  it('refuses a quarter that has not begun, and reads an earlier one with the chart ending where it ended', async () => {
-    await expect(personPage(org.managerA, org.reportA1, { period: '2027-Q1' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(team(org.managerA, { period: '2027-Q1' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  it('answers a quarter that has not begun as an empty quarter, and reads an earlier one with the chart ending where it ended', async () => {
+    const later = await personPage(org.managerA, org.reportA1, { period: '2027-Q1' });
+    expect(later.period.key).toBe('2027-Q1');
+    expect(later.goals).toMatchObject({ total: 0, averageProgress: null, items: [] });
+    expect(later.targets).toMatchObject({ total: 0, averageAchievement: null, items: [] });
+    const ahead = await team(org.managerA, { period: '2027-Q1' });
+    expect(ahead.period.key).toBe('2027-Q1');
+    expect(ahead.series).toEqual({ weeks: [], values: [] });
+    expect(ahead.goals).toMatchObject({ total: 0, averageProgress: null });
+    expect(ahead.reviews).toBeNull();
     const past = await team(org.managerA, { period: '2026-Q3' });
     expect(past.period.key).toBe('2026-Q3');
     expect(past.series.weeks.at(-1)).toBe('2026-09-30');

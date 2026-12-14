@@ -63,7 +63,7 @@ const COUNTABLE = `(r.kind = 'request' OR (EXISTS (SELECT 1 FROM json_each(r.que
 /** SQL: a feedback request's subject is neither the caller nor the admin viewing as them (who has been asked about a person is kept from that person). */
 const NOT_MINE = `r.subject_person_id <> :me AND r.subject_person_id <> :viewer`;
 /** SQL: the running review cycle: the latest that has started and is not closed (the one Insights reads). */
-const RUNNING_CYCLE = `(SELECT c.id FROM ws_review_cycle c WHERE c.state NOT IN ('draft', 'closed') ORDER BY c.period_from DESC, c.created_at DESC, c.id LIMIT 1)`;
+const RUNNING_CYCLE = `(SELECT c.id FROM ws_review_cycle c WHERE c.state NOT IN ('draft', 'closed') AND c.period_from <= :to AND c.period_to >= :from ORDER BY c.period_from DESC, c.created_at DESC, c.id LIMIT 1)`;
 const STILL_TO_HOLD = `a.state IN ('pending', 'in_progress')`;
 
 type Binds = Readonly<Record<string, string | number | null>>;

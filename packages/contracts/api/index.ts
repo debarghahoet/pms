@@ -22,6 +22,7 @@ export * from './ws-feedback.ts';
 export * from './ws-reviews.ts';
 export * from './ws-people.ts';
 export * from './ws-attention.ts';
+export * from './ws-figures.ts';
 export * from './ws-home.ts';
 export * from './ws-insights.ts';
 export * from './ws-prefs.ts';

@@ -3,7 +3,7 @@
 // names a reviewer or quotes one: feedback is averages only, made as the feedback screens make their summary: the person's
 // own answers about themselves are left out, and on an anonymous request a group of reviewers (peers, reports, …) counts
 // only once it has WS_FEEDBACK_MIN_GROUP submitted responses.
-import { type WsReviewContext, type WsReviewFeedbackContext, WS_FEEDBACK_MIN_GROUP, WsAnswer, WsQuestionSet } from '@pms/contracts/api';
+import { type WsReviewContext, type WsReviewFeedbackContext, sharesOf, WS_FEEDBACK_MIN_GROUP, WsAnswer, WsQuestionSet } from '@pms/contracts/api';
 import { z } from 'zod';
 import { open, prepare, type Stmt, type WsContext, wsAll, type WsRow } from '../core/index.ts';
 
@@ -74,8 +74,9 @@ export function goalsOf(rows: readonly WsRow[]): WsReviewContext['goals'] {
       : Math.round(weighted > 0 ? objectives.reduce((sum, o) => sum + o.progress * o.weight, 0) / weighted : objectives.reduce((sum, o) => sum + o.progress, 0) / objectives.length);
   // A goal's weight is its share of its own quarter (a quarter's weights add to 100). A half-year review lists the goals of two quarters, so their weights add to
   // more than 100 and each would read "100% of goals"; then each shows its share of the whole, the very weight the average above gives it.
-  const share = (weight: number): number => (weighted > 100 ? Math.round((weight * 100) / weighted) : weight);
-  return { objectives: objectives.map((o) => ({ ...o, weight: share(o.weight) })), averageProgress: average };
+  // The shares shown together add to exactly 100 (largest remainder), never 101 from rounding each on its own.
+  const shares = weighted > 100 ? sharesOf(objectives.map((o) => o.weight)) : null;
+  return { objectives: objectives.map((o, index) => ({ ...o, weight: shares === null ? o.weight : (shares[index] ?? 0) })), averageProgress: average };
 }
 
 /** A statement for the person's active targets in the period, with the figures their entries add up to. */

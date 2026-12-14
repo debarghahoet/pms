@@ -3,6 +3,7 @@
 // last quarter's closed goals, and targets with their entries. Synthetic, deterministic and idempotent like every row of the seed: ids come
 // from seedId, every date is counted back from the as-of day (nothing is dated after it), and every row has a shape the app itself writes.
 // Values are in thousandths, so 40000 is 40. Nothing here is sealed: titles, notes and descriptions are plain columns. Role labels only.
+import { clockOf, closedOn, endStatus, reachedPercent } from './closed-goals.ts';
 import { type Rng, rng, seedId } from './ids.ts';
 import { heldByWeek, hashOf, meetingPlans } from './meeting-plan.ts';
 import type { Org } from './org.ts';
@@ -263,17 +264,17 @@ const LAST_GOALS: readonly GoalPlan[] = [
     weight: 60,
     keyResults: [kr('Roadmap items agreed', 'number', 0, 15, 11, 'fast', { unit: 'items' }), kr('Items delivered on the date', 'percent', 0, 80, 56)],
   },
-  { person: 'tech.manager.a', title: 'Hold monthly career talks', weight: 40, keyResults: [kr('Career talks held', 'number', 0, 21, 15, 'steady', { unit: 'talks' })] },
+  { person: 'tech.manager.a', title: 'Hold monthly career talks', weight: 40, keyResults: [kr('Career talks held', 'number', 0, 21, 18, 'steady', { unit: 'talks' })] },
   // every other report of Tech Manager A has a closed quarter too, so "vs last quarter" reads on each person's page as it does on the team's
   { person: 'tech.engineer.02', title: 'Stabilise the billing tests', weight: 100, keyResults: [kr('Flaky billing tests', 'number', 18, 0, 10, 'fast', { unit: 'tests', wobbles: true }), kr('Tests moved to the new runner', 'percent', 0, 100, 52)] },
   { person: 'tech.engineer.03', title: 'Finish the audit log design', weight: 60, keyResults: [kr('Design sections agreed', 'number', 0, 8, 5, 'steady', { unit: 'sections' }), kr('Reviewers signed off', 'boolean', 0, 1, 0, 'steady')] },
-  { person: 'tech.engineer.03', title: 'Pair on the migrations', weight: 40, keyResults: [kr('Pairing sessions', 'number', 0, 10, 7, 'steady', { unit: 'sessions' })] },
+  { person: 'tech.engineer.03', title: 'Pair on the migrations', weight: 40, keyResults: [kr('Pairing sessions', 'number', 0, 10, 9, 'steady', { unit: 'sessions' })] },
   { person: 'tech.engineer.04', title: 'Cut the build time', weight: 50, keyResults: [kr('Median build time', 'number', 22, 12, 17, 'fast', { unit: 'min', wobbles: true }), kr('Services with caching', 'number', 0, 10, 5, 'late', { unit: 'services' })] },
   { person: 'tech.engineer.04', title: 'Update the contributor guide', weight: 50, keyResults: [kr('Guide pages reviewed', 'number', 0, 12, 7, 'steady', { unit: 'pages' })] },
   { person: 'tech.engineer.05', title: 'Ship single sign-on', weight: 100, keyResults: [kr('Apps connected', 'number', 0, 5, 4, 'step', { unit: 'apps' }), kr('Failed sign-ins', 'percent', 6, 1, 3, 'fast', { wobbles: true })] },
   { person: 'tech.engineer.06', title: 'Retire the old deploy script', weight: 60, keyResults: [kr('Services moved', 'number', 0, 9, 5, 'late', { unit: 'services' }), kr('Rollback drills held', 'number', 0, 3, 2, 'steady', { unit: 'drills' })] },
   { person: 'tech.engineer.06', title: 'Improve incident notes', weight: 40, keyResults: [kr('Incidents with notes', 'percent', 40, 95, 70, 'fast')] },
-  { person: 'tech.sysadmin', title: 'Patch every server', weight: 100, keyResults: [kr('Servers patched', 'percent', 60, 100, 90, 'fast'), kr('Critical findings open', 'number', 12, 0, 3, 'fast', { unit: 'findings', wobbles: true })] },
+  { person: 'tech.sysadmin', title: 'Patch every server', weight: 100, keyResults: [kr('Servers patched', 'percent', 60, 100, 98, 'fast'), kr('Critical findings open', 'number', 12, 0, 1, 'fast', { unit: 'findings', wobbles: true })] },
   { person: 'people.hr.admin.a', title: 'Prepare the review cycle', weight: 100, keyResults: [kr('Set-up steps done', 'number', 0, 10, 8, 'steady', { unit: 'steps' }), kr('People records checked', 'percent', 50, 100, 91, 'fast')] },
 ];
 
@@ -431,7 +432,8 @@ function readings(plan: KeyResultPlan, key: string, from: DayNumber, anchor: Day
   for (const s of seq.sort((a, b) => a.day - b.day)) if (s.day > born && s.day <= latest) byDay.set(s.day, s.value);
   if (byDay.size === 0) byDay.set(Math.max(born + 1, Math.min(latest, A - 1)), boolean ? (plan.doneAgo === undefined ? 0 : 1) : roundTo(plan.now, digits));
   seq = [...byDay.entries()].map(([day, value]) => ({ day, value })).sort((a, b) => a.day - b.day);
-  const finalStatus = plan.status ?? 'on_track';
+  // a closed goal ended where it ended: achieved, partly met or missed by how much of its target it reached, unless the plan says
+  const finalStatus = plan.status ?? (closed ? endStatus(reachedPercent(plan.metric, start, target, plan.now)) : 'on_track');
   const total = seq.length;
   return seq.map((s, j) => {
     let status: Status;
@@ -499,22 +501,26 @@ function goalWriter(w: SeedWriter, org: Org) {
     const key = level === 'company' ? `${when}.company.${n}` : level === 'department' ? `${when}.dept.${options.dept}.${n}` : `${when}.${plan.person}.${n}`;
     const objective = seedId('ws_objective', 'showcase', key);
     const anchor = closed ? quarter.to : A;
-    // made two days before the quarter, and a month before today at the latest, so a quarter that has just begun still has history
-    const born = closed ? quarter.from - 5 : Math.min(quarter.from - 2, A - 30);
+    // made two days before the quarter, and a month before today at the latest, so a quarter that has just begun still has history; a closed goal was made
+    // over the days before its quarter and closed over the days after it, each at its own time of day
+    const born = closed ? quarter.from - 3 - (hashOf(`born|${key}`) % 5) : Math.min(quarter.from - 2, A - 30);
+    const madeAt = clockOf(`made|${key}`);
+    const made = closed ? { hh: 9 + ((madeAt.hh - 9) % 5), mm: madeAt.mm } : { hh: 13, mm: 30 };
     const submitted = at(born, 16, 20);
     const decided = at(born + 1, 11, 10);
     const rows = plan.keyResults.map((k, i) => {
       const id = seedId('ws_key_result', 'showcase', key, i);
-      return { plan: k, id, ordinal: i, created: at(born, 13, 30 + 7 * (i + 1)), readings: readings(k, `showcase|${key}|${i}`, quarter.from, anchor, A, born, closed) };
+      return { plan: k, id, ordinal: i, created: at(born, made.hh, made.mm + 7 * (i + 1) > 59 ? 59 : made.mm + 7 * (i + 1)), readings: readings(k, `showcase|${key}|${i}`, quarter.from, anchor, A, born, closed) };
     });
     const status = rows.reduce<Status>((worst, row) => {
-      const s = row.plan.status ?? 'on_track';
+      const s = row.readings[row.readings.length - 1]?.status ?? row.plan.status ?? 'on_track';
       return STATUS_RANK[s] > STATUS_RANK[worst] ? s : worst;
     }, 'on_track');
-    const created = at(born, 13, 30);
+    const created = at(born, made.hh, made.mm);
     // an objective was last touched by its newest update
     const newest = rows.flatMap((row) => row.readings.map((r, j) => instant(r.day, j, row.ordinal))).sort().pop() ?? created;
-    const updated = closed ? at(quarter.to, 10) : newest;
+    const closing = closed ? clockOf(`closing|${key}`) : { hh: 10, mm: 0 };
+    const updated = closed ? at(closedOn(key, quarter.to, A), closing.hh, closing.mm) : newest;
     const individual = level === 'individual';
     if (individual) weights.set(`${plan.person}|${quarter.key}`, (weights.get(`${plan.person}|${quarter.key}`) ?? 0) + plan.weight);
     w.insert('ws_objective', {

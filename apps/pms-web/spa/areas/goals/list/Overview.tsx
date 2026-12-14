@@ -2,7 +2,7 @@
 // waiting for approval), and under them the quarter by week: the average progress, read from the key results' update history.
 // The tiles only read and link to the goals behind them; they choose nothing. Where a view has no weekly history (the alignment
 // tree) there is no chart.
-import type { WsOkrList, WsOkrStatus } from '@pms/contracts/api';
+import { figureChange, type WsOkrList, type WsOkrStatus } from '@pms/contracts/api';
 import { AreaChart, type AreaSeries, Card, ChartLegend, KpiStrip, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { averageTone, countTone } from '../../../shared/status/kpiTone.ts';
@@ -42,6 +42,8 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
   const offTrack = summary?.offTrack ?? 0;
   const link = (href: string, text: string): { href: string; linkText: string } => ({ href, linkText: text });
 
+  // the change is the difference of the two whole averages shown, as Home and My team have it (figureChange)
+  const change = figureChange(summary?.averageProgress, previous?.averageProgress) ?? 0;
   const figures = (
     <KpiStrip aria-label={GOALS.tiles.label}>
       <Kpi
@@ -50,7 +52,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
         tone={none ? undefined : averageTone(summary?.averageProgress, elapsed)}
         {...(none ? {} : { unit: GOALS.units.percent })}
         loading={loading}
-        {...(none ? { helper: GOALS.tiles.noGoals } : previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noGoalsBefore } : { delta: { value: summary.averageProgress - previous.averageProgress, unit: GOALS.tiles.pts, period: GOALS.tiles.vsLast } })}
+        {...(none ? { helper: GOALS.tiles.noGoals } : previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noGoalsBefore } : { delta: { value: change, unit: GOALS.tiles.pts(change), period: GOALS.tiles.vsLast } })}
         {...link(goalsWith(undefined), GOALS.tiles.showAll)}
       />
       <Kpi label={GOALS.tiles.onTrack} value={summary?.onTrack ?? 0} unit={GOALS.tiles.ofTotal(total)} tone={countTone('on_track', summary?.onTrack)} loading={loading} helper="" {...link(goalsWith('on_track'), GOALS.tiles.showOnTrack)} />

@@ -14,12 +14,12 @@ const G = TEAM.progress;
 /** The chart's height in px: the panel row (312) less the card's padding, header, gaps and the legend line above the plot. */
 export const PANEL_CHART_HEIGHT = 186;
 
-export function ProgressCard({ series }: { series: WsTeam['series'] }): ReactNode {
+export function ProgressCard({ series, empty }: { series: WsTeam['series']; empty: string }): ReactNode {
   const [kind, setKind] = useState<'area' | 'columns'>('area');
   const first = firstPoint(series.weeks, series.values);
   const last = latestPoint(series.weeks, series.values);
   // with no progress recorded yet there is nothing to draw or to name: the card keeps its height as the kit's empty card, with no legend
-  if (first === null || last === null) return <EmptyCard icon="line-chart" kind="area" heading={G.title} message={G.empty} />;
+  if (first === null || last === null) return <EmptyCard icon="line-chart" kind="area" heading={G.title} message={empty} />;
   return (
     <Card
       as="section"
@@ -52,7 +52,7 @@ export function ProgressCard({ series }: { series: WsTeam['series'] }): ReactNod
           titles={series.weeks.map((d) => G.weekOf(shortDay(d)))}
           max={100}
           format={(v) => `${Math.round(v)}%`}
-          emptyText={G.empty}
+          emptyText={empty}
           summary={G.summary(shortDay(first.date), first.value, shortDay(last.date), last.value)}
           series={[{ id: 'team', label: G.series, tone: 'primary', values: series.values }]}
         />

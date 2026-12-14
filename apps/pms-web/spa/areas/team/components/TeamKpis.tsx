@@ -6,6 +6,7 @@ import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { averageTone, countTone, elapsedPercent } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
+import { periodState } from '../../../shared/period.ts';
 import { TEAM } from '../copy.ts';
 import { trendOf } from '../model.ts';
 
@@ -19,6 +20,8 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
   const noGoals = goals.total === 0 || goals.averageProgress === null;
   const noTargets = targets.total === 0 || targets.averageAchievement === null;
   const trend = trendOf(data.series.values);
+  const state = periodState(period.key, data.periods.current);
+  const name = TEAM.period.name(period.key);
   return (
     <KpiStrip>
       <Kpi
@@ -31,7 +34,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
         trendLabel={`${K.progress}, by week`}
         href="/goals?view=team"
         linkText={K.viewGoals}
-        {...(noGoals ? { helper: K.noGoals } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: TEAM.period.noGoalsBefore } : { delta: { value: goals.progressChange, unit: TEAM.period.pts, period: TEAM.period.vs } })}
+        {...(noGoals ? { helper: K.noGoals(state, name) } : goals.previousTotal === 0 || goals.progressChange === null ? { helper: TEAM.period.noGoalsBefore } : { delta: { value: goals.progressChange, unit: TEAM.period.pts(goals.progressChange), period: TEAM.period.vs } })}
       />
       <Kpi
         label={K.achievement}
@@ -41,7 +44,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
         {...(noTargets ? {} : { unit: '%' })}
         href="/targets?view=team"
         linkText={K.viewTargets}
-        {...(noTargets ? { helper: K.noTargets } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: TEAM.period.noTargetsBefore } : { delta: { value: targets.achievementChange, unit: TEAM.period.pts, period: TEAM.period.vs } })}
+        {...(noTargets ? { helper: K.noTargets(state, name) } : targets.previousTotal === 0 || targets.achievementChange === null ? { helper: TEAM.period.noTargetsBefore } : { delta: { value: targets.achievementChange, unit: TEAM.period.pts(targets.achievementChange), period: TEAM.period.vs } })}
       />
       <Kpi
         label={K.held}

@@ -17,8 +17,8 @@ const C = PERSON.cards.targets;
 /** The bar's colour from the pace: the chip's family, and neutral before the period starts. */
 const toneOf = (pace: TargetRow['pace']): ProgressTone => (pace === 'behind' ? 'warning' : pace === null ? 'neutral' : 'positive');
 
-export function TargetsCard({ targets }: { targets: WsTeamPerson['targets'] }): ReactNode {
-  if (targets.items.length === 0) return <EmptyCard icon="target" heading={C.title} message={C.empty} />;
+export function TargetsCard({ targets, empty }: { targets: WsTeamPerson['targets']; empty: string }): ReactNode {
+  if (targets.items.length === 0) return <EmptyCard icon="target" heading={C.title} message={empty} />;
   const cells: Record<string, (t: TargetRow) => ReactNode> = {
     target: (t) => t.metricName,
     pace: (t) => <StateChip kind="targetPace" state={t.pace ?? 'not_started'}>{paceText(t.pace)}</StateChip>,

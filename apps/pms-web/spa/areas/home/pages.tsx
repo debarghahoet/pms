@@ -8,6 +8,7 @@ import { Icon, Menu, Toolbar, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { CheckinOverlays } from '../../shared/CheckinOverlays.tsx';
 import { Page, PageError } from '../../shared/layout.tsx';
+import { periodState } from '../../shared/period.ts';
 import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { Dash, DashRow } from '../_kit/dash.tsx';
 import { GettingStartedSection } from './components/checklist/GettingStartedSection.tsx';
@@ -44,6 +45,8 @@ export function HomePage(): ReactNode {
 
   const rows = attentionRows(data.attention, tasks, data.today, search.period === undefined ? '' : `period=${search.period}`);
   const primary = primaryOf(data);
+  const state = periodState(data.period.key, data.periods.current);
+  const quarter = H.period.name(data.period.key);
   const creating = primary.action !== 'updateProgress' && !viewOnly;
   return (
     <Page
@@ -68,12 +71,12 @@ export function HomePage(): ReactNode {
         />
         <HomeKpis data={data} />
         <DashRow height="chart" columns="2-1">
-          <GoalProgressCard series={data.goals.series} />
+          <GoalProgressCard series={data.goals.series} empty={H.progress.empty(state, quarter)} />
           <AttentionCard rows={rows} />
         </DashRow>
         <DashRow height="panel" columns="1-1-1">
-          <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} />
-          <TargetsMonthCard months={data.targets.byMonth} />
+          <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} empty={H.cycle.empty(state, quarter)} canStart={state === 'current'} />
+          <TargetsMonthCard months={data.targets.byMonth} empty={H.byMonth.empty(state, quarter)} />
           <UpNextCard meetings={upNextMeetings(data.oneOnOnes.upcoming, rows)} today={data.today} />
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />

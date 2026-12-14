@@ -1,9 +1,11 @@
 // Home's words: the dashboard (API-330). Plain words, sentence case. Counts and dates are formatted by the screens
 // (en-IN, IST dates through spa/format.ts); the functions here only place them in a sentence.
 import type { WsHomeAttention, WsHomeChecklistAudience, WsHomeChecklistStep } from '@pms/contracts/api';
+import { plural, pointsWord } from '../../shared/counts.ts';
+import { type PeriodState, periodLine } from '../../shared/period.ts';
+import { GOALS_NEEDING_LOOK_LABEL } from '../../shared/status/goalAttention.ts';
 
-/** "1 goal", "3 goals": a count and its noun, for the sentences here and the helpers that build them. */
-export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+export { plural };
 
 export const HOME_PAGE = {
   title: 'Home',
@@ -159,9 +161,8 @@ export const HOME_PAGE = {
     /** What is missing, said under a figure when the quarter before had none to compare with (a change against nothing is not shown). */
     noGoalsBefore: 'No goals last quarter',
     noTargetsBefore: 'No targets last quarter',
-    points: 'points',
-    /** After a change in a percentage: "+4 pts". */
-    pts: 'pts',
+    /** After a change in a percentage: "+4 pts", "+1 pt": the unit takes the change. */
+    pts: pointsWord,
   },
 
   /** The four figures of Home. */
@@ -173,8 +174,8 @@ export const HOME_PAGE = {
     byMonth: (label: string): string => `${label}, by month`,
     viewHeld: 'View your 1:1s',
     /** The line under an average over no goals or no targets in the window. */
-    noGoals: 'No goals in this quarter',
-    noTargets: 'No targets in this quarter',
+    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals in this quarter' : `No goals in ${name}`),
+    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets in this quarter' : `No targets in ${name}`),
   },
 
   /** The progress chart: mine against my team's (or the company's). */
@@ -189,7 +190,8 @@ export const HOME_PAGE = {
     mine: 'Mine',
     compare: { team: 'My team', company: 'Company' } as const,
     weekOf: (day: string): string => `Week ending ${day}`,
-    empty: 'No progress recorded yet.',
+    /** A closed quarter reads in the past tense, and one that has not begun says so (shared/period.ts). */
+    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No progress recorded yet.', past: (q) => `No goal progress was recorded in ${q}.` }),
   },
 
   /** The review cycle gauge. */
@@ -209,7 +211,7 @@ export const HOME_PAGE = {
     summary: (name: string, percent: number, self: number, manager: number, total: number): string =>
       `${name}: ${percent}% of steps done. ${self} of ${total} self reviews and ${manager} of ${total} manager reviews are in.`,
     /** One plain line; only an admin can start a cycle, so only an admin gets the quiet button. */
-    empty: 'No review cycle yet.',
+    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No review cycle yet.', past: (q) => `No review cycle covered ${q}.` }),
     startCycle: 'Start a cycle',
   },
 
@@ -224,7 +226,7 @@ export const HOME_PAGE = {
     summary: (months: readonly { month: string; achievement: number | null }[]): string =>
       `${months.map((m) => `${m.month}: ${m.achievement === null ? 'no data' : `${m.achievement}%`}`).join('; ')}. The target is 100%.`,
     /** One plain line: a manager sets the targets, so the person has nothing to press. */
-    empty: 'No targets yet.',
+    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No targets yet.', past: (q) => `No targets were set in ${q}.` }),
   },
 
   /** The next one-on-ones. */
@@ -278,7 +280,7 @@ export const HOME_PAGE = {
     reports: 'People',
     progress: 'Average goal progress',
     /** At risk and off track together, as the figure counts them. */
-    atRisk: 'Goals at risk or off track',
+    atRisk: GOALS_NEEDING_LOOK_LABEL,
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
     /** No report has anything that needs a look (the team page's rule). */

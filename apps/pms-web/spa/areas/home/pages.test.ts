@@ -359,8 +359,8 @@ describe('Home: the empty workspace', () => {
 
     // each empty card is one muted line, and nothing to press: the person cannot fix it, or the header offers the action
     for (const [name, message] of [
-      [H.cycle.title, H.cycle.empty],
-      [H.byMonth.title, H.byMonth.empty],
+      [H.cycle.title, H.cycle.empty('current', 'Q4 2026')],
+      [H.byMonth.title, H.byMonth.empty('current', 'Q4 2026')],
       [H.upNext.title, H.upNext.empty],
       [H.attention.title, H.attention.empty],
     ] as const) {
@@ -369,14 +369,14 @@ describe('Home: the empty workspace', () => {
       expect(within(card).queryAllByRole('button').filter((button) => (button.textContent ?? '') !== '')).toEqual([]);
     }
     // an average over nothing is a dash with its reason in words, not a zero (ui-standards 4)
-    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.kpis.noGoals);
-    expect(screen.getByRole('group', { name: H.kpis.achievement }).textContent).toContain(H.kpis.noTargets);
+    expect(screen.getByRole('group', { name: H.kpis.progress }).textContent).toContain(H.kpis.noGoals('current', 'Q4 2026'));
+    expect(screen.getByRole('group', { name: H.kpis.achievement }).textContent).toContain(H.kpis.noTargets('current', 'Q4 2026'));
   });
 
   it('gives an admin the one quiet button an empty review cycle card may have: to start a cycle', async () => {
     const { router } = await openHome(signedIn({}, dashboard(() => ({ ...EMPTY, isAdmin: true }))));
     const card = section(H.cycle.title);
-    expect(within(card).getByText(H.cycle.empty)).toBeTruthy();
+    expect(within(card).getByText(H.cycle.empty('current', 'Q4 2026'))).toBeTruthy();
     expect(within(card).getAllByRole('button').map((button) => button.textContent).filter(Boolean)).toEqual([H.cycle.startCycle]);
     await press(H.cycle.startCycle);
     await waitFor(() => expect(router.state.location.pathname).toBe('/reviews'));

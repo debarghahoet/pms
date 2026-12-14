@@ -4,6 +4,7 @@
 // two agree with each other and with Home.
 import {
   attentionKinds,
+  figureChange,
   moreAttention,
   needsAttention,
   type WsTeam,
@@ -27,6 +28,7 @@ import {
   goalProgress,
   meanAchievement,
   meanProgress,
+  seriesAnchor,
   NO_ENTRIES,
   seriesDates,
   standingOf,
@@ -72,7 +74,7 @@ function goalFigures(records: readonly GoalRecord[], previousUpdates: ReadonlyMa
     closed: current.filter((g) => g.closed).length,
     averageProgress: average,
     previousTotal: previous.length,
-    progressChange: average === null || before === null ? null : average - before,
+    progressChange: figureChange(average, before),
   };
 }
 
@@ -98,7 +100,7 @@ function targetFigures(rows: readonly WsRow[], period: WsHomePeriod, today: stri
     total: current.length,
     averageAchievement: average,
     previousTotal: previous.length,
-    achievementChange: average === null || before === null ? null : average - before,
+    achievementChange: figureChange(average, before),
   };
 }
 
@@ -119,7 +121,8 @@ function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], an
 /** The window of an answer for quarter `key`, and the day the chart ends on. */
 export function windowOf(key: string, today: string): { period: WsHomePeriod; window: TeamWindow } {
   const period = periodOf(key);
-  const seriesTo = period.to < today ? period.to : today;
+  // a quarter that has not begun has no weeks: its chart is left empty (`buildTeam`), whatever dates the reads take
+  const seriesTo = seriesAnchor(period, today) ?? today;
   return { period, window: { from: period.from, to: period.to, previousFrom: period.previousFrom, previousTo: period.previousTo, seriesTo, seriesFrom: seriesDates(seriesTo as IsoDate)[0] ?? seriesTo } };
 }
 
@@ -248,15 +251,19 @@ export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
     oneOnOnes: { held: num(heldTeam?.held), previousHeld: num(heldTeam?.previous_held) },
     reviews: reviewRows.length === 0 ? null : { cycleName: text(reviewRows[0]?.cycle_name), total: reviewRows.length, done: reviewRows.filter((x) => num(x.manager_done) === 1).length },
     feedbackGiven: at(AT.feedback).reduce((sum, x) => sum + num(x.given), 0),
-    series: {
-      weeks: seriesDates(window.seriesTo as IsoDate),
-      values: weeklyProgress(
-        goalsFrom(at(AT.seriesGoals)).filter((g) => inWindow(g, period.from, period.to)),
-        at(AT.seriesUpdates),
-        window.seriesTo,
-        ctx.today,
-      ),
-    },
+    // a quarter that has not begun has no weeks to draw
+    series:
+      period.from > ctx.today
+        ? { weeks: [], values: [] }
+        : {
+            weeks: seriesDates(window.seriesTo as IsoDate),
+            values: weeklyProgress(
+              goalsFrom(at(AT.seriesGoals)).filter((g) => inWindow(g, period.from, period.to)),
+              at(AT.seriesUpdates),
+              window.seriesTo,
+              ctx.today,
+            ),
+          },
     attention: attentionList(people),
   };
 }

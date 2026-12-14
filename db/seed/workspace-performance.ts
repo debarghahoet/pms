@@ -3,6 +3,7 @@
 // people of the teams the manager personas manage (Tech Manager A, Product Manager A, Marketing Content Lead). Small, synthetic,
 // deterministic and idempotent like every row of the seed: ids come from seedId, dates follow the as-of day, and the plain tier holds no
 // free text: the reviews' own words (self review, manager's assessment, promotion note) are sealed in the content tier. Values are in thousandths, so 40000 is 40. Role labels only.
+import { clockOf, closedOn, endStatus } from './closed-goals.ts';
 import { seedId } from './ids.ts';
 import type { Org } from './org.ts';
 import { type Grade, managerAssessment, type Potential, QUESTION_LIST, recommendsPromotion, selfReview } from './review-text.ts';
@@ -213,7 +214,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
   const q = quarterOf(A);
   const last = quarterOf(A, 1);
   const elapsed = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
-  const at = (day: DayNumber, hh: number) => ist(day, hh, 0);
+  const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
   const managerOf = (key: string): string => org.get(key).spec.manager ?? 'tech.head';
 
   for (const plan of PLANS) {
@@ -285,7 +286,12 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       if (title === undefined) continue;
       const objective = seedId('ws_objective', plan.key, tag);
       const kr = seedId('ws_key_result', plan.key, tag);
-      const born = quarter.from + 2;
+      const born = quarter.from + 2 + (hashOf(`born|${plan.key}|${tag}`) % 4);
+      const ending = endStatus(ended ?? 85);
+      const madeRaw = clockOf(`made|${plan.key}|${tag}`);
+      const made = { hh: 9 + ((madeRaw.hh - 9) % 5), mm: madeRaw.mm };
+      const closedAt = clockOf(`closing|${plan.key}|${tag}`);
+      const closedDay = closedOn(`${plan.key}|${tag}`, quarter.to, A);
       w.insert('ws_objective', {
         id: objective,
         level: 'individual',
@@ -295,14 +301,14 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         period_from: isoDate(quarter.from),
         period_to: isoDate(quarter.to),
         state: 'closed',
-        status: 'on_track',
+        status: ending,
         weight: 100,
         approval_state: 'approved',
         decided_by_person_id: manager,
         decided_at: at(born, 11),
         created_by_person_id: person,
-        created_at: at(born, 10),
-        updated_at: at(quarter.to, 10),
+        created_at: at(born, made.hh, made.mm),
+        updated_at: at(closedDay, closedAt.hh, closedAt.mm),
       });
       w.insert('ws_key_result', {
         id: kr,
@@ -316,17 +322,17 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         weight: 1000,
         owner_person_id: person,
         ordinal: 0,
-        created_at: at(born, 10),
-        updated_at: at(quarter.to, 10),
+        created_at: at(born, made.hh, Math.min(59, made.mm + 7)),
+        updated_at: at(closedDay - 1, closedAt.hh, closedAt.mm),
       });
       w.insert('ws_kr_update', {
         id: seedId('ws_kr_update', kr, 0),
         key_result_id: kr,
         value: (ended ?? 85) * 1000,
-        status: 'on_track',
+        status: ending,
         note: '',
         author_person_id: person,
-        created_at: at(quarter.to - 3, 15),
+        created_at: at(quarter.to - 2 - (hashOf(`final|${plan.key}|${tag}`) % 6), closedAt.hh, closedAt.mm),
       });
     }
 

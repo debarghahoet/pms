@@ -25,6 +25,9 @@ export interface Window {
   readonly seriesFrom: string;
   readonly monthsFrom: string;
   readonly monthsFromAt: string;
+  /** The last day the monthly counts read to: the day the quarter's charts end on (`seriesAnchor`), or today for a quarter that has not begun (it has no months). */
+  readonly monthsTo: string;
+  readonly monthsToAt: string;
 }
 
 export const GOAL_COLUMNS = `o.id, o.title, o.status, o.state, o.weight, o.created_at,
@@ -305,45 +308,46 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
     prepare(
       db,
       `SELECT ${TARGET_COLUMNS}, t.state FROM ws_target t
-        WHERE t.subject_person_id = :me AND t.period_from <= :today AND t.period_to >= :monthsFrom AND (t.state = 'active' OR t.period_to < :today)
+        WHERE t.subject_person_id = :me AND t.period_from <= :monthsTo AND t.period_to >= :monthsFrom AND (t.state = 'active' OR t.period_to < :monthsTo)
         ORDER BY t.period_from DESC, t.metric_name, t.id LIMIT ${LIMITS.targets}`,
-      { me, today, monthsFrom: w.monthsFrom },
+      { me, monthsTo: w.monthsTo, monthsFrom: w.monthsFrom },
     ),
     prepare(
       db,
       `SELECT e.target_id, e.entry_on, e.value FROM ws_target_entry e
-        WHERE e.target_id IN (SELECT t.id FROM ws_target t WHERE t.subject_person_id = :me AND t.period_from <= :today AND t.period_to >= :monthsFrom
-                                 AND (t.state = 'active' OR t.period_to < :today))
+        WHERE e.target_id IN (SELECT t.id FROM ws_target t WHERE t.subject_person_id = :me AND t.period_from <= :monthsTo AND t.period_to >= :monthsFrom
+                                 AND (t.state = 'active' OR t.period_to < :monthsTo))
         ORDER BY e.target_id, e.entry_on LIMIT ${LIMITS.entries}`,
-      { me, today, monthsFrom: w.monthsFrom },
+      { me, monthsTo: w.monthsTo, monthsFrom: w.monthsFrom },
     ),
     // AT.heldMonths and AT.receivedMonths: one-on-ones held, and feedback released to them, by calendar month
     prepare(
       db,
       `SELECT substr(m.scheduled_on, 1, 7) AS month, COUNT(*) AS n FROM ws_meeting m
-        WHERE (m.organizer_person_id = :me OR m.participant_person_id = :me) AND m.state = 'completed' AND m.scheduled_on BETWEEN :monthsFrom AND :today
+        WHERE (m.organizer_person_id = :me OR m.participant_person_id = :me) AND m.state = 'completed' AND m.scheduled_on BETWEEN :monthsFrom AND :monthsTo
         GROUP BY month LIMIT 12`,
-      { me, today, monthsFrom: w.monthsFrom },
+      { me, monthsTo: w.monthsTo, monthsFrom: w.monthsFrom },
     ),
     prepare(
       db,
       `SELECT substr(r.released_at, 1, 7) AS month, COUNT(*) AS n FROM ws_feedback_request r
-        WHERE r.subject_person_id = :me AND r.state = 'released' AND r.released_at >= :monthsFromAt GROUP BY month LIMIT 12`,
-      { me, monthsFromAt: w.monthsFromAt },
+        WHERE r.subject_person_id = :me AND r.state = 'released' AND r.released_at BETWEEN :monthsFromAt AND :monthsToAt GROUP BY month LIMIT 12`,
+      { me, monthsFromAt: w.monthsFromAt, monthsToAt: w.monthsToAt },
     ),
-    // AT.cycle: how far the latest started cycle has got: counts only. A manager's figures are over the people the Reviews page's Team tab lists (not
+    // AT.cycle: how far the latest started cycle that overlaps the quarter has got (none, for a quarter no cycle covers): counts only. A manager's figures are over the people the Reviews page's Team tab lists (not
     // themselves), anyone else's over their own review, and an admin's over the company's, so "of N" is the same N on every screen
     prepare(
       db,
       `SELECT c.id, c.name, COUNT(*) AS total, SUM(r.self_submitted_at IS NOT NULL) AS self_done,
               SUM(r.manager_submitted_at IS NOT NULL) AS manager_done, SUM(r.published_at IS NOT NULL) AS published
          FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id
-        WHERE c.id = (SELECT x.id FROM ws_review_cycle x WHERE x.state <> 'draft' ORDER BY x.period_from DESC, x.created_at DESC, x.id LIMIT 1)
+        WHERE c.id = (SELECT x.id FROM ws_review_cycle x WHERE x.state <> 'draft' AND x.period_from <= :to AND x.period_to >= :from
+                       ORDER BY x.period_from DESC, x.created_at DESC, x.id LIMIT 1)
           AND (:admin = 1
             OR (r.subject_person_id <> :me AND r.subject_person_id <> :viewer AND (r.manager_person_id = :me OR r.manager_person_id IN ${REPORTS_OF_ME_SQL}))
             OR (r.subject_person_id = :me AND NOT EXISTS ${REPORTS_OF_ME_SQL}))
         GROUP BY c.id`,
-      { me, today, admin: ctx.actor.isAdmin ? 1 : 0, viewer: ctx.viewAs?.adminPersonId ?? '' },
+      { me, today, from: w.from, to: w.to, admin: ctx.actor.isAdmin ? 1 : 0, viewer: ctx.viewAs?.adminPersonId ?? '' },
     ),
     // AT.firstJoined: the earliest day anyone joined the workspace (the day their record was made, where none is given), where the period picker's list begins
     prepare(db, `SELECT MIN(COALESCE(joined_on, substr(created_at, 1, 10))) AS first_on FROM person`, {}),

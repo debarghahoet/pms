@@ -1,7 +1,7 @@
 // The dashboard's arithmetic, with no I/O: a key result's and a goal's progress now and at a past date, how a target
 // stands (achievement and pace, by the same rules the targets screens use, written here again because a module reads the
 // tables and never another module's code), and the weekly points of a trend. Integers in thousandths and business dates.
-import { WS_PACE_MARGIN, WS_HOME_SERIES_MONTHS, WS_HOME_SERIES_WEEKS, WS_HOME_TREND_WEEKS, WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
+import { meanOfPercents, WS_PACE_MARGIN, WS_HOME_SERIES_MONTHS, WS_HOME_SERIES_WEEKS, WS_HOME_TREND_WEEKS, WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
 import { addDays, daysBetween, type IsoDate, istEndUtc } from '@pms/platform/time';
 
 const clamp = (n: number, low: number, high: number): number => (Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : low);
@@ -71,10 +71,13 @@ export function goalProgress(goal: GoalFacts, updates: ReadonlyMap<string, reado
   return weights === 0 ? 0 : sum / weights;
 }
 
-/** The mean of the goals' progress at a date, rounded; null when no goal existed then. */
+/**
+ * The mean of the goals' progress at a date, as the Goals page has it: each goal's whole percentage (the figure its row shows), then their mean
+ * (`meanOfPercents`, the one function every average of goals uses). Null when no goal existed then.
+ */
 export function meanProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, asOf: IsoDate | null): number | null {
   const values = goals.map((goal) => goalProgress(goal, updates, asOf)).filter((v): v is number => v !== null);
-  return values.length === 0 ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+  return meanOfPercents(values.map((v) => Math.round(v)));
 }
 
 /** The dates of a trend, oldest first: today and each week before it. */
@@ -96,6 +99,25 @@ export function monthKeys(today: string): string[] {
     const at = index - (WS_HOME_SERIES_MONTHS - 1 - i);
     return `${Math.floor(at / 12)}-${pad2((at % 12) + 1)}`;
   });
+}
+
+/**
+ * The day a quarter's charts end on: the quarter's last day once it is over, today while it runs, and none before it starts (a quarter that has
+ * not begun has no weeks or months to draw). Every trend, weekly line and monthly count of a quarter reads up to this day, so none shows another
+ * quarter's data beside the quarter chosen.
+ */
+export function seriesAnchor(period: { readonly from: string; readonly to: string }, today: string): string | null {
+  if (period.from > today) return null;
+  return period.to < today ? period.to : today;
+}
+
+/** The calendar months of a quarter that have begun, oldest first (`YYYY-MM`): none for a quarter that has not started. */
+export function quarterMonths(period: { readonly from: string; readonly to: string }, today: string): string[] {
+  const anchor = seriesAnchor(period, today);
+  if (anchor === null) return [];
+  const first = Number(period.from.slice(0, 4)) * 12 + Number(period.from.slice(5, 7)) - 1;
+  const last = Number(anchor.slice(0, 4)) * 12 + Number(anchor.slice(5, 7)) - 1;
+  return Array.from({ length: last - first + 1 }, (_, i) => `${Math.floor((first + i) / 12)}-${pad2(((first + i) % 12) + 1)}`);
 }
 
 /** The first day of a month (`YYYY-MM`). */

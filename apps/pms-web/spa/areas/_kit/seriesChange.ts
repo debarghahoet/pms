@@ -5,6 +5,8 @@
 //
 // One function for every progress chart (Goals, Home, My team, Targets by month), so they say it one way and cannot drift apart.
 
+import { signedPoints } from '../../shared/counts.ts';
+
 export interface SeriesChange {
   /** Whole points from the first point to the latest; negative when it fell. */
   readonly change: number;
@@ -31,7 +33,7 @@ export function seriesChange(values: readonly (number | null)[], labels: readonl
 /** "+31 pts since 1 Oct", "-5 pts since 1 Oct", or "No change since 1 Oct". */
 export function changeText({ change, since }: SeriesChange): string {
   if (change === 0) return `No change since ${since}`;
-  return `${change > 0 ? '+' : '-'}${Math.abs(change)} pts since ${since}`;
+  return `${signedPoints(change)} since ${since}`;
 }
 
 /** The legend's total for a series: its change over the period in words, or nothing when it has too few points. The one thing every progress chart's legend carries. */

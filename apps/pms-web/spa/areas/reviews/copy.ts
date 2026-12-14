@@ -1,8 +1,8 @@
 // The reviews area's words: every string it shows. Plain words, sentence case. Dates and numbers are formatted by
 // spa/format.ts and model.ts, so a function here takes them already formatted.
 import { formatCount } from '../../format.ts';
+import { plural } from '../../shared/counts.ts';
 
-const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 const EXTENDED = 'Extended';
 
 export const REVIEWS = {
@@ -68,7 +68,7 @@ export const REVIEWS = {
       noReviewHelp: 'No review cycle includes you yet',
       openStage: 'Open my review',
       due: 'Self review due',
-      inDays: (days: number): string => (days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`),
+      inDays: (days: number): string => (days < 0 ? 'Overdue' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${plural(days, 'day', 'days')}`),
       nothingDue: 'Nothing due from you',
       selfDue: (date: string): string => `Due ${date}`,
       openDue: 'Write it now',

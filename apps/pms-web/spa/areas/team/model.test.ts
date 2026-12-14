@@ -61,7 +61,7 @@ describe('the attention rows', () => {
     expect(attentionText(item('checkins_overdue', 3))).toBe('3 check-ins overdue');
     expect(attentionText(item('goals_not_updated', 1))).toBe('1 goal not updated');
     expect(attentionText(item('goals_not_updated', 2))).toBe('2 goals not updated');
-    expect(attentionText(item('goals_at_risk', 1))).toBe('1 goal at risk');
+    expect(attentionText(item('goals_at_risk', 1))).toBe('1 goal at risk or off track');
     expect(attentionText(item('targets_behind', 2))).toBe('2 targets behind pace');
     expect(attentionText(item('reviews_waiting', 1))).toBe('Manager review waiting');
     expect(attentionText(item('actions_overdue', 1))).toBe('1 action item overdue');

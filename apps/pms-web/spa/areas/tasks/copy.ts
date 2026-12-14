@@ -2,8 +2,8 @@
 // for the proof of concept (14 §5), so AG-01 reconciles them with 09 later. Words 09 doesn't give are marked.
 import type { WsHomeAttention } from '@pms/contracts/api';
 import { TASK_WORDS } from '../../shared/copy.ts';
+import { plural } from '../../shared/counts.ts';
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export const TASKS = {
   title: 'My tasks',

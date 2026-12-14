@@ -2,6 +2,7 @@
 // eager route files stay light. Plain words, no company, brand or real person names (docs/design/voice-and-tone.md);
 // every name, goal and number in PREVIEW is invented.
 import type { IconName } from '@pms/ui';
+import { pointsWord } from '../../../shared/counts.ts';
 
 export const MODULES_SECTION = { title: "What's inside" } as const;
 
@@ -51,33 +52,41 @@ export const CLOSING = {
   footer: '© 2026 PMS',
 } as const;
 
+/** Average progress at the end of each week so far, in percent: the one series the preview's tile, tree and chart all read, so they cannot disagree. */
+const WEEKS = [4, 11, 19, 27, 38, 47, 56, 65, 72] as const;
+/** How many weeks back the tile's change is counted from. */
+const SPAN_WEEKS = 4;
+const LATEST: number = WEEKS[WEEKS.length - 1] ?? 0;
+const CHANGE: number = LATEST - (WEEKS[WEEKS.length - 1 - SPAN_WEEKS] ?? 0);
+
 /** The hero's product preview: decorative, so none of it is in the accessibility tree. */
 export const PREVIEW = {
-  /** What each change is against, as the product words it on Home. */
-  period: 'vs last month',
-  /** Each tile's figure and its change; every change is a rise in a measure where more is better, so the kit's Delta draws it green. */
+  /** What each change is against: the weeks back the goal tile's change is counted over, named as they are. */
+  period: `vs ${SPAN_WEEKS} weeks ago`,
+  /** Each tile's figure and its change; every change is a rise in a measure where more is better, so the kit's Delta draws it green. The goal tile is the chart's latest point, and its change is the chart's change over `SPAN_WEEKS` weeks. */
   kpis: [
-    { label: 'Goal progress', value: 68, unit: '%', tone: 'positive', delta: 6, deltaUnit: 'pts' },
+    { label: 'Goal progress', value: LATEST, unit: '%', tone: 'positive', delta: CHANGE, deltaUnit: pointsWord(CHANGE) },
     { label: '1:1s held', value: 14, unit: '', tone: 'neutral', delta: 3, deltaUnit: '' },
     { label: 'Feedback given', value: 23, unit: '', tone: 'neutral', delta: 8, deltaUnit: '' },
   ],
   goals: {
     title: 'Goal alignment',
-    /** A goal tree, flattened: how deep each row is, and who or what it belongs to. */
+    /** A goal tree, flattened: how deep each row is, and who or what it belongs to. The company row is the tile's figure; the people's average makes the department's. */
     rows: [
-      { kind: 'company', depth: 0, title: 'Grow repeat orders', meta: 'Company', percent: 68 },
-      { kind: 'department', depth: 1, title: 'Launch loyalty programme', meta: 'Marketing', percent: 74 },
+      { kind: 'company', depth: 0, title: 'Grow repeat orders', meta: 'Company', percent: LATEST },
+      { kind: 'department', depth: 1, title: 'Launch loyalty programme', meta: 'Marketing', percent: LATEST },
       { kind: 'person', depth: 2, title: 'Send three campaigns', meta: 'Meera Rao', percent: 81 },
-      { kind: 'person', depth: 2, title: 'Build the referral page', meta: 'Arjun Nair', percent: 58 },
+      { kind: 'person', depth: 2, title: 'Build the referral page', meta: 'Arjun Nair', percent: 63 },
     ],
   },
   chart: {
     title: 'Progress this quarter',
     /** Average progress at the end of each week so far, in percent. */
-    weeks: [4, 11, 19, 27, 38, 47, 56, 65, 72],
+    weeks: WEEKS,
     /** The weeks in a quarter: the pace line runs from 0 at the start to 100 at the end. */
     length: 13,
     ticks: ['W1', 'W4', 'W7', 'W10', 'W13'],
-    callout: 'W9 · 72%',
+    /** The latest week and its figure, from the series. */
+    callout: `W${WEEKS.length} · ${LATEST}%`,
   },
 } as const;

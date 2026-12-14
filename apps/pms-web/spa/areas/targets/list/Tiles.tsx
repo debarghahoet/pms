@@ -28,7 +28,7 @@ export function Tiles({ figures, search }: { figures: Headline | null; search: T
         {...(none ? {} : { unit: TARGETS.tiles.percentUnit })}
         tone={none || figures === null ? undefined : averageTone(average, figures.averageElapsed)}
         loading={loading}
-        {...(none ? { helper: TARGETS.tiles.noTargets } : { delta: { value: average - elapsed, unit: TARGETS.tiles.points, period: TARGETS.tiles.vsPace(elapsed) } })}
+        {...(none ? { helper: TARGETS.tiles.noTargets } : { delta: { value: average - elapsed, unit: TARGETS.tiles.points(average - elapsed), period: TARGETS.tiles.vsPace(elapsed) } })}
         href={none ? undefined : targetsHref(search, { pace: undefined, target: undefined, do: undefined })}
         linkText={TARGETS.tiles.showAll}
       />
