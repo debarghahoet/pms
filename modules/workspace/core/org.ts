@@ -21,8 +21,8 @@ export const activePerson = (p: string): string => `${p}.status IN ('active','on
 
 const LINE = primaryLine('rl');
 
-/** A SELECT of `manager_id, depth` for everyone above `:p`, nearest first. */
-const CHAIN_UP = `WITH RECURSIVE up (manager_id, depth) AS (
+/** A SELECT of `manager_id, depth` for everyone above `:p`, nearest first (binds `:p` and `:today`). */
+export const CHAIN_UP_SQL = `WITH RECURSIVE up (manager_id, depth) AS (
     SELECT rl.manager_person_id, 1 FROM reporting_line rl WHERE rl.person_id = :p AND ${LINE}
     UNION
     SELECT rl.manager_person_id, up.depth + 1 FROM up JOIN reporting_line rl ON rl.person_id = up.manager_id AND ${LINE}
@@ -48,7 +48,7 @@ export const REPORTS_OF_ME_SQL = `(SELECT person_id FROM (${CHAIN_DOWN.replaceAl
 
 /** The people above `personId`, nearest first: their manager, their manager's manager, and so on. */
 export async function managerChain(ctx: WsContext, personId: string): Promise<string[]> {
-  const rows = await wsAll<{ manager_id: string }>(ctx, `${CHAIN_UP} ORDER BY depth, manager_id`, { p: personId, today: ctx.today });
+  const rows = await wsAll<{ manager_id: string }>(ctx, `${CHAIN_UP_SQL} ORDER BY depth, manager_id`, { p: personId, today: ctx.today });
   return rows.map((r) => r.manager_id);
 }
 
@@ -82,7 +82,7 @@ export async function allReports(ctx: WsContext, managerId: string): Promise<str
 /** Whether `personId`'s reporting line leads to `managerId`, directly or up the chain. Nobody manages themself. */
 export async function isManagerOf(ctx: WsContext, managerId: string, personId: string): Promise<boolean> {
   if (managerId === personId) return false;
-  const row = await wsFirst<{ hit: number }>(ctx, `SELECT 1 AS hit FROM (${CHAIN_UP}) WHERE manager_id = :m LIMIT 1`, {
+  const row = await wsFirst<{ hit: number }>(ctx, `SELECT 1 AS hit FROM (${CHAIN_UP_SQL}) WHERE manager_id = :m LIMIT 1`, {
     p: personId,
     m: managerId,
     today: ctx.today,

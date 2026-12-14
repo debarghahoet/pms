@@ -11,11 +11,11 @@ import { bootstrapAdmins, endSessionsStmt, normalEmail, provisionPerson } from '
 import type { WS_PEOPLE_ENDPOINTS, WsPeopleAdded, WsPeopleInvited, WsPeopleWritten } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import { addMs } from '@pms/platform/time';
-import { activity, audit, CHANGED, isActivePerson, lineMade, managerChain, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsInput } from '../core/index.ts';
+import { activePerson, activity, audit, CHAIN_UP_SQL, CHANGED, isActivePerson, lineMade, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard, type WsInput } from '../core/index.ts';
 import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvitation } from './invitation.ts';
 import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
-import { allowedDomains, anotherAdminGuard, guardedWrite, refusal, requireAdmin } from './rules.ts';
+import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
 
 type AddBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-305']>['body'];
 type UpdateBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-306']>['body'];
@@ -190,17 +190,32 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
     managerId = found.id;
   }
   const managerChanged = managerId !== undefined && managerId !== (current.row.manager?.id ?? null);
+  const guards: WsGuard[] = [];
   if (managerChanged && managerId !== null && managerId !== undefined) {
     if (managerId === id) throw refusal('manager_self', { field: managerField });
-    if (!(await isActivePerson(ctx, managerId))) throw refusal('manager_not_found', { field: managerField });
-    // Nobody reports to someone who reports to them.
-    if ((await managerChain(ctx, managerId)).includes(id)) throw refusal('manager_below', { field: managerField });
+    // The new manager is a person who has not left, and nobody reports to someone who reports to them: both are the write's
+    // own guards, tested in its transaction (two admins moving two people under each other at the same moment must not make a loop).
+    guards.push(
+      {
+        ok: `EXISTS (SELECT 1 FROM person p WHERE p.id = :gManager AND ${activePerson('p')})`,
+        params: { gManager: managerId },
+        error: () => refusal('manager_not_found', { field: managerField }),
+      },
+      {
+        ok: `NOT EXISTS (SELECT 1 FROM (${CHAIN_UP_SQL.replaceAll(':p', ':gUp').replaceAll(':today', ':gToday')}) WHERE manager_id = :gSelf)`,
+        params: { gUp: managerId, gToday: ctx.today, gSelf: id },
+        error: () => refusal('manager_below', { field: managerField }),
+      },
+    );
   }
 
   const departmentChanged = body.departmentId !== undefined && body.departmentId !== (current.row.department?.id ?? null);
   if (departmentChanged && body.departmentId !== null && body.departmentId !== undefined) {
-    const found = await wsFirst<{ hit: number }>(ctx, `SELECT 1 AS hit FROM org_unit WHERE id = :d AND kind = 'department' AND archived = 0`, { d: body.departmentId });
-    if (found === null) throw refusal('department_not_found');
+    guards.push({
+      ok: `EXISTS (SELECT 1 FROM org_unit WHERE id = :gDepartment AND kind = 'department' AND archived = 0)`,
+      params: { gDepartment: body.departmentId },
+      error: () => refusal('department_not_found'),
+    });
   }
 
   // The columns that change: only those that differ, from a fixed list, so no text of the request is ever SQL.
@@ -252,9 +267,11 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
 
   // An admin whose joining date moves ahead cannot sign in until then: the same guard as removing the role.
   const leavesAdmins = joinedChanged && body.joinedOn !== undefined && body.joinedOn > ctx.today && current.row.isAdmin;
-  const [read] = await guardedWrite(ctx, leavesAdmins ? anotherAdminGuard(ctx, id) : undefined, changes, {
+  if (leavesAdmins) guards.push(anotherAdminOk(ctx, id));
+  const [read] = await wsWrite(ctx, changes, {
     audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields }),
     reads: [adminRowStmt(ctx, id)],
+    guards,
   });
   return { person: written(read) };
 }

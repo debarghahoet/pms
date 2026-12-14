@@ -116,3 +116,37 @@ describe('a person deactivated or reactivated or an admin removed at the same mo
     expect(await events(who.id).then((e) => e.filter((d) => d.includes('"role"')))).toHaveLength(2);
   });
 });
+
+describe('a person moved under a manager at the same moment as another request changes who may be a manager', () => {
+  const move = (who: TestPerson, manager: TestPerson) => (): Promise<unknown> => run(bare, 'API-306', { params: { id: who.id }, body: { managerId: manager.id } });
+  const person = async (label: string): Promise<TestPerson> => {
+    const made = await add(bare, label);
+    return { id: made.personId, ref: '', email: `${label}@synthetic.example` };
+  };
+
+  it('never makes two people each other\'s manager', async () => {
+    const [one, two] = [await person('loop.one'), await person('loop.two')];
+    // `one` is put under `two` after `two` was put under `one`: each passed its own check when it read
+    const ctx = withRivalBeforeWrite(await org.ctx(org.admin), move(two, one));
+    await expect(call(bare, 'API-306', ctx, { params: { id: one.id }, body: { managerId: two.id } })).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: { refusal: 'manager_below', fields: ['managerId'] },
+    });
+    const lines = await rows<{ person_id: string; manager_person_id: string }>(
+      `SELECT person_id, manager_person_id FROM reporting_line WHERE person_id IN (?1, ?2) AND voided_at IS NULL AND valid_to IS NULL`,
+      one.id,
+      two.id,
+    );
+    expect(lines).toEqual([{ person_id: two.id, manager_person_id: one.id }]);
+  });
+
+  it('is refused when the new manager was deactivated at that moment', async () => {
+    const [mover, manager] = [await person('moves.one'), await person('manager.one')];
+    const ctx = withRivalBeforeWrite(await org.ctx(org.admin), () => run(bare, 'API-308', { params: { id: manager.id } }));
+    await expect(call(bare, 'API-306', ctx, { params: { id: mover.id }, body: { managerId: manager.id } })).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      details: { refusal: 'manager_not_found' },
+    });
+    expect(await rows(`SELECT id FROM reporting_line WHERE person_id = ?1`, mover.id)).toEqual([]);
+  });
+});

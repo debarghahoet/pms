@@ -11,6 +11,7 @@ export {
   activePeopleStmt,
   activePerson,
   allReports,
+  CHAIN_UP_SQL,
   departmentOf,
   directReports,
   isActivePerson,
