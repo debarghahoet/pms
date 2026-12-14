@@ -2,21 +2,12 @@
 // meeting at a time. Whatever ends or moves one meeting of it makes sure the next waits, from the rhythm (./series.ts),
 // and moves the unfinished items on: a copy per item, sealed afresh (a sealed value belongs to its row), pointing back
 // at the one it continues. Every insert here is conditional on the meeting's own update having happened in the same
-// batch (its activity line is there: `loggedWhen`), so a request that lost a race to another changes nothing.
+// batch (its activity line is there: `lineMade`), so a request that lost a race to another changes nothing.
 import { WS_MEETING_LIMITS } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import type { IsoDate } from '@pms/platform/time';
 import { open, prepare, seal, type Stmt, type WsContext, type WsWhen, wsAll } from '../core/index.ts';
 import { ITEM_COLUMNS, type ItemRow, itemAt, type MeetingRow, mapAll } from './model.ts';
-
-/**
- * The condition for a statement that rides on a change to a meeting: the change's activity line `activityId` was made in
- * this batch. The line is made only if the meeting's own UPDATE matched a row (`activity(..., CHANGED)`, placed straight
- * after it), so a request that lost a race to another, even one at the same instant, records and carries nothing.
- */
-export function loggedWhen(activityId: string): WsWhen {
-  return { sql: 'EXISTS (SELECT 1 FROM ws_activity lg WHERE lg.id = :lgActivity)', params: { lgActivity: activityId } };
-}
 
 /** The meeting that follows `row` in its series, as a statement for the batch; `on` is its date. */
 export function nextMeetingStmt(ctx: WsContext, row: MeetingRow, id: string, on: IsoDate, when: WsWhen): Stmt {

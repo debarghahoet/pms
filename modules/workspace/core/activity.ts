@@ -51,3 +51,13 @@ export function activity(ctx: WsContext, event: WsActivityEvent, when?: WsWhen):
     },
   );
 }
+
+/**
+ * The condition for a statement that rides on a change: the line `lineId` was made in this batch. Make the line with
+ * `activity(ctx, { id: lineId, ... }, CHANGED)` straight after the UPDATE it records: it exists only if the UPDATE matched a
+ * row, so a later statement (the audit event, a follow-on INSERT) that waits on it never runs for a write that lost a race,
+ * whatever statements stand in between.
+ */
+export function lineMade(lineId: string): WsWhen {
+  return { sql: 'EXISTS (SELECT 1 FROM ws_activity lg WHERE lg.id = :lgActivity)', params: { lgActivity: lineId } };
+}

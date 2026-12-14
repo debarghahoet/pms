@@ -34,6 +34,7 @@ export {
   type EmploymentType,
   ensureBootstrapAdmin,
   normalEmail,
+  type ProvisionAlso,
   type ProvisionContext,
   type ProvisionPersonInput,
   type ProvisionRefusal,

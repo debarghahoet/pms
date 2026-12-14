@@ -17,6 +17,7 @@ import {
   invalid,
   isActivePerson,
   isViewOnly,
+  lineMade,
   notFound,
   open,
   peopleByIds,
@@ -52,7 +53,7 @@ import {
   toSummary,
 } from './model.ts';
 import { nextOccurrence } from './series.ts';
-import { carryStmts, loggedWhen, nextMeetingStmt, openItemsOf, otherScheduled, roomIn } from './series-write.ts';
+import { carryStmts, nextMeetingStmt, openItemsOf, otherScheduled, roomIn } from './series-write.ts';
 
 type Cadence = Exclude<MeetingRow['cadence'], 'none'>;
 
@@ -256,7 +257,7 @@ export const meetingsEndpoints: readonly WsRoute[] = [
     // the meeting's own move comes first, then its line; the rest of the series moves, the next one is made and the event is
     // written only if the line was made, which it is only if the move matched the meeting (it was still scheduled)
     const lineId = uuid();
-    const moved = loggedWhen(lineId);
+    const moved = lineMade(lineId);
     const move = (id: string, date: IsoDate, gate?: WsWhen) =>
       prepare(ctx.db, `UPDATE ws_meeting SET scheduled_on = :on, start_time = :time, updated_at = :at WHERE id = :id AND state = 'scheduled'${gate === undefined ? '' : ` AND ${gate.sql}`}`, {
         on: date,
@@ -294,7 +295,7 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       // the meeting's own UPDATE comes first and then its line, which is made only if the UPDATE matched a row; the rest of
       // the batch (the next meeting, the carried items) and the event wait on that line
       const lineId = uuid();
-      const cancelled = loggedWhen(lineId);
+      const cancelled = lineMade(lineId);
       const whole = repeats(row) && body.scope === 'following';
       if (!repeats(row) || whole) {
         // the series from this meeting's day on: one still scheduled before it is not "following" and stays as it is
@@ -340,7 +341,7 @@ export const meetingsEndpoints: readonly WsRoute[] = [
       // the line comes straight after the UPDATE and is made only if it matched a row; the next meeting, the carried items
       // and the event wait on the line
       const lineId = uuid();
-      const completed = loggedWhen(lineId);
+      const completed = lineMade(lineId);
       const log = activity(ctx, { id: lineId, entityKind: 'meeting', entityId: row.id, action: 'completed', summary: 'Completed the meeting' }, CHANGED);
       if (!repeats(row)) {
         await wsWrite(ctx, [complete, log], { audit: meetingAudit(ctx, [row.id], ['state', 'completed_at'], 'ws_meeting', completed) });
