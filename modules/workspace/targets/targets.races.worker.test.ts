@@ -78,12 +78,9 @@ describe('an entry and a change of the target at the same moment', () => {
 
   it('never adds an entry to a target archived at that moment', async () => {
     const [id] = (await create(org.managerA, [org.reportA1.id], { metricName: 'Tours' })).ids as [string];
-    const [archived, entered] = await Promise.allSettled([
-      api(org.managerA, 'API-226', { params: { id } }),
-      api(org.reportA1, 'API-227', { params: { id }, body: { entryOn: '2026-12-02', value: 1, note: '' } }),
-    ]);
-    expect(archived.status).toBe('fulfilled');
-    expect(entered).toMatchObject({ status: 'rejected', reason: { code: 'CONFLICT_STATE' } });
+    // the target is archived after the entry has read it and before it writes
+    const ctx = withRivalBeforeWrite(await org.ctx(org.reportA1), () => api(org.managerA, 'API-226', { params: { id } }));
+    await expect(call(targetsEndpoints, 'API-227', ctx, { params: { id }, body: { entryOn: '2026-12-02', value: 1, note: '' } })).rejects.toMatchObject({ code: 'CONFLICT_STATE', reason: 'target_archived' });
     expect(await rows(`SELECT id FROM ws_target_entry WHERE target_id = ?1`, id)).toEqual([]);
   });
 });

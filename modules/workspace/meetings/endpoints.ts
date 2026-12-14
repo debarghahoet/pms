@@ -5,6 +5,7 @@
 // while viewing as the author. Text is sealed (talking points, action items, notes); no list here shows any, except the
 // action items list, which says so.
 import { type WsMeetingNote, type WsMeetingRef, type WsMeetingSummary, WS_MEETINGS_ENDPOINTS as C, WS_MEETING_LIMITS } from '@pms/contracts/api';
+import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { addDays, daysBetween, type IsoDate } from '@pms/platform/time';
 import {
@@ -531,55 +532,64 @@ export const meetingsEndpoints: readonly WsRoute[] = [
     async (ctx, { params, body }) => {
       const row = await loadForWrite(ctx, params.id);
       if (row.state === 'cancelled') throw conflict('meeting_cancelled');
-      const existing = await wsFirst<{ id: string }>(
-        ctx,
-        `SELECT id FROM ws_meeting_note WHERE meeting_id = :id AND author_person_id = :me AND visibility = :visibility ORDER BY created_at, id LIMIT 1`,
-        { id: row.id, me: ctx.actor.personId, visibility: body.visibility },
-      );
-      if (body.body === '') {
-        if (existing !== null) {
-          // removing a note another request has just removed changes nothing, so records nothing
-          await wsWrite(ctx, [prepare(ctx.db, 'DELETE FROM ws_meeting_note WHERE id = :note AND author_person_id = :me', { note: existing.id, me: ctx.actor.personId })], {
-            audit: meetingAudit(ctx, [existing.id], ['body', body.visibility], 'ws_meeting_note', CHANGED),
-          });
-        }
-        return { note: null };
-      }
-      const id = existing?.id ?? uuid();
-      const bodyCt = await seal(ctx, body.body, noteAt(id));
       // One note a person, meeting and visibility, held by the write itself (no unique key backs it): a first save only if
-      // there is still none, and a replacement only if the note is still there. A save that lost to another asks to be
-      // tried again, rather than making a second note or storing nothing.
-      const statement =
-        existing === null
-          ? prepare(
-              ctx.db,
-              `INSERT INTO ws_meeting_note (id, meeting_id, author_person_id, visibility, body_ct, created_at, updated_at) VALUES (:id, :meeting, :me, :visibility, :body, :at, :at)`,
-              { id, meeting: row.id, me: ctx.actor.personId, visibility: body.visibility, body: bodyCt, at: ctx.now },
-            )
-          : prepare(ctx.db, 'UPDATE ws_meeting_note SET body_ct = :body, updated_at = :at WHERE id = :id AND author_person_id = :me', {
-              id,
-              me: ctx.actor.personId,
-              body: bodyCt,
-              at: ctx.now,
+      // there is still none, and a replacement only if the note is still there. A save that lost a race to another save or
+      // a removal of the same note reads the note again and writes once more, so the answer is the one it always was.
+      const save = async (): Promise<WsMeetingNote | null> => {
+        const existing = await wsFirst<{ id: string }>(
+          ctx,
+          `SELECT id FROM ws_meeting_note WHERE meeting_id = :id AND author_person_id = :me AND visibility = :visibility ORDER BY created_at, id LIMIT 1`,
+          { id: row.id, me: ctx.actor.personId, visibility: body.visibility },
+        );
+        if (body.body === '') {
+          if (existing !== null) {
+            // removing a note another request has just removed changes nothing, so records nothing
+            await wsWrite(ctx, [prepare(ctx.db, 'DELETE FROM ws_meeting_note WHERE id = :note AND author_person_id = :me', { note: existing.id, me: ctx.actor.personId })], {
+              audit: meetingAudit(ctx, [existing.id], ['body', body.visibility], 'ws_meeting_note', CHANGED),
             });
-      await wsWrite(ctx, [statement], {
-        audit: meetingAudit(ctx, [id], ['body', body.visibility], 'ws_meeting_note'),
-        guards: [
+          }
+          return null;
+        }
+        const id = existing?.id ?? uuid();
+        const bodyCt = await seal(ctx, body.body, noteAt(id));
+        const statement =
           existing === null
-            ? {
-                ok: `NOT EXISTS (SELECT 1 FROM ws_meeting_note n WHERE n.meeting_id = :gMeeting AND n.author_person_id = :gMe AND n.visibility = :gVisibility)`,
-                params: { gMeeting: row.id, gMe: ctx.actor.personId, gVisibility: body.visibility },
-                error: () => conflict('meeting_note_changed'),
-              }
-            : {
-                ok: `EXISTS (SELECT 1 FROM ws_meeting_note n WHERE n.id = :gNote AND n.author_person_id = :gMe)`,
-                params: { gNote: id, gMe: ctx.actor.personId },
-                error: () => conflict('meeting_note_changed'),
-              },
-        ],
-      });
-      const note: WsMeetingNote = { id, authorId: ctx.actor.personId, visibility: body.visibility, body: body.body, updatedAt: ctx.now };
+            ? prepare(
+                ctx.db,
+                `INSERT INTO ws_meeting_note (id, meeting_id, author_person_id, visibility, body_ct, created_at, updated_at) VALUES (:id, :meeting, :me, :visibility, :body, :at, :at)`,
+                { id, meeting: row.id, me: ctx.actor.personId, visibility: body.visibility, body: bodyCt, at: ctx.now },
+              )
+            : prepare(ctx.db, 'UPDATE ws_meeting_note SET body_ct = :body, updated_at = :at WHERE id = :id AND author_person_id = :me', {
+                id,
+                me: ctx.actor.personId,
+                body: bodyCt,
+                at: ctx.now,
+              });
+        await wsWrite(ctx, [statement], {
+          audit: meetingAudit(ctx, [id], ['body', body.visibility], 'ws_meeting_note'),
+          guards: [
+            existing === null
+              ? {
+                  ok: `NOT EXISTS (SELECT 1 FROM ws_meeting_note n WHERE n.meeting_id = :gMeeting AND n.author_person_id = :gMe AND n.visibility = :gVisibility)`,
+                  params: { gMeeting: row.id, gMe: ctx.actor.personId, gVisibility: body.visibility },
+                  error: () => conflict('meeting_note_changed'),
+                }
+              : {
+                  ok: `EXISTS (SELECT 1 FROM ws_meeting_note n WHERE n.id = :gNote AND n.author_person_id = :gMe)`,
+                  params: { gNote: id, gMe: ctx.actor.personId },
+                  error: () => conflict('meeting_note_changed'),
+                },
+          ],
+        });
+        return { id, authorId: ctx.actor.personId, visibility: body.visibility, body: body.body, updatedAt: ctx.now };
+      };
+      let note: WsMeetingNote | null;
+      try {
+        note = await save();
+      } catch (e) {
+        if (!(e instanceof AppError) || e.reason !== 'meeting_note_changed') throw e;
+        note = await save();
+      }
       return { note };
     },
     { content: true },

@@ -70,7 +70,8 @@ export function openItemsOf(ctx: WsContext, meetingId: string): Promise<ItemRow[
  * Statements that copy `items` of `from` to the end of `toMeetingId`'s agenda and action items. Needs the content keys.
  * The copies carry the author, owner and due date; the originals stay as they were, marked as moved on by the copy.
  * Only as many of each kind move as the target has `room` for, in the order they stand, so no meeting ever holds more
- * than the limit; the rest stay open where they were, still in the action items list.
+ * than the limit; the rest stay open where they were, still in the action items list. `room` is what was read; each copy
+ * also counts the target's items as the batch runs, so an item added there in between cannot take it past the limit.
  */
 export async function carryStmts(
   ctx: WsContext,
@@ -95,7 +96,8 @@ export async function carryStmts(
       `INSERT INTO ws_meeting_item (id, meeting_id, kind, text_ct, author_person_id, owner_person_id, due_on, done, ordinal, carried_from_item_id, created_at, updated_at)
        SELECT :id, :meeting, :kind, :text, :author, :owner, :due, 0,
               COALESCE((SELECT MAX(x.ordinal) FROM ws_meeting_item x WHERE x.meeting_id = :meeting AND x.kind = :kind), -1) + 1,
-              :from, :at, :at WHERE ${when.sql}`,
+              :from, :at, :at WHERE ${when.sql}
+               AND (SELECT COUNT(*) FROM ws_meeting_item k WHERE k.meeting_id = :meeting AND k.kind = :kind) < :cap`,
       {
         id,
         meeting: toMeetingId,
@@ -106,6 +108,7 @@ export async function carryStmts(
         due: item.due_on,
         from: item.id,
         at: ctx.now,
+        cap: WS_MEETING_LIMITS.itemsPerKind,
         ...when.params,
       },
     ),

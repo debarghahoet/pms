@@ -74,22 +74,25 @@ describe('an item changed or removed after another request removed it', () => {
 describe('a note saved or removed at the same moment as another save', () => {
   const save = (who: TestPerson, meeting: string, text: string) => () => run(who, 'API-251', { params: { id: meeting }, body: { visibility: 'shared', body: text } });
 
-  it('never makes a second note: the later first save is told to try again', async () => {
+  it('never makes a second note: a first save that lost a race replaces the one that won, and answers as before', async () => {
     const meeting = await schedule();
     const ctx = await victim(org.managerA, save(org.managerA, meeting, 'First'));
-    await expect(call(meetingsEndpoints, 'API-251', ctx, { params: { id: meeting }, body: { visibility: 'shared', body: 'Second' } })).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
+    await expect(call(meetingsEndpoints, 'API-251', ctx, { params: { id: meeting }, body: { visibility: 'shared', body: 'Second' } })).resolves.toMatchObject({
+      note: { body: 'Second', visibility: 'shared' },
+    });
     expect(await rows(`SELECT id FROM ws_meeting_note WHERE meeting_id = ?1 AND author_person_id = ?2`, meeting, org.managerA.id)).toHaveLength(1);
-    // and trying again replaces it
-    await save(org.managerA, meeting, 'Second')();
-    expect(await rows(`SELECT id FROM ws_meeting_note WHERE meeting_id = ?1 AND author_person_id = ?2`, meeting, org.managerA.id)).toHaveLength(1);
+    // the note holds the second text: reading it back opens under the stored note's own id
+    const read = await run<{ content: { notes: { body: string }[] } }>(org.managerA, 'API-243', { params: { id: meeting } });
+    expect(read.content.notes.map((n) => n.body)).toEqual(['Second']);
   });
 
-  it('is told to try again when the note it replaces was removed', async () => {
+  it('stores a save whose note was removed at that moment, as a new note', async () => {
     const meeting = await schedule();
     await save(org.managerA, meeting, 'First')();
     const ctx = await victim(org.managerA, save(org.managerA, meeting, ''));
-    await expect(call(meetingsEndpoints, 'API-251', ctx, { params: { id: meeting }, body: { visibility: 'shared', body: 'Second' } })).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
-    expect(await rows(`SELECT id FROM ws_meeting_note WHERE meeting_id = ?1`, meeting)).toEqual([]);
+    await expect(call(meetingsEndpoints, 'API-251', ctx, { params: { id: meeting }, body: { visibility: 'shared', body: 'Second' } })).resolves.toMatchObject({ note: { body: 'Second' } });
+    const read = await run<{ content: { notes: { body: string }[] } }>(org.managerA, 'API-243', { params: { id: meeting } });
+    expect(read.content.notes.map((n) => n.body)).toEqual(['Second']);
   });
 
   it('leaves one event for a note removed twice', async () => {
