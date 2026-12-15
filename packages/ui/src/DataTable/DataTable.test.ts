@@ -103,7 +103,7 @@ describe('DataTable', () => {
     expect(screen.getByText('No people yet').tagName).toBe('P');
     expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
     expect(root().dataset['empty']).toBe('true');
-    expect(document.querySelectorAll('[data-component="placeholder"][data-kind="table"] [data-part="row"]:first-of-type > span')).toHaveLength(COLUMNS.length);
+    expect(document.querySelector('[data-component="placeholder"][data-kind="table"] [data-part="row"]')?.children).toHaveLength(COLUMNS.length);
   });
 
   it('with no rows and no empty content, renders just the header', () => {
@@ -198,7 +198,7 @@ describe('DataTable', () => {
     expect(block('.cell')).toMatch(/grid-column:\s*1 \/ -1;/);
     expect(block('.cellLabel')).toMatch(/overflow-wrap:\s*normal;/);                              // "Assessment", never "Assess / ment"
     // every cell, the title line too: nothing in a stacked row is cut (O-13)
-    const value = /\.root\[data-truncate\] \.cell {([^}]*)}/.exec(stacked)?.[1] ?? '';
+    const value = /\.root\[data-truncate\] \.row > \.cell {([^}]*)}/.exec(stacked)?.[1] ?? '';
     expect(value).toMatch(/white-space:\s*normal;/);
     expect(value).toMatch(/overflow:\s*visible;/);
     expect(stacked).toMatch(/> \.content {[^}]*flex-wrap:\s*wrap;/);
@@ -314,7 +314,7 @@ describe('DataTable', () => {
     const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
     const stacked = /@media \(width < 600px\) {([\s\S]*)}\s*}\s*$/.exec(source)?.[1] ?? '';
     // the rule that reaches the boxes inside .content (an app's one-line `white-space: nowrap` wrapper), above a single class's specificity
-    const reach = /\.root \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) > \.content :where\([^)]*\)[^{]*{([^}]*)}/.exec(stacked);
+    const reach = /\.root \.row > \.cell > \.content :where\([^)]*\)[^{]*{([^}]*)}/.exec(stacked);
     expect(reach?.[1]).toMatch(/min-inline-size:\s*0;/);
     expect(reach?.[1]).toMatch(/white-space:\s*normal;/);
     expect(reach?.[1]).toMatch(/overflow-wrap:\s*anywhere;/);

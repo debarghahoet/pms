@@ -92,14 +92,14 @@ describe('every empty path holds a placeholder', () => {
     cleanup();
     render(h(EmptyCard, { heading: 'Goals', message: 'No goals yet.', kind: 'table', columns: COLUMNS }));
     only('table');
-    expect(ghosts()[0]?.querySelectorAll('[data-part="row"]:first-of-type > span')).toHaveLength(4);
+    expect(ghosts()[0]?.querySelector('[data-part="row"]')?.children).toHaveLength(4);
   });
 
   it('an empty table is its ghost in its own columns and the line over it: no header row of labels, no second ghost', () => {
     const columns = [{ id: 'a', header: 'A', cell: () => null }, { id: 'b', header: 'B', align: 'end' as const, cell: () => null }];
     render(h(DataTable, { caption: 'Targets', columns, rows: [], rowKey: () => 'x', empty: { message: 'No targets this quarter.' } }));
     expect(ghosts().map((g) => g.getAttribute('data-kind'))).toEqual(['table']);
-    expect(ghosts()[0]?.querySelectorAll('[data-part="row"]:first-of-type > span')).toHaveLength(2);
+    expect(ghosts()[0]?.querySelector('[data-part="row"]')?.children).toHaveLength(2);
     expect(document.querySelector('thead')).toBeNull();
     expect(document.querySelector('[data-component="empty-body"] p')?.textContent).toBe('No targets this quarter.'); // the same body an empty card of a table has
     expect(screen.getByText('No targets this quarter.')).toBeTruthy();

@@ -135,6 +135,7 @@
 
   /* lists and tables: three rows in the row's shape, outlined and dashed (the skeleton's rows are flat fills) */
   .rows {
+    --tracks: minmax(0, 1fr);                                 /* a table's ghost sets its columns here, from the table's own */
     display: grid;
     align-content: start;
     gap: var(--space-2);
