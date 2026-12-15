@@ -57,7 +57,7 @@ describe('expectOneLineRows', () => {
   });
 
   it('reads no rows from a skeleton or an empty body', () => {
-    render(h(DataTable<Row>, { caption: 'Empty', columns: [{ id: 'name', header: 'Name', cell: (row: Row) => row.name }], rows: [], rowKey: (row) => row.id, empty: h('p', null, 'None yet') }));
-    expect(dataRows(screen.getByRole('table', { name: 'Empty' }))).toHaveLength(0);
+    render(h(DataTable<Row>, { caption: 'Empty', columns: [{ id: 'name', header: 'Name', cell: (row: Row) => row.name }], rows: [], rowKey: (row) => row.id, empty: { message: 'None yet' } }));
+    expect(dataRows(screen.getByRole('group', { name: 'Empty' }))).toHaveLength(0);
   });
 });

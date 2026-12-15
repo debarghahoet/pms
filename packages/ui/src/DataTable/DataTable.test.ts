@@ -78,7 +78,7 @@ describe('DataTable', () => {
   });
 
   it('while loading shows 5 rows of bars in the real cells, busy, then the rows in the same table', () => {
-    const { rerender } = render(table({ rows: [], loading: true, empty: h('p', null, 'No people yet') }));
+    const { rerender } = render(table({ rows: [], loading: true, empty: { message: 'No people yet' } }));
     expect(root().getAttribute('aria-busy')).toBe('true');
     expect(root().dataset['skeleton']).toBe('pending');
     expect(bodyRows()).toHaveLength(SKELETON_ROWS);
@@ -96,13 +96,14 @@ describe('DataTable', () => {
     expect(document.querySelector('[data-component="skeleton-bar"]')).toBeNull();
   });
 
-  it('shows the empty content in one cell across the columns when there are no rows', () => {
-    render(table({ rows: [], empty: h('p', null, 'No people yet') }));
-    expect(bodyRows()).toHaveLength(1);
-    const cell = within(bodyRows()[0]!).getByRole('cell');
-    expect(cell.getAttribute('colspan')).toBe('4');
-    expect(cell.textContent).toBe('No people yet');
-    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
+  it('with no rows it is its ghost in its own columns with the line over it: no header row, no body row (O-02)', () => {
+    render(table({ rows: [], empty: { message: 'No people yet', action: h('button', null, 'Add people') } }));
+    expect(document.querySelector('thead')).toBeNull();
+    expect(bodyRows()).toHaveLength(0);
+    expect(screen.getByText('No people yet').tagName).toBe('P');
+    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
+    expect(root().dataset['empty']).toBe('true');
+    expect(document.querySelectorAll('[data-component="placeholder"][data-kind="table"] [data-part="row"]:first-of-type > span')).toHaveLength(COLUMNS.length);
   });
 
   it('with no rows and no empty content, renders just the header', () => {
