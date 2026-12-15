@@ -1,8 +1,8 @@
 // The feedback area's reads. The overview is the main page's (read on every arrival, in memory only); a request's
 // detail and results are read by the drawer and by the results and response pages. Keys start with 'feedback', so one
 // invalidation of ['feedback'] after a write reads all of them again.
-import { WS_FEEDBACK_ENDPOINTS, type WsFeedbackSettings } from '@pms/contracts/api';
-import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
+import { WS_FEEDBACK_ENDPOINTS, type WsFeedbackSettings, type WsFeedbackToGive } from '@pms/contracts/api';
+import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
 import { type Loaded, loadQuery } from '../../shared/load.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
@@ -52,4 +52,11 @@ export function useRequestDetail(id: string | undefined) {
 export function useRequestResults(id: string, enabled: boolean) {
   const { api } = useWorkspace();
   return useQuery({ ...resultsQuery(api, id), enabled });
+}
+
+/** The signed-in person's To-give row for a request, if the lists are already read (the cache only: nothing is fetched). */
+export function useToGiveRow(id: string): WsFeedbackToGive | undefined {
+  const { api } = useWorkspace();
+  const queryClient = useQueryClient();
+  return queryClient.getQueryData(overviewQuery(api).queryKey)?.toGive.find((row) => row.requestId === id);
 }

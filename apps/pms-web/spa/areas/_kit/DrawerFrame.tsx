@@ -22,10 +22,15 @@ export interface DrawerPendingProps {
   steps?: StepButtonLabels;
   /** The form keeps a line for its autosave status (a draft does; a form sent once does not): so does its loading state. */
   status?: boolean;
+  /**
+   * For a request that will not be a form (it is closed): the footer is the notice's, Close alone in the place `DrawerNotice` puts it, and
+   * this is Close's word. The buttons, the hint and `steps` are then not drawn.
+   */
+  close?: string;
 }
 
 /** The loading state: a line, a field and a block, as bars, over the footer the form will have, its buttons held. */
-export function DrawerPending({ label, reason, action, end, hint, steps, status = false }: DrawerPendingProps): ReactNode {
+export function DrawerPending({ label, reason, action, end, hint, steps, status = false, close }: DrawerPendingProps): ReactNode {
   const reasonId = useId();
   const skeleton = useSkeleton(true); // the bars show after 300 ms, as every skeleton's do; the boxes are there from the first paint
   return (
@@ -47,37 +52,55 @@ export function DrawerPending({ label, reason, action, end, hint, steps, status 
           </div>
         </div>
       </DrawerBody>
-      <DrawerFooter>
-        <ActionBar
-          position="drawer"
-          {...(status ? { status: '' } : {})}
-          {...(hint === undefined ? {} : { hint })}
-          {...(end === undefined
-            ? {}
-            : {
-                end: (
-                  <Button variant="quiet" disabledReasonId={reasonId}>
-                    {end}
-                  </Button>
-                ),
-              })}
-        >
-          {steps !== undefined ? (
-            <StepButtons index={0} total={2} labels={steps} onChange={() => undefined} heldReasonId={reasonId}>
-              {action === undefined ? undefined : (
-                <Button variant="primary" disabledReasonId={reasonId}>
-                  {action}
-                </Button>
-              )}
-            </StepButtons>
-          ) : action === undefined ? null : (
-            <Button variant="primary" disabledReasonId={reasonId}>
-              {action}
-            </Button>
-          )}
-        </ActionBar>
-      </DrawerFooter>
+      {close !== undefined ? <NoticeFooter close={close} status={status} /> : <HeldFooter reasonId={reasonId} action={action} end={end} hint={hint} steps={steps} status={status} />}
     </>
+  );
+}
+
+/** The form's footer, its buttons held. */
+function HeldFooter({ reasonId, action, end, hint, steps, status }: Partial<Record<'action' | 'end' | 'hint', string | undefined>> & { steps: StepButtonLabels | undefined } & { reasonId: string; status: boolean }): ReactNode {
+  return (
+    <DrawerFooter>
+      <ActionBar
+        position="drawer"
+        {...(status ? { status: '' } : {})}
+        {...(hint === undefined ? {} : { hint })}
+        {...(end === undefined
+          ? {}
+          : {
+              end: (
+                <Button variant="quiet" disabledReasonId={reasonId}>
+                  {end}
+                </Button>
+              ),
+            })}
+      >
+        {steps !== undefined ? (
+          <StepButtons index={0} total={2} labels={steps} onChange={() => undefined} heldReasonId={reasonId}>
+            {action === undefined ? undefined : (
+              <Button variant="primary" disabledReasonId={reasonId}>
+                {action}
+              </Button>
+            )}
+          </StepButtons>
+        ) : action === undefined ? null : (
+          <Button variant="primary" disabledReasonId={reasonId}>
+            {action}
+          </Button>
+        )}
+      </ActionBar>
+    </DrawerFooter>
+  );
+}
+
+/** The footer of a message: Close alone, in the one bar a form's footer is. */
+function NoticeFooter({ close, status }: { close: string; status: boolean }): ReactNode {
+  return (
+    <DrawerFooter>
+      <ActionBar position="drawer" {...(status ? { status: '' } : {})}>
+        <Button slot="close">{close}</Button>
+      </ActionBar>
+    </DrawerFooter>
   );
 }
 
@@ -95,11 +118,7 @@ export function DrawerNotice({ label, children, close, status = false }: DrawerN
   return (
     <>
       <DrawerBody label={label}>{children}</DrawerBody>
-      <DrawerFooter>
-        <ActionBar position="drawer" {...(status ? { status: '' } : {})}>
-          <Button slot="close">{close}</Button>
-        </ActionBar>
-      </DrawerFooter>
+      <NoticeFooter close={close} status={status} />
     </>
   );
 }

@@ -8,7 +8,8 @@ import { drawerBox } from '../../../testing/drawerBox.ts';
 import { apiError, on, signedIn } from '../../../testing/fakeWorker.ts';
 import { dueText } from '../common/dates.ts';
 import { FEEDBACK } from '../copy.ts';
-import { rememberSteps } from './formShape.ts';
+import { SHORT_FORM } from '../../_kit/StepBody.tsx';
+import { heldFooterOf, rememberSteps } from './formShape.ts';
 import { DETAIL, FAR, OVERVIEW, QUESTIONS, REQ, detail, openFeedback, overview, posts, press, useFeedbackTestSetup } from '../fixtures.ts';
 
 useFeedbackTestSetup();
@@ -129,30 +130,86 @@ describe('Feedback: the response drawer', () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ request: REQ.give }));
     expect(await screen.findByRole('dialog', { name: 'Feedback for Report A1' })).toBeTruthy();
   });
+});
 
-  it.each([
-    ['a long request, which comes a part at a time', LONG, true, 3],
-    ['a short one, whole', DETAIL, false, 2],
-  ])('is the same box while the request loads as when it has loaded, for %s: panel, one scrolling body, and the footer in the same slots (O-32)', async (_name, loaded, stepped, buttons) => {
-    rememberSteps(stepped);
+/** The words of the footer's buttons, in order, that are drawn (a held send waiting in a slot is not). */
+const footerWords = (panel: HTMLElement): string[] => {
+  const bar = panel.querySelector<HTMLElement>('[data-component="action-bar"]');
+  return bar === null ? [] : within(bar).queryAllByRole('button').filter((button) => button.dataset['hidden'] === undefined).map((button) => button.textContent ?? '');
+};
+const hintOf = (panel: HTMLElement): string | null => within(panel).queryByText(T.hint)?.textContent ?? null;
+
+describe('Feedback: the footer held while the request loads is the one it will have (zero layout shift)', () => {
+  const row = OVERVIEW.toGive[0]!;
+  const FIVE = [...QUESTIONS, ...LONG.questions.slice(3)];
+  const mineOf = (state: 'pending' | 'submitted' | 'declined') => ({ ...DETAIL.mine!, state, answers: state === 'submitted' ? [{ questionId: 'delivers', rating: 5, text: null }] : [] });
+  const CASES: Array<{ name: string; row: Partial<typeof row>; loaded: WsFeedbackDetail; words: string[]; stale?: boolean }> = [
+    { name: 'four questions or fewer: one part, the send alone with Decline', row: { questionCount: 3 }, loaded: DETAIL, words: [T.decline, T.submit], stale: true },
+    { name: 'exactly four questions is still one part', row: { questionCount: 4 }, loaded: { ...DETAIL, questions: [...QUESTIONS, LONG.questions[3]!] }, words: [T.decline, T.submit], stale: true },
+    { name: 'five questions: a part at a time', row: { questionCount: 5 }, loaded: { ...DETAIL, questions: FIVE }, words: [T.decline, T.steps.previous, T.steps.next] },
+    { name: 'already answered: the update, and no Decline', row: { questionCount: 3, state: 'submitted' }, loaded: { ...DETAIL, mine: mineOf('submitted') }, words: [T.update], stale: true },
+    { name: 'already answered, a long request: the update in the last part, and no Decline', row: { questionCount: 5, state: 'submitted' }, loaded: { ...DETAIL, questions: FIVE, mine: mineOf('submitted') }, words: [T.steps.previous, T.steps.next] },
+    { name: 'declined: no Decline', row: { questionCount: 3, state: 'declined' }, loaded: { ...DETAIL, mine: mineOf('declined') }, words: [T.submit], stale: true },
+    { name: 'not open: the notice, Close alone', row: { questionCount: 5, requestState: 'closed' }, loaded: { ...DETAIL, state: 'closed', mine: mineOf('submitted') }, words: [T.close], stale: true },
+  ];
+  it.each(CASES)('$name', async ({ row: changes, loaded, words, stale }) => {
+    // the remembered shape is the wrong one on purpose: only the request's own row may decide
+    rememberSteps(stale === true);
     let release: (answer: WsFeedbackDetail) => void = () => undefined;
     const held = new Promise<WsFeedbackDetail>((resolve) => (release = resolve));
-    const worker = signedIn({}, { ...overview(() => OVERVIEW), ...on(WS_FEEDBACK_ENDPOINTS['API-262'], () => held), ...sendsOk });
+    const worker = signedIn({}, { ...overview(() => ({ ...OVERVIEW, toGive: [{ ...row, ...changes }] })), ...on(WS_FEEDBACK_ENDPOINTS['API-262'], () => held), ...sendsOk });
     await openFeedback(worker, OPEN);
     const panel = await drawer();
     expect(panel.querySelector('[data-part="drawer-pending"]')).toBeTruthy();
     const loading = drawerBox(panel);
-    // held, with its reason: a stepped form's Next, a whole form's send
-    const held1 = within(panel).getByRole('button', { name: stepped ? T.steps.next : T.submit });
-    expect(held1.getAttribute('aria-disabled')).toBe('true');
+    const loadingWords = footerWords(panel);
+    const loadingHint = hintOf(panel);
+    expect([...loadingWords].sort()).toEqual([...words].sort());
+    // one panel, one scrolling body, the footer in one bar; a held send is told apart by its reason, not by a silent disabled button
+    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: false, buttons: words.length } });
+    const [first] = within(panel).queryAllByRole('button', { name: words[0] ?? '' });
+    if (!words.includes(T.close)) expect(first?.getAttribute('aria-disabled')).toBe('true');
     await act(async () => release(loaded));
-    await within(panel).findByRole(stepped ? 'radiogroup' : 'textbox', { name: stepped ? new RegExp(QUESTIONS[0]?.text ?? '') : (QUESTIONS[1]?.text ?? '') });
-    expect(panel.querySelector('[data-part="drawer-pending"]')).toBeNull();
+    await waitFor(() => expect(panel.querySelector('[data-part="drawer-pending"]')).toBeNull());
     expect(drawerBox(panel)).toEqual(loading);
-    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: false, buttons } });
+    expect([...footerWords(panel)].sort()).toEqual([...loadingWords].sort());
+    expect(hintOf(panel)).toEqual(loadingHint);
     rememberSteps(true);
   });
 
+  it.each([
+    ['a stepped shape', true, [T.decline, T.steps.previous, T.steps.next]],
+    ['a whole shape', false, [T.decline, T.submit]],
+  ])('holds the shape the last form had when the request is not in the lists that were read (%s)', async (_name, stepped, words) => {
+    rememberSteps(stepped);
+    let release: (answer: WsFeedbackDetail) => void = () => undefined;
+    const held = new Promise<WsFeedbackDetail>((resolve) => (release = resolve));
+    const worker = signedIn({}, { ...overview(() => ({ ...OVERVIEW, toGive: [] })), ...on(WS_FEEDBACK_ENDPOINTS['API-262'], () => held), ...sendsOk });
+    await openFeedback(worker, OPEN);
+    const panel = await drawer();
+    expect([...footerWords(panel)].sort()).toEqual([...words].sort());
+    await act(async () => release(stepped ? LONG : DETAIL));
+    await waitFor(() => expect(panel.querySelector('[data-part="drawer-pending"]')).toBeNull());
+    expect([...footerWords(panel)].sort()).toEqual([...words].sort());
+    rememberSteps(true);
+  });
+
+  it('is decided by the row alone: closed, answered, declined, short and long', () => {
+    rememberSteps(true);
+    expect(heldFooterOf(undefined)).toEqual({ kind: 'form', steps: true, update: false, decline: true });
+    rememberSteps(false);
+    expect(heldFooterOf(undefined)).toEqual({ kind: 'form', steps: false, update: false, decline: true });
+    rememberSteps(true);
+    expect(heldFooterOf({ state: 'pending', requestState: 'open', questionCount: SHORT_FORM })).toEqual({ kind: 'form', steps: false, update: false, decline: true });
+    expect(heldFooterOf({ state: 'pending', requestState: 'open', questionCount: SHORT_FORM + 1 })).toEqual({ kind: 'form', steps: true, update: false, decline: true });
+    expect(heldFooterOf({ state: 'pending', requestState: 'open', questionCount: 0 })).toMatchObject({ steps: false });
+    expect(heldFooterOf({ state: 'submitted', requestState: 'open', questionCount: 3 })).toEqual({ kind: 'form', steps: false, update: true, decline: false });
+    expect(heldFooterOf({ state: 'declined', requestState: 'open', questionCount: 3 })).toEqual({ kind: 'form', steps: false, update: false, decline: false });
+    for (const requestState of ['closed', 'released'] as const) expect(heldFooterOf({ state: 'pending', requestState, questionCount: 9 })).toEqual({ kind: 'notice' });
+  });
+});
+
+describe('Feedback: the response drawer, states', () => {
   it('declines with a reason from the drawer, and closes', async () => {
     const worker = signedIn({}, { ...base(), ...on(WS_FEEDBACK_ENDPOINTS['API-265'], ({ params }) => ({ id: params.id, state: 'declined' as const })) });
     const { router } = await openFeedback(worker, OPEN);
