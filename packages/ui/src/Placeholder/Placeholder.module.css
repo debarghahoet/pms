@@ -155,7 +155,7 @@
   .stub {
     justify-self: start;
     inline-size: 40%;
-    block-size: var(--space-1);
+    min-block-size: var(--space-1);
     border-block-start: var(--size-border) dashed var(--color-border-strong);
   }
   .stub[data-align="end"] {
