@@ -9,6 +9,7 @@ import { PageEmpty, PageError } from '../../../shared/layout.tsx';
 import { CycleToolbar } from '../components/CycleToolbar.tsx';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
 import { useGo } from '../components/useGo.ts';
+import { teamColumns } from '../columns.ts';
 import { REVIEWS } from '../copy.ts';
 import { awaitsAssessment, reviewHref, reviewsHref, sharedDue } from '../model.ts';
 import { useReviewsTab } from '../useReviewsTab.ts';
@@ -42,7 +43,7 @@ export function TeamTab(): ReactNode {
     <ReviewsFrame tabs={tabs} current="team" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
       {cycle === null ? (
-        <PageEmpty title={T.empty.title} placeholder={{ kind: 'rows' }} />
+        <PageEmpty title={T.empty.title} placeholder={{ kind: 'table', columns: teamColumns(false) }} />
       ) : (
         <>
           <CycleToolbar

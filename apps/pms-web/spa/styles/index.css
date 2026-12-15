@@ -64,7 +64,7 @@
   /* A dashboard of cards: the kit's surfaces lift off the tinted canvas by a hairline and the card shadow. No kit surface sets a shadow of its own. */
   [data-component="card"],
   [data-component="stat-tile"][data-surface="card"],
-  [data-component="data-table"],
+  [data-component="data-table"]:not([data-flush]),   /* a flush table sits in a card, which is its edge */
   [data-component="empty-state"][data-bordered] {
     box-shadow: var(--shadow-1);
   }
