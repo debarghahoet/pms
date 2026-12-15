@@ -1,7 +1,7 @@
 // What a cycle's drawer shows: its stage and dates, how far each stage has got, who is in it and what each has done, and the
 // form that gives chosen people more time. The summary the list already had stands in until the cycle's own read arrives.
 import type { WsReviewCycleDetail, WsReviewCycleSummary } from '@pms/contracts/api';
-import { DataTable, InlineMessage, ProgressBar, SkeletonBar, SummaryList } from '@pms/ui';
+import { DataTable, ProgressBar, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { StageChip } from '../components/chips.tsx';

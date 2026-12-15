@@ -49,7 +49,7 @@ describe('SummaryRow', () => {
 
   it('in a fixed card, below 600 px, is one row in a sideways scroll area with the columns kept whole, never a second line in an inner scroll', async () => {
     const source = await moduleCss(new URL('./SummaryRow.module.css', import.meta.url));
-    const phone = /@media \(width < 600px\)\s*{([\s\S]*?)\n  }\n/.exec(source)?.[1] ?? '';
+    const phone = /@media \(width < 600px\)\s*{([\s\S]*?)\n {2}}\n/.exec(source)?.[1] ?? '';
     const list = /:global\(\[data-fixed\]\) \.list\s*{([^}]*)}/.exec(phone)?.[1] ?? '';
     expect(list).toMatch(/grid-auto-flow:\s*column;/);
     expect(list).toMatch(/grid-auto-columns:\s*minmax\([^;]*max-content\);/);

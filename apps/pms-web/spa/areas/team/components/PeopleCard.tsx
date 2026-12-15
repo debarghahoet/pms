@@ -2,7 +2,7 @@
 // foot. Rows are one line at the table's own height; the card is the row's height, so a longer page scrolls inside it under the header.
 // Each row opens the person's summary in a drawer (`?person=`), which links on to their page.
 import type { WsTeamMember } from '@pms/contracts/api';
-import { Avatar, Card, DataTable, EmptyState, ProgressBar } from '@pms/ui';
+import { Avatar, Card, DataTable, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { StateChip } from '../../../shared/status/StateChip.tsx';

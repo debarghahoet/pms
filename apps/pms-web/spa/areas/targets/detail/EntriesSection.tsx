@@ -1,5 +1,5 @@
 import type { WsTarget, WsTargetEntry } from '@pms/contracts/api';
-import { DataTable, type DataTableColumn, EmptyState } from '@pms/ui';
+import { DataTable, type DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { TARGETS } from '../copy.ts';
