@@ -2,7 +2,7 @@ import { type CSSProperties, type MouseEvent, type ReactElement, type ReactNode,
 import { Link as AriaLink, VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import '../motion.css';
-import { Placeholder } from '../Placeholder/Placeholder.tsx';
+import { EmptyBody } from '../Placeholder/Placeholder.tsx';
 import { SKELETON_ROWS, SkeletonBar, type SkeletonBarProps, useSkeleton } from '../Skeleton/Skeleton.tsx';
 import styles from './DataTable.module.css';
 
@@ -25,6 +25,12 @@ export interface DataTableColumn<T> {
   title?: (row: T) => string;
 }
 
+/** What an empty table says: one plain line, and at most one quiet `Button` when the person can fix it. */
+export interface DataTableEmpty {
+  message: string;
+  action?: ReactNode;
+}
+
 export interface DataTableProps<T> {
   /** Names the table. Read by assistive tech; shown above the table only with `showCaption`. */
   caption: string;
@@ -41,8 +47,11 @@ export interface DataTableProps<T> {
   rowHref?: (row: T) => string | undefined;
   /** Shows 5 skeleton rows in the same boxes as real rows. */
   loading?: boolean;
-  /** Shown in the body when there are no rows and it is not loading (an EmptyState). */
-  empty?: ReactNode;
+  /**
+   * With no rows (and not loading) the table is its ghost: the one `table` placeholder in this table's own columns with this line centred over it,
+   * the same body an empty card of a table has (`EmptyCard kind="table"`), and at most one quiet button. No header row of real labels is drawn.
+   */
+  empty?: DataTableEmpty;
   /** regular: 44 px rows (default). compact: 32 px. control: 48 px, which the standard does not have: a control fits a regular row. */
   density?: 'regular' | 'compact' | 'control';
   /**
@@ -142,8 +151,7 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
       : <td key={column.id} role="cell" {...shared}>{inner}</td>;
   };
 
-  // with nothing to show the table is its ghost: no header row of real labels, no body of one cell, but the one placeholder drawn in this
-  // table's own columns with the empty state's line centred over it, the same as an empty card of a table (O-02). The caption stays for assistive tech.
+  // with nothing to show the table is its ghost (O-02): the placeholder in this table's own columns and the line centred over it, as an empty card of a table is
   if (isEmpty && empty !== undefined) {
     return (
       <div
@@ -151,13 +159,14 @@ export function DataTable<T>({ caption, showCaption = false, columns, rows, rowK
         data-component="data-table"
         data-density={density}
         data-empty="true"
+        role="group"
+        aria-label={caption}
         {...(flush ? { 'data-flush': '' } : {})}
-        style={{ '--columns': Math.max(1, columns.length) } as CSSProperties}
       >
-        <VisuallyHidden elementType="span">{caption}</VisuallyHidden>
         <div className={styles.emptyBox}>
-          <Placeholder kind="table" columns={columns} className={styles.ghost} />
-          <div className={styles.emptyOver}>{empty}</div>
+          <EmptyBody kind="table" columns={columns} message={empty.message}>
+            {empty.action}
+          </EmptyBody>
         </div>
       </div>
     );

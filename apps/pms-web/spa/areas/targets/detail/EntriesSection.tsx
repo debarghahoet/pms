@@ -23,7 +23,7 @@ export function EntriesSection({ target, entries }: { target: WsTarget | null; e
         rows={entries}
         rowKey={(row) => row.id}
         loading={target === null}
-        empty={<EmptyState title={TARGETS.details.entriesEmpty} headingLevel={4} placeholder={{ kind: 'rows' }} />}
+        empty={{ message: TARGETS.details.entriesEmpty }}
       />
     </Block>
   );

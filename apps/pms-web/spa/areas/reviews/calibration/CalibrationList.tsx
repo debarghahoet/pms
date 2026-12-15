@@ -84,11 +84,7 @@ export function CalibrationList({ rows, scale, hrefOf, todo, onShow, onShowAll }
         scale={scale}
         hrefOf={hrefOf}
         empty={
-          todo ? (
-            <PageEmpty title={C.tiles.allSet} level={3} placeholder={false} action={<Button variant="quiet" onPress={onShowAll}>{REVIEWS.team.noMatch.action}</Button>} />
-          ) : (
-            <PageEmpty title={C.tiles.nobody} level={3} placeholder={false} />
-          )
+          todo ? { message: C.tiles.allSet, action: <Button variant="quiet" size="sm" onPress={onShowAll}>{REVIEWS.team.noMatch.action}</Button> } : { message: C.tiles.nobody }
         }
       />
     </Card>

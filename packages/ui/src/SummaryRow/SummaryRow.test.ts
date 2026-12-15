@@ -47,14 +47,15 @@ describe('SummaryRow', () => {
     expect(text).toMatch(/mask-image:/);
   });
 
-  it('in a fixed card, below 600 px, is one row that swipes sideways with a column to a stop, never a second line in an inner scroll', async () => {
+  it('in a fixed card, below 600 px, is one row in a sideways scroll area with the columns kept whole, never a second line in an inner scroll', async () => {
     const source = await moduleCss(new URL('./SummaryRow.module.css', import.meta.url));
     const phone = /@media \(width < 600px\)\s*{([\s\S]*?)\n  }\n/.exec(source)?.[1] ?? '';
     const list = /:global\(\[data-fixed\]\) \.list\s*{([^}]*)}/.exec(phone)?.[1] ?? '';
     expect(list).toMatch(/grid-auto-flow:\s*column;/);
-    expect(list).toMatch(/overflow-x:\s*auto;/);
-    expect(list).toMatch(/scroll-snap-type:\s*x mandatory;/);
-    expect(/:global\(\[data-fixed\]\) \.column\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/scroll-snap-align:\s*start;/);
+    expect(list).toMatch(/grid-auto-columns:\s*minmax\([^;]*max-content\);/);
+    expect(list).toMatch(/inline-size:\s*max-content;/);
+    render(h(SummaryRow, { fixed: true, 'aria-label': 'Setup', columns: [{ id: 'a', label: 'People', value: '8' }, { id: 'b', label: 'Departments', value: '3' }] }));
+    expect(document.querySelector('[data-component="summary-row"] [data-component="scroll-area"][data-axis="x"] dl')).not.toBeNull();
   });
 
   it('lays the columns out in equal shares in one row from 1024 px, three across below it and two below 600 px', async () => {

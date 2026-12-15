@@ -1,7 +1,7 @@
 // The team's reviews in one cycle as a table: the person, whether their self review is in, the assessment's state, the grade
 // the manager proposed and what is due. A row opens the review.
 import type { WsReviewTeamItem, WsReviewState } from '@pms/contracts/api';
-import { DataTable } from '@pms/ui';
+import { DataTable, type DataTableEmpty } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { GradeTag } from '../components/chips.tsx';
 import { DueText } from '../components/DueText.tsx';
@@ -28,7 +28,7 @@ export interface TeamTableProps {
   /** A Due column, for when the rows' dates differ: a date everyone shares is said once, above the table. */
   showDue: boolean;
   /** What shows when there are no rows. */
-  empty: ReactNode;
+  empty: DataTableEmpty;
 }
 
 export function TeamTable({ rows, state, today, showDue, empty }: TeamTableProps): ReactNode {

@@ -36,19 +36,13 @@ export function TeamTab(): ReactNode {
       </Button>
     );
 
-  const noMatch = (
-    <PageEmpty title={T.noMatch.title} level={3} placeholder={false} action={<Button variant="quiet" onPress={() => go(reviewsHref({ ...search, tab: 'team' }, { show: undefined }))}>{T.noMatch.action}</Button>} />
-  );
-  /** Nothing to review yet: an h2 under the page's title when it stands alone, an h3 inside the table's card. */
-  const nothing = (level: 2 | 3): ReactNode => (
-    <PageEmpty title={T.empty.title} level={level} placeholder={level === 3 ? false : { kind: 'rows' }} />
-  );
+  const noMatch = { message: T.noMatch.title, action: <Button variant="quiet" size="sm" onPress={() => go(reviewsHref({ ...search, tab: 'team' }, { show: undefined }))}>{T.noMatch.action}</Button> };
 
   return (
     <ReviewsFrame tabs={tabs} current="team" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
       {cycle === null ? (
-        nothing(2)
+        <PageEmpty title={T.empty.title} placeholder={{ kind: 'rows' }} />
       ) : (
         <>
           <CycleToolbar
@@ -70,7 +64,7 @@ export function TeamTab(): ReactNode {
           {/* a card of the chart row's height: what does not fit scrolls inside it and the pager sits in its foot, so the card never grows */}
           <DashRow height="chart" columns="1" tour="reviews.list">
             <Card as="section" fixed icon="users" heading={T.heading} footer={paged.pager}>
-              <TeamTable rows={paged.rows} state={cycle.state} today={today} showDue={!oneDue} empty={all.length > 0 ? noMatch : nothing(3)} />
+              <TeamTable rows={paged.rows} state={cycle.state} today={today} showDue={!oneDue} empty={all.length > 0 ? noMatch : { message: T.empty.title }} />
             </Card>
           </DashRow>
         </>

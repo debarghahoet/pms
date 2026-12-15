@@ -77,7 +77,7 @@ export type { EmptyBodyProps, PlaceholderColumn, PlaceholderKind, PlaceholderPro
 export { EmptyCard } from './Card/EmptyCard.tsx';
 export type { EmptyCardProps } from './Card/EmptyCard.tsx';
 export { DataTable, columnOrderViolations } from './DataTable/DataTable.tsx';
-export type { DataTableColumn, DataTableProps } from './DataTable/DataTable.tsx';
+export type { DataTableColumn, DataTableEmpty, DataTableProps } from './DataTable/DataTable.tsx';
 export { EmptyState } from './EmptyState/EmptyState.tsx';
 export type { EmptyStateProps } from './EmptyState/EmptyState.tsx';
 export { clampPercent } from './format.ts';

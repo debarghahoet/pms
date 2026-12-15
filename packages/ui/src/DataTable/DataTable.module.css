@@ -206,38 +206,19 @@
 
   /* an empty table is its ghost (the placeholder in the table's own columns) with the empty state's line centred over it, no header row and no blank
      strip; it keeps the 5 skeleton rows' height (5 × 44) and, in a card, fills the card's body */
-  .root[data-empty] {
-    display: grid;
-  }
   .root[data-empty][data-flush] {
     block-size: 100%;
   }
   .emptyBox {
-    position: relative;                                       /* the placeholder fills it, the empty state sits over it */
-    display: grid;
-    align-content: center;
+    box-sizing: border-box;
+    block-size: 100%;
     min-block-size: calc(var(--size-row-regular) * 5);
-  }
-  .emptyOver {
-    position: relative;
-    display: grid;
-    min-inline-size: 0;
-  }
-  /* the table owns the placeholder: an empty state in its body brings none of its own */
-  .emptyOver [data-component="placeholder"] {
-    display: none;
   }
   .root[data-density="compact"] .emptyBox {
     min-block-size: calc(var(--size-row-compact) * 5);
   }
   .root[data-density="control"] .emptyBox {
     min-block-size: calc(var(--size-row-control) * 5);
-  }
-  /* An empty state in the table's body is part of the table: the table's frame is its only border, not a card in a card. */
-  .emptyBox [data-component="empty-state"][data-bordered] {
-    border-color: transparent;
-    background-color: transparent;
-    box-shadow: none;
   }
 
   /* below 600 px: no header row; each row is a card of "label  value" lines, the row header first as its title */

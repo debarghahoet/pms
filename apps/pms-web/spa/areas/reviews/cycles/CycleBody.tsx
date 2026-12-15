@@ -55,7 +55,7 @@ export function CycleBody({ detail, summary, today, viewOnly }: CycleBodyProps):
           loading={detail === null}
           rows={detail?.people ?? []}
           rowKey={(row) => row.id}
-          empty={<InlineMessage variant="info">{D.empty}</InlineMessage>}
+          empty={{ message: D.empty }}
           columns={[
             { id: 'person', header: D.columns.person, width: '34%', cell: (row) => <PersonCell name={row.subject.displayName} /> },
             // the manager has a column of its own: who writes each assessment is read down it, not under a name
