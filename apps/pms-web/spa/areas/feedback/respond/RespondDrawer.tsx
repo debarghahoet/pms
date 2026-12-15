@@ -13,9 +13,9 @@ import { DrawerNotice, DrawerPending } from '../../_kit/DrawerFrame.tsx';
 import { AnswerList } from '../common/AnswerList.tsx';
 import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
-import { useRequestDetail } from '../queries.ts';
+import { useRequestDetail, useToGiveRow } from '../queries.ts';
 import type { Draft } from './answers.ts';
-import { expectsSteps } from './formShape.ts';
+import { type HeldFooter, heldFooterOf } from './formShape.ts';
 import { ResponseForm } from './ResponseForm.tsx';
 
 const T = FEEDBACK.respond;
@@ -39,6 +39,21 @@ function Closed({ detail, mine }: { detail: WsFeedbackDetail; mine: NonNullable<
   );
 }
 
+/** The loading state, over the footer the loaded drawer will have: a form's (in parts or whole, send or update, with Decline or not) or Close alone. */
+function Pending({ footer }: { footer: HeldFooter }): ReactNode {
+  if (footer.kind === 'notice') return <DrawerPending label={T.titleLoading} reason={T.loading} close={T.close} />;
+  return (
+    <DrawerPending
+      label={T.titleLoading}
+      reason={T.loading}
+      action={footer.update ? T.update : T.submit}
+      {...(footer.steps ? { steps: T.steps } : {})}
+      {...(footer.decline ? { end: T.decline } : {})}
+      hint={T.hint}
+    />
+  );
+}
+
 /** What a reviewer typed and has not sent: kept by the drawer's owner, which outlives a close, until it is sent. */
 interface Typed {
   id: string;
@@ -49,6 +64,7 @@ function RespondContent({ id, typed, onTyped }: { id: string; typed: Draft | nul
   const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const read = useRequestDetail(viewOnly ? undefined : id);
+  const row = useToGiveRow(id);
   // the form starts from the request as the server holds it as the drawer opens, once: a later read (the window gaining focus) must not
   // replace what the person has typed, and a cached copy from before an earlier answer is not what they start from
   const [opened, setOpened] = useState<WsFeedbackDetail | null>(null);
@@ -60,8 +76,9 @@ function RespondContent({ id, typed, onTyped }: { id: string; typed: Draft | nul
 
   if (viewOnly) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;
   if (read.isError && opened === null) return <Said><InlineMessage variant={isMissing(read.error) ? 'info' : 'error'}>{isMissing(read.error) ? FEEDBACK.drawer.missing : T.failed}</InlineMessage></Said>;
-  // the held footer is the shape the form's was last time (a request of many questions comes a part at a time), so nothing moves when it arrives
-  if (opened === null) return <DrawerPending label={T.titleLoading} reason={T.loading} action={T.submit} {...(expectsSteps() ? { steps: T.steps } : {})} end={T.decline} hint={T.hint} />;
+  // the held footer is the one the request will have, from its row in the lists (its questions, whether it is answered or declined, closed),
+  // or the shape the last form had when the lists are not read: so nothing moves when the request arrives
+  if (opened === null) return <Pending footer={heldFooterOf(row)} />;
   const mine = opened.mine;
   if (mine === null) return <Said><InlineMessage variant="info">{`${T.notReviewer.title}. ${T.notReviewer.body}`}</InlineMessage></Said>;
   if (mine.withheld) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;

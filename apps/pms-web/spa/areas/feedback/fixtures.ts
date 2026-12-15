@@ -59,7 +59,7 @@ export const QUESTIONS = [
 ];
 
 export const OVERVIEW: WsFeedbackOverview = {
-  toGive: [{ requestId: REQ.give, title: 'Feedback for Report A1', subject: REPORT, relationship: 'peer', state: 'pending', requestState: 'open', dueOn: FAR, anonymity: 'anonymous' }],
+  toGive: [{ requestId: REQ.give, title: 'Feedback for Report A1', subject: REPORT, relationship: 'peer', state: 'pending', requestState: 'open', dueOn: FAR, anonymity: 'anonymous', questionCount: 3 }],
   aboutMe: [
     { id: REQ.about, kind: 'request', title: 'Feedback for you', state: 'released', dueOn: FAR, anonymity: 'anonymous', requestedBy: MANAGER, releasedAt: NOW_ISH },
     { id: fakeId(105), kind: 'given', title: 'Feedback given', state: 'released', dueOn: null, anonymity: 'named', requestedBy: PEER_1, releasedAt: NOW_ISH },

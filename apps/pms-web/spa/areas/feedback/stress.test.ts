@@ -25,6 +25,7 @@ const BIG: WsFeedbackOverview = {
     requestState: 'open' as const,
     dueOn: FAR,
     anonymity: 'anonymous' as const,
+    questionCount: 3,
   })),
 };
 const card = (): HTMLElement => {

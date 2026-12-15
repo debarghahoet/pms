@@ -45,6 +45,8 @@ export const WsFeedbackToGive = z.strictObject({
   requestState: WsFeedbackRequestState,
   dueOn: BusinessDate.nullable(),
   anonymity: WsFeedbackAnonymity,
+  /** How many questions the request asks (as its detail lists them), so the answer drawer knows its footer's shape before it has read the request. */
+  questionCount: z.int().min(0),
 });
 export type WsFeedbackToGive = z.infer<typeof WsFeedbackToGive>;
 

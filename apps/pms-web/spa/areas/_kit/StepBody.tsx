@@ -11,13 +11,16 @@ export const STEP_SHEET: string = styles.sheet ?? '';
 /** A form of this many parts or fewer is one part: it fits a drawer without the step list. Longer ones come a part at a time. */
 export const SHORT_FORM = 4;
 
+/** Whether a form of this many parts comes a part at a time (`oneStepIfShort` leaves it as it is): the footer of one that does has Previous and Next. */
+export const comesInParts = (count: number): boolean => count > SHORT_FORM;
+
 /**
  * `parts` as they are for a long form, and as one part for a short one. `gap` is what sits between the parts of a short form:
  * `groups` when each part is a group of fields (20), `fields` when each is a single field (12).
  */
 export function oneStepIfShort(parts: readonly StepPart[], gap: 'groups' | 'fields'): StepPart[] {
   const first = parts[0];
-  if (first === undefined || parts.length < 2 || parts.length > SHORT_FORM) return [...parts];
+  if (first === undefined || parts.length < 2 || comesInParts(parts.length)) return [...parts];
   return [
     {
       id: 'all',

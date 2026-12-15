@@ -56,9 +56,45 @@ describe('a request stored with no questions', () => {
     const results = await run<WsFeedbackResults>(org.managerA, 'API-263', { params: { id } });
     expect(results.questions).toEqual([]);
     expect(results.ratings).toEqual([]);
+    // its row in To give says none, as the detail does
+    expect((await run<WsFeedbackOverview>(peers[0]!, 'API-260')).toGive).toMatchObject([{ requestId: id, questionCount: 0 }]);
     // leave the database as it was for the tests that count requests
     await rows('DELETE FROM ws_feedback_reviewer WHERE request_id = ?1', id);
     await rows('DELETE FROM ws_feedback_request WHERE id = ?1', id);
+  });
+});
+
+describe('the question count on a To give row', () => {
+  const set = (count: number) => JSON.stringify(Array.from({ length: count }, (_, n) => ({ id: `q${n}`, kind: 'text', text: `Question ${n}`, required: false })));
+  const cleanUp = async (...ids: string[]): Promise<void> => {
+    for (const id of ids) {
+      await rows('DELETE FROM ws_feedback_reviewer WHERE request_id = ?1', id);
+      await rows('DELETE FROM ws_feedback_request WHERE id = ?1', id);
+    }
+  };
+
+  it('is the number of questions the detail lists, for a short set and a long one, read in the one list call', async () => {
+    const short = await start(org.reportA1, org.managerA, [[peers[0]!, 'peer']]);
+    const long = await start(org.reportA1, org.managerA, [[peers[0]!, 'peer']]);
+    await rows('UPDATE ws_feedback_request SET questions_json = ?2 WHERE id = ?1', short, set(3));
+    await rows('UPDATE ws_feedback_request SET questions_json = ?2 WHERE id = ?1', long, set(5));
+    const toGive = (await run<WsFeedbackOverview>(peers[0]!, 'API-260')).toGive;
+    for (const [id, count] of [[short, 3], [long, 5]] as const) {
+      expect(toGive.find((row) => row.requestId === id)?.questionCount).toBe(count);
+      expect((await run<WsFeedbackDetail>(peers[0]!, 'API-262', { params: { id } })).questions).toHaveLength(count);
+    }
+    await cleanUp(short, long);
+  });
+
+  it('counts a stored set that cannot be read as none, and the list still reads (its detail is what refuses it)', async () => {
+    const bad = await start(org.reportA1, org.managerA, [[peers[0]!, 'peer']]);
+    const fine = await start(org.reportA1, org.managerA, [[peers[0]!, 'peer']]);
+    await rows('UPDATE ws_feedback_request SET questions_json = ?2 WHERE id = ?1', bad, '{"not":"a set"}');
+    await rows('UPDATE ws_feedback_request SET questions_json = ?2 WHERE id = ?1', fine, set(2));
+    const toGive = (await run<WsFeedbackOverview>(peers[0]!, 'API-260')).toGive;
+    expect(toGive.find((row) => row.requestId === bad)?.questionCount).toBe(0);
+    expect(toGive.find((row) => row.requestId === fine)?.questionCount).toBe(2);
+    await cleanUp(bad, fine);
   });
 });
 
@@ -77,7 +113,7 @@ describe('the main flow: a request, answers, close, release, and what the subjec
     expect(JSON.parse(stored!.questions_json)).toHaveLength(6);
     expect(stored).toMatchObject({ title: 'Feedback for Report A1', state: 'open' });
     const toGive = (await run<WsFeedbackOverview>(peers[0]!, 'API-260')).toGive;
-    expect(toGive).toMatchObject([{ requestId: id, relationship: 'peer', state: 'pending', requestState: 'open', anonymity: 'anonymous' }]);
+    expect(toGive).toMatchObject([{ requestId: id, relationship: 'peer', state: 'pending', requestState: 'open', anonymity: 'anonymous', questionCount: 6 }]);
     expect(toGive[0]?.subject.displayName).toBe('Report A1');
     // the subject sees it under About me with no counts, and the manager under Requested with progress
     expect((await run<WsFeedbackOverview>(org.reportA1, 'API-260')).aboutMe).toMatchObject([{ id, kind: 'request', state: 'open' }]);
