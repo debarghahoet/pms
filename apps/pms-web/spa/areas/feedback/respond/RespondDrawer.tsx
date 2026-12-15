@@ -15,6 +15,7 @@ import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
 import { useRequestDetail } from '../queries.ts';
 import type { Draft } from './answers.ts';
+import { expectsSteps } from './formShape.ts';
 import { ResponseForm } from './ResponseForm.tsx';
 
 const T = FEEDBACK.respond;
@@ -59,7 +60,8 @@ function RespondContent({ id, typed, onTyped }: { id: string; typed: Draft | nul
 
   if (viewOnly) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;
   if (read.isError && opened === null) return <Said><InlineMessage variant={isMissing(read.error) ? 'info' : 'error'}>{isMissing(read.error) ? FEEDBACK.drawer.missing : T.failed}</InlineMessage></Said>;
-  if (opened === null) return <DrawerPending label={T.titleLoading} reason={T.loading} action={T.submit} end={T.decline} hint={T.hint} />;
+  // the held footer is the shape the form's was last time (a request of many questions comes a part at a time), so nothing moves when it arrives
+  if (opened === null) return <DrawerPending label={T.titleLoading} reason={T.loading} action={T.submit} {...(expectsSteps() ? { steps: T.steps } : {})} end={T.decline} hint={T.hint} />;
   const mine = opened.mine;
   if (mine === null) return <Said><InlineMessage variant="info">{`${T.notReviewer.title}. ${T.notReviewer.body}`}</InlineMessage></Said>;
   if (mine.withheld) return <Said><InlineMessage variant="info">{T.viewOnly}</InlineMessage></Said>;

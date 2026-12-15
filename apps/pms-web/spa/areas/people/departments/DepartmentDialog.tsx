@@ -2,6 +2,7 @@
 // three fields.
 import type { WsPeopleDepartment } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
+import { useOverlayTarget } from '../../../shared/useOverlayTarget.ts';
 import { DepartmentForm } from './DepartmentForm.tsx';
 
 export interface DepartmentDialogProps {
@@ -12,8 +13,11 @@ export interface DepartmentDialogProps {
 }
 
 export function DepartmentDialog({ value, departments, onClose }: DepartmentDialogProps): ReactNode {
-  const existing = value === undefined || value === 'new' ? null : (departments.find((d) => d.id === value) ?? null);
-  const open = value !== undefined && (value === 'new' || existing !== null);
-  // keyed by the address, so each department's dialog starts from its own values
-  return <DepartmentForm key={value ?? 'closed'} open={open} existing={existing} departments={departments} onClose={onClose} />;
+  // the dialog stays mounted as it closes, with what it showed, so the kit's exit fade runs (a key that changed on close would remount it closed: a cut);
+  // each opening starts from its own department's values
+  const target = useOverlayTarget(value);
+  if (target.shown === undefined) return null;
+  const existing = target.shown === 'new' ? null : (departments.find((d) => d.id === target.shown) ?? null);
+  const open = target.open && (value === 'new' || departments.some((d) => d.id === value));
+  return <DepartmentForm key={`${String(target.key)}:${target.shown}`} open={open} existing={existing} departments={departments} onClose={onClose} />;
 }

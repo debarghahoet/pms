@@ -6,6 +6,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { GOALS, type GoalsView } from '../copy.ts';
 import { goalsHref, type GoalsSearch } from '../model.ts';
+import { columnsFor } from './columns.ts';
 import { emptyPlan } from './emptyState.ts';
 
 export interface EmptyGoalsProps {
@@ -21,8 +22,10 @@ export interface EmptyGoalsProps {
 
 export function EmptyGoals({ view, period, search, filteredOut, heading }: EmptyGoalsProps): ReactNode {
   const navigate = useNavigate();
+  // the tabs of goals are one table, so their empty card draws that table's ghost in its own columns; the alignment tree is a hierarchy, a list's ghost
+  const ghost = view === 'alignment' ? ({ kind: 'rows' } as const) : ({ kind: 'table', columns: columnsFor(view) } as const);
   if (filteredOut) {
-    return <EmptyCard icon="goal" heading={heading} message={GOALS.empty.status.title} action={{ label: GOALS.empty.status.action, onPress: () => void navigate({ href: goalsHref(search, { status: undefined }) }) }} />;
+    return <EmptyCard {...ghost} icon="goal" heading={heading} message={GOALS.empty.status.title} action={{ label: GOALS.empty.status.action, onPress: () => void navigate({ href: goalsHref(search, { status: undefined }) }) }} />;
   }
-  return <EmptyCard icon="goal" heading={heading} message={emptyPlan(view, GOALS.period(period)).title} />;
+  return <EmptyCard {...ghost} icon="goal" heading={heading} message={emptyPlan(view, GOALS.period(period)).title} />;
 }

@@ -1,7 +1,7 @@
 // What a cycle's drawer shows: its stage and dates, how far each stage has got, who is in it and what each has done, and the
 // form that gives chosen people more time. The summary the list already had stands in until the cycle's own read arrives.
 import type { WsReviewCycleDetail, WsReviewCycleSummary } from '@pms/contracts/api';
-import { DataTable, InlineMessage, ProgressBar, SkeletonBar, SummaryList } from '@pms/ui';
+import { DataTable, ProgressBar, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { StageChip } from '../components/chips.tsx';
@@ -55,7 +55,7 @@ export function CycleBody({ detail, summary, today, viewOnly }: CycleBodyProps):
           loading={detail === null}
           rows={detail?.people ?? []}
           rowKey={(row) => row.id}
-          empty={<InlineMessage variant="info">{D.empty}</InlineMessage>}
+          empty={{ message: D.empty }}
           columns={[
             { id: 'person', header: D.columns.person, width: '34%', cell: (row) => <PersonCell name={row.subject.displayName} /> },
             // the manager has a column of its own: who writes each assessment is read down it, not under a name

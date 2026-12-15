@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactElement } from 'react';
+import { type CSSProperties, type ReactElement, useId } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { shareOf } from '../chartMath.ts';
 import '../motion.css';
@@ -16,7 +17,7 @@ export interface SegmentBarProps {
   label: string;
   /** The parts. The first is solid indigo, the second mint, the rest pale with a hatch. */
   data: readonly SegmentDatum[];
-  /** The chart in plain words, read with the name; the legend already says every figure. */
+  /** The chart in plain words, read with the name (as the group's description); the legend already says every figure. */
   summary?: string;
   /** Height of the columns' track, from the layout's tokens: a number of 8 px steps (default 12 = 96). */
   className?: string;
@@ -33,9 +34,10 @@ const TONES = ['primary', 'secondary'] as const;
 export function SegmentBar({ label, data, summary, className }: SegmentBarProps): ReactElement {
   const total = data.reduce((sum, d) => sum + amount(d.value), 0);
   const largest = Math.max(1, ...data.map((d) => amount(d.value)));
+  const summaryId = useId();
   const tone = (i: number): 'primary' | 'secondary' | 'soft' => TONES[i] ?? 'soft';
   return (
-    <div className={cx(styles.root, className)} data-component="segment-bar" role="group" aria-label={label}>
+    <div className={cx(styles.root, className)} data-component="segment-bar" role="group" aria-label={label} {...(summary ? { 'aria-describedby': summaryId } : {})}>
       <ul className={styles.columns} style={{ gridTemplateColumns: `repeat(${Math.max(1, data.length)}, minmax(0, 1fr))` }}>
         {data.map((d, i) => (
           <li key={d.label} className={styles.column}>
@@ -55,7 +57,11 @@ export function SegmentBar({ label, data, summary, className }: SegmentBarProps)
           </li>
         ))}
       </ul>
-      {summary ? <span hidden>{summary}</span> : null}
+      {summary ? (
+        <VisuallyHidden elementType="span" id={summaryId}>
+          {summary}
+        </VisuallyHidden>
+      ) : null}
     </div>
   );
 }

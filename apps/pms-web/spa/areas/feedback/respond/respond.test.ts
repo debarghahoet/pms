@@ -8,6 +8,7 @@ import { drawerBox } from '../../../testing/drawerBox.ts';
 import { apiError, on, signedIn } from '../../../testing/fakeWorker.ts';
 import { dueText } from '../common/dates.ts';
 import { FEEDBACK } from '../copy.ts';
+import { rememberSteps } from './formShape.ts';
 import { DETAIL, FAR, OVERVIEW, QUESTIONS, REQ, detail, openFeedback, overview, posts, press, useFeedbackTestSetup } from '../fixtures.ts';
 
 useFeedbackTestSetup();
@@ -129,7 +130,11 @@ describe('Feedback: the response drawer', () => {
     expect(await screen.findByRole('dialog', { name: 'Feedback for Report A1' })).toBeTruthy();
   });
 
-  it('is the same box while the request loads as when it has loaded: panel, one scrolling body, and the footer with its buttons', async () => {
+  it.each([
+    ['a long request, which comes a part at a time', LONG, true, 3],
+    ['a short one, whole', DETAIL, false, 2],
+  ])('is the same box while the request loads as when it has loaded, for %s: panel, one scrolling body, and the footer in the same slots (O-32)', async (_name, loaded, stepped, buttons) => {
+    rememberSteps(stepped);
     let release: (answer: WsFeedbackDetail) => void = () => undefined;
     const held = new Promise<WsFeedbackDetail>((resolve) => (release = resolve));
     const worker = signedIn({}, { ...overview(() => OVERVIEW), ...on(WS_FEEDBACK_ENDPOINTS['API-262'], () => held), ...sendsOk });
@@ -137,12 +142,15 @@ describe('Feedback: the response drawer', () => {
     const panel = await drawer();
     expect(panel.querySelector('[data-part="drawer-pending"]')).toBeTruthy();
     const loading = drawerBox(panel);
-    expect(within(panel).getByRole('button', { name: T.submit }).getAttribute('aria-disabled')).toBe('true'); // held, with its reason
-    await act(async () => release(DETAIL));
-    await within(panel).findByRole('textbox', { name: QUESTIONS[1]?.text ?? '' });
+    // held, with its reason: a stepped form's Next, a whole form's send
+    const held1 = within(panel).getByRole('button', { name: stepped ? T.steps.next : T.submit });
+    expect(held1.getAttribute('aria-disabled')).toBe('true');
+    await act(async () => release(loaded));
+    await within(panel).findByRole(stepped ? 'radiogroup' : 'textbox', { name: stepped ? new RegExp(QUESTIONS[0]?.text ?? '') : (QUESTIONS[1]?.text ?? '') });
     expect(panel.querySelector('[data-part="drawer-pending"]')).toBeNull();
     expect(drawerBox(panel)).toEqual(loading);
-    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: false, buttons: 2 } });
+    expect(loading).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer', status: false, buttons } });
+    rememberSteps(true);
   });
 
   it('declines with a reason from the drawer, and closes', async () => {

@@ -47,7 +47,7 @@ export function PersonRow({ name, href, linkText, chip, children }: { name: stri
   return (
     <li className={styles.miniRow}>
       <div className={styles.person}>
-        <Avatar name={name} />
+        <Avatar name={name} size="sm" />
         <div className={styles.personWords}>
           <div className={styles.miniHead}>
             <Link variant="standalone" href={href} className={cx(styles.miniLink)}>

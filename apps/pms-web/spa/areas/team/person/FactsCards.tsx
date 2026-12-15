@@ -28,7 +28,7 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
   // nothing to say beyond "none": one muted line and no row of zeros under it (the figure above says how many were held)
   const bare = oneOnOnes.meetings.length === 0 && oneOnOnes.lastOn === null && oneOnOnes.openActions === 0 && oneOnOnes.overdueActions === 0;
   // an empty card is one muted line, centred in the card (the kit's empty card), not a note at the top
-  if (bare) return <EmptyCard icon="calendar" heading={c.title} message={c.empty} />;
+  if (bare) return <EmptyCard kind="rows" icon="calendar" heading={c.title} message={c.empty} />;
   return (
     <Card as="section" fixed padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
       <div className={styles.stack}>
@@ -60,7 +60,7 @@ export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.checkins;
   const { checkins, today } = data;
   const nothing = checkins.lastOn === null && checkins.nextDueOn === null;
-  if (nothing) return <EmptyCard icon="tasks" heading={c.title} message={c.empty} />;
+  if (nothing) return <EmptyCard kind="rows" icon="tasks" heading={c.title} message={c.empty} />;
   return (
     <Card as="section" fixed padding="sm" icon="tasks" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/tasks' }] }}>
       <dl className={styles.facts}>
@@ -75,7 +75,7 @@ export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
 export function ReviewsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.reviews;
   const { review, grades } = data;
-  if (review === null && grades.length === 0) return <EmptyCard icon="clipboard" heading={c.title} message={c.empty} />;
+  if (review === null && grades.length === 0) return <EmptyCard kind="rows" icon="clipboard" heading={c.title} message={c.empty} />;
   return (
     <Card as="section" fixed padding="sm" icon="clipboard" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/reviews?tab=team' }] }}>
       <div className={styles.stack}>

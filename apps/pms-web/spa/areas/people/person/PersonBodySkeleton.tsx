@@ -17,7 +17,7 @@ export function PersonBodySkeleton({ admin, where = 'drawer' }: { admin: boolean
     <div className={styles.details} aria-busy="true">
       {page ? null : (
         <div className={styles.head}>
-          <Avatar name="" size="lg" />
+          <Avatar name="" />
           <span className={styles.headText}>
             <SkeletonBar width="40%" />
           </span>

@@ -31,7 +31,7 @@ export function ActionsCard({ meeting, side, today, viewOnly, items, onAdd, onEd
   const canAdd = meeting.state !== 'cancelled' && !viewOnly;
   const ticks = useTickItem();
   if (items.length === 0)
-    return <EmptyCard heading={words.actionsTitle} info={words.actionsInfo} icon="tasks" message={words.actionsEmpty.body} {...(canAdd ? { action: { label: words.addAction, onPress: onAdd } } : {})} />;
+    return <EmptyCard kind="rows" heading={words.actionsTitle} info={words.actionsInfo} icon="tasks" message={words.actionsEmpty.body} {...(canAdd ? { action: { label: words.addAction, onPress: onAdd } } : {})} />;
   return (
     <Card
       as="section"

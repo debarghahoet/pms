@@ -6,7 +6,7 @@ import styles from './components.module.css';
 export function PersonCell({ name, tag }: { name: string; tag?: string | null }): ReactNode {
   return (
     <span className={styles.person}>
-      <Avatar name={name} size="md" />
+      <Avatar name={name} size="sm" />
       <span className={styles.name}>{name}</span>
       {tag ? <span className={styles.muted}>{tag}</span> : null}
     </span>

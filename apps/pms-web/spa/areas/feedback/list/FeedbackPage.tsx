@@ -19,7 +19,7 @@ export function FeedbackPage(): ReactNode {
     return (
       <Page title={FEEDBACK.title}>
         <DashRow height="chart" columns="1">
-          <EmptyCard heading={FEEDBACK.title} icon="message" message={FEEDBACK.failed} action={{ label: FEEDBACK.card.tryAgain, onPress: () => void router.invalidate() }} />
+          <EmptyCard kind="rows" heading={FEEDBACK.title} icon="message" message={FEEDBACK.failed} action={{ label: FEEDBACK.card.tryAgain, onPress: () => void router.invalidate() }} />
         </DashRow>
       </Page>
     );

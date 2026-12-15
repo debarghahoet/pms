@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { cx } from '../cx.ts';
 import styles from './Placeholder.module.css';
 
@@ -8,13 +8,29 @@ import styles from './Placeholder.module.css';
 const WAVE = 'M0 32 C 12 30, 20 24, 32 25 S 52 15, 64 17 S 86 9, 100 7';
 export type PlaceholderKind = 'area' | 'line' | 'bar' | 'column' | 'gauge' | 'donut' | 'rows' | 'table' | 'kpi';
 
-export interface PlaceholderProps {
-  kind: PlaceholderKind;
-  className?: string | undefined;
+/** One column of the table a `table` placeholder stands in for: `DataTable`'s own columns are accepted as they are. */
+export interface PlaceholderColumn {
+  /** end for numbers and row actions, as the column's cells are. Default start. */
+  align?: 'start' | 'end' | undefined;
+  /** The column's CSS width, as the table has it: a percentage shares the row in proportion; anything else takes an equal share. */
+  width?: string | undefined;
 }
+
+/**
+ * What an empty body stands for. There is no default kind: a card that leaves it out would draw some other card's ghost (O-20), so the
+ * kind is always chosen. A table is drawn in the table's own columns, so the ghost's cells line up with the real ones.
+ */
+export type PlaceholderSpec = { kind: Exclude<PlaceholderKind, 'table'> } | { kind: 'table'; columns: readonly PlaceholderColumn[] };
+
+export type PlaceholderProps = PlaceholderSpec & { className?: string | undefined };
 
 const ROWS = 3;
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
+
+/** The row's tracks: a column's percentage is its share, so the ghost's columns are in the table's proportions. */
+function tracksOf(columns: readonly PlaceholderColumn[]): string {
+  return columns.map((column) => `minmax(0, ${/^\d+(\.\d+)?%$/.test(column.width ?? '') ? parseFloat(column.width ?? '') : 10}fr)`).join(' ');
+}
 
 /**
  * The static stand-in an empty card holds its space with (ui-standards 4, Empty card): a faint ghost of what will appear. A chart
@@ -22,18 +38,32 @@ const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
  * dates; neutral grey, never a status or series colour; it never moves and is hidden from screen readers. It is outlined and
  * dashed where the loading skeleton (`SkeletonBar`) is a flat fill, so the two never read alike. Fill a positioned box with it.
  */
-export function Placeholder({ kind, className }: PlaceholderProps): ReactElement {
+export function Placeholder(props: PlaceholderProps): ReactElement {
+  const { kind, className } = props;
+  const columns = props.kind === 'table' ? props.columns : [];
   return (
     <div className={cx(styles.root, className)} data-component="placeholder" data-kind={kind} aria-hidden="true">
-      {kind === 'rows' || kind === 'table' ? (
-        <div className={styles.rows}>
-          {kind === 'table' ? <span className={styles.head} data-part="head" /> : null}
+      {kind === 'table' ? (
+        <div className={styles.rows} data-part="table" style={{ '--tracks': tracksOf(columns) } as CSSProperties}>
+          <span className={styles.head} data-part="head">
+            {columns.map((column, c) => (
+              <span key={c} className={styles.stub} data-align={column.align ?? 'start'} />
+            ))}
+          </span>
           {range(ROWS).map((r) => (
             <span key={r} className={styles.row} data-part="row">
-              {kind === 'rows' ? <span className={styles.dot} /> : null}
+              {columns.map((column, c) => (
+                <span key={c} className={styles.cell} data-align={column.align ?? 'start'} />
+              ))}
+            </span>
+          ))}
+        </div>
+      ) : kind === 'rows' ? (
+        <div className={styles.rows}>
+          {range(ROWS).map((r) => (
+            <span key={r} className={styles.row} data-part="row">
+              <span className={styles.dot} />
               <span className={styles.cell} />
-              {kind === 'table' ? <span className={styles.cell} /> : null}
-              {kind === 'table' ? <span className={styles.cell} /> : null}
             </span>
           ))}
         </div>
@@ -79,8 +109,7 @@ export function Placeholder({ kind, className }: PlaceholderProps): ReactElement
   );
 }
 
-export interface EmptyBodyProps {
-  kind: PlaceholderKind;
+export type EmptyBodyProps = PlaceholderSpec & {
   /** The one muted line over the placeholder: what will show here. Centred at every width. */
   message: string;
   /** Under the line: at most one button, when the person can fix it. */
@@ -88,13 +117,14 @@ export interface EmptyBodyProps {
   className?: string | undefined;
   /** Keep the box this tall (a chart's own height), when the parent does not set one. */
   minBlockSize?: number;
-}
+};
 
 /** A box that fills its parent: the placeholder behind, the one muted line and an optional button centred over it. */
-export function EmptyBody({ kind, message, children, className, minBlockSize }: EmptyBodyProps): ReactElement {
+export function EmptyBody(props: EmptyBodyProps): ReactElement {
+  const { message, children, className, minBlockSize } = props;
   return (
-    <div className={cx(styles.body, className)} data-component="empty-body" data-kind={kind} {...(minBlockSize === undefined ? {} : { style: { minBlockSize } })}>
-      <Placeholder kind={kind} />
+    <div className={cx(styles.body, className)} data-component="empty-body" data-kind={props.kind} {...(minBlockSize === undefined ? {} : { style: { minBlockSize } })}>
+      {props.kind === 'table' ? <Placeholder kind="table" columns={props.columns} /> : <Placeholder kind={props.kind} />}
       <div className={styles.over}>
         <p className={styles.message}>{message}</p>
         {children}

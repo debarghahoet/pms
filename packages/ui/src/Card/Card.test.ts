@@ -168,7 +168,7 @@ describe('Card header slots (ui-standards 4, "Component anatomy")', () => {
 
 describe('EmptyCard', () => {
   it('is a card with the same header and one muted centred line, with no button unless one is given', () => {
-    render(h(EmptyCard, { heading: 'Needs your attention', info: 'What is waiting for you.', message: 'Nothing is waiting for you.', height: 'chart' }));
+    render(h(EmptyCard, { kind: 'rows', heading: 'Needs your attention', info: 'What is waiting for you.', message: 'Nothing is waiting for you.', height: 'chart' }));
     expect(card().dataset['component']).toBe('card');
     expect(screen.getByRole('heading', { name: 'Needs your attention' })).toBeTruthy();
     expect(card().querySelector('[data-slot="info"]')).not.toBeNull();
@@ -178,7 +178,7 @@ describe('EmptyCard', () => {
 
   it('has at most one button, quiet, when the person can fix it', () => {
     let pressed = 0;
-    render(h(EmptyCard, { heading: 'Goals', message: 'No goals this quarter yet.', action: { label: 'Add goal', onPress: () => (pressed += 1) } }));
+    render(h(EmptyCard, { kind: 'rows', heading: 'Goals', message: 'No goals this quarter yet.', action: { label: 'Add goal', onPress: () => (pressed += 1) } }));
     const buttons = screen.getAllByRole('button', { name: 'Add goal' });
     expect(buttons).toHaveLength(1);
     act(() => fireEvent.click(buttons[0]!));
@@ -186,7 +186,7 @@ describe('EmptyCard', () => {
   });
 
   it('keeps its row height empty, as a fixed card at the row\'s token', async () => {
-    render(h(EmptyCard, { heading: 'Goals', message: 'Nothing yet.', height: 'panel' }));
+    render(h(EmptyCard, { kind: 'rows', heading: 'Goals', message: 'Nothing yet.', height: 'panel' }));
     expect(card().hasAttribute('data-fixed')).toBe(true);
     const source = await moduleCss(new URL('./EmptyCard.module.css', import.meta.url));
     expect(/\.panel\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--layout-row-panel\);/);

@@ -20,7 +20,7 @@ export function SettingsPage(): ReactNode {
   if (!admin) {
     return (
       <Page title={FEEDBACK.settings.title} width="measure" back={back}>
-        <PageEmpty title={FEEDBACK.settings.adminOnly} />
+        <PageEmpty title={FEEDBACK.settings.adminOnly} placeholder={{ kind: 'rows' }} />
       </Page>
     );
   }

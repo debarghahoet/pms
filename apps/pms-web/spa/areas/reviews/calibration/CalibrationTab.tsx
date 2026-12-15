@@ -43,6 +43,7 @@ export function CalibrationTab(): ReactNode {
         {loaded.outOfDate ? <PageError variant="warning" /> : null}
         <PageEmpty
           title={C.empty.title}
+          placeholder={{ kind: 'rows' }}
           action={
             <Button variant="quiet" data-tour="reviews.primary" onPress={() => go(reviewsHref({}, { tab: 'cycles' }))}>
               {C.empty.action}

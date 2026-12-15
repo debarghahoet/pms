@@ -46,7 +46,7 @@ export function PersonDrawer({ id, items, onOpenChange }: PersonDrawerProps): Re
       onOpenChange={onOpenChange}
     >
       {id === undefined ? null : item === undefined ? (
-        <EmptyState title={INSIGHTS.person.missing} />
+        <EmptyState title={INSIGHTS.person.missing} placeholder={{ kind: 'rows' }} />
       ) : (
         <SummaryList items={figuresOf(item)} />
       )}

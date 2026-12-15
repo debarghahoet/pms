@@ -135,16 +135,31 @@
 
   /* lists and tables: three rows in the row's shape, outlined and dashed (the skeleton's rows are flat fills) */
   .rows {
+    --tracks: minmax(0, 1fr);                                 /* a table's ghost sets its columns here, from the table's own */
     display: grid;
     align-content: start;
     gap: var(--space-2);
     padding: var(--space-2);
   }
+  /* a table's ghost is drawn in the table's own columns (--tracks, set from them): a head row of short ticks and three rows of cells, each
+     column's end-aligned cells at its end, so the ghost's columns are the real table's count and alignment */
   .head {
-    display: block;
-    inline-size: 100%;
+    display: grid;
+    grid-template-columns: var(--tracks, minmax(0, 1fr));
+    align-items: center;
+    column-gap: var(--space-3);
     min-block-size: var(--space-6);
+    padding-inline: var(--space-3);
     border-block-end: var(--size-border) dashed var(--color-border);
+  }
+  .stub {
+    justify-self: start;
+    inline-size: 40%;
+    min-block-size: var(--space-1);
+    border-block-start: var(--size-border) dashed var(--color-border-strong);
+  }
+  .stub[data-align="end"] {
+    justify-self: end;
   }
   .row {
     display: flex;
@@ -173,6 +188,36 @@
   }
   .row .cell:first-of-type {
     flex-grow: 2;
+  }
+  .rows[data-part="table"] .row {
+    display: grid;
+    grid-template-columns: var(--tracks, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+  .rows[data-part="table"] .cell {
+    inline-size: 70%;
+    justify-self: start;
+  }
+  .rows[data-part="table"] .cell:first-child {
+    inline-size: 100%;
+  }
+  .rows[data-part="table"] .cell[data-align="end"] {
+    inline-size: 60%;
+    justify-self: end;
+  }
+  /* below 600 the real rows are stacked cards: the ghost's rows are too, the first cell on a line of its own and the others two to a line */
+  @media (width < 600px) {
+    .rows[data-part="table"] .head {
+      display: none;
+    }
+    .rows[data-part="table"] .row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: var(--space-3);
+      padding-block: var(--space-3);
+    }
+    .rows[data-part="table"] .cell:first-child {
+      grid-column: 1 / -1;
+    }
   }
 
   /* a KPI tile: the label is the card's own; the figure's place holds "—", in the normal flow above the line */

@@ -37,7 +37,7 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
 /** The reports to look at first, in a card of the panel row's height, with a link to Insights for everyone else. */
 export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }): ReactNode {
   // the people are those the team page's rule says need a look (a goal at risk, a target behind pace, a check-in, review or action item late), so there may be none
-  if (team.people.length === 0) return <EmptyCard icon="users" heading={T.lookFirst} message={T.none} />;
+  if (team.people.length === 0) return <EmptyCard icon="users" kind="rows" heading={T.lookFirst} message={T.none} />;
   return (
     <Card as="section" fixed icon="users" heading={T.lookFirst} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>

@@ -10,7 +10,7 @@ const S = TEAM.standing;
 
 export function StandingCard({ goals, empty }: { goals: WsTeam['goals']; empty: string }): ReactNode {
   const open = goals.onTrack + goals.atRisk + goals.offTrack;
-  if (open === 0) return <EmptyCard icon="goal" heading={S.title} info={S.info} message={empty} />;
+  if (open === 0) return <EmptyCard kind="bar" icon="goal" heading={S.title} info={S.info} message={empty} />;
   return (
     <Card as="section" fixed icon="goal" heading={S.title} info={S.info} more={{ label: S.more, items: [{ id: 'open', label: S.open, href: '/goals?view=team' }] }}>
       <GoalStatusBars label={S.title} labels={S} counts={goals} />

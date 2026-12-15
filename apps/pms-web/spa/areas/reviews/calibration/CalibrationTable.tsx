@@ -2,7 +2,7 @@
 // then department and manager, then the grades), a sticky header with sortable person, department and grade, and a
 // click anywhere on a row to calibrate it. The admin's own review is held back. Paging and sorting are the tab's; this draws one page.
 import type { WsGrade, WsReviewCalibrationRow } from '@pms/contracts/api';
-import { Avatar, DataTable, type DataTableColumn } from '@pms/ui';
+import { Avatar, DataTable, type DataTableColumn, type DataTableEmpty } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { GradeTag } from '../components/chips.tsx';
 import { Muted } from '../components/layout.tsx';
@@ -21,7 +21,7 @@ export interface CalibrationTableProps {
   sort: CalibrationSort;
   onSort: (id: string) => void;
   /** What shows when no row matches the filter. */
-  empty: ReactNode;
+  empty: DataTableEmpty;
 }
 
 export function CalibrationTable({ rows, scale, hrefOf, sort, onSort, empty }: CalibrationTableProps): ReactNode {

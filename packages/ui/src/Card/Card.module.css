@@ -42,7 +42,7 @@
     place-items: center;
     min-inline-size: var(--size-control-sm);
     min-block-size: var(--size-control-sm);
-    border-radius: var(--radius-10);                          /* inside the 16 card at 20: its own radius (card-content) */
+    border-radius: var(--radius-8);                           /* ui-standards 2: the header tile is a 32 square with radius 8 */
     corner-shape: var(--corner-shape);
     background-color: var(--color-accent-subtle-bg);
     color: var(--color-accent);

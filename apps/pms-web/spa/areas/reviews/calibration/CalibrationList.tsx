@@ -5,7 +5,6 @@ import type { WsGrade, WsReviewCalibrationRow } from '@pms/contracts/api';
 import { Button, Card, FilterSelect, Pager } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
 import { downloadCsv } from '../../_kit/csv.ts';
-import { PageEmpty } from '../../../shared/layout.tsx';
 import { REVIEWS } from '../copy.ts';
 import { CalibrationTable, type CalibrationSort } from './CalibrationTable.tsx';
 
@@ -84,11 +83,7 @@ export function CalibrationList({ rows, scale, hrefOf, todo, onShow, onShowAll }
         scale={scale}
         hrefOf={hrefOf}
         empty={
-          todo ? (
-            <PageEmpty title={C.tiles.allSet} level={3} action={<Button variant="quiet" onPress={onShowAll}>{REVIEWS.team.noMatch.action}</Button>} />
-          ) : (
-            <PageEmpty title={C.tiles.nobody} level={3} />
-          )
+          todo ? { message: C.tiles.allSet, action: <Button variant="quiet" size="sm" onPress={onShowAll}>{REVIEWS.team.noMatch.action}</Button> } : { message: C.tiles.nobody }
         }
       />
     </Card>

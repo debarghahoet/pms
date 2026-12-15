@@ -63,6 +63,7 @@ export function AgendaCard({ meeting, side, viewOnly, items, onEdit, onRemove, o
   if (shown.length === 0)
     return (
       <EmptyCard
+        kind="rows"
         heading={words.title}
         info={words.info}
         icon="message"

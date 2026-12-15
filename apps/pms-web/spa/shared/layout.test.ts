@@ -117,7 +117,7 @@ describe('CardGrid', () => {
 
 describe('PageEmpty', () => {
   it("is the kit's empty state as a panel: one line at the asked-for level and at most one action; children are not drawn", () => {
-    render(h(PageEmpty, { title: 'No objectives yet.', level: 3, action: h('button', null, 'New objective') }, 'Set the first one.'));
+    render(h(PageEmpty, { placeholder: { kind: 'rows' }, title: 'No objectives yet.', level: 3, action: h('button', null, 'New objective') }, 'Set the first one.'));
     const panel = document.querySelector('[data-component="empty-state"]') as HTMLElement;
     expect(panel.hasAttribute('data-bordered')).toBe(true);
     expect(within(panel).getByRole('heading', { level: 3 }).textContent).toBe('No objectives yet.');
@@ -127,7 +127,7 @@ describe('PageEmpty', () => {
   });
 
   it('keeps the reserved height with no action', () => {
-    render(h(PageEmpty, { title: 'No objectives yet.' }));
+    render(h(PageEmpty, { placeholder: { kind: 'rows' }, title: 'No objectives yet.' }));
     const panel = document.querySelector('[data-component="empty-state"]') as HTMLElement;
     expect(within(panel).queryAllByRole('button')).toHaveLength(0);
     expect(panel.style.getPropertyValue('--empty-rows')).toBe('6');

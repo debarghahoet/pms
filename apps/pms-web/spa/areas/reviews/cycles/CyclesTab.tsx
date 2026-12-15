@@ -10,6 +10,7 @@ import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useOverlayTarget } from '../../../shared/useOverlayTarget.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { ReviewsFrame } from '../components/ReviewsFrame.tsx';
+import { CYCLE_COLUMNS } from '../columns.ts';
 import { REVIEWS } from '../copy.ts';
 import { reviewsHref } from '../model.ts';
 import { useReviewsTab } from '../useReviewsTab.ts';
@@ -41,7 +42,7 @@ export function CyclesTab(): ReactNode {
     <ReviewsFrame tabs={tabs} current="cycles" actions={create(REVIEWS.cycles.create)}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
       {latest === undefined ? (
-        <PageEmpty title={REVIEWS.cycles.empty.title} />
+        <PageEmpty title={REVIEWS.cycles.empty.title} placeholder={{ kind: 'table', columns: CYCLE_COLUMNS }} />
       ) : (
         <>
           <CycleTiles cycle={latest} href={open(latest.id)} />

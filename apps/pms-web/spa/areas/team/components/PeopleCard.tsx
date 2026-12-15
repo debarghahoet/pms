@@ -2,7 +2,7 @@
 // foot. Rows are one line at the table's own height; the card is the row's height, so a longer page scrolls inside it under the header.
 // Each row opens the person's summary in a drawer (`?person=`), which links on to their page.
 import type { WsTeamMember } from '@pms/contracts/api';
-import { Avatar, Card, DataTable, EmptyState, ProgressBar } from '@pms/ui';
+import { Avatar, Card, DataTable, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
@@ -70,7 +70,7 @@ export function PeopleCard({ people, search, today }: PeopleCardProps): ReactNod
         rows={paged.rows}
         rowKey={(m) => m.person.id}
         rowHref={(m) => teamHref({ ...search, person: m.person.id })}
-        {...(shown.length === 0 && search.show !== undefined ? { empty: <EmptyState title={P.noMatch[search.show]} /> } : {})}
+        {...(shown.length === 0 && search.show !== undefined ? { empty: { message: P.noMatch[search.show] } } : {})}
       />
     </Card>
   );

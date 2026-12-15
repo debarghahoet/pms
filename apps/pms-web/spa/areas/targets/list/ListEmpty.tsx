@@ -12,37 +12,42 @@ export interface ListEmptyProps extends ListState {
   onClearFilters: () => void;
 }
 
+/** What an empty list says: one plain sentence, and at most one quiet button. */
+export interface ListEmptyLine {
+  message: string;
+  action: ReactNode;
+}
+
 /**
  * A list with nothing to show: one plain sentence. Targets that the status filter hides get one quiet way back, to clear it; with
  * no targets at all there is no button where the page header already offers one ("Set target" on the team view), and a manager's
  * own empty list points to the team's.
  */
-export function ListEmpty({ team, scope, hasTargets, access, onOpenTeam, onClearFilters }: ListEmptyProps): ReactNode {
+export function listEmptyLine({ team, scope, hasTargets, access, onOpenTeam, onClearFilters }: ListEmptyProps): ListEmptyLine {
   if (hasTargets) {
-    return (
-      <PageEmpty
-        title={TARGETS.noMatch.message}
-        level={2}
-        action={
-          <Button variant="quiet" size="sm" onPress={onClearFilters}>
-            {TARGETS.noMatch.action}
-          </Button>
-        }
-      />
-    );
+    return {
+      message: TARGETS.noMatch.message,
+      action: (
+        <Button variant="quiet" size="sm" onPress={onClearFilters}>
+          {TARGETS.noMatch.action}
+        </Button>
+      ),
+    };
   }
   const action = emptyAction({ team, scope, manager: access.manager });
-  return (
-    <PageEmpty
-      title={emptyCopy({ team, scope })}
-      level={2}
-      action={
-        action === null ? null : (
-          <Button variant="quiet" size="sm" onPress={onOpenTeam}>
-            {TARGETS.mine.empty.teamAction}
-          </Button>
-        )
-      }
-    />
-  );
+  return {
+    message: emptyCopy({ team, scope }),
+    action:
+      action === null ? null : (
+        <Button variant="quiet" size="sm" onPress={onOpenTeam}>
+          {TARGETS.mine.empty.teamAction}
+        </Button>
+      ),
+  };
+}
+
+/** My targets' empty panel (the cards stand on their own, so it holds a list's ghost); the team's table draws its own ghost from `listEmptyLine`. */
+export function ListEmpty(props: ListEmptyProps): ReactNode {
+  const line = listEmptyLine(props);
+  return <PageEmpty title={line.message} level={2} placeholder={{ kind: 'rows' }} action={line.action} />;
 }

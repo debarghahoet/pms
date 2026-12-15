@@ -78,7 +78,7 @@ describe('DataTable', () => {
   });
 
   it('while loading shows 5 rows of bars in the real cells, busy, then the rows in the same table', () => {
-    const { rerender } = render(table({ rows: [], loading: true, empty: h('p', null, 'No people yet') }));
+    const { rerender } = render(table({ rows: [], loading: true, empty: { message: 'No people yet' } }));
     expect(root().getAttribute('aria-busy')).toBe('true');
     expect(root().dataset['skeleton']).toBe('pending');
     expect(bodyRows()).toHaveLength(SKELETON_ROWS);
@@ -96,13 +96,14 @@ describe('DataTable', () => {
     expect(document.querySelector('[data-component="skeleton-bar"]')).toBeNull();
   });
 
-  it('shows the empty content in one cell across the columns when there are no rows', () => {
-    render(table({ rows: [], empty: h('p', null, 'No people yet') }));
-    expect(bodyRows()).toHaveLength(1);
-    const cell = within(bodyRows()[0]!).getByRole('cell');
-    expect(cell.getAttribute('colspan')).toBe('4');
-    expect(cell.textContent).toBe('No people yet');
-    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
+  it('with no rows it is its ghost in its own columns with the line over it: no header row, no body row (O-02)', () => {
+    render(table({ rows: [], empty: { message: 'No people yet', action: h('button', null, 'Add people') } }));
+    expect(document.querySelector('thead')).toBeNull();
+    expect(bodyRows()).toHaveLength(0);
+    expect(screen.getByText('No people yet').tagName).toBe('P');
+    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
+    expect(root().dataset['empty']).toBe('true');
+    expect(document.querySelector('[data-component="placeholder"][data-kind="table"] [data-part="row"]')?.children).toHaveLength(COLUMNS.length);
   });
 
   it('with no rows and no empty content, renders just the header', () => {
@@ -196,8 +197,8 @@ describe('DataTable', () => {
     expect(block('.cell')).toMatch(/grid-template-columns:\s*subgrid;/);                        // every value in a card starts at the same x
     expect(block('.cell')).toMatch(/grid-column:\s*1 \/ -1;/);
     expect(block('.cellLabel')).toMatch(/overflow-wrap:\s*normal;/);                              // "Assessment", never "Assess / ment"
-    expect(block('.emptyCell')).toMatch(/grid-column:\s*1 \/ -1;/);
-    const value = /\.root\[data-truncate\] \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) {([^}]*)}/.exec(stacked)?.[1] ?? '';
+    // every cell, the title line too: nothing in a stacked row is cut (O-13)
+    const value = /\.root\[data-truncate\] \.row > \.cell {([^}]*)}/.exec(stacked)?.[1] ?? '';
     expect(value).toMatch(/white-space:\s*normal;/);
     expect(value).toMatch(/overflow:\s*visible;/);
     expect(stacked).toMatch(/> \.content {[^}]*flex-wrap:\s*wrap;/);
@@ -313,7 +314,7 @@ describe('DataTable', () => {
     const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
     const stacked = /@media \(width < 600px\) {([\s\S]*)}\s*}\s*$/.exec(source)?.[1] ?? '';
     // the rule that reaches the boxes inside .content (an app's one-line `white-space: nowrap` wrapper), above a single class's specificity
-    const reach = /\.root \.cell:not\(\[data-row-header\], \[data-header="hidden"\]\) > \.content :where\([^)]*\)[^{]*{([^}]*)}/.exec(stacked);
+    const reach = /\.root \.row > \.cell > \.content :where\([^)]*\)[^{]*{([^}]*)}/.exec(stacked);
     expect(reach?.[1]).toMatch(/min-inline-size:\s*0;/);
     expect(reach?.[1]).toMatch(/white-space:\s*normal;/);
     expect(reach?.[1]).toMatch(/overflow-wrap:\s*anywhere;/);

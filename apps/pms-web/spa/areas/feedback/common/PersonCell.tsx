@@ -16,7 +16,7 @@ export interface PersonCellProps {
 export function PersonCell({ person, sub, className }: PersonCellProps): ReactNode {
   return (
     <span className={cx(styles.person, className)}>
-      <Avatar name={person.displayName} size="md" />
+      <Avatar name={person.displayName} size="sm" />
       <span className={styles.words}>
         <span className={styles.name}>{person.displayName}</span>
         {sub ? <span className={text.muted}>{sub}</span> : null}

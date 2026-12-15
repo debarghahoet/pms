@@ -33,6 +33,7 @@ export function MineTab(): ReactNode {
       {items.length === 0 ? (
         <PageEmpty
           title={admin ? REVIEWS.mine.empty.admin : REVIEWS.mine.empty.title}
+          placeholder={{ kind: 'rows' }}
           action={
             admin ? (
               <Button variant="quiet" data-tour="reviews.primary" onPress={() => go(reviewsHref({}, { tab: 'cycles', new: '1' }))}>

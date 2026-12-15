@@ -1,7 +1,7 @@
 // The team table: one row for each person's target, with its achievement, status, figures and a menu of what the manager may
 // do. A row opens the target's details in the drawer (a link to `?target=`); below 600 px each row is a stacked card.
 import type { WsTarget } from '@pms/contracts/api';
-import { DataTable, type DataTableColumn, Icon, Menu, type MenuAction } from '@pms/ui';
+import { DataTable, type DataTableColumn, type DataTableEmpty, Icon, Menu, type MenuAction } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate, istToday } from '../../../format.ts';
 import { AchievementMeter } from '../components/AchievementMeter.tsx';
@@ -20,7 +20,7 @@ export interface TeamTableProps {
   /** Whether a target's period is the one the toolbar states: its row then leaves its own out (ui-standards 5.4). */
   isPeriod: (target: WsTarget) => boolean;
   /** Shown when there are no rows. */
-  empty: ReactNode;
+  empty: DataTableEmpty;
   onAddEntry: (target: WsTarget) => void;
   onEdit: (target: WsTarget) => void;
   onArchive: (target: WsTarget) => void;

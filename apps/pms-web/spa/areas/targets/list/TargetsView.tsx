@@ -11,7 +11,7 @@ import { TARGETS } from '../copy.ts';
 import { isQuarter, overlapsQuarter, quarterOf, type TargetsAccess, type TargetsSearch } from '../model.ts';
 import type { TargetsData } from '../queries.ts';
 import { TargetFilters } from './Filters.tsx';
-import { ListEmpty } from './ListEmpty.tsx';
+import { ListEmpty, listEmptyLine } from './ListEmpty.tsx';
 import { headline, matchesPace } from './listModel.ts';
 import styles from './list.module.css';
 import { TargetCards } from './TargetCards.tsx';
@@ -46,16 +46,8 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
   const period = search.period ?? currentPeriod;
   const all = data.items.filter((target) => overlapsQuarter(target, period));
   const items = all.filter((target) => matchesPace(target, search.pace));
-  const empty = (
-    <ListEmpty
-      team={team}
-      scope={scope}
-      hasTargets={all.length > 0}
-      access={access}
-      onOpenTeam={actions.openTeam}
-      onClearFilters={actions.clearFilters}
-    />
-  );
+  const emptyProps = { team, scope, hasTargets: all.length > 0, access, onOpenTeam: actions.openTeam, onClearFilters: actions.clearFilters };
+  const line = listEmptyLine(emptyProps);
   // a team's table pages by ten rows, My targets by eight cards: the page never grows with the number of targets
   const paged = usePaged(items, team ? 10 : 8, `${team}|${scope}|${period}|${search.pace ?? ''}|${search.dept ?? ''}`);
   // the quarter is said once, by the picker in the toolbar; a card says its own period only when it is not that quarter
@@ -71,12 +63,12 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
         // the table is a card of the chart row's height: what does not fit scrolls inside it and the pager sits in its foot, so the card never grows
         <DashRow height="chart" columns="1" tour="targets.list">
           <Card as="section" fixed icon="users" heading={TARGETS.team.heading} footer={paged.pager}>
-            <TeamTable rows={paged.rows} search={search} viewOnly={viewOnly} isPeriod={(target) => isQuarter(target, period)} empty={empty} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
+            <TeamTable rows={paged.rows} search={search} viewOnly={viewOnly} isPeriod={(target) => isQuarter(target, period)} empty={{ message: line.message, ...(line.action === null ? {} : { action: line.action }) }} onAddEntry={actions.addEntry} onEdit={actions.edit} onArchive={actions.archive} />
           </Card>
         </DashRow>
       ) : (
         <div data-tour="targets.list">
-          {items.length === 0 ? empty : <TargetCards targets={paged.rows} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} isPeriod={(target) => isQuarter(target, period)} />}
+          {items.length === 0 ? <ListEmpty {...emptyProps} /> : <TargetCards targets={paged.rows} search={search} viewOnly={viewOnly} onAddEntry={actions.addEntry} isPeriod={(target) => isQuarter(target, period)} />}
           {paged.foot}
         </div>
       )}

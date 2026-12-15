@@ -46,9 +46,9 @@ describe('Avatar', () => {
   });
 
   it('is an image with a name when given a label', () => {
-    render(h(Avatar, { name: 'Tech Manager A', label: 'Tech Manager A', size: 'lg' }));
+    render(h(Avatar, { name: 'Tech Manager A', label: 'Tech Manager A', size: 'sm' }));
     expect(screen.getByRole('img', { name: 'Tech Manager A' })).toBe(avatar());
     expect(avatar().hasAttribute('aria-hidden')).toBe(false);
-    expect(avatar().dataset['size']).toBe('lg');
+    expect(avatar().dataset['size']).toBe('sm');
   });
 });

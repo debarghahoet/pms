@@ -1,5 +1,5 @@
 import type { WsTarget, WsTargetEntry } from '@pms/contracts/api';
-import { DataTable, type DataTableColumn, EmptyState } from '@pms/ui';
+import { DataTable, type DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { TARGETS } from '../copy.ts';
@@ -23,7 +23,7 @@ export function EntriesSection({ target, entries }: { target: WsTarget | null; e
         rows={entries}
         rowKey={(row) => row.id}
         loading={target === null}
-        empty={<EmptyState title={TARGETS.details.entriesEmpty} headingLevel={4} />}
+        empty={{ message: TARGETS.details.entriesEmpty }}
       />
     </Block>
   );

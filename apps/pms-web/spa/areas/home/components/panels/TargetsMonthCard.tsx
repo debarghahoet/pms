@@ -17,7 +17,7 @@ export const PANEL_CHART_HEIGHT = 186;
 
 export function TargetsMonthCard({ months, empty }: { months: WsHome['targets']['byMonth']; empty: string }): ReactNode {
   const nothing = months.every((m) => m.achievement === null);
-  if (nothing) return <HomeEmptyCard icon="target" heading={T.title} message={empty} />;
+  if (nothing) return <HomeEmptyCard icon="target" kind="column" heading={T.title} message={empty} />;
   return (
     <Card as="section" fixed padding="sm" icon="target" heading={T.title} more={{ label: T.more, items: [{ id: 'open', label: T.open, href: '/targets' }] }}>
       <div className={styles.chartBody}>

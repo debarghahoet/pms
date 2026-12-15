@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Card } from '../Card/Card.tsx';
 import { cx } from '../cx.ts';
 import { ProgressBar, type ProgressTone } from '../ProgressBar/ProgressBar.tsx';
+import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Sparkline, type SparklineTone } from '../Sparkline/Sparkline.tsx';
 import styles from './SummaryRow.module.css';
 
@@ -24,7 +25,7 @@ export interface SummaryRowProps {
   'aria-label': string;
   /**
    * For a summary row that stands in a dashboard row (a row token high, rule 3.3): the card is as tall as the row, the columns sit in its
-   * middle, and what does not fit (a phone, where they wrap) scrolls inside. Leave it out on a detail page, where the row is its content's height.
+   * middle, and on a phone (below 600) the columns are one row that swipes sideways, a label-over-value column to a stop, so nothing hides in an inner scroll. Leave it out on a detail page, where the row is its content's height.
    */
   fixed?: boolean;
   className?: string;
@@ -41,28 +42,32 @@ export const SUMMARY_ROW_MAX = 6;
  */
 export function SummaryRow({ columns, 'aria-label': label, fixed = false, className }: SummaryRowProps): ReactElement {
   const shown = columns.slice(0, SUMMARY_ROW_MAX);
+  const list = (
+    <dl className={styles.list} data-count={shown.length}>
+      {shown.map((column) => (
+        <div key={column.id} className={styles.column}>
+          <dt className={styles.label}>{column.label}</dt>
+          <dd className={styles.value} {...(typeof column.value === 'string' ? { title: column.value } : {})}>
+            {column.value}
+          </dd>
+          {column.bar ? (
+            <dd className={styles.visual}>
+              <ProgressBar label={column.bar.label} value={column.bar.value} hideLabel hideValue size="sm" tone={column.bar.tone ?? 'accent'} />
+            </dd>
+          ) : column.trend ? (
+            <dd className={cx(styles.visual, styles.spark)}>
+              <Sparkline values={column.trend.values} label={column.trend.label} {...(column.trend.tone === undefined ? {} : { tone: column.trend.tone })} />
+            </dd>
+          ) : null}
+        </div>
+      ))}
+    </dl>
+  );
   return (
     <Card {...(fixed ? { fixed: true } : {})} {...(className === undefined ? {} : { className })}>
       <div role="group" aria-label={label} data-component="summary-row" className={styles.root}>
-        <dl className={styles.list} data-count={shown.length}>
-          {shown.map((column) => (
-            <div key={column.id} className={styles.column}>
-              <dt className={styles.label}>{column.label}</dt>
-              <dd className={styles.value} {...(typeof column.value === 'string' ? { title: column.value } : {})}>
-                {column.value}
-              </dd>
-              {column.bar ? (
-                <dd className={styles.visual}>
-                  <ProgressBar label={column.bar.label} value={column.bar.value} hideLabel hideValue size="sm" tone={column.bar.tone ?? 'accent'} />
-                </dd>
-              ) : column.trend ? (
-                <dd className={cx(styles.visual, styles.spark)}>
-                  <Sparkline values={column.trend.values} label={column.trend.label} {...(column.trend.tone === undefined ? {} : { tone: column.trend.tone })} />
-                </dd>
-              ) : null}
-            </div>
-          ))}
-        </dl>
+        {/* in a fixed card the columns scroll sideways on a phone; the region is a tab stop only while they overflow */}
+        {fixed ? <ScrollArea axis="x" aria-label={label}>{list}</ScrollArea> : list}
       </div>
     </Card>
   );

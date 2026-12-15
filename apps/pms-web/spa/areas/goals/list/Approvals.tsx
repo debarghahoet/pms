@@ -4,7 +4,6 @@
 import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
 import { Card, DataTable } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { PageEmpty } from '../../../shared/layout.tsx';
 import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { GoalCell, PersonCell } from '../components/cells.tsx';
@@ -32,7 +31,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
           rows={paged.rows}
           rowKey={(goal) => goal.id}
           rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
-          empty={<PageEmpty title={GOALS.empty.approvals} level={3} />}
+          empty={{ message: GOALS.empty.approvals }}
         />
       </Card>
     </DashRow>

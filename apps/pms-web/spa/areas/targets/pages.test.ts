@@ -249,7 +249,7 @@ describe('My targets: the empty state', () => {
     expect(set).toHaveLength(1);
     expect(set[0]?.getAttribute('data-variant')).toBe('primary');
     expect(set[0]?.closest('[data-component="page-header"]')).not.toBeNull();
-    expect(within(screen.getByRole('table', { name: TARGETS.team.caption }).closest('section') as HTMLElement).queryByRole('button', { name: TARGETS.setTarget })).toBeNull();
+    expect(within(screen.getByRole('group', { name: TARGETS.team.caption }).closest('section') as HTMLElement).queryByRole('button', { name: TARGETS.setTarget })).toBeNull();
   });
 });
 
