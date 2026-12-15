@@ -52,6 +52,7 @@ import {
   checkAnswers,
   GIVEN_NOTE_ID,
   loadRequest,
+  questionCountOf,
   questionsOf,
   type ReviewerData,
   SHARED_MARKER_ID,
@@ -77,6 +78,7 @@ interface ToGiveRow {
   request_state: WsFeedbackToGive['requestState'];
   due_on: string | null;
   anonymity: WsFeedbackToGive['anonymity'];
+  questions_json: string;
 }
 interface AboutRow {
   id: string;
@@ -120,7 +122,7 @@ export const feedbackEndpoints: readonly WsRoute[] = [
     const statements = [
       prepare(
         ctx.db,
-        `SELECT r.id AS request_id, r.title, r.subject_person_id, rv.relationship, rv.state, r.state AS request_state, r.due_on, r.anonymity
+        `SELECT r.id AS request_id, r.title, r.subject_person_id, rv.relationship, rv.state, r.state AS request_state, r.due_on, r.anonymity, r.questions_json
            FROM ws_feedback_reviewer rv JOIN ws_feedback_request r ON r.id = rv.request_id
           WHERE rv.reviewer_person_id = :me AND r.kind = 'request' AND r.subject_person_id <> :viewer
           ORDER BY (rv.state = 'pending' AND r.state = 'open') DESC, r.due_on IS NULL, r.due_on, r.created_at DESC, r.id LIMIT :limit`,
@@ -185,6 +187,7 @@ export const feedbackEndpoints: readonly WsRoute[] = [
         requestState: row.request_state,
         dueOn: row.due_on,
         anonymity: row.anonymity,
+        questionCount: questionCountOf(row),
       })),
       aboutMe: aboutRows.map((row) => ({
         id: row.id,

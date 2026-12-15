@@ -255,3 +255,15 @@ export function buildResults(input: ResultsInput): ResultsBody {
 
   return { ratings, withheldGroups, comments, responses };
 }
+
+/**
+ * How many questions a request asks, as its detail lists them. A set that cannot be read counts as none here: the detail refuses it
+ * (INTERNAL), and one such request must not fail the whole list.
+ */
+export function questionCountOf(row: Pick<RequestRow, 'questions_json'>): number {
+  try {
+    return questionsOf(row).length;
+  } catch {
+    return 0;
+  }
+}
