@@ -34,6 +34,26 @@ export const WS_FEEDBACK_REASON_MAX = 500;
 export const WS_FEEDBACK_NOTE_MAX = 4000;
 export const WS_FEEDBACK_TITLE_MAX = 200;
 
+/** What the signed-in person may read from a request's results: `full` (every response, by name), `summary` (the subject's, once released) or `none`. */
+export const WsFeedbackView = z.enum(['full', 'summary', 'none']);
+export type WsFeedbackView = z.infer<typeof WsFeedbackView>;
+
+/**
+ * What a request's drawer footer is made of, for the signed-in person: the same answers the request's own read gives (API-262: its kind and state,
+ * `view`, `canClose`, `canRelease`, and the state of their own place on it as a reviewer), carried on every row that opens it, so the drawer draws
+ * the footer it ends with (Close request, Release, Decline, View results, Answer) from its first frame, before the request itself is read.
+ */
+export const WsFeedbackFooter = z.strictObject({
+  kind: WsFeedbackKind,
+  state: WsFeedbackRequestState,
+  view: WsFeedbackView,
+  canClose: z.boolean(),
+  canRelease: z.boolean(),
+  /** Their own place on it as a reviewer; null when they were not asked to answer it. */
+  mine: WsFeedbackReviewerState.nullable(),
+});
+export type WsFeedbackFooter = z.infer<typeof WsFeedbackFooter>;
+
 /** One row of To give: a request someone asked the signed-in person to answer. */
 export const WsFeedbackToGive = z.strictObject({
   requestId: Id,
@@ -47,6 +67,8 @@ export const WsFeedbackToGive = z.strictObject({
   anonymity: WsFeedbackAnonymity,
   /** How many questions the request asks (as its detail lists them), so the answer drawer knows its footer's shape before it has read the request. */
   questionCount: z.int().min(0),
+  /** What the request's drawer's footer is made of, when the row opens it (a request already answered or closed). */
+  footer: WsFeedbackFooter,
 });
 export type WsFeedbackToGive = z.infer<typeof WsFeedbackToGive>;
 
@@ -61,6 +83,7 @@ export const WsFeedbackAboutMe = z.strictObject({
   /** Who started the request, or who gave the feedback. */
   requestedBy: WsPerson,
   releasedAt: Instant.nullable(),
+  footer: WsFeedbackFooter,
 });
 export type WsFeedbackAboutMe = z.infer<typeof WsFeedbackAboutMe>;
 
@@ -78,6 +101,7 @@ export const WsFeedbackRequested = z.strictObject({
   submitted: z.int().min(0),
   declined: z.int().min(0),
   releasedAt: Instant.nullable(),
+  footer: WsFeedbackFooter,
 });
 export type WsFeedbackRequested = z.infer<typeof WsFeedbackRequested>;
 
@@ -87,6 +111,7 @@ export const WsFeedbackGivenEntry = z.strictObject({
   subject: WsPerson,
   sharedWithManager: z.boolean(),
   givenAt: Instant,
+  footer: WsFeedbackFooter,
 });
 export type WsFeedbackGivenEntry = z.infer<typeof WsFeedbackGivenEntry>;
 
@@ -140,10 +165,6 @@ export const WsFeedbackReviewerRow = z.strictObject({
   declineReason: z.string().nullable(),
 });
 export type WsFeedbackReviewerRow = z.infer<typeof WsFeedbackReviewerRow>;
-
-/** What the signed-in person may read from a request's results: `full` (every response, by name), `summary` (the subject's, once released) or `none`. */
-export const WsFeedbackView = z.enum(['full', 'summary', 'none']);
-export type WsFeedbackView = z.infer<typeof WsFeedbackView>;
 
 /** API-262: a request, as far as the signed-in person may see it. */
 export const WsFeedbackDetail = z.strictObject({

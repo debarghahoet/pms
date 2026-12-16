@@ -2,10 +2,10 @@
 // (answer, decline, close, release, read the results), and for the manager chain the reviewers and their progress.
 // The read is the drawer's own, so opening it never reads the lists again. Close, release and decline ask in a confirm
 // Dialog over the drawer, the one stack allowed (Confirmations); the drawer keeps only which one is asked for.
-import { type WsFeedbackOverview } from '@pms/contracts/api';
+import { type WsFeedbackFooter, type WsFeedbackOverview } from '@pms/contracts/api';
 import { Drawer } from '@pms/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { ApiError } from '../../../apiClient.ts';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
@@ -13,7 +13,7 @@ import { FEEDBACK } from '../copy.ts';
 import { useRequestDetail } from '../queries.ts';
 import { Confirmations } from './Confirmations.tsx';
 import { DrawerContent } from './DrawerContent.tsx';
-import { type Confirmation, RequestActions } from './RequestActions.tsx';
+import { type Confirmation, factsOf, RequestActions } from './RequestActions.tsx';
 
 const isMissing = (error: unknown): boolean => error instanceof ApiError && error.kind === 'rejected' && (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN');
 
@@ -25,6 +25,19 @@ function titleFrom(overview: WsFeedbackOverview, id: string): string {
   return given === undefined ? FEEDBACK.drawer.title : FEEDBACK.status.kind.given;
 }
 
+/** What the footer is made of for a request, from its row in the lists (every row that opens a request carries it), before the request itself is read. */
+function footerFrom(overview: WsFeedbackOverview, id: string): WsFeedbackFooter | undefined {
+  return (
+    overview.toGive.find((row) => row.requestId === id)?.footer ??
+    overview.aboutMe.find((row) => row.id === id)?.footer ??
+    overview.requested.find((row) => row.id === id)?.footer ??
+    overview.given.find((row) => row.id === id)?.footer
+  );
+}
+
+/** A request nothing is known of: no button. */
+const NONE: WsFeedbackFooter = { kind: 'request', state: 'open', view: 'none', canClose: false, canRelease: false, mine: null };
+
 /** The confirm dialog over the drawer, for the request it was asked on: Back to another request never shows it. */
 type Confirming = { what: Confirmation; id: string } | null;
 
@@ -35,6 +48,7 @@ export function RequestDrawer({ overview }: { overview: WsFeedbackOverview }): R
   const compose = useSearchOverlay('new');
   const id = overlay.value;
   const read = useRequestDetail(id);
+  const heldReasonId = useId();
   const detail = read.data;
   const [confirming, setConfirmingFor] = useState<Confirming>(null);
   // the drawer closed (Back included) or moved to another request: a confirm asked before is forgotten, so reopening
@@ -56,14 +70,14 @@ export function RequestDrawer({ overview }: { overview: WsFeedbackOverview }): R
         tallOnPhone
         isOpen={id !== undefined && compose.value === undefined}
         onOpenChange={overlay.onOpenChange}
-        // while the request is read the footer's bar is already there, empty (the buttons arrive into it): the body is as tall loading as loaded
+        // while the request is read the footer is drawn from its row in the lists, its buttons held where they will be: the same footer, so nothing
+        // moves or arrives when the request does (without a row, which an address for a request beyond the lists' rows is, the bar is held empty)
         footer={
-          id === undefined ? null : detail === undefined ? (
-            <></>
-          ) : (
+          id === undefined ? null : (
             <RequestActions
-              detail={detail}
+              facts={detail === undefined ? (footerFrom(overview, id) ?? NONE) : factsOf(detail)}
               viewOnly={viewOnly}
+              {...(detail === undefined ? { heldReasonId } : {})}
               onAsk={setConfirming}
               onOpenResults={() => void navigate({ to: '/feedback/results/$id', params: { id } })}
               onOpenResponse={() => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, request: undefined, respond: id }) })}

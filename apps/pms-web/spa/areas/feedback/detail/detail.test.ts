@@ -26,18 +26,23 @@ describe('Feedback: a request in the drawer', () => {
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('request'));
   });
 
-  it('holds its footer\'s bar while the request is read, empty, so the buttons arrive into it and the body is as tall loading as loaded', async () => {
+  it('draws its footer from the request\'s row while the request is read, the buttons held, so the same buttons are in the same places when it arrives', async () => {
     let release: (answer: WsFeedbackDetail) => void = () => undefined;
     const held = new Promise<WsFeedbackDetail>((resolve) => (release = resolve));
     const worker = signedIn({}, { ...overview(() => OVERVIEW), ...on(WS_FEEDBACK_ENDPOINTS['API-262'], () => held) });
     await openFeedback(worker, `/feedback?request=${REQ.give}`);
     const drawer = await screen.findByRole('dialog');
-    const footer = (): Element | null => [...drawer.children].find((part) => part.matches('[class*="footer"]')) ?? null;
-    expect(footer()).not.toBeNull();
-    expect(within(footer() as HTMLElement).queryAllByRole('button')).toHaveLength(0);
+    const footer = (): HTMLElement => [...drawer.children].find((part) => part.matches('[class*="footer"]')) as HTMLElement;
+    const names = (): string[] => within(footer()).queryAllByRole('button').map((button) => button.textContent ?? '');
+    const bar = footer();
+    // the row says: asked to answer, still pending, request open: Decline and Answer, held (each says why)
+    expect(names()).toEqual([FEEDBACK.drawer.decline, FEEDBACK.drawer.answer]);
+    for (const button of within(footer()).queryAllByRole('button')) expect(button.getAttribute('aria-disabled') ?? button.hasAttribute('disabled')).toBeTruthy();
+    const before = names();
     await act(async () => release(DETAIL));
     expect(await within(drawer).findByRole('button', { name: FEEDBACK.drawer.answer })).toBeTruthy();
-    expect(footer()).not.toBeNull(); // the same bar
+    expect(footer()).toBe(bar); // the same bar
+    expect(names()).toEqual(before); // the same buttons, in the same order
   });
 
   it('keeps its headings in order: the drawer’s title is an h2 and each block under it an h3, after the page’s one h1', async () => {
