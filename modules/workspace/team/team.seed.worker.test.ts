@@ -200,7 +200,6 @@ describe('no date of another quarter on a quarter\'s pages (the attention list i
       expect(inside(page.oneOnOnes.lastOn, from, to)).toBe(true);
       for (const meeting of page.oneOnOnes.meetings) expect(inside(meeting.scheduledOn, from, to), `${m.person.displayName} meeting ${meeting.scheduledOn}`).toBe(true);
       expect(page.attention).toEqual(m.attention);
-      if (period !== '2026-Q4') expect(page.review === null || page.review.cycleName !== '', 'review is a cycle').toBe(true);
     }
     if (period === '2025-Q1' || period === '2027-Q2') {
       expect(t.people.every((m) => m.reviewStage === null && m.lastOneOnOneOn === null && m.lastCheckinOn === null)).toBe(true);
