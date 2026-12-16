@@ -26,7 +26,7 @@ export function PersonDrawer({ id, isOpen, isAdmin, actions, onEdit, hrefOf, onO
       tallOnPhone
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      footer={id === undefined ? undefined : <DrawerFooter id={id} row={isAdmin ? read.row : undefined} actions={actions} onEdit={onEdit} />}
+      footer={id === undefined ? undefined : <DrawerFooter id={id} row={isAdmin ? read.row : undefined} admin={isAdmin} actions={actions} onEdit={onEdit} />}
     >
       {id === undefined ? null : <DrawerBody read={read} isAdmin={isAdmin} hrefOf={hrefOf} />}
     </Drawer>
