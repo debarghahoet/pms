@@ -11,6 +11,7 @@ import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { expectOneLineRows } from '../../testing/oneLine.ts';
+import { feedbackWords } from './components/people/feedbackWords.ts';
 import { INSIGHTS } from './copy.ts';
 
 beforeAll(async () => {
@@ -226,7 +227,7 @@ describe('Insights: the people', () => {
     expect(expectOneLineRows(table)).toHaveLength(3); // 44 high: the person's role is in their drawer, not under their name
     const first = within(rows[0] as HTMLElement).getAllByRole('cell').map((cell) => cell.textContent);
     expect(first).toContain(`${INSIGHTS.people.columns.aligned}33%`);
-    expect(first).toContain(`${INSIGHTS.people.columns.feedback}${INSIGHTS.people.feedbackPair('1', '2')}`);
+    expect(first).toContain(`${INSIGHTS.people.columns.feedback}${feedbackWords('1', '2')}`); // each count with its word, not "1 / 2"
     expect(within(rows[0] as HTMLElement).getByText(INSIGHTS.reviews.stageShort.awaiting_manager)).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText(INSIGHTS.people.noReview)).toBeTruthy();
     // a person with no one-on-one has "Never", not a blank
