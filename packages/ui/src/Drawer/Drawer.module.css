@@ -35,6 +35,13 @@
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--motion-ease);
   }
+  /* a sheet whose content arrives after it opens is at its tallest from the first frame, so it never grows (and moves everything in it) when the
+     content comes; a panel from 600 px is the full height already */
+  @media (width < 600px) {
+    .modal[data-tall] {
+      min-block-size: 90svh;                                  /* with the max of 90svh above: one height */
+    }
+  }
   .modal[data-entering] {
     opacity: 0;
     transform: translateY(100%);

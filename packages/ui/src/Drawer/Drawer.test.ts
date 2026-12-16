@@ -69,6 +69,16 @@ describe('Drawer', () => {
     expect(declarations(css, '.footer > [data-footer-lead]').join(' ')).toMatch(/margin-inline-end:\s*auto/);
   });
 
+  it('can keep a phone\'s sheet at its tallest, so what arrives after it opens does not grow it', async () => {
+    render(goal({ isOpen: true, tallOnPhone: true }));
+    expect(document.querySelector('[data-tall]')).not.toBeNull();
+    cleanup();
+    render(goal({ isOpen: true }));
+    expect(document.querySelector('[data-tall]')).toBeNull();
+    const css = await moduleCss(new URL('./Drawer.module.css', import.meta.url));
+    expect(/@media \(width < 600px\)\s*{\s*\.modal\[data-tall\]\s*{([^}]*)}/.exec(css)?.[1]).toMatch(/min-block-size:\s*90svh/); // below 600 only
+  });
+
   it('leaves focus on a field that took it (autoFocus) instead of moving it to the title', async () => {
     render(goal({ isOpen: true, children: h(TextField, { label: 'Progress note', autoFocus: true }) }));
     const drawer = screen.getByRole('dialog', { name: 'Reach 500 sign-ups' });
