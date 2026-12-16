@@ -15,6 +15,7 @@ import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { AttentionItemSkeleton } from './components/attention/AttentionItem.tsx';
 import attention from './components/attention/attention.module.css';
 import header from './components/header.module.css';
+import panels from './components/panels/panels.module.css';
 import { PeriodControl } from './components/period/PeriodControl.tsx';
 import { HOME_PAGE } from './copy.ts';
 
@@ -28,7 +29,7 @@ function FigureSkeleton({ label, chart }: { label: string; chart: 'trend' | 'col
 /** A card's frame while it loads: its icon and heading, and bars where the body's words will be. */
 function CardSkeleton({ heading, icon, rows = 0, chart = false }: { heading: string; icon: 'line-chart' | 'tasks' | 'cycle' | 'target' | 'calendar'; rows?: number; chart?: boolean }): ReactNode {
   return (
-    <Card as="section" fixed icon={icon} heading={heading} moreHeld {...(chart ? { view: <SkeletonChartSwitch /> } : {})}>
+    <Card as="section" fixed {...(chart ? { className: cx(panels.chartCard), view: <SkeletonChartSwitch /> } : {})} icon={icon} heading={heading} moreHeld>
       {rows === 0 ? (
         <SkeletonBar width="100%" />
       ) : (
