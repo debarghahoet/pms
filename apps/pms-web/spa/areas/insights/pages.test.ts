@@ -457,3 +457,13 @@ describe('Insights: while viewing as someone', () => {
     expect(worker.calls.some((call) => call.startsWith('POST'))).toBe(false);
   });
 });
+
+describe('Insights: words that read like a person wrote them', () => {
+  it('names what the two figures of the feedback column are, and what a person\'s goals and targets are counted in', () => {
+    expect(INSIGHTS.people.columns.feedback).toBe('Given / received');
+    expect(INSIGHTS.person.goalsValue(1, 1, 0, 0)).toBe('1 goal: 1 on track, 0 at risk, 0 off track');
+    expect(INSIGHTS.person.goalsValue(3, 1, 1, 1)).toMatch(/^3 goals: /);
+    expect(INSIGHTS.person.targetsValue(2, 1, 40)).toBe('2 targets: 1 behind pace, 40% achieved on average');
+    expect(INSIGHTS.person.targetsValue(1, 0, null)).toBe('1 target: 0 behind pace');
+  });
+});
