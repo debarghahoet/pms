@@ -67,7 +67,7 @@ export function SummaryRow({ columns, 'aria-label': label, fixed = false, classN
     <Card {...(fixed ? { fixed: true } : {})} {...(className === undefined ? {} : { className })}>
       <div role="group" aria-label={label} data-component="summary-row" className={styles.root}>
         {/* in a fixed card the columns scroll sideways on a phone; the region is a tab stop only while they overflow */}
-        {fixed ? <ScrollArea axis="x" aria-label={label}>{list}</ScrollArea> : list}
+        {fixed ? <ScrollArea axis="x" aria-label={label} className={styles.area}>{list}</ScrollArea> : list}
       </div>
     </Card>
   );
