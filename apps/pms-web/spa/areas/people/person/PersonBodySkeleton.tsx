@@ -3,7 +3,6 @@
 // is imported by ../skeleton.tsx, so it is in the eager bundle and stays small.
 import { Avatar, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { ChipRow } from '../components/frames.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './person.module.css';
 
@@ -28,7 +27,7 @@ export function PersonBodySkeleton({ admin, where = 'drawer' }: { admin: boolean
         items={terms.map((term, index) => {
           const bar = <SkeletonBar width={BAR_WIDTHS[index] ?? '50%'} />;
           // the rows that hold a chip when loaded are a chip high, so is their bar
-          return { term, value: term === words.state || term === words.invitation ? <ChipRow>{bar}</ChipRow> : bar };
+          return { term, value: term === words.state || term === words.invitation ? <span className={styles.chipHigh}>{bar}</span> : bar };
         })}
       />
     </div>

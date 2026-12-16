@@ -14,6 +14,13 @@
     min-inline-size: 0;
   }
 
+  /* a skeleton row whose loaded value is a chip: as high as the chip, so the rows below it do not move when it arrives (as components/layout.module.css's .chips) */
+  .chipHigh {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--size-chip);
+  }
+
   /* the name's line in the skeleton: the row's width, so the bar's share is of something */
   .headText {
     flex: 1 1 auto;
