@@ -7,6 +7,9 @@ export type PeriodState = 'past' | 'current' | 'future';
 /** Whether quarter `key` (`2026-Q4`) is before, is, or is after the current quarter. Keys have four-digit years, so they order as text. */
 export const periodState = (key: string, current: string): PeriodState => (key < current ? 'past' : key > current ? 'future' : 'current');
 
+/** The key of the quarter that holds a business date (`2026-12-16` is `2026-Q4`). */
+export const quarterKeyOf = (date: string): string => `${date.slice(0, 4)}-Q${Math.ceil(Number(date.slice(5, 7)) / 3)}`;
+
 /** A quarter's words, from its key: "Q4 2026". */
 export const quarterName = (key: string): string => `Q${key.slice(6)} ${key.slice(0, 4)}`;
 

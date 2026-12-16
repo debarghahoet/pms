@@ -529,6 +529,25 @@ describe('My team: the empty team, errors and loading', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
   });
 
+  it('prints the loaded card\'s own attention title in the skeleton of a quarter that is not the running one', async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const worker = signedIn(MANAGER, team(() => ready.then(() => ({ ...TEAM_DATA, period: quarterOf('2025-Q1') })) as never));
+    const { router } = await openApp('/tasks', worker);
+    act(() => {
+      void router.navigate({ to: '/team', search: { period: '2025-Q1' } });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    expect(document.querySelector('main [aria-busy="true"]')?.getAttribute('data-skeleton')).toBe('shown');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([TEAM.people.title, TEAM.attention.titleToday, TEAM.progress.title, TEAM.standing.title]);
+    act(() => answer());
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(TEAM.attention.titleToday);
+  });
+
   it('says it has nothing to show when the read fails on the first visit, and its button reads again', async () => {
     let up = false;
     await openTeam(signedIn(MANAGER, team(() => (up ? TEAM_DATA : apiError('INTERNAL', 500)))));

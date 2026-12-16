@@ -605,6 +605,26 @@ describe('Home: loading and errors', () => {
     expect(announced().filter((said) => said === H.title)).toHaveLength(1);
   });
 
+  it('prints the loaded card\'s own title in the skeleton of a quarter that is not the running one: the attention list is today\'s', async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const q1 = { key: '2025-Q1', from: '2025-01-01', to: '2025-03-31', previousFrom: '2024-10-01', previousTo: '2024-12-31' };
+    const worker = signedIn({}, dashboard(() => ready.then(() => ({ ...BUSY, period: q1 })) as never));
+    const { router } = await openApp('/nowhere', worker);
+    act(() => {
+      void router.navigate({ to: '/home', search: { period: '2025-Q1' } });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    expect(document.querySelector('main [aria-busy="true"]')?.getAttribute('data-skeleton')).toBe('shown');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.progress.title, H.attention.titleToday, H.cycle.title, H.byMonth.title, H.upNext.title]);
+    act(() => answer());
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(H.attention.titleToday);
+  });
+
   it('says it has nothing to show when API-330 fails on the first visit, and its button reads again', async () => {
     let up = false;
     const worker = signedIn({}, dashboard(() => (up ? BUSY : apiError('INTERNAL', 500))));
