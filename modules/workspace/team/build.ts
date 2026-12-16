@@ -68,9 +68,13 @@ function goalFigures(records: readonly GoalRecord[], previousUpdates: ReadonlyMa
   return {
     current,
     total: current.length,
-    onTrack: current.filter((g) => !g.closed && g.status === 'on_track').length,
-    atRisk: current.filter((g) => !g.closed && g.status === 'at_risk').length,
-    offTrack: current.filter((g) => !g.closed && g.status === 'off_track').length,
+    // by the status a goal has, or closed with: as the Goals page counts them, so the figures of a closed quarter agree with it
+    onTrack: current.filter((g) => g.status === 'on_track').length,
+    atRisk: current.filter((g) => g.status === 'at_risk').length,
+    offTrack: current.filter((g) => g.status === 'off_track').length,
+    // only the open ones need a look (the attention counts), a closed goal is done
+    openAtRisk: current.filter((g) => !g.closed && g.status === 'at_risk').length,
+    openOffTrack: current.filter((g) => !g.closed && g.status === 'off_track').length,
     closed: current.filter((g) => g.closed).length,
     averageProgress: average,
     previousTotal: previous.length,
@@ -148,21 +152,20 @@ export function teamReads(ctx: WsContext, key: string): Stmt[] {
 
 /**
  * The people of the team as the table, the drawer and Home's list have them, from the rows of `teamReads` (`at` reads an answer by its place in them).
- * `quarter` adds up, over the people, the goals at risk or off track and the targets behind pace of the quarter chosen (the figures of Home's team summary,
- * which follows the quarter); `live` holds each person's goals and mean progress in the running quarter, which Home's list of who to look at first
- * shows (that list is today's, whatever quarter is chosen).
+ * `quarter` holds, for each person and added up over the people, the goals at risk or off track (by the status they have, or closed with) and the targets
+ * behind pace of the quarter chosen: the figures of Home's team summary and of its list of who to look at first, which follow the quarter.
  */
 export function teamMembers(
   ctx: WsContext,
   key: string,
   at: (index: number) => readonly WsRow[],
-): { members: WsTeamMember[]; quarter: { goalsAtRisk: number; targetsBehind: number }; live: ReadonlyMap<string, { goals: number; averageProgress: number | null }> } {
+): { members: WsTeamMember[]; quarter: { goalsAtRisk: number; targetsBehind: number }; each: ReadonlyMap<string, { goalsAtRisk: number; targetsBehind: number }> } {
   const rows = byPerson({ period: windowOf(key, ctx.today).period, at }, ctx.today);
   const entries = at(AT.people).map((p) => memberOf(rows, p));
   return {
     members: entries.map((e) => e.member),
     quarter: { goalsAtRisk: entries.reduce((sum, e) => sum + e.quarter.goalsAtRisk, 0), targetsBehind: entries.reduce((sum, e) => sum + e.quarter.targetsBehind, 0) },
-    live: new Map(entries.map((e) => [e.member.person.id, { goals: e.live.goals.total, averageProgress: e.live.goals.averageProgress }])),
+    each: new Map(entries.map((e) => [e.member.person.id, e.quarter])),
   };
 }
 
@@ -213,7 +216,7 @@ function attentionOf(rows: Rows, id: string, live: Live): WsTeamAttentionCounts 
     goalsNotUpdated: num(first(rows.stale, id)?.stale),
     reviewsWaiting: num(first(rows.reviewsWaiting, id)?.waiting),
     actionsOverdue: num(first(rows.actions, id)?.all_overdue),
-    goalsAtRisk: live.goals.atRisk + live.goals.offTrack,
+    goalsAtRisk: live.goals.openAtRisk + live.goals.openOffTrack,
     targetsBehind: live.targets.current.filter((entry) => entry.standing.pace === 'behind').length,
   };
 }
@@ -229,8 +232,8 @@ const liveOf = (rows: Rows, id: string): Live => ({
   targets: targetFigures(rows.liveTargets.get(id) ?? [], rows.live, rows.today),
 });
 
-/** A member of the team as the table and the drawer show them, with the figures of the running quarter that Home's list of who to look at reads. */
-function memberOf(rows: Rows, p: WsRow): { member: WsTeamMember; quarter: { goalsAtRisk: number; targetsBehind: number }; live: Live } {
+/** A member of the team as the table and the drawer show them, with the figures of the quarter chosen that Home's list of who to look at first reads. */
+function memberOf(rows: Rows, p: WsRow): { member: WsTeamMember; quarter: { goalsAtRisk: number; targetsBehind: number } } {
   const id = text(p.id);
   const goals = goalFigures(rows.goals.get(id) ?? [], rows.previousUpdates, rows.period);
   const targets = targetFigures(rows.targets.get(id) ?? [], rows.period, rows.today);
@@ -252,7 +255,6 @@ function memberOf(rows: Rows, p: WsRow): { member: WsTeamMember; quarter: { goal
       attention: attentionOf(rows, id, live),
     },
     quarter: { goalsAtRisk: goals.atRisk + goals.offTrack, targetsBehind: targets.current.filter((entry) => entry.standing.pace === 'behind').length },
-    live,
   };
 }
 

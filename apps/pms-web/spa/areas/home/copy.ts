@@ -234,6 +234,8 @@ export const HOME_PAGE = {
   /** The next one-on-ones. */
   upNext: {
     title: 'Up next',
+    /** The list is today's whatever quarter is chosen (the meetings booked from today): its title says so when the quarter is not the running one. */
+    titleToday: 'Up next from today',
     more: 'More for up next',
     open: 'Open 1:1s',
     /** The action items are a row of "Needs your attention" when they are due; here they are only a way in, never a count (ui-standards 5.3). */
@@ -285,10 +287,8 @@ export const HOME_PAGE = {
     atRisk: GOALS_NEEDING_LOOK_LABEL,
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
-    /** The same list when the quarter chosen is not the running one: it is today's. */
-    lookFirstToday: 'Look at these first today',
-    /** No report has anything that needs a look (the team page's rule). */
-    none: 'No one on your team needs a look right now.',
+    /** No report has anything that needs a look (the team page's rule); in a closed quarter, no goal or target of the team did; one that has not begun says so. */
+    none: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No one on your team needs a look right now.', past: (q) => `No goal or target of your team needed a look in ${q}.` }),
     person: 'Person',
     progressShort: 'Goal progress',
     behindShort: 'Targets behind',

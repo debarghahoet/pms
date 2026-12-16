@@ -137,11 +137,11 @@ export const TEAM = {
   },
   standing: {
     title: 'Goals by status',
-    info: 'Open goals of the team in the quarter, by how their owners say they are going. Closed goals are not counted.',
+    info: 'Goals of the team in the quarter, by how their owners say they are going, or were going when they were closed.',
     on_track: 'On track',
     at_risk: 'At risk',
     off_track: 'Off track',
-    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No open goals this quarter yet.', past: (q) => `No goals were open in ${q}.` }),
+    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals this quarter yet.', past: (q) => `No goals were set in ${q}.` }),
     goals: (n: number): string => plural(n, 'goal', 'goals'),
     more: 'More for goals by status',
     open: 'Open the team’s goals',

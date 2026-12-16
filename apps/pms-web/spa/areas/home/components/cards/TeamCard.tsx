@@ -36,11 +36,14 @@ export function TeamFacts({ data: team, state, quarter }: { data: NonNullable<Ws
   );
 }
 
-/** The reports to look at first, in a card of the panel row's height, with a link to Insights for everyone else. */
-export function TeamCard({ data: team, current = true }: { data: NonNullable<WsHome['team']>; current?: boolean }): ReactNode {
-  const title = current ? T.lookFirst : T.lookFirstToday;
-  // the people are those the team page's rule says need a look (a goal at risk, a target behind pace, a check-in, review or action item late), so there may be none
-  if (team.people.length === 0) return <EmptyCard icon="users" kind="rows" heading={title} message={T.none} />;
+/**
+ * The reports to look at first, in a card of the panel row's height, with a link to Insights for everyone else. It lists people with their figures, so it follows
+ * the quarter chosen like My team does, and a quarter with no one to list has the card's own empty state.
+ */
+export function TeamCard({ data: team, state, quarter }: { data: NonNullable<WsHome['team']>; state: PeriodState; quarter: string }): ReactNode {
+  const title = T.lookFirst;
+  // the people are those the team page's rule says need a look (a goal at risk, a target behind pace, a check-in, review or action item late; in another quarter, a goal or target of that quarter), so there may be none
+  if (team.people.length === 0) return <EmptyCard icon="users" kind="rows" heading={title} message={T.none(state, quarter)} />;
   return (
     <Card as="section" fixed icon="users" heading={title} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>

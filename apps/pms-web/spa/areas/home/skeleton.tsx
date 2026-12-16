@@ -42,8 +42,9 @@ function CardSkeleton({ heading, icon, rows = 0 }: { heading: string; icon: 'lin
 
 export function HomePending(): ReactNode {
   const period = homeApi.useSearch().period ?? '';
-  // the attention list is today's whatever quarter is chosen, and its title says so: the skeleton prints the title the loaded card will (the address leaves the running quarter out)
-  const attentionTitle = period === '' || periodState(period, quarterKeyOf(istToday())) === 'current' ? H.attention.title : H.attention.titleToday;
+  // the attention list and Up next are today's whatever quarter is chosen, and their titles say so: the skeleton prints the title the loaded card will (the address leaves the running quarter out)
+  const running = period === '' || periodState(period, quarterKeyOf(istToday())) === 'current';
+  const attentionTitle = running ? H.attention.title : H.attention.titleToday;
   return (
     <Page title={H.title} meta={<SkeletonBar width="40%" />} busy>
       <Dash>
@@ -61,7 +62,7 @@ export function HomePending(): ReactNode {
         <DashRow height="panel" columns="1-1-1">
           <CardSkeleton heading={H.cycle.title} icon="cycle" />
           <CardSkeleton heading={H.byMonth.title} icon="target" />
-          <CardSkeleton heading={H.upNext.title} icon="calendar" rows={2} />
+          <CardSkeleton heading={running ? H.upNext.title : H.upNext.titleToday} icon="calendar" rows={2} />
         </DashRow>
       </Dash>
     </Page>
