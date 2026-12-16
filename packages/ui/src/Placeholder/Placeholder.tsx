@@ -22,9 +22,15 @@ export interface PlaceholderColumn {
  */
 export type PlaceholderSpec = { kind: Exclude<PlaceholderKind, 'table'> } | { kind: 'table'; columns: readonly PlaceholderColumn[] };
 
-export type PlaceholderProps = PlaceholderSpec & { className?: string | undefined };
+export type PlaceholderProps = PlaceholderSpec & {
+  className?: string | undefined;
+  /** A button goes under the line: the empty band, and the clear centre, are as tall as the line and the button. */
+  withAction?: boolean | undefined;
+};
 
 const ROWS = 3;
+/** The row the line sits in: the middle one, so the three rows are around the body's centre, where the line is centred. */
+const BAND = 1;
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
 /** The row's tracks: a column's percentage is its share, so the ghost's columns are in the table's proportions. */
@@ -39,10 +45,10 @@ function tracksOf(columns: readonly PlaceholderColumn[]): string {
  * dashed where the loading skeleton (`SkeletonBar`) is a flat fill, so the two never read alike. Fill a positioned box with it.
  */
 export function Placeholder(props: PlaceholderProps): ReactElement {
-  const { kind, className } = props;
+  const { kind, className, withAction = false } = props;
   const columns = props.kind === 'table' ? props.columns : [];
   return (
-    <div className={cx(styles.root, className)} data-component="placeholder" data-kind={kind} aria-hidden="true">
+    <div className={cx(styles.root, className)} data-component="placeholder" data-kind={kind} {...(withAction ? { 'data-action': '' } : {})} aria-hidden="true">
       {kind === 'table' ? (
         <div className={styles.rows} data-part="table" style={{ '--tracks': tracksOf(columns) } as CSSProperties}>
           <span className={styles.head} data-part="head">
@@ -51,19 +57,21 @@ export function Placeholder(props: PlaceholderProps): ReactElement {
             ))}
           </span>
           {range(ROWS).map((r) => (
-            <span key={r} className={styles.row} data-part="row">
-              {columns.map((column, c) => (
-                <span key={c} className={styles.cell} data-align={column.align ?? 'start'} />
-              ))}
+            <span key={r} className={styles.row} data-part="row" {...(r === BAND ? { 'data-band': '' } : {})}>
+              {r === BAND ? null : columns.map((column, c) => <span key={c} className={styles.cell} data-align={column.align ?? 'start'} />)}
             </span>
           ))}
         </div>
       ) : kind === 'rows' ? (
         <div className={styles.rows}>
           {range(ROWS).map((r) => (
-            <span key={r} className={styles.row} data-part="row">
-              <span className={styles.dot} />
-              <span className={styles.cell} />
+            <span key={r} className={styles.row} data-part="row" {...(r === BAND ? { 'data-band': '' } : {})}>
+              {r === BAND ? null : (
+                <>
+                  <span className={styles.dot} />
+                  <span className={styles.cell} />
+                </>
+              )}
             </span>
           ))}
         </div>
@@ -98,7 +106,7 @@ export function Placeholder(props: PlaceholderProps): ReactElement {
           ) : null}
           {kind === 'bar' ? (
             <span className={styles.bars}>
-              {range(ROWS).map((i) => (
+              {range(4).map((i) => (
                 <span key={i} className={styles.barRow} />
               ))}
             </span>
@@ -119,12 +127,23 @@ export type EmptyBodyProps = PlaceholderSpec & {
   minBlockSize?: number;
 };
 
-/** A box that fills its parent: the placeholder behind, the one muted line and an optional button centred over it. */
+/**
+ * A box that fills its parent: the placeholder behind, the one muted line and an optional button centred over it. One rule places them at every
+ * height: the line is at the box's centre and nothing is drawn there. A list's or table's middle row is empty for it (its band), a chart's
+ * shape keeps to the lower part of the plot and its gridlines leave the middle clear, a gauge's arc sits above it. The line has no box of its
+ * own, so no part of the placeholder is ever cut.
+ */
 export function EmptyBody(props: EmptyBodyProps): ReactElement {
   const { message, children, className, minBlockSize } = props;
+  const withAction = children !== undefined && children !== null && children !== false;
   return (
-    <div className={cx(styles.body, className)} data-component="empty-body" data-kind={props.kind} {...(minBlockSize === undefined ? {} : { style: { minBlockSize } })}>
-      {props.kind === 'table' ? <Placeholder kind="table" columns={props.columns} /> : <Placeholder kind={props.kind} />}
+    <div
+      className={cx(styles.body, className)}
+      data-component="empty-body"
+      data-kind={props.kind}
+      {...(minBlockSize === undefined ? {} : { style: { minBlockSize } })}
+    >
+      {props.kind === 'table' ? <Placeholder kind="table" columns={props.columns} withAction={withAction} /> : <Placeholder kind={props.kind} withAction={withAction} />}
       <div className={styles.over}>
         <p className={styles.message}>{message}</p>
         {children}

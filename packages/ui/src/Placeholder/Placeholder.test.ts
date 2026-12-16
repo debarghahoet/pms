@@ -33,8 +33,12 @@ describe('Placeholder (ui-standards 4, Empty card)', () => {
     expect(rows?.querySelectorAll('[data-part="row"]')).toHaveLength(3);
     expect(table?.querySelectorAll('[data-part="row"]')).toHaveLength(3);
     expect(table?.querySelectorAll('[data-part="head"]')).toHaveLength(1);
-    // in the table's own columns: one cell a column in every row, the end-aligned columns' cells at their end
-    for (const row of table?.querySelectorAll('[data-part="row"]') ?? []) expect([...row.children].map((c) => c.getAttribute('data-align'))).toEqual(['start', 'start', 'end', 'end']);
+    // in the table's own columns: one cell a column in every row but the middle one, the line's (empty), the end-aligned columns' cells at their end
+    const tableRows = [...(table?.querySelectorAll('[data-part="row"]') ?? [])];
+    for (const row of [tableRows[0], tableRows[2]]) expect([...(row?.children ?? [])].map((c) => c.getAttribute('data-align'))).toEqual(['start', 'start', 'end', 'end']);
+    expect(tableRows.map((row) => row.hasAttribute('data-band'))).toEqual([false, true, false]);
+    expect(tableRows[1]?.children).toHaveLength(0);
+    expect([...(rows?.querySelectorAll('[data-part="row"]') ?? [])].map((row) => row.hasAttribute('data-band'))).toEqual([false, true, false]);
     expect(table?.querySelector('[data-part="table"]')?.getAttribute('style')).toContain('--tracks: minmax(0, 40fr) minmax(0, 20fr) minmax(0, 20fr) minmax(0, 20fr)');
     expect(kpi?.textContent).toBe('—');
     expect(area?.querySelectorAll('[data-part="gridline"]').length).toBeGreaterThanOrEqual(3);
@@ -48,6 +52,17 @@ describe('Placeholder (ui-standards 4, Empty card)', () => {
     expect(source).not.toMatch(/--color-bg-subtle/); // the skeleton's fill
     expect(declarations(source, '.row').join(' ')).toMatch(/border:[^;]*dashed/);
     expect(declarations(source, '.gridline').join(' ')).toMatch(/dashed/);
+  });
+
+  it('places the line by one rule at every height: no box or fill of its own, the ghost leaves the centre clear', async () => {
+    const source = await moduleCss(new URL('./Placeholder.module.css', import.meta.url));
+    const over = declarations(source, '.over').join(' ');
+    expect(over).not.toMatch(/background|border|box-shadow/); // nothing opaque over the ghost, so it is never cut
+    expect(declarations(source, '.root').join(' ')).toMatch(/align-content:\s*center/); // the rows are around the centre
+    expect(declarations(source, '.row[data-band]').join(' ')).toMatch(/min-block-size/);
+    expect(declarations(source, '.wave').join(' ')).toMatch(/inset-block:\s*55%/); // the shapes keep below the centre
+    const state = await moduleCss(new URL('../EmptyState/EmptyState.module.css', import.meta.url));
+    expect(state).not.toMatch(/\.root\[data-ghost\] \.message[^{]*{[^}]*background/); // an empty panel's line has no patch either
   });
 
   it('puts one muted line, centred, over the ghost, with at most the one child it is given', () => {
@@ -93,6 +108,14 @@ describe('every empty path holds a placeholder', () => {
     render(h(EmptyCard, { heading: 'Goals', message: 'No goals yet.', kind: 'table', columns: COLUMNS }));
     only('table');
     expect(ghosts()[0]?.querySelector('[data-part="row"]')?.children).toHaveLength(4);
+  });
+
+  it('keeps the line\'s band as tall as the line and its button when there is one', () => {
+    render(h(EmptyBody, { kind: 'rows', message: 'Nothing yet.' }));
+    expect(ghosts()[0]?.hasAttribute('data-action')).toBe(false);
+    cleanup();
+    render(h(EmptyBody, { kind: 'rows', message: 'Nothing yet.' }, h('button', null, 'Add')));
+    expect(ghosts()[0]?.hasAttribute('data-action')).toBe(true);
   });
 
   it('an empty table is its ghost in its own columns and the line over it: no header row of labels, no second ghost', () => {
