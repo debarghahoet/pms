@@ -7,6 +7,7 @@
 // as for an id that does not exist; FORBIDDEN is for someone who may see it but not do this.
 import {
   type WsFeedbackAboutMe,
+  type WsFeedbackFooter,
   type WsFeedbackGivenEntry,
   type WsFeedbackRelationship,
   type WsFeedbackRequested,
@@ -52,6 +53,7 @@ import {
   checkAnswers,
   GIVEN_NOTE_ID,
   loadRequest,
+  footersFor,
   questionCountOf,
   questionsOf,
   type ReviewerData,
@@ -177,6 +179,11 @@ export const feedbackEndpoints: readonly WsRoute[] = [
       ...requestedRows.flatMap((row) => [row.subject_person_id, row.requested_by_person_id]),
       ...givenRows.map((row) => row.subject_person_id),
     ]);
+    // what each request's drawer footer is made of, for this person: the answers the request's own read gives, read once for every row
+    const footers = await footersFor(ctx, [...toGiveRows.map((row) => row.request_id), ...aboutRows.map((row) => row.id), ...requestedRows.map((row) => row.id), ...givenRows.map((row) => row.id)]);
+    // a request that vanished between the reads has no footer to hold: nothing is offered on it
+    const footer = (id: string, kind: WsFeedbackFooter['kind'], state: WsFeedbackFooter['state']): WsFeedbackFooter =>
+      footers.get(id) ?? { kind, state, view: 'none', canClose: false, canRelease: false, mine: null };
     return {
       toGive: toGiveRows.map((row) => ({
         requestId: row.request_id,
@@ -188,6 +195,7 @@ export const feedbackEndpoints: readonly WsRoute[] = [
         dueOn: row.due_on,
         anonymity: row.anonymity,
         questionCount: questionCountOf(row),
+        footer: footer(row.request_id, 'request', row.request_state),
       })),
       aboutMe: aboutRows.map((row) => ({
         id: row.id,
@@ -198,6 +206,7 @@ export const feedbackEndpoints: readonly WsRoute[] = [
         anonymity: row.anonymity,
         requestedBy: person(people, row.requested_by_person_id),
         releasedAt: row.released_at,
+        footer: footer(row.id, row.kind, row.state),
       })),
       requested: requestedRows.map(
         (row): WsFeedbackRequested => ({
@@ -213,9 +222,18 @@ export const feedbackEndpoints: readonly WsRoute[] = [
           submitted: row.submitted,
           declined: row.declined,
           releasedAt: row.released_at,
+          footer: footer(row.id, row.kind, row.state),
         }),
       ),
-      given: givenRows.map((row): WsFeedbackGivenEntry => ({ id: row.id, subject: person(people, row.subject_person_id), sharedWithManager: row.shared === 1, givenAt: row.released_at })),
+      given: givenRows.map(
+        (row): WsFeedbackGivenEntry => ({
+          id: row.id,
+          subject: person(people, row.subject_person_id),
+          sharedWithManager: row.shared === 1,
+          givenAt: row.released_at,
+          footer: footer(row.id, 'given', 'released'),
+        }),
+      ),
     };
   }),
 

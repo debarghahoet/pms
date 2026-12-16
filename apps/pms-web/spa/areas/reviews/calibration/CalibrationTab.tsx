@@ -61,7 +61,9 @@ export function CalibrationTab(): ReactNode {
   // the table lists the people the tiles count: the admin's own review is held back from both (the first tile says so)
   const listed = calibration.rows.filter((row) => !row.own);
   const rows = search.show === 'todo' ? listed.filter((row) => row.finalGrade === null) : listed;
-  const personHref = (id: string): string => reviewsHref(search, { tab: 'calibration', cycle: cycle.id, person: id });
+  // only `person` is added: `cycle` is a loader dependency, so a link that put the shown cycle in an address that had none would
+  // read the page again (the pending page would replace it and the drawer) on a slow link
+  const personHref = (id: string): string => reviewsHref(search, { tab: 'calibration', person: id });
 
   const action = canPublish ? (
     <Button variant="primary" data-tour="reviews.primary" onPress={() => setPublishing(true)} {...(graded === 0 ? { disabledReasonId: reasonId } : viewOnlyProps(viewOnly))}>

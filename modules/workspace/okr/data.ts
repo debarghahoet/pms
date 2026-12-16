@@ -8,10 +8,11 @@
 //   depth), or anyone who heads a unit above it; individual, the owner, anyone up the owner's manager chain, or an admin.
 // - Align: a goal may be aligned to any goal the caller can read that is active and in its quarter, at any level and in
 //   any team; reading the parent is all it takes, writing to the parent's team is not.
-import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
+import type { WsOkrObjectiveRow, WsOkrObjectiveSummary, WsOkrRowCan } from '@pms/contracts/api';
 import {
   activePerson,
   isManagerOf,
+  managedAmong,
   managerChain,
   prepare,
   REPORTS_OF_ME_SQL,
@@ -156,6 +157,72 @@ export function isEditable(row: ObjectiveRow): boolean {
   return (row.state === 'draft' && row.approval_state !== 'submitted') || row.state === 'active';
 }
 
+/** What the caller's reach decides about one objective, worked out once for the endpoint (`rowCan`). */
+export interface CanFacts {
+  readonly me: string;
+  readonly basis: Basis | null;
+  /** The caller manages the owner, directly or up the chain. */
+  readonly manager: boolean;
+  /** `maySelfDecide`, asked only where it can matter. */
+  readonly selfDecide: boolean;
+  readonly admin: boolean;
+}
+
+/**
+ * What the caller may do with an objective, from the facts of their reach: the one rule behind the detail's `can` and the list rows' `can`, so
+ * the footer a drawer holds while it reads is the footer it ends with.
+ */
+export function rowCan(row: ObjectiveRow, f: CanFacts): WsOkrRowCan {
+  const editable = f.basis !== null && isEditable(row);
+  return {
+    edit: editable,
+    submit: row.level === 'individual' && row.state === 'draft' && ['draft', 'returned'].includes(row.approval_state) && row.owner_person_id === f.me,
+    decide: row.level === 'individual' && row.state === 'draft' && row.approval_state === 'submitted' && (row.owner_person_id === f.me ? f.selfDecide : f.admin || f.manager),
+    // a draft is withdrawn by its owner only; an approver decides on it instead
+    changeState: f.basis !== null && (row.state === 'draft' ? row.owner_person_id === f.me : row.state === 'active' || row.state === 'closed'),
+  };
+}
+
+/**
+ * `rowCan` for each of a list of objectives (a list and an objective's aligned goals): the reach is read once for the whole list, never a
+ * query a row. The same answers as `writeBasis` and the detail give, which a test holds to.
+ */
+export async function canOfRows(ctx: WsContext, rows: readonly ObjectiveRow[]): Promise<ReadonlyMap<string, WsOkrRowCan>> {
+  const me = ctx.actor.personId;
+  const admin = ctx.actor.isAdmin;
+  const owners = [...new Set(rows.filter((row) => row.level === 'individual' && row.owner_person_id !== me).map((row) => row.owner_person_id))];
+  const units = [...new Set(rows.filter((row) => row.level === 'department' && row.org_unit_id !== null).map((row) => row.org_unit_id as string))];
+  const needsSelfDecide = rows.some((row) => row.owner_person_id === me && row.level === 'individual' && row.state === 'draft' && row.approval_state === 'submitted');
+  const [managed, writable, selfDecide] = await Promise.all([
+    admin || owners.length === 0 ? Promise.resolve(new Set<string>()) : managedAmong(ctx, owners),
+    admin || units.length === 0 ? Promise.resolve(new Set<string>()) : writableDepartments(ctx, units),
+    needsSelfDecide ? maySelfDecide(ctx) : Promise.resolve(false),
+  ]);
+  const out = new Map<string, WsOkrRowCan>();
+  for (const row of rows) {
+    const manager = managed.has(row.owner_person_id);
+    let basis: Basis | null;
+    if (row.level === 'company') basis = admin ? 'admin' : null;
+    else if (row.level === 'department') basis = admin ? 'admin' : row.org_unit_id !== null && writable.has(row.org_unit_id) ? 'manager' : null;
+    else if (row.owner_person_id === me) basis = 'self';
+    else basis = admin ? 'admin' : manager ? 'manager' : null;
+    out.set(row.id, rowCan(row, { me, basis, manager, selfDecide, admin }));
+  }
+  return out;
+}
+
+/** Which of these departments the caller may write the goals of (as `canWriteDepartment`, for several at once). */
+async function writableDepartments(ctx: WsContext, unitIds: readonly string[]): Promise<ReadonlySet<string>> {
+  const rows = await wsAll<{ id: string }>(
+    ctx,
+    `SELECT u.id FROM org_unit u WHERE u.kind = 'department' AND u.id IN (SELECT value FROM json_each(:ids)) AND (
+       u.id IN ${HEADED_UNITS_SQL}
+       OR EXISTS (SELECT 1 FROM person p WHERE p.department_id = u.id AND p.id IN ${REPORTS_OF_ME_SQL}))`,
+    { ids: JSON.stringify(unitIds), me: ctx.actor.personId, today: ctx.today },
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
 // --- progress -------------------------------------------------------------------------------------------------------
 
 /** At most this many objectives and key results of a quarter are read for its progress figures. */
@@ -238,6 +305,11 @@ export function toSummary(row: ObjectiveRow | WsRow, universe: Universe): WsOkrO
     childCount: universe.children.get(r.id) ?? 0,
     updatedAt: r.updated_at,
   } as WsOkrObjectiveSummary;
+}
+
+/** An objective as a row of a list: the summary and what the caller may do with it (`canOfRows`), which a drawer holds its footer by while it reads. */
+export function toRow(row: ObjectiveRow | WsRow, universe: Universe, can: WsOkrRowCan): WsOkrObjectiveRow {
+  return { ...toSummary(row, universe), can };
 }
 
 /** The weight a person's individual objectives in a quarter add up to (cancelled ones do not count), leaving one out. */

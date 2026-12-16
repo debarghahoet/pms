@@ -4,6 +4,7 @@ import {
   type WsAnswer,
   type WsFeedbackAnonymity,
   type WsFeedbackComment,
+  type WsFeedbackFooter,
   type WsFeedbackKind,
   type WsFeedbackRatingResult,
   type WsFeedbackRelationship,
@@ -16,7 +17,7 @@ import {
   WsQuestionSet as QuestionSetSchema,
 } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
-import { invalid, relationTo, type WsContext, wsFirst } from '../core/index.ts';
+import { invalid, managedAmong, relationTo, type WsContext, type WsRelation, wsAll, wsFirst } from '../core/index.ts';
 
 /** The order groups are shown in. */
 export const RELATIONSHIPS: readonly WsFeedbackRelationship[] = ['self', 'manager', 'peer', 'report', 'other'];
@@ -68,6 +69,23 @@ export async function loadRequest(ctx: WsContext, id: string): Promise<RequestRo
   );
 }
 
+/** The requests with these ids, each with the signed-in person's own reviewer row (as `loadRequest`), in one query. */
+export async function loadRequests(ctx: WsContext, ids: readonly string[]): Promise<readonly RequestRow[]> {
+  if (ids.length === 0) return [];
+  return wsAll<RequestRow>(
+    ctx,
+    `SELECT r.id, r.subject_person_id, r.requested_by_person_id, r.kind, r.title, r.questions_json, r.due_on, r.anonymity, r.state, r.released_at, r.created_at,
+            rv.id AS my_id, rv.relationship AS my_relationship, rv.state AS my_state, rv.decline_reason AS my_decline,
+            rv.answers_ct AS my_answers_ct, rv.submitted_at AS my_submitted_at,
+            ${COUNT('')} AS invited_count, ${COUNT('submitted')} AS submitted_count, ${COUNT('declined')} AS declined_count,
+            -- only given feedback keeps the marker: a list must not fail on one request whose stored questions cannot be read (its own read says so)
+            CASE WHEN r.kind = 'given' THEN ${SHARED_SQL} ELSE 0 END AS shared
+       FROM ws_feedback_request r LEFT JOIN ws_feedback_reviewer rv ON rv.request_id = r.id AND rv.reviewer_person_id = :me
+      WHERE r.id IN (SELECT value FROM json_each(:ids))`,
+    { ids: JSON.stringify(ids), me: ctx.actor.personId },
+  );
+}
+
 /** What the signed-in person is to one request. */
 export interface Access {
   readonly isSubject: boolean;
@@ -87,7 +105,11 @@ export interface Access {
  * the subject's manager chain; an admin has no more right to it than anyone else.
  */
 export async function accessTo(ctx: WsContext, row: RequestRow): Promise<Access> {
-  const rel = await relationTo(ctx, row.subject_person_id);
+  return accessOf(ctx, row, await relationTo(ctx, row.subject_person_id));
+}
+
+/** `accessTo` once the signed-in person's relation to the subject is known: the one rule, for one request and for a list of them. */
+export function accessOf(ctx: WsContext, row: RequestRow, rel: Pick<WsRelation, 'self' | 'manager' | 'admin'>): Access {
   const given = row.kind === 'given';
   // An admin who is the subject of a request may view as someone who can read every response about them (their manager,
   // another admin) or as one of its reviewers. The viewing must not become a way to unmask an anonymous request: it
@@ -105,6 +127,27 @@ export async function accessTo(ctx: WsContext, row: RequestRow): Promise<Access>
     canManage: !given && !subjectViewing && (rel.manager || rel.admin),
     known: asSubject || isReviewer || full,
   };
+}
+
+/** What a request's drawer footer is made of, from the request and what the signed-in person is to it: the same facts the request's own read (API-262) gives. */
+export function footerOf(row: RequestRow, access: Access): WsFeedbackFooter {
+  return {
+    kind: row.kind,
+    state: row.state,
+    view: access.view,
+    canClose: access.canManage && row.state === 'open',
+    canRelease: access.canManage && row.state !== 'released' && row.submitted_count > 0,
+    mine: access.isReviewer && row.my_id !== null && row.my_relationship !== null ? row.my_state : null,
+  };
+}
+
+/** `footerOf` for each of these requests, by id: what the signed-in person is to each is read once for the whole list, never a query a row. */
+export async function footersFor(ctx: WsContext, ids: readonly string[]): Promise<ReadonlyMap<string, WsFeedbackFooter>> {
+  const rows = await loadRequests(ctx, [...new Set(ids)]);
+  const managed = await managedAmong(ctx, rows.map((row) => row.subject_person_id));
+  return new Map(
+    rows.map((row) => [row.id, footerOf(row, accessOf(ctx, row, { self: row.subject_person_id === ctx.actor.personId, manager: managed.has(row.subject_person_id), admin: ctx.actor.isAdmin }))]),
+  );
 }
 
 /** A request's questions as its reader sees them: the stored snapshot, without the given-feedback marker. */

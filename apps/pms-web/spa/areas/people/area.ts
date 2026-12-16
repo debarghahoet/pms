@@ -4,7 +4,7 @@ import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { PEOPLE } from './copy.ts';
 import { peopleSearch } from './model.ts';
-import { loadDepartments, loadPerson, personAdminQuery } from './queries.ts';
+import { loadDepartments, loadPerson, personAdminQuery, personQuery } from './queries.ts';
 import { PeoplePending, PersonPending } from './skeleton.tsx';
 
 const PeoplePage = lazyPage(() => import('./pages.tsx'), 'PeoplePage');
@@ -20,8 +20,21 @@ const peopleRoute = createRoute({
   // The page's own read is the departments, which every view needs for names and filters. The lists (the directory, the
   // admin table) are read where they are shown, with their filters in their keys: a search that changes the address
   // must not reload the page under the typing, and opening a person or a form (`person`, `edit`, `add`, `dept`) must
-  // leave the list as it is.
-  loader: { handler: ({ context }) => loadDepartments(context.queryClient, context.api), staleReloadMode: 'blocking' },
+  // leave the list as it is. An address that names a person (`?person=`) reads them with the page (not a loader dependency), so the drawer it
+  // opens is drawn whole, its buttons and all, from its first frame instead of guessing at them.
+  loader: {
+    handler: async ({ context, location }) => {
+      const { person } = peopleSearch(location.search as Record<string, unknown>);
+      const admin = context.session.capabilities.includes('workspace.admin');
+      const [departments] = await Promise.all([
+        loadDepartments(context.queryClient, context.api),
+        person === undefined ? undefined : context.queryClient.prefetchQuery(personQuery(context.api, person)),
+        person === undefined || !admin ? undefined : context.queryClient.prefetchQuery(personAdminQuery(context.api, person)),
+      ]);
+      return departments;
+    },
+    staleReloadMode: 'blocking',
+  },
   pendingComponent: PeoplePending,
   component: PeoplePage,
 });

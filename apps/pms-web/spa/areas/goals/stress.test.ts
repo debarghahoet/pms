@@ -2,7 +2,7 @@
 // Goals with a lot of data and with none (docs/design/ui-standards.md, "Scale: design for any number"): 200 goals with 60-character titles
 // in a tree eight levels deep, 200 goals waiting for approval, and nothing at all. The goals sit in one card of the panel row's height
 // (the rows scroll inside it), the approvals page by ten, the tree keeps every level, and the strip keeps its four tiles.
-import { WS_OKR_ENDPOINTS, type WsOkrObjectiveSummary } from '@pms/contracts/api';
+import { WS_OKR_ENDPOINTS, type WsOkrObjectiveRow } from '@pms/contracts/api';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { on, signedIn } from '../../testing/fakeWorker.ts';
@@ -13,7 +13,7 @@ import { GOALS_PAGE } from './list/GoalsCard.tsx';
 installAreaHooks();
 
 const TITLE = 'A goal whose title runs on and on to the sixty characters';
-const many = (count: number, more: (n: number) => Partial<WsOkrObjectiveSummary> = () => ({})): WsOkrObjectiveSummary[] =>
+const many = (count: number, more: (n: number) => Partial<WsOkrObjectiveRow> = () => ({})): WsOkrObjectiveRow[] =>
   Array.from({ length: count }, (_, n) => goal(2000 + n, { title: `${TITLE.slice(0, 55)}${String(n).padStart(5, '0')}`, owner: { id: goal(1).owner.id, displayName: 'A person whose name runs on to the sixty character limit' }, ...more(n) }));
 
 describe('Goals with a lot of data', () => {

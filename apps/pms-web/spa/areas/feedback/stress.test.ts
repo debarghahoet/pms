@@ -26,6 +26,7 @@ const BIG: WsFeedbackOverview = {
     dueOn: FAR,
     anonymity: 'anonymous' as const,
     questionCount: 3,
+    footer: { kind: 'request' as const, state: 'open' as const, view: 'none' as const, canClose: false, canRelease: false, mine: 'pending' as const },
   })),
 };
 const card = (): HTMLElement => {

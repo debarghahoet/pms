@@ -59,16 +59,16 @@ export const QUESTIONS = [
 ];
 
 export const OVERVIEW: WsFeedbackOverview = {
-  toGive: [{ requestId: REQ.give, title: 'Feedback for Report A1', subject: REPORT, relationship: 'peer', state: 'pending', requestState: 'open', dueOn: FAR, anonymity: 'anonymous', questionCount: 3 }],
+  toGive: [{ requestId: REQ.give, title: 'Feedback for Report A1', subject: REPORT, relationship: 'peer', state: 'pending', requestState: 'open', dueOn: FAR, anonymity: 'anonymous', questionCount: 3, footer: { kind: 'request', state: 'open', view: 'none', canClose: false, canRelease: false, mine: 'pending' } }],
   aboutMe: [
-    { id: REQ.about, kind: 'request', title: 'Feedback for you', state: 'released', dueOn: FAR, anonymity: 'anonymous', requestedBy: MANAGER, releasedAt: NOW_ISH },
-    { id: fakeId(105), kind: 'given', title: 'Feedback given', state: 'released', dueOn: null, anonymity: 'named', requestedBy: PEER_1, releasedAt: NOW_ISH },
+    { id: REQ.about, kind: 'request', title: 'Feedback for you', state: 'released', dueOn: FAR, anonymity: 'anonymous', requestedBy: MANAGER, releasedAt: NOW_ISH, footer: { kind: 'request', state: 'released', view: 'summary', canClose: false, canRelease: false, mine: null } },
+    { id: fakeId(105), kind: 'given', title: 'Feedback given', state: 'released', dueOn: null, anonymity: 'named', requestedBy: PEER_1, releasedAt: NOW_ISH, footer: { kind: 'given', state: 'released', view: 'summary', canClose: false, canRelease: false, mine: null } },
   ],
   requested: [
-    { id: REQ.requested, kind: 'request', title: 'Feedback for Report A1', subject: REPORT, requestedBy: ME, state: 'open', dueOn: FAR, anonymity: 'anonymous', invited: 5, submitted: 2, declined: 1, releasedAt: null },
-    { id: fakeId(106), kind: 'request', title: 'Feedback for Peer P1', subject: PEER_1, requestedBy: ME, state: 'released', dueOn: FAR, anonymity: 'named', invited: 3, submitted: 3, declined: 0, releasedAt: NOW_ISH },
+    { id: REQ.requested, kind: 'request', title: 'Feedback for Report A1', subject: REPORT, requestedBy: ME, state: 'open', dueOn: FAR, anonymity: 'anonymous', invited: 5, submitted: 2, declined: 1, releasedAt: null, footer: { kind: 'request', state: 'open', view: 'full', canClose: true, canRelease: true, mine: null } },
+    { id: fakeId(106), kind: 'request', title: 'Feedback for Peer P1', subject: PEER_1, requestedBy: ME, state: 'released', dueOn: FAR, anonymity: 'named', invited: 3, submitted: 3, declined: 0, releasedAt: NOW_ISH, footer: { kind: 'request', state: 'released', view: 'full', canClose: false, canRelease: false, mine: null } },
   ],
-  given: [{ id: REQ.given, subject: PEER_2, sharedWithManager: true, givenAt: NOW_ISH }],
+  given: [{ id: REQ.given, subject: PEER_2, sharedWithManager: true, givenAt: NOW_ISH, footer: { kind: 'given', state: 'released', view: 'none', canClose: false, canRelease: false, mine: null } }],
 };
 export const EMPTY: WsFeedbackOverview = { toGive: [], aboutMe: [], requested: [], given: [] };
 

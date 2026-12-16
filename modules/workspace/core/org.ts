@@ -79,6 +79,28 @@ export async function allReports(ctx: WsContext, managerId: string): Promise<str
   return rows.map((r) => r.person_id);
 }
 
+/**
+ * Which of `personIds` the signed-in person manages, directly or up the chain: `isManagerOf(me, id)` for each, in one query (a list of
+ * rows asks it for every owner at once). Like `isManagerOf` it does not look at whether the person is active.
+ */
+export async function managedAmong(ctx: WsContext, personIds: readonly string[]): Promise<ReadonlySet<string>> {
+  const wanted = new Set(personIds);
+  wanted.delete(ctx.actor.personId);
+  if (wanted.size === 0) return new Set();
+  const rows = await wsAll<{ person_id: string }>(
+    ctx,
+    `WITH RECURSIVE down (person_id, depth) AS (
+       SELECT rl.person_id, 1 FROM reporting_line rl WHERE rl.manager_person_id = :me AND ${LINE}
+       UNION
+       SELECT rl.person_id, down.depth + 1 FROM down JOIN reporting_line rl ON rl.manager_person_id = down.person_id AND ${LINE}
+        WHERE down.depth < ${MAX_CHAIN_DEPTH}
+     )
+     SELECT DISTINCT person_id FROM down`,
+    { me: ctx.actor.personId, today: ctx.today },
+  );
+  return new Set(rows.map((row) => row.person_id).filter((id) => wanted.has(id)));
+}
+
 /** Whether `personId`'s reporting line leads to `managerId`, directly or up the chain. Nobody manages themself. */
 export async function isManagerOf(ctx: WsContext, managerId: string, personId: string): Promise<boolean> {
   if (managerId === personId) return false;

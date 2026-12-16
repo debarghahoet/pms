@@ -1,9 +1,8 @@
 // The goals module's reads: API-200 (the list, the tree and the parent picker), API-202 (one objective), API-211, 212
 // and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
-import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrObjectiveSummary, type WsOkrWeekly } from '@pms/contracts/api';
+import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrObjectiveSummary, type WsOkrRowCan, type WsOkrWeekly } from '@pms/contracts/api';
 import {
   endpoint,
-  isManagerOf,
   managerChain,
   notFound,
   prepare,
@@ -25,7 +24,11 @@ import {
   OBJECTIVE_COLUMNS,
   OBJECTIVE_FROM,
   READ_GATE_SQL,
+  toRow,
   toSummary,
+  canOfRows,
+  rowCan,
+  type ObjectiveRow,
   toUniverse,
   universeStmts,
   writeBasis,
@@ -184,7 +187,10 @@ export const readEndpoints: readonly WsRoute[] = [
     const results = await wsRead(ctx, stmts);
     const universe = toUniverse(results[0] ?? [], results[1] ?? []);
     const rows = results[2] ?? [];
-    const all = rows.slice(0, LIST_LIMIT).map((row) => toSummary(row, universe));
+    const listed = rows.slice(0, LIST_LIMIT);
+    const cans = await canOfRows(ctx, listed as unknown as readonly ObjectiveRow[]);
+    // `can` is what the row's drawer holds its footer by while the goal is read (the same answers the goal's own read gives)
+    const all = listed.map((row) => toRow(row, universe, cans.get(String(row.id)) as WsOkrRowCan));
     let previous: { total: number; averageProgress: number } | null = null;
     if (previousKey !== undefined) {
       const before = toUniverse(results[3] ?? [], results[4] ?? []);
@@ -255,6 +261,8 @@ export const readEndpoints: readonly WsRoute[] = [
     ]);
     const universe = toUniverse(universeObjectives ?? [], universeKrs ?? []);
     const basis = await writeBasis(ctx, row);
+    const can = rowCan(row, { me, basis, manager: rel.manager, selfDecide: row.owner_person_id === me && row.state === 'draft' && row.approval_state === 'submitted' && (await maySelfDecide(ctx)), admin: ctx.actor.isAdmin });
+    const childCans = await canOfRows(ctx, (childRows ?? []) as unknown as readonly ObjectiveRow[]);
     const editable = basis !== null && isEditable(row);
     const mayUpdateAll = row.state === 'active' && (rel.self || rel.manager || rel.admin);
     const parent = parentRows?.[0];
@@ -296,18 +304,10 @@ export const readEndpoints: readonly WsRoute[] = [
       }),
       parent: parent === undefined ? null : { id: String(parent.id), title: String(parent.title), level: String(parent.level) as 'company' | 'department' | 'individual' },
       ancestors: (ancestorRows ?? []).map((a) => ({ id: String(a.id), title: String(a.title), level: String(a.level) as 'company' | 'department' | 'individual' })),
-      children: (childRows ?? []).map((child) => toSummary(child, universe)),
+      children: (childRows ?? []).map((child) => toRow(child, universe, childCans.get(String(child.id)) as WsOkrRowCan)),
       weight: row.level === 'individual' && (rel.any) ? { assigned, remaining: Math.max(0, 100 - assigned) } : null,
       can: {
-        edit: editable,
-        submit: row.level === 'individual' && row.state === 'draft' && ['draft', 'returned'].includes(row.approval_state) && row.owner_person_id === me,
-        decide:
-          row.level === 'individual' &&
-          row.state === 'draft' &&
-          row.approval_state === 'submitted' &&
-          (row.owner_person_id === me ? await maySelfDecide(ctx) : ctx.actor.isAdmin || (await isManagerOf(ctx, me, row.owner_person_id))),
-        // a draft is withdrawn by its owner only; an approver decides on it instead
-        changeState: basis !== null && (row.state === 'draft' ? row.owner_person_id === me : row.state === 'active' || row.state === 'closed'),
+        ...can,
         addKeyResult: editable && (krRows?.length ?? 0) < 20,
         alignChild: cascade,
       },
