@@ -18,6 +18,9 @@
     justify-content: center;
     grid-template-columns: minmax(0, max-content);            /* the button's one cell is as wide as its words, down to the box */
   }
+  .trigger[data-fixed] {
+    inline-size: calc(var(--space-16) * 3);                    /* 192, whatever the name */
+  }
   .trigger > span {
     inline-size: 100%;
     min-inline-size: 0;

@@ -82,6 +82,14 @@ describe('Tooltip', () => {
     expect(declarations(css, '.root[data-exiting]').join()).toContain('var(--motion-ease-exit)');
   });
 
+  it('fades in whenever it is drawn, the next one of a warm pointer included: motion.css\'s arrive fade, not React Aria\'s entering state, which a warm tooltip skips', async () => {
+    render(iconButton());
+    focusByKeyboard(screen.getByRole('button', { name: 'Edit goal' }));
+    expect(tip()?.dataset['motion']).toBe('arrive');
+    const css = await moduleCss(new URL('./Tooltip.module.css', import.meta.url));
+    expect(css).not.toContain('data-entering');
+  });
+
   it('opens beside its trigger for `end` and `start` (the sidebar rail\'s squares), with a wider gap that clears the pill\'s edge by the standard 8', () => {
     render(h(Tooltip, { content: 'Calibration', placement: 'end', children: h(Button, { 'aria-label': 'Calibration', children: 'C' }) }));
     focusByKeyboard(screen.getByRole('button', { name: 'Calibration' }));

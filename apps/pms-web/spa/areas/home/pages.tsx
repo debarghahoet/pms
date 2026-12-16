@@ -12,6 +12,7 @@ import { periodState } from '../../shared/period.ts';
 import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { Dash, DashRow } from '../_kit/dash.tsx';
 import { GettingStartedSection } from './components/checklist/GettingStartedSection.tsx';
+import header from './components/header.module.css';
 import { NavButton } from './components/NavButton.tsx';
 import { PeriodControl } from './components/period/PeriodControl.tsx';
 import { AttentionCard } from './components/panels/AttentionCard.tsx';
@@ -54,7 +55,7 @@ export function HomePage(): ReactNode {
       meta={H.greeting[data.greeting]}
       actions={
         <>
-          <NavButton variant="primary" data-tour="home.primary" href={viewOnly ? '/goals' : primary.href}>
+          <NavButton variant="primary" className={cx(header.primary)} data-tour="home.primary" href={viewOnly ? '/goals' : primary.href}>
             <Icon name={creating ? 'plus' : 'line-chart'} />
             {viewOnly ? H.primary.openGoals : H.primary[primary.action]}
           </NavButton>

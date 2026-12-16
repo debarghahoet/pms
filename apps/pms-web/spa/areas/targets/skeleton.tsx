@@ -2,12 +2,11 @@
 // page's own header, toolbar, figures and list, with bars where the data's words will be, in the same boxes. It is
 // imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for: it reaches only the list's parts
 // that it shares with the page, never the table, the chart, the drawer or the forms.
-import { Button, Card, DataTable } from '@pms/ui';
+import { Card, DataTable } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { PAGE_STATES } from '../../shared/copy.ts';
 import { DashRow } from '../_kit/dash.tsx';
-import { CardGrid, Page } from '../../shared/layout.tsx';
+import { CardGrid, Page, SkeletonAction } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { TARGETS } from './copy.ts';
 import { TargetFilters } from './list/Filters.tsx';
@@ -33,11 +32,8 @@ export function TargetsPending(): ReactNode {
       title={TARGETS.title}
       busy
       actions={
-        team ? (
-          <Button variant="primary" isPending pendingLabel={PAGE_STATES.reloading}>
-            {TARGETS.setTarget}
-          </Button>
-        ) : undefined
+        // the loaded page has no action when there is nothing to enter an entry on (mine), so this one is drawn for the usual case
+        <SkeletonAction>{team ? TARGETS.setTarget : TARGETS.addEntry}</SkeletonAction>
       }
     >
       <div className={styles.stack}>

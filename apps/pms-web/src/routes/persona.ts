@@ -25,6 +25,7 @@ import {
   secret,
   sessionCookie,
   setSessionCookie,
+  setUiHintFor,
 } from '../http';
 import { googleConfigured } from './google';
 
@@ -100,6 +101,7 @@ export function personaRoutes(personas: PersonaDirectory, googleServed: boolean)
           await personaStepUp(c.env.DB, p, persona.key, ctx, c.var.budget);
         }
         setSessionCookie(c, sid);
+        await setUiHintFor(c, ctx.sessionIdHash);
         return c.body(null, 204);
       },
     ],

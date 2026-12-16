@@ -118,6 +118,7 @@ describe('the bar', () => {
   it('leaves for the people page by itself when the time runs out', async () => {
     const { go } = await openProbe(viewingSession(-1));
     await waitFor(() => expect(go).toHaveBeenCalledWith('/people'));
+    // once, though the layout draws its bar twice while loading and loaded (tests wrap a pending component, so the bar is a new one)
     expect(go).toHaveBeenCalledTimes(1);
   });
 });

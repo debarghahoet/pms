@@ -2,11 +2,10 @@
 // The page's own header, tabs, bar and body, with bars where the data's words will be, in the same boxes (the overview's
 // parts and the table's column widths are shared with the page). It is imported by ./area.ts, so it is in the eager
 // bundle, not the chunk it stands in for: it reaches only what draws boxes, never the table's cells or the drawers.
-import { Button, Tabs } from '@pms/ui';
+import { Tabs } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { PAGE_STATES } from '../../shared/copy.ts';
-import { Page } from '../../shared/layout.tsx';
+import { Page, SkeletonAction } from '../../shared/layout.tsx';
 import { Dash } from '../_kit/dash.tsx';
 import { InsightsFilters, ScopeLoading } from './components/filters/InsightsFilters.tsx';
 import { OverviewBody } from './components/overview/OverviewBody.tsx';
@@ -25,9 +24,7 @@ export function InsightsPending(): ReactNode {
       title={INSIGHTS.title}
       busy
       actions={
-        <Button variant="primary" isPending pendingLabel={PAGE_STATES.reloading}>
-          {INSIGHTS.download}
-        </Button>
+        <SkeletonAction>{INSIGHTS.download}</SkeletonAction>
       }
     >
       <Tabs aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab}>

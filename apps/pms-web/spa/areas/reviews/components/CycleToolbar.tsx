@@ -31,6 +31,7 @@ export function CycleToolbar({ label, cycles, value, onChange, filter }: CycleTo
             onChange={onChange}
             periods={ordered.map((cycle) => ({ key: cycle.id, label: cycle.name, year: cycle.periodFrom.slice(0, 4) }))}
             {...(ordered.length === 0 ? { valueLabel: '' } : {})}
+            fixedWidth
             labels={REVIEWS.cyclePicker.words}
           />
         </>

@@ -1,0 +1,8 @@
+/* The header's primary action takes the same box whichever words the data gives it ("Add people", "Set your first goal", "Update your goals",
+   "Open goals"), so the page's skeleton, which cannot know them, holds the box the loaded page has and nothing in the title row moves: a width
+   that holds the longest of them (the words centre in it). */
+@layer components {
+  .primary {
+    min-inline-size: calc(var(--space-16) * 3);
+  }
+}

@@ -56,6 +56,7 @@ describe('Reviews: its own chunk', () => {
       'model.ts',
       'queries.ts',
       'skeleton.tsx',
+      'skeletonAction.tsx',
       'tabs.ts',
     ]);
   });

@@ -399,7 +399,7 @@ describe('Insights: loading and errors', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(INSIGHTS.title);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(INSIGHTS.attention.title);
     // the page's one action is not operable until there is something to download: pending, not a button that does nothing
-    expect(screen.getByRole('button', { name: PAGE_STATES.reloading }).getAttribute('aria-disabled')).toBe('true');
+    expect(document.querySelector('main [data-component="page-header"] [inert]')?.textContent).toContain(INSIGHTS.download);
     expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(region?.querySelectorAll('[data-component="skeleton-bar"]').length).toBeGreaterThan(10);
     // the filter row is drawn while loading, so the figures under it do not move when the answer comes

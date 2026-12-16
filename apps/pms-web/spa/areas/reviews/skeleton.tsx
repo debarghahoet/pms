@@ -14,6 +14,7 @@ import { ReviewsFrame } from './components/ReviewsFrame.tsx';
 import { CYCLE_COLUMNS, GRADE_COLUMNS, teamColumns } from './columns.ts';
 import { REVIEWS } from './copy.ts';
 import { MineTiles } from './mine/MineTiles.tsx';
+import { skeletonAction } from './skeletonAction.tsx';
 import { currentTab, tabsFor } from './model.ts';
 import reviewStyles from './review/review.module.css';
 
@@ -115,8 +116,9 @@ export function ReviewsPending(): ReactNode {
       </>
     );
   }
+  const actions = skeletonAction(current, session.capabilities.includes('workspace.admin'));
   return (
-    <ReviewsFrame tabs={tabs} current={current} busy>
+    <ReviewsFrame tabs={tabs} current={current} busy {...(actions ? { actions } : {})}>
       {body}
     </ReviewsFrame>
   );

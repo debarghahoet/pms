@@ -603,7 +603,8 @@ describe('Home: loading and errors', () => {
     expect(skeletonPicker.group.getAttribute('aria-label')).toBe(H.period.quarter);
     expect(skeletonPicker.group.getAttribute('data-tour')).toBe('home.views');
     expect(skeletonPicker.trigger.textContent).toBe('');
-    expect(region?.querySelector('[data-component="segmented-control"]')).toBeNull();
+    // the chart card's switch is held in its place, inert, so the loaded card's header is the same box
+    expect(region?.querySelector('[inert] [data-component="segmented-control"]')).not.toBeNull();
     const skeletonShape = Array.from(skeletonPicker.group.querySelectorAll('button')).map((b) => b.className);
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250)); // the skeleton's least time (11 §11.4 rule 4)

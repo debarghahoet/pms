@@ -47,6 +47,9 @@ describe('API-005 GET /api/v1/session', () => {
     expect(body.roles).toEqual([{ role: 'leadership_viewer', validTo: null }]);
     expect(body).toMatchObject({ via: 'google', mode: 'normal', notice: null, stepUpUntil: null, idleLimitSeconds: 1800, capabilities: [] });
     expect(body.prefs).toEqual({ firstRunSeen: false, guideSeen: {} });
+    // the read also refreshes the page-shape hint: the capabilities, not the person
+    const hint = (res.headers.get('set-cookie') ?? '').match(/__Host-pms_ui=([^;]*); Path=\/; Secure; SameSite=Lax/);
+    expect(JSON.parse(decodeURIComponent(hint?.[1] ?? ''))).toEqual({ c: body.capabilities, v: false });
     expect(e.RL_API.keys).toHaveLength(1);
     expect(e.RL_API.keys[0]).toMatch(/^s:[0-9a-f]{32}$/);
     expect(e.RL_API.keys[0]).not.toContain(sid);

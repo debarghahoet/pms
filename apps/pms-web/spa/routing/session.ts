@@ -3,8 +3,10 @@
 // render, and a delegation or grant shows at the next load (12 CMP-65, UX-02), so no navigation spends a read on it.
 import { SESSION_ENDPOINTS, type Session } from '@pms/contracts/api';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
 import { redirect, type ParsedLocation } from '@tanstack/react-router';
 import { ApiError, type ApiClient, type SystemStore } from '../apiClient.ts';
+import { clearPageHint } from './pageHint.ts';
 
 export const SESSION_QUERY_KEY = ['session'] as const;
 
@@ -32,6 +34,17 @@ export function cachedSession(queryClient: QueryClient): Session | undefined {
   return queryClient.getQueryData<Session>(SESSION_QUERY_KEY);
 }
 
+/**
+ * The bootstrap's answer, the moment it is in the cache. The layout's own context carries it only once the whole route has loaded, and the
+ * layout draws its shell and the page's skeleton before that, as soon as the person is known.
+ */
+export function useCachedSession(queryClient: QueryClient): Session | undefined {
+  return useSyncExternalStore(
+    (notify) => queryClient.getQueryCache().subscribe(notify),
+    () => cachedSession(queryClient),
+  );
+}
+
 /** Where a signed-out visit goes: sign-in, which comes back to the page asked for (09 §4.1). */
 export function signInRedirect(location: Pick<ParsedLocation, 'href'>) {
   return redirect({ to: '/sign-in', search: { return: location.href }, replace: true });
@@ -52,6 +65,7 @@ export async function bootstrapSession(
   } catch (error) {
     if (error instanceof ApiError && (error.kind === 'unauthenticated' || error.kind === 'session-ended')) {
       context.system.clearSession(); // the redirect is the flow's next step
+      clearPageHint(); // nobody is signed in: the next person's first page is not drawn for this one's role
       throw signInRedirect(location);
     }
     if (error instanceof ApiError && error.kind === 'rejected') {

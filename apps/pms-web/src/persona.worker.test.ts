@@ -65,7 +65,11 @@ describe('API-164 login', () => {
     const w = await world({ tech_engineer: {} });
     const res = await signIn(w, 'tech_engineer');
     expect(res.status).toBe(204);
-    expect(res.headers.get('set-cookie')).toMatch(/^__Host-pms_sid=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+    expect(res.headers.get('set-cookie')).toMatch(/^__Host-pms_sid=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax(,|$)/);
+    // the page-shape hint: readable by the page (no HttpOnly), the capabilities and nothing that names the person
+    const hint = (res.headers.get('set-cookie') ?? '').match(/__Host-pms_ui=([^;]*); Path=\/; Secure; SameSite=Lax/);
+    expect(hint).not.toBeNull();
+    expect(JSON.parse(decodeURIComponent(hint?.[1] ?? ''))).toEqual({ c: expect.any(Array), v: false });
     const sid = cookieOf(res) ?? '';
     const row = await sessionOf(w, sid);
     expect(row).toMatchObject({ via: 'persona', idle_limit_s: 1800, privileged: 0, step_up_at: null, ip_prefix: '192.0.2.0/24' });

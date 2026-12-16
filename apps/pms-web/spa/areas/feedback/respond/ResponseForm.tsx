@@ -3,7 +3,7 @@
 // a time (the kit's FormSteps), the step list ticking each once it has an answer, so the person always sees what is left.
 import type { WsFeedbackDetail } from '@pms/contracts/api';
 import { Button, type FormError, FormShell, InlineMessage, toast } from '@pms/ui';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { writeMessage } from '../../../shared/write.ts';
 import { oneStepIfShort, StepBody } from '../../_kit/StepBody.tsx';
 import { useSteps } from '../../_kit/useSteps.ts';
@@ -13,7 +13,6 @@ import { dueText } from '../common/dates.ts';
 import { FEEDBACK } from '../copy.ts';
 import { useSubmitAnswers } from '../mutations.ts';
 import { answersOf, type Draft, draftOf, fieldId, isAnswered, problemsOf } from './answers.ts';
-import { rememberSteps } from './formShape.ts';
 import { QuestionField } from './QuestionField.tsx';
 import styles from './respond.module.css';
 
@@ -70,9 +69,6 @@ export function ResponseForm({ detail, mine, onDone, typed, onTyped }: ResponseF
     ),
   }));
   const steps = useSteps(oneStepIfShort(parts, 'fields'), validate, () => send.mutateAsync({ answers: answersOf(detail.questions, draft) }));
-  // the next loading state draws the footer this one has
-  const stepped = steps.steps.length > 1;
-  useEffect(() => rememberSteps(stepped), [stepped]);
   return (
     <>
       <FormShell

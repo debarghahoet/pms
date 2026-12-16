@@ -247,16 +247,43 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
       answer = resolve;
     });
     mount('/tasks', fakeWorker({ 'GET /api/v1/session': () => ready.then(() => json(SESSION)) }));
-    // after 300 ms (UX-29): the signed-in frame's shape with stand-in rows; its mark is not a control until the session is in
+    // from the first paint: the signed-in frame's shape and the page's skeleton under its title; the mark is not a control until the session is in
     await waitFor(() => expect(document.querySelector('[data-component="app-shell"][data-variant="pending"]')).not.toBeNull());
     expect(document.querySelectorAll('main')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).toBeNull();
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect((await screen.findByRole('heading', { level: 1, name: 'My tasks' })).closest('main')).not.toBeNull();
+    expect(document.querySelector('main [aria-busy="true"]')).not.toBeNull();
     expect(document.title).toBe('My tasks · PMS'); // the route's title while it loads (11 §11.4 rule 3)
     await act(async () => answer());
     expect(await heading('My tasks')).toBeTruthy();
     expect(document.querySelectorAll('main')).toHaveLength(1);
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it('draws the role\'s own shell from the first paint when the sign-in left its page-shape hint, and keeps it when the session answers', async () => {
+    const hint = encodeURIComponent(JSON.stringify({ c: SESSION.capabilities, v: false }));
+    const jar = vi.spyOn(document, 'cookie', 'get').mockReturnValue(`__Host-pms_ui=${hint}`);
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    try {
+      mount('/tasks', fakeWorker({ 'GET /api/v1/session': () => ready.then(() => json(SESSION)) }));
+      // the navigation is the role's, the person's foot is an inert stand-in, and the page's skeleton is under its title: all before the session is in
+      const nav = await screen.findByRole('navigation', { name: 'Main' });
+      expect(within(nav).getAllByRole('link').length).toBe(navFor(SESSION.capabilities).length);
+      expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-variant')).toBe('signed-in');
+      expect(document.querySelector('[data-component="app-shell"] [inert] [data-component="avatar"]')).not.toBeNull();
+      expect(document.querySelector('main [aria-busy="true"]')).not.toBeNull();
+      await act(async () => answer());
+      expect(await heading('My tasks')).toBeTruthy();
+      // the same navigation as the hint drew (React keeps the shell itself in the app; the test's dev wrapper draws it again)
+      expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link').length).toBe(navFor(SESSION.capabilities).length);
+      expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-variant')).toBe('signed-in');
+      expect(document.querySelector('[data-component="app-shell"] [inert] [data-component="avatar"]')).toBeNull();
+    } finally {
+      jar.mockRestore();
+    }
   });
 
   it('shows the paused page, with nothing to press, when the daily quota is reached (09 §3.10)', async () => {
@@ -379,7 +406,8 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
     const { router } = mount(`/check-ins/${id}`, worker);
     expect(await heading('Sign in')).toBeTruthy();
     observer.disconnect();
-    expect([...titles]).toEqual(['Sign in']);
+    // the record's skeleton names its page while it loads (the first paint of a visit); no error page, and no other heading, ever shows
+    expect([...titles].sort()).toEqual(['Check-in', 'Sign in']);
     expect(router.state.location.search).toEqual({ return: `/check-ins/${id}` });
   });
 

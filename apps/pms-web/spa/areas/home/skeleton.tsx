@@ -3,16 +3,19 @@
 // page's own header, toolbar, figures and rows of cards at the same row heights, with bars where the data's words will be, so
 // the loaded page lands in the same boxes. What depends on who the person is (their getting-started list, a manager's or an
 // admin's block) is not drawn: it arrives below what is always there.
-import { Card, KpiStrip, SkeletonBar, Toolbar } from '@pms/ui';
+import { Card, KpiStrip, Menu, SkeletonBar, Toolbar, cx } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { istToday } from '../../format.ts';
-import { Page } from '../../shared/layout.tsx';
+import { Page, SkeletonAction, SkeletonChartSwitch } from '../../shared/layout.tsx';
 import { periodState, quarterKeyOf } from '../../shared/period.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
+import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { AttentionItemSkeleton } from './components/attention/AttentionItem.tsx';
 import attention from './components/attention/attention.module.css';
+import header from './components/header.module.css';
+import panels from './components/panels/panels.module.css';
 import { PeriodControl } from './components/period/PeriodControl.tsx';
 import { HOME_PAGE } from './copy.ts';
 
@@ -24,9 +27,9 @@ function FigureSkeleton({ label, chart }: { label: string; chart: 'trend' | 'col
 }
 
 /** A card's frame while it loads: its icon and heading, and bars where the body's words will be. */
-function CardSkeleton({ heading, icon, rows = 0 }: { heading: string; icon: 'line-chart' | 'tasks' | 'cycle' | 'target' | 'calendar'; rows?: number }): ReactNode {
+function CardSkeleton({ heading, icon, rows = 0, chart = false }: { heading: string; icon: 'line-chart' | 'tasks' | 'cycle' | 'target' | 'calendar'; rows?: number; chart?: boolean }): ReactNode {
   return (
-    <Card as="section" fixed icon={icon} heading={heading}>
+    <Card as="section" fixed {...(chart ? { className: cx(panels.chartCard), view: <SkeletonChartSwitch /> } : {})} icon={icon} heading={heading} moreHeld>
       {rows === 0 ? (
         <SkeletonBar width="100%" />
       ) : (
@@ -45,8 +48,23 @@ export function HomePending(): ReactNode {
   // the attention list and Up next are today's whatever quarter is chosen, and their titles say so: the skeleton prints the title the loaded card will (the address leaves the running quarter out)
   const running = period === '' || periodState(period, quarterKeyOf(istToday())) === 'current';
   const attentionTitle = running ? H.attention.title : H.attention.titleToday;
+  const viewOnly = useViewOnly();
   return (
-    <Page title={H.title} meta={<SkeletonBar width="40%" />} busy>
+    // the header holds the loaded page's boxes: the greeting's line, the primary action (pending; its box is the same whichever words the data
+    // gives it) and the overflow menu, which a person viewing as someone does not have (the hint says so)
+    <Page
+      title={H.title}
+      meta={<SkeletonBar width="60%" />}
+      busy
+      actions={
+        <>
+          <SkeletonAction className={cx(header.primary)} icon="line-chart">
+            {viewOnly ? H.primary.openGoals : H.primary.updateProgress}
+          </SkeletonAction>
+          {viewOnly ? null : <Menu kind="more" label={H.moreActions} items={[{ id: 'schedule', label: H.secondary, href: '/one-on-ones?schedule=new' }]} />}
+        </>
+      }
+    >
       <Dash>
         <Toolbar aria-label={H.period.label} end={<PeriodControl period={period} periods={[]} />} />
         <KpiStrip>
@@ -56,7 +74,7 @@ export function HomePending(): ReactNode {
           <FigureSkeleton label={H.kpis.feedback} chart="columns" />
         </KpiStrip>
         <DashRow height="chart" columns="2-1">
-          <CardSkeleton heading={H.progress.title} icon="line-chart" />
+          <CardSkeleton heading={H.progress.title} icon="line-chart" chart />
           <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
         </DashRow>
         <DashRow height="panel" columns="1-1-1">
