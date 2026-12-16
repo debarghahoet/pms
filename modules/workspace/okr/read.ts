@@ -3,7 +3,6 @@
 import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrObjectiveSummary, type WsOkrRowCan, type WsOkrWeekly } from '@pms/contracts/api';
 import {
   endpoint,
-  isManagerOf,
   managerChain,
   notFound,
   prepare,

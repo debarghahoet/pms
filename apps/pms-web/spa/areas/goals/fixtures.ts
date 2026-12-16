@@ -48,26 +48,26 @@ export const canOfOwn = (g: Pick<WsOkrObjectiveSummary, 'state' | 'approvalState
 
 export const goal = (n: number, more: Partial<WsOkrObjectiveRow> = {}): WsOkrObjectiveRow => {
   const base: WsOkrObjectiveSummary = {
-  id: fakeId(n),
-  level: 'individual',
-  orgUnit: null,
-  team: null,
-  owner: ME,
-  parentId: null,
-  title: `Goal ${n}`,
-  periodKey: '2026-Q4',
-  periodFrom: '2026-10-01',
-  periodTo: '2026-12-31',
-  state: 'active',
-  status: 'on_track',
-  weight: 50,
-  approvalState: 'approved',
-  decisionNote: null,
-  progress: 40,
-  keyResultCount: 1,
-  childCount: 0,
-  updatedAt: AT,
-  ...more,
+    id: fakeId(n),
+    level: 'individual',
+    orgUnit: null,
+    team: null,
+    owner: ME,
+    parentId: null,
+    title: `Goal ${n}`,
+    periodKey: '2026-Q4',
+    periodFrom: '2026-10-01',
+    periodTo: '2026-12-31',
+    state: 'active',
+    status: 'on_track',
+    weight: 50,
+    approvalState: 'approved',
+    decisionNote: null,
+    progress: 40,
+    keyResultCount: 1,
+    childCount: 0,
+    updatedAt: AT,
+    ...more,
   };
   return { ...base, can: more.can ?? canOfOwn(base) };
 };
@@ -127,10 +127,15 @@ export const KR: WsOkrKeyResult = {
   canUpdate: true,
 };
 
-export const detailOf = (row: WsOkrObjectiveSummary | WsOkrObjectiveRow, more: Partial<WsOkrObjectiveDetail> = {}): WsOkrObjectiveDetail => {
-  const { can: _can, ...summary } = row as WsOkrObjectiveRow;
-  return {
-  objective: { ...summary, description: 'Move billing to the new service.', createdBy: ME, createdAt: AT, submittedAt: null, decidedAt: null, decidedBy: null },
+/** The goal as its own read gives it: the summary, without the row's `can` (the read has its own). */
+const summaryOf = (row: WsOkrObjectiveSummary | WsOkrObjectiveRow): WsOkrObjectiveSummary => {
+  const copy: Record<string, unknown> = { ...row };
+  delete copy.can;
+  return copy as WsOkrObjectiveSummary;
+};
+
+export const detailOf = (row: WsOkrObjectiveSummary | WsOkrObjectiveRow, more: Partial<WsOkrObjectiveDetail> = {}): WsOkrObjectiveDetail => ({
+  objective: { ...summaryOf(row), description: 'Move billing to the new service.', createdBy: ME, createdAt: AT, submittedAt: null, decidedAt: null, decidedBy: null },
   keyResults: [KR],
   parent: null,
   ancestors: [],
@@ -138,8 +143,7 @@ export const detailOf = (row: WsOkrObjectiveSummary | WsOkrObjectiveRow, more: P
   weight: { assigned: 50, remaining: 50 },
   can: { edit: true, submit: false, decide: false, changeState: true, addKeyResult: true, alignChild: false },
   ...more,
-  };
-};
+});
 
 /** `/goals` once its list has loaded (the skeleton, if it showed, is gone). */
 export async function openGoals(worker: FakeWorker, path = '/goals') {
