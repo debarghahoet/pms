@@ -55,8 +55,8 @@ const KPI = {
   reviews: 'Reviews done',
   feedbackGiven: 'Feedback given',
   feedbackReceived: 'Feedback received',
-  noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}`),
-  noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}`),
+  noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}.`),
+  noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}.`),
   /** The definitions, in the info tooltips. */
   info: {
     progress: (state: PeriodState, name: string): string => `The average progress of your team's goals ${inQuarter(state, name)}, and its change against the goals of the quarter before when it ended.`,

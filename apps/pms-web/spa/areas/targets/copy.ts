@@ -65,7 +65,7 @@ export const TARGETS = {
     percentUnit: '%',
     vsPace: (elapsed: number): string => `vs ${elapsed}% pace`,
     /** The line under an average over no targets: the running quarter's own words, else the quarter's name. */
-    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets yet' : `No targets in ${name}`),
+    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}.`),
   },
 
   pace: { ahead: 'Ahead', on_pace: 'On pace', behind: 'Behind', notStarted: 'Not started' },

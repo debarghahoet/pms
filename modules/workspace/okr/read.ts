@@ -1,6 +1,6 @@
 // The goals module's reads: API-200 (the list, the tree and the parent picker), API-202 (one objective), API-211, 212
 // and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
-import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrObjectiveSummary, type WsOkrRowCan, type WsOkrWeekly } from '@pms/contracts/api';
+import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrGoalRef, type WsOkrObjectiveSummary, type WsOkrRowCan, type WsOkrWeekly } from '@pms/contracts/api';
 import {
   endpoint,
   managerChain,
@@ -122,6 +122,17 @@ function weeklyStmts(ctx: WsContext, view: View, periodKey: string, filters: Fil
 /** The views that read the quarter before as well, for the tiles' change "vs last quarter" (the alignment tree is the `all` view). */
 const HAS_PREVIOUS: readonly View[] = ['mine', 'team', 'department', 'company', 'all'];
 
+/** A goal the detail names (its parent, or one above it), with what the caller may do with it, as its list row would say. */
+function goalRef(row: Record<string, unknown>, cans: ReadonlyMap<string, WsOkrRowCan>): WsOkrGoalRef {
+  const id = String(row.id);
+  return {
+    id,
+    title: String(row.title),
+    level: String(row.level) as WsOkrGoalRef['level'],
+    can: cans.get(id) ?? { edit: false, submit: false, decide: false, changeState: false },
+  };
+}
+
 /** The count and the average of the listed goals' whole percentages, by the one function Home and My team use (`meanOfPercents`); 0 over none. */
 function figures(items: readonly WsOkrObjectiveSummary[]): { total: number; averageProgress: number } {
   return { total: items.length, averageProgress: meanOfPercents(items.map((item) => item.progress)) ?? 0 };
@@ -240,7 +251,7 @@ export const readEndpoints: readonly WsRoute[] = [
           ORDER BY CASE o.level WHEN 'company' THEN 0 WHEN 'department' THEN 1 ELSE 2 END, o.title COLLATE NOCASE, o.id LIMIT ${LIST_LIMIT}`,
         { id: row.id },
       ),
-      prepare(ctx.db, `SELECT p.id, p.title, p.level FROM ws_objective p WHERE p.id = :pid`, { pid: row.parent_objective_id ?? '' }),
+      prepare(ctx.db, `SELECT p.id, p.title, p.level, p.owner_person_id, p.org_unit_id, p.state, p.approval_state FROM ws_objective p WHERE p.id = :pid`, { pid: row.parent_objective_id ?? '' }),
       // what it is aligned to, from the top: the walk goes over every state and ends at the depth limit, and only what the caller may read is named
       prepare(
         ctx.db,
@@ -249,7 +260,7 @@ export const readEndpoints: readonly WsRoute[] = [
            UNION ALL
            SELECT p.id, p.parent_objective_id, up.depth + 1 FROM ws_objective p JOIN up ON p.id = up.parent_id WHERE up.depth < :max
          )
-         SELECT o.id, o.title, o.level FROM up JOIN ws_objective o ON o.id = up.id WHERE ${READ_GATE_SQL} ORDER BY up.depth DESC LIMIT :max`,
+         SELECT o.id, o.title, o.level, o.owner_person_id, o.org_unit_id, o.state, o.approval_state FROM up JOIN ws_objective o ON o.id = up.id WHERE ${READ_GATE_SQL} ORDER BY up.depth DESC LIMIT :max`,
         { pid: row.parent_objective_id ?? '', max: WS_OKR_LIMITS.depth, me, today: ctx.today, admin: ctx.actor.isAdmin ? 1 : 0 },
       ),
       prepare(
@@ -262,7 +273,8 @@ export const readEndpoints: readonly WsRoute[] = [
     const universe = toUniverse(universeObjectives ?? [], universeKrs ?? []);
     const basis = await writeBasis(ctx, row);
     const can = rowCan(row, { me, basis, manager: rel.manager, selfDecide: row.owner_person_id === me && row.state === 'draft' && row.approval_state === 'submitted' && (await maySelfDecide(ctx)), admin: ctx.actor.isAdmin });
-    const childCans = await canOfRows(ctx, (childRows ?? []) as unknown as readonly ObjectiveRow[]);
+    // the aligned goals, the parent and the chain above it: one read of the caller's reach for all of them, so a hop to any holds its footer
+    const cans = await canOfRows(ctx, [...(childRows ?? []), ...(parentRows ?? []), ...(ancestorRows ?? [])] as unknown as readonly ObjectiveRow[]);
     const editable = basis !== null && isEditable(row);
     const mayUpdateAll = row.state === 'active' && (rel.self || rel.manager || rel.admin);
     const parent = parentRows?.[0];
@@ -302,9 +314,9 @@ export const readEndpoints: readonly WsRoute[] = [
           canUpdate: row.state === 'active' && (mayUpdateAll || String(k.owner_person_id) === me),
         };
       }),
-      parent: parent === undefined ? null : { id: String(parent.id), title: String(parent.title), level: String(parent.level) as 'company' | 'department' | 'individual' },
-      ancestors: (ancestorRows ?? []).map((a) => ({ id: String(a.id), title: String(a.title), level: String(a.level) as 'company' | 'department' | 'individual' })),
-      children: (childRows ?? []).map((child) => toRow(child, universe, childCans.get(String(child.id)) as WsOkrRowCan)),
+      parent: parent === undefined ? null : goalRef(parent, cans),
+      ancestors: (ancestorRows ?? []).map((a) => goalRef(a, cans)),
+      children: (childRows ?? []).map((child) => toRow(child, universe, cans.get(String(child.id)) as WsOkrRowCan)),
       weight: row.level === 'individual' && (rel.any) ? { assigned, remaining: Math.max(0, 100 - assigned) } : null,
       can: {
         ...can,

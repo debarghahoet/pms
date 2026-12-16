@@ -69,10 +69,10 @@ describe('Goals: the trail above a goal', () => {
         ...on(WS_OKR_ENDPOINTS['API-217'], () => context()),
         ...on(WS_OKR_ENDPOINTS['API-202'], ({ params }) =>
           params?.id === boss.id
-            ? detailOf(boss, { keyResults: [], ancestors: [company, dept].map((g) => ({ id: g.id, title: g.title, level: g.level })), parent: { id: dept.id, title: dept.title, level: 'department' }, children: [mine] })
+            ? detailOf(boss, { keyResults: [], ancestors: [company, dept].map((g) => ({ id: g.id, title: g.title, level: g.level, can: g.can })), parent: { id: dept.id, title: dept.title, can: dept.can, level: 'department' }, children: [mine] })
             : detailOf(mine, {
-                ancestors: [company, dept, boss].map((g) => ({ id: g.id, title: g.title, level: g.level })),
-                parent: { id: boss.id, title: boss.title, level: 'individual' },
+                ancestors: [company, dept, boss].map((g) => ({ id: g.id, title: g.title, level: g.level, can: g.can })),
+                parent: { id: boss.id, title: boss.title, level: 'individual', can: boss.can },
               }),
         ),
         ...quiet,
@@ -115,7 +115,7 @@ describe('Goals: the choice of goal to align to', () => {
       {
         ...on(WS_OKR_ENDPOINTS['API-200'], () => ({ periodKey: '2026-Q4', items: all, truncated: false, previous: null, weekly: { weeks: [], all: [], onTrack: [], atRisk: [], offTrack: [], waiting: [] }, summary: { total: all.length, onTrack: all.length, atRisk: 0, offTrack: 0, averageProgress: 40, weightTotal: 50 } })),
         ...on(WS_OKR_ENDPOINTS['API-217'], () => context()),
-        ...on(WS_OKR_ENDPOINTS['API-202'], () => detailOf(mine, { parent: { id: boss.id, title: boss.title, level: 'individual' } })),
+        ...on(WS_OKR_ENDPOINTS['API-202'], () => detailOf(mine, { parent: { id: boss.id, title: boss.title, level: 'individual', can: boss.can } })),
         ...quiet,
       },
     );

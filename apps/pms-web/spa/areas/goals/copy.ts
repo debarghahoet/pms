@@ -91,7 +91,7 @@ export const GOALS = {
     ofTotal: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
     /** The figure of an average over no goals, and the line that says why. */
     noFigure: '—',
-    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}`),
+    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}.`),
     weightText: (total: number): string => `${total} of 100`,
     share: (n: number, total: number): string => (total === 0 ? 'No goals yet' : `${Math.round((n / total) * 100)}% of goals`),
     showOnTrack: 'Show goals on track',

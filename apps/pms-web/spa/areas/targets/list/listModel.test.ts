@@ -66,7 +66,7 @@ describe('emptyCopy', () => {
     const future = { state: 'future', quarter: 'Q2 2027' } as const;
     expect(emptyCopy({ team: false, scope: 'current', ...future })).toBe('No targets are set for you in Q2 2027 yet.');
     expect(emptyCopy({ team: true, scope: 'current', ...future })).toBe('No team targets are set for Q2 2027 yet.');
-    expect(TARGETS.tiles.noTargets('past', 'Q1 2025')).toBe('No targets in Q1 2025');
+    expect(TARGETS.tiles.noTargets('past', 'Q1 2025')).toBe('No targets in Q1 2025.');
     for (const line of [emptyCopy({ team: false, scope: 'current', ...past }), emptyCopy({ team: true, scope: 'current', ...past })]) expect(line).not.toMatch(/\byet\b/);
   });
 });

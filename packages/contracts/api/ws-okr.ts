@@ -167,6 +167,10 @@ export const WsOkrKeyResult = z.strictObject({
 });
 export type WsOkrKeyResult = z.infer<typeof WsOkrKeyResult>;
 
+/** A goal the detail names (its parent, and what it is aligned to): with `can`, so a drawer's hop to it holds the footer it will end with. */
+export const WsOkrGoalRef = z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel, can: WsOkrRowCan });
+export type WsOkrGoalRef = z.infer<typeof WsOkrGoalRef>;
+
 export const WsOkrObjectiveDetail = z.strictObject({
   objective: WsOkrObjectiveSummary.extend({
     description: z.string(),
@@ -177,9 +181,9 @@ export const WsOkrObjectiveDetail = z.strictObject({
     decidedBy: PersonRef.nullable(),
   }),
   keyResults: z.array(WsOkrKeyResult).max(WS_OKR_LIMITS.keyResults),
-  parent: z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel }).nullable(),
+  parent: WsOkrGoalRef.nullable(),
   /** What it is aligned to, from the top: the goal at the top of the chain first, its parent last; empty when it is not aligned. At most `WS_OKR_LIMITS.depth - 1` goals. */
-  ancestors: z.array(z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel })).max(WS_OKR_LIMITS.depth),
+  ancestors: z.array(WsOkrGoalRef).max(WS_OKR_LIMITS.depth),
   children: z.array(WsOkrObjectiveRow).max(WS_OKR_LIMITS.list),
   /** The owner's weights in this period; null above individual level, or without a basis to know them. */
   weight: z.strictObject({ assigned: z.int().min(0), remaining: Percent }).nullable(),

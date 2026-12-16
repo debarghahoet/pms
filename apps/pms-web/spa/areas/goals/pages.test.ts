@@ -246,7 +246,7 @@ describe('Goals: a goal in the drawer', () => {
         ...on(WS_OKR_ENDPOINTS['API-202'], ({ params }) =>
           params?.id === parent.id
             ? detailOf(parent, { keyResults: [], children: [child], parent: null })
-            : detailOf(child, { parent: { id: parent.id, title: parent.title, level: 'department' } }),
+            : detailOf(child, { parent: { id: parent.id, title: parent.title, level: 'department', can: parent.can } }),
         ),
         ...on(WS_OKR_ENDPOINTS['API-211'], () => ({ items: [] })),
         ...on(WS_OKR_ENDPOINTS['API-212'], () => ({ items: [] })),

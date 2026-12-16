@@ -176,8 +176,8 @@ export const HOME_PAGE = {
     byMonth: (label: string): string => `${label}, by month`,
     viewHeld: 'View your 1:1s',
     /** The line under an average over no goals or no targets in the window. */
-    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}`),
-    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}`),
+    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}.`),
+    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}.`),
   },
 
   /** The progress chart: mine against my team's (or the company's). */
@@ -228,7 +228,7 @@ export const HOME_PAGE = {
     summary: (months: readonly { month: string; achievement: number | null }[]): string =>
       `${months.map((m) => `${m.month}: ${m.achievement === null ? 'no data' : `${m.achievement}%`}`).join('; ')}. The target is 100%.`,
     /** One plain line: a manager sets the targets, so the person has nothing to press. */
-    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No targets yet.', past: (q) => `No targets were set in ${q}.` }),
+    empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No targets this quarter yet.', past: (q) => `No targets were set in ${q}.` }),
   },
 
   /** The next one-on-ones. */
@@ -295,7 +295,7 @@ export const HOME_PAGE = {
     behindChip: (n: number) => `${plural(n, 'target', 'targets')} behind`,
     noGoals: 'No goals yet',
     /** What an average over no goals says: the running quarter's own words, a closed one's past words with its name. */
-    emptyAvg: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals yet.', past: (q) => `No goals were set in ${q}.` }),
+    emptyAvg: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals this quarter yet.', past: (q) => `No goals were set in ${q}.` }),
   },
 
   setup: {

@@ -112,6 +112,14 @@ describe('goals cascade from a manager’s own goal', () => {
       [deptA, 'department'],
       [managerGoal, 'individual'],
     ]);
+    // the parent and every goal above it say what the caller may do with each, as that goal's own read does: a drawer's hop up holds its footer
+    for (const who of [org.reportA1, org.managerA, org.head, org.admin]) {
+      const read = await detail(who, reportGoal);
+      for (const ref of [...read.ancestors, ...(read.parent === null ? [] : [read.parent])]) {
+        const { edit, submit, decide, changeState } = (await detail(who, ref.id)).can;
+        expect(ref.can, `${ref.title} for ${who.id}`).toEqual({ edit, submit, decide, changeState });
+      }
+    }
     expect((await detail(org.reportA1, managerGoal)).children.map((c) => c.id)).toEqual([reportGoal]);
   });
 
