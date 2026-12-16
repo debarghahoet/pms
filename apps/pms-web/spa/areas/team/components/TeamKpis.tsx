@@ -26,7 +26,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
     <KpiStrip>
       <Kpi
         label={K.progress}
-        info={K.info.progress}
+        info={K.info.progress(state, name)}
         value={noGoals ? NO_FIGURE : goals.averageProgress}
         tone={noGoals ? undefined : averageTone(goals.averageProgress, elapsed)}
         {...(noGoals ? {} : { unit: '%' })}
@@ -48,7 +48,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
       />
       <Kpi
         label={K.held}
-        info={K.info.held}
+        info={K.info.held(state, name)}
         value={oneOnOnes.held}
         tone={countTone('neutral', oneOnOnes.held)}
         href="/one-on-ones"
@@ -58,7 +58,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
       {reviews !== null ? (
         <Kpi
           label={K.reviews}
-          info={K.info.reviews}
+          info={K.info.reviews(state, name)}
           value={reviews.done}
           {...(reviews.total > 0 ? { unit: K.of(reviews.total) } : {})}
           helper={K.cycle(reviews.cycleName)}
@@ -66,7 +66,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
           linkText={K.viewReviews}
         />
       ) : (
-        <Kpi label={K.feedbackGiven} info={K.info.feedbackGiven} value={data.feedbackGiven} helper={K.gaveIn(state, name)} href="/feedback" linkText={K.viewFeedback} />
+        <Kpi label={K.feedbackGiven} info={K.info.feedbackGiven(state, name)} value={data.feedbackGiven} helper={K.gaveIn(state, name)} href="/feedback" linkText={K.viewFeedback} />
       )}
     </KpiStrip>
   );

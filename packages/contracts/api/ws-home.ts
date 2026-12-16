@@ -260,13 +260,18 @@ export type WsHomeCycle = z.infer<typeof WsHomeCycle>;
 export const WsHomeTeam = z.strictObject({
   reports: Count,
   averageProgress: Percent.nullable(),
+  /** The goals at risk or off track in the quarter chosen, by the status each has (or was closed with), as the Goals page counts them. */
   goalsAtRisk: Count,
   targetsBehind: Count,
   /** Goals sent for approval by the people below them. */
   approvalsWaiting: Count,
   /** Manager reviews the person still owes, in a cycle that is at that step. */
   assessmentsWaiting: Count,
-  /** Up to six people who need a look, those with the most first. Who needs one, and in what order, is My team's rule (`attentionKinds`), the same for the drawer and the page. */
+  /**
+   * Up to six people who need a look, those with the most first, with the figures of the quarter chosen. In the running quarter who needs one, and in what order,
+   * is My team's rule (`attentionKinds`), the same for the drawer and the page; in another quarter it is the people with a goal at risk or off track or a
+   * target behind pace in that quarter. Empty when there is no one.
+   */
   people: z
     .array(z.strictObject({ person: WsHomePerson, goals: Count, averageProgress: Percent.nullable(), targetsBehind: Count, attention: WsTeamAttentionCounts }))
     .max(6),

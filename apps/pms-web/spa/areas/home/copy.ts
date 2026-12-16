@@ -133,7 +133,7 @@ export const HOME_PAGE = {
       meet_reports: { title: 'Hold a 1:1 with each report', hint: 'One conversation with every person who reports to you.' },
       add_people: { title: 'Add people', hint: 'Everyone who will use the workspace, and who they report to.' },
       departments: { title: 'Create departments', hint: 'So goals and people can be grouped.' },
-      company_goal: { title: 'Set a company objective', hint: 'The goal everyone else can align to.' },
+      company_goal: { title: 'Set a company goal', hint: 'Give everyone else a goal to align to.' },
       review_cycle: { title: 'Start a review cycle', hint: 'Opens self reviews and manager reviews for everyone.' },
     } as const satisfies Record<WsHomeChecklistStep, { title: string; hint: string }>,
     /** A step's hint, with how far it is when it counts people: "One conversation with each. 2 people of 5 so far". */
@@ -176,8 +176,8 @@ export const HOME_PAGE = {
     byMonth: (label: string): string => `${label}, by month`,
     viewHeld: 'View your 1:1s',
     /** The line under an average over no goals or no targets in the window. */
-    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals in this quarter' : `No goals in ${name}`),
-    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets in this quarter' : `No targets in ${name}`),
+    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}`),
+    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}`),
   },
 
   /** The progress chart: mine against my team's (or the company's). */
@@ -234,6 +234,8 @@ export const HOME_PAGE = {
   /** The next one-on-ones. */
   upNext: {
     title: 'Up next',
+    /** The list is today's whatever quarter is chosen (the meetings booked from today): its title says so when the quarter is not the running one. */
+    titleToday: 'Up next from today',
     more: 'More for up next',
     open: 'Open 1:1s',
     /** The action items are a row of "Needs your attention" when they are due; here they are only a way in, never a count (ui-standards 5.3). */
@@ -285,10 +287,8 @@ export const HOME_PAGE = {
     atRisk: GOALS_NEEDING_LOOK_LABEL,
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
-    /** The same list when the quarter chosen is not the running one: it is today's. */
-    lookFirstToday: 'Look at these first today',
-    /** No report has anything that needs a look (the team page's rule). */
-    none: 'No one on your team needs a look right now.',
+    /** No report has anything that needs a look (the team page's rule); in a closed quarter, no goal or target of the team did; one that has not begun says so. */
+    none: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No one on your team needs a look right now.', past: (q) => `No goal or target of your team needed a look in ${q}.` }),
     person: 'Person',
     progressShort: 'Goal progress',
     behindShort: 'Targets behind',
@@ -304,7 +304,7 @@ export const HOME_PAGE = {
     note: 'How far the workspace is set up.',
     people: 'People',
     departments: 'Departments',
-    companyGoals: 'Company objectives',
+    companyGoals: 'Company goals',
     cycle: 'Review cycle',
     invitations: 'Invitations',
     cycleActive: 'Active',

@@ -455,10 +455,30 @@ describe('My team: a quarter that is not the running one', () => {
     for (const card of ['1:1s', 'Check-ins', 'Reviews', 'Goals', 'Targets']) expect(within(section(card)).getByText('Q2 2027 has not started.'), card).toBeTruthy();
   });
 
-  it('names the quarter, not "this quarter", in the words every card of it uses', () => {
+  it('says "this quarter" for the running quarter and names the quarter for any other, in the words every card of it uses', () => {
     expect(TEAM.kpi.gaveIn('current', 'Q4 2026')).toBe('This quarter');
     expect(TEAM.kpi.gaveIn('past', 'Q1 2025')).toBe('Q1 2025');
-    for (const text of [TEAM.kpi.info.progress, TEAM.kpi.info.held, TEAM.kpi.info.feedbackGiven, TEAM.standing.info, PERSON.cards.goals.caption, PERSON.cards.targets.caption]) expect(text).not.toMatch(/this quarter/i);
+    const words = (state: 'current' | 'past' | 'future', name: string): string[] => [
+      TEAM.kpi.info.progress(state, name),
+      TEAM.kpi.info.held(state, name),
+      TEAM.kpi.info.reviews(state, name),
+      TEAM.kpi.info.feedbackGiven(state, name),
+      TEAM.standing.info(state, name),
+      PERSON.cards.goals.caption(state, name),
+      PERSON.cards.targets.caption(state, name),
+      PERSON.cards.oneOnOnes.caption(state, name),
+    ];
+    for (const text of words('current', 'Q4 2026')) expect(text).not.toMatch(/\bthe quarter\b(?! before)|Q4 2026/);
+    for (const text of words('past', 'Q1 2025')) expect(text).toMatch(/Q1 2025|review cycle for Q1 2025/);
+    for (const text of words('past', 'Q1 2025').filter((t) => !/review cycle/.test(t))) expect(text).not.toMatch(/this quarter/i);
+    for (const text of words('future', 'Q3 2027')) expect(text).not.toMatch(/this quarter/i);
+  });
+
+  it('names what the person page\'s links open: the team\'s lists, which are not one person\'s', () => {
+    expect(PERSON.kpi.viewGoals).toBe('View all of the team’s goals');
+    expect(PERSON.kpi.viewTargets).toBe('View all of the team’s targets');
+    expect(PERSON.cards.goals.open).toBe('Open the team’s goals');
+    expect(PERSON.cards.targets.open).toBe('Open the team’s targets');
   });
 });
 

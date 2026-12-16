@@ -18,7 +18,7 @@ const CELLS: Record<string, (goal: WsOkrObjectiveSummary) => ReactNode> = {
   submitted: (goal) => <Figure>{updatedOn(goal.updatedAt)}</Figure>,
 };
 
-export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSummary[]; search: GoalsSearch }): ReactNode {
+export function Approvals({ items, search, empty }: { items: readonly WsOkrObjectiveSummary[]; search: GoalsSearch; empty: string }): ReactNode {
   // ten to a page, so a long wait never lengthens the page
   const paged = usePaged(items, 10, 'approvals');
   return (
@@ -31,7 +31,7 @@ export function Approvals({ items, search }: { items: readonly WsOkrObjectiveSum
           rows={paged.rows}
           rowKey={(goal) => goal.id}
           rowHref={(goal) => goalsHref(search, { objective: goal.id, new: undefined, parent: undefined })}
-          empty={{ message: GOALS.empty.approvals }}
+          empty={{ message: empty }}
         />
       </Card>
     </DashRow>

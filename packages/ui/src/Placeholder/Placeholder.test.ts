@@ -60,6 +60,7 @@ describe('Placeholder (ui-standards 4, Empty card)', () => {
     expect(over).not.toMatch(/background|border|box-shadow/); // nothing opaque over the ghost, so it is never cut
     expect(declarations(source, '.root').join(' ')).toMatch(/align-content:\s*center/); // the rows are around the centre
     expect(declarations(source, '.row[data-band]').join(' ')).toMatch(/min-block-size/);
+    expect(declarations(source, '.row[data-band]').join(' ')).toMatch(/border:\s*0\b/); // the line sits over the placeholder, never in an outlined slot
     expect(declarations(source, '.wave').join(' ')).toMatch(/inset-block:\s*55%/); // the shapes keep below the centre
     const state = await moduleCss(new URL('../EmptyState/EmptyState.module.css', import.meta.url));
     expect(state).not.toMatch(/\.root\[data-ghost\] \.message[^{]*{[^}]*background/); // an empty panel's line has no patch either

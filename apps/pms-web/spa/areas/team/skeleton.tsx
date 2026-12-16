@@ -91,8 +91,8 @@ export function PersonPending(): ReactNode {
           <FigureSkeleton label={PERSON.kpi.feedback} />
         </KpiStrip>
         <DashRow height="panel" columns="1-1">
-          <TableSkeleton<never> heading={PERSON.cards.goals.title} icon="goal" caption={PERSON.cards.goals.caption} columns={GOAL_COLUMNS} />
-          <TableSkeleton<never> heading={PERSON.cards.targets.title} icon="target" caption={PERSON.cards.targets.caption} columns={TARGET_COLUMNS} />
+          <TableSkeleton<never> heading={PERSON.cards.goals.title} icon="goal" caption={PERSON.cards.goals.caption('current', '')} columns={GOAL_COLUMNS} />
+          <TableSkeleton<never> heading={PERSON.cards.targets.title} icon="target" caption={PERSON.cards.targets.caption('current', '')} columns={TARGET_COLUMNS} />
         </DashRow>
         <DashRow height="chart" columns="1-1">
           <CardSkeleton heading={PERSON.cards.oneOnOnes.title} icon="calendar" />

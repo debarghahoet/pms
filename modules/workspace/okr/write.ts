@@ -244,7 +244,7 @@ export const writeEndpoints: readonly WsRoute[] = [
             at: ctx.now,
           },
         ),
-        note(ctx, { id }, 'created', needsApproval ? 'Created this objective as a draft' : 'Created this objective'),
+        note(ctx, { id }, 'created', needsApproval ? 'Created this goal as a draft' : 'Created this goal'),
       ],
       { audit: objectiveAudit(ctx, { id, owner_person_id: ownerId }, basis, ['create']), guards: weight > 0 ? [weightGuard(ownerId, body.periodKey, weight, null)] : [] },
     );

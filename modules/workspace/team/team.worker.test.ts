@@ -135,7 +135,7 @@ beforeAll(async () => {
   // A2: one goal, off track, with a closed one from the last quarter
   const g3 = await objective(reportA2, { title: 'Ship the billing fix', status: 'off_track' });
   await keyResult(g3, reportA2, { title: 'Defects closed', current: 40000 });
-  const g4 = await objective(reportA2, { title: 'Last quarter goal', state: 'closed', from: '2026-07-01', to: '2026-09-30', created: CREATED });
+  const g4 = await objective(reportA2, { title: 'Last quarter goal', state: 'closed', status: 'at_risk', from: '2026-07-01', to: '2026-09-30', created: CREATED });
   const kr4 = await keyResult(g4, reportA2, { title: 'Done', current: 100000, created: CREATED });
   await update(kr4, reportA2, 100000, '2026-09-20T04:00:00.000Z');
   // Manager A has a goal of their own (the head sees it in their team), and B1 one nobody in department A may see
@@ -348,12 +348,24 @@ describe('a quarter other than the running one: every figure and list is that qu
     expect(q3.goals).toMatchObject({ total: 1, atRisk: 0, offTrack: 0 });
   });
 
-  it('gives Home\'s team summary the quarter\'s goals at risk and targets behind, and its list of who to look at first today\'s', async () => {
+  it('counts a closed quarter\'s goals by the status they closed with, the same on Home, My team and a person\'s page, and lists who to look at first from that quarter\'s figures', async () => {
     const now = await home(org.managerA);
     const q3 = await home(org.managerA, { period: '2026-Q3' });
-    expect(q3.team?.people.map((x) => [x.person.id, x.goals, x.averageProgress])).toEqual(now.team?.people.map((x) => [x.person.id, x.goals, x.averageProgress]));
-    expect(q3.team?.goalsAtRisk).toBe(0);
+    const t3 = await team(org.managerA, { period: '2026-Q3' });
+    // the one goal of the third quarter that is at risk is closed: it is counted as the Goals page counts it, by the status it has
+    expect(t3.goals).toMatchObject({ total: 2, onTrack: 1, atRisk: 1, offTrack: 0, closed: 1 });
+    expect(q3.team?.goalsAtRisk).toBe(t3.goals.atRisk + t3.goals.offTrack);
+    expect(q3.team?.people.map((x) => [x.person.id, x.goals, x.averageProgress, x.targetsBehind])).toEqual([[org.reportA2.id, 1, 100, 0]]);
+    // the running quarter: who needs a look today, with that quarter's own figures
+    const t4 = await team(org.managerA);
+    expect(now.team?.goalsAtRisk).toBe(t4.goals.atRisk + t4.goals.offTrack);
     expect(now.team?.goalsAtRisk).toBe(2);
+    // a quarter with nothing in it has no one to list, and nothing from today in it
+    for (const period of ['2025-Q1', '2027-Q3']) {
+      const h = await home(org.managerA, { period });
+      expect(h.team?.people, period).toEqual([]);
+      expect(h.team?.goalsAtRisk, period).toBe(0);
+    }
   });
 });
 

@@ -77,7 +77,7 @@ export function TeamPage(): ReactNode {
         </DashRow>
         <DashRow height="panel" columns="2-1">
           <ProgressCard series={team.series} empty={TEAM.progress.empty(state, quarter)} />
-          <StandingCard goals={team.goals} empty={TEAM.standing.empty(state, quarter)} />
+          <StandingCard goals={team.goals} empty={TEAM.standing.empty(state, quarter)} info={TEAM.standing.info(state, quarter)} />
         </DashRow>
       </Dash>
       <PersonDrawer member={member} onOpenChange={drawer.onOpenChange} period={search.period} today={team.today} current={state === 'current'} />

@@ -80,6 +80,7 @@ export const WsTeam = z.strictObject({
   people: z.array(WsTeamMember).max(WS_TEAM_PEOPLE_MAX),
   goals: z.strictObject({
     total: Count,
+    /** By the status each goal has, or was closed with: the three add up to `total`, as the Goals page counts them. `closed` is how many of them are closed. */
     onTrack: Count,
     atRisk: Count,
     offTrack: Count,

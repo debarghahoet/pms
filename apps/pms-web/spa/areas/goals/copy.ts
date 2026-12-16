@@ -3,8 +3,8 @@
 import { plural, pointsWord } from '../../shared/counts.ts';
 import { type PeriodState, periodLine } from '../../shared/period.ts';
 
-/** A tab's empty line: the "yet" words for the running quarter and one ahead (goals can be set ahead), the past words for a closed one. */
-const goalsLine = (state: PeriodState, period: string, ahead: string, past: string): string => periodLine(state, period, { current: ahead, past: () => past, future: () => ahead });
+/** A tab's empty line: "this quarter yet" for the running quarter, the quarter's name and "yet" for one ahead (goals can be set ahead), the past words for a closed one. */
+const goalsLine = (state: PeriodState, period: string, now: string, ahead: string, past: string): string => periodLine(state, period, { current: now, past: () => past, future: () => ahead });
 
 export const GOALS = {
   title: 'Goals',
@@ -91,7 +91,7 @@ export const GOALS = {
     ofTotal: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
     /** The figure of an average over no goals, and the line that says why. */
     noFigure: '—',
-    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter' : `No goals in ${name}`),
+    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}`),
     weightText: (total: number): string => `${total} of 100`,
     share: (n: number, total: number): string => (total === 0 ? 'No goals yet' : `${Math.round((n / total) * 100)}% of goals`),
     showOnTrack: 'Show goals on track',
@@ -133,14 +133,15 @@ export const GOALS = {
   /** What a tab says when it has no goals: one plain sentence. There is no button: the header's "New goal" is the one way to add one. */
   empty: {
     // a closed quarter says what was ("No goals were set in Q1 2025."), the running one and one ahead say what is still to come; each names the quarter
-    mine: (state: PeriodState, period: string): string => goalsLine(state, period, `No goals for ${period} yet.`, `No goals were set in ${period}.`),
-    drafts: 'No drafts.',
-    team: (state: PeriodState, period: string): string => goalsLine(state, period, `Your team has no goals for ${period} yet.`, `Your team had no goals in ${period}.`),
-    department: (state: PeriodState, period: string): string => goalsLine(state, period, `No department goals for ${period} yet.`, `No department goals were set in ${period}.`),
-    company: (state: PeriodState, period: string): string => goalsLine(state, period, `No company goals for ${period} yet.`, `No company goals were set in ${period}.`),
-    alignment: (state: PeriodState, period: string): string => goalsLine(state, period, `Nothing to align for ${period} yet.`, `Nothing was aligned in ${period}.`),
+    mine: (state: PeriodState, period: string): string => goalsLine(state, period, 'No goals this quarter yet.', `No goals for ${period} yet.`, `No goals were set in ${period}.`),
+    drafts: (state: PeriodState, period: string): string => (state === 'current' ? 'No drafts.' : state === 'past' ? `No drafts in ${period}.` : `No drafts for ${period} yet.`),
+    team: (state: PeriodState, period: string): string => goalsLine(state, period, 'Your team has no goals this quarter yet.', `Your team has no goals for ${period} yet.`, `Your team had no goals in ${period}.`),
+    department: (state: PeriodState, period: string): string => goalsLine(state, period, 'No department goals this quarter yet.', `No department goals for ${period} yet.`, `No department goals were set in ${period}.`),
+    company: (state: PeriodState, period: string): string => goalsLine(state, period, 'No company goals this quarter yet.', `No company goals for ${period} yet.`, `No company goals were set in ${period}.`),
+    alignment: (state: PeriodState, period: string): string => goalsLine(state, period, 'Nothing to align this quarter yet.', `Nothing to align for ${period} yet.`, `Nothing was aligned in ${period}.`),
     status: { title: 'No goals have this status.', action: 'Show all statuses' },
-    approvals: 'Nothing is waiting for your approval.',
+    /** The list is the quarter's, so another quarter's says which. */
+    approvals: (state: PeriodState, period: string): string => (state === 'current' ? 'Nothing is waiting for your approval.' : `Nothing in ${period} is waiting for your approval.`),
   },
   tree: {
     label: 'Goals by alignment',

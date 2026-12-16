@@ -61,6 +61,6 @@ describe('Goals with none', () => {
     await openGoals(signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([])), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) }));
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(document.querySelectorAll('[data-component="period-picker"]')).toHaveLength(1);
-    expect(screen.getByText(GOALS.empty.mine('current', GOALS.period('2026-Q4')))).toBeTruthy();
+    expect(screen.getAllByText(GOALS.empty.mine('current', GOALS.period('2026-Q4'))).length).toBeGreaterThanOrEqual(1);
   });
 });

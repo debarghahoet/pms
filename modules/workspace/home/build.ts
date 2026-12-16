@@ -10,6 +10,7 @@ import {
   type WsHomeAttention,
   type WsHomeChecklist,
   type WsHomeChecklistAudience,
+  type WsTeamAttentionCounts,
   WS_HOME_ATTENTION_MAX,
   WS_HOME_CHECKLIST_STEPS,
   WS_HOME_SOON_DAYS,
@@ -35,7 +36,7 @@ import {
   trendDates,
   type UpdateFacts,
 } from './measure.ts';
-import { offeredQuarters, periodOf } from './period.ts';
+import { offeredQuarters, periodOf, quarterOf } from './period.ts';
 import { teamMembers, teamReads } from '../team/build.ts';
 import { type GoalRecord, goalsFrom, targetOf } from './records.ts';
 import { AT, homeStatements, type Window } from './read.ts';
@@ -367,18 +368,27 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     const progressOf = (g: GoalRecord): number => Math.round(goalProgress(g, new Map(), null) ?? 0);
     // The reports to look at first are My team's: who needs a look, and in what order, is the contract's one rule (`attentionKinds`), the one the team page's
     // table and drawer and a person's page use, over the same counts, so Home never lists someone the drawer says needs nothing, nor the other way round.
-    const { members, quarter, live } = teamMembers(ctx, key, teamAt);
-    // the list is today's whoever the quarter chosen (it is a to-do list), so each row's goals and progress are the running quarter's as well
+    // The list shows each person's figures, so it follows the quarter chosen as My team does: in the running quarter it is that rule over today's counts; in
+    // another one it is the people with a goal at risk or off track, or a target behind pace, in that quarter (the to-do kinds, a check-in or a review
+    // that is late, are today's and are left to "Needs your attention"), and a quarter with no such person has none to list.
+    const { members, quarter, each } = teamMembers(ctx, key, teamAt);
+    const running = key === quarterOf(today);
+    const reasons = (member: (typeof members)[number]): WsTeamAttentionCounts => {
+      if (running) return member.attention;
+      const figures = each.get(member.person.id);
+      return { checkinsOverdue: 0, goalsNotUpdated: 0, reviewsWaiting: 0, actionsOverdue: 0, goalsAtRisk: figures?.goalsAtRisk ?? 0, targetsBehind: figures?.targetsBehind ?? 0 };
+    };
     const people = members
-      .filter((member) => needsAttention(member.attention))
-      .sort((a, b) => moreAttention(a.attention, b.attention) || a.person.displayName.localeCompare(b.person.displayName))
+      .map((member) => ({ member, counts: reasons(member) }))
+      .filter(({ counts }) => needsAttention(counts))
+      .sort((a, b) => moreAttention(a.counts, b.counts) || a.member.person.displayName.localeCompare(b.member.person.displayName))
       .slice(0, 6)
-      .map((member) => ({
+      .map(({ member, counts }) => ({
         person: { id: member.person.id, displayName: member.person.displayName },
-        goals: live.get(member.person.id)?.goals ?? 0,
-        averageProgress: live.get(member.person.id)?.averageProgress ?? null,
-        targetsBehind: member.attention.targetsBehind,
-        attention: member.attention,
+        goals: member.goals,
+        averageProgress: member.goalProgress,
+        targetsBehind: each.get(member.person.id)?.targetsBehind ?? 0,
+        attention: counts,
       }));
     team = {
       reports: reportRows.length,

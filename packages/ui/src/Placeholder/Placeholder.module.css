@@ -197,9 +197,11 @@
   .row .cell:first-of-type {
     flex-grow: 2;
   }
-  /* the middle row is the line's: empty, the height of two lines of text, and as tall as the line and its button when there is one */
+  /* the middle row is the line's: empty and with no outline (the line sits over the placeholder, as it does over a chart's ghost, not in a box), the
+     height of two lines of text, and as tall as the line and its button when there is one; the box is border-box, so no outline keeps its height */
   .row[data-band] {
     min-block-size: var(--space-12);
+    border: 0;
   }
   .root[data-action] .row[data-band] {
     min-block-size: calc(var(--text-ui-lh) * 2 + var(--space-3) + var(--size-control-sm));

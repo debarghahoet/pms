@@ -38,7 +38,7 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
     <Card as="section" fixed padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
       <div className={styles.stack}>
         {oneOnOnes.meetings.length === 0 ? null : (
-          <ul className={styles.lines} aria-label={c.caption}>
+          <ul className={styles.lines} aria-label={c.caption(state, name)}>
             {oneOnOnes.meetings.map((m) => (
               <li key={m.id} className={styles.line}>
                 <Link variant="standalone" href={`/one-on-ones/meetings/${m.id}`} className={cx(styles.lineLink)}>

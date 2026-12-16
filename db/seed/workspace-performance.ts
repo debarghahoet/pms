@@ -18,6 +18,8 @@ type Status = 'on_track' | 'at_risk' | 'off_track';
 
 interface GoalPlan {
   readonly title: string;
+  /** What its one key result measures, in words of its own (the metric is a percent, 0 to 100). */
+  readonly keyResult: string;
   readonly status: Status;
   /** Where its one key result stands, 0 to 100. */
   readonly progress: number;
@@ -35,12 +37,14 @@ interface TargetPlan {
 export interface PersonPlan {
   readonly key: string;
   readonly goals: readonly GoalPlan[];
-  /** A goal of the last quarter, closed. */
+  /** A goal of the last quarter, closed, and what its one key result measured. */
   readonly closed?: string;
+  readonly closedKeyResult?: string;
   /** Where the closed goal ended, 0 to 100 (85 when not said): near where the person stands now, so "vs last quarter" is a small change. */
   readonly closedProgress?: number;
   /** A goal of the quarter before that, closed, and where it ended: so the last quarter has an earlier one to compare with. */
   readonly earlier?: string;
+  readonly earlierKeyResult?: string;
   readonly earlierProgress?: number;
   readonly targets: readonly TargetPlan[];
   /** A grade published in the older cycle. */
@@ -51,13 +55,15 @@ export const PLANS: readonly PersonPlan[] = [
   {
     key: 'tech.engineer.07',
     goals: [
-      { title: 'Cut the build time of the main service', status: 'on_track', progress: 70, weight: 40 },
-      { title: 'Make releases boring', status: 'at_risk', progress: 35, weight: 35, stale: true },
-      { title: 'Mentor two newer engineers', status: 'on_track', progress: 50, weight: 25 },
+      { title: 'Cut the build time of the main service', keyResult: 'Builds finishing in under ten minutes', status: 'on_track', progress: 70, weight: 40 },
+      { title: 'Make releases boring', keyResult: 'Releases shipped without a hotfix', status: 'at_risk', progress: 35, weight: 35, stale: true },
+      { title: 'Mentor two newer engineers', keyResult: 'Mentoring sessions held as planned', status: 'on_track', progress: 50, weight: 25 },
     ],
     closed: 'Retire the old job runner',
+    closedKeyResult: 'Jobs moved off the old runner',
     closedProgress: 58,
     earlier: 'Speed up the nightly jobs',
+    earlierKeyResult: 'Nightly jobs done before the morning',
     earlierProgress: 73,
     targets: [
       { metric: 'Pull requests reviewed', pace: 'behind' },
@@ -68,63 +74,69 @@ export const PLANS: readonly PersonPlan[] = [
   {
     key: 'tech.engineer.01',
     goals: [
-      { title: 'Move the reports to the new queue', status: 'off_track', progress: 20, weight: 60 },
-      { title: 'Write the runbook for the on-call week', status: 'on_track', progress: 80, weight: 40 },
+      { title: 'Move the reports to the new queue', keyResult: 'Reports running on the new queue', status: 'off_track', progress: 20, weight: 60 },
+      { title: 'Write the runbook for the on-call week', keyResult: 'Runbook sections written and reviewed', status: 'on_track', progress: 80, weight: 40 },
     ],
     closed: 'Document the data model',
+    closedKeyResult: 'Tables described in the data model guide',
     closedProgress: 46,
     earlier: 'Clear the support backlog',
+    earlierKeyResult: 'Support tickets older than a month cleared',
     earlierProgress: 40,
     targets: [{ metric: 'Tickets closed', pace: 'ahead' }],
     grade: 'meets',
   },
   {
     key: 'tech.engineer.02',
-    goals: [{ title: 'Raise test coverage of the billing module', status: 'at_risk', progress: 40, weight: 100 }],
+    goals: [{ title: 'Raise test coverage of the billing module', keyResult: 'Billing code covered by automated tests', status: 'at_risk', progress: 40, weight: 100 }],
     targets: [{ metric: 'Pull requests reviewed', pace: 'behind' }],
   },
   {
     key: 'tech.engineer.03',
     goals: [
-      { title: 'Ship the audit export', status: 'on_track', progress: 60, weight: 70 },
-      { title: 'Reduce alert noise', status: 'on_track', progress: 45, weight: 30 },
+      { title: 'Ship the audit export', keyResult: 'Audit export checks passing', status: 'on_track', progress: 60, weight: 70 },
+      { title: 'Reduce alert noise', keyResult: 'Alerts that need no action switched off', status: 'on_track', progress: 45, weight: 30 },
     ],
     targets: [],
   },
   {
     key: 'product.member.01',
     goals: [
-      { title: 'Launch the self-serve onboarding flow', status: 'at_risk', progress: 55, weight: 60 },
-      { title: 'Interview ten customers', status: 'on_track', progress: 70, weight: 40, stale: true },
+      { title: 'Launch the self-serve onboarding flow', keyResult: 'Onboarding steps live for new accounts', status: 'at_risk', progress: 55, weight: 60 },
+      { title: 'Interview ten customers', keyResult: 'Customer interviews held and written up', status: 'on_track', progress: 70, weight: 40, stale: true },
     ],
     closed: 'Map the current onboarding journey',
+    closedKeyResult: 'Journey steps mapped and checked with customers',
     closedProgress: 68,
     earlier: 'Write the product brief',
+    earlierKeyResult: 'Brief sections agreed with the team',
     earlierProgress: 81,
     targets: [{ metric: 'Customer interviews held', pace: 'ahead' }],
     grade: 'meets',
   },
   {
     key: 'product.member.02',
-    goals: [{ title: 'Define the success measures for the new flow', status: 'on_track', progress: 65, weight: 100 }],
+    goals: [{ title: 'Define the success measures for the new flow', keyResult: 'Success measures agreed with the team', status: 'on_track', progress: 65, weight: 100 }],
     targets: [],
   },
   {
     key: 'marketing.content.01',
     goals: [
-      { title: 'Publish the quarterly content calendar', status: 'on_track', progress: 75, weight: 50 },
-      { title: 'Lift newsletter sign-ups', status: 'off_track', progress: 25, weight: 50 },
+      { title: 'Publish the quarterly content calendar', keyResult: 'Calendar slots with an owner and a date', status: 'on_track', progress: 75, weight: 50 },
+      { title: 'Lift newsletter sign-ups', keyResult: 'Newsletter sign-ups against the aim', status: 'off_track', progress: 25, weight: 50 },
     ],
     closed: 'Refresh the brand guidelines',
+    closedKeyResult: 'Guideline pages brought up to date',
     closedProgress: 54,
     earlier: 'Plan the autumn campaign',
+    earlierKeyResult: 'Campaign tasks planned and scheduled',
     earlierProgress: 49,
     targets: [{ metric: 'Articles published', pace: 'behind' }],
     grade: 'partially_meets',
   },
   {
     key: 'marketing.content.02',
-    goals: [{ title: 'Produce the customer story series', status: 'on_track', progress: 60, weight: 100 }],
+    goals: [{ title: 'Produce the customer story series', keyResult: 'Customer stories published', status: 'on_track', progress: 60, weight: 100 }],
     targets: [{ metric: 'Articles published', pace: 'ahead' }],
   },
 ];
@@ -249,7 +261,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       w.insert('ws_key_result', {
         id: kr,
         objective_id: objective,
-        title: `${goal.title}: measure`,
+        title: goal.keyResult,
         metric: 'percent',
         unit: '%',
         start_value: 0,
@@ -279,11 +291,11 @@ export function writePerformance(w: SeedWriter, org: Org): void {
     }
 
     // a goal of the last quarter and one of the quarter before it, each closed and weighing the whole of its quarter
-    for (const [tag, title, ended, quarter] of [
-      ['last', plan.closed, plan.closedProgress, last],
-      ['earlier', plan.earlier, plan.earlierProgress, quarterOf(A, 2)],
+    for (const [tag, title, measure, ended, quarter] of [
+      ['last', plan.closed, plan.closedKeyResult, plan.closedProgress, last],
+      ['earlier', plan.earlier, plan.earlierKeyResult, plan.earlierProgress, quarterOf(A, 2)],
     ] as const) {
-      if (title === undefined) continue;
+      if (title === undefined || measure === undefined) continue;
       const objective = seedId('ws_objective', plan.key, tag);
       const kr = seedId('ws_key_result', plan.key, tag);
       const born = quarter.from + 2 + (hashOf(`born|${plan.key}|${tag}`) % 4);
@@ -313,7 +325,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
       w.insert('ws_key_result', {
         id: kr,
         objective_id: objective,
-        title: `${title}: measure`,
+        title: measure,
         metric: 'percent',
         unit: '%',
         start_value: 0,
@@ -346,7 +358,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         direction: 'higher',
         aggregation: 'sum',
         cadence: 'weekly',
-        period_label: q.key.replace('-', ' '),
+        period_label: `Q${q.key.slice(6)} ${q.key.slice(0, 4)}`, // as the app names a quarter: "Q4 2026"
         period_from: isoDate(q.from),
         period_to: isoDate(q.to),
         target_value: 100000,

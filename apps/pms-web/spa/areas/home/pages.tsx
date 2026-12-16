@@ -77,7 +77,7 @@ export function HomePage(): ReactNode {
         <DashRow height="panel" columns="1-1-1">
           <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} empty={H.cycle.empty(state, quarter)} canStart={state === 'current'} />
           <TargetsMonthCard months={data.targets.byMonth} empty={H.byMonth.empty(state, quarter)} />
-          <UpNextCard meetings={upNextMeetings(data.oneOnOnes.upcoming, rows)} today={data.today} />
+          <UpNextCard meetings={upNextMeetings(data.oneOnOnes.upcoming, rows)} today={data.today} current={state === 'current'} />
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
         {data.team === null ? null : (
@@ -85,9 +85,9 @@ export function HomePage(): ReactNode {
             <TeamFacts data={data.team} state={state} quarter={quarter} />
           </DashRow>
         )}
-        {data.team === null || data.team.people.length === 0 ? null : (
+        {data.team === null ? null : (
           <DashRow height="panel" columns="1">
-            <TeamCard data={data.team} current={state === 'current'} />
+            <TeamCard data={data.team} state={state} quarter={quarter} />
           </DashRow>
         )}
         {data.setup === null ? null : (

@@ -543,14 +543,18 @@ describe('Home: the period', () => {
     expect(pickerButtons().trigger.textContent).toBe('Q3 2025');
   });
 
-  it('says the attention list is today\'s when the quarter chosen is not the running one, and reads its empty average in the past tense with a clean hidden sentence', async () => {
+  it('says the attention list and Up next are today\'s when the quarter chosen is not the running one, follows the quarter in the team list, and reads its empty average in the past tense with a clean hidden sentence', async () => {
     const q1 = { key: '2025-Q1', from: '2025-01-01', to: '2025-03-31', previousFrom: '2024-10-01', previousTo: '2024-12-31' };
-    const worker = signedIn({}, dashboard((query) => (query.period === '2025-Q1' ? { ...MANAGER, period: q1, team: { ...(MANAGER.team as NonNullable<WsHome['team']>), averageProgress: null } } : MANAGER)));
+    const worker = signedIn({}, dashboard((query) => (query.period === '2025-Q1' ? { ...MANAGER, period: q1, team: { ...(MANAGER.team as NonNullable<WsHome['team']>), averageProgress: null, people: [] } } : MANAGER)));
     await openHome(worker, '/home?period=2025-Q1');
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(titles).toContain(H.attention.titleToday);
-    expect(titles).toContain(H.team.lookFirstToday);
+    expect(titles).toContain(H.upNext.titleToday);
+    // the team list shows people with figures: it follows the quarter, so it is not marked as today's and, with no one to list, has its own empty line naming the quarter
+    expect(titles).toContain(H.team.lookFirst);
+    expect(within(section(H.team.lookFirst)).getByText(H.team.none('past', 'Q1 2025'))).toBeTruthy();
     expect(titles).not.toContain(H.attention.title);
+    expect(titles).not.toContain(H.upNext.title);
     const summary = screen.getByRole('group', { name: H.team.figures });
     expect(summary.textContent).toContain('No goals were set in Q1 2025.');
     expect(summary.textContent).not.toContain('. No goals');
@@ -559,6 +563,7 @@ describe('Home: the period', () => {
     const now = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(now).toContain(H.attention.title);
     expect(now).toContain(H.team.lookFirst);
+    expect(now).toContain(H.upNext.title);
   });
 
   it('drops an address that is not a quarter, and reads the current one', async () => {
@@ -618,7 +623,7 @@ describe('Home: loading and errors', () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(350));
     expect(document.querySelector('main [aria-busy="true"]')?.getAttribute('data-skeleton')).toBe('shown');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.progress.title, H.attention.titleToday, H.cycle.title, H.byMonth.title, H.upNext.title]);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.progress.title, H.attention.titleToday, H.cycle.title, H.byMonth.title, H.upNext.titleToday]);
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());

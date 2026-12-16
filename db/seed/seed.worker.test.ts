@@ -276,6 +276,8 @@ describe('the workspace demo data in the plain tier', () => {
     // each goal has its key result, and each key result is read at what its last update says
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_objective o WHERE NOT EXISTS (SELECT 1 FROM ws_key_result k WHERE k.objective_id = o.id)`)).n).toBe(0);
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k WHERE current_value <> COALESCE((SELECT u.value FROM ws_kr_update u WHERE u.key_result_id = k.id ORDER BY u.created_at DESC LIMIT 1), current_value)`)).n).toBe(0);
+    // every key result has a title of its own: never its goal's title with a word added
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k JOIN ws_objective o ON o.id = k.objective_id WHERE k.title = o.title OR k.title LIKE o.title || '%' OR k.title LIKE '%: measure'`)).n).toBe(0);
     // a key result with no update for more than a fortnight (as of the seed's day), and one with updates in the last week
     const asOf = `${seed.asOf}T03:30:00.000Z`;
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k WHERE (SELECT MAX(u.created_at) FROM ws_kr_update u WHERE u.key_result_id = k.id) < date(?1, '-14 days')`, asOf)).n).toBeGreaterThan(0);
@@ -348,7 +350,7 @@ describe('the workspace demo data in the plain tier', () => {
     const people = await all<{ name: string; goals: number; targets: number; updates: number }>(
       `SELECT p.display_name AS name,
               (SELECT count(*) FROM ws_objective o WHERE o.owner_person_id = p.id AND o.period_key = '2026-Q4' AND o.state = 'active') AS goals,
-              (SELECT count(*) FROM ws_target t WHERE t.subject_person_id = p.id AND t.period_label = '2026 Q4') AS targets,
+              (SELECT count(*) FROM ws_target t WHERE t.subject_person_id = p.id AND t.period_label = 'Q4 2026') AS targets,
               (SELECT count(*) FROM ws_kr_update u JOIN ws_key_result k ON k.id = u.key_result_id JOIN ws_objective o ON o.id = k.objective_id
                 WHERE o.owner_person_id = p.id AND o.period_key = '2026-Q4') AS updates
          FROM person p WHERE p.display_name = 'Tech Manager A' OR p.id IN (SELECT person_id FROM reporting_line WHERE manager_person_id = (SELECT id FROM person WHERE display_name = 'Tech Manager A') AND valid_to IS NULL)
@@ -366,7 +368,7 @@ describe('the workspace demo data in the plain tier', () => {
     // Tech Manager A also has the last quarter's goals, closed, and a closed target's entries
     const last = await one<{ goals: number; targets: number }>(
       `SELECT (SELECT count(*) FROM ws_objective o JOIN person p ON p.id = o.owner_person_id WHERE p.display_name = 'Tech Manager A' AND o.period_key = '2026-Q3' AND o.state = 'closed') AS goals,
-              (SELECT count(*) FROM ws_target t JOIN person p ON p.id = t.subject_person_id WHERE p.display_name = 'Tech Manager A' AND t.period_label = '2026 Q3') AS targets`,
+              (SELECT count(*) FROM ws_target t JOIN person p ON p.id = t.subject_person_id WHERE p.display_name = 'Tech Manager A' AND t.period_label = 'Q3 2026') AS targets`,
     );
     expect(last.goals).toBe(2);
     expect(last.targets).toBe(1);
@@ -609,7 +611,7 @@ describe('the demo history', () => {
 
   it("makes Tech Manager A's \"1:1s held with reports\" target the 1:1s he held with his reports, in each quarter", async () => {
     const manager = seed.org.id('tech.manager.a');
-    for (const [label, quarter] of [['2026 Q2', 'Q2'], ['2026 Q3', 'Q3'], ['2026 Q4', 'Q4']] as const) {
+    for (const [label, quarter] of [['Q2 2026', 'Q2'], ['Q3 2026', 'Q3'], ['Q4 2026', 'Q4']] as const) {
       const [from, to] = QUARTERS[quarter];
       const entered = await one<{ total: number }>(
         `SELECT COALESCE(sum(e.value), 0) / 1000 AS total FROM ws_target t JOIN ws_target_entry e ON e.target_id = t.id

@@ -55,7 +55,7 @@ export function ViewBody({ view, search, data, context, approvals, manager }: Vi
       {view === 'team' ? (
         approvals != null ? (
           <Suspense fallback={<ApprovalsSkeleton />}>
-            <Approvals items={approvals.items} search={search} />
+            <Approvals items={approvals.items} search={search} empty={GOALS.empty.approvals(state, GOALS.period(data.periodKey))} />
           </Suspense>
         ) : (
           // the waiting list couldn't be read: say so in its own place, with the way to read it again, never a silent gap

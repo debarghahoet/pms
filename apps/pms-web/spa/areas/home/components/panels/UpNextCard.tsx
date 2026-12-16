@@ -14,17 +14,20 @@ export interface UpNextCardProps {
   /** The meetings to list: the next ones, less those the attention list holds (`upNextMeetings`). */
   meetings: WsHome['oneOnOnes']['upcoming'];
   today: string;
+  /** The running quarter is the one chosen; otherwise the list is today's and its title says so. */
+  current?: boolean;
 }
 
-export function UpNextCard({ meetings, today }: UpNextCardProps): ReactNode {
-  if (meetings.length === 0) return <HomeEmptyCard icon="calendar" kind="rows" heading={U.title} message={U.empty} />;
+export function UpNextCard({ meetings, today, current = true }: UpNextCardProps): ReactNode {
+  const title = current ? U.title : U.titleToday;
+  if (meetings.length === 0) return <HomeEmptyCard icon="calendar" kind="rows" heading={title} message={U.empty} />;
   return (
     <Card
       as="section"
       fixed
       padding="sm"
       icon="calendar"
-      heading={U.title}
+      heading={title}
       more={{
         label: U.more,
         items: [
