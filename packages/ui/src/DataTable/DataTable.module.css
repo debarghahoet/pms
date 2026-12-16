@@ -288,10 +288,11 @@
       mask-image: none;
     }
     /* text wraps, whatever the app's cell wraps it in: a one-line wrapper (nowrap) or a long unbroken word would run past the card's edge.
-       White-space normal, min-width 0 and anywhere-breaking go to the cell, its content and every box in it but the chips, which are one line. */
+       White-space normal, min-width 0 and anywhere-breaking go to the cell, its content and every box in it but the chips, which are one line, and an icon button,
+       which keeps the kit's control size (24 at least, 44 on a phone) whatever the cell has room for (O-31). */
     .row > .cell,
     .row > .cell > .content,
-    .root .row > .cell > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"])) {
+    .root .row > .cell > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"], [data-shape="icon"])) {
       min-inline-size: 0;
       white-space: normal;
       overflow-wrap: anywhere;

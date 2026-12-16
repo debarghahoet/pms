@@ -47,6 +47,14 @@
       mask-image: none;
       overflow-wrap: anywhere;
     }
+    /* a value longer than its 112 wide column ("Share the link yourself") wraps to a second line inside the 136 card (label 30, gap, two lines 40: 78 of 96)
+       rather than being cut at the column's edge; the other columns' values stay one line, at the same top */
+    :global([data-fixed]) .value {
+      white-space: normal;
+      mask-image: none;
+      overflow: visible;
+      overflow-wrap: anywhere;
+    }
   }
   /* a fixed row's columns sit in a sideways ScrollArea, which clips: the area reaches 4 past the row on every side (a ring's 2 + 2, one
      --space-1, into the card's 20 of padding) and the list pads back by as much, so nothing moves and a link's focus ring is whole at every
