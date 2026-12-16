@@ -13,12 +13,27 @@ import { TableCard } from './TableCard.tsx';
 type Skeleton = DataTableColumn<never>;
 
 /** The tables' columns, as cells of nothing: the skeleton's table has the loaded table's column boxes. */
-const columnsOf = (ids: readonly string[], headers: Readonly<Record<string, string>>): Skeleton[] =>
-  ids.map((id) => ({ id, header: headers[id] ?? id, cell: () => null, ...(id === 'actions' ? { hideHeader: true } : {}) }));
+const columnsOf = (ids: readonly string[], headers: Readonly<Record<string, string>>, widths: Readonly<Record<string, string>>): Skeleton[] =>
+  ids.map((id) => ({
+    id,
+    header: headers[id] ?? id,
+    cell: () => null,
+    ...(widths[id] === undefined ? {} : { width: widths[id] }),
+    ...(id === 'actions' ? { hideHeader: true, align: 'end' as const } : id === 'people' ? { align: 'end' as const } : {}),
+  }));
 
-const DIRECTORY = columnsOf(['person', 'designation', 'department', 'manager'], PEOPLE.directory.columns);
-const ROSTER = columnsOf(['person', 'department', 'manager', 'state', 'actions'], PEOPLE.admin.columns);
-const DEPARTMENTS = columnsOf(['name', 'parent', 'head', 'people'], PEOPLE.departments.columns);
+// the ids and widths are the loaded tables' (list/directoryColumns.tsx, list/adminColumns.tsx, departments/columns.tsx)
+const DIRECTORY = columnsOf(['person', 'designation', 'department', 'manager'], PEOPLE.directory.columns, { person: '30%' });
+const ROSTER = columnsOf(['person', 'email', 'department', 'manager', 'state', 'invitation', 'actions'], PEOPLE.admin.columns, {
+  person: '18%',
+  email: '25%',
+  department: '12%',
+  manager: '16%',
+  state: '11%',
+  invitation: '14%',
+  actions: '4%',
+});
+const DEPARTMENTS = columnsOf(['name', 'parent', 'head', 'people'], PEOPLE.departments.columns, { name: '22%', parent: '18%', head: '28%' });
 
 const TABLES = {
   directory: { heading: PEOPLE.cards.directory, info: PEOPLE.cards.info.directory, caption: PEOPLE.directory.caption, columns: DIRECTORY },
