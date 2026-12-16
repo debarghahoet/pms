@@ -29,6 +29,16 @@ describe('Goals: the drawer\'s top strip', () => {
   });
 });
 
+describe('Goals: the alignment tree\'s rows', () => {
+  it('give the status chip a slot of its own, as wide as the widest status, so every row\'s bar ends at the same x', () => {
+    const css = readFileSync(join(ROOT, 'list/list.module.css'), 'utf8');
+    const slot = /\.treeStatus\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(slot).toMatch(/min-inline-size:\s*calc\(var\(--space-12\) \* 2\)/); // 96: the widest chip is 89
+    expect(slot).toMatch(/flex:\s*none/);
+    expect(readFileSync(join(ROOT, 'list/AlignmentTree.tsx'), 'utf8')).toMatch(/<span className=\{styles\.treeStatus\}>\s*<StatusPill/);
+  });
+});
+
 const FILES = sources(ROOT);
 const COMPONENTS = FILES.filter((file) => file.endsWith('.tsx'));
 const read = (path: string): string => readFileSync(path, 'utf8');
