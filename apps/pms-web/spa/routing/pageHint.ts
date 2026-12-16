@@ -51,7 +51,8 @@ export const roleKey = (of: Pick<PageHint, 'capabilities' | 'viewing'> | Pick<Se
 export function hintedSession(): Session {
   const hint = pageHint();
   return {
-    person: { id: '00000000-0000-4000-8000-000000000000', displayName: '', status: 'active' },
+    // a no-break space, not nothing: the open sidebar's foot draws the name over the role, and an empty name would take no line
+    person: { id: '00000000-0000-4000-8000-000000000000', displayName: '\u00a0', status: 'active' },
     via: 'google',
     roles: [],
     prefs: { firstRunSeen: true, guideSeen: {} },

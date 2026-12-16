@@ -2,7 +2,7 @@
 // for each of the other pages its header over a busy body of the boxes the loaded page has (a title row, two lines of
 // text and the chart's or the form's blocks), so the page lands where it stood. Each is a named component: the router
 // renders it, and a component is never called as a function.
-import { Card, SkeletonBar } from '@pms/ui';
+import { Card, DataTable, type DataTableColumn, SkeletonBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { CardGrid, Page, SkeletonAction, SkeletonCards } from '../../shared/layout.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
@@ -33,6 +33,15 @@ export function ResultsPending(): ReactNode {
   );
 }
 
+// the loaded table's columns (settings/QuestionsForm.tsx), as cells of nothing
+const S = FEEDBACK.settings;
+const SETTINGS_COLUMNS: DataTableColumn<never>[] = [
+  { id: 'text', header: S.text, cell: () => null },
+  { id: 'kind', header: S.kind, width: '24%', cell: () => null },
+  { id: 'required', header: S.requiredHeader, width: '16%', cell: () => null },
+  { id: 'menu', header: S.actions, hideHeader: true, align: 'end', width: '8%', cell: () => null },
+];
+
 export function SettingsPending(): ReactNode {
   return (
     <Page
@@ -45,7 +54,7 @@ export function SettingsPending(): ReactNode {
       <Dash>
         <DashRow height="chart" columns="1">
           <Card as="section" fixed padding="sm" icon="settings" heading={FEEDBACK.settings.card}>
-            <SkeletonBar width="100%" />
+            <DataTable flush truncate loading caption={FEEDBACK.settings.card} density="regular" columns={SETTINGS_COLUMNS} rows={[]} rowKey={() => ''} />
           </Card>
         </DashRow>
       </Dash>

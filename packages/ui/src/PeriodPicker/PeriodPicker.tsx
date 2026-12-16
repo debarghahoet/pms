@@ -64,6 +64,8 @@ export interface PeriodPickerProps {
   current?: string | undefined;
   /** The words of a `value` that is not among the periods, or the empty string while the periods are loading. */
   valueLabel?: string | undefined;
+  /** The trigger is 192 wide whatever its label, for a series whose names have no common length (review cycles), so a skeleton's picker, with no label yet, is the loaded one's box. */
+  fixedWidth?: boolean;
   labels?: PeriodPickerLabels | undefined;
   /** A guided tour's landmark on the control itself. */
   tour?: string | undefined;
@@ -77,7 +79,7 @@ export interface PeriodPickerProps {
  * the kit's ScrollArea. The arrows disable at either end (with their reason, never silently). Arrow keys, Enter and type-ahead as a Menu.
  */
 export function PeriodPicker(props: PeriodPickerProps): ReactElement {
-  const { periods, value, onChange, current, valueLabel, labels = LABELS, tour, className } = props;
+  const { periods, value, onChange, current, valueLabel, fixedWidth = false, labels = LABELS, tour, className } = props;
   const { contains } = useFilter({ sensitivity: 'base' });
   const labelBox = useRef<HTMLSpanElement>(null);
   const earliestId = useId();
@@ -108,7 +110,7 @@ export function PeriodPicker(props: PeriodPickerProps): ReactElement {
       </Button>
       <MenuTrigger>
         <Tooltip content={label} placement="bottom" disabled={label.length <= TOOLTIP_FROM}>
-          <Button variant="secondary" size="md" className={cx(styles.trigger)} aria-label={`${props['aria-label']}: ${label}`}>
+          <Button variant="secondary" size="md" className={cx(styles.trigger)} {...(fixedWidth ? { 'data-fixed': '' } : {})} aria-label={`${props['aria-label']}: ${label}`}>
             <span ref={labelBox} className={cx(styles.label)} {...(clipped ? { 'data-clipped': '' } : {})}>{label}</span>
             <Icon name="chevron" direction="down" />
           </Button>
