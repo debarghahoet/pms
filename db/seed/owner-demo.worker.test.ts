@@ -17,7 +17,7 @@ import { okrEndpoints } from '../../modules/workspace/okr/endpoints.ts';
 import { reviewsEndpoints } from '../../modules/workspace/reviews/endpoints.ts';
 import { targetsEndpoints } from '../../modules/workspace/targets/endpoints.ts';
 import { teamEndpoints } from '../../modules/workspace/team/endpoints.ts';
-import { buildOwnerDemo, keysOf, ownerDemoContent, ownerDemoPlain, ownerSentinel, type OwnerDemo } from './owner-demo.ts';
+import { BASE_AS_OF_SQL, buildOwnerDemo, keysOf, OWNER_COUNT_SQL, ownerDemoContent, ownerDemoPlain, ownerSentinel, type OwnerDemo } from './owner-demo.ts';
 import { currentKek, seedSealer } from './seal.ts';
 import { applyStatements, seedTestDatabase, TEST_KEK } from './testkit.ts';
 
@@ -173,7 +173,7 @@ describe('every card the owner’s pages have shows data', () => {
     expect(h.goals.previousTotal).toBeGreaterThan(0);
     expect(h.goals.progressChange).not.toBeNull();
     expect(h.goals.top.length).toBeGreaterThan(0);
-    expect(h.goals.drafts.count).toBeGreaterThanOrEqual(1);
+    expect(h.goals.drafts.total).toBeGreaterThanOrEqual(1);
     expect(h.targets.total).toBeGreaterThanOrEqual(3);
     expect(h.targets.behind).toBeGreaterThanOrEqual(1);
     expect(h.targets.averageAchievement).not.toBeNull();
@@ -230,9 +230,11 @@ describe('every card the owner’s pages have shows data', () => {
   });
 
   it('1:1s: past meetings with notes and action items, and upcoming ones on weekdays, with the reports and the head', async () => {
-    const list = await call<{ meetings: { state: string; scheduledOn: string; organizer: { id: string }; participant: { id: string } }[] }>(meetingsEndpoints, 'API-240', await ctx(), { query: {} });
-    expect(list.meetings.length).toBeGreaterThan(10);
-    expect(list.meetings.some((m) => m.state === 'completed')).toBe(true);
+    const upcomingList = await call<{ items: { state: string; scheduledOn: string }[] }>(meetingsEndpoints, 'API-240', await ctx(), { query: { view: 'upcoming' } });
+    expect(upcomingList.items.length).toBeGreaterThanOrEqual(5);
+    const pastList = await call<{ items: { state: string }[] }>(meetingsEndpoints, 'API-240', await ctx(), { query: { view: 'past' } });
+    expect(pastList.items.length).toBeGreaterThanOrEqual(10); // one page of the list
+    expect(pastList.items.some((m) => m.state === 'completed')).toBe(true);
     const withNotes = await one<{ n: number }>(
       `SELECT count(DISTINCT n.meeting_id) AS n FROM ws_meeting_note n JOIN ws_meeting m ON m.id = n.meeting_id WHERE m.organizer_person_id = ?1 OR m.participant_person_id = ?1`,
       ownerId,
@@ -307,6 +309,13 @@ describe('every card the owner’s pages have shows data', () => {
     const h = await call<WsHome>(homeEndpoints, 'API-330', await ctx(), {});
     const t = await call<WsTeam>(teamEndpoints, 'API-360', await ctx(), {});
     expect(h.team?.reports).toBe(t.people.length);
+  });
+});
+
+describe('what CI reads before it writes (a date and a count)', () => {
+  it('finds the staging seed’s as-of day and the number of owner accounts', async () => {
+    expect((await one<{ d: string }>(BASE_AS_OF_SQL)).d).toBe(AS_OF);
+    expect((await one<{ n: number }>(OWNER_COUNT_SQL)).n).toBe(1);
   });
 });
 

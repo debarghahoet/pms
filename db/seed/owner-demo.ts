@@ -340,19 +340,18 @@ function writeSlot(w: SeedWriter, base: Org, slot: number): string[] {
     membership(t.spec.key, changeId, k.owner);
     if (t.spec.manager !== undefined) lineRows(t.spec.key, t.spec.manager, changeId);
   }
-  // the owner: a line to the head (an HR correction, as `provisionPerson` records one), their department and the attributes of their history
-  const ownerChange = seedId('team_change', 'hr_correction', k.owner);
+  // the owner: a line to the head (added to the head's team, by the head), their department and the attributes of their history
+  const ownerChange = seedId('team_change', 'joiner', k.owner);
   w.insert('team_change', {
     id: ownerChange,
-    kind: 'hr_correction',
+    kind: 'joiner',
     subject_person_id: id(k.owner),
-    requested_by_person_id: id(k.owner),
-    requested_by_role: 'hr_admin',
+    requested_by_person_id: id(k.head),
+    requested_by_role: 'manager',
     to_manager_person_id: id(k.head),
     to_department_id: deptId,
     effective_on: TEAM_FROM,
-    details_json: '{"field":"primary_manager"}',
-    reason_code: 'line_error',
+    details_json: '{}',
     state: 'applied',
     applied_at: at(from, 9),
     created_at: at(from, 9),
@@ -366,7 +365,7 @@ function writeSlot(w: SeedWriter, base: Org, slot: number): string[] {
     valid_from: TEAM_FROM,
     valid_to: null,
     voided_at: null,
-    source: 'hr_correction',
+    source: 'manager',
     import_batch_id: null,
     team_change_id: ownerChange,
     reason_code: null,
