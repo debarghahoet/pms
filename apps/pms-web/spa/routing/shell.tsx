@@ -11,7 +11,7 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
-import { Fragment, type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Session } from '@pms/contracts/api';
 import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { TourHost } from '../shared/tour/TourHost.tsx';
@@ -23,7 +23,7 @@ import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
 import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
-import { pageHint, roleKey } from './pageHint.ts';
+import { hintedSession, pageHint, roleKey } from './pageHint.ts';
 import { bootstrapSession, useCachedSession } from './session.ts';
 import { useSessionEnd } from './useSessionEnd.ts';
 
@@ -130,11 +130,15 @@ function SignedInLayout(): ReactNode {
   // the bootstrap's answer, or none while it is still running (the layout is on the screen as its own pending component)
   const bootstrapped = useCachedSession(queryClient);
   const session: Session | undefined = context.session ?? bootstrapped;
+  // what the sign-in left: the role's shape, which is what the navigation and the page's skeleton are drawn from until the session answers
+  const [hint] = useState(pageHint);
+  const stand = useMemo(() => hintedSession(), []);
+  const capabilities = session?.capabilities ?? hint?.capabilities;
   const loading = signedInLayout.useMatch({ select: (match) => match.status === 'pending' });
   const state = useSyncExternalStore(system.subscribe, system.getSnapshot);
   const location = useLocation();
-  const items = useMemo(() => (session ? navFor(session.capabilities) : []), [session]);
-  const groups = useMemo(() => (session ? navGroupsFor(session.capabilities) : []), [session]);
+  const items = useMemo(() => (capabilities ? navFor(capabilities) : []), [capabilities]);
+  const groups = useMemo(() => (capabilities ? navGroupsFor(capabilities) : []), [capabilities]);
   const current = currentNavItem(items, location.pathname, location.searchStr);
   // Maintenance at the layout's first paint (the session's `locked` mode) is the visit's first page, not an arrival.
   const painted = useRef(false);
@@ -144,17 +148,19 @@ function SignedInLayout(): ReactNode {
 
   const gone = useSessionEnd(state.session, system, queryClient);
 
-  // before the session is in: the frame's shape, with a ghost navigation (its mark is not a control), and the page's skeleton
-  if (!session) {
+  // no session and no hint (a first visit, or after sign-out): the frame's shape, with a ghost navigation (its mark is not a control), and the page's skeleton
+  if (capabilities === undefined) {
     return (
       <AppShell key="pending" variant="pending" homeHref={SITE_HOME} banners={environmentBanner()}>
         <PageOutlet>
-          <PendingPage role={roleKey(pageHint())} />
+          <PendingPage role={roleKey(undefined)} />
         </PageOutlet>
       </AppShell>
     );
   }
 
+  // With a hint the shell is the one the person will have, from the first paint: the navigation is the role's, and the person's own foot (their
+  // name, the menu) is drawn as a stand-in in its box until the session says who they are, so the sidebar and the top bar never change size.
   return (
     <>
       <AppShell
@@ -163,26 +169,28 @@ function SignedInLayout(): ReactNode {
         homeHref={SITE_HOME}
         nav={<RoleNav groups={groups} current={current} />}
         // while an admin views as someone the banner under the environment's says so, once (API-347); the tour and Help are in the person menu
-        person={(placement) => <PersonMenu api={api} session={session} placement={placement} />}
+        person={(placement) =>
+          session ? <PersonMenu api={api} session={session} placement={placement} /> : <PersonMenu api={api} session={stand} placement={placement} placeholder />
+        }
         // while an admin views as someone, the bar that says so and ends it sits under the environment's (API-347)
         banners={
           <>
             {environmentBanner()}
-            {viewAsBanner(session, api)}
+            {session ? viewAsBanner(session, api) : null}
           </>
         }
-        notice={systemNotice(state.notice, api)}
+        notice={session ? systemNotice(state.notice, api) : undefined}
       >
         {/* the one box a page change cross-fades (pageTransition.tsx); the header above it never animates */}
         <PageOutlet>
-          {state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : gone ? null : loading ? <PendingPage role={roleKey(session)} /> : <Outlet />}
+          {state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : gone ? null : loading ? <PendingPage role={roleKey(session ?? hint)} /> : <Outlet />}
         </PageOutlet>
       </AppShell>
       {/* once per signed-in page, outside the routed content: toast() from any screen lands here, and the tours run here.
           No tour while the PMS is in maintenance: its preferences read would answer, and any answer ends that page. Nor while the
           page is still a skeleton: the tour points at the page's own landmarks. */}
       <ToastRegion />
-      {state.maintenance || gone || loading ? null : <TourHost api={api} session={session} />}
+      {state.maintenance || gone || loading || !session ? null : <TourHost api={api} session={session} />}
     </>
   );
 }

@@ -3,12 +3,11 @@
 // page's own header, toolbar, figures and rows of cards at the same row heights, with bars where the data's words will be, so
 // the loaded page lands in the same boxes. What depends on who the person is (their getting-started list, a manager's or an
 // admin's block) is not drawn: it arrives below what is always there.
-import { Button, Card, Icon, KpiStrip, Menu, SkeletonBar, Toolbar, cx } from '@pms/ui';
+import { Card, KpiStrip, Menu, SkeletonBar, Toolbar, cx } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { istToday } from '../../format.ts';
-import { PAGE_STATES } from '../../shared/copy.ts';
-import { Page } from '../../shared/layout.tsx';
+import { Page, SkeletonAction, SkeletonChartSwitch } from '../../shared/layout.tsx';
 import { periodState, quarterKeyOf } from '../../shared/period.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
@@ -27,9 +26,9 @@ function FigureSkeleton({ label, chart }: { label: string; chart: 'trend' | 'col
 }
 
 /** A card's frame while it loads: its icon and heading, and bars where the body's words will be. */
-function CardSkeleton({ heading, icon, rows = 0 }: { heading: string; icon: 'line-chart' | 'tasks' | 'cycle' | 'target' | 'calendar'; rows?: number }): ReactNode {
+function CardSkeleton({ heading, icon, rows = 0, chart = false }: { heading: string; icon: 'line-chart' | 'tasks' | 'cycle' | 'target' | 'calendar'; rows?: number; chart?: boolean }): ReactNode {
   return (
-    <Card as="section" fixed icon={icon} heading={heading}>
+    <Card as="section" fixed icon={icon} heading={heading} moreHeld {...(chart ? { view: <SkeletonChartSwitch /> } : {})}>
       {rows === 0 ? (
         <SkeletonBar width="100%" />
       ) : (
@@ -58,10 +57,9 @@ export function HomePending(): ReactNode {
       busy
       actions={
         <>
-          <Button variant="primary" className={cx(header.primary)} isPending pendingLabel={PAGE_STATES.reloading}>
-            <Icon name="line-chart" />
+          <SkeletonAction className={cx(header.primary)} icon="line-chart">
             {viewOnly ? H.primary.openGoals : H.primary.updateProgress}
-          </Button>
+          </SkeletonAction>
           {viewOnly ? null : <Menu kind="more" label={H.moreActions} items={[{ id: 'schedule', label: H.secondary, href: '/one-on-ones?schedule=new' }]} />}
         </>
       }
@@ -75,7 +73,7 @@ export function HomePending(): ReactNode {
           <FigureSkeleton label={H.kpis.feedback} chart="columns" />
         </KpiStrip>
         <DashRow height="chart" columns="2-1">
-          <CardSkeleton heading={H.progress.title} icon="line-chart" />
+          <CardSkeleton heading={H.progress.title} icon="line-chart" chart />
           <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
         </DashRow>
         <DashRow height="panel" columns="1-1-1">

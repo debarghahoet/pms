@@ -6,7 +6,8 @@ import { Card, DataTable, KpiStrip, SkeletonBar, Toolbar, cx } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { istToday } from '../../format.ts';
-import { Page } from '../../shared/layout.tsx';
+import { Page, SkeletonAction, SkeletonChartSwitch } from '../../shared/layout.tsx';
+import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { periodState, quarterKeyOf } from '../../shared/period.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
@@ -26,9 +27,9 @@ function FigureSkeleton({ label }: { label: string }): ReactNode {
 }
 
 /** A card's frame while it loads: its icon and heading, and bars where the body's words will be. */
-function CardSkeleton({ heading, icon, rows = 0 }: { heading: string; icon: 'users' | 'tasks' | 'line-chart' | 'goal' | 'target' | 'calendar' | 'clipboard' | 'message'; rows?: number }): ReactNode {
+function CardSkeleton({ heading, icon, rows = 0, more = false, chart = false }: { more?: boolean; chart?: boolean; heading: string; icon: 'users' | 'tasks' | 'line-chart' | 'goal' | 'target' | 'calendar' | 'clipboard' | 'message'; rows?: number }): ReactNode {
   return (
-    <Card as="section" fixed padding="sm" icon={icon} heading={heading}>
+    <Card as="section" fixed padding="sm" icon={icon} heading={heading} {...(more ? { moreHeld: true } : {})} {...(chart ? { view: <SkeletonChartSwitch /> } : {})}>
       {rows === 0 ? (
         <SkeletonBar width="100%" />
       ) : (
@@ -45,7 +46,7 @@ function CardSkeleton({ heading, icon, rows = 0 }: { heading: string; icon: 'use
 /** A table card while it loads: the table's own skeleton rows, in the columns the loaded table has. */
 function TableSkeleton<T>({ heading, icon, caption, columns }: { heading: string; icon: 'users' | 'goal' | 'target'; caption: string; columns: readonly { id: string; header: string; width?: string; align?: 'start' | 'end' }[] }): ReactNode {
   return (
-    <Card as="section" fixed padding="sm" icon={icon} heading={heading}>
+    <Card as="section" fixed padding="sm" icon={icon} heading={heading} moreHeld>
       <DataTable<T> loading flush truncate caption={caption} columns={columns.map((column) => ({ ...column, cell: () => null }))} rows={[]} rowKey={() => ''} />
     </Card>
   );
@@ -70,8 +71,8 @@ export function TeamPending(): ReactNode {
           <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
         </DashRow>
         <DashRow height="panel" columns="2-1">
-          <CardSkeleton heading={TEAM.progress.title} icon="line-chart" />
-          <CardSkeleton heading={TEAM.standing.title} icon="goal" />
+          <CardSkeleton heading={TEAM.progress.title} icon="line-chart" more chart />
+          <CardSkeleton heading={TEAM.standing.title} icon="goal" more />
         </DashRow>
       </Dash>
     </Page>
@@ -80,8 +81,9 @@ export function TeamPending(): ReactNode {
 
 export function PersonPending(): ReactNode {
   const period = personApi.useSearch().period ?? '';
+  const viewOnly = useViewOnly();
   return (
-    <Page title={PERSON.title} back={PERSON.back} meta={<SkeletonBar width="30%" />} busy>
+    <Page title={PERSON.title} back={PERSON.back} meta={<SkeletonBar width="30%" />} busy actions={viewOnly ? null : <SkeletonAction icon="calendar">{PERSON.schedule}</SkeletonAction>}>
       <Dash>
         <Toolbar aria-label={PERSON.toolbar} className={cx(styles.toolbar)} end={<PeriodControl period={period} periods={[]} />} />
         <KpiStrip>

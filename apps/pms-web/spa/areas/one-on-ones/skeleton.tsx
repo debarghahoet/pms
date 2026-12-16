@@ -1,11 +1,10 @@
 // One-on-ones while their read loads: the routes' `pendingComponent`s, which the router shows once a load has taken 300
 // ms. The page's own header, figures, tabs and list, with bars where the data's words will be, in the same boxes. Imported
 // by ./area.ts, so they are in the eager bundle, not the chunk they stand in for.
-import { Button, Card, SkeletonBar, Tabs } from '@pms/ui';
+import { Card, SkeletonBar, Tabs } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { PAGE_STATES } from '../../shared/copy.ts';
-import { Page } from '../../shared/layout.tsx';
+import { Page, SkeletonAction } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import layout from './components/components.module.css';
 import { Tiles } from './components/Tiles.tsx';
@@ -33,9 +32,7 @@ export function OneOnOnesPending(): ReactNode {
       title={ONE_ON_ONES.title}
       busy
       actions={
-        <Button variant="primary" isPending pendingLabel={PAGE_STATES.reloading}>
-          {ONE_ON_ONES.schedule}
-        </Button>
+        <SkeletonAction>{ONE_ON_ONES.schedule}</SkeletonAction>
       }
     >
       <Tabs

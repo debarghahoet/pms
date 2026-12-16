@@ -54,6 +54,11 @@ interface Shared {
    */
   more?: { label: string; items: readonly MenuAction[]; onAction?: (id: string) => void };
   /**
+   * A skeleton's card: the "more" button's place, drawn inert (it is no control until the loaded card brings its menu), so the header has the
+   * box the loaded card's has from the first paint.
+   */
+  moreHeld?: boolean;
+  /**
    * The card is as tall as the row it sits in (the grid sets the height), and what does not fit scrolls inside its body, under a
    * header and over a footer that stay put. The card never grows to its content.
    */
@@ -82,7 +87,7 @@ export type CardProps = Shared & Variant;
  * it over the card, so the link's name is the heading and nothing interactive is nested.
  */
 export function Card(props: CardProps): ReactElement {
-  const { heading, description, children, footer, actions, headingLevel = 2, padding = 'md', as: Root = 'div', className, icon, more, fixed = false, info, view, filter, expand } = props;
+  const { heading, description, children, footer, actions, headingLevel = 2, padding = 'md', as: Root = 'div', className, icon, more, moreHeld = false, fixed = false, info, view, filter, expand } = props;
   const headingId = useId();
   const [expanded, setExpanded] = useState(false);
   const name = typeof heading === 'string' ? heading : undefined;
@@ -101,8 +106,8 @@ export function Card(props: CardProps): ReactElement {
   }, [heading]);
   const Heading = `h${headingLevel}` as const;
   const interactive = props.variant === 'interactive';
-  const hasHeader = Boolean(heading) || Boolean(description) || Boolean(actions) || Boolean(more) || Boolean(view) || Boolean(filter) || expand !== undefined;
-  const hasControls = Boolean(actions) || Boolean(view) || Boolean(filter) || expand !== undefined || Boolean(more);
+  const hasHeader = Boolean(heading) || Boolean(description) || Boolean(actions) || Boolean(more) || moreHeld || Boolean(view) || Boolean(filter) || expand !== undefined;
+  const hasControls = Boolean(actions) || Boolean(view) || Boolean(filter) || expand !== undefined || Boolean(more) || moreHeld;
   return (
     <Root
       className={cx(styles.root, className)}
@@ -140,6 +145,11 @@ export function Card(props: CardProps): ReactElement {
                   <Button variant="quiet" size="sm" shape="icon" aria-label={expand.label} aria-haspopup="dialog" onPress={() => setExpanded(true)}>
                     <Icon name="maximize" />
                   </Button>
+                </div>
+              ) : null}
+              {moreHeld && !more ? (
+                <div className={styles.slot} data-slot="more" inert aria-hidden="true">
+                  <Menu kind="more" label="" items={[]} align="end" />
                 </div>
               ) : null}
               {more ? (

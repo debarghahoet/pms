@@ -26,6 +26,11 @@ export interface PersonMenuProps {
    * The shell puts one of them in the page, never both.
    */
   placement?: 'sidebar' | 'bar';
+  /**
+   * The trigger alone, drawn in its box and inert, for the first paint before the session has answered: the sidebar's foot and the bar's
+   * avatar are as big as they will be, so the shell never changes size when the person's name arrives.
+   */
+  placeholder?: boolean;
 }
 
 /**
@@ -33,7 +38,7 @@ export interface PersonMenuProps {
  * by its header, the name and the roles held, so a screen reader hears them with "Sign out". Signing out is
  * `useSignOut`'s.
  */
-export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuProps): ReactNode {
+export function PersonMenu({ api, session, placement = 'sidebar', placeholder = false }: PersonMenuProps): ReactNode {
   const shell = useShell();
   const { pending, signOut } = useSignOut(api);
   const { displayName } = session.person;
@@ -80,6 +85,14 @@ export function PersonMenu({ api, session, placement = 'sidebar' }: PersonMenuPr
         )}
       </Button>
     );
+
+  if (placeholder) {
+    return (
+      <div style={{ display: 'contents' }} inert aria-hidden="true">
+        {trigger}
+      </div>
+    );
+  }
 
   return (
     <MenuTrigger>

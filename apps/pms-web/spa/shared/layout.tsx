@@ -1,7 +1,7 @@
 // The workspace's page layout primitives (docs/dev/workspace-ui.md): a page with its header, sections, a card grid,
 // and the three states every read has besides its data: loading, failed and empty. Every workspace page is built from
 // these, so the pages line up and a page's skeleton stands in the boxes its data lands in.
-import { Card, EmptyState, InlineMessage, PageHeader, type PageHeaderProps, type PlaceholderSpec, SKELETON_ROWS, SkeletonBar, SkeletonNow, cx } from '@pms/ui';
+import { Button, type ButtonProps, Card, SegmentedControl, EmptyState, Icon, type IconName, InlineMessage, PageHeader, type PageHeaderProps, type PlaceholderSpec, SKELETON_ROWS, SkeletonBar, SkeletonNow, cx } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import { type ReactElement, type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { TryAgain } from '../routing/outcomes.tsx';
@@ -83,6 +83,48 @@ export function Page({ width = 'wide', busy = false, children, ...header }: Page
         {/* a page's skeleton has been waited for already (the router's 300 ms, or the visit's first paint): its figures and tables show their bars with it */}
         {busy ? <SkeletonNow>{children}</SkeletonNow> : children}
       </div>
+    </div>
+  );
+}
+
+export interface SkeletonActionProps {
+  variant?: ButtonProps['variant'];
+  /** The icon the loaded button has before its words. */
+  icon?: IconName;
+  className?: string;
+  /** The words the loaded button usually has: when the data gives it others they take the same box. */
+  children: ReactNode;
+}
+
+/**
+ * A header action as the loaded page draws it, in a page's skeleton: the same button, with its icon and its words, inert (it takes no
+ * focus and does nothing), so its box and its look are final from the first paint and the loaded button only takes over its place.
+ */
+export function SkeletonAction({ variant = 'primary', icon, className, children }: SkeletonActionProps): ReactElement {
+  return (
+    <div style={{ display: 'contents' }} inert aria-hidden="true">
+      <Button variant={variant} {...(className === undefined ? {} : { className })}>
+        {icon ? <Icon name={icon} /> : null}
+        {children}
+      </Button>
+    </div>
+  );
+}
+
+/** A chart card's line-or-columns switch as the loaded card draws it, inert, for a skeleton card's `view` slot. */
+export function SkeletonChartSwitch(): ReactElement {
+  return (
+    <div style={{ display: 'contents' }} inert aria-hidden="true">
+      <SegmentedControl
+        size="sm"
+        aria-label=""
+        value="area"
+        onChange={() => undefined}
+        options={[
+          { id: 'area', label: 'Line', icon: 'line-chart', iconOnly: true },
+          { id: 'columns', label: 'Columns', icon: 'chart', iconOnly: true },
+        ]}
+      />
     </div>
   );
 }
