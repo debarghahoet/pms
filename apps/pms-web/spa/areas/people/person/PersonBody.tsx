@@ -26,9 +26,9 @@ export interface PersonBodyProps {
 
 const bar = (width: `${number}%`): ReactNode => <SkeletonBar width={width} />;
 
-/** The invitation: its send state as a chip, and when it went; or that there is none on record. */
+/** The invitation: its send state as a chip, and when it went; or that there is none on record. A chip high either way, as its bar is. */
 function InvitationValue({ admin }: { admin: WsPeopleAdminRow }): ReactNode {
-  if (admin.invitation === null) return invitationWords(admin);
+  if (admin.invitation === null) return <ChipRow>{invitationWords(admin)}</ChipRow>;
   return (
     <ChipRow>
       <SendChip state={admin.invitation.sendState} />
@@ -42,13 +42,13 @@ export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'pa
   const words = PEOPLE.details;
   const items: SummaryItem[] = [
     // the person's own page says state and role in its summary row, once
-    ...(where === 'page' ? [] : [{ term: words.state, value: admin === null ? bar('30%') : <StateChip state={admin.state} /> }, { term: words.role, value: admin === null ? bar('25%') : admin.isAdmin ? words.roles.admin : words.roles.member }]),
+    ...(where === 'page' ? [] : [{ term: words.state, value: admin === null ? <ChipRow>{bar('30%')}</ChipRow> : <StateChip state={admin.state} /> }, { term: words.role, value: admin === null ? bar('25%') : admin.isAdmin ? words.roles.admin : words.roles.member }]),
     { term: words.email, value: admin === null ? bar('60%') : <Wrap>{admin.workEmail}</Wrap> },
     { term: words.employment, value: admin === null ? bar('35%') : PEOPLE.form.types[admin.employmentType] },
     { term: words.joined, value: admin === null ? bar('40%') : admin.joinedOn === null ? PEOPLE.noValue : formatDate(admin.joinedOn) },
   ];
   if (admin !== null && admin.exitedOn !== null) items.push({ term: words.left, value: formatDate(admin.exitedOn) });
-  items.push({ term: words.invitation, value: admin === null ? bar('50%') : <InvitationValue admin={admin} /> });
+  items.push({ term: words.invitation, value: admin === null ? <ChipRow>{bar('50%')}</ChipRow> : <InvitationValue admin={admin} /> });
   return items;
 }
 

@@ -21,7 +21,7 @@ export interface DetailsFooterProps {
 export function DetailsFooter({ canChange, canEnter, viewOnly, onArchive, onEdit, onEnter }: DetailsFooterProps): ReactNode {
   return (
     <>
-      <Button slot="close">{TARGETS.details.close}</Button>
+      <Button slot="close" data-footer-lead>{TARGETS.details.close}</Button>
       {canChange ? (
         <Button variant="danger" onPress={onArchive} {...viewOnlyProps(viewOnly)}>
           {TARGETS.details.archive}

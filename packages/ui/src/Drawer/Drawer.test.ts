@@ -61,6 +61,14 @@ describe('Drawer', () => {
     expect(css).not.toMatch(/\.surface:focus-visible\s*{[^}]*outline:\s*var\(--size-focus-ring\) solid var\(--color-focus-ring\)/);
   });
 
+  it('keeps its footer a button tall and anchors a leading control at the start, so the actions arriving with a read move nothing', async () => {
+    const css = await moduleCss(new URL('./Drawer.module.css', import.meta.url));
+    const footer = declarations(css, '.footer').join(' ');
+    expect(footer).toMatch(/min-block-size:\s*calc\(var\(--size-control-md\) \+ 2 \* var\(--space-4\) \+ var\(--size-border\)\)/);
+    expect(footer).toMatch(/box-sizing:\s*border-box/);
+    expect(declarations(css, '.footer > [data-footer-lead]').join(' ')).toMatch(/margin-inline-end:\s*auto/);
+  });
+
   it('leaves focus on a field that took it (autoFocus) instead of moving it to the title', async () => {
     render(goal({ isOpen: true, children: h(TextField, { label: 'Progress note', autoFocus: true }) }));
     const drawer = screen.getByRole('dialog', { name: 'Reach 500 sign-ups' });

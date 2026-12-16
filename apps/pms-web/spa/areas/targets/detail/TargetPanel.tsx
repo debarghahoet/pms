@@ -49,7 +49,7 @@ export function TargetPanel({ id, shownId, mode, summary, viewOnly, onOpenChange
   useRefocus(body, showing);
 
   let content: ReactNode;
-  let footer: ReactNode = <Button slot="close">{TARGETS.details.close}</Button>;
+  let footer: ReactNode = <Button slot="close" data-footer-lead>{TARGETS.details.close}</Button>;
 
   if (failed) {
     content = <ReadMessage missing={missing} onRetry={retry} />;

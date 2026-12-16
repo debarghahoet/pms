@@ -50,7 +50,7 @@ export function DrawerFooter({ mode, can, state, formPending, submitPending, app
   ];
   return (
     <>
-      <Button slot="close">{GOALS.close}</Button>
+      <Button slot="close" data-footer-lead>{GOALS.close}</Button>
       {can?.changeState === true ? (
         <Menu label={GOALS.actions.more} items={items} align="end" onAction={(action) => (action === 'reopen' ? onReopen() : onConfirm(action === 'close' ? 'close' : action === 'withdraw' ? 'withdraw' : 'cancel'))} />
       ) : null}

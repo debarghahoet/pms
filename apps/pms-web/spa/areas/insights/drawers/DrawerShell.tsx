@@ -16,7 +16,7 @@ export interface DrawerShellProps {
  */
 export function DrawerShell({ title, description, isOpen, onOpenChange, children }: DrawerShellProps): ReactNode {
   return (
-    <Drawer title={title} description={description} isOpen={isOpen} onOpenChange={onOpenChange} closeLabel={INSIGHTS.drawer.close} footer={<Button slot="close">{INSIGHTS.drawer.close}</Button>}>
+    <Drawer title={title} description={description} isOpen={isOpen} onOpenChange={onOpenChange} closeLabel={INSIGHTS.drawer.close} footer={<Button slot="close" data-footer-lead>{INSIGHTS.drawer.close}</Button>}>
       {children}
     </Drawer>
   );
