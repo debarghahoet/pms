@@ -105,7 +105,7 @@ export const WsTeam = z.strictObject({
   reviews: z.strictObject({ cycleName: z.string().max(120), total: Count, done: Count }).nullable(),
   /** Feedback the team gave unasked in the quarter and may be seen by the signed-in person. */
   feedbackGiven: Count,
-  /** The mean goal progress of the team at the end of each of 12 weeks, the newest last. */
+  /** The mean goal progress of the team at the end of each week of the quarter (`quarterWeeks`), the newest last. */
   series: z.strictObject({
     weeks: z.array(BusinessDate).max(WS_HOME_SERIES_WEEKS),
     values: z.array(Percent.nullable()).max(WS_HOME_SERIES_WEEKS),

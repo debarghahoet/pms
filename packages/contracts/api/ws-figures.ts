@@ -2,6 +2,49 @@
 // adds up to 100. One place, so Home, Goals, My team and the reviews cannot round the same goals two ways (a figure and its change are what
 // the person can check by hand on the screen: the mean of the whole percentages shown, rounded half up, and one whole number minus another).
 
+/** The most week-ends a quarter's chart holds: a quarter is at most 92 days, so 14 week-ends. */
+export const WS_SERIES_WEEKS_MAX = 14;
+
+// Days are counted from 1970-01-01 by the civil-calendar rule, with no `Date` (the contract package makes none).
+const dayOf = (date: string): number => {
+  const year = Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) <= 2 ? 1 : 0);
+  const month = Number(date.slice(5, 7));
+  const era = Math.floor(year / 400);
+  const yearOfEra = year - era * 400;
+  const dayOfYear = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + Number(date.slice(8, 10)) - 1;
+  const dayOfEra = yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+  return era * 146097 + dayOfEra - 719468;
+};
+const dateOf = (day: number): string => {
+  const z = day + 719468;
+  const era = Math.floor(z / 146097);
+  const dayOfEra = z - era * 146097;
+  const yearOfEra = Math.floor((dayOfEra - Math.floor(dayOfEra / 1460) + Math.floor(dayOfEra / 36524) - Math.floor(dayOfEra / 146096)) / 365);
+  const dayOfYear = dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const shifted = Math.floor((5 * dayOfYear + 2) / 153);
+  const date = dayOfYear - Math.floor((153 * shifted + 2) / 5) + 1;
+  const month = shifted < 10 ? shifted + 3 : shifted - 9;
+  const year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0);
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+};
+
+/**
+ * The week-ends of a quarter's chart, oldest first: the quarter's last day once it is over, else today, and each week before it back to the quarter's
+ * first day; none for a quarter that has not begun. The one list every screen draws a quarter's weekly line on (Home, Goals, My team, a person), so
+ * the same goals read the same points from the same start, and "since 7 Oct" is the same date everywhere.
+ */
+export function quarterWeeks(period: { readonly from: string; readonly to: string }, today: string): string[] {
+  if (period.from > today) return [];
+  const last = today < period.to ? today : period.to;
+  const weeks: string[] = [];
+  for (let day = dayOf(last); weeks.length < WS_SERIES_WEEKS_MAX; day -= 7) {
+    const date = dateOf(day);
+    if (date < period.from) break;
+    weeks.unshift(date);
+  }
+  return weeks;
+}
+
 /** A percentage as a whole number from 0 to 100 (half rounds up). */
 export const wholePercentOf = (value: number): number => (Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 0);
 

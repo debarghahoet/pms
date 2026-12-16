@@ -76,10 +76,10 @@ describe('the lists are capped', () => {
     expect(WsTeamAttentionItem.safeParse({ ...item, count: 0 }).success).toBe(false);
   });
 
-  it('holds at most 12 weeks of the chart', () => {
+  it('holds at most 14 weeks of the chart: the week-ends of one quarter', () => {
     const weeks = (n: number) => Array.from({ length: n }, (_, i) => `2026-10-${String(i + 1).padStart(2, '0')}`);
-    expect(WsTeam.safeParse({ ...team, series: { weeks: weeks(12), values: weeks(12).map(() => 50) } }).success).toBe(true);
-    expect(WsTeam.safeParse({ ...team, series: { weeks: weeks(13), values: weeks(13).map(() => 50) } }).success).toBe(false);
+    expect(WsTeam.safeParse({ ...team, series: { weeks: weeks(14), values: weeks(14).map(() => 50) } }).success).toBe(true);
+    expect(WsTeam.safeParse({ ...team, series: { weeks: weeks(15), values: weeks(15).map(() => 50) } }).success).toBe(false);
   });
 
   it('caps the person page\'s goals, targets, meetings and grades', () => {

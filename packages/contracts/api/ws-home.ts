@@ -7,6 +7,7 @@ import { BusinessDate, Count, Id } from './http.ts';
 import { DisplayName } from './refs.ts';
 import { WsTeamAttentionCounts } from './ws-attention.ts';
 import { WS_PROGRESS_STATUS, WS_REVIEW_CYCLE_STATE } from './ws-enums.ts';
+import { WS_SERIES_WEEKS_MAX } from './ws-figures.ts';
 import type { WsEndpoint } from './ws-org.ts';
 
 /**
@@ -25,8 +26,8 @@ export const WS_HOME_STALE_DAYS = 14;
 export const WS_HOME_SOON_DAYS = 7;
 /** How many weekly points a trend holds, the newest last. */
 export const WS_HOME_TREND_WEEKS = 6;
-/** How many weekly points the progress chart holds, the newest last, and how many months the monthly counts hold. */
-export const WS_HOME_SERIES_WEEKS = 12;
+/** How many weekly points the progress chart holds (a quarter's week-ends, `quarterWeeks`), the newest last, and how many months the monthly counts hold. */
+export const WS_HOME_SERIES_WEEKS = WS_SERIES_WEEKS_MAX;
 export const WS_HOME_SERIES_MONTHS = 6;
 /** The most items the attention list holds. */
 export const WS_HOME_ATTENTION_MAX = 12;
@@ -133,7 +134,7 @@ export const WsHomeGoals = z.strictObject({
   /** The mean progress at the end of each of the last weeks; empty unless there are at least two. */
   trend: Trend,
   /**
-   * The progress chart: the mean progress of the person's goals at the end of each of the last 12 weeks, beside a comparison
+   * The progress chart: the mean progress of the person's goals at the end of each week of the quarter (`quarterWeeks`), beside a comparison
    * series (the mean of their team's goals for a manager, else of the company's goals); null with no comparison to draw.
    */
   series: z.strictObject({

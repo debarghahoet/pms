@@ -12,6 +12,7 @@ import {
   WS_OBJECTIVE_STATE,
   WS_PROGRESS_STATUS,
 } from './ws-enums.ts';
+import { WS_SERIES_WEEKS_MAX } from './ws-figures.ts';
 import { Thousandths, type WsEndpoint } from './ws-org.ts';
 
 /**
@@ -98,7 +99,7 @@ export const WsOkrListSummary = z.strictObject({
   weightTotal: z.int().min(0).nullable(),
 });
 /** How many weekly points the quarter chart holds at most (a quarter has 13 weeks, and a part of one). */
-export const WS_OKR_WEEKLY_MAX = 14;
+export const WS_OKR_WEEKLY_MAX = WS_SERIES_WEEKS_MAX;
 const WeeklyPercents = z.array(Percent.nullable()).max(WS_OKR_WEEKLY_MAX);
 /**
  * The quarter by week, for the chart under the figures: at the end of each week, the mean progress of all the listed goals and

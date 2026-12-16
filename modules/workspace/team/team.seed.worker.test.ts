@@ -20,7 +20,7 @@ const idOf = async (employeeNumber: string): Promise<string> => {
 };
 
 const team = async (personId: string, query: Record<string, string> = {}) => call<WsTeam>(teamEndpoints, 'API-360', await ctxFor(personId, { now: NOW }), { query });
-const home = async (personId: string) => call<WsHome>(homeEndpoints, 'API-330', await ctxFor(personId, { now: NOW }), { query: {} });
+const home = async (personId: string, query: Record<string, string> = {}) => call<WsHome>(homeEndpoints, 'API-330', await ctxFor(personId, { now: NOW }), { query });
 const person = async (viewer: string, subject: string, query: Record<string, string> = {}) =>
   call<WsTeamPerson>(teamEndpoints, 'API-361', await ctxFor(viewer, { now: NOW }), { params: { id: subject }, query });
 
@@ -175,6 +175,43 @@ describe('one average and one change, wherever goal progress is shown', () => {
     // a person's page and the team's table read the same average of the same goals as Home does for that person
     const page = await person(managerA, engineer07);
     expect(page.goals.averageProgress).toBe((await home(engineer07)).goals.averageProgress);
+  });
+});
+
+describe('one series, one start: Home\'s "Mine" line and the Goals page\'s weekly line are the same points', () => {
+  const goalsMine = async (personId: string, periodKey?: string) =>
+    call<WsOkrList>(okrEndpoints, 'API-200', await ctxFor(personId, { now: NOW }), { query: { view: 'mine', ...(periodKey === undefined ? {} : { periodKey }) } });
+  /** The first figure of a series with its date, and the last: what "+N pts since D" is made of. */
+  const ends = (weeks: readonly string[], values: readonly (number | null)[]) => {
+    const at = values.findIndex((v) => v !== null);
+    const last = values.length - 1 - [...values].reverse().findIndex((v) => v !== null);
+    return at < 0 ? null : { since: weeks[at], from: values[at], to: values[last], change: (values[last] ?? 0) - (values[at] ?? 0) };
+  };
+
+  it.each(['2026-Q4', '2026-Q3', '2026-Q2'])('%s: the same weeks, the same values, so the same change since the same date, for every person who has goals', async (quarter) => {
+    const people = [managerA, engineer07, head, admin, await idOf('SYN-T101'), await idOf('SYN-T102'), await idOf('SYN-T103'), await idOf('SYN-T104')];
+    let compared = 0;
+    for (const who of people) {
+      const h = (await home(who, { period: quarter })).goals;
+      const g = (await goalsMine(who, quarter)).weekly;
+      expect(h.series.weeks, `${who} weeks`).toEqual(g.weeks);
+      expect(h.series.mine, `${who} values`).toEqual(g.all);
+      // and no week is from before the quarter, so neither screen starts on a day of the quarter before
+      const first = h.series.weeks[0];
+      if (first !== undefined) expect(first >= `${quarter.slice(0, 4)}-${String((Number(quarter.slice(6)) - 1) * 3 + 1).padStart(2, '0')}-01`, `${who} first week ${first}`).toBe(true);
+      if (ends(h.series.weeks, h.series.mine) !== null) compared += 1;
+      expect(ends(h.series.weeks, h.series.mine)).toEqual(ends(g.weeks, g.all));
+    }
+    expect(compared, 'people with a line to compare').toBeGreaterThan(2);
+  });
+
+  it('gives My team\'s chart the same weeks as the manager\'s own Home chart in the same quarter', async () => {
+    for (const quarter of ['2026-Q4', '2026-Q3']) {
+      const h = (await home(managerA, { period: quarter })).goals.series;
+      const t = await team(managerA, { period: quarter });
+      expect(t.series.weeks, quarter).toEqual(h.weeks);
+      expect(t.series.values, quarter).toEqual(h.compare?.values);
+    }
   });
 });
 

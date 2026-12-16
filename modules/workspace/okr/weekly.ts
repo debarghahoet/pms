@@ -1,8 +1,8 @@
 // The goals chart's arithmetic, with no I/O: the weeks of a quarter, and the mean progress of a set of goals at the end of
 // each, read from the key results' update history (a key result's value on a date is its latest update by then, else where
 // it started). Pure functions over business dates (`YYYY-MM-DD`) and instants, so the rules are tested without a database.
-import { meanOfPercents, WS_OKR_WEEKLY_MAX } from '@pms/contracts/api';
-import { addDays, type IsoDate, istEndUtc } from '@pms/platform/time';
+import { meanOfPercents, quarterWeeks } from '@pms/contracts/api';
+import { type IsoDate, istEndUtc } from '@pms/platform/time';
 import { keyResultProgress } from './progress.ts';
 
 export interface WeeklyKeyResult {
@@ -28,13 +28,7 @@ export interface WeeklyUpdate {
 }
 
 /** The week-end dates of a quarter, oldest first: the quarter's last day or today, and each week before it, back to its first day. */
-export function weeksOf(period: { readonly from: string; readonly to: string }, today: string): string[] {
-  const last = period.from > today ? null : today < period.to ? today : period.to;
-  if (last === null) return [];
-  const weeks: string[] = [];
-  for (let d = last; d >= period.from && weeks.length < WS_OKR_WEEKLY_MAX; d = addDays(d as IsoDate, -7)) weeks.unshift(d);
-  return weeks;
-}
+export const weeksOf = (period: { readonly from: string; readonly to: string }, today: string): string[] => quarterWeeks(period, today);
 
 /**
  * The mean progress, a whole percent, of the goals that pass `include` at the end of each week; null for a week in which none of

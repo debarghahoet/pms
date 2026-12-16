@@ -206,12 +206,13 @@ describe('the person: what is theirs', () => {
     expect(h.setup).toBeNull();
   });
 
-  it('draws the charts: twelve weeks of progress against the company, and the months of the quarter for achievement, one-on-ones and feedback, and the cycle', async () => {
+  it('draws the charts: the quarter\'s weeks of progress against the company, and the months of the quarter for achievement, one-on-ones and feedback, and the cycle', async () => {
     const h = await home(org.reportA1);
-    expect(h.goals.series.weeks).toHaveLength(12);
+    expect(h.goals.series.weeks).toHaveLength(10); // the week-ends of the quarter so far: 7 Oct to 9 Dec, none before it began
+    expect(h.goals.series.weeks[0]).toBe('2026-10-07');
     expect(h.goals.series.weeks.at(-1)).toBe('2026-12-09');
     expect(h.goals.series.mine.at(-1)).toBe(35); // where the goals stand today
-    expect(h.goals.series.mine[0]).toBe(20); // 23 Sep: the first goal had 20 since 15 Sep; the second did not exist yet
+    expect(h.goals.series.mine[0]).toBe(10); // 7 Oct, the quarter's first week-end: the first goal had 20 since 15 Sep, the second (made 5 Oct) none yet
     expect(h.goals.series.compare).toEqual({ kind: 'company', values: h.goals.series.weeks.map(() => null) }); // no company goal in this data
     // the months of the quarter chosen (Q4: October to the current month), never the months of another quarter
     expect(h.targets.byMonth.map((m) => m.month)).toEqual(['2026-10', '2026-11', '2026-12']);
@@ -229,7 +230,7 @@ describe('the person: what is theirs', () => {
   it('compares a manager with their team, and shows an admin the whole cycle as counts', async () => {
     const manager = await home(org.managerA);
     expect(manager.goals.series.compare?.kind).toBe('team');
-    expect(manager.goals.series.compare?.values).toHaveLength(12);
+    expect(manager.goals.series.compare?.values).toHaveLength(10);
     expect(manager.cycle).toMatchObject({ scope: 'team', total: 2 }); // their reports A1 and A2, and not B1
     // a manager's own review is not in it: "of N" is the people the Reviews page's Team tab lists, so N is the same on both
     const [cycleRow] = await rows<{ id: string }>('SELECT id FROM ws_review_cycle');

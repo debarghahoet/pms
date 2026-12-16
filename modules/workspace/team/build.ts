@@ -107,7 +107,7 @@ function targetFigures(rows: readonly WsRow[], period: WsHomePeriod, today: stri
 const SERIES_STATUS_ORDER = { off_track: 0, at_risk: 1, on_track: 2 } as const;
 
 /** The mean goal progress of the team at the end of each of the chart's weeks (a day that is today is read from where the goals stand now). */
-function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], anchor: string, today: string): (number | null)[] {
+function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], weeks: readonly string[], today: string): (number | null)[] {
   // updates come newest first; each key result's go oldest first
   const updates = new Map<string, UpdateFacts[]>();
   for (const r of [...rows].reverse()) {
@@ -115,7 +115,7 @@ function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], an
     list.push({ value: num(r.value), createdAt: text(r.created_at) });
     updates.set(text(r.key_result_id), list);
   }
-  return seriesDates(anchor as IsoDate).map((d) => meanProgress(goals, updates, d === today ? null : d));
+  return weeks.map((d) => meanProgress(goals, updates, d === today ? null : (d as IsoDate)));
 }
 
 /** Before any date a record can have: where the running quarter's open things begin to count (nothing carried into it is left out). */
@@ -128,7 +128,7 @@ export function windowOf(key: string, today: string): { period: WsHomePeriod; wi
   const isLive = live.key === key;
   // a quarter that has not begun has no weeks: its chart is left empty (`buildTeam`), whatever dates the reads take
   const seriesTo = seriesAnchor(period, today) ?? today;
-  return { period, window: { from: period.from, to: period.to, previousFrom: period.previousFrom, previousTo: period.previousTo, seriesTo, seriesFrom: seriesDates(seriesTo as IsoDate)[0] ?? seriesTo, liveFrom: live.from, liveTo: live.to, isLive, openFrom: isLive ? EARLIEST : period.from } };
+  return { period, window: { from: period.from, to: period.to, previousFrom: period.previousFrom, previousTo: period.previousTo, seriesTo, seriesFrom: seriesDates(period, today)[0] ?? seriesTo, liveFrom: live.from, liveTo: live.to, isLive, openFrom: isLive ? EARLIEST : period.from } };
 }
 
 /** One batch of reads, as the answers' builders take them. */
@@ -268,7 +268,7 @@ function attentionList(members: readonly WsTeamMember[]): WsTeamAttentionItem[] 
 /** API-360: the team's dashboard for quarter `key` (a valid one that is not after today; the endpoint has checked). */
 export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
   const r = await read(ctx, { kind: 'team' }, key);
-  const { period, window, at } = r;
+  const { period, at } = r;
   const rows = byPerson(r, ctx.today);
   const people = at(AT.people).map((p) => memberOf(rows, p).member);
 
@@ -298,19 +298,8 @@ export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
     oneOnOnes: { held: num(heldTeam?.held), previousHeld: num(heldTeam?.previous_held) },
     reviews: reviewRows.length === 0 ? null : { cycleName: text(reviewRows[0]?.cycle_name), total: reviewRows.length, done: reviewRows.filter((x) => num(x.manager_done) === 1).length },
     feedbackGiven: at(AT.feedback).reduce((sum, x) => sum + num(x.given), 0),
-    // a quarter that has not begun has no weeks to draw
-    series:
-      period.from > ctx.today
-        ? { weeks: [], values: [] }
-        : {
-            weeks: seriesDates(window.seriesTo as IsoDate),
-            values: weeklyProgress(
-              goalsFrom(at(AT.seriesGoals)).filter((g) => inWindow(g, period.from, period.to)),
-              at(AT.seriesUpdates),
-              window.seriesTo,
-              ctx.today,
-            ),
-          },
+    // a quarter that has not begun has no weeks to draw (`seriesDates` gives none)
+    series: { weeks: seriesDates(period, ctx.today), values: weeklyProgress(goalsFrom(at(AT.seriesGoals)).filter((g) => inWindow(g, period.from, period.to)), at(AT.seriesUpdates), seriesDates(period, ctx.today), ctx.today) },
     attention: attentionList(people),
   };
 }
