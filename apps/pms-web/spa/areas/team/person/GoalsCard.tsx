@@ -31,7 +31,7 @@ function statusChip(g: GoalRow): ReactNode {
   );
 }
 
-export function GoalsCard({ goals, empty }: { goals: WsTeamPerson['goals']; empty: string }): ReactNode {
+export function GoalsCard({ goals, empty, caption }: { goals: WsTeamPerson['goals']; empty: string; caption: string }): ReactNode {
   if (goals.items.length === 0) return <EmptyCard kind="table" columns={GOAL_COLUMNS} icon="goal" heading={C.title} message={empty} />;
   const cells: Record<string, (g: GoalRow) => ReactNode> = {
     goal: (g) => g.title,
@@ -45,7 +45,7 @@ export function GoalsCard({ goals, empty }: { goals: WsTeamPerson['goals']; empt
   return (
     <Card as="section" fixed padding="sm" icon="goal" heading={C.title} more={{ label: C.more, items: [{ id: 'open', label: C.open, href: '/goals?view=team' }] }}>
       <DataTable<GoalRow>
-        caption={C.caption}
+        caption={caption}
         flush
         truncate
         columns={GOAL_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}

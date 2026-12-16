@@ -13,7 +13,7 @@ export interface EmptyPlan {
 export function emptyPlan(view: GoalsView, period: string, state: PeriodState): EmptyPlan {
   switch (view) {
     case 'drafts':
-      return { title: GOALS.empty.drafts };
+      return { title: GOALS.empty.drafts(state, period) };
     case 'mine':
     case 'team':
     case 'department':

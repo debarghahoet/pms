@@ -101,7 +101,9 @@ describe('Insights with 500 people, long names and 7-digit values', () => {
     expect(links.some((link) => link.textContent?.endsWith(' 12,34,567'))).toBe(true);
     for (const link of links) {
       expect(link.textContent).toMatch(/ [\d,]+$/);
-      expect(link.getAttribute('aria-label')?.startsWith(link.textContent ?? '|')).toBe(true);
+      // as axe reads it, with punctuation set aside (the name sets the figure after its label with a colon)
+      const plain = (text: string | null | undefined): string => (text ?? '|').replace(/[^\p{L}\p{N} ]/gu, '').toLowerCase();
+      expect(plain(link.getAttribute('aria-label')).startsWith(plain(link.textContent))).toBe(true);
     }
   });
 

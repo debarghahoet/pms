@@ -62,8 +62,8 @@ export function PersonPage(): ReactNode {
         />
         <PersonKpis data={data} />
         <DashRow height="panel" columns="1-1">
-          <GoalsCard goals={data.goals} empty={PERSON.cards.goals.empty(state, quarter)} />
-          <TargetsCard targets={data.targets} empty={PERSON.cards.targets.empty(state, quarter)} />
+          <GoalsCard goals={data.goals} empty={PERSON.cards.goals.empty(state, quarter)} caption={PERSON.cards.goals.caption(state, quarter)} />
+          <TargetsCard targets={data.targets} empty={PERSON.cards.targets.empty(state, quarter)} caption={PERSON.cards.targets.caption(state, quarter)} />
         </DashRow>
         <DashRow height="chart" columns="1-1">
           <OneOnOnesCard data={data} />

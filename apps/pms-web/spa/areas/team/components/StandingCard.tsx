@@ -8,11 +8,11 @@ import { TEAM } from '../copy.ts';
 
 const S = TEAM.standing;
 
-export function StandingCard({ goals, empty }: { goals: WsTeam['goals']; empty: string }): ReactNode {
+export function StandingCard({ goals, empty, info }: { goals: WsTeam['goals']; empty: string; info: string }): ReactNode {
   const counted = goals.onTrack + goals.atRisk + goals.offTrack;
-  if (counted === 0) return <EmptyCard kind="bar" icon="goal" heading={S.title} info={S.info} message={empty} />;
+  if (counted === 0) return <EmptyCard kind="bar" icon="goal" heading={S.title} info={info} message={empty} />;
   return (
-    <Card as="section" fixed icon="goal" heading={S.title} info={S.info} more={{ label: S.more, items: [{ id: 'open', label: S.open, href: '/goals?view=team' }] }}>
+    <Card as="section" fixed icon="goal" heading={S.title} info={info} more={{ label: S.more, items: [{ id: 'open', label: S.open, href: '/goals?view=team' }] }}>
       <GoalStatusBars label={S.title} labels={S} counts={goals} />
     </Card>
   );

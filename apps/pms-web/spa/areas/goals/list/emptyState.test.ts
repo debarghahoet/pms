@@ -13,13 +13,14 @@ describe('the empty state of a tab', () => {
     for (const view of VIEWS) {
       const { title } = emptyPlan(view, 'Q4 2026', 'current');
       expect(title, view).toMatch(/^[A-Z][^.]*\.$/);
-      if (view !== 'drafts') expect(title, view).toContain('Q4 2026');
+      // the running quarter is "this quarter", one form for every tab
+      if (view !== 'drafts') expect(title, view).toContain('this quarter yet.');
     }
   });
 
   it('says what was, not what is yet to come, for a closed quarter, and names the quarter in every state', () => {
-    for (const view of VIEWS.filter((v) => v !== 'drafts')) {
-      for (const state of ['past', 'current', 'future'] as const) {
+    for (const view of VIEWS) {
+      for (const state of ['past', 'future'] as const) {
         const { title } = emptyPlan(view, 'Q1 2025', state);
         expect(title, `${view} ${state}`).toContain('Q1 2025');
         if (state === 'past') expect(title, view).not.toMatch(/\byet\b|has no goals|Nothing to align/);
@@ -27,6 +28,10 @@ describe('the empty state of a tab', () => {
     }
     expect(emptyPlan('mine', 'Q1 2025', 'past').title).toBe('No goals were set in Q1 2025.');
     expect(emptyPlan('alignment', 'Q1 2025', 'past').title).toBe('Nothing was aligned in Q1 2025.');
+    expect(emptyPlan('drafts', 'Q1 2025', 'past').title).toBe('No drafts in Q1 2025.');
+    expect(emptyPlan('drafts', 'Q4 2026', 'current').title).toBe('No drafts.');
+    expect(GOALS.empty.approvals('current', 'Q4 2026')).toBe('Nothing is waiting for your approval.');
+    expect(GOALS.empty.approvals('past', 'Q1 2025')).toBe('Nothing in Q1 2025 is waiting for your approval.');
   });
 
   it('offers no button: the header\'s "New goal" is the one way to add a goal (ui-standards 4, Empty card)', () => {

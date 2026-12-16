@@ -8,6 +8,9 @@ import { goalsNeedingLook } from '../../shared/status/goalAttention.ts';
 
 export { plural };
 
+/** The quarter in a sentence: "this quarter" for the running one, "in Q3 2026" for any other, so no tooltip says "the quarter" without saying which. */
+const inQuarter = (state: PeriodState, name: string): string => (state === 'current' ? 'this quarter' : `in ${name}`);
+
 const PERIOD = {
   /** Names the picker: what it chooses. */
   quarter: 'Quarter',
@@ -52,15 +55,16 @@ const KPI = {
   reviews: 'Reviews done',
   feedbackGiven: 'Feedback given',
   feedbackReceived: 'Feedback received',
-  noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter' : `No goals in ${name}`),
-  noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter' : `No targets in ${name}`),
+  noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter yet.' : `No goals in ${name}`),
+  noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}`),
   /** The definitions, in the info tooltips. */
   info: {
-    progress: "The average progress of your team's goals in the quarter, change against the goals of the quarter before when it ended.",
+    progress: (state: PeriodState, name: string): string => `The average progress of your team's goals ${inQuarter(state, name)}, and its change against the goals of the quarter before when it ended.`,
     achievement: "The average achievement of your team's targets, each counted up to 100%.",
-    held: '1:1s completed in the quarter in which someone on your team took part, each counted once.',
-    reviews: "How many of your team's reviews in the quarter's review cycle have a manager review submitted.",
-    feedbackGiven: 'Feedback your team gave unasked in the quarter, that you can see.',
+    held: (state: PeriodState, name: string): string => `1:1s completed ${inQuarter(state, name)} with someone from your team taking part, each counted once.`,
+    reviews: (state: PeriodState, name: string): string =>
+      state === 'current' ? "How many of your team's reviews in the running review cycle have a manager review submitted." : `How many of your team's reviews in the review cycle for ${name} have a manager review submitted.`,
+    feedbackGiven: (state: PeriodState, name: string): string => `Feedback your team gave unasked ${inQuarter(state, name)}, that you can see.`,
   },
   viewGoals: 'View the team’s goals',
   viewTargets: 'View the team’s targets',
@@ -137,7 +141,7 @@ export const TEAM = {
   },
   standing: {
     title: 'Goals by status',
-    info: 'Goals of the team in the quarter, by how their owners say they are going, or were going when they were closed.',
+    info: (state: PeriodState, name: string): string => `Goals of the team ${inQuarter(state, name)}, by how their owners say they are going, or were going when they were closed.`,
     on_track: 'On track',
     at_risk: 'At risk',
     off_track: 'Off track',
@@ -178,31 +182,32 @@ export const PERSON = {
     return `${[y, m].filter((part) => part !== '').join(' ')} here`;
   },
   toolbar: 'Person filters',
-  kpi: { ...KPI, held: '1:1s held', feedback: 'Feedback received' },
+  /** The progress and achievement figures are this person's; the links under them open the team's lists, which are not filtered to one person, and say so. */
+  kpi: { ...KPI, held: '1:1s held', feedback: 'Feedback received', viewGoals: 'View all of the team’s goals', viewTargets: 'View all of the team’s targets' },
   cards: {
     goals: {
       title: 'Goals',
-      caption: "The person's goals in the quarter",
+      caption: (state: PeriodState, name: string): string => `This person's goals ${inQuarter(state, name)}`,
       empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals this quarter yet.', past: (q) => `No goals in ${q}.` }),
       columns: { goal: 'Goal', status: 'Status', progress: 'Progress' },
       more: 'More for goals',
-      open: 'Open all goals',
+      open: 'Open the team’s goals',
       closed: 'Closed',
     },
     targets: {
       title: 'Targets',
-      caption: "The person's targets in the quarter",
+      caption: (state: PeriodState, name: string): string => `This person's targets ${inQuarter(state, name)}`,
       empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No targets this quarter yet.', past: (q) => `No targets in ${q}.` }),
       columns: { target: 'Target', pace: 'Pace', achievement: 'Achievement' },
       more: 'More for targets',
-      open: 'Open all targets',
+      open: 'Open the team’s targets',
       pace: { ahead: 'Ahead', on_pace: 'On pace', behind: 'Behind pace' },
       notStarted: 'Not started',
       achievementName: (metric: string, text: string): string => `${metric}: ${text} of target`,
     },
     oneOnOnes: {
       title: '1:1s',
-      caption: 'Your 1:1s with this person',
+      caption: (state: PeriodState, name: string): string => `Your 1:1s with this person ${inQuarter(state, name)}`,
       empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'You have no 1:1s with this person yet.', past: (q) => `You had no 1:1s with this person in ${q}.` }),
       scheduled: 'Scheduled',
       completed: 'Completed',

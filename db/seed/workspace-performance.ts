@@ -358,7 +358,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         direction: 'higher',
         aggregation: 'sum',
         cadence: 'weekly',
-        period_label: q.key.replace('-', ' '),
+        period_label: `Q${q.key.slice(6)} ${q.key.slice(0, 4)}`, // as the app names a quarter: "Q4 2026"
         period_from: isoDate(q.from),
         period_to: isoDate(q.to),
         target_value: 100000,

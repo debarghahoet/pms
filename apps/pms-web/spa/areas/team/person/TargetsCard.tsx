@@ -17,7 +17,7 @@ const C = PERSON.cards.targets;
 /** The bar's colour from the pace: the chip's family, and neutral before the period starts. */
 const toneOf = (pace: TargetRow['pace']): ProgressTone => (pace === 'behind' ? 'warning' : pace === null ? 'neutral' : 'positive');
 
-export function TargetsCard({ targets, empty }: { targets: WsTeamPerson['targets']; empty: string }): ReactNode {
+export function TargetsCard({ targets, empty, caption }: { targets: WsTeamPerson['targets']; empty: string; caption: string }): ReactNode {
   if (targets.items.length === 0) return <EmptyCard kind="table" columns={TARGET_COLUMNS} icon="target" heading={C.title} message={empty} />;
   const cells: Record<string, (t: TargetRow) => ReactNode> = {
     target: (t) => t.metricName,
@@ -31,7 +31,7 @@ export function TargetsCard({ targets, empty }: { targets: WsTeamPerson['targets
   return (
     <Card as="section" fixed padding="sm" icon="target" heading={C.title} more={{ label: C.more, items: [{ id: 'open', label: C.open, href: '/targets?view=team' }] }}>
       <DataTable<TargetRow>
-        caption={C.caption}
+        caption={caption}
         flush
         truncate
         columns={TARGET_COLUMNS.map((column) => ({ ...column, cell: cells[column.id] ?? (() => null) }))}

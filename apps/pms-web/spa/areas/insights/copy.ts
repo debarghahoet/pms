@@ -68,8 +68,8 @@ export const INSIGHTS = {
     title: 'Needs attention',
     info: 'What most needs a conversation, and the people behind it.',
     more: 'More for needs attention',
-    /** A row's link name: it starts with the words and the figure exactly as the row shows them (the figure in the Indian format, "1,20,000"), then says where it goes. */
-    rowName: (line: string, n: number): string => `${line} ${formatCount(n)}. See the people.`,
+    /** A row's link name: it starts with the words and the figure the row shows (the figure in the Indian format, "1,20,000"), the figure set after its label with a colon so it reads as one, then says where it goes. */
+    rowName: (line: string, n: number): string => `${line}: ${formatCount(n)}. See the people.`,
     rows: {
       goals_stale: 'Goals not updated in 14 days',
       goals_awaiting_approval: 'Goals waiting for approval',

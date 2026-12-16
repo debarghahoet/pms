@@ -126,6 +126,14 @@ describe('ColumnChart', () => {
     expect(grid()).toBe(before);
   });
 
+  it('reads a wrapped x label as its words where its text is extracted, with the space between its lines taking no room', () => {
+    render(h(ColumnChart, { label: 'Grades', categories: ['Needs improvement', 'Partially meets expectations', 'Meets'], values: [1, 2, 3], max: 5 }));
+    const labels = [...document.querySelectorAll('text')].filter((node) => node.querySelector('tspan') !== null).map((node) => node.textContent);
+    expect(labels).toContain('Needs improvement');
+    expect(labels.some((text) => text === 'Needsimprovement')).toBe(false);
+    for (const gap of document.querySelectorAll('text tspan[aria-hidden="true"]')) expect(gap.getAttribute('font-size')).toBe('0'); // no advance: the lines stay centred where they were
+  });
+
   it('draws no solid column and no callout at rest when `current` is null, and shows them on the arrow keys', () => {
     render(h(ColumnChart, { ...props, current: null }));
     expect(document.querySelector('[data-component="callout"]')).toBeNull();

@@ -545,11 +545,11 @@ function goalWriter(w: SeedWriter, org: Org) {
     });
     const log: { at: string; actor: string; action: string; summary: string }[] = individual
       ? [
-          { at: created, actor: person, action: 'created', summary: 'Created this objective as a draft' },
+          { at: created, actor: person, action: 'created', summary: 'Created this goal as a draft' },
           { at: submitted, actor: person, action: 'submitted', summary: 'Submitted it for approval' },
           { at: decided, actor: manager, action: 'approved', summary: 'Approved it' },
         ]
-      : [{ at: created, actor: person, action: 'created', summary: 'Created this objective' }];
+      : [{ at: created, actor: person, action: 'created', summary: 'Created this goal' }];
     if (closed) log.push({ at: updated, actor: person, action: 'closed', summary: 'Closed it' });
     for (const row of rows) {
       const k = row.plan;
@@ -675,7 +675,7 @@ function writeDrafts(w: SeedWriter, org: Org): void {
       updated_at: created,
     });
     const log: { at: string; actor: string; action: string; summary: string }[] = [
-      { at: created, actor: person, action: 'created', summary: 'Created this objective as a draft' },
+      { at: created, actor: person, action: 'created', summary: 'Created this goal as a draft' },
       { at: created, actor: person, action: 'key_result_added', summary: `Added the key result "${d.keyResult}"` },
     ];
     if (submitted !== null) log.push({ at: submitted, actor: person, action: 'submitted', summary: 'Submitted it for approval' });
@@ -749,7 +749,7 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
       direction: t.direction,
       aggregation: t.aggregation,
       cadence: t.cadence,
-      period_label: quarter.key.replace('-', ' '),
+      period_label: `Q${quarter.key.slice(6)} ${quarter.key.slice(0, 4)}`, // as the app names a quarter: "Q4 2026"
       period_from: isoDate(quarter.from),
       period_to: isoDate(quarter.to),
       target_value: t.target * TH,

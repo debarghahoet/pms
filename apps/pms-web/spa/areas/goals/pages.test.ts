@@ -91,8 +91,9 @@ describe('Goals: the empty state', () => {
   it('says there are no goals in one line, with the header\'s "New goal" the only way to add one, and keeps the landmarks', async () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([], { previous: null })), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     const { router } = await openGoals(worker);
-    expect(screen.getByText(GOALS.empty.mine('current', 'Q4 2026'))).toBeTruthy(); // the kit's empty card: one line
-    expect(screen.getByText(GOALS.tiles.noGoals('current', 'Q4 2026'))).toBeTruthy();
+    // the kit's empty card: one line, in the one form the tile under the average uses too ("No goals this quarter yet.")
+    expect(GOALS.empty.mine('current', 'Q4 2026')).toBe(GOALS.tiles.noGoals('current', 'Q4 2026'));
+    expect(screen.getAllByText(GOALS.tiles.noGoals('current', 'Q4 2026'))).toHaveLength(2);
     expect(document.querySelector('[data-tour="goals.primary"]')).not.toBeNull();
     expect(document.querySelector('[data-tour="goals.list"]')).not.toBeNull();
     const buttons = within(screen.getByRole('main')).getAllByRole('button', { name: GOALS.newGoal });

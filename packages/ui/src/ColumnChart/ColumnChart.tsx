@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactElement, useId, useState } from 'react';
+import { type CSSProperties, Fragment, type KeyboardEvent, type PointerEvent, type ReactElement, useId, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { Callout } from '../Callout/Callout.tsx';
 import { clampCallout, columnPath, niceTicks } from '../chartMath.ts';
@@ -196,7 +196,14 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
           ) : null}
           {fitted.labels.map((lines, i) => (lines === null ? null : (
             <text key={`${categories[i]}-${i}`} className={cx(styles.xLabel, i === active && styles.xLabelOn)} x={xAt(i)} y={plot.y + plot.h + 20} textAnchor="middle">
-              {lines.map((line, k) => <tspan key={k} x={xAt(i)} dy={k === 0 ? 0 : LABEL_LINE}>{line}</tspan>)}
+              {lines.map((line, k) => (
+                <Fragment key={k}>
+                  {/* the lines are separate chunks of text: a space of no width between them keeps the label reading as its words ("Needs improvement") where its text is
+                      extracted, without moving a line (a space with width would shift the line it follows or leads) */}
+                  {k === 0 ? null : <tspan fontSize={0} aria-hidden="true"> </tspan>}
+                  <tspan x={xAt(i)} dy={k === 0 ? 0 : LABEL_LINE}>{line}</tspan>
+                </Fragment>
+              ))}
             </text>
           )))}
           <rect className={styles.hit} x={plot.x} y={0} width={plot.w} height={height} onPointerMove={move} onPointerDown={move} />

@@ -143,7 +143,9 @@ describe('Insights: the overview', () => {
       expect(line.textContent?.startsWith(`${label} ${count}`), label).toBe(true);
       // the whole row is the link: its name starts with the words and figure it shows (WCAG 2.5.3), then says where it goes
       const row = within(line).getByRole('link', { name: INSIGHTS.attention.rowName(label, Number(count)) });
-      expect(row.getAttribute('aria-label')?.startsWith(row.textContent ?? '|'), label).toBe(true);
+      // (as axe reads it, punctuation set aside)
+      const plain = (text: string | null | undefined): string => (text ?? '|').replace(/[^\p{L}\p{N} ]/gu, '').toLowerCase();
+      expect(plain(row.getAttribute('aria-label')).startsWith(plain(row.textContent)), label).toBe(true);
     });
     // four tiles; a figure with people behind it is the link to them, and its line adds a fact the value does not say
     for (const label of [INSIGHTS.tiles.goals, INSIGHTS.tiles.aligned, INSIGHTS.tiles.targets, INSIGHTS.tiles.meetings]) {
