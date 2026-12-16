@@ -15,15 +15,8 @@ const C = PERSON.cards.goals;
 /** The progress status's words (the goals area's own). */
 const STATUS = { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track' } as const;
 
-/** A goal's status as its chip: Closed once it is, else how it is going. */
+/** A goal's status as its chip: how it is going, or how it went once closed, the same column the Goals area's tables show (its stage, Closed, is not a status). */
 function statusChip(g: GoalRow): ReactNode {
-  if (g.closed) {
-    return (
-      <StateChip kind="goalState" state="closed">
-        {C.closed}
-      </StateChip>
-    );
-  }
   return (
     <StateChip kind="progress" state={g.status}>
       {STATUS[g.status]}

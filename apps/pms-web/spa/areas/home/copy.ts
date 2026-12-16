@@ -287,8 +287,8 @@ export const HOME_PAGE = {
     atRisk: GOALS_NEEDING_LOOK_LABEL,
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
-    /** No report has anything that needs a look (the team page's rule); in a closed quarter, no goal or target of the team did; one that has not begun says so. */
-    none: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No one on your team needs a look right now.', past: (q) => `No goal or target of your team needed a look in ${q}.` }),
+    /** No one listed has anything that needs a look (the team page's rule); in a closed quarter, no goal or target did; one that has not begun says so. Worded without "your team", since a view-only reader has none of their own. */
+    none: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No one needs a look right now.', past: (q) => `No goal or target needed a look in ${q}.` }),
     person: 'Person',
     progressShort: 'Goal progress',
     behindShort: 'Targets behind',

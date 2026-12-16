@@ -192,7 +192,6 @@ export const PERSON = {
       columns: { goal: 'Goal', status: 'Status', progress: 'Progress' },
       more: 'More for goals',
       open: 'Open the team’s goals',
-      closed: 'Closed',
     },
     targets: {
       title: 'Targets',
