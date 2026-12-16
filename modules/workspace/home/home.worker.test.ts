@@ -251,6 +251,26 @@ describe('the person: what is theirs', () => {
     expect(h.attention.find((a) => a.kind === 'self_review')).toMatchObject({ id: ids.review, dueOn: '2026-12-15' });
   });
 
+  it("keeps the behind-pace targets of today's quarter in the list whichever quarter is chosen, and lists none of that quarter's own", async () => {
+    const today = (await home(org.reportA1)).attention.find((a) => a.kind === 'target_behind');
+    expect(today).toMatchObject({ id: ids.t1 });
+    // a target of Q3 that is still active and behind pace belongs to Q3's cards, not to today's list
+    const ended = await target(org.reportA1, org.managerA, { name: 'Ended in Q3', from: '2026-07-01', to: '2026-09-30', label: 'Q3' });
+    await entry(ended, org.reportA1, '2026-08-01', 1000);
+    try {
+      for (const period of ['2026-Q4', '2026-Q3', '2026-Q2', '2026-Q1', '2027-Q3']) {
+        const h = await home(org.reportA1, { period });
+        expect(h.attention.filter((a) => a.kind === 'target_behind').map((a) => a.id)).toEqual([ids.t1]);
+        expect(h.attention.map((a) => a.kind)).toEqual((await home(org.reportA1)).attention.map((a) => a.kind));
+      }
+      // while Q3's own cards still count it
+      expect((await home(org.reportA1, { period: '2026-Q3' })).targets.behind).toBeGreaterThan(0);
+    } finally {
+      await run(`DELETE FROM ws_target_entry WHERE target_id = ?1`, ended);
+      await run(`DELETE FROM ws_target WHERE id = ?1`, ended);
+    }
+  });
+
   it('never returns a title it was not given, a note, an answer or a text that is sealed', async () => {
     const text = JSON.stringify(await home(org.reportA1));
     expect(text).not.toContain(SECRET);
@@ -430,6 +450,33 @@ describe('an admin: the set-up, and the same dashboard as anyone', () => {
     const after = await home(org.admin);
     expect(after.setup?.companyGoals).toBe(1);
     expect(after.checklists.find((c) => c.audience === 'admin')?.steps.find((s) => s.id === 'company_goal')?.done).toBe(true);
+  });
+
+  it('counts the company goals of the quarter chosen, and shows the state of the cycle that quarter shows', async () => {
+    const goal = await objective(org.admin, { title: 'Company goal Q4', level: 'company' });
+    try {
+      // the set-up row says what its link lists and what the Review cycle card shows, in every quarter
+      const q4 = await home(org.admin, { period: '2026-Q4' });
+      // (the test before left one company goal in Q4)
+      expect(q4.setup).toMatchObject({ companyGoals: 2, reviewCycleStarted: true, reviewCycleActive: true });
+      expect(q4.cycle).not.toBeNull();
+      const q3 = await home(org.admin, { period: '2026-Q3' });
+      expect(q3.setup?.companyGoals).toBe(0); // the goal belongs to Q4 only
+      expect(q3.cycle).not.toBeNull();
+      expect(q3.setup).toMatchObject({ reviewCycleStarted: true, reviewCycleActive: true });
+      // a quarter no started cycle covers: no cycle on the card, and "Not started" in the row
+      const q1 = await home(org.admin, { period: '2026-Q1' });
+      expect(q1.cycle).toBeNull();
+      expect(q1.setup).toMatchObject({ companyGoals: 0, reviewCycleStarted: false, reviewCycleActive: false });
+      const future = await home(org.admin, { period: '2027-Q3' });
+      expect(future.setup).toMatchObject({ companyGoals: 0, reviewCycleStarted: false, reviewCycleActive: false });
+      // a closed cycle is "started and finished", not active
+      await run(`UPDATE ws_review_cycle SET state = 'closed'`);
+      expect((await home(org.admin, { period: '2026-Q4' })).setup).toMatchObject({ reviewCycleStarted: true, reviewCycleActive: false });
+    } finally {
+      await run(`UPDATE ws_review_cycle SET state = 'published'`);
+      await run(`DELETE FROM ws_objective WHERE id = ?1`, goal);
+    }
   });
 
   it('says invitations can be sent only when the mail sender is configured', async () => {
