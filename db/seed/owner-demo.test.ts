@@ -1,9 +1,8 @@
 // The owner demo's pure checks: the CLI's refusal of any target but staging, and what the plan holds.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { assertStagingTarget, buildOwnerDemo, keysOf, MAX_OWNERS, ownerSentinel, substituteOwners } from './owner-demo.ts';
 
-const TOML = readFileSync(new URL('../../apps/pms-web/wrangler.toml', import.meta.url), 'utf8');
+const TOML = Object.values(import.meta.glob<string>('../../apps/pms-web/wrangler.toml', { query: '?raw', import: 'default', eager: true }))[0] ?? '';
 
 describe('assertStagingTarget', () => {
   it('accepts pms-staging in the staging environment, as wrangler.toml names it', () => {

@@ -49,7 +49,7 @@ const slotKey = (slot: number): string => (slot === 0 ? 'experience' : `experien
 /** The keys of one slot's people. */
 export const keysOf = (slot: number) => {
   const p = slotKey(slot);
-  return { owner: `${p}.owner`, head: `${p}.head`, peer: `${p}.peer`, reports: [1, 2, 3, 4].map((n) => `${p}.${String(n).padStart(2, '0')}`) } as const;
+  return { owner: `${p}.owner`, head: `${p}.head`, peer: `${p}.peer`, reports: [`${p}.01`, `${p}.02`, `${p}.03`, `${p}.04`] } as const;
 };
 /** The sentinel standing for the owner of a slot in every row: `ownerDemoSql` swaps it for a read of the person. */
 export const ownerSentinel = (slot: number): string => seedId('person', keysOf(slot).owner);
@@ -119,7 +119,7 @@ function facade(base: Org, slot: number): Org {
 /** Goals: the owner's and the reports'. Each person's weights add to 100 in a quarter. The first quarter of each list is the current one. */
 function goalPlans(slot: number) {
   const k = keysOf(slot);
-  const [r1, r2, r3, r4] = k.reports as readonly [string, string, string, string];
+  const [r1, r2, r3, r4] = k.reports;
   const now: GoalPlan[] = [
     {
       person: k.owner,
@@ -203,7 +203,7 @@ const target = (person: string, metric: string, unit: TargetShape['unit'], aggre
 
 function targetPlans(slot: number) {
   const k = keysOf(slot);
-  const [r1, r2, r3, r4] = k.reports as readonly [string, string, string, string];
+  const [r1, r2, r3, r4] = k.reports;
   const now: TargetPlan[] = [
     target(k.owner, 'Employee questions closed', 'number', 'sum', 'monthly', 90, 0.85),
     target(k.owner, 'Onboarding done in five days', 'percent', 'latest', 'monthly', 95, 0.96),
@@ -448,7 +448,7 @@ function writeSlot(w: SeedWriter, base: Org, slot: number): string[] {
     reviewer(k.peer, 'peer', 'submitted'),
   ]);
   // each report has a released 360 from the owner, a note given to a colleague, and a request about them that the owner has not answered yet
-  const [r1, r2, r3, r4] = k.reports as readonly [string, string, string, string];
+  const [r1, r2, r3, r4] = k.reports;
   const around = (i: number, by: number): string => k.reports[(i + by) % k.reports.length] as string;
   for (const [i, key] of k.reports.entries()) {
     const name = org.get(key).spec.name;
