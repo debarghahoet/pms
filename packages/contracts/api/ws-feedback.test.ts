@@ -12,6 +12,7 @@ const row = {
   dueOn: '2027-01-31',
   anonymity: 'anonymous',
   questionCount: 3,
+  footer: { kind: 'request', state: 'open', view: 'none', canClose: false, canRelease: false, mine: 'pending' },
 };
 
 describe('a To-give row', () => {
