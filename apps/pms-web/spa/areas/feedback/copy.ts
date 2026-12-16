@@ -32,7 +32,8 @@ export const FEEDBACK = {
     label: 'Feedback figures',
     toGive: 'To give',
     overdue: 'Overdue',
-    about: 'About me',
+    /** Not "About me": the info icon the kit adds is named "About <label>", which would read "About About me". */
+    about: 'Feedback about me',
     requested: 'Responses in',
     toGiveInfo: 'Feedback people asked you for that you have not given yet.',
     overdueInfo: 'Requests past their due date that you have not answered.',
@@ -106,7 +107,8 @@ export const FEEDBACK = {
   },
   card: {
     give: 'To give',
-    about: 'About me',
+    /** As the tile: the card's info icon is named "About <heading>", so the heading does not begin with "About". */
+    about: 'Feedback about me',
     requested: 'Requested',
     given: 'Given',
     info: {

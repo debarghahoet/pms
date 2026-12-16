@@ -184,7 +184,8 @@ export const INSIGHTS = {
       aligned: 'Aligned',
       target: 'Achievement',
       lastOneOnOne: 'Last 1:1',
-      feedback: 'Feedback',
+      /** The cell reads "1 / 3": the heading says what the two figures are. */
+      feedback: 'Given / received',
       review: 'Review',
     },
     sorts: {
@@ -257,13 +258,13 @@ export const INSIGHTS = {
     missing: "This person isn't in the figures any more.",
     goals: 'Active goals',
     goalsValue: (goals: number, onTrack: number, atRisk: number, offTrack: number): string =>
-      goals === 0 ? 'None' : `${goals}: ${onTrack} on track, ${atRisk} at risk, ${offTrack} off track`,
+      goals === 0 ? 'None' : `${goals} ${plural(goals, 'goal', 'goals')}: ${onTrack} on track, ${atRisk} at risk, ${offTrack} off track`,
     stale: 'Not updated in 14 days',
     approval: 'Goals waiting for approval',
     aligned: 'Aligned to a company goal',
     targets: 'Targets',
     targetsValue: (count: number, behind: number, achievement: number | null): string =>
-      count === 0 ? 'None' : `${count}: ${behind} behind pace, ${achievement ?? 0}% achieved on average`,
+      count === 0 ? 'None' : `${count} ${plural(count, 'target', 'targets')}: ${behind} behind pace${achievement === null ? '' : `, ${achievement}% achieved on average`}`,
     oneOnOnes: '1:1s in 30 days',
     last: 'Latest 1:1',
     feedbackAbout: 'Feedback about them (last 90 days)',

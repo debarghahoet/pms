@@ -4,6 +4,7 @@ import type { WsOkrContext, WsOkrList } from '@pms/contracts/api';
 import { Card } from '@pms/ui';
 import { type ReactNode, Suspense } from 'react';
 import { PageError } from '../../../shared/layout.tsx';
+import { periodState } from '../../../shared/period.ts';
 import { elapsedPercent } from '../../../shared/status/kpiTone.ts';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { GOALS, type GoalsView } from '../copy.ts';
@@ -34,6 +35,8 @@ export interface ViewBodyProps {
 
 export function ViewBody({ view, search, data, context, approvals, manager }: ViewBodyProps): ReactNode {
   const drafts = view === 'drafts';
+  // where the quarter shown stands against today, for the words of every empty line of it (the running quarter while the context is still unknown)
+  const state = context === null ? 'current' : periodState(data.periodKey, context.currentPeriodKey);
   return (
     <Dash>
       <Filters search={search} period={data.periodKey} periods={periodKeys(context, data.periodKey)} current={context?.currentPeriodKey} />
@@ -46,6 +49,7 @@ export function ViewBody({ view, search, data, context, approvals, manager }: Vi
           waiting={manager ? (approvals?.items.length ?? null) : undefined}
           chart={view !== 'alignment'}
           elapsed={elapsedOf(context, data.periodKey)}
+          quarter={{ state, name: GOALS.period(data.periodKey) }}
         />
       )}
       {view === 'team' ? (
@@ -62,7 +66,7 @@ export function ViewBody({ view, search, data, context, approvals, manager }: Vi
           </DashRow>
         )
       ) : null}
-      <GoalsCard view={view} data={data} search={search} />
+      <GoalsCard view={view} data={data} search={search} state={state} />
     </Dash>
   );
 }

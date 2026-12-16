@@ -5,6 +5,7 @@ import { Card, DataTable, EmptyCard, SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { formatCount } from '../../../../format.ts';
+import type { PeriodState } from '../../../../shared/period.ts';
 import { HOME_PAGE } from '../../copy.ts';
 import styles from './cards.module.css';
 import { FactLink } from './parts.tsx';
@@ -18,7 +19,8 @@ type Person = NonNullable<WsHome['team']>['people'][number];
  * The manager's four counts as the kit's summary row: label over value, each count that has records behind it a link. The goals to
  * approve and the manager reviews to write are rows of "Needs your attention", so they are not counted here again (ui-standards 5.3).
  */
-export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> }): ReactNode {
+export function TeamFacts({ data: team, state, quarter }: { data: NonNullable<WsHome['team']>; state: PeriodState; quarter: string }): ReactNode {
+  const noGoals = T.emptyAvg(state, quarter);
   const link = (term: string, value: string, href: string): ReactNode => <FactLink term={term} href={href}>{value}</FactLink>;
   return (
     <SummaryRow
@@ -26,7 +28,7 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
       aria-label={T.figures}
       columns={[
         { id: 'reports', label: T.reports, value: formatCount(team.reports) },
-        { id: 'progress', label: T.progress, value: team.averageProgress === null ? <span title={T.emptyAvg}>{HOME_PAGE.noFigure}<VisuallyHidden elementType="span">{`. ${T.emptyAvg}`}</VisuallyHidden></span> : HOME_PAGE.percent(team.averageProgress) },
+        { id: 'progress', label: T.progress, value: team.averageProgress === null ? <span title={noGoals}><span aria-hidden="true">{HOME_PAGE.noFigure}</span><VisuallyHidden elementType="span">{noGoals}</VisuallyHidden></span> : HOME_PAGE.percent(team.averageProgress) },
         { id: 'risk', label: T.atRisk, value: link(T.atRisk, formatCount(team.goalsAtRisk), '/goals?view=team') },
         { id: 'behind', label: T.behind, value: link(T.behind, formatCount(team.targetsBehind), '/targets?view=team&pace=behind') },
       ]}
@@ -35,14 +37,15 @@ export function TeamFacts({ data: team }: { data: NonNullable<WsHome['team']> })
 }
 
 /** The reports to look at first, in a card of the panel row's height, with a link to Insights for everyone else. */
-export function TeamCard({ data: team }: { data: NonNullable<WsHome['team']> }): ReactNode {
+export function TeamCard({ data: team, current = true }: { data: NonNullable<WsHome['team']>; current?: boolean }): ReactNode {
+  const title = current ? T.lookFirst : T.lookFirstToday;
   // the people are those the team page's rule says need a look (a goal at risk, a target behind pace, a check-in, review or action item late), so there may be none
-  if (team.people.length === 0) return <EmptyCard icon="users" kind="rows" heading={T.lookFirst} message={T.none} />;
+  if (team.people.length === 0) return <EmptyCard icon="users" kind="rows" heading={title} message={T.none} />;
   return (
-    <Card as="section" fixed icon="users" heading={T.lookFirst} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
+    <Card as="section" fixed icon="users" heading={title} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>
         <DataTable<Person>
-          caption={T.lookFirst}
+          caption={title}
           flush
           rows={team.people.slice(0, 4)}
           rowKey={(entry) => entry.person.id}

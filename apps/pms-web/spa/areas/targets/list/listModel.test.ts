@@ -40,12 +40,41 @@ describe('the one primary action', () => {
 
 describe('emptyCopy', () => {
   it('says what belongs in each list in one sentence', () => {
-    expect(emptyCopy({ team: false, scope: 'current' })).toBe(TARGETS.mine.empty.current);
-    expect(emptyCopy({ team: true, scope: 'current' })).toBe(TARGETS.team.empty.current);
-    expect(emptyCopy({ team: false, scope: 'past' })).toBe(TARGETS.mine.empty.past);
-    expect(emptyCopy({ team: true, scope: 'archived' })).toBe(TARGETS.team.empty.archived);
-    for (const text of [TARGETS.mine.empty.current, TARGETS.mine.empty.past, TARGETS.mine.empty.archived, TARGETS.team.empty.current, TARGETS.team.empty.past, TARGETS.team.empty.archived, TARGETS.noMatch.message]) {
+    const now = { state: 'current', quarter: 'Q4 2026' } as const;
+    expect(emptyCopy({ team: false, scope: 'current', ...now })).toBe('No targets are set for you yet.');
+    expect(emptyCopy({ team: true, scope: 'current', ...now })).toBe('No team targets yet.');
+    expect(emptyCopy({ team: false, scope: 'past', ...now })).toBe(TARGETS.mine.empty.past);
+    expect(emptyCopy({ team: true, scope: 'archived', ...now })).toBe('No archived team targets.');
+    for (const text of [
+      TARGETS.mine.empty.current('current', 'Q4 2026'),
+      TARGETS.mine.empty.past,
+      TARGETS.mine.empty.archived('current', 'Q4 2026'),
+      TARGETS.team.empty.current('past', 'Q1 2025'),
+      TARGETS.team.empty.past,
+      TARGETS.team.empty.archived('future', 'Q2 2027'),
+      TARGETS.noMatch.message,
+    ]) {
       expect(text.match(/[.!?]/g)).toHaveLength(1);
     }
+  });
+
+  it('says what a closed quarter held in the past tense and names the quarter, whoever the list is for', () => {
+    const past = { state: 'past', quarter: 'Q1 2025' } as const;
+    expect(emptyCopy({ team: false, scope: 'current', ...past })).toBe('No targets were set for you in Q1 2025.');
+    expect(emptyCopy({ team: true, scope: 'current', ...past })).toBe('No team targets were set in Q1 2025.');
+    expect(emptyCopy({ team: false, scope: 'archived', ...past })).toBe('No archived targets in Q1 2025.');
+    const future = { state: 'future', quarter: 'Q2 2027' } as const;
+    expect(emptyCopy({ team: false, scope: 'current', ...future })).toBe('No targets are set for you in Q2 2027 yet.');
+    expect(emptyCopy({ team: true, scope: 'current', ...future })).toBe('No team targets are set for Q2 2027 yet.');
+    expect(TARGETS.tiles.noTargets('past', 'Q1 2025')).toBe('No targets in Q1 2025');
+    for (const line of [emptyCopy({ team: false, scope: 'current', ...past }), emptyCopy({ team: true, scope: 'current', ...past })]) expect(line).not.toMatch(/\byet\b/);
+  });
+});
+
+describe('the words of a target whose period is over', () => {
+  it('says no entries were made, not that there are none yet', () => {
+    expect(TARGETS.card.noEntriesEnded).toBe('No entries were made');
+    expect(TARGETS.details.entriesEmptyEnded).toBe('No entries were made.');
+    expect(`${TARGETS.card.noEntriesEnded} ${TARGETS.details.entriesEmptyEnded}`).not.toMatch(/\byet\b/);
   });
 });

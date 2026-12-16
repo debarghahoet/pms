@@ -23,7 +23,7 @@ export interface ListEmptyLine {
  * no targets at all there is no button where the page header already offers one ("Set target" on the team view), and a manager's
  * own empty list points to the team's.
  */
-export function listEmptyLine({ team, scope, hasTargets, access, onOpenTeam, onClearFilters }: ListEmptyProps): ListEmptyLine {
+export function listEmptyLine({ team, scope, state, quarter, hasTargets, access, onOpenTeam, onClearFilters }: ListEmptyProps): ListEmptyLine {
   if (hasTargets) {
     return {
       message: TARGETS.noMatch.message,
@@ -36,7 +36,7 @@ export function listEmptyLine({ team, scope, hasTargets, access, onOpenTeam, onC
   }
   const action = emptyAction({ team, scope, manager: access.manager });
   return {
-    message: emptyCopy({ team, scope }),
+    message: emptyCopy({ team, scope, state, quarter }),
     action:
       action === null ? null : (
         <Button variant="quiet" size="sm" onPress={onOpenTeam}>

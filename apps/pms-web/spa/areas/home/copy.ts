@@ -51,6 +51,8 @@ export const HOME_PAGE = {
 
   attention: {
     title: 'Needs your attention',
+    /** The list is today's whatever quarter is chosen (it is a to-do list): its title says so when the quarter is not the running one. */
+    titleToday: 'Needs your attention today',
     note: 'Most urgent first.',
     more: 'More for the attention list',
     open: { goals: 'Open goals', reviews: 'Open reviews', oneOnOnes: 'Open 1:1s' },
@@ -86,9 +88,9 @@ export const HOME_PAGE = {
         case 'assessments_waiting':
           return `Write ${plural(item.count, 'manager review', 'manager reviews')}`;
         case 'key_result_stale':
-          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : `${item.title ?? 'A key result'} needs an update`;
+          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : (item.title === null ? 'A key result needs an update' : `“${item.title}” needs an update`);
         case 'target_behind':
-          return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? 'A target'} is behind pace`;
+          return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : (item.title === null ? 'A target is behind pace' : `“${item.title}” is behind pace`);
         case 'action_items_due':
           // short enough to stay whole on a phone: the kind and the date are on the line under it
           if (about === '') return `${plural(item.count, 'action item', 'action items')} to follow up`;
@@ -98,7 +100,7 @@ export const HOME_PAGE = {
         case 'approvals_waiting':
           return `${plural(item.count, 'goal is', 'goals are')} waiting for your approval`;
         case 'goal_returned':
-          return group ? `${plural(item.count, 'goal was', 'goals were')} sent back to you` : `Revise ${item.title ?? 'your goal'}`;
+          return group ? `${plural(item.count, 'goal was', 'goals were')} sent back to you` : (item.title === null ? 'Revise your goal' : `Revise the goal “${item.title}”`);
       }
     },
   },
@@ -209,7 +211,7 @@ export const HOME_PAGE = {
     nobody: 'No one in this cycle',
     nobodySummary: (name: string): string => `${name}: no one is in this cycle yet.`,
     summary: (name: string, percent: number, self: number, manager: number, total: number): string =>
-      `${name}: ${percent}% of steps done. ${self} of ${total} self reviews and ${manager} of ${total} manager reviews are in.`,
+      `${name}: ${percent}% of steps done. ${self} of ${plural(total, 'self review', 'self reviews')} and ${manager} of ${plural(total, 'manager review', 'manager reviews')} are in.`,
     /** One plain line; only an admin can start a cycle, so only an admin gets the quiet button. */
     empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No review cycle yet.', past: (q) => `No review cycle covered ${q}.` }),
     startCycle: 'Start a cycle',
@@ -283,6 +285,8 @@ export const HOME_PAGE = {
     atRisk: GOALS_NEEDING_LOOK_LABEL,
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
+    /** The same list when the quarter chosen is not the running one: it is today's. */
+    lookFirstToday: 'Look at these first today',
     /** No report has anything that needs a look (the team page's rule). */
     none: 'No one on your team needs a look right now.',
     person: 'Person',
@@ -290,7 +294,8 @@ export const HOME_PAGE = {
     behindShort: 'Targets behind',
     behindChip: (n: number) => `${plural(n, 'target', 'targets')} behind`,
     noGoals: 'No goals yet',
-    emptyAvg: 'No goals yet',
+    /** What an average over no goals says: the running quarter's own words, a closed one's past words with its name. */
+    emptyAvg: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals yet.', past: (q) => `No goals were set in ${q}.` }),
   },
 
   setup: {

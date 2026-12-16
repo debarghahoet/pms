@@ -1,6 +1,7 @@
 // What the list screen works out from the targets it was given: which are shown under a filter, the headline figures, the
 // header's one action and what an empty list says. Pure, so it is tested alone.
 import type { WsTarget, WsTargetScope } from '@pms/contracts/api';
+import type { PeriodState } from '../../../shared/period.ts';
 import { TARGETS } from '../copy.ts';
 import type { TargetsPaceFilter } from '../model.ts';
 
@@ -41,6 +42,9 @@ export type TargetsAction = 'addEntry' | 'setTarget';
 export interface ListState {
   readonly team: boolean;
   readonly scope: WsTargetScope;
+  /** Where the quarter chosen stands against today, and its name: a closed quarter says what was, not what is yet to come. */
+  readonly state: PeriodState;
+  readonly quarter: string;
   /** Whether the read brought any targets at all, before the status filter. */
   readonly hasTargets: boolean;
 }
@@ -61,7 +65,8 @@ export function emptyAction(state: Pick<ListState, 'team' | 'scope'> & { readonl
 }
 
 /** What an empty list says, for the view and scope it is in: one sentence. */
-export function emptyCopy({ team, scope }: Pick<ListState, 'team' | 'scope'>): string {
+export function emptyCopy({ team, scope, state, quarter }: Pick<ListState, 'team' | 'scope' | 'state' | 'quarter'>): string {
   const empty = team ? TARGETS.team.empty : TARGETS.mine.empty;
-  return scope === 'past' || scope === 'archived' ? empty[scope] : empty.current;
+  if (scope === 'past') return empty.past;
+  return scope === 'archived' ? empty.archived(state, quarter) : empty.current(state, quarter);
 }

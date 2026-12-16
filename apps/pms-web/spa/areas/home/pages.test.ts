@@ -188,7 +188,7 @@ describe('Home: the data', () => {
     const name = (n: number): string => items[n]?.querySelector('a')?.textContent ?? '';
     expect(name(0)).toBe('2 action items with Tech Manager A 1:1 · Was due Tue 8 Dec');
     expect(name(1)).toBe('Q4 peer view Feedback · Due Sat 12 Dec');
-    expect(name(2)).toBe('Renewal rate needs an update Goal');
+    expect(name(2)).toBe('“Renewal rate” needs an update Goal');
     expect(name(3)).toBe('4 targets are behind pace Target');
     for (const [n, item] of items.entries()) {
       expect(item.querySelector('a')?.hasAttribute('aria-label')).toBe(false);
@@ -543,6 +543,24 @@ describe('Home: the period', () => {
     expect(pickerButtons().trigger.textContent).toBe('Q3 2025');
   });
 
+  it('says the attention list is today\'s when the quarter chosen is not the running one, and reads its empty average in the past tense with a clean hidden sentence', async () => {
+    const q1 = { key: '2025-Q1', from: '2025-01-01', to: '2025-03-31', previousFrom: '2024-10-01', previousTo: '2024-12-31' };
+    const worker = signedIn({}, dashboard((query) => (query.period === '2025-Q1' ? { ...MANAGER, period: q1, team: { ...(MANAGER.team as NonNullable<WsHome['team']>), averageProgress: null } } : MANAGER)));
+    await openHome(worker, '/home?period=2025-Q1');
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(titles).toContain(H.attention.titleToday);
+    expect(titles).toContain(H.team.lookFirstToday);
+    expect(titles).not.toContain(H.attention.title);
+    const summary = screen.getByRole('group', { name: H.team.figures });
+    expect(summary.textContent).toContain('No goals were set in Q1 2025.');
+    expect(summary.textContent).not.toContain('. No goals');
+    cleanup();
+    await openHome(signedIn({}, dashboard(() => MANAGER)));
+    const now = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(now).toContain(H.attention.title);
+    expect(now).toContain(H.team.lookFirst);
+  });
+
   it('drops an address that is not a quarter, and reads the current one', async () => {
     const worker = signedIn({}, dashboard(() => BUSY));
     await openHome(worker, '/home?period=month');
@@ -585,6 +603,26 @@ describe('Home: loading and errors', () => {
     expect(page.group.parentElement?.className).toBe(skeletonPicker.group.parentElement?.className);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
     expect(announced().filter((said) => said === H.title)).toHaveLength(1);
+  });
+
+  it('prints the loaded card\'s own title in the skeleton of a quarter that is not the running one: the attention list is today\'s', async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const q1 = { key: '2025-Q1', from: '2025-01-01', to: '2025-03-31', previousFrom: '2024-10-01', previousTo: '2024-12-31' };
+    const worker = signedIn({}, dashboard(() => ready.then(() => ({ ...BUSY, period: q1 })) as never));
+    const { router } = await openApp('/nowhere', worker);
+    act(() => {
+      void router.navigate({ to: '/home', search: { period: '2025-Q1' } });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    expect(document.querySelector('main [aria-busy="true"]')?.getAttribute('data-skeleton')).toBe('shown');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.progress.title, H.attention.titleToday, H.cycle.title, H.byMonth.title, H.upNext.title]);
+    act(() => answer());
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(H.attention.titleToday);
   });
 
   it('says it has nothing to show when API-330 fails on the first visit, and its button reads again', async () => {

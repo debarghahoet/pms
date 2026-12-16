@@ -187,3 +187,23 @@ describe('where a check-in task opens', () => {
     expect(attentionRows([], [task(id(5))], TODAY, 'period=year')[0]?.href).toBe(`/home?period=year&write=${id(5)}`);
   });
 });
+
+describe('what an attention item says', () => {
+  it('never glues a verb to a goal title: the title is quoted, in Home and on My tasks alike', async () => {
+    const { HOME_PAGE } = await import('./copy.ts');
+    const { TASKS } = await import('../tasks/copy.ts');
+    for (const heading of [HOME_PAGE.attention.heading, TASKS.attention.heading]) {
+      expect(heading(item({ kind: 'goal_returned', title: 'Run a hiring retrospective' }))).toBe('Revise the goal “Run a hiring retrospective”');
+      expect(heading(item({ kind: 'goal_returned', title: null }))).toBe('Revise your goal');
+      expect(heading(item({ kind: 'key_result_stale', title: 'Renewal rate' }))).toBe('“Renewal rate” needs an update');
+      expect(heading(item({ kind: 'target_behind', title: 'Calls made' }))).toBe('“Calls made” is behind pace');
+      expect(heading(item({ kind: 'goal_returned', id: null, count: 2, title: null }))).toBe('2 goals were sent back to you');
+    }
+  });
+
+  it('puts the unit after each count in the review gauge\'s screen-reader text: "1 of 1 self review", "2 of 3 manager reviews"', async () => {
+    const { HOME_PAGE } = await import('./copy.ts');
+    expect(HOME_PAGE.cycle.summary('Half-year review', 100, 1, 1, 1)).toBe('Half-year review: 100% of steps done. 1 of 1 self review and 1 of 1 manager review are in.');
+    expect(HOME_PAGE.cycle.summary('Half-year review', 50, 1, 2, 3)).toContain('1 of 3 self reviews and 2 of 3 manager reviews');
+  });
+});

@@ -28,6 +28,9 @@ const calendarDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: '
 const istCalendarDate = new Intl.DateTimeFormat('en-CA', { timeZone: IST, year: 'numeric', month: '2-digit', day: '2-digit' });
 // 09 §9.4: en-IN alone gives "Sat, 12 Dec, 2026", so the parts are joined here
 const longDate = new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+// the month is written from this table, never by Intl: newer en-IN data abbreviates September as "Sept", and the charts write "Sep", so one date reads
+// one way on every screen
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 const clock = new Intl.DateTimeFormat(LOCALE, { timeZone: IST, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** True for a real business date, `YYYY-MM-DD`. */
@@ -69,7 +72,8 @@ export interface DateFormatOptions {
 export function formatDate(date: string, { dense = false, today }: DateFormatOptions = {}): string {
   const parts = dateParts(date);
   if (!parts) throw new RangeError(`formatDate: not a date (${date})`);
-  const { weekday, day, month, year } = partsOf(longDate, parts.ms);
+  const { weekday, day, year } = partsOf(longDate, parts.ms);
+  const month = MONTHS[parts.month - 1];
   const now = today ?? istToday();
   const nearThisYear = dense && year === now.slice(0, 4) && Math.abs(daysBetween(now, date)) <= 183;
   return nearThisYear ? `${weekday} ${day} ${month}` : `${weekday} ${day} ${month} ${year}`;

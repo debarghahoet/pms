@@ -159,6 +159,8 @@ beforeAll(async () => {
   await note(mWithA1, reportA1, 'shared');
   await meeting(managerA, reportA1, '2026-11-15', 'completed');
   await meeting(managerA, reportA1, '2026-09-10', 'completed');
+  // and one booked for next quarter, which belongs to that quarter's page and not to this one's
+  await meeting(managerA, reportA1, '2027-01-12');
   const mA1A2 = await meeting(reportA1, reportA2, '2026-11-25', 'completed');
   await meeting(head, managerA, '2026-11-02', 'completed');
 
@@ -221,13 +223,13 @@ describe('one person: the same numbers as their own Home', () => {
 
   it('lists only the signed-in person\'s own one-on-ones with them, and counts the rest', async () => {
     const p = await personPage(org.managerA, org.reportA1);
-    // held this quarter: the 15 Nov one with Manager A and the 25 Nov one with Report A2; only the first is Manager A's to list
+    // held this quarter: the 15 Nov one with Manager A and the 25 Nov one with Report A2; only the first is Manager A's to list, and the
+    // quarter's page lists no meeting of another quarter (the one in September, the one booked for January)
     expect(p.oneOnOnes.held).toBe(2);
     expect(p.oneOnOnes.lastOn).toBe('2026-11-25');
     expect(p.oneOnOnes.meetings.map((m) => [m.id === ids.mWithA1, m.scheduledOn, m.state])).toEqual([
       [true, '2026-12-10', 'scheduled'],
       [false, '2026-11-15', 'completed'],
-      [false, '2026-09-10', 'completed'],
     ]);
     expect(p.oneOnOnes.meetings.map((m) => m.id)).not.toContain(ids.mA1A2);
     // the head is no party to any of them: they get the counts and the last date, and no list
@@ -239,7 +241,8 @@ describe('one person: the same numbers as their own Home', () => {
   it('shows the running review\'s stage and only published grades, as tier chips', async () => {
     const p = await personPage(org.managerA, org.reportA1);
     expect(p.review).toEqual({ cycleName: 'Second half review', stage: 'awaiting_manager' });
-    expect(p.grades).toEqual([{ cycleName: 'First half review', grade: { key: 'exceeds', label: 'Exceeds expectations', tier: 'top' } }]);
+    // the grade of the first half belongs to the quarters it covers, not to this one
+    expect(p.grades).toEqual([]);
     const a2 = await personPage(org.managerA, org.reportA2);
     expect(a2.review?.stage).toBe('in_calibration');
     expect(a2.grades).toEqual([]);
@@ -279,6 +282,78 @@ describe('one person: the same numbers as their own Home', () => {
     expect(past.series.weeks.at(-1)).toBe('2026-09-30');
     const now = await team(org.managerA);
     expect(now.series.weeks.at(-1)).toBe('2026-12-09');
+  });
+});
+
+describe('a quarter other than the running one: every figure and list is that quarter\'s, except the attention list, which is today\'s', () => {
+  it('a past quarter with records: the last 1:1, the 1:1s, the review cycle and the grades are those inside it', async () => {
+    const t = await team(org.managerA, { period: '2026-Q3' });
+    const a1 = t.people.find((m) => m.person.id === org.reportA1.id);
+    expect(a1).toMatchObject({ lastOneOnOneOn: '2026-09-10', nextOneOnOneOn: null, oneOnOnesHeld: 1, reviewStage: 'awaiting_manager' });
+    expect(t.reviews).toEqual({ cycleName: 'Second half review', total: 2, done: 1 });
+    const p = await personPage(org.managerA, org.reportA1, { period: '2026-Q3' });
+    expect(p.oneOnOnes.meetings.map((m) => [m.scheduledOn, m.state])).toEqual([['2026-09-10', 'completed']]);
+    expect(p.oneOnOnes).toMatchObject({ held: 1, lastOn: '2026-09-10', openActions: 0, overdueActions: 0 });
+    expect(p.review).toEqual({ cycleName: 'Second half review', stage: 'awaiting_manager' });
+    expect(p.grades).toEqual([]);
+    expect(p.checkins).toEqual({ lastOn: null, nextDueOn: null, overdue: 0 });
+    // the first half's cycle is closed: it and its published grade belong to the second quarter
+    const q2 = await personPage(org.managerA, org.reportA1, { period: '2026-Q2' });
+    expect(q2.review).toEqual({ cycleName: 'First half review', stage: 'published' });
+    expect(q2.grades.map((g) => g.cycleName)).toEqual(['First half review']);
+    expect(q2.oneOnOnes.meetings).toEqual([]);
+  });
+
+  it('a past quarter with nothing in it: no date, no cycle, no grade, no meeting, nothing carried over from now', async () => {
+    const t = await team(org.managerA, { period: '2025-Q1' });
+    expect(t.people.map((m) => [m.lastOneOnOneOn, m.nextOneOnOneOn, m.lastCheckinOn, m.reviewStage, m.oneOnOnesHeld])).toEqual([
+      [null, null, null, null, 0],
+      [null, null, null, null, 0],
+    ]);
+    expect(t.reviews).toBeNull();
+    expect(t.oneOnOnes).toEqual({ held: 0, previousHeld: 0 });
+    const p = await personPage(org.managerA, org.reportA1, { period: '2025-Q1' });
+    expect(p.oneOnOnes).toEqual({ held: 0, previousHeld: 0, lastOn: null, openActions: 0, overdueActions: 0, meetings: [] });
+    expect(p.checkins).toEqual({ lastOn: null, nextDueOn: null, overdue: 0 });
+    expect(p.review).toBeNull();
+    expect(p.grades).toEqual([]);
+    expect(p.feedback).toMatchObject({ received: 0, given: 0 });
+  });
+
+  it('a future quarter: only what is booked inside it, and no cycle, grade or past date', async () => {
+    const t = await team(org.managerA, { period: '2027-Q1' });
+    const a1 = t.people.find((m) => m.person.id === org.reportA1.id);
+    expect(a1).toMatchObject({ lastOneOnOneOn: null, nextOneOnOneOn: '2027-01-12', oneOnOnesHeld: 0, reviewStage: null });
+    expect(t.people.find((m) => m.person.id === org.reportA2.id)).toMatchObject({ lastOneOnOneOn: null, nextOneOnOneOn: null });
+    const p = await personPage(org.managerA, org.reportA1, { period: '2027-Q1' });
+    expect(p.oneOnOnes.meetings.map((m) => [m.scheduledOn, m.state])).toEqual([['2027-01-12', 'scheduled']]);
+    expect(p.oneOnOnes).toMatchObject({ held: 0, lastOn: null });
+    expect(p.checkins).toEqual({ lastOn: null, nextDueOn: null, overdue: 0 });
+    expect(p.review).toBeNull();
+    expect(p.grades).toEqual([]);
+  });
+
+  it('keeps the attention list today\'s in every quarter: the same items in a past one, an empty one and a future one', async () => {
+    const now = await team(org.managerA);
+    expect(now.attention.length).toBeGreaterThan(0);
+    for (const period of ['2026-Q3', '2025-Q1', '2027-Q1']) {
+      const t = await team(org.managerA, { period });
+      expect(t.attention, period).toEqual(now.attention);
+      expect(t.people.map((m) => m.attention), period).toEqual(now.people.map((m) => m.attention));
+      const p = await personPage(org.managerA, org.reportA1, { period });
+      expect(p.attention, period).toEqual({ checkinsOverdue: 0, goalsNotUpdated: 1, reviewsWaiting: 1, actionsOverdue: 1, goalsAtRisk: 1, targetsBehind: 1 });
+    }
+    // while the figures beside it are the quarter's: in the third quarter only the first goal had begun, and it was on track
+    const q3 = await personPage(org.managerA, org.reportA1, { period: '2026-Q3' });
+    expect(q3.goals).toMatchObject({ total: 1, atRisk: 0, offTrack: 0 });
+  });
+
+  it('gives Home\'s team summary the quarter\'s goals at risk and targets behind, and its list of who to look at first today\'s', async () => {
+    const now = await home(org.managerA);
+    const q3 = await home(org.managerA, { period: '2026-Q3' });
+    expect(q3.team?.people.map((x) => [x.person.id, x.goals, x.averageProgress])).toEqual(now.team?.people.map((x) => [x.person.id, x.goals, x.averageProgress]));
+    expect(q3.team?.goalsAtRisk).toBe(0);
+    expect(now.team?.goalsAtRisk).toBe(2);
   });
 });
 

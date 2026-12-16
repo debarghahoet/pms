@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { figureChange, meanOfPercents, sharesOf, wholePercentOf } from './ws-figures.ts';
+import { figureChange, meanOfPercents, quarterWeeks, sharesOf, wholePercentOf } from './ws-figures.ts';
 
 describe('the figures shown together', () => {
   it('averages the whole percentages shown, half up', () => {
@@ -31,5 +31,35 @@ describe('the figures shown together', () => {
       const parts = Array.from({ length: n }, (_, i) => ((i * 7 + 3) % 11) + 1);
       expect(sharesOf(parts).reduce((a, b) => a + b, 0)).toBe(100);
     }
+  });
+});
+
+describe('the weeks of a quarter\'s chart', () => {
+  const Q4 = { from: '2026-10-01', to: '2026-12-31' };
+
+  it('runs back from today in whole weeks and stops at the first day of the quarter, never before it', () => {
+    const weeks = quarterWeeks(Q4, '2026-12-16');
+    expect(weeks[0]).toBe('2026-10-07');
+    expect(weeks.at(-1)).toBe('2026-12-16');
+    expect(weeks).toHaveLength(11);
+    expect(weeks.every((day) => day >= Q4.from)).toBe(true);
+    for (let i = 1; i < weeks.length; i += 1) expect(Date.parse(`${weeks[i]}T00:00:00Z`) - Date.parse(`${weeks[i - 1]}T00:00:00Z`)).toBe(7 * 86_400_000);
+  });
+
+  it('ends on the last day of a quarter that is over, with every week-end back to its first day, and has none before it begins', () => {
+    const q3 = quarterWeeks({ from: '2026-07-01', to: '2026-09-30' }, '2026-12-16');
+    expect(q3.at(-1)).toBe('2026-09-30');
+    expect(q3[0]).toBe('2026-07-01');
+    expect(q3).toHaveLength(14);
+    expect(quarterWeeks({ from: '2027-01-01', to: '2027-03-31' }, '2026-12-16')).toEqual([]);
+    expect(quarterWeeks(Q4, '2026-10-01')).toEqual(['2026-10-01']);
+  });
+
+  it('counts days across month ends, years and leap days as the calendar does', () => {
+    expect(quarterWeeks({ from: '2028-01-01', to: '2028-03-31' }, '2028-03-31').slice(-3)).toEqual(['2028-03-17', '2028-03-24', '2028-03-31']);
+    expect(quarterWeeks({ from: '2028-01-01', to: '2028-03-31' }, '2028-03-08').slice(-2)).toEqual(['2028-03-01', '2028-03-08']);
+    expect(quarterWeeks({ from: '2028-01-01', to: '2028-03-31' }, '2028-03-07').slice(-2)).toEqual(['2028-02-29', '2028-03-07']);
+    expect(quarterWeeks({ from: '2026-10-01', to: '2026-12-31' }, '2026-12-31')[0]).toBe('2026-10-01');
+    expect(quarterWeeks({ from: '2026-01-01', to: '2026-03-31' }, '2026-01-08')).toEqual(['2026-01-01', '2026-01-08']);
   });
 });

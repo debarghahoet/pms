@@ -6,11 +6,15 @@ import { Card, EmptyCard, Link, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatDate, formatCount } from '../../../format.ts';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
-import { PERSON } from '../copy.ts';
+import { periodState } from '../../../shared/period.ts';
+import { PERSON, TEAM } from '../copy.ts';
 import { whenText } from '../model.ts';
 import styles from '../components/team.module.css';
 
 const NONE = '—';
+
+/** Where the quarter shown stands, and its name, for the words of an empty card. */
+const quarterOf = (data: WsTeamPerson): { state: ReturnType<typeof periodState>; name: string } => ({ state: periodState(data.period.key, data.periods.current), name: TEAM.period.name(data.period.key) });
 
 /** A fact: a label and its value on one line. */
 function Fact({ term, children }: { term: string; children: ReactNode }): ReactNode {
@@ -25,10 +29,11 @@ function Fact({ term, children }: { term: string; children: ReactNode }): ReactN
 export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.oneOnOnes;
   const { oneOnOnes, today } = data;
+  const { state, name } = quarterOf(data);
   // nothing to say beyond "none": one muted line and no row of zeros under it (the figure above says how many were held)
   const bare = oneOnOnes.meetings.length === 0 && oneOnOnes.lastOn === null && oneOnOnes.openActions === 0 && oneOnOnes.overdueActions === 0;
   // an empty card is one muted line, centred in the card (the kit's empty card), not a note at the top
-  if (bare) return <EmptyCard kind="rows" icon="calendar" heading={c.title} message={c.empty} />;
+  if (bare) return <EmptyCard kind="rows" icon="calendar" heading={c.title} message={c.empty(state, name)} />;
   return (
     <Card as="section" fixed padding="sm" icon="calendar" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/one-on-ones' }] }}>
       <div className={styles.stack}>
@@ -59,8 +64,9 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
 export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.checkins;
   const { checkins, today } = data;
+  const { state, name } = quarterOf(data);
   const nothing = checkins.lastOn === null && checkins.nextDueOn === null;
-  if (nothing) return <EmptyCard kind="rows" icon="tasks" heading={c.title} message={c.empty} />;
+  if (nothing) return <EmptyCard kind="rows" icon="tasks" heading={c.title} message={c.empty(state, name)} />;
   return (
     <Card as="section" fixed padding="sm" icon="tasks" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/tasks' }] }}>
       <dl className={styles.facts}>
@@ -75,12 +81,13 @@ export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
 export function ReviewsCard({ data }: { data: WsTeamPerson }): ReactNode {
   const c = PERSON.cards.reviews;
   const { review, grades } = data;
-  if (review === null && grades.length === 0) return <EmptyCard kind="rows" icon="clipboard" heading={c.title} message={c.empty} />;
+  const { state, name } = quarterOf(data);
+  if (review === null && grades.length === 0) return <EmptyCard kind="rows" icon="clipboard" heading={c.title} message={c.empty(state, name)} />;
   return (
     <Card as="section" fixed padding="sm" icon="clipboard" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/reviews?tab=team' }] }}>
       <div className={styles.stack}>
         {review === null ? (
-          <p className={styles.note}>{c.noCycle}</p>
+          <p className={styles.note}>{c.noCycle(state, name)}</p>
         ) : (
           <dl className={styles.facts}>
             <Fact term={review.cycleName}>
@@ -89,7 +96,7 @@ export function ReviewsCard({ data }: { data: WsTeamPerson }): ReactNode {
           </dl>
         )}
         {grades.length === 0 ? (
-          <p className={styles.note}>{c.noGrades}</p>
+          <p className={styles.note}>{c.noGrades(state, name)}</p>
         ) : (
           <div className={styles.stack}>
             <p className={styles.note}>{c.grades}</p>

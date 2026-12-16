@@ -393,6 +393,75 @@ describe('My team: a person, in a drawer and then on their page', () => {
   });
 });
 
+describe('My team: a quarter that is not the running one', () => {
+  const PAST_PERIOD = quarterOf('2026-Q3');
+  const FUTURE_PERIOD = quarterOf('2027-Q2');
+  const pastTeam: WsTeam = {
+    ...TEAM_DATA,
+    period: PAST_PERIOD,
+    people: [{ ...E1, lastOneOnOneOn: null, nextOneOnOneOn: null, lastCheckinOn: null, reviewStage: null }],
+    reviews: null,
+    series: { weeks: [], values: [] },
+  };
+
+  it('names the quarter under the fourth figure, and says the attention list is today\'s', async () => {
+    await openTeam(signedIn(MANAGER, team(() => pastTeam)), '/team?period=2026-Q3');
+    const feedback = screen.getByRole('group', { name: TEAM.kpi.feedbackGiven });
+    expect(feedback.textContent).toContain('Q3 2026');
+    expect(feedback.textContent).not.toContain('This quarter');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(TEAM.attention.titleToday);
+    expect(screen.queryByRole('heading', { level: 2, name: TEAM.attention.title })).toBeNull();
+    // the list itself is the live one the answer carries
+    expect(within(section(TEAM.attention.titleToday)).getAllByRole('link')).toHaveLength(3);
+    // today's items open the person's page for the running quarter, where they are shown, not for the closed one chosen
+    for (const link of within(section(TEAM.attention.titleToday)).getAllByRole('link')) expect(link.getAttribute('href'), link.textContent ?? '').toBe(`/team/${E1.person.id}`);
+    // a person who has nothing in the quarter reads as a dash in the quarter's columns, never a date from another one
+    const row = within(section(TEAM.people.title)).getAllByRole('row').find((r) => r.textContent?.includes('Tech Engineer 01'));
+    expect(row?.textContent).not.toMatch(/Nov|Dec/);
+  });
+
+  it('keeps the plain title in the running quarter and in the person drawer, and says today in the drawer of another quarter', async () => {
+    await openTeam(signedIn(MANAGER, team(() => TEAM_DATA)));
+    expect(screen.getByRole('heading', { level: 2, name: TEAM.attention.title })).toBeTruthy();
+    expect(screen.getByRole('group', { name: TEAM.kpi.reviews })).toBeTruthy();
+    cleanup();
+    await openTeam(signedIn(MANAGER, team(() => ({ ...pastTeam, reviews: null }))), `/team?period=2026-Q3&person=${E1.person.id}`);
+    const drawer = await screen.findByRole('dialog', { name: E1.person.displayName });
+    expect(drawer.textContent).toContain(TEAM.drawer.attentionToday);
+  });
+
+  it('says what a closed quarter held in the past tense and a future one in the future, naming the quarter, on the person page', async () => {
+    const empty = (period: typeof PAST_PERIOD): WsTeamPerson => ({
+      ...PERSON_DATA,
+      period,
+      goals: { ...PERSON_DATA.goals, total: 0, averageProgress: null, progressChange: null, items: [] },
+      targets: { ...PERSON_DATA.targets, total: 0, averageAchievement: null, items: [] },
+      oneOnOnes: { ...PERSON_DATA.oneOnOnes, meetings: [], lastOn: null, openActions: 0, overdueActions: 0 },
+      checkins: { lastOn: null, nextDueOn: null, overdue: 0 },
+      review: null,
+      grades: [],
+    });
+    const open = async (period: typeof PAST_PERIOD, key: string) => {
+      await openTeam(signedIn(MANAGER, personRead(() => empty(period))), `/team/${E1.person.id}?period=${key}`);
+    };
+    await open(PAST_PERIOD, '2026-Q3');
+    const q3 = TEAM.period.name('2026-Q3');
+    expect(within(section('1:1s')).getByText(`You had no 1:1s with this person in ${q3}.`)).toBeTruthy();
+    expect(within(section('Check-ins')).getByText(`No check-ins were held in ${q3}.`)).toBeTruthy();
+    expect(within(section('Reviews')).getByText(`No review or grade covered ${q3}.`)).toBeTruthy();
+    expect(within(section('Goals')).getByText(`No goals in ${q3}.`)).toBeTruthy();
+    cleanup();
+    await open(FUTURE_PERIOD, '2027-Q2');
+    for (const card of ['1:1s', 'Check-ins', 'Reviews', 'Goals', 'Targets']) expect(within(section(card)).getByText('Q2 2027 has not started.'), card).toBeTruthy();
+  });
+
+  it('names the quarter, not "this quarter", in the words every card of it uses', () => {
+    expect(TEAM.kpi.gaveIn('current', 'Q4 2026')).toBe('This quarter');
+    expect(TEAM.kpi.gaveIn('past', 'Q1 2025')).toBe('Q1 2025');
+    for (const text of [TEAM.kpi.info.progress, TEAM.kpi.info.held, TEAM.kpi.info.feedbackGiven, TEAM.standing.info, PERSON.cards.goals.caption, PERSON.cards.targets.caption]) expect(text).not.toMatch(/this quarter/i);
+  });
+});
+
 describe('My team: the quarter', () => {
   it('keeps the quarter in the address and reads again for it; the current quarter leaves it out', async () => {
     const worker = signedIn(MANAGER, team((query) => ({ ...TEAM_DATA, period: query.period === undefined ? PERIOD : quarterOf(query.period) })));
@@ -460,6 +529,25 @@ describe('My team: the empty team, errors and loading', () => {
     const loaded = shape(document.querySelector('main') as HTMLElement);
     expect(loaded).toEqual(skeleton); // the same boxes: nothing shifts when the data arrives
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
+  });
+
+  it('prints the loaded card\'s own attention title in the skeleton of a quarter that is not the running one', async () => {
+    let answer = () => {};
+    const ready = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const worker = signedIn(MANAGER, team(() => ready.then(() => ({ ...TEAM_DATA, period: quarterOf('2025-Q1') })) as never));
+    const { router } = await openApp('/tasks', worker);
+    act(() => {
+      void router.navigate({ to: '/team', search: { period: '2025-Q1' } });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    expect(document.querySelector('main [aria-busy="true"]')?.getAttribute('data-skeleton')).toBe('shown');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([TEAM.people.title, TEAM.attention.titleToday, TEAM.progress.title, TEAM.standing.title]);
+    act(() => answer());
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toContain(TEAM.attention.titleToday);
   });
 
   it('says it has nothing to show when the read fails on the first visit, and its button reads again', async () => {
@@ -566,11 +654,11 @@ describe('Person: the page', () => {
     }));
     expect(within(section('Goals')).getByText(PERSON.cards.goals.empty('current', 'Q4 2026'))).toBeTruthy();
     expect(within(section('Targets')).getByText(PERSON.cards.targets.empty('current', 'Q4 2026'))).toBeTruthy();
-    expect(within(section('1:1s')).getByText(PERSON.cards.oneOnOnes.empty)).toBeTruthy();
+    expect(within(section('1:1s')).getByText(PERSON.cards.oneOnOnes.empty('current', 'Q4 2026'))).toBeTruthy();
     expect(section('1:1s').querySelector('dl')).toBeNull(); // one line, not a row of zeros under it
     expect(section('Reviews').querySelector('dl')).toBeNull();
-    expect(within(section('Check-ins')).getByText(PERSON.cards.checkins.empty)).toBeTruthy();
-    expect(within(section('Reviews')).getByText(PERSON.cards.reviews.empty)).toBeTruthy();
+    expect(within(section('Check-ins')).getByText(PERSON.cards.checkins.empty('current', 'Q4 2026'))).toBeTruthy();
+    expect(within(section('Reviews')).getByText(PERSON.cards.reviews.empty('current', 'Q4 2026'))).toBeTruthy();
     // an empty card is the kit's: one muted line, centred in the card (O-20), not a note at its top
     for (const name of ['1:1s', 'Check-ins', 'Reviews']) expect(section(name).querySelector('[data-component="empty-card"]')).not.toBeNull();
     expect(screen.getByRole('group', { name: PERSON.kpi.progress }).textContent).toContain('—');

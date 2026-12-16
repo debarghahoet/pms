@@ -5,7 +5,9 @@
 import { Card, DataTable, KpiStrip, SkeletonBar, Toolbar, cx } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { istToday } from '../../format.ts';
 import { Page } from '../../shared/layout.tsx';
+import { periodState, quarterKeyOf } from '../../shared/period.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
 import { AttentionItemSkeleton } from './components/AttentionItem.tsx';
@@ -51,6 +53,8 @@ function TableSkeleton<T>({ heading, icon, caption, columns }: { heading: string
 
 export function TeamPending(): ReactNode {
   const period = teamApi.useSearch().period ?? '';
+  // the attention list is today's whatever quarter is chosen, and its title says so: the skeleton prints the title the loaded card will
+  const attentionTitle = period === '' || periodState(period, quarterKeyOf(istToday())) === 'current' ? TEAM.attention.title : TEAM.attention.titleToday;
   return (
     <Page title={TEAM.title} meta={<SkeletonBar width="20%" />} busy>
       <Dash>
@@ -63,7 +67,7 @@ export function TeamPending(): ReactNode {
         </KpiStrip>
         <DashRow height="chart" columns="2-1">
           <TableSkeleton<never> heading={TEAM.people.title} icon="users" caption={TEAM.people.caption} columns={PEOPLE_COLUMNS} />
-          <CardSkeleton heading={TEAM.attention.title} icon="tasks" rows={3} />
+          <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
         </DashRow>
         <DashRow height="panel" columns="2-1">
           <CardSkeleton heading={TEAM.progress.title} icon="line-chart" />

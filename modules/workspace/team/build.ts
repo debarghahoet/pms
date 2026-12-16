@@ -36,7 +36,7 @@ import {
   type TargetStanding,
   type UpdateFacts,
 } from '../home/measure.ts';
-import { offeredQuarters, periodOf } from '../home/period.ts';
+import { offeredQuarters, periodOf, quarterOf } from '../home/period.ts';
 import { gradeRef, scaleOf } from '../reviews/read.ts';
 import { AT, type Scope, teamStatements, type TeamWindow } from './read.ts';
 
@@ -107,7 +107,7 @@ function targetFigures(rows: readonly WsRow[], period: WsHomePeriod, today: stri
 const SERIES_STATUS_ORDER = { off_track: 0, at_risk: 1, on_track: 2 } as const;
 
 /** The mean goal progress of the team at the end of each of the chart's weeks (a day that is today is read from where the goals stand now). */
-function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], anchor: string, today: string): (number | null)[] {
+function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], weeks: readonly string[], today: string): (number | null)[] {
   // updates come newest first; each key result's go oldest first
   const updates = new Map<string, UpdateFacts[]>();
   for (const r of [...rows].reverse()) {
@@ -115,15 +115,20 @@ function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], an
     list.push({ value: num(r.value), createdAt: text(r.created_at) });
     updates.set(text(r.key_result_id), list);
   }
-  return seriesDates(anchor as IsoDate).map((d) => meanProgress(goals, updates, d === today ? null : d));
+  return weeks.map((d) => meanProgress(goals, updates, d === today ? null : (d as IsoDate)));
 }
+
+/** Before any date a record can have: where the running quarter's open things begin to count (nothing carried into it is left out). */
+const EARLIEST = '2000-01-01';
 
 /** The window of an answer for quarter `key`, and the day the chart ends on. */
 export function windowOf(key: string, today: string): { period: WsHomePeriod; window: TeamWindow } {
   const period = periodOf(key);
+  const live = periodOf(quarterOf(today));
+  const isLive = live.key === key;
   // a quarter that has not begun has no weeks: its chart is left empty (`buildTeam`), whatever dates the reads take
   const seriesTo = seriesAnchor(period, today) ?? today;
-  return { period, window: { from: period.from, to: period.to, previousFrom: period.previousFrom, previousTo: period.previousTo, seriesTo, seriesFrom: seriesDates(seriesTo as IsoDate)[0] ?? seriesTo } };
+  return { period, window: { from: period.from, to: period.to, previousFrom: period.previousFrom, previousTo: period.previousTo, seriesTo, seriesFrom: seriesDates(period, today)[0] ?? seriesTo, liveFrom: live.from, liveTo: live.to, isLive, openFrom: isLive ? EARLIEST : period.from } };
 }
 
 /** One batch of reads, as the answers' builders take them. */
@@ -141,20 +146,45 @@ export function teamReads(ctx: WsContext, key: string): Stmt[] {
   return teamStatements(ctx, { kind: 'team' }, windowOf(key, ctx.today).window);
 }
 
-/** The people of the team as the table, the drawer and Home's list have them, from the rows of `teamReads` (`at` reads an answer by its place in them). */
-export function teamMembers(ctx: WsContext, key: string, at: (index: number) => readonly WsRow[]): WsTeamMember[] {
+/**
+ * The people of the team as the table, the drawer and Home's list have them, from the rows of `teamReads` (`at` reads an answer by its place in them).
+ * `quarter` adds up, over the people, the goals at risk or off track and the targets behind pace of the quarter chosen (the figures of Home's team summary,
+ * which follows the quarter); `live` holds each person's goals and mean progress in the running quarter, which Home's list of who to look at first
+ * shows (that list is today's, whatever quarter is chosen).
+ */
+export function teamMembers(
+  ctx: WsContext,
+  key: string,
+  at: (index: number) => readonly WsRow[],
+): { members: WsTeamMember[]; quarter: { goalsAtRisk: number; targetsBehind: number }; live: ReadonlyMap<string, { goals: number; averageProgress: number | null }> } {
   const rows = byPerson({ period: windowOf(key, ctx.today).period, at }, ctx.today);
-  return at(AT.people).map((p) => memberOf(rows, p));
+  const entries = at(AT.people).map((p) => memberOf(rows, p));
+  return {
+    members: entries.map((e) => e.member),
+    quarter: { goalsAtRisk: entries.reduce((sum, e) => sum + e.quarter.goalsAtRisk, 0), targetsBehind: entries.reduce((sum, e) => sum + e.quarter.targetsBehind, 0) },
+    live: new Map(entries.map((e) => [e.member.person.id, { goals: e.live.goals.total, averageProgress: e.live.goals.averageProgress }])),
+  };
 }
 
 /** The rows each person's figures are made of, by person. */
 function byPerson(r: Pick<Read, 'at' | 'period'>, today: string) {
   const { at, period } = r;
-  const goals = new Map<string, GoalRecord[]>();
-  for (const g of goalsFrom(at(AT.goals))) goals.set(g.ownerId, [...(goals.get(g.ownerId) ?? []), g]);
+  const live = periodOf(quarterOf(today));
+  const isLive = live.key === period.key;
+  const goalsOf = (rows: readonly WsRow[]): Map<string, GoalRecord[]> => {
+    const out = new Map<string, GoalRecord[]>();
+    for (const g of goalsFrom(rows)) out.set(g.ownerId, [...(out.get(g.ownerId) ?? []), g]);
+    return out;
+  };
+  const goals = goalsOf(at(AT.goals));
   const previousUpdates = new Map<string, UpdateFacts[]>();
   for (const u of at(AT.prevUpdates)) previousUpdates.set(text(u.key_result_id), [{ value: num(u.value), createdAt: text(u.created_at) }]);
   const targets = groupBy(at(AT.targets), 'subject_person_id');
+  // today's: the attention counts read the running quarter's goals and targets, which are the quarter's own when it is the one chosen
+  const liveGoals = isLive ? goals : goalsOf(at(AT.liveGoals));
+  const liveTargets = isLive ? targets : groupBy(at(AT.liveTargets), 'subject_person_id');
+  const reviewsWaiting = groupBy(at(AT.reviewsWaiting), 'person_id');
+  const checkinsQuarter = groupBy(at(AT.checkinsQuarter), 'person_id');
   const held = groupBy(at(AT.held), 'person_id');
   const actions = groupBy(at(AT.actions), 'person_id');
   const feedback = groupBy(at(AT.feedback), 'person_id');
@@ -164,7 +194,7 @@ function byPerson(r: Pick<Read, 'at' | 'period'>, today: string) {
   const checkinsDue = groupBy(at(AT.checkinsDue), 'person_id');
   const next = new Map<string, WsRow>();
   for (const m of at(AT.meetingsWithMe)) if (!next.has(text(m.person_id)) && m.state === 'scheduled') next.set(text(m.person_id), m);
-  return { period, today, goals, previousUpdates, targets, held, actions, feedback, stale, reviews, checkinsLast, checkinsDue, next, meetingsWithMe: at(AT.meetingsWithMe) };
+  return { period, live, today, goals, liveGoals, liveTargets, reviewsWaiting, checkinsQuarter, previousUpdates, targets, held, actions, feedback, stale, reviews, checkinsLast, checkinsDue, next, meetingsWithMe: at(AT.meetingsWithMe) };
 }
 
 type Rows = ReturnType<typeof byPerson>;
@@ -174,38 +204,55 @@ const dateOfInstant = (v: unknown): string | null => (v === null || v === undefi
 
 /**
  * What needs a look on one person: the counts every screen reads through `attentionKinds` (the contract's one rule), whether it is the team's table, the
- * drawer, the person's page or Home's list. A goal at risk or off track and a target behind pace are counted from the same figures the person's page shows.
+ * drawer, the person's page or Home's list. These are today's, whatever quarter is chosen (the attention list is a to-do list): a goal at risk or off
+ * track and a target behind pace are those of the running quarter, counted from the same figures the person's page shows when it is the one chosen.
  */
-function attentionOf(rows: Rows, id: string, goals: ReturnType<typeof goalFigures>, targets: ReturnType<typeof targetFigures>): WsTeamAttentionCounts {
+function attentionOf(rows: Rows, id: string, live: Live): WsTeamAttentionCounts {
   return {
     checkinsOverdue: num(first(rows.checkinsDue, id)?.overdue),
     goalsNotUpdated: num(first(rows.stale, id)?.stale),
-    reviewsWaiting: num(first(rows.reviews, id)?.waiting),
-    actionsOverdue: num(first(rows.actions, id)?.overdue),
-    goalsAtRisk: goals.atRisk + goals.offTrack,
-    targetsBehind: targets.current.filter((entry) => entry.standing.pace === 'behind').length,
+    reviewsWaiting: num(first(rows.reviewsWaiting, id)?.waiting),
+    actionsOverdue: num(first(rows.actions, id)?.all_overdue),
+    goalsAtRisk: live.goals.atRisk + live.goals.offTrack,
+    targetsBehind: live.targets.current.filter((entry) => entry.standing.pace === 'behind').length,
   };
 }
 
-/** A member of the team as the table and the drawer show them. */
-function memberOf(rows: Rows, p: WsRow): WsTeamMember {
+/** A person's goals and targets of the running quarter. */
+interface Live {
+  readonly goals: ReturnType<typeof goalFigures>;
+  readonly targets: ReturnType<typeof targetFigures>;
+}
+
+const liveOf = (rows: Rows, id: string): Live => ({
+  goals: goalFigures(rows.liveGoals.get(id) ?? [], rows.previousUpdates, rows.live),
+  targets: targetFigures(rows.liveTargets.get(id) ?? [], rows.live, rows.today),
+});
+
+/** A member of the team as the table and the drawer show them, with the figures of the running quarter that Home's list of who to look at reads. */
+function memberOf(rows: Rows, p: WsRow): { member: WsTeamMember; quarter: { goalsAtRisk: number; targetsBehind: number }; live: Live } {
   const id = text(p.id);
   const goals = goalFigures(rows.goals.get(id) ?? [], rows.previousUpdates, rows.period);
   const targets = targetFigures(rows.targets.get(id) ?? [], rows.period, rows.today);
+  const live = liveOf(rows, id);
   return {
-    person: toPerson(p),
-    direct: num(p.direct) === 1,
-    goals: goals.total,
-    goalProgress: goals.averageProgress,
-    targets: targets.total,
-    targetAchievement: targets.averageAchievement,
-    oneOnOnesHeld: num(first(rows.held, id)?.held),
-    lastOneOnOneOn: nullableText(first(rows.held, id)?.last_on),
-    nextOneOnOneOn: nullableText(rows.next.get(id)?.scheduled_on),
-    lastCheckinOn: nullableText(first(rows.checkinsLast, id)?.last_on),
-    feedbackReceived: num(first(rows.feedback, id)?.received),
-    reviewStage: (nullableText(first(rows.reviews, id)?.stage) as WsInsightsReviewStage | null) ?? null,
-    attention: attentionOf(rows, id, goals, targets),
+    member: {
+      person: toPerson(p),
+      direct: num(p.direct) === 1,
+      goals: goals.total,
+      goalProgress: goals.averageProgress,
+      targets: targets.total,
+      targetAchievement: targets.averageAchievement,
+      oneOnOnesHeld: num(first(rows.held, id)?.held),
+      lastOneOnOneOn: nullableText(first(rows.held, id)?.last_on),
+      nextOneOnOneOn: nullableText(rows.next.get(id)?.scheduled_on),
+      lastCheckinOn: nullableText(first(rows.checkinsLast, id)?.last_on),
+      feedbackReceived: num(first(rows.feedback, id)?.received),
+      reviewStage: (nullableText(first(rows.reviews, id)?.stage) as WsInsightsReviewStage | null) ?? null,
+      attention: attentionOf(rows, id, live),
+    },
+    quarter: { goalsAtRisk: goals.atRisk + goals.offTrack, targetsBehind: targets.current.filter((entry) => entry.standing.pace === 'behind').length },
+    live,
   };
 }
 
@@ -221,9 +268,9 @@ function attentionList(members: readonly WsTeamMember[]): WsTeamAttentionItem[] 
 /** API-360: the team's dashboard for quarter `key` (a valid one that is not after today; the endpoint has checked). */
 export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
   const r = await read(ctx, { kind: 'team' }, key);
-  const { period, window, at } = r;
+  const { period, at } = r;
   const rows = byPerson(r, ctx.today);
-  const people = at(AT.people).map((p) => memberOf(rows, p));
+  const people = at(AT.people).map((p) => memberOf(rows, p).member);
 
   // the team's figures pool the goals and targets of everyone, as Home's team block does: the mean of all of them, not of the people's means
   const allGoals = [...rows.goals.values()].flat();
@@ -251,19 +298,8 @@ export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
     oneOnOnes: { held: num(heldTeam?.held), previousHeld: num(heldTeam?.previous_held) },
     reviews: reviewRows.length === 0 ? null : { cycleName: text(reviewRows[0]?.cycle_name), total: reviewRows.length, done: reviewRows.filter((x) => num(x.manager_done) === 1).length },
     feedbackGiven: at(AT.feedback).reduce((sum, x) => sum + num(x.given), 0),
-    // a quarter that has not begun has no weeks to draw
-    series:
-      period.from > ctx.today
-        ? { weeks: [], values: [] }
-        : {
-            weeks: seriesDates(window.seriesTo as IsoDate),
-            values: weeklyProgress(
-              goalsFrom(at(AT.seriesGoals)).filter((g) => inWindow(g, period.from, period.to)),
-              at(AT.seriesUpdates),
-              window.seriesTo,
-              ctx.today,
-            ),
-          },
+    // a quarter that has not begun has no weeks to draw (`seriesDates` gives none)
+    series: { weeks: seriesDates(period, ctx.today), values: weeklyProgress(goalsFrom(at(AT.seriesGoals)).filter((g) => inWindow(g, period.from, period.to)), at(AT.seriesUpdates), seriesDates(period, ctx.today), ctx.today) },
     attention: attentionList(people),
   };
 }
@@ -281,11 +317,12 @@ export async function buildTeamPerson(ctx: WsContext, personId: string, key: str
   const id = text(row.id);
   const goals = goalFigures(rows.goals.get(id) ?? [], rows.previousUpdates, period);
   const targets = targetFigures(rows.targets.get(id) ?? [], period, ctx.today);
+  const live = liveOf(rows, id);
   const held = first(rows.held, id);
   const feedback = first(rows.feedback, id);
-  const checkins = first(rows.checkinsDue, id);
+  const checkins = first(rows.checkinsQuarter, id);
   const review = first(rows.reviews, id);
-  // the caller's own meetings with the person: the next ones scheduled (soonest first), then the latest held
+  // the caller's own meetings with the person that fall in the quarter: the next ones scheduled (soonest first), then the latest held
   const mine = rows.meetingsWithMe.filter((m) => text(m.person_id) === id);
   const upcoming = mine.filter((m) => m.state === 'scheduled' && text(m.scheduled_on) >= ctx.today).sort((a, b) => text(a.scheduled_on).localeCompare(text(b.scheduled_on)));
   const recent = mine.filter((m) => m.state === 'completed');
@@ -342,6 +379,6 @@ export async function buildTeamPerson(ctx: WsContext, personId: string, key: str
       return grade === null ? [] : [{ cycleName: text(g.cycle_name), grade }];
     }),
     feedback: { requested: num(feedback?.requested), received: num(feedback?.received), previousReceived: num(feedback?.previous_received), given: num(feedback?.given) },
-    attention: attentionOf(rows, id, goals, targets),
+    attention: attentionOf(rows, id, live),
   };
 }

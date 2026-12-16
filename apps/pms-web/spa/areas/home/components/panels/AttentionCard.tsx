@@ -13,12 +13,14 @@ const A = HOME_PAGE.attention;
 /** How many rows the card shows before "View all": five, so a list that fits never scrolls. */
 export const ATTENTION_FIRST = 5;
 
-export function AttentionCard({ rows }: { rows: readonly AttentionRow[] }): ReactNode {
+/** `current` is false for a quarter that is not the running one: the list is still today's, and its title says so. */
+export function AttentionCard({ rows, current = true }: { rows: readonly AttentionRow[]; current?: boolean }): ReactNode {
+  const title = current ? A.title : A.titleToday;
   const listId = useId();
   const [all, setAll] = useState(false);
   const more = rows.length > ATTENTION_FIRST;
   if (rows.length === 0) {
-    return <HomeEmptyCard icon="tasks" kind="rows" heading={A.title} message={A.empty} />;
+    return <HomeEmptyCard icon="tasks" kind="rows" heading={title} message={A.empty} />;
   }
   return (
     <Card
@@ -26,7 +28,7 @@ export function AttentionCard({ rows }: { rows: readonly AttentionRow[] }): Reac
       fixed
       padding="sm"
       icon="tasks"
-      heading={A.title}
+      heading={title}
       {...(more
         ? {
             footer: (

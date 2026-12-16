@@ -91,8 +91,8 @@ describe('Goals: the empty state', () => {
   it('says there are no goals in one line, with the header\'s "New goal" the only way to add one, and keeps the landmarks', async () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([], { previous: null })), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     const { router } = await openGoals(worker);
-    expect(screen.getByText(GOALS.empty.mine('Q4 2026'))).toBeTruthy(); // the kit's empty card: one line
-    expect(screen.getByText(GOALS.tiles.noGoals)).toBeTruthy();
+    expect(screen.getByText(GOALS.empty.mine('current', 'Q4 2026'))).toBeTruthy(); // the kit's empty card: one line
+    expect(screen.getByText(GOALS.tiles.noGoals('current', 'Q4 2026'))).toBeTruthy();
     expect(document.querySelector('[data-tour="goals.primary"]')).not.toBeNull();
     expect(document.querySelector('[data-tour="goals.list"]')).not.toBeNull();
     const buttons = within(screen.getByRole('main')).getAllByRole('button', { name: GOALS.newGoal });
@@ -107,7 +107,7 @@ describe('Goals: the empty state', () => {
     const average = screen.getByRole('group', { name: GOALS.tiles.average });
     expect(average.querySelector('[class*="value"]')?.textContent).toBe(GOALS.tiles.noFigure);
     expect(average.querySelector('[class*="unit"]')).toBeNull();
-    expect(average.textContent).toContain(GOALS.tiles.noGoals);
+    expect(average.textContent).toContain(GOALS.tiles.noGoals('current', 'Q4 2026'));
     for (const label of [GOALS.tiles.onTrack, GOALS.tiles.atRisk, GOALS.tiles.offTrack]) expect(screen.getByRole('group', { name: label }).querySelector('[class*="unit"]')).toBeNull();
     const tiles = [...document.querySelectorAll('[data-component="kpi-strip-item"]')];
     expect(tiles.some((tile) => (tile as HTMLElement).dataset['tone'] !== undefined)).toBe(false);
@@ -120,8 +120,26 @@ describe('Goals: the empty state', () => {
     const worker = signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([])), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
     await openGoals(worker, '/goals?view=company');
     const panel = screen.getByRole('tabpanel');
-    expect(within(panel).getByText(GOALS.empty.company('Q4 2026'))).toBeTruthy();
+    expect(within(panel).getByText(GOALS.empty.company('current', 'Q4 2026'))).toBeTruthy();
     expect(within(panel).queryByRole('button', { name: GOALS.newGoal })).toBeNull();
+  });
+});
+
+describe('Goals: a quarter other than the running one', () => {
+  const emptyIn = (periodKey: string) => ({ ...on(WS_OKR_ENDPOINTS['API-200'], () => listOf([], { periodKey, previous: null, weekly: { weeks: [], all: [], onTrack: [], atRisk: [], offTrack: [], waiting: [] } })), ...on(WS_OKR_ENDPOINTS['API-217'], () => CONTEXT) });
+
+  it('says a closed quarter\'s empty lines in the past tense, on every tab and in the weekly chart, naming the quarter', async () => {
+    await openGoals(signedIn({}, emptyIn('2026-Q3')), '/goals?period=2026-Q3');
+    expect(screen.getByText('No goals were set in Q3 2026.')).toBeTruthy();
+    expect(screen.getByText('No goal progress was recorded in Q3 2026.')).toBeTruthy();
+    expect(screen.getByRole('group', { name: GOALS.tiles.average }).textContent).toContain('No goals in Q3 2026');
+    expect(document.body.textContent).not.toMatch(/ yet\./);
+  });
+
+  it('names a quarter that has not begun, and keeps the running quarter\'s own words', async () => {
+    await openGoals(signedIn({}, emptyIn('2027-Q1')), '/goals?period=2027-Q1');
+    expect(screen.getByText('No goals for Q1 2027 yet.')).toBeTruthy();
+    expect(screen.getByText('Weekly progress for Q1 2027 shows up after the first goal update.')).toBeTruthy();
   });
 });
 

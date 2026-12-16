@@ -73,3 +73,12 @@ describe("09 §9.4's formats", () => {
     expect(formatPeriod('FY2027-Q1')).toBe('FY2027-Q1');
   });
 });
+
+describe('one month abbreviation on every screen', () => {
+  it('writes September as "Sep" in dates, as the charts do, whatever the runtime\'s locale data says ("Sept")', () => {
+    expect(formatDate('2026-09-14')).toBe('Mon 14 Sep 2026');
+    expect(formatDate('2026-09-09', { dense: true, today: '2026-12-16' })).toBe('Wed 9 Sep');
+    const months = Array.from({ length: 12 }, (_, i) => formatDate(`2026-${String(i + 1).padStart(2, '0')}-10`).split(' ')[2]);
+    expect(months).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  });
+});

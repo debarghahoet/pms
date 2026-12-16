@@ -66,7 +66,7 @@ export function TeamKpis({ data }: { data: WsTeam }): ReactNode {
           linkText={K.viewReviews}
         />
       ) : (
-        <Kpi label={K.feedbackGiven} info={K.info.feedbackGiven} value={data.feedbackGiven} helper={K.gaveThis} href="/feedback" linkText={K.viewFeedback} />
+        <Kpi label={K.feedbackGiven} info={K.info.feedbackGiven} value={data.feedbackGiven} helper={K.gaveIn(state, name)} href="/feedback" linkText={K.viewFeedback} />
       )}
     </KpiStrip>
   );

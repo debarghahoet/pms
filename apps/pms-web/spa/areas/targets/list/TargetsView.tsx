@@ -7,8 +7,9 @@ import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { istToday } from '../../../format.ts';
 import { PageError } from '../../../shared/layout.tsx';
+import { periodState } from '../../../shared/period.ts';
 import { TARGETS } from '../copy.ts';
-import { isQuarter, overlapsQuarter, quarterOf, type TargetsAccess, type TargetsSearch } from '../model.ts';
+import { isQuarter, overlapsQuarter, quarterLabel, quarterOf, type TargetsAccess, type TargetsSearch } from '../model.ts';
 import type { TargetsData } from '../queries.ts';
 import { TargetFilters } from './Filters.tsx';
 import { ListEmpty, listEmptyLine } from './ListEmpty.tsx';
@@ -46,7 +47,8 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
   const period = search.period ?? currentPeriod;
   const all = data.items.filter((target) => overlapsQuarter(target, period));
   const items = all.filter((target) => matchesPace(target, search.pace));
-  const emptyProps = { team, scope, hasTargets: all.length > 0, access, onOpenTeam: actions.openTeam, onClearFilters: actions.clearFilters };
+  const state = periodState(period, currentPeriod);
+  const emptyProps = { team, scope, state, quarter: quarterLabel(period), hasTargets: all.length > 0, access, onOpenTeam: actions.openTeam, onClearFilters: actions.clearFilters };
   const line = listEmptyLine(emptyProps);
   // a team's table pages by ten rows, My targets by eight cards: the page never grows with the number of targets
   const paged = usePaged(items, team ? 10 : 8, `${team}|${scope}|${period}|${search.pace ?? ''}|${search.dept ?? ''}`);
@@ -57,7 +59,7 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       <div data-tour="targets.views">
         <TargetFilters search={search} manager={access.manager} view={team ? 'team' : 'mine'} departments={data.departments} showDepartment={team && access.admin} period={period} currentPeriod={currentPeriod} today={today} />
       </div>
-      {scope === 'current' ? <Tiles figures={headline(all)} search={search} /> : null}
+      {scope === 'current' ? <Tiles figures={headline(all)} search={search} state={state} quarter={quarterLabel(period)} /> : null}
       {data.truncated ? <InlineMessage variant="info">{TARGETS.truncated}</InlineMessage> : null}
       {team ? (
         // the table is a card of the chart row's height: what does not fit scrolls inside it and the pager sits in its foot, so the card never grows
