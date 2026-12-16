@@ -194,7 +194,7 @@ Rules the lint and the reviewers check:
 
 ## 7. Loading and empty states
 
-Loading: give every route with a loader a `pendingComponent`. The router shows it once the load has taken 300 ms.
+Loading: give every route with a loader a `pendingComponent`. The router shows it once a later load (a change of page or quarter) has taken 300 ms. On the first load of a visit the signed-in layout (`routing/shell.tsx`) draws the shell and your `pendingComponent` in the page box from the first paint, because the router keeps a pending layout on screen until the whole route has loaded: a skeleton may therefore be drawn before the session has answered, and `useWorkspace().session` is then nobody's (no capability); it is drawn again, as a new element, once the session is in. Regions inside a `<Page busy>` show their bars at once (`SkeletonNow`), and the content that replaces a skeleton fades in once (`--motion-fast`, in `Page`), also when the page stays mounted under its skeleton.
 
 - Quick: `pendingComponent: () => <PageSkeleton title={GOALS.title} layout="cards" columns={3} />` (or `layout="list"`).
 - Exact, for a page whose boxes differ: your own `<Page title busy>` with the page's real sections and headings, and `SkeletonBar`s where data text will be. Share the card or row component between the page and its skeleton, as Home's `components/attention/AttentionItem.tsx` does with `AttentionItemSkeleton`. `SkeletonCards` and `SkeletonRows` fill a section.

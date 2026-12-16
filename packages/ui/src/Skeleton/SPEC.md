@@ -32,6 +32,7 @@
 | loading, first 300 ms (`pending`) | `loading` true | the region is `visibility: hidden` | identical to loaded: same element, same boxes | `aria-busy="true"` |
 | loading (`shown`) | 300 ms pass | bars and real labels paint | identical to loaded | `aria-busy="true"` |
 | loaded | `loading` false | bars become text in the same element; busy flag cleared | identical: a bar is 1lh, a line of text is 1lh | not announced (the page's own content) |
+| inside `SkeletonNow` (a page's skeleton, already waited for) | `loading` true | `shown` from the first frame, no 300 ms wait | identical to loaded | `aria-busy="true"` |
 | a load under 300 ms | data before the timer | nothing ever paints but the data | — | — |
 | hover, focus-visible, pressed, disabled, pending, selected | n/a: not interactive | — | — | — |
 | empty, error and 09 §3.7's other states | the owner's | — | — | — |

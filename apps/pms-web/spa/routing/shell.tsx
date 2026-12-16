@@ -23,7 +23,7 @@ import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
 import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
-import { bootstrapSession } from './session.ts';
+import { bootstrapSession, useCachedSession } from './session.ts';
 import { useSessionEnd } from './useSessionEnd.ts';
 
 /** What every route's `beforeLoad` and loader receive. Tests pass their own client and store. */
@@ -126,7 +126,8 @@ function SignedInLayout(): ReactNode {
   const context = signedInLayout.useRouteContext();
   const { api, system, queryClient } = context;
   // the bootstrap's answer, or none while it is still running (the layout is on the screen as its own pending component)
-  const session: Session | undefined = context.session;
+  const bootstrapped = useCachedSession(queryClient);
+  const session: Session | undefined = context.session ?? bootstrapped;
   const loading = signedInLayout.useMatch({ select: (match) => match.status === 'pending' });
   const state = useSyncExternalStore(system.subscribe, system.getSnapshot);
   const location = useLocation();

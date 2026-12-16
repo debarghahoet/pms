@@ -3,6 +3,7 @@
 // render, and a delegation or grant shows at the next load (12 CMP-65, UX-02), so no navigation spends a read on it.
 import { SESSION_ENDPOINTS, type Session } from '@pms/contracts/api';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
 import { redirect, type ParsedLocation } from '@tanstack/react-router';
 import { ApiError, type ApiClient, type SystemStore } from '../apiClient.ts';
 
@@ -30,6 +31,17 @@ export function sessionQuery({ api, system }: SessionDeps) {
 /** The session this page load fetched, if it has: none before sign-in, or while the bootstrap is still running. */
 export function cachedSession(queryClient: QueryClient): Session | undefined {
   return queryClient.getQueryData<Session>(SESSION_QUERY_KEY);
+}
+
+/**
+ * The bootstrap's answer, the moment it is in the cache. The layout's own context carries it only once the whole route has loaded, and the
+ * layout draws its shell and the page's skeleton before that, as soon as the person is known.
+ */
+export function useCachedSession(queryClient: QueryClient): Session | undefined {
+  return useSyncExternalStore(
+    (notify) => queryClient.getQueryCache().subscribe(notify),
+    () => cachedSession(queryClient),
+  );
 }
 
 /** Where a signed-out visit goes: sign-in, which comes back to the page asked for (09 §4.1). */

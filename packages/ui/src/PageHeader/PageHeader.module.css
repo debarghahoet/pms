@@ -72,4 +72,8 @@
     inline-size: calc(var(--space-16) * 3);
     max-inline-size: 100%;
   }
+  /* the header sits on the canvas, where the bar's usual ground is the canvas's own colour: one step darker, so the line shows */
+  .metaText > [data-component="skeleton-bar"] {
+    background-color: var(--color-bg-track);
+  }
 }
