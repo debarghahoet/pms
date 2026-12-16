@@ -4,7 +4,7 @@
 // renders it, and a component is never called as a function.
 import { Card, SkeletonBar } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { CardGrid, Page, SkeletonCards } from '../../shared/layout.tsx';
+import { CardGrid, Page, SkeletonAction, SkeletonCards } from '../../shared/layout.tsx';
 import { FEEDBACK } from './copy.ts';
 import { FeedbackFrame } from './list/FeedbackFrame.tsx';
 import { PanelSkeleton } from './list/PanelSkeleton.tsx';
@@ -34,8 +34,14 @@ export function ResultsPending(): ReactNode {
 
 export function SettingsPending(): ReactNode {
   return (
-    <Page title={FEEDBACK.settings.title} width="measure" busy>
-      <SkeletonCards count={3} columns={2} />
+    <Page
+      title={FEEDBACK.settings.title}
+      width="wide"
+      back={{ href: '/feedback', label: FEEDBACK.settings.back }}
+      busy
+      actions={<SkeletonAction>{FEEDBACK.settings.save}</SkeletonAction>}
+    >
+      <SkeletonCards count={1} columns={2} />
     </Page>
   );
 }

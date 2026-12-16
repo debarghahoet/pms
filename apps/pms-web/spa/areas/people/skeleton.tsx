@@ -1,12 +1,11 @@
 // People while its read loads: the route's `pendingComponent`, which the router shows once the load has taken 300 ms. The
 // page's own header, tabs (for an admin), filters and a table of bars, in the boxes the loaded page uses. It is imported
 // by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Card, cx, SkeletonBar, SummaryRow, Tabs } from '@pms/ui';
+import { Card, SummaryRow, Tabs } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Page } from '../../shared/layout.tsx';
+import { Page, SkeletonAction, SkeletonMore } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
-import styles from './components/headerHold.module.css';
 import { ListSkeleton } from './components/ListSkeleton.tsx';
 import { Tiles } from './components/Tiles.tsx';
 import { VIEW_TABS } from './components/viewTabs.ts';
@@ -30,9 +29,10 @@ export function PeoplePending(): ReactNode {
       busy
       actions={
         admin ? (
-          <span className={cx(styles.hold)} aria-hidden="true">
-            <SkeletonBar width="100%" />
-          </span>
+          <>
+            <SkeletonAction>{view === 'departments' ? PEOPLE.departments.add : PEOPLE.admin.add}</SkeletonAction>
+            {view === 'departments' ? null : <SkeletonMore />}
+          </>
         ) : undefined
       }
     >

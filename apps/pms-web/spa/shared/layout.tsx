@@ -1,7 +1,7 @@
 // The workspace's page layout primitives (docs/dev/workspace-ui.md): a page with its header, sections, a card grid,
 // and the three states every read has besides its data: loading, failed and empty. Every workspace page is built from
 // these, so the pages line up and a page's skeleton stands in the boxes its data lands in.
-import { Button, type ButtonProps, Card, SegmentedControl, EmptyState, Icon, type IconName, InlineMessage, PageHeader, type PageHeaderProps, type PlaceholderSpec, SKELETON_ROWS, SkeletonBar, SkeletonNow, cx } from '@pms/ui';
+import { Button, type ButtonProps, Card, Menu, SegmentedControl, EmptyState, Icon, type IconName, InlineMessage, PageHeader, type PageHeaderProps, type PlaceholderSpec, SKELETON_ROWS, SkeletonBar, SkeletonNow, cx } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import { type ReactElement, type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { TryAgain } from '../routing/outcomes.tsx';
@@ -125,6 +125,15 @@ export function SkeletonChartSwitch(): ReactElement {
           { id: 'columns', label: 'Columns', icon: 'chart', iconOnly: true },
         ]}
       />
+    </div>
+  );
+}
+
+/** A header's quiet "more actions" button as the loaded page draws it, inert, for a skeleton's header. */
+export function SkeletonMore(): ReactElement {
+  return (
+    <div style={{ display: 'contents' }} inert aria-hidden="true">
+      <Menu kind="more" label="" items={[]} align="end" />
     </div>
   );
 }

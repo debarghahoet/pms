@@ -4,7 +4,7 @@
 import { Card, DataTable, FilterSelect, KpiStrip, SkeletonBar, SummaryRow, Toolbar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Page, Section, SkeletonCards } from '../../shared/layout.tsx';
+import { Page, Section, SkeletonAction, SkeletonCards } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
@@ -115,8 +115,17 @@ export function ReviewsPending(): ReactNode {
       </>
     );
   }
+  // the header's one filled action of an admin's tab (a manager's team tab and everyone's own have none)
+  const admin = session.capabilities.includes('workspace.admin');
+  const actions = !admin ? undefined : current === 'cycles' ? (
+    <SkeletonAction>{REVIEWS.cycles.create}</SkeletonAction>
+  ) : current === 'calibration' ? (
+    <SkeletonAction icon="check-circle">{REVIEWS.calibration.publish}</SkeletonAction>
+  ) : current === 'grades' ? (
+    <SkeletonAction>{REVIEWS.grades.save}</SkeletonAction>
+  ) : undefined;
   return (
-    <ReviewsFrame tabs={tabs} current={current} busy>
+    <ReviewsFrame tabs={tabs} current={current} busy {...(actions ? { actions } : {})}>
       {body}
     </ReviewsFrame>
   );
