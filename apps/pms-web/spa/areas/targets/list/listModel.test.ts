@@ -70,3 +70,11 @@ describe('emptyCopy', () => {
     for (const line of [emptyCopy({ team: false, scope: 'current', ...past }), emptyCopy({ team: true, scope: 'current', ...past })]) expect(line).not.toMatch(/\byet\b/);
   });
 });
+
+describe('the words of a target whose period is over', () => {
+  it('says no entries were made, not that there are none yet', () => {
+    expect(TARGETS.card.noEntriesEnded).toBe('No entries were made');
+    expect(TARGETS.details.entriesEmptyEnded).toBe('No entries were made.');
+    expect(`${TARGETS.card.noEntriesEnded} ${TARGETS.details.entriesEmptyEnded}`).not.toMatch(/\byet\b/);
+  });
+});

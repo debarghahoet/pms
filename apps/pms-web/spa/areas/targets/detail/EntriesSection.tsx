@@ -1,7 +1,7 @@
 import type { WsTarget, WsTargetEntry } from '@pms/contracts/api';
 import { DataTable, type DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate } from '../../../format.ts';
+import { formatDate, istToday } from '../../../format.ts';
 import { TARGETS } from '../copy.ts';
 import { formatValue } from '../model.ts';
 import { Block } from './Block.tsx';
@@ -23,7 +23,7 @@ export function EntriesSection({ target, entries }: { target: WsTarget | null; e
         rows={entries}
         rowKey={(row) => row.id}
         loading={target === null}
-        empty={{ message: TARGETS.details.entriesEmpty }}
+        empty={{ message: target !== null && target.periodTo < istToday() ? TARGETS.details.entriesEmptyEnded : TARGETS.details.entriesEmpty }}
       />
     </Block>
   );

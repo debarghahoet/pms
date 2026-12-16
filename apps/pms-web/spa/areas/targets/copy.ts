@@ -76,6 +76,8 @@ export const TARGETS = {
     paceText: (achieved: number, elapsed: number) => `${achieved}%, pace ${elapsed}% of the period`,
     paceEnded: (achieved: number) => `${achieved}%, period ended`,
     noEntries: 'No entries yet',
+    /** A target whose period is over takes no more: it says what was. */
+    noEntriesEnded: 'No entries were made',
     of: (target: string) => `of ${target}`,
     trend: (metric: string) => `${metric}: recent entries`,
     lastEntry: (date: string) => `Last entry ${date}`,
@@ -215,6 +217,7 @@ export const TARGETS = {
     entryNote: 'Note',
     entryBy: 'Entered by',
     entriesEmpty: 'No entries yet.',
+    entriesEmptyEnded: 'No entries were made.',
     changes: 'Changes',
     changesLabel: 'Changes to this target',
     changeMeta: (who: string, when: string) => `${who} · ${when}`,
