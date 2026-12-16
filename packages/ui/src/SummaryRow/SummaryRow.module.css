@@ -35,11 +35,12 @@
     }
     /* in a dashboard row (a fixed card, 136 high) the card does not grow, so the columns are one row inside a sideways ScrollArea, one label-over-value
        column to a stop and the next peeking in at the edge, like the KPI strips: nothing wraps into a second line that would hide in an inner
-       scroll (O-03). The 4 of room above and below holds a link's focus ring inside the scroller's clip. */
+       scroll (O-03). The 4 of room above and below holds a link's focus ring inside the scroller's clip. A column is 112 wide, so on a 360 phone (a
+       294 strip) two columns and 20 between them leave 30 of the third at the edge: the peek that says the row scrolls, for any number of columns. */
     :global([data-fixed]) .list {
       grid-auto-flow: column;
       grid-template-columns: none;
-      grid-auto-columns: minmax(calc(var(--space-16) * 2), max-content);
+      grid-auto-columns: calc(var(--space-16) * 2 - var(--space-4));
       inline-size: max-content;
       min-inline-size: 100%;
     }
