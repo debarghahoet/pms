@@ -281,10 +281,10 @@ export const VIEW_ONLY_WRITE_ROUTES: ReadonlySet<string> = new Set(['API-003', '
 
 /**
  * The only routes served while viewing as someone: the session (API-005), sign-out and the workspace (API-200 to
- * API-359). The older check-in routes (My tasks and the rest) predate view-as and answer NOT_FOUND, as if they were not
+ * API-369, My team included). The older check-in routes (My tasks and the rest) predate view-as and answer NOT_FOUND, as if they were not
  * there. An allow-list, so a route added later is off while viewing until someone decides it is safe.
  */
-const VIEW_AS_ROUTES = /^API-(003|005|2\d\d|3[0-5]\d)$/;
+const VIEW_AS_ROUTES = /^API-(003|005|2\d\d|3[0-6]\d)$/;
 
 /** The refusal for a request made while viewing as someone, or null when the route is served. */
 function viewAsRefusal(c: AppContext): AppError | null {
