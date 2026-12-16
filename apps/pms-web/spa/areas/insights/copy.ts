@@ -184,8 +184,8 @@ export const INSIGHTS = {
       aligned: 'Aligned',
       target: 'Achievement',
       lastOneOnOne: 'Last 1:1',
-      /** The cell reads "1 / 3": the heading says what the two figures are. */
-      feedback: 'Given / received',
+      /** Each cell names its two counts ("1 given · 3 received"), so the heading is one word. */
+      feedback: 'Feedback',
       review: 'Review',
     },
     sorts: {
@@ -201,8 +201,8 @@ export const INSIGHTS = {
       received: 'Feedback received',
       review: 'Review stage',
     } as const satisfies Record<InsightsSort, string>,
-    /** Feedback given and received, as the table writes it: "1 / 2". */
-    feedbackPair: (given: string, received: string): string => `${given} / ${received}`,
+    /** Feedback given and received, as the table writes it: each count with its word. */
+    feedbackPair: (given: string, received: string): string => `${given} given · ${received} received`,
     /** What the pair says, in words: the cell's tooltip, since the heading is one word. */
     feedbackTitle: (given: number, received: number): string =>
       given === 0 && received === 0 ? 'No feedback given or received' : `Feedback given ${given.toLocaleString('en-IN')}, received ${received.toLocaleString('en-IN')}`,

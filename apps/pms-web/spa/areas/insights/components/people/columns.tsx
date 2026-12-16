@@ -5,7 +5,6 @@ import { formatDate } from '../../../../format.ts';
 import { INSIGHTS } from '../../copy.ts';
 import { compactCount as count, countOrDash, shareOrOutOf } from '../../format.ts';
 import { Muted } from '../Muted.tsx';
-import { feedbackWords } from './feedbackWords.ts';
 import { type PeopleColumnId, PEOPLE_COLUMN_SPECS } from './columnSpecs.ts';
 import { PersonCell } from './PersonCell.tsx';
 import styles from './people.module.css';
@@ -24,7 +23,7 @@ const CELLS: Record<PeopleColumnId, (row: WsInsightsPerson) => ReactNode> = {
   target: (row) => num(countOrDash(row.targetAchievement, INSIGHTS.tiles.percent)),
   lastOneOnOne: (row) => num(row.lastOneOnOneOn === null ? INSIGHTS.people.never : formatDate(row.lastOneOnOneOn, { dense: true })),
   // none given and none received is no figure, not "0 / 0" (ui-standards, a figure over nothing)
-  feedback: (row) => num(row.feedbackGiven === 0 && row.feedbackReceived === 0 ? INSIGHTS.figures.dash : feedbackWords(count(row.feedbackGiven), count(row.feedbackReceived))),
+  feedback: (row) => num(row.feedbackGiven === 0 && row.feedbackReceived === 0 ? INSIGHTS.figures.dash : INSIGHTS.people.feedbackPair(count(row.feedbackGiven), count(row.feedbackReceived))),
   review: (row) =>
     row.reviewStage === null ? <Muted>{INSIGHTS.people.noReview}</Muted> : <StateChip kind="personReview" state={row.reviewStage}>{INSIGHTS.reviews.stageShort[row.reviewStage]}</StateChip>,
 };

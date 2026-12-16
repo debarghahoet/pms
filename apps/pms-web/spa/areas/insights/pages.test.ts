@@ -11,7 +11,6 @@ import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { expectOneLineRows } from '../../testing/oneLine.ts';
-import { feedbackWords } from './components/people/feedbackWords.ts';
 import { INSIGHTS } from './copy.ts';
 
 beforeAll(async () => {
@@ -237,7 +236,7 @@ describe('Insights: the people', () => {
     expect(expectOneLineRows(table)).toHaveLength(3); // 44 high: the person's role is in their drawer, not under their name
     const first = within(rows[0] as HTMLElement).getAllByRole('cell').map((cell) => cell.textContent);
     expect(first).toContain(`${INSIGHTS.people.columns.aligned}33%`);
-    expect(first).toContain(`${INSIGHTS.people.columns.feedback}${feedbackWords('1', '2')}`); // each count with its word, not "1 / 2"
+    expect(first).toContain(`${INSIGHTS.people.columns.feedback}${INSIGHTS.people.feedbackPair('1', '2')}`); // each count with its word, not "1 / 2"
     expect(within(rows[0] as HTMLElement).getByText(INSIGHTS.reviews.stageShort.awaiting_manager)).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText(INSIGHTS.people.noReview)).toBeTruthy();
     // a person with no one-on-one has "Never", not a blank
@@ -471,7 +470,7 @@ describe('Insights: while viewing as someone', () => {
 
 describe('Insights: words that read like a person wrote them', () => {
   it('names what the two figures of the feedback column are, and what a person\'s goals and targets are counted in', () => {
-    expect(INSIGHTS.people.columns.feedback).toBe('Given / received');
+    expect(INSIGHTS.people.feedbackPair('1', '3')).toBe('1 given · 3 received');
     expect(INSIGHTS.person.goalsValue(1, 1, 0, 0)).toBe('1 goal: 1 on track, 0 at risk, 0 off track');
     expect(INSIGHTS.person.goalsValue(3, 1, 1, 1)).toMatch(/^3 goals: /);
     expect(INSIGHTS.person.targetsValue(2, 1, 40)).toBe('2 targets: 1 behind pace, 40% achieved on average');
