@@ -11,6 +11,19 @@ afterEach(cleanup);
 
 const card = (): HTMLElement => document.querySelector<HTMLElement>('[data-component="card"]')!;
 
+describe('Card: a skeleton card holds its more button', () => {
+  it('draws the round button inert in the header\'s end slot (so the loaded card\'s header is the same box), and nothing when the menu is real', () => {
+    render(h(Card, { heading: 'Goal progress', moreHeld: true }));
+    const slot = card().querySelector('[data-slot="more"]');
+    expect(slot?.hasAttribute('inert')).toBe(true);
+    expect(slot?.querySelector('button')).not.toBeNull();
+    cleanup();
+    render(h(Card, { heading: 'Goal progress', more: { label: 'More', items: [{ id: 'open', label: 'Open', href: '/goals' }] }, moreHeld: true }));
+    expect(card().querySelectorAll('[data-slot="more"]')).toHaveLength(1);
+    expect(card().querySelector('[data-slot="more"]')?.hasAttribute('inert')).toBe(false);
+  });
+});
+
 describe('Card', () => {
   it('is a plain div at md padding with only a body when that is all it is given', () => {
     render(h(Card, null, 'Body text'));

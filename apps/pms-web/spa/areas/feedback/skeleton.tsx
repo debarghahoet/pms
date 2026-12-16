@@ -5,6 +5,7 @@
 import { Card, SkeletonBar } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { CardGrid, Page, SkeletonAction, SkeletonCards } from '../../shared/layout.tsx';
+import { Dash, DashRow } from '../_kit/dash.tsx';
 import { FEEDBACK } from './copy.ts';
 import { FeedbackFrame } from './list/FeedbackFrame.tsx';
 import { PanelSkeleton } from './list/PanelSkeleton.tsx';
@@ -41,7 +42,13 @@ export function SettingsPending(): ReactNode {
       busy
       actions={<SkeletonAction>{FEEDBACK.settings.save}</SkeletonAction>}
     >
-      <SkeletonCards count={1} columns={2} />
+      <Dash>
+        <DashRow height="chart" columns="1">
+          <Card as="section" fixed padding="sm" icon="settings" heading={FEEDBACK.settings.card}>
+            <SkeletonBar width="100%" />
+          </Card>
+        </DashRow>
+      </Dash>
     </Page>
   );
 }

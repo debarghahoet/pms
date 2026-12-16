@@ -4,7 +4,7 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { type ReactElement, Suspense, createElement as h, use } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CardGrid, Page, PageEmpty, PageError, PageSkeleton, Section } from './layout.tsx';
+import { CardGrid, Page, PageEmpty, PageError, PageSkeleton, Section, SkeletonAction, SkeletonMore } from './layout.tsx';
 
 afterEach(() => {
   cleanup();
@@ -96,6 +96,26 @@ describe('Page', () => {
     expect(body?.getAttribute('aria-busy')).toBe('true');
     expect(body?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).closest('[aria-busy]')).toBeNull(); // the title is real
+  });
+});
+
+describe('a skeleton header\'s held controls', () => {
+  it('draws the loaded button, with its icon and words, inert: no focus and no press, its box the loaded one', () => {
+    const { container } = render(h(SkeletonAction, { icon: 'plus', children: 'New goal' }));
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.hasAttribute('inert')).toBe(true);
+    expect(wrapper.getAttribute('aria-hidden')).toBe('true');
+    expect(wrapper.style.display).toBe('contents'); // the wrapper has no box of its own
+    expect(within(wrapper).getByText('New goal').closest('button')).not.toBeNull();
+    expect(wrapper.querySelector('[data-component="icon"]')).not.toBeNull();
+    expect(wrapper.querySelector('[data-pending]')).toBeNull(); // not a spinner in the icon's place
+  });
+
+  it('holds the quiet more-actions button the same way', () => {
+    const { container } = render(h(SkeletonMore));
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.hasAttribute('inert')).toBe(true);
+    expect(wrapper.querySelector('button')).not.toBeNull();
   });
 });
 
