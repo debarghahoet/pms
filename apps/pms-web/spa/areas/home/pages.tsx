@@ -72,7 +72,7 @@ export function HomePage(): ReactNode {
         <HomeKpis data={data} />
         <DashRow height="chart" columns="2-1">
           <GoalProgressCard series={data.goals.series} empty={H.progress.empty(state, quarter)} />
-          <AttentionCard rows={rows} />
+          <AttentionCard rows={rows} current={state === 'current'} />
         </DashRow>
         <DashRow height="panel" columns="1-1-1">
           <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} empty={H.cycle.empty(state, quarter)} canStart={state === 'current'} />
@@ -82,12 +82,12 @@ export function HomePage(): ReactNode {
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
         {data.team === null ? null : (
           <DashRow height="kpi" columns="1">
-            <TeamFacts data={data.team} />
+            <TeamFacts data={data.team} state={state} quarter={quarter} />
           </DashRow>
         )}
         {data.team === null || data.team.people.length === 0 ? null : (
           <DashRow height="panel" columns="1">
-            <TeamCard data={data.team} />
+            <TeamCard data={data.team} current={state === 'current'} />
           </DashRow>
         )}
         {data.setup === null ? null : (

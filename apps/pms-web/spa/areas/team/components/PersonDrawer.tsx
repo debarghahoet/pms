@@ -21,12 +21,14 @@ export interface PersonDrawerProps {
   /** The quarter shown, for the link to their page (`undefined` is the current one). */
   period: string | undefined;
   today: string;
+  /** Whether the quarter shown is the running one; when not, what needs attention (today's) says it is today's. */
+  current?: boolean;
 }
 
 /** The kinds of attention a person has, as words: the contract's one rule (`attentionKinds`), in its order, as the list and Home read it. */
 const attentionLines = (member: WsTeamMember): string[] => attentionKinds(member.attention).map(attentionText);
 
-export function PersonDrawer({ member, onOpenChange, period, today }: PersonDrawerProps): ReactNode {
+export function PersonDrawer({ member, onOpenChange, period, today, current = true }: PersonDrawerProps): ReactNode {
   // the last person shown stays while the drawer slides out
   const last = useRef<WsTeamMember | undefined>(undefined);
   if (member !== undefined) last.current = member;
@@ -64,7 +66,7 @@ export function PersonDrawer({ member, onOpenChange, period, today }: PersonDraw
             { term: D.next, value: shown.nextOneOnOneOn === null ? null : whenText(shown.nextOneOnOneOn, today) },
             { term: D.lastCheckin, value: shown.lastCheckinOn === null ? null : formatDate(shown.lastCheckinOn, { dense: true, today }) },
             { term: D.review, value: shown.reviewStage === null ? null : <StateChip kind="personReview" state={shown.reviewStage}>{TEAM.people.stage[shown.reviewStage]}</StateChip> },
-            { term: D.attention, value: lines.length === 0 ? D.attentionNone : lines.join(' · ') },
+            { term: current ? D.attention : D.attentionToday, value: lines.length === 0 ? D.attentionNone : lines.join(' · ') },
           ]}
         />
       </div>

@@ -543,6 +543,24 @@ describe('Home: the period', () => {
     expect(pickerButtons().trigger.textContent).toBe('Q3 2025');
   });
 
+  it('says the attention list is today\'s when the quarter chosen is not the running one, and reads its empty average in the past tense with a clean hidden sentence', async () => {
+    const q1 = { key: '2025-Q1', from: '2025-01-01', to: '2025-03-31', previousFrom: '2024-10-01', previousTo: '2024-12-31' };
+    const worker = signedIn({}, dashboard((query) => (query.period === '2025-Q1' ? { ...MANAGER, period: q1, team: { ...(MANAGER.team as NonNullable<WsHome['team']>), averageProgress: null } } : MANAGER)));
+    await openHome(worker, '/home?period=2025-Q1');
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(titles).toContain(H.attention.titleToday);
+    expect(titles).toContain(H.team.lookFirstToday);
+    expect(titles).not.toContain(H.attention.title);
+    const summary = screen.getByRole('group', { name: H.team.figures });
+    expect(summary.textContent).toContain('No goals were set in Q1 2025.');
+    expect(summary.textContent).not.toContain('. No goals');
+    cleanup();
+    await openHome(signedIn({}, dashboard(() => MANAGER)));
+    const now = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(now).toContain(H.attention.title);
+    expect(now).toContain(H.team.lookFirst);
+  });
+
   it('drops an address that is not a quarter, and reads the current one', async () => {
     const worker = signedIn({}, dashboard(() => BUSY));
     await openHome(worker, '/home?period=month');

@@ -51,6 +51,8 @@ export const HOME_PAGE = {
 
   attention: {
     title: 'Needs your attention',
+    /** The list is today's whatever quarter is chosen (it is a to-do list): its title says so when the quarter is not the running one. */
+    titleToday: 'Needs your attention today',
     note: 'Most urgent first.',
     more: 'More for the attention list',
     open: { goals: 'Open goals', reviews: 'Open reviews', oneOnOnes: 'Open 1:1s' },
@@ -283,6 +285,8 @@ export const HOME_PAGE = {
     atRisk: GOALS_NEEDING_LOOK_LABEL,
     behind: 'Targets behind pace',
     lookFirst: 'Look at these first',
+    /** The same list when the quarter chosen is not the running one: it is today's. */
+    lookFirstToday: 'Look at these first today',
     /** No report has anything that needs a look (the team page's rule). */
     none: 'No one on your team needs a look right now.',
     person: 'Person',
@@ -290,7 +294,8 @@ export const HOME_PAGE = {
     behindShort: 'Targets behind',
     behindChip: (n: number) => `${plural(n, 'target', 'targets')} behind`,
     noGoals: 'No goals yet',
-    emptyAvg: 'No goals yet',
+    /** What an average over no goals says: the running quarter's own words, a closed one's past words with its name. */
+    emptyAvg: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals yet.', past: (q) => `No goals were set in ${q}.` }),
   },
 
   setup: {

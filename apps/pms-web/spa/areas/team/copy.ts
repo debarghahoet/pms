@@ -56,11 +56,11 @@ const KPI = {
   noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter' : `No targets in ${name}`),
   /** The definitions, in the info tooltips. */
   info: {
-    progress: "The average progress of your team's goals this quarter, change against the goals of the quarter before when it ended.",
+    progress: "The average progress of your team's goals in the quarter, change against the goals of the quarter before when it ended.",
     achievement: "The average achievement of your team's targets, each counted up to 100%.",
-    held: '1:1s completed this quarter in which someone on your team took part, each counted once.',
+    held: '1:1s completed in the quarter in which someone on your team took part, each counted once.',
     reviews: "How many of your team's reviews in the running cycle have a manager review submitted.",
-    feedbackGiven: 'Feedback your team gave unasked this quarter, that you can see.',
+    feedbackGiven: 'Feedback your team gave unasked in the quarter, that you can see.',
   },
   viewGoals: 'View the team’s goals',
   viewTargets: 'View the team’s targets',
@@ -71,11 +71,14 @@ const KPI = {
   of: (total: number): string => `of ${total}`,
   /** The line under the review figure: which cycle. */
   cycle: (name: string): string => name,
-  gaveThis: 'This quarter',
+  /** The line under the feedback figure: the quarter it counts. */
+  gaveIn: (state: PeriodState, name: string): string => (state === 'current' ? 'This quarter' : name),
 } as const;
 
 const ATTENTION = {
   title: 'Needs your attention',
+  /** The list is today's whatever quarter is chosen (it is a to-do list), and its title says so when the quarter is not the running one. */
+  titleToday: 'Needs your attention today',
   more: 'More for the attention list',
   empty: 'Nothing needs you right now.',
   viewAll: (count: number): string => `View all ${count}`,
@@ -134,7 +137,7 @@ export const TEAM = {
   },
   standing: {
     title: 'Goals by status',
-    info: 'Open goals of the team this quarter, by how their owners say they are going. Closed goals are not counted.',
+    info: 'Open goals of the team in the quarter, by how their owners say they are going. Closed goals are not counted.',
     on_track: 'On track',
     at_risk: 'At risk',
     off_track: 'Off track',
@@ -147,11 +150,12 @@ export const TEAM = {
     open: 'Open performance',
     designation: (title: string | null, department: string | null): string => [title, department].filter((part) => part !== null && part !== '').join(' · '),
     noRole: 'No role or department on record',
-    figures: 'This quarter',
     next: 'Next 1:1 with you',
     lastCheckin: 'Last check-in',
     review: 'Review',
     attention: 'Needs attention',
+    /** The same line when the quarter is not the running one: what needs a look is today's whatever quarter is chosen. */
+    attentionToday: 'Needs attention today',
     nothing: '—',
     none: '—',
     attentionNone: 'Nothing needs attention',
@@ -178,7 +182,7 @@ export const PERSON = {
   cards: {
     goals: {
       title: 'Goals',
-      caption: "The person's goals this quarter",
+      caption: "The person's goals in the quarter",
       empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No goals this quarter yet.', past: (q) => `No goals in ${q}.` }),
       columns: { goal: 'Goal', status: 'Status', progress: 'Progress' },
       more: 'More for goals',
@@ -187,7 +191,7 @@ export const PERSON = {
     },
     targets: {
       title: 'Targets',
-      caption: "The person's targets this quarter",
+      caption: "The person's targets in the quarter",
       empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No targets this quarter yet.', past: (q) => `No targets in ${q}.` }),
       columns: { target: 'Target', pace: 'Pace', achievement: 'Achievement' },
       more: 'More for targets',
@@ -199,7 +203,7 @@ export const PERSON = {
     oneOnOnes: {
       title: '1:1s',
       caption: 'Your 1:1s with this person',
-      empty: 'You have no 1:1s with this person yet.',
+      empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'You have no 1:1s with this person yet.', past: (q) => `You had no 1:1s with this person in ${q}.` }),
       scheduled: 'Scheduled',
       completed: 'Completed',
       lastHeld: 'Last held',
@@ -215,16 +219,16 @@ export const PERSON = {
       overdue: 'Overdue',
       none: '—',
       noneDue: '—',
-      empty: 'No check-ins on record.',
+      empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No check-ins on record.', past: (q) => `No check-ins were held in ${q}.` }),
       more: 'More for check-ins',
       open: 'Open check-ins',
     },
     reviews: {
       title: 'Reviews',
-      grades: 'Past grades',
-      noCycle: 'No review in the running cycle.',
-      noGrades: 'No published grades yet.',
-      empty: 'No review or published grade yet.',
+      grades: 'Grades',
+      noCycle: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No review in the running cycle.', past: (q) => `No review covered ${q}.` }),
+      noGrades: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No published grades yet.', past: (q) => `No grades were published for ${q}.` }),
+      empty: (state: PeriodState, name: string): string => periodLine(state, name, { current: 'No review or published grade yet.', past: (q) => `No review or grade covered ${q}.` }),
       more: 'More for reviews',
       open: 'Open the team’s reviews',
     },
