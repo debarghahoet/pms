@@ -118,10 +118,8 @@ describe('the bar', () => {
   it('leaves for the people page by itself when the time runs out', async () => {
     const { go } = await openProbe(viewingSession(-1));
     await waitFor(() => expect(go).toHaveBeenCalledWith('/people'));
-    // once per bar: the layout draws its bar while the page is still loading and again once it has loaded, and where React cannot keep the
-    // one instance (tests wrap a pending component) the second bar leaves too; every call is the same page load
-    expect(go.mock.calls.every(([path]) => path === '/people')).toBe(true);
-    expect(go.mock.calls.length).toBeLessThanOrEqual(2);
+    // once, though the layout draws its bar twice while loading and loaded (tests wrap a pending component, so the bar is a new one)
+    expect(go).toHaveBeenCalledTimes(1);
   });
 });
 

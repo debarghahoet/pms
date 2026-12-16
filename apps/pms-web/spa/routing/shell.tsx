@@ -23,6 +23,7 @@ import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
 import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
+import { pageHint, roleKey } from './pageHint.ts';
 import { bootstrapSession, useCachedSession } from './session.ts';
 import { useSessionEnd } from './useSessionEnd.ts';
 
@@ -110,16 +111,17 @@ export const signedInLayout = createRoute({
 });
 
 /**
- * The page a layout that is still loading shows: the route's own skeleton (its `pendingComponent`), in the page's box, under the
- * route's title. Before the session is in, the person's role is unknown, so it is drawn for no role at all and redrawn (a new
- * element, so nothing is seen to move) once the session says which parts the role adds.
+ * The page a layout that is still loading shows: the route's own skeleton (its `pendingComponent`), in the page's box, under the route's
+ * title. Before the session read answers it is drawn for the role the sign-in left in the page-shape hint, so it has its final boxes from the
+ * first paint; the key is that role, so a hint that proves wrong (another person's, an old role) redraws it, as a new element, once the
+ * session has answered, and a right one is not touched.
  */
-function PendingPage({ known }: { known: boolean }): ReactNode {
+function PendingPage({ role }: { role: string }): ReactNode {
   const router = useRouter();
   const matches = useMatches();
   const leaf = matches.at(-1);
   const Skeleton = leaf === undefined || leaf.routeId === signedInLayout.id ? undefined : router.routesById[leaf.routeId]?.options.pendingComponent;
-  return <Fragment key={known ? 'known' : 'unknown'}>{Skeleton ? <Skeleton /> : null}</Fragment>;
+  return <Fragment key={role}>{Skeleton ? <Skeleton /> : null}</Fragment>;
 }
 
 function SignedInLayout(): ReactNode {
@@ -147,7 +149,7 @@ function SignedInLayout(): ReactNode {
     return (
       <AppShell key="pending" variant="pending" homeHref={SITE_HOME} banners={environmentBanner()}>
         <PageOutlet>
-          <PendingPage known={false} />
+          <PendingPage role={roleKey(pageHint())} />
         </PageOutlet>
       </AppShell>
     );
@@ -173,7 +175,7 @@ function SignedInLayout(): ReactNode {
       >
         {/* the one box a page change cross-fades (pageTransition.tsx); the header above it never animates */}
         <PageOutlet>
-          {state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : gone ? null : loading ? <PendingPage known /> : <Outlet />}
+          {state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : gone ? null : loading ? <PendingPage role={roleKey(session)} /> : <Outlet />}
         </PageOutlet>
       </AppShell>
       {/* once per signed-in page, outside the routed content: toast() from any screen lands here, and the tours run here.

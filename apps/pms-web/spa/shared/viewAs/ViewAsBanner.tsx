@@ -25,6 +25,9 @@ export function minutesLeft(expiresAt: string, nowMs: number): number {
   return Math.max(0, Math.ceil((Date.parse(expiresAt) - nowMs) / 60_000));
 }
 
+/** The viewings this page load has already left: a second bar (the layout is drawn twice, while loading and loaded) never navigates again. */
+const left = new Set<string>();
+
 /**
  * The time left, in a box of fixed width so a changing number never moves the words around it. No live region: a
  * countdown that speaks every minute would talk over the page. At zero the server already treats the admin as
@@ -32,18 +35,19 @@ export function minutesLeft(expiresAt: string, nowMs: number): number {
  */
 function TimeLeft({ expiresAt }: { expiresAt: string }): ReactElement {
   const [now, setNow] = useState(() => Date.now());
-  const left = minutesLeft(expiresAt, now);
+  const minutes = minutesLeft(expiresAt, now);
   const gone = useRef(false);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    if (left > 0 || gone.current) return;
+    if (minutes > 0 || gone.current || left.has(expiresAt)) return;
     gone.current = true;
+    left.add(expiresAt);
     viewAsNavigation.go(VIEW_AS.exitPath);
-  }, [left]);
-  return <span className={styles.time}>{VIEW_AS.banner.timeLeft(left)}</span>;
+  }, [minutes, expiresAt]);
+  return <span className={styles.time}>{VIEW_AS.banner.timeLeft(minutes)}</span>;
 }
 
 /** Ends the viewing (API-348), then loads the people page afresh: the admin is themselves again. */

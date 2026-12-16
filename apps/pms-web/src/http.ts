@@ -5,7 +5,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import type { z } from 'zod';
-import { type ApiId, CSRF_HEADER, CSRF_HEADER_VALUE, REQUEST_ID_HEADER } from '@pms/contracts/api';
+import { type ApiId, CSRF_HEADER, CSRF_HEADER_VALUE, REQUEST_ID_HEADER, type Session } from '@pms/contracts/api';
 import { AppError, type ErrorCode, toAppError, toErrorBody } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { log } from '@pms/platform/log';
@@ -20,6 +20,7 @@ import {
   type RequestOrigin,
   type SessionPrincipal,
   sessionIdHash,
+  sessionView,
   sha256Hex,
   uaHash,
 } from '@pms/access';
@@ -118,6 +119,15 @@ export const SESSION_COOKIE = 'pms_sid';
 /** `__Host-` prefix: Secure, Path=/ and no Domain (§8.1), enforced by Hono's helper. */
 export const HOST_COOKIE = { prefix: 'host', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' } as const;
 
+/**
+ * `__Host-pms_ui`: the shape of the signed-in person's pages, for the first paint, which draws the page's skeleton before the session read
+ * has answered (docs/dev/workspace-ui.md). It holds the capabilities (names of what the person may open) and whether an admin is viewing as
+ * them, and nothing else: no name, address or id. Readable by the page, because the page reads it before its first render. A hint for the
+ * drawing only: every server check reads the session, never this.
+ */
+export const UI_HINT_COOKIE = 'pms_ui';
+const UI_HINT = { ...HOST_COOKIE, httpOnly: false } as const;
+
 /** First and last: the request id, the request's clock and budget, and the §15.1 log line. */
 export const requestContext: Step = async (c, next) => {
   const started = Date.now();
@@ -156,7 +166,7 @@ export function errorResponse(c: AppContext, err: unknown): Response {
   log.with({ rid: c.var.rid, route: c.var.route ?? 'unmatched' }).failure('request.failed', e);
   if (e.code === 'RATE_LIMITED') c.header('Retry-After', RETRY_AFTER_S);
   // An ended session's cookie is useless; clearing it sends the next page to sign-in (§8.3).
-  if (e.code === 'SESSION_ENDED') deleteCookie(c, SESSION_COOKIE, HOST_COOKIE);
+  if (e.code === 'SESSION_ENDED') clearSessionCookie(c);
   return c.json(toErrorBody(e, c.var.rid), e.status as 400);
 }
 
@@ -348,4 +358,27 @@ export function setSessionCookie(c: AppContext, sid: string): void {
 
 export function clearSessionCookie(c: AppContext): void {
   deleteCookie(c, SESSION_COOKIE, HOST_COOKIE);
+  clearUiHint(c);
+}
+
+/** Writes the page-shape hint from a session answer (API-005 does it on every read, so it follows a change of role). */
+export function setUiHint(c: AppContext, session: Pick<Session, 'capabilities' | 'viewingAs'>): void {
+  setCookie(c, UI_HINT_COOKIE, JSON.stringify({ c: session.capabilities, v: session.viewingAs != null }), UI_HINT);
+}
+
+export function clearUiHint(c: AppContext): void {
+  deleteCookie(c, UI_HINT_COOKIE, UI_HINT);
+}
+
+/**
+ * The hint for a session that has just been created, so the first page after sign-in can draw its own shape. A hint is never worth a failed
+ * sign-in: if it cannot be read, the page draws without it and the session read sets it.
+ */
+export async function setUiHintFor(c: AppContext, idHash: string): Promise<void> {
+  try {
+    const p = await loadPrincipal(c.env.DB, idHash, c.var.now, c.var.budget);
+    setUiHint(c, await sessionView(c.env.DB, p, c.var.now, c.var.budget));
+  } catch {
+    clearUiHint(c);
+  }
 }

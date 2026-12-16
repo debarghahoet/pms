@@ -3,7 +3,7 @@
 // page's own header, toolbar, figures and rows of cards at the same row heights, with bars where the data's words will be, so
 // the loaded page lands in the same boxes. What depends on who the person is (their getting-started list, a manager's or an
 // admin's block) is not drawn: it arrives below what is always there.
-import { Button, Card, Icon, KpiStrip, Menu, SkeletonBar, Toolbar } from '@pms/ui';
+import { Button, Card, Icon, KpiStrip, Menu, SkeletonBar, Toolbar, cx } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { istToday } from '../../format.ts';
@@ -12,8 +12,10 @@ import { Page } from '../../shared/layout.tsx';
 import { periodState, quarterKeyOf } from '../../shared/period.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
+import { useViewOnly } from '../../shared/viewAs/index.ts';
 import { AttentionItemSkeleton } from './components/attention/AttentionItem.tsx';
 import attention from './components/attention/attention.module.css';
+import header from './components/header.module.css';
 import { PeriodControl } from './components/period/PeriodControl.tsx';
 import { HOME_PAGE } from './copy.ts';
 
@@ -46,20 +48,21 @@ export function HomePending(): ReactNode {
   // the attention list and Up next are today's whatever quarter is chosen, and their titles say so: the skeleton prints the title the loaded card will (the address leaves the running quarter out)
   const running = period === '' || periodState(period, quarterKeyOf(istToday())) === 'current';
   const attentionTitle = running ? H.attention.title : H.attention.titleToday;
+  const viewOnly = useViewOnly();
   return (
-    // the header holds the loaded page's boxes: the greeting's line, the primary action (pending, at its usual words; a person with no goal yet
-    // or an admin of an empty workspace has other words) and the overflow menu
+    // the header holds the loaded page's boxes: the greeting's line, the primary action (pending; its box is the same whichever words the data
+    // gives it) and the overflow menu, which a person viewing as someone does not have (the hint says so)
     <Page
       title={H.title}
       meta={<SkeletonBar width="60%" />}
       busy
       actions={
         <>
-          <Button variant="primary" isPending pendingLabel={PAGE_STATES.reloading}>
+          <Button variant="primary" className={cx(header.primary)} isPending pendingLabel={PAGE_STATES.reloading}>
             <Icon name="line-chart" />
-            {H.primary.updateProgress}
+            {viewOnly ? H.primary.openGoals : H.primary.updateProgress}
           </Button>
-          <Menu kind="more" label={H.moreActions} items={[{ id: 'schedule', label: H.secondary, href: '/one-on-ones?schedule=new' }]} />
+          {viewOnly ? null : <Menu kind="more" label={H.moreActions} items={[{ id: 'schedule', label: H.secondary, href: '/one-on-ones?schedule=new' }]} />}
         </>
       }
     >

@@ -39,6 +39,7 @@ import {
   secret,
   sessionCookie,
   setSessionCookie,
+  setUiHintFor,
   type Step,
 } from '../http';
 
@@ -198,6 +199,7 @@ async function callback(c: AppContext, identity: IdentityProvider): Promise<Resp
     return outcomePage(c, ended.outcome, 'error');
   }
   setSessionCookie(c, sid);
+  await setUiHintFor(c, ctx.sessionIdHash);
   return c.redirect(st.returnTo, 302);
 }
 

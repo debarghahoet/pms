@@ -1,7 +1,7 @@
 // Goals while its read loads: the route's `pendingComponent`, which the router shows once the load has taken 300 ms. The
 // page's own header, tabs, toolbar, figures and cards at the dashboard's row heights, with bars where the data's words will be,
 // in the same boxes. It is imported by ./area.ts, so it is in the eager bundle, not the chunk it stands in for.
-import { Button, Card, SkeletonBar, Tabs } from '@pms/ui';
+import { Button, Card, Icon, SkeletonBar, Tabs } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { PAGE_STATES } from '../../shared/copy.ts';
@@ -48,6 +48,7 @@ export function GoalsPending(): ReactNode {
       busy
       actions={
         <Button variant="primary" isPending pendingLabel={PAGE_STATES.reloading}>
+          <Icon name="plus" />
           {GOALS.newGoal}
         </Button>
       }

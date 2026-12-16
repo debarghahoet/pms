@@ -6,6 +6,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { redirect, type ParsedLocation } from '@tanstack/react-router';
 import { ApiError, type ApiClient, type SystemStore } from '../apiClient.ts';
+import { clearPageHint } from './pageHint.ts';
 
 export const SESSION_QUERY_KEY = ['session'] as const;
 
@@ -64,6 +65,7 @@ export async function bootstrapSession(
   } catch (error) {
     if (error instanceof ApiError && (error.kind === 'unauthenticated' || error.kind === 'session-ended')) {
       context.system.clearSession(); // the redirect is the flow's next step
+      clearPageHint(); // nobody is signed in: the next person's first page is not drawn for this one's role
       throw signInRedirect(location);
     }
     if (error instanceof ApiError && error.kind === 'rejected') {
