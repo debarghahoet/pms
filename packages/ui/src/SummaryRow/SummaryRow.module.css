@@ -61,9 +61,11 @@
      edge, at the scroll's start and end too, at every width (ui-standards, States; a vertical ScrollArea leaves the same room at its sides) */
   .area {
     margin: calc(-1 * var(--space-1));
+    margin-block-end: calc(-1 * var(--space-3));              /* the area reaches 12 below the values, so its 4 high scroll thumb (inset 4) sits under them, never over a second line */
   }
   .area .list {
     padding: var(--space-1);
+    padding-block-end: var(--space-3);
   }
   .column {
     display: grid;
