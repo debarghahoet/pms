@@ -1,6 +1,10 @@
 // The goals area's words: objectives and key results. Plain words, sentence case. A person is never named here, only
 // by role in tests.
 import { plural, pointsWord } from '../../shared/counts.ts';
+import { type PeriodState, periodLine } from '../../shared/period.ts';
+
+/** A tab's empty line: the "yet" words for the running quarter and one ahead (goals can be set ahead), the past words for a closed one. */
+const goalsLine = (state: PeriodState, period: string, ahead: string, past: string): string => periodLine(state, period, { current: ahead, past: () => past, future: () => ahead });
 
 export const GOALS = {
   title: 'Goals',
@@ -15,7 +19,13 @@ export const GOALS = {
     more: 'More for the weekly chart',
     open: 'Open alignment',
     weekOf: (day: string): string => `Week ending ${day}`,
-    empty: 'Weekly progress shows up after the first goal update.',
+    /** A closed quarter says what was, naming it; the running one and one ahead say when the line will show. */
+    empty: (state: PeriodState, name: string): string =>
+      periodLine(state, name, {
+        current: 'Weekly progress shows up after the first goal update.',
+        past: (q) => `No goal progress was recorded in ${q}.`,
+        future: (q) => `Weekly progress for ${q} shows up after the first goal update.`,
+      }),
     /** A value on the y axis: "60%". */
     percent: (value: number): string => `${Math.round(value)}%`,
     count: (value: number): string => `${Math.round(value)}`,
@@ -81,7 +91,7 @@ export const GOALS = {
     ofTotal: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
     /** The figure of an average over no goals, and the line that says why. */
     noFigure: '—',
-    noGoals: 'No goals this quarter',
+    noGoals: (state: PeriodState, name: string): string => (state === 'current' ? 'No goals this quarter' : `No goals in ${name}`),
     weightText: (total: number): string => `${total} of 100`,
     share: (n: number, total: number): string => (total === 0 ? 'No goals yet' : `${Math.round((n / total) * 100)}% of goals`),
     showOnTrack: 'Show goals on track',
@@ -122,12 +132,13 @@ export const GOALS = {
   /** Every list's empty state: what there is none of, and the one thing to do. */
   /** What a tab says when it has no goals: one plain sentence. There is no button: the header's "New goal" is the one way to add one. */
   empty: {
-    mine: (period: string): string => `No goals for ${period} yet.`,
+    // a closed quarter says what was ("No goals were set in Q1 2025."), the running one and one ahead say what is still to come; each names the quarter
+    mine: (state: PeriodState, period: string): string => goalsLine(state, period, `No goals for ${period} yet.`, `No goals were set in ${period}.`),
     drafts: 'No drafts.',
-    team: (period: string): string => `Your team has no goals for ${period} yet.`,
-    department: (period: string): string => `No department goals for ${period} yet.`,
-    company: (period: string): string => `No company goals for ${period} yet.`,
-    alignment: (period: string): string => `Nothing to align for ${period} yet.`,
+    team: (state: PeriodState, period: string): string => goalsLine(state, period, `Your team has no goals for ${period} yet.`, `Your team had no goals in ${period}.`),
+    department: (state: PeriodState, period: string): string => goalsLine(state, period, `No department goals for ${period} yet.`, `No department goals were set in ${period}.`),
+    company: (state: PeriodState, period: string): string => goalsLine(state, period, `No company goals for ${period} yet.`, `No company goals were set in ${period}.`),
+    alignment: (state: PeriodState, period: string): string => goalsLine(state, period, `Nothing to align for ${period} yet.`, `Nothing was aligned in ${period}.`),
     status: { title: 'No goals have this status.', action: 'Show all statuses' },
     approvals: 'Nothing is waiting for your approval.',
   },

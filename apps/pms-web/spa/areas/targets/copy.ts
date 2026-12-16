@@ -2,6 +2,7 @@
 // spa/format.ts, so a function here takes them already formatted.
 import { WS_TARGET_MAX_SUBJECTS } from '@pms/contracts/api';
 import { plural, pointsWord } from '../../shared/counts.ts';
+import { type PeriodState, periodLine } from '../../shared/period.ts';
 
 export const TARGETS = {
   title: 'Targets',
@@ -63,7 +64,8 @@ export const TARGETS = {
     points: pointsWord,
     percentUnit: '%',
     vsPace: (elapsed: number): string => `vs ${elapsed}% pace`,
-    noTargets: 'No targets yet',
+    /** The line under an average over no targets: the running quarter's own words, else the quarter's name. */
+    noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets yet' : `No targets in ${name}`),
   },
 
   pace: { ahead: 'Ahead', on_pace: 'On pace', behind: 'Behind', notStarted: 'Not started' },
@@ -88,10 +90,12 @@ export const TARGETS = {
   mine: {
     /** An empty list is one plain sentence (the header already offers the action, where there is one). */
     empty: {
-      current: 'No targets are set for you yet.',
+      /** The quarter chosen: a closed one says what was, one ahead what is still to come; each names it. */
+      current: (state: PeriodState, name: string): string =>
+        periodLine(state, name, { current: 'No targets are set for you yet.', past: (q) => `No targets were set for you in ${q}.`, future: (q) => `No targets are set for you in ${q} yet.` }),
       teamAction: 'Open team targets',
       past: 'No past targets.',
-      archived: 'No archived targets.',
+      archived: (state: PeriodState, name: string): string => (state === 'current' ? 'No archived targets.' : `No archived targets in ${name}.`),
     },
   },
   team: {
@@ -103,9 +107,10 @@ export const TARGETS = {
     rowActionsLabel: (person: string, metric: string) => `Actions: ${person}, ${metric}`,
     noEntries: '—',
     empty: {
-      current: 'No team targets yet.',
+      current: (state: PeriodState, name: string): string =>
+        periodLine(state, name, { current: 'No team targets yet.', past: (q) => `No team targets were set in ${q}.`, future: (q) => `No team targets are set for ${q} yet.` }),
       past: 'No past team targets.',
-      archived: 'No archived team targets.',
+      archived: (state: PeriodState, name: string): string => (state === 'current' ? 'No archived team targets.' : `No archived team targets in ${name}.`),
     },
   },
   menu: { addEntry: 'Add entry', edit: 'Edit target', archive: 'Archive target' },

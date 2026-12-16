@@ -8,6 +8,7 @@ import { DashRow } from '../../_kit/dash.tsx';
 import { usePaged } from '../../_kit/paging.tsx';
 import { downloadCsv } from '../../_kit/csv.ts';
 import { formatDate } from '../../../format.ts';
+import type { PeriodState } from '../../../shared/period.ts';
 import { GOALS, type GoalsView } from '../copy.ts';
 import { goalsHref, type GoalsSearch } from '../model.ts';
 import { EmptyGoals } from './EmptyGoals.tsx';
@@ -18,6 +19,8 @@ export interface GoalsCardProps {
   view: GoalsView;
   data: WsOkrList;
   search: GoalsSearch;
+  /** Where the quarter shown stands against today (the running one when it is not known yet). */
+  state?: PeriodState;
 }
 
 const T = GOALS.table;
@@ -33,14 +36,25 @@ function csvRows(items: readonly WsOkrObjectiveSummary[]): (string | number)[][]
 /** Rows to a page: ten, the standard's page of a table (ui-standards 4, "Table"). The card keeps its row's height, so what does not fit under its header scrolls in the card, with the range counted at its foot ("1–10 of 37"). */
 export const GOALS_PAGE = 10;
 
-export function GoalsCard({ view, data, search }: GoalsCardProps): ReactNode {
-  const weight = view === 'mine' ? data.summary.weightTotal : null;
+/**
+ * What the foot of My goals says about weight: the part of the 100 the person's own goals take, or nothing. Weights belong to individual goals, so someone
+ * whose own goals are all company or department goals (a leadership member) has no weight to speak of, and the line is left out.
+ */
+export function weightShown(view: GoalsView, data: Pick<WsOkrList, 'summary' | 'items'>): number | null {
+  if (view !== 'mine') return null;
+  const total = data.summary.weightTotal;
+  if (total === null) return null;
+  return total > 0 || data.items.some((item) => item.level === 'individual') ? total : null;
+}
+
+export function GoalsCard({ view, data, search, state = 'current' }: GoalsCardProps): ReactNode {
+  const weight = weightShown(view, data);
   // the table pages; the alignment tree is one hierarchy and scrolls inside the card
   const paged = usePaged(data.items, view === 'alignment' ? Math.max(1, data.items.length) : GOALS_PAGE, `${view}|${data.periodKey}|${search.status ?? ''}`);
   if (data.items.length === 0) {
     return (
       <DashRow height="chart" columns="1" tour="goals.list">
-        <EmptyGoals view={view} heading={T.heading[view]} period={data.periodKey} search={search} filteredOut={search.status !== undefined && data.summary.total > 0} />
+        <EmptyGoals view={view} heading={T.heading[view]} period={data.periodKey} state={state} search={search} filteredOut={search.status !== undefined && data.summary.total > 0} />
       </DashRow>
     );
   }

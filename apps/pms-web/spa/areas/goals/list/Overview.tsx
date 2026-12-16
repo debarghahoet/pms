@@ -5,6 +5,7 @@
 import { figureChange, type WsOkrList, type WsOkrStatus } from '@pms/contracts/api';
 import { AreaChart, type AreaSeries, Card, ChartLegend, KpiStrip, cx } from '@pms/ui';
 import type { ReactNode } from 'react';
+import type { PeriodState } from '../../../shared/period.ts';
 import { averageTone, countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { DashRow } from '../../_kit/dash.tsx';
@@ -28,12 +29,14 @@ export interface OverviewProps {
   chart: boolean;
   /** The share of the quarter gone, for the average's colour; null before it starts or when unknown. */
   elapsed: number | null;
+  /** The quarter shown and where it stands against today, for the words of what is empty in it. */
+  quarter?: { readonly state: PeriodState; readonly name: string };
 }
 
 /** The chart's height in px: the panel row (312) less the card's padding (16 a side), header and gaps, and the legend's line. */
 const CHART_HEIGHT = 194;
 
-export function Overview({ summary, previous, weekly, search, waiting, chart, elapsed }: OverviewProps): ReactNode {
+export function Overview({ summary, previous, weekly, search, waiting, chart, elapsed, quarter = { state: 'current', name: '' } }: OverviewProps): ReactNode {
   const loading = summary === null;
   const total = summary?.total ?? 0;
   // an average over no goals is not a zero: a dash, no unit, no colour, and the line says why (ui-standards 4)
@@ -52,7 +55,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
         tone={none ? undefined : averageTone(summary?.averageProgress, elapsed)}
         {...(none ? {} : { unit: GOALS.units.percent })}
         loading={loading}
-        {...(none ? { helper: GOALS.tiles.noGoals } : previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noGoalsBefore } : { delta: { value: change, unit: GOALS.tiles.pts(change), period: GOALS.tiles.vsLast } })}
+        {...(none ? { helper: GOALS.tiles.noGoals(quarter.state, quarter.name) } : previous === null || previous === undefined || previous.total === 0 || summary === null ? { helper: GOALS.tiles.noGoalsBefore } : { delta: { value: change, unit: GOALS.tiles.pts(change), period: GOALS.tiles.vsLast } })}
         {...link(goalsWith(undefined), GOALS.tiles.showAll)}
       />
       <Kpi label={GOALS.tiles.onTrack} value={summary?.onTrack ?? 0} unit={GOALS.tiles.ofTotal(total)} tone={countTone('on_track', summary?.onTrack)} loading={loading} helper="" {...link(goalsWith('on_track'), GOALS.tiles.showOnTrack)} />
@@ -108,7 +111,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
               titles={(rows?.weeks ?? []).map((d) => GOALS.chart.weekOf(shortDay(d)))}
               max={100}
               format={GOALS.chart.percent}
-              emptyText={GOALS.chart.empty}
+              emptyText={GOALS.chart.empty(quarter.state, quarter.name)}
               series={series}
             />
           </div>

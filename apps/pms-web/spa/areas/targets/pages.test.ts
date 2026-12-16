@@ -191,7 +191,7 @@ describe('My targets: the toolbar and the cards\' period', () => {
   it('narrows the list to the quarter in the address, and reads nothing again for it', async () => {
     const worker = signedIn({}, mine([CAMPAIGN, SPEND, OTHER]));
     const { go } = await openTargets(worker, '/targets?period=2026-Q1');
-    expect(screen.getByText(TARGETS.mine.empty.current)).toBeTruthy(); // none in that quarter: no dead "Clear filters"
+    expect(screen.getByText(TARGETS.mine.empty.current('past', 'Q1 2026'))).toBeTruthy(); // none in that quarter, said as of a closed one: no dead "Clear filters"
     expect(screen.queryByRole('button', { name: TARGETS.noMatch.action })).toBeNull();
     const before = reads(worker, '/api/v1/targets/mine');
     await go('/targets?period=2026-Q4');
@@ -217,12 +217,12 @@ describe('My targets: the toolbar and the cards\' period', () => {
 describe('My targets: the empty state', () => {
   it('says there are none yet and who sets them, with nothing to press, to a person with no team', async () => {
     await openTargets(signedIn({}, mine([])));
-    expect(screen.getByText(TARGETS.mine.empty.current)).toBeTruthy();
+    expect(screen.getByText(TARGETS.mine.empty.current('current', 'Q4 2026'))).toBeTruthy();
     expect(within(screen.getByRole('main')).queryByRole('button', { name: TARGETS.addEntry })).toBeNull();
     // the figures keep their place, as the skeleton drew them, and say there is nothing to open
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(screen.queryByRole('link', { name: TARGETS.tiles.showOnTrack })).toBeNull();
-    expect([...document.querySelectorAll('[data-component="kpi-strip-item"]')].filter((tile) => tile.textContent?.includes(TARGETS.tiles.noTargets))).toHaveLength(1);
+    expect([...document.querySelectorAll('[data-component="kpi-strip-item"]')].filter((tile) => tile.textContent?.includes(TARGETS.tiles.noTargets('current', 'Q4 2026')))).toHaveLength(1);
   });
 
   it('shows the figures of no targets as a dash and bare counts: no "0%", no "of 0", no unit and no colour (ui-standards 4)', async () => {
@@ -243,7 +243,7 @@ describe('My targets: the empty state', () => {
     expect(screen.getByRole('radiogroup', { name: TARGETS.views.label })).toBeTruthy();
     await press(TARGETS.mine.empty.teamAction);
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: 'team' }));
-    expect(await screen.findByText(TARGETS.team.empty.current)).toBeTruthy();
+    expect(await screen.findByText(TARGETS.team.empty.current('current', 'Q4 2026'))).toBeTruthy();
     // the header keeps its one filled action, and the empty card is one line with no button
     const set = screen.getAllByRole('button', { name: TARGETS.setTarget });
     expect(set).toHaveLength(1);

@@ -1,6 +1,7 @@
 // The four figures above a list. `figures` is null while loading, and the tiles keep their boxes.
 import { KpiStrip } from '@pms/ui';
 import type { ReactNode } from 'react';
+import type { PeriodState } from '../../../shared/period.ts';
 import { averageTone, countTone } from '../../../shared/status/kpiTone.ts';
 import { Kpi } from '../../_kit/Kpi.tsx';
 import { TARGETS } from '../copy.ts';
@@ -13,7 +14,7 @@ type Link = { href: string; linkText: string } | { href?: undefined; linkText?: 
  * The average achievement against the share of the period gone, then how many targets are on track, behind and due for an
  * entry, each "3 of 4", and each a link to the targets behind it. One value to a tile: nothing under it says the same again.
  */
-export function Tiles({ figures, search }: { figures: Headline | null; search: TargetsSearch }): ReactNode {
+export function Tiles({ figures, search, state = 'current', quarter = '' }: { figures: Headline | null; search: TargetsSearch; state?: PeriodState; quarter?: string }): ReactNode {
   const loading = figures === null;
   const total = figures?.total ?? 0;
   const none = total === 0 && !loading;
@@ -28,7 +29,7 @@ export function Tiles({ figures, search }: { figures: Headline | null; search: T
         {...(none ? {} : { unit: TARGETS.tiles.percentUnit })}
         tone={none || figures === null ? undefined : averageTone(average, figures.averageElapsed)}
         loading={loading}
-        {...(none ? { helper: TARGETS.tiles.noTargets } : { delta: { value: average - elapsed, unit: TARGETS.tiles.points(average - elapsed), period: TARGETS.tiles.vsPace(elapsed) } })}
+        {...(none ? { helper: TARGETS.tiles.noTargets(state, quarter) } : { delta: { value: average - elapsed, unit: TARGETS.tiles.points(average - elapsed), period: TARGETS.tiles.vsPace(elapsed) } })}
         href={none ? undefined : targetsHref(search, { pace: undefined, target: undefined, do: undefined })}
         linkText={TARGETS.tiles.showAll}
       />
