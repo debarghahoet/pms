@@ -108,6 +108,16 @@ async function openInsights(worker: FakeWorker, path = '/insights') {
   return app;
 }
 
+describe('Insights: who may open it', () => {
+  it('shows an employee the app\'s "Page not found" without asking the API (no refused read, no console error)', async () => {
+    const worker = signedIn({ capabilities: ['tasks.checkins'] as never[] }, read(() => OVERVIEW));
+    await openApp('/insights', worker);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Page not found'));
+    expect(reads(worker)).toBe(0);
+    expect(document.title).toBe('Page not found · PMS');
+  });
+});
+
 describe('Insights: the overview', () => {
   it('leads with the figures, then the week and what needs attention, each with the people behind it one press away', async () => {
     const worker = signedIn(MANAGER, read(() => OVERVIEW));
