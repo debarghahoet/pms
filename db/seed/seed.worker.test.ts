@@ -276,6 +276,8 @@ describe('the workspace demo data in the plain tier', () => {
     // each goal has its key result, and each key result is read at what its last update says
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_objective o WHERE NOT EXISTS (SELECT 1 FROM ws_key_result k WHERE k.objective_id = o.id)`)).n).toBe(0);
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k WHERE current_value <> COALESCE((SELECT u.value FROM ws_kr_update u WHERE u.key_result_id = k.id ORDER BY u.created_at DESC LIMIT 1), current_value)`)).n).toBe(0);
+    // every key result has a title of its own: never its goal's title with a word added
+    expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k JOIN ws_objective o ON o.id = k.objective_id WHERE k.title = o.title OR k.title LIKE o.title || '%' OR k.title LIKE '%: measure'`)).n).toBe(0);
     // a key result with no update for more than a fortnight (as of the seed's day), and one with updates in the last week
     const asOf = `${seed.asOf}T03:30:00.000Z`;
     expect((await one<{ n: number }>(`SELECT count(*) AS n FROM ws_key_result k WHERE (SELECT MAX(u.created_at) FROM ws_kr_update u WHERE u.key_result_id = k.id) < date(?1, '-14 days')`, asOf)).n).toBeGreaterThan(0);
