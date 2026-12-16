@@ -25,6 +25,7 @@ export function Tiles({ figures, search, state = 'current', quarter = '' }: { fi
     <KpiStrip>
       <Kpi
         label={TARGETS.tiles.average}
+        info={TARGETS.tiles.averageInfo}
         value={none ? TARGETS.tiles.noFigure : average}
         {...(none ? {} : { unit: TARGETS.tiles.percentUnit })}
         tone={none || figures === null ? undefined : averageTone(average, figures.averageElapsed)}

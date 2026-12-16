@@ -183,7 +183,7 @@ export const PERSON = {
   },
   toolbar: 'Person filters',
   /** The progress and achievement figures are this person's; the links under them open the team's lists, which are not filtered to one person, and say so. */
-  kpi: { ...KPI, held: '1:1s held', feedback: 'Feedback received', viewGoals: 'View all of the team’s goals', viewTargets: 'View all of the team’s targets' },
+  kpi: { ...KPI, achievementInfo: "The average achievement of this person's targets, each counted up to 100%.", held: '1:1s held', feedback: 'Feedback received', viewGoals: 'View all of the team’s goals', viewTargets: 'View all of the team’s targets' },
   cards: {
     goals: {
       title: 'Goals',

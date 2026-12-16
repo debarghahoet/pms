@@ -2,7 +2,7 @@
 import type { WsFeedbackGivenEntry } from '@pms/contracts/api';
 import type { DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDateTime } from '../../../format.ts';
+import { formatEventDate } from '../../../format.ts';
 import { PersonCell } from '../common/PersonCell.tsx';
 import { FEEDBACK } from '../copy.ts';
 import { requestHref } from './requestHref.ts';
@@ -12,7 +12,7 @@ export function GivenList({ rows }: { rows: readonly WsFeedbackGivenEntry[] }): 
   const columns: DataTableColumn<WsFeedbackGivenEntry>[] = [
     { id: 'to', header: FEEDBACK.table.person, cell: (row) => <PersonCell person={row.subject} /> },
     { id: 'sharing', header: FEEDBACK.table.sharing, cell: (row) => (row.sharedWithManager ? FEEDBACK.status.shared : FEEDBACK.status.notShared) },
-    { id: 'when', header: FEEDBACK.table.when, cell: (row) => formatDateTime(row.givenAt) },
+    { id: 'when', header: FEEDBACK.table.when, cell: (row) => formatEventDate(row.givenAt) },
   ];
   return (
     <TableCard

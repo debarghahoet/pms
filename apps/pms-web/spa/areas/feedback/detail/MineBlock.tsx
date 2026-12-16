@@ -6,7 +6,7 @@ import { Block } from '../common/Block.tsx';
 import { ReviewerStateChip } from '../common/StateChips.tsx';
 import text from '../common/text.module.css';
 import { FEEDBACK } from '../copy.ts';
-import { formatDateTime } from '../../../format.ts';
+import { formatEventDate } from '../../../format.ts';
 import styles from './detail.module.css';
 
 export function MineBlock({ detail, mine }: { detail: WsFeedbackDetail; mine: NonNullable<WsFeedbackDetail['mine']> }): ReactNode {
@@ -14,7 +14,7 @@ export function MineBlock({ detail, mine }: { detail: WsFeedbackDetail; mine: No
     <Block title={FEEDBACK.drawer.yourAnswer}>
       <div className={styles.chips}>
         <ReviewerStateChip state={mine.state} requestState={detail.state} dueOn={detail.dueOn} />
-        {mine.submittedAt === null ? null : <span className={text.muted}>{FEEDBACK.drawer.submittedAt(formatDateTime(mine.submittedAt))}</span>}
+        {mine.submittedAt === null ? null : <span className={text.muted}>{FEEDBACK.drawer.submittedAt(formatEventDate(mine.submittedAt))}</span>}
       </div>
       {mine.state === 'pending' && detail.state === 'open' ? <p className={text.muted}>{FEEDBACK.drawer.notStarted}</p> : null}
       {mine.withheld ? <InlineMessage variant="info">{FEEDBACK.drawer.withheld}</InlineMessage> : null}

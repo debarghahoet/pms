@@ -101,6 +101,14 @@ export function formatDateTime(instant: string): string {
   return `${formatDate(istDateOf(instant))} ${formatTime(instant)}`;
 }
 
+/**
+ * The day an event happened (a release, a submission, a feedback given), as every list and status line says it: "Fri 11 Dec", with the year only
+ * outside the current one. No time and no zone; the activity timelines, which show the order within a day, keep `formatDateTime`.
+ */
+export function formatEventDate(instant: string, options: DateFormatOptions = {}): string {
+  return formatDate(istDateOf(instant), { ...options, dense: true });
+}
+
 const count = new Intl.NumberFormat(LOCALE);
 
 /** A whole count in the Indian number format ("1,20,000"), as every screen writes one. */

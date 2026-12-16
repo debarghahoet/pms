@@ -2,7 +2,7 @@
 import type { WsFeedbackAboutMe } from '@pms/contracts/api';
 import type { DataTableColumn } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate, istDateOf } from '../../../format.ts';
+import { formatEventDate } from '../../../format.ts';
 import { PersonCell } from '../common/PersonCell.tsx';
 import { RequestStateChip } from '../common/StateChips.tsx';
 import { FEEDBACK } from '../copy.ts';
@@ -14,7 +14,7 @@ export function AboutList({ rows }: { rows: readonly WsFeedbackAboutMe[] }): Rea
     { id: 'from', header: FEEDBACK.table.from, cell: (row) => <PersonCell person={row.requestedBy} /> },
     { id: 'type', header: FEEDBACK.table.type, cell: (row) => FEEDBACK.status.kind[row.kind] },
     { id: 'status', header: FEEDBACK.table.status, cell: (row) => <RequestStateChip state={row.state} /> },
-    { id: 'when', header: FEEDBACK.table.released, cell: (row) => (row.releasedAt === null ? FEEDBACK.table.notReleased : formatDate(istDateOf(row.releasedAt), { dense: true })) },
+    { id: 'when', header: FEEDBACK.table.released, cell: (row) => (row.releasedAt === null ? FEEDBACK.table.notReleased : formatEventDate(row.releasedAt)) },
   ];
   return (
     <TableCard

@@ -3,7 +3,7 @@
 import type { WsReviewDetail } from '@pms/contracts/api';
 import { PlainText, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDateTime } from '../../../../format.ts';
+import { formatEventDate } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
 import { Muted, Note, Stack } from '../../components/layout.tsx';
 import { REVIEWS } from '../../copy.ts';
@@ -21,7 +21,7 @@ export function SelfView({ detail }: { detail: WsReviewDetail }): ReactNode {
   });
   return (
     <Stack>
-      <Muted as="p">{self.submittedAt === null ? (stageIndex(cycle.state) > stageIndex('self_review') ? S.draftClosed : S.draftNote) : S.sentOn(formatDateTime(self.submittedAt))}</Muted>
+      <Muted as="p">{self.submittedAt === null ? (stageIndex(cycle.state) > stageIndex('self_review') ? S.draftClosed : S.draftNote) : S.sentOn(formatEventDate(self.submittedAt))}</Muted>
       <SummaryList
         emptyValue={REVIEWS.none}
         items={[...items, { id: 'suggested', term: S.suggested, value: <GradeChip label={labelOf(cycle.gradeScale, self.suggestedGrade)} tier={tierOf(cycle.gradeScale, self.suggestedGrade)} /> }]}

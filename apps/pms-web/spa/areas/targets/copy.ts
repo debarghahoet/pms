@@ -52,6 +52,8 @@ export const TARGETS = {
     behind: 'Behind pace',
     due: 'Entry due',
     average: 'Average achievement',
+    /** The average counts each target up to 100%, so one at 105% adds 100: said in the tile's info tooltip, as My team says it. */
+    averageInfo: 'The average achievement of the targets listed, each counted up to 100%.',
     /** "of 6" after a count; undefined when the total is 0 (a count out of nothing shows the count alone). */
     ofTotal: (total: number): string | undefined => (total > 0 ? `of ${total}` : undefined),
     /** The figure of an average over no targets. Its line is `noTargets`. */

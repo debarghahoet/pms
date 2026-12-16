@@ -3,7 +3,7 @@
 import type { WsFeedbackResults } from '@pms/contracts/api';
 import { Card, EmptyCard } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDateTime } from '../../../format.ts';
+import { formatEventDate } from '../../../format.ts';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { DashRow } from '../../_kit/dash.tsx';
 import { AnswerList } from '../common/AnswerList.tsx';
@@ -21,7 +21,7 @@ function ResponseBody({ response, questions }: { response: Response; questions: 
   return (
     <>
       <AnswerList questions={questions} answers={response.answers} />
-      {response.submittedAt === null ? null : <p className={text.muted}>{FEEDBACK.results.submittedOn(formatDateTime(response.submittedAt))}</p>}
+      {response.submittedAt === null ? null : <p className={text.muted}>{FEEDBACK.results.submittedOn(formatEventDate(response.submittedAt))}</p>}
     </>
   );
 }

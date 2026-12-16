@@ -32,6 +32,7 @@ export function PersonKpis({ data }: { data: WsTeamPerson }): ReactNode {
       />
       <Kpi
         label={K.achievement}
+        info={K.achievementInfo}
         value={noTargets ? NO_FIGURE : targets.averageAchievement}
         tone={noTargets ? undefined : averageTone(targets.averageAchievement, elapsed)}
         {...(noTargets ? {} : { unit: '%' })}
