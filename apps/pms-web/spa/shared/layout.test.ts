@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // The workspace's page layout primitives (docs/dev/workspace-ui.md). PageError's button is exercised in the app, by
 // areas/home/pages.test.ts.
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { createElement as h } from 'react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { type ReactElement, Suspense, createElement as h, use } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CardGrid, Page, PageEmpty, PageError, PageSkeleton, Section } from './layout.tsx';
 
@@ -21,12 +21,13 @@ async function css(): Promise<string> {
 
 describe('Page: data arriving', () => {
   const body = (): Element | null => document.querySelector('[data-component="page"] > div:last-child');
+  const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
 
   it('fades in (--motion-fast) only when it replaces a skeleton page, never when it is drawn with its data', async () => {
     const skeleton = render(h(Page, { title: 'Goals', busy: true }));
     expect(body()?.getAttribute('data-motion')).toBeNull();
     skeleton.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 5)); // a skeleton that has gone is forgotten once the next page has been drawn
+    await tick(); // a skeleton that has gone is forgotten once the commit that removed it is over
     render(h(Page, { title: 'Goals' }, h('p', null, 'Data')));
     expect(body()?.getAttribute('data-motion')).toBeNull(); // a later visit, or a page whose data was ready: no animation
   });
@@ -35,6 +36,45 @@ describe('Page: data arriving', () => {
     const { rerender } = render(h('div', null, h(Page, { key: 'pending', title: 'Goals', busy: true })));
     rerender(h('div', null, h(Page, { key: 'real', title: 'Goals' }, h('p', null, 'Data'))));
     expect(body()?.getAttribute('data-motion')).toBe('arrive');
+  });
+
+  it('fades in again on every change from a skeleton to content, the page staying mounted under it (a change of quarter), and each fade ends by itself', async () => {
+    let release: () => void = () => undefined;
+    const waits = (): Promise<void> => new Promise<void>((resolve) => (release = resolve));
+    let waiting: Promise<void> | null = null;
+    function Suspender(): null {
+      if (waiting) use(waiting);
+      return null;
+    }
+    const fallback = (): ReactElement => h(Page, { title: 'Goals', busy: true });
+    const { rerender } = render(h(Suspense, { fallback: fallback() }, h(Page, { title: 'Goals' }, h('p', null, 'Data'), h(Suspender))));
+    const page = document.querySelector('[data-component="page"]');
+    expect(body()?.getAttribute('data-motion')).toBeNull(); // drawn with its data: no fade
+    for (let change = 0; change < 2; change += 1) {
+      waiting = waits(); // the next quarter's read: the boundary shows the skeleton and keeps the page, hidden, under it
+      await act(async () => rerender(h(Suspense, { fallback: fallback() }, h(Page, { title: 'Goals' }, h('p', null, `Data ${change}`), h(Suspender)))));
+      expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+      waiting = null;
+      await act(async () => release());
+      await tick();
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+      expect(document.querySelector('[data-component="page"]')).toBe(page); // the same page, revealed: not a new one
+      expect(body()?.getAttribute('data-motion')).toBe('arrive');
+      act(() => void body()?.dispatchEvent(new Event('animationend')));
+      expect(body()?.getAttribute('data-motion')).toBeNull(); // done: a later reveal never replays it
+    }
+  });
+
+  it('never fades while a change of page cross-fades, so nothing animates twice', () => {
+    const matches = document.documentElement.matches.bind(document.documentElement);
+    document.documentElement.matches = ((selector: string) => selector === ':active-view-transition-type(page)' || matches(selector)) as typeof matches;
+    try {
+      const { rerender } = render(h('div', null, h(Page, { key: 'pending', title: 'Goals', busy: true })));
+      rerender(h('div', null, h(Page, { key: 'real', title: 'Goals' }, h('p', null, 'Data'))));
+      expect(body()?.getAttribute('data-motion')).toBeNull();
+    } finally {
+      document.documentElement.matches = matches;
+    }
   });
 });
 

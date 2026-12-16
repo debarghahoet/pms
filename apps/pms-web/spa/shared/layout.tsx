@@ -1,9 +1,9 @@
 // The workspace's page layout primitives (docs/dev/workspace-ui.md): a page with its header, sections, a card grid,
 // and the three states every read has besides its data: loading, failed and empty. Every workspace page is built from
 // these, so the pages line up and a page's skeleton stands in the boxes its data lands in.
-import { Card, EmptyState, InlineMessage, PageHeader, type PageHeaderProps, type PlaceholderSpec, SKELETON_ROWS, SkeletonBar, cx } from '@pms/ui';
+import { Card, EmptyState, InlineMessage, PageHeader, type PageHeaderProps, type PlaceholderSpec, SKELETON_ROWS, SkeletonBar, SkeletonNow, cx } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
-import { type ReactElement, type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactElement, type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { TryAgain } from '../routing/outcomes.tsx';
 import { PAGE_STATES } from './copy.ts';
 import styles from './layout.module.css';
@@ -23,30 +23,65 @@ export interface PageProps extends PageHeaderProps {
 }
 
 /**
- * True while a skeleton page is on the screen. The page that replaces it is data arriving, and fades in (Motion: the
- * skeleton's boxes are the content's boxes, so the content only fades in). A page drawn with its data at once (a visit
- * to cached data, or a change of page) does not: the page change has its own fade, and nothing animates twice.
+ * True from the moment a skeleton page leaves the screen until the end of the commit that removed it, which is when the page that
+ * replaces it is drawn: data arriving. The content then only fades in (Motion: the skeleton's boxes are the content's boxes). A page
+ * drawn with its data at once (a visit to cached data) does not fade, and nor does a change of page whose own cross-fade is running,
+ * so nothing animates twice. A skeleton leaves in a layout effect's clean-up, which React runs before the layout effects of whatever
+ * the same commit draws, and the microtask ends the window once the commit is over.
  */
-let skeletonUp = false;
+let skeletonLeft = false;
+
+/** A page change's cross-fade is in the air: the browser's view transition of the router (routing/pageTransition.tsx). */
+function pageTransitionRunning(): boolean {
+  try {
+    return document.documentElement.matches(':active-view-transition-type(page)');
+  } catch {
+    return false; // a browser without view transition types has no such cross-fade
+  }
+}
+
+/**
+ * Runs the arrive fade (motion.css's `[data-motion="arrive"]`: opacity, `--motion-fast`) on `element` once, from its first frame. The
+ * attribute is taken off again when the fade ends, so a later reveal of the same page never replays it.
+ */
+function arrive(element: HTMLElement): void {
+  if (element.hasAttribute('data-motion')) {
+    element.removeAttribute('data-motion');
+    void element.offsetWidth; // the style is read once without the animation, so setting it again restarts it
+  }
+  element.setAttribute('data-motion', 'arrive');
+  const done = (): void => {
+    element.removeAttribute('data-motion');
+    element.removeEventListener('animationend', done);
+    element.removeEventListener('animationcancel', done);
+  };
+  element.addEventListener('animationend', done);
+  element.addEventListener('animationcancel', done);
+}
 
 /** A page: its header (the one `<h1>`, which also names the tab), then its sections. */
 export function Page({ width = 'wide', busy = false, children, ...header }: PageProps): ReactElement {
-  const [arrives] = useState(() => !busy && skeletonUp);
-  useEffect(() => {
-    skeletonUp = busy;
-    return busy
-      ? () => {
-          setTimeout(() => {
-            skeletonUp = false;
-          }, 0);
-        }
-      : undefined;
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (busy) {
+      return () => {
+        skeletonLeft = true;
+        queueMicrotask(() => {
+          skeletonLeft = false;
+        });
+      };
+    }
+    // at the page's first draw, and again when the browser reveals it from under its skeleton (a change of quarter keeps the page
+    // mounted, hidden, while the skeleton is up): this commit is data arriving if a skeleton left in it
+    if (skeletonLeft && body.current && !pageTransitionRunning()) arrive(body.current);
+    return undefined;
   }, [busy]);
   return (
     <div className={styles.page} data-width={width} data-component="page">
       <PageHeader {...header} />
-      <div className={styles.body} {...(busy ? { 'aria-busy': true, 'data-skeleton': 'shown' } : {})} {...(arrives ? { 'data-motion': 'arrive' } : {})}>
-        {children}
+      <div ref={body} className={styles.body} {...(busy ? { 'aria-busy': true, 'data-skeleton': 'shown' } : {})}>
+        {/* a page's skeleton has been waited for already (the router's 300 ms, or the visit's first paint): its figures and tables show their bars with it */}
+        {busy ? <SkeletonNow>{children}</SkeletonNow> : children}
       </div>
     </div>
   );

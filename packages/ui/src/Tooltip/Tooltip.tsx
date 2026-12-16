@@ -44,7 +44,7 @@ export function Tooltip({ content, children, focusable = false, placement = 'top
   return (
     <TooltipTrigger delay={delay} closeDelay={0} isDisabled={disabled} {...(isOpen !== undefined ? { isOpen } : {})} {...(onOpenChange ? { onOpenChange } : {})}>
       {focusable ? <Focusable>{children as ReactElement<DOMAttributes<FocusableElement>, string>}</Focusable> : children}
-      <AriaTooltip placement={placement} offset={placement === 'start' || placement === 'end' ? TOOLTIP_OFFSET.beside : TOOLTIP_OFFSET.vertical} className={cx(styles.root, className)} style={STACKING} data-component="tooltip">
+      <AriaTooltip placement={placement} offset={placement === 'start' || placement === 'end' ? TOOLTIP_OFFSET.beside : TOOLTIP_OFFSET.vertical} className={cx(styles.root, className)} style={STACKING} data-component="tooltip" data-motion="arrive">
         {content}
       </AriaTooltip>
     </TooltipTrigger>

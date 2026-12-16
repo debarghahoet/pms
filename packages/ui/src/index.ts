@@ -48,7 +48,7 @@ export { Select, SelectItem, SelectSection } from './Select/Select.tsx';
 export type { SelectItemProps, SelectProps, SelectSectionProps } from './Select/Select.tsx';
 export { SessionDialog, formatCountdown } from './SessionDialog/SessionDialog.tsx';
 export type { SessionDialogProps, SessionStatus } from './SessionDialog/SessionDialog.tsx';
-export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, useSkeleton } from './Skeleton/Skeleton.tsx';
+export { SKELETON_DELAY_MS, SKELETON_ROWS, SkeletonBar, SkeletonNow, useSkeleton } from './Skeleton/Skeleton.tsx';
 export type { SkeletonBarProps, SkeletonRegionProps } from './Skeleton/Skeleton.tsx';
 export { SummaryList } from './SummaryList/SummaryList.tsx';
 export type { SummaryItem, SummaryListProps } from './SummaryList/SummaryList.tsx';

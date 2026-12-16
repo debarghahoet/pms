@@ -247,11 +247,12 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
       answer = resolve;
     });
     mount('/tasks', fakeWorker({ 'GET /api/v1/session': () => ready.then(() => json(SESSION)) }));
-    // after 300 ms (UX-29): the signed-in frame's shape with stand-in rows; its mark is not a control until the session is in
+    // from the first paint: the signed-in frame's shape and the page's skeleton under its title; the mark is not a control until the session is in
     await waitFor(() => expect(document.querySelector('[data-component="app-shell"][data-variant="pending"]')).not.toBeNull());
     expect(document.querySelectorAll('main')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).toBeNull();
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect((await screen.findByRole('heading', { level: 1, name: 'My tasks' })).closest('main')).not.toBeNull();
+    expect(document.querySelector('main [aria-busy="true"]')).not.toBeNull();
     expect(document.title).toBe('My tasks · PMS'); // the route's title while it loads (11 §11.4 rule 3)
     await act(async () => answer());
     expect(await heading('My tasks')).toBeTruthy();
@@ -379,7 +380,8 @@ describe('the signed-in shell (CMP-64, CMP-65)', () => {
     const { router } = mount(`/check-ins/${id}`, worker);
     expect(await heading('Sign in')).toBeTruthy();
     observer.disconnect();
-    expect([...titles]).toEqual(['Sign in']);
+    // the record's skeleton names its page while it loads (the first paint of a visit); no error page, and no other heading, ever shows
+    expect([...titles].sort()).toEqual(['Check-in', 'Sign in']);
     expect(router.state.location.search).toEqual({ return: `/check-ins/${id}` });
   });
 

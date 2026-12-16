@@ -67,4 +67,9 @@
     letter-spacing: var(--text-ui-tracking);
     overflow-wrap: anywhere;
   }
+  /* a skeleton's bar stands where the line will be: as wide as a short line, since a share of a line that has no width yet is nothing */
+  .metaText:has(> [data-component="skeleton-bar"]) {
+    inline-size: calc(var(--space-16) * 3);
+    max-inline-size: 100%;
+  }
 }

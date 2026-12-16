@@ -15,13 +15,12 @@
     line-height: var(--text-sm-lh);
     letter-spacing: var(--text-sm-tracking);
     overflow-wrap: anywhere;
-    /* a tooltip fades in beside its trigger, with no movement (Motion); it fades out at once, with the exit easing */
+    /* a tooltip fades in beside its trigger, with no movement (Motion): motion.css's arrive fade, set by the component, which runs when
+       the tooltip is drawn, so the next tooltip of a warm pointer fades in too (React Aria draws that one without its entering state);
+       it fades out at once, by this transition, with the exit easing */
     transition-property: opacity;
     transition-duration: var(--motion-fast);
     transition-timing-function: var(--motion-ease);
-  }
-  .root[data-entering] {
-    opacity: 0;
   }
   .root[data-exiting] {
     opacity: 0;

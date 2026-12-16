@@ -3,10 +3,11 @@
 // page's own header, toolbar, figures and rows of cards at the same row heights, with bars where the data's words will be, so
 // the loaded page lands in the same boxes. What depends on who the person is (their getting-started list, a manager's or an
 // admin's block) is not drawn: it arrives below what is always there.
-import { Card, KpiStrip, SkeletonBar, Toolbar } from '@pms/ui';
+import { Button, Card, Icon, KpiStrip, Menu, SkeletonBar, Toolbar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { istToday } from '../../format.ts';
+import { PAGE_STATES } from '../../shared/copy.ts';
 import { Page } from '../../shared/layout.tsx';
 import { periodState, quarterKeyOf } from '../../shared/period.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
@@ -46,7 +47,22 @@ export function HomePending(): ReactNode {
   const running = period === '' || periodState(period, quarterKeyOf(istToday())) === 'current';
   const attentionTitle = running ? H.attention.title : H.attention.titleToday;
   return (
-    <Page title={H.title} meta={<SkeletonBar width="40%" />} busy>
+    // the header holds the loaded page's boxes: the greeting's line, the primary action (pending, at its usual words; a person with no goal yet
+    // or an admin of an empty workspace has other words) and the overflow menu
+    <Page
+      title={H.title}
+      meta={<SkeletonBar width="60%" />}
+      busy
+      actions={
+        <>
+          <Button variant="primary" isPending pendingLabel={PAGE_STATES.reloading}>
+            <Icon name="line-chart" />
+            {H.primary.updateProgress}
+          </Button>
+          <Menu kind="more" label={H.moreActions} items={[{ id: 'schedule', label: H.secondary, href: '/one-on-ones?schedule=new' }]} />
+        </>
+      }
+    >
       <Dash>
         <Toolbar aria-label={H.period.label} end={<PeriodControl period={period} periods={[]} />} />
         <KpiStrip>

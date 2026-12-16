@@ -1,10 +1,22 @@
-import { type CSSProperties, type ReactElement, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactElement, type ReactNode, createContext, useContext, useEffect, useState } from 'react';
 import styles from './Skeleton.module.css';
 
 /** UX-29, 09 §3.7: nothing shows for the first 300 ms of a load. */
 export const SKELETON_DELAY_MS = 300;
 /** 11 §11.6 rule 4: a list's skeleton shows 5 rows and owns everything below it in its region. */
 export const SKELETON_ROWS = 5;
+
+/**
+ * How long a loading region waits before it shows its bars. A page's skeleton is on the screen only because its page was already
+ * waited for (the router's 300 ms, or the first paint of a visit, which is drawn at once), so its regions show with it: they sit in
+ * `SkeletonNow` and wait for nothing.
+ */
+const SkeletonDelay = createContext<number>(SKELETON_DELAY_MS);
+
+/** Every loading region inside shows its bars from its first frame. For a page's skeleton, which has been waited for already. */
+export function SkeletonNow({ children }: { children?: ReactNode }): ReactElement {
+  return <SkeletonDelay value={0}>{children}</SkeletonDelay>;
+}
 
 export interface SkeletonRegionProps {
   'aria-busy'?: true;
@@ -24,17 +36,18 @@ const PENDING: CSSProperties = { visibility: 'hidden' };
  * labels (`shown`). Merge `style` if the region has its own.
  */
 export function useSkeleton(loading: boolean): SkeletonRegionProps {
-  const [shown, setShown] = useState(false);
+  const delay = useContext(SkeletonDelay);
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    if (!loading) return undefined;
-    const timer = setTimeout(() => setShown(true), SKELETON_DELAY_MS);
+    if (!loading || delay === 0) return undefined;
+    const timer = setTimeout(() => setWaited(true), delay);
     return () => {
       clearTimeout(timer);
-      setShown(false);
+      setWaited(false);
     };
-  }, [loading]);
+  }, [loading, delay]);
   if (!loading) return {};
-  return shown ? { 'aria-busy': true, 'data-skeleton': 'shown' } : { 'aria-busy': true, 'data-skeleton': 'pending', style: PENDING };
+  return waited || delay === 0 ? { 'aria-busy': true, 'data-skeleton': 'shown' } : { 'aria-busy': true, 'data-skeleton': 'pending', style: PENDING };
 }
 
 export interface SkeletonBarProps {

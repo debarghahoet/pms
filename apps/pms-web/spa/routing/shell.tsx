@@ -7,9 +7,12 @@ import {
   createRootRouteWithContext,
   createRoute,
   useLocation,
+  useMatches,
+  useRouter,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
-import { type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import type { Session } from '@pms/contracts/api';
 import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { TourHost } from '../shared/tour/TourHost.tsx';
 // the banner's own file, not the folder's index, which reaches this shell back through the workspace hook
@@ -84,13 +87,19 @@ function PublicLayout(): ReactNode {
   );
 }
 
-/** Every signed-in page. Its `beforeLoad` is the session bootstrap; nothing under it loads first. */
+/**
+ * Every signed-in page. Its `beforeLoad` is the session bootstrap; nothing under it loads first. The layout is also its own
+ * `pendingComponent`: the router keeps a pending layout on the screen until the whole route has loaded (a child's own pending
+ * component is never offered while the layout's is up), so the shell it draws while loading is the same component the loaded
+ * page sits in, and the page's skeleton is drawn in its place from the first paint (`SignedInLayout`, below).
+ */
 export const signedInLayout = createRoute({
   getParentRoute: () => rootRoute,
   id: 'signed-in',
   beforeLoad: async ({ context, location }) => ({ session: await bootstrapSession(context, location) }),
-  // a bootstrap slower than 300 ms shows the signed-in frame's shape (the sidebar, the top bar), then the shell paints once (12 CMP-64 states)
-  pendingComponent: () => <AppShell variant="pending" homeHref={SITE_HOME} banners={environmentBanner()} />,
+  // the frame is drawn at once (no 300 ms wait): the first paint of a visit is the shell's shape and the page's skeleton (12 CMP-64 states)
+  pendingMs: 0,
+  pendingComponent: SignedInLayout,
   // no session to draw a navigation from: the outcome in the minimal frame
   errorComponent: (props: ErrorComponentProps) => (
     <AppShell variant="minimal" homeHref={SITE_HOME} banners={environmentBanner()}>
@@ -100,12 +109,29 @@ export const signedInLayout = createRoute({
   component: SignedInLayout,
 });
 
+/**
+ * The page a layout that is still loading shows: the route's own skeleton (its `pendingComponent`), in the page's box, under the
+ * route's title. Before the session is in, the person's role is unknown, so it is drawn for no role at all and redrawn (a new
+ * element, so nothing is seen to move) once the session says which parts the role adds.
+ */
+function PendingPage({ known }: { known: boolean }): ReactNode {
+  const router = useRouter();
+  const matches = useMatches();
+  const leaf = matches.at(-1);
+  const Skeleton = leaf === undefined || leaf.routeId === signedInLayout.id ? undefined : router.routesById[leaf.routeId]?.options.pendingComponent;
+  return <Fragment key={known ? 'known' : 'unknown'}>{Skeleton ? <Skeleton /> : null}</Fragment>;
+}
+
 function SignedInLayout(): ReactNode {
-  const { api, system, queryClient, session } = signedInLayout.useRouteContext();
+  const context = signedInLayout.useRouteContext();
+  const { api, system, queryClient } = context;
+  // the bootstrap's answer, or none while it is still running (the layout is on the screen as its own pending component)
+  const session: Session | undefined = context.session;
+  const loading = signedInLayout.useMatch({ select: (match) => match.status === 'pending' });
   const state = useSyncExternalStore(system.subscribe, system.getSnapshot);
   const location = useLocation();
-  const items = useMemo(() => navFor(session.capabilities), [session]);
-  const groups = useMemo(() => navGroupsFor(session.capabilities), [session]);
+  const items = useMemo(() => (session ? navFor(session.capabilities) : []), [session]);
+  const groups = useMemo(() => (session ? navGroupsFor(session.capabilities) : []), [session]);
   const current = currentNavItem(items, location.pathname, location.searchStr);
   // Maintenance at the layout's first paint (the session's `locked` mode) is the visit's first page, not an arrival.
   const painted = useRef(false);
@@ -115,9 +141,21 @@ function SignedInLayout(): ReactNode {
 
   const gone = useSessionEnd(state.session, system, queryClient);
 
+  // before the session is in: the frame's shape, with a ghost navigation (its mark is not a control), and the page's skeleton
+  if (!session) {
+    return (
+      <AppShell key="pending" variant="pending" homeHref={SITE_HOME} banners={environmentBanner()}>
+        <PageOutlet>
+          <PendingPage known={false} />
+        </PageOutlet>
+      </AppShell>
+    );
+  }
+
   return (
     <>
       <AppShell
+        key="signed-in"
         variant="signed-in"
         homeHref={SITE_HOME}
         nav={<RoleNav groups={groups} current={current} />}
@@ -133,12 +171,15 @@ function SignedInLayout(): ReactNode {
         notice={systemNotice(state.notice, api)}
       >
         {/* the one box a page change cross-fades (pageTransition.tsx); the header above it never animates */}
-        <PageOutlet>{state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : gone ? null : <Outlet />}</PageOutlet>
+        <PageOutlet>
+          {state.maintenance ? <MaintenancePage api={api} arrived={painted.current} /> : gone ? null : loading ? <PendingPage known /> : <Outlet />}
+        </PageOutlet>
       </AppShell>
       {/* once per signed-in page, outside the routed content: toast() from any screen lands here, and the tours run here.
-          No tour while the PMS is in maintenance: its preferences read would answer, and any answer ends that page. */}
+          No tour while the PMS is in maintenance: its preferences read would answer, and any answer ends that page. Nor while the
+          page is still a skeleton: the tour points at the page's own landmarks. */}
       <ToastRegion />
-      {state.maintenance || gone ? null : <TourHost api={api} session={session} />}
+      {state.maintenance || gone || loading ? null : <TourHost api={api} session={session} />}
     </>
   );
 }
