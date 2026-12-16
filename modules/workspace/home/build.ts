@@ -366,24 +366,25 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     const progressOf = (g: GoalRecord): number => Math.round(goalProgress(g, new Map(), null) ?? 0);
     // The reports to look at first are My team's: who needs a look, and in what order, is the contract's one rule (`attentionKinds`), the one the team page's
     // table and drawer and a person's page use, over the same counts, so Home never lists someone the drawer says needs nothing, nor the other way round.
-    const members = teamMembers(ctx, key, teamAt);
+    const { members, quarter, live } = teamMembers(ctx, key, teamAt);
+    // the list is today's whoever the quarter chosen (it is a to-do list), so each row's goals and progress are the running quarter's as well
     const people = members
       .filter((member) => needsAttention(member.attention))
       .sort((a, b) => moreAttention(a.attention, b.attention) || a.person.displayName.localeCompare(b.person.displayName))
       .slice(0, 6)
       .map((member) => ({
         person: { id: member.person.id, displayName: member.person.displayName },
-        goals: member.goals,
-        averageProgress: member.goalProgress,
+        goals: live.get(member.person.id)?.goals ?? 0,
+        averageProgress: live.get(member.person.id)?.averageProgress ?? null,
         targetsBehind: member.attention.targetsBehind,
         attention: member.attention,
       }));
     team = {
       reports: reportRows.length,
       averageProgress: meanOfPercents(teamGoals.map(progressOf)),
-      // the summary adds up the same per-person counts the list beside it shows (one attention rule), so its totals always match the rows
-      goalsAtRisk: members.reduce((sum, member) => sum + member.attention.goalsAtRisk, 0),
-      targetsBehind: members.reduce((sum, member) => sum + member.attention.targetsBehind, 0),
+      // the summary follows the quarter chosen, as the average beside it does: the goals at risk or off track and the targets behind pace of that quarter
+      goalsAtRisk: quarter.goalsAtRisk,
+      targetsBehind: quarter.targetsBehind,
       approvalsWaiting,
       assessmentsWaiting: assessmentRows.reduce((sum, r) => sum + num(r.n), 0),
       people,

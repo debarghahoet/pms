@@ -21,7 +21,8 @@ const idOf = async (employeeNumber: string): Promise<string> => {
 
 const team = async (personId: string, query: Record<string, string> = {}) => call<WsTeam>(teamEndpoints, 'API-360', await ctxFor(personId, { now: NOW }), { query });
 const home = async (personId: string) => call<WsHome>(homeEndpoints, 'API-330', await ctxFor(personId, { now: NOW }), { query: {} });
-const person = async (viewer: string, subject: string) => call<WsTeamPerson>(teamEndpoints, 'API-361', await ctxFor(viewer, { now: NOW }), { params: { id: subject } });
+const person = async (viewer: string, subject: string, query: Record<string, string> = {}) =>
+  call<WsTeamPerson>(teamEndpoints, 'API-361', await ctxFor(viewer, { now: NOW }), { params: { id: subject }, query });
 
 let managerA: string; // Tech Manager A, who manages Tech Engineer 07 and 01 among others
 let engineer07: string;
@@ -60,7 +61,18 @@ describe('the seed gives a manager\'s team every card', () => {
     expect(p.targets.items.length).toBeGreaterThan(0);
     expect(p.oneOnOnes.meetings.length).toBeGreaterThan(0);
     expect(p.review).not.toBeNull();
-    expect(p.grades.length).toBeGreaterThan(0);
+    // a grade is shown in the quarter its cycle covers
+    const graded = await env.DB.prepare(
+      `SELECT c.name, c.period_from, c.period_to FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id
+        WHERE r.subject_person_id = ?1 AND r.published_at IS NOT NULL AND r.final_grade IS NOT NULL ORDER BY c.period_from DESC LIMIT 1`,
+    )
+      .bind(engineer07)
+      .first<{ name: string; period_from: string; period_to: string }>();
+    expect(graded, 'a published grade').not.toBeNull();
+    const month = Number((graded?.period_to ?? '').slice(5, 7));
+    const quarter = `${(graded?.period_to ?? '').slice(0, 4)}-Q${Math.ceil(month / 3)}`;
+    const then = await person(managerA, engineer07, { period: quarter });
+    expect(then.grades.map((g) => g.cycleName)).toContain(graded?.name);
     // a report with a check-in held shows its date (not everyone has one: some were missed)
     const held = (await team(managerA)).people.find((m) => m.lastCheckinOn !== null);
     expect(held).toBeDefined();
@@ -163,5 +175,36 @@ describe('one average and one change, wherever goal progress is shown', () => {
     // a person's page and the team's table read the same average of the same goals as Home does for that person
     const page = await person(managerA, engineer07);
     expect(page.goals.averageProgress).toBe((await home(engineer07)).goals.averageProgress);
+  });
+});
+
+describe('no date of another quarter on a quarter\'s pages (the attention list is the one exception: it is today\'s)', () => {
+  const inside = (date: string | null, from: string, to: string): boolean => date === null || (date >= from && date <= to);
+
+  it.each([
+    ['2025-Q1', '2025-01-01', '2025-03-31'],
+    ['2026-Q3', '2026-07-01', '2026-09-30'],
+    ['2027-Q2', '2027-04-01', '2027-06-30'],
+    ['2026-Q4', '2026-10-01', '2026-12-31'],
+  ])('%s: the last 1:1, the next one, the last check-in, the meetings and the review cycle are inside it', async (period, from, to) => {
+    const now = await team(managerA);
+    const t = await team(managerA, { period });
+    expect(t.attention).toEqual(now.attention);
+    for (const m of t.people) {
+      expect(inside(m.lastOneOnOneOn, from, to), `${m.person.displayName} last 1:1 ${m.lastOneOnOneOn}`).toBe(true);
+      expect(inside(m.nextOneOnOneOn, from, to), `${m.person.displayName} next 1:1`).toBe(true);
+      expect(inside(m.lastCheckinOn, from, to), `${m.person.displayName} last check-in ${m.lastCheckinOn}`).toBe(true);
+      const page = await person(managerA, m.person.id, { period });
+      expect(page.checkins.lastOn).toBe(m.lastCheckinOn);
+      expect(inside(page.checkins.nextDueOn, from, to), `${m.person.displayName} next due ${page.checkins.nextDueOn}`).toBe(true);
+      expect(inside(page.oneOnOnes.lastOn, from, to)).toBe(true);
+      for (const meeting of page.oneOnOnes.meetings) expect(inside(meeting.scheduledOn, from, to), `${m.person.displayName} meeting ${meeting.scheduledOn}`).toBe(true);
+      expect(page.attention).toEqual(m.attention);
+      if (period !== '2026-Q4') expect(page.review === null || page.review.cycleName !== '', 'review is a cycle').toBe(true);
+    }
+    if (period === '2025-Q1' || period === '2027-Q2') {
+      expect(t.people.every((m) => m.reviewStage === null && m.lastOneOnOneOn === null && m.lastCheckinOn === null)).toBe(true);
+      expect(t.reviews).toBeNull();
+    }
   });
 });
