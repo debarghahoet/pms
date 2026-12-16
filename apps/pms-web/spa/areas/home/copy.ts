@@ -305,6 +305,8 @@ export const HOME_PAGE = {
     more: 'More for workspace set-up',
     note: 'How far the workspace is set up.',
     people: 'People',
+    /** Says who the figure counts: it is not the People page's "of" total. */
+    peopleInfo: 'Everyone in the directory today. Deactivated people and invitees who start later are not counted.',
     departments: 'Departments',
     companyGoals: 'Company goals',
     cycle: 'Review cycle',

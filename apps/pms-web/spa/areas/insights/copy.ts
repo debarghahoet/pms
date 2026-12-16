@@ -141,7 +141,7 @@ export const INSIGHTS = {
   },
   reviews: {
     title: 'Reviews',
-    info: 'Where each person is in the current review cycle, from what has been submitted.',
+    info: 'Where each person is in the current review cycle, from what has been submitted. Everyone in the cycle except you.',
     chart: 'People at each stage of the review',
     noCycle: 'No review cycle is running.',
     more: 'More for reviews',

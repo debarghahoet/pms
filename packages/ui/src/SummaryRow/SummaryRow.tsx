@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Card } from '../Card/Card.tsx';
 import { cx } from '../cx.ts';
+import { InfoTip } from '../InfoTip/InfoTip.tsx';
 import { ProgressBar, type ProgressTone } from '../ProgressBar/ProgressBar.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Sparkline, type SparklineTone } from '../Sparkline/Sparkline.tsx';
@@ -10,6 +11,8 @@ export interface SummaryColumn {
   id: string;
   /** What the value is ("Owner", "Progress", "Last update"): 12, muted, over the value. One line; a long label fades out at its edge. */
   label: string;
+  /** The label's definition, in an info tooltip after it, for a figure whose count is not obvious ("People": who is in it). Every label in the row then has the icon's height, so the values stay level. */
+  info?: string;
   /** The value: short text, a person's name, a chip or a date. 15, ink. One line; long text fades out at its edge and is whole in its tooltip (give text, not a node, for that). */
   value: ReactNode;
   /** A thin inline bar under the value, for a share (progress): named, 0 to 100. At most one of `bar` and `trend` per column. */
@@ -43,10 +46,13 @@ export const SUMMARY_ROW_MAX = 6;
 export function SummaryRow({ columns, 'aria-label': label, fixed = false, className }: SummaryRowProps): ReactElement {
   const shown = columns.slice(0, SUMMARY_ROW_MAX);
   const list = (
-    <dl className={styles.list} data-count={shown.length}>
+    <dl className={styles.list} data-count={shown.length} {...(shown.some((column) => column.info !== undefined) ? { 'data-info': '' } : {})}>
       {shown.map((column) => (
         <div key={column.id} className={styles.column}>
-          <dt className={styles.label}>{column.label}</dt>
+          <dt className={styles.label}>
+            {column.label}
+            {column.info === undefined ? null : <InfoTip label={`About ${column.label}`}>{column.info}</InfoTip>}
+          </dt>
           <dd className={styles.value} {...(typeof column.value === 'string' ? { title: column.value } : {})}>
             {column.value}
           </dd>

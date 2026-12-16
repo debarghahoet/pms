@@ -17,7 +17,7 @@ export function SetupCard({ data: setup }: { data: NonNullable<WsHome['setup']> 
       fixed
       aria-label={S.title}
       columns={[
-        { id: 'people', label: S.people, value: link(S.people, '/people?view=admin', formatCount(setup.people)) },
+        { id: 'people', label: S.people, info: S.peopleInfo, value: link(S.people, '/people?view=admin', formatCount(setup.people)) },
         { id: 'departments', label: S.departments, value: link(S.departments, '/people?view=departments', formatCount(setup.departments)) },
         { id: 'goals', label: S.companyGoals, value: link(S.companyGoals, '/goals?view=company', formatCount(setup.companyGoals)) },
         { id: 'cycle', label: S.cycle, value: link(S.cycle, '/reviews?tab=cycles', cycle) },
