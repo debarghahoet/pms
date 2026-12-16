@@ -1,7 +1,7 @@
 // "Your team" (managers): the counts that need a manager, each a link, as the kit's summary row, and under it a table of
 // the reports to look at first, with a link to Insights for everyone else. One topic.
 import type { WsHome } from '@pms/contracts/api';
-import { Card, DataTable, EmptyCard, SummaryRow } from '@pms/ui';
+import { Card, DataTable, type DataTableColumn, EmptyCard, SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { formatCount } from '../../../../format.ts';
@@ -14,6 +14,13 @@ import { StateChip } from '../../../../shared/status/StateChip.tsx';
 const T = HOME_PAGE.team;
 
 type Person = NonNullable<WsHome['team']>['people'][number];
+
+/** The table's columns without their cells: the card draws them with its cells, and its empty state draws the same columns as a placeholder. */
+type Column = Omit<DataTableColumn<Person>, 'cell'>;
+const PERSON_COLUMN: Column = { id: 'person', header: T.person, width: '50%' };
+const PROGRESS_COLUMN: Column = { id: 'progress', header: T.progressShort, align: 'end' };
+const BEHIND_COLUMN: Column = { id: 'behind', header: T.behindShort, align: 'end' };
+const COLUMNS: readonly Column[] = [PERSON_COLUMN, PROGRESS_COLUMN, BEHIND_COLUMN];
 
 /**
  * The manager's four counts as the kit's summary row: label over value, each count that has records behind it a link. The goals to
@@ -43,7 +50,7 @@ export function TeamFacts({ data: team, state, quarter }: { data: NonNullable<Ws
 export function TeamCard({ data: team, state, quarter }: { data: NonNullable<WsHome['team']>; state: PeriodState; quarter: string }): ReactNode {
   const title = T.lookFirst;
   // the people are those the team page's rule says need a look (a goal at risk, a target behind pace, a check-in, review or action item late; in another quarter, a goal or target of that quarter), so there may be none
-  if (team.people.length === 0) return <EmptyCard icon="users" kind="rows" heading={title} message={T.none(state, quarter)} />;
+  if (team.people.length === 0) return <EmptyCard icon="users" kind="table" columns={COLUMNS} heading={title} message={T.none(state, quarter)} />;
   return (
     <Card as="section" fixed icon="users" heading={title} more={{ label: T.more, items: [{ id: 'open', label: T.insights, href: '/insights' }] }}>
       <div className={styles.cardBody}>
@@ -54,12 +61,10 @@ export function TeamCard({ data: team, state, quarter }: { data: NonNullable<WsH
           rowKey={(entry) => entry.person.id}
           rowHref={(entry) => `/people?person=${entry.person.id}`}
           columns={[
-            { id: 'person', header: T.person, cell: (entry) => entry.person.displayName, width: '50%' },
-            { id: 'progress', header: T.progressShort, align: 'end', cell: (entry) => (entry.averageProgress === null ? T.noGoals : HOME_PAGE.percent(entry.averageProgress)) },
+            { ...PERSON_COLUMN, cell: (entry) => entry.person.displayName },
+            { ...PROGRESS_COLUMN, cell: (entry) => (entry.averageProgress === null ? T.noGoals : HOME_PAGE.percent(entry.averageProgress)) },
             {
-              id: 'behind',
-              header: T.behindShort,
-              align: 'end',
+              ...BEHIND_COLUMN,
               cell: (entry) =>
                 entry.targetsBehind > 0 ? (
                   <StateChip kind="targetPace" state="behind">

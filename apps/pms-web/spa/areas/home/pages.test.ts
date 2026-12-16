@@ -265,6 +265,10 @@ describe('Home: the data', () => {
     const months = section(H.byMonth.title);
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
+    // the latest month's column is solid at rest, with its callout, as the grade distribution's largest is; the others are the pale hatch (never all pale, never all solid)
+    const columns = [...months.querySelectorAll('svg path[d]')];
+    expect(columns.filter((c) => c.getAttribute('fill') === null)).toHaveLength(1);
+    expect(columns.at(-1)?.getAttribute('fill')).toBeNull();
     // a chart card's legend line, with its total: how far the columns moved over the months shown (60% in October, 55% now), not the achievement tile's own figure (rule 5.3)
     const legend = months.querySelector('[data-component="chart-legend"]') as HTMLElement;
     expect(legend.textContent).toBe(`${H.byMonth.series}-5 pts since Oct`);
