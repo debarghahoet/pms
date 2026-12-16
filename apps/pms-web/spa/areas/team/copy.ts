@@ -59,7 +59,7 @@ const KPI = {
     progress: "The average progress of your team's goals in the quarter, change against the goals of the quarter before when it ended.",
     achievement: "The average achievement of your team's targets, each counted up to 100%.",
     held: '1:1s completed in the quarter in which someone on your team took part, each counted once.',
-    reviews: "How many of your team's reviews in the running cycle have a manager review submitted.",
+    reviews: "How many of your team's reviews in the quarter's review cycle have a manager review submitted.",
     feedbackGiven: 'Feedback your team gave unasked in the quarter, that you can see.',
   },
   viewGoals: 'View the team’s goals',
