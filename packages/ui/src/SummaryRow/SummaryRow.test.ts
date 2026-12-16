@@ -55,6 +55,11 @@ describe('SummaryRow', () => {
     // a column is 112 wide with 20 between: in a 294 strip (a 360 phone) the third shows 30 of itself, the cue that the row scrolls sideways
     expect(list).toMatch(/grid-auto-columns:\s*calc\(var\(--space-16\) \* 2 - var\(--space-4\)\);/);
     expect(list).toMatch(/inline-size:\s*max-content;/);
+    // in a 112 column a label has two lines (no cut label), both reserved so the values share a line
+    const label = /:global\(\[data-fixed\]\) \.label\s*{([^}]*)}/.exec(phone)?.[1] ?? '';
+    expect(label).toMatch(/white-space:\s*normal;/);
+    expect(label).toMatch(/min-block-size:\s*calc\(var\(--text-xs-lh\) \* 2\);/);
+    expect(label).toMatch(/mask-image:\s*none;/);
     render(h(SummaryRow, { fixed: true, 'aria-label': 'Setup', columns: [{ id: 'a', label: 'People', value: '8' }, { id: 'b', label: 'Departments', value: '3' }] }));
     expect(document.querySelector('[data-component="summary-row"] [data-component="scroll-area"][data-axis="x"] dl')).not.toBeNull();
   });

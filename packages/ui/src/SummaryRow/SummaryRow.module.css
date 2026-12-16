@@ -44,6 +44,14 @@
       inline-size: max-content;
       min-inline-size: 100%;
     }
+    /* in a 112 wide column a label has two lines, so none is cut ("Average goal progress"); every column reserves both, so the values sit on one line */
+    :global([data-fixed]) .label {
+      min-block-size: calc(var(--text-xs-lh) * 2);
+      overflow: visible;
+      white-space: normal;
+      mask-image: none;
+      overflow-wrap: anywhere;
+    }
   }
   .column {
     display: grid;
