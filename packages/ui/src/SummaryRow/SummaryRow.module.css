@@ -60,8 +60,11 @@
      --space-1, into the card's 20 of padding) and the list pads back by as much, so nothing moves and a link's focus ring is whole at every
      edge, at the scroll's start and end too, at every width (ui-standards, States; a vertical ScrollArea leaves the same room at its sides) */
   .area {
-    margin: calc(-1 * var(--space-1));
-    margin-block-end: calc(-1 * var(--space-3));              /* the area reaches 12 below the values, so its 4 high scroll thumb (inset 4) sits under them, never over a second line */
+    margin-inline: calc(-1 * var(--space-1));
+    /* the area reaches 4 above the values and 12 below them, so its 4 high scroll thumb (inset 4) sits under them, never over a second
+       line; the 16 of block padding is given back as 8 above and 8 below, so a row centred in a fixed card keeps its area (and the
+       area's own focus ring) inside the card body, which clips, instead of 8 past its foot */
+    margin-block: calc(-1 * var(--space-2));
   }
   .area .list {
     padding: var(--space-1);
