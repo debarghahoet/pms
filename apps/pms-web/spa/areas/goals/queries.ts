@@ -95,8 +95,12 @@ export async function loadGoals(
   deps: { view: GoalsView; period: string | undefined; status: WsOkrStatus | undefined },
   /** A manager or an admin: what waits for their approval is read beside every list, for the figure above it. */
   approves = deps.view === 'team',
+  /** The goal the address opens (`?objective=`), if any: read with the page, so a drawer opened by a link is read before it draws and never holds a guess. */
+  objective?: string,
 ) {
-  const [list, context, approvals] = await Promise.all([
+  const [, list, context, approvals] = await Promise.all([
+    // a failure here is the drawer's to show: it reads the goal itself then
+    objective === undefined || queryClient.getQueryData(objectiveQuery(api, objective).queryKey) !== undefined ? undefined : queryClient.prefetchQuery(objectiveQuery(api, objective)),
     loadQuery(queryClient, listQuery(api, { view: viewOf(deps.view), period: deps.period, status: deps.status })),
     loadQuery(queryClient, contextQuery(api)),
     (approves && deps.view !== 'drafts') || deps.view === 'team' ? loadQuery(queryClient, listQuery(api, { view: 'approvals', period: deps.period })) : Promise.resolve(null),

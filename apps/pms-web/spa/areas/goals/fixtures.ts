@@ -6,7 +6,9 @@ import {
   type WsOkrKeyResult,
   type WsOkrList,
   type WsOkrObjectiveDetail,
+  type WsOkrObjectiveRow,
   type WsOkrObjectiveSummary,
+  type WsOkrRowCan,
 } from '@pms/contracts/api';
 import { toast } from '@pms/ui';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -36,7 +38,16 @@ export const ME = { id: SESSION.person.id, displayName: SESSION.person.displayNa
 export const REPORT = { id: fakeId(9), displayName: 'Report A1' };
 export const AT = '2026-12-01T05:30:00.000Z';
 
-export const goal = (n: number, more: Partial<WsOkrObjectiveSummary> = {}): WsOkrObjectiveSummary => ({
+/** What the signed-in person may do with a goal of their own, as the API's list row says it (rules in modules/workspace/okr/data.ts `rowCan`). */
+export const canOfOwn = (g: Pick<WsOkrObjectiveSummary, 'state' | 'approvalState'>): WsOkrRowCan => ({
+  edit: (g.state === 'draft' && g.approvalState !== 'submitted') || g.state === 'active',
+  submit: g.state === 'draft' && (g.approvalState === 'draft' || g.approvalState === 'returned'),
+  decide: false,
+  changeState: g.state === 'draft' || g.state === 'active' || g.state === 'closed',
+});
+
+export const goal = (n: number, more: Partial<WsOkrObjectiveRow> = {}): WsOkrObjectiveRow => {
+  const base: WsOkrObjectiveSummary = {
   id: fakeId(n),
   level: 'individual',
   orgUnit: null,
@@ -57,9 +68,11 @@ export const goal = (n: number, more: Partial<WsOkrObjectiveSummary> = {}): WsOk
   childCount: 0,
   updatedAt: AT,
   ...more,
-});
+  };
+  return { ...base, can: more.can ?? canOfOwn(base) };
+};
 
-export const listOf = (items: WsOkrObjectiveSummary[], more: Partial<WsOkrList> = {}): WsOkrList => ({
+export const listOf = (items: WsOkrObjectiveRow[], more: Partial<WsOkrList> = {}): WsOkrList => ({
   periodKey: '2026-Q4',
   items,
   truncated: false,
@@ -114,7 +127,9 @@ export const KR: WsOkrKeyResult = {
   canUpdate: true,
 };
 
-export const detailOf = (summary: WsOkrObjectiveSummary, more: Partial<WsOkrObjectiveDetail> = {}): WsOkrObjectiveDetail => ({
+export const detailOf = (row: WsOkrObjectiveSummary | WsOkrObjectiveRow, more: Partial<WsOkrObjectiveDetail> = {}): WsOkrObjectiveDetail => {
+  const { can: _can, ...summary } = row as WsOkrObjectiveRow;
+  return {
   objective: { ...summary, description: 'Move billing to the new service.', createdBy: ME, createdAt: AT, submittedAt: null, decidedAt: null, decidedBy: null },
   keyResults: [KR],
   parent: null,
@@ -123,7 +138,8 @@ export const detailOf = (summary: WsOkrObjectiveSummary, more: Partial<WsOkrObje
   weight: { assigned: 50, remaining: 50 },
   can: { edit: true, submit: false, decide: false, changeState: true, addKeyResult: true, alignChild: false },
   ...more,
-});
+  };
+};
 
 /** `/goals` once its list has loaded (the skeleton, if it showed, is gone). */
 export async function openGoals(worker: FakeWorker, path = '/goals') {

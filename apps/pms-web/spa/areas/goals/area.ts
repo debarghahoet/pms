@@ -19,7 +19,14 @@ const goalsRoute = createRoute({
   // The tab, the quarter and the status change what is read. The open goal and the new-goal drawer (`objective`, `new`,
   // `parent`) do not, so opening either leaves the list as it is.
   loaderDeps: ({ search }) => ({ view: search.view ?? 'mine', period: search.period, status: search.status }),
-  loader: { handler: ({ context, deps }) => loadGoals(context.queryClient, context.api, deps, canApprove(context.session.capabilities)), staleReloadMode: 'blocking' },
+  // an address that names a goal reads it with the page (not a loader dependency: opening a goal from the list reads nothing again)
+  loader: {
+    handler: ({ context, deps, location }) => {
+      const { objective } = goalsSearch(location.search as Record<string, unknown>);
+      return loadGoals(context.queryClient, context.api, deps, canApprove(context.session.capabilities), objective);
+    },
+    staleReloadMode: 'blocking',
+  },
   pendingComponent: GoalsPending,
   component: GoalsPage,
 });

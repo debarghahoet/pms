@@ -1,32 +1,33 @@
 // The goal drawer's footer while the goal is read: the buttons the loaded footer will have, held, so none arrives into a moving row. The goal's row
-// in a list the page already read says which, where the rules make it certain (read.ts's `can`): a goal waiting for this person's decision (it is in
-// their approvals), or an individual goal that is this person's own, by its state. For any other row, and for an address opened without the
-// lists, nothing is known: the footer holds Close alone, which leads at the start edge and never moves (DrawerFooter), and the actions arrive.
-import type { WsOkrObjectiveSummary } from '@pms/contracts/api';
+// says which: every row of a list (and every aligned goal in a goal's read) carries `can`, what the signed-in person may do with it, worked out
+// by the same rule as the goal's own read (modules/workspace/okr/data.ts `rowCan`), so the held footer is the loaded footer. Only an address
+// opened without any row to read it from (the route's loader reads the goal itself then, so the drawer finds it read) leaves nothing known:
+// the footer holds Close alone, which leads at the start edge and never moves (DrawerFooter), and the actions arrive.
+import type { WsOkrObjectiveDetail, WsOkrObjectiveRow } from '@pms/contracts/api';
 
 /** The footer's buttons after Close, in the order the loaded footer draws them. */
 export type HeldButton = 'more' | 'edit' | 'return' | 'approve' | 'submit';
 
-type Row = Pick<WsOkrObjectiveSummary, 'level' | 'state' | 'approvalState'> & { owner: { id: string } };
+/** The buttons to hold for a goal's row, in the loaded footer's order, or null when there is no row to say. */
+export function heldButtonsOf(row: Pick<WsOkrObjectiveRow, 'can'> | undefined): readonly HeldButton[] | null {
+  if (row === undefined) return null;
+  const { can } = row;
+  return [...(can.changeState ? (['more'] as const) : []), ...(can.edit ? (['edit'] as const) : []), ...(can.decide ? (['return', 'approve'] as const) : []), ...(can.submit ? (['submit'] as const) : [])];
+}
 
 /**
- * The buttons to hold for a goal's row, or null when the row does not say.
- * `waitingForMe`: the row is in the list of goals waiting for this person's decision, which are exactly the ones they may approve or return.
+ * A goal's row: in the lists the page has read, or else among the aligned goals of a goal already read (the drawer's hop to one of them, which no
+ * list need hold). Undefined when neither says; the caller's own read of the goal arrives instead.
  */
-export function heldButtonsOf(row: Row | undefined, me: string, waitingForMe: boolean): readonly HeldButton[] | null {
-  if (row === undefined || row.level !== 'individual') return null;
-  const mine = row.owner.id === me;
-  // someone else's goal in my approvals: Return and Approve (a draft that waits is not theirs to withdraw or edit)
-  if (waitingForMe) return mine ? null : ['return', 'approve'];
-  if (!mine) return null;
-  switch (row.state) {
-    case 'draft':
-      return row.approvalState === 'submitted' ? ['more'] : ['more', 'edit', 'submit'];
-    case 'active':
-      return ['more', 'edit'];
-    case 'closed':
-      return ['more'];
-    default:
-      return null;
+export function rowOf(id: string | undefined, lists: readonly (readonly WsOkrObjectiveRow[])[], read: readonly (WsOkrObjectiveDetail | undefined)[]): WsOkrObjectiveRow | undefined {
+  if (id === undefined) return undefined;
+  for (const list of lists) {
+    const found = list.find((row) => row.id === id);
+    if (found !== undefined) return found;
   }
+  for (const detail of read) {
+    const found = detail?.children.find((row) => row.id === id);
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }

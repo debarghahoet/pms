@@ -1,28 +1,68 @@
-// @vitest-environment node
-import { describe, expect, it } from 'vitest';
-import { heldButtonsOf } from './heldFooter.ts';
+// @vitest-environment happy-dom
+import type { WsOkrObjectiveDetail } from '@pms/contracts/api';
+import { cleanup, render } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DrawerFooter } from './DrawerFooter.tsx';
+import { type HeldButton, heldButtonsOf } from './heldFooter.ts';
 
-const ME = 'me';
-const row = (more: Partial<Parameters<typeof heldButtonsOf>[0] & object> = {}) => ({ level: 'individual' as const, state: 'active' as const, approvalState: 'approved' as const, owner: { id: ME }, ...more });
+// the footer asks whether an admin is viewing as someone (a write is then disabled, never hidden): not here
+vi.mock('../../../shared/viewAs/index.ts', () => ({ useViewOnly: () => false, viewOnlyProps: () => ({}) }));
+
+afterEach(cleanup);
+
+const can = (more: Partial<Record<'edit' | 'submit' | 'decide' | 'changeState', boolean>> = {}) => ({ edit: false, submit: false, decide: false, changeState: false, ...more });
 
 describe('the buttons the goal drawer holds while the goal is read', () => {
-  it('holds Return and Approve for someone else\'s goal that waits for this person\'s decision', () => {
-    expect(heldButtonsOf(row({ owner: { id: 'x' }, state: 'draft', approvalState: 'submitted' }), ME, true)).toEqual(['return', 'approve']);
+  it('holds what the row says the person may do, in the loaded footer\'s order', () => {
+    expect(heldButtonsOf({ can: can({ changeState: true, edit: true }) })).toEqual(['more', 'edit']);
+    expect(heldButtonsOf({ can: can({ decide: true }) })).toEqual(['return', 'approve']);
+    expect(heldButtonsOf({ can: can({ changeState: true, edit: true, submit: true }) })).toEqual(['more', 'edit', 'submit']);
+    expect(heldButtonsOf({ can: can({ changeState: true }) })).toEqual(['more']);
   });
 
-  it('holds what an owner has by the goal\'s state: Edit, More and Submit for a draft; More alone while it waits, once closed', () => {
-    expect(heldButtonsOf(row({ state: 'draft', approvalState: 'draft' }), ME, false)).toEqual(['more', 'edit', 'submit']);
-    expect(heldButtonsOf(row({ state: 'draft', approvalState: 'returned' }), ME, false)).toEqual(['more', 'edit', 'submit']);
-    expect(heldButtonsOf(row({ state: 'draft', approvalState: 'submitted' }), ME, false)).toEqual(['more']);
-    expect(heldButtonsOf(row({ state: 'active' }), ME, false)).toEqual(['more', 'edit']);
-    expect(heldButtonsOf(row({ state: 'closed' }), ME, false)).toEqual(['more']);
+  it('holds Close alone for a row that offers no action (a goal one may only read), which is known, and nothing for no row at all', () => {
+    expect(heldButtonsOf({ can: can() })).toEqual([]);
+    expect(heldButtonsOf(undefined)).toBeNull();
   });
+});
 
-  it('holds nothing it cannot be sure of: no row (an address opened without the lists), another level, someone else\'s goal outside the approvals, a self-decision, a cancelled goal', () => {
-    expect(heldButtonsOf(undefined, ME, false)).toBeNull();
-    expect(heldButtonsOf(row({ level: 'department' }), ME, false)).toBeNull();
-    expect(heldButtonsOf(row({ owner: { id: 'x' } }), ME, false)).toBeNull();
-    expect(heldButtonsOf(row({ state: 'draft', approvalState: 'submitted' }), ME, true)).toBeNull();
-    expect(heldButtonsOf(row({ state: 'cancelled' }), ME, false)).toBeNull();
-  });
+// The footer drawn while the goal is read must be the footer it ends with, for every combination of what a person may do with a goal.
+const footerLabels = (props: { can: WsOkrObjectiveDetail['can'] | undefined; held: readonly HeldButton[] | null; state: 'draft' | 'active' }): string[] => {
+  const none = () => undefined;
+  const { container } = render(
+    createElement(DrawerFooter, {
+      mode: { kind: 'view' },
+      can: props.can,
+      state: props.state,
+      held: props.held,
+      formPending: false,
+      submitPending: false,
+      approvePending: false,
+      onCancelForm: none,
+      onEdit: none,
+      onReturn: none,
+      onApprove: none,
+      onSubmit: none,
+      onReopen: none,
+      onConfirm: none,
+    }),
+  );
+  const labels = [...container.querySelectorAll('button')].map((button) => button.textContent?.trim() ?? '');
+  cleanup();
+  return labels;
+};
+
+describe('a held goal footer and the loaded one', () => {
+  const bools = [false, true];
+  for (const edit of bools)
+    for (const submit of bools)
+      for (const decide of bools)
+        for (const changeState of bools)
+          it(`draw the same buttons for edit ${String(edit)}, submit ${String(submit)}, decide ${String(decide)}, change state ${String(changeState)}`, () => {
+            const row = can({ edit, submit, decide, changeState });
+            const loaded = footerLabels({ can: { ...row, addKeyResult: false, alignChild: false }, held: null, state: 'active' });
+            const held = footerLabels({ can: undefined, held: heldButtonsOf({ can: row }), state: 'active' });
+            expect(held).toEqual(loaded);
+          });
 });

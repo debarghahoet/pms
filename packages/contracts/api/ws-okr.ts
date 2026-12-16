@@ -71,6 +71,22 @@ export const WsOkrObjectiveSummary = z.strictObject({
 });
 export type WsOkrObjectiveSummary = z.infer<typeof WsOkrObjectiveSummary>;
 
+/** What the caller may do with a goal, as far as its drawer's footer goes: the screens offer exactly these (the detail adds the key results' and the alignment's). */
+export const WsOkrRowCan = z.strictObject({
+  edit: z.boolean(),
+  submit: z.boolean(),
+  decide: z.boolean(),
+  changeState: z.boolean(),
+});
+export type WsOkrRowCan = z.infer<typeof WsOkrRowCan>;
+
+/**
+ * A goal as a row of a list (and of a goal's aligned goals): the summary and what the caller may do with it, so a drawer opened on the row draws
+ * the footer it will end with (Close, More, Edit, Return, Approve, Submit) from its first frame, before the goal itself is read.
+ */
+export const WsOkrObjectiveRow = WsOkrObjectiveSummary.extend({ can: WsOkrRowCan });
+export type WsOkrObjectiveRow = z.infer<typeof WsOkrObjectiveRow>;
+
 export const WsOkrView = z.enum(['mine', 'drafts', 'team', 'approvals', 'department', 'company', 'all']);
 export type WsOkrView = z.infer<typeof WsOkrView>;
 
@@ -118,7 +134,7 @@ export type WsOkrWeekly = z.infer<typeof WsOkrWeekly>;
 
 export const WsOkrList = z.strictObject({
   periodKey: WsOkrPeriodKey,
-  items: z.array(WsOkrObjectiveSummary).max(WS_OKR_LIMITS.list),
+  items: z.array(WsOkrObjectiveRow).max(WS_OKR_LIMITS.list),
   /** More matched than the list holds. */
   truncated: z.boolean(),
   summary: WsOkrListSummary,
@@ -164,15 +180,11 @@ export const WsOkrObjectiveDetail = z.strictObject({
   parent: z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel }).nullable(),
   /** What it is aligned to, from the top: the goal at the top of the chain first, its parent last; empty when it is not aligned. At most `WS_OKR_LIMITS.depth - 1` goals. */
   ancestors: z.array(z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel })).max(WS_OKR_LIMITS.depth),
-  children: z.array(WsOkrObjectiveSummary).max(WS_OKR_LIMITS.list),
+  children: z.array(WsOkrObjectiveRow).max(WS_OKR_LIMITS.list),
   /** The owner's weights in this period; null above individual level, or without a basis to know them. */
   weight: z.strictObject({ assigned: z.int().min(0), remaining: Percent }).nullable(),
   /** What the caller may do with it: the screens offer exactly these. */
-  can: z.strictObject({
-    edit: z.boolean(),
-    submit: z.boolean(),
-    decide: z.boolean(),
-    changeState: z.boolean(),
+  can: WsOkrRowCan.extend({
     addKeyResult: z.boolean(),
     /** Add a goal aligned to this one: any active goal, of any level and team, with room under it in the chain of 8. */
     alignChild: z.boolean(),

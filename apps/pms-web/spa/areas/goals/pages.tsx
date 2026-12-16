@@ -2,8 +2,9 @@
 // the alignment tree), a quarter and a status filter, the headline figures, and a goal's details in a drawer tied to
 // `?objective=` (the new-goal drawer is `?new=`). The data comes with the route (its loader), so the page renders once,
 // with it; the drawer reads the one goal it shows. The page only composes: each part is in ./list, ./detail or ./forms.
-import type { WsOkrLevel } from '@pms/contracts/api';
+import type { WsOkrLevel, WsOkrObjectiveDetail } from '@pms/contracts/api';
 import { Button, Icon, Tabs } from '@pms/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { Page, PageError } from '../../shared/layout.tsx';
@@ -11,7 +12,7 @@ import { useSearchOverlay } from '../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { GOALS, type GoalsView } from './copy.ts';
-import { heldButtonsOf } from './detail/heldFooter.ts';
+import { heldButtonsOf, rowOf } from './detail/heldFooter.ts';
 import { CreateDrawer, ObjectiveDrawer, preloadOverlays } from './lazy.ts';
 import { ViewBody } from './list/ViewBody.tsx';
 import { canApprove, goalsHref } from './model.ts';
@@ -26,6 +27,7 @@ export function GoalsPage(): ReactNode {
   const search = goalsApi.useSearch();
   const navigate = useNavigate();
   const { session } = useWorkspace();
+  const queryClient = useQueryClient();
   const viewOnly = useViewOnly();
   const details = useSearchOverlay('objective');
   const creating = useSearchOverlay('new');
@@ -42,10 +44,12 @@ export function GoalsPage(): ReactNode {
     );
   }
   const data = list.data;
-  const shownRow = [...data.items, ...(approvals?.data?.items ?? [])].find((item) => item.id === details.value);
+  // the goal's row, in a list the page read or among the aligned goals of one already read: its `can` says the buttons the footer will have
+  const read = queryClient.getQueriesData<WsOkrObjectiveDetail>({ queryKey: ['goals', 'objective'] }).map(([, detail]) => detail);
+  const shownRow = rowOf(details.value, [data.items, approvals?.data?.items ?? []], read);
   const shownTitle = shownRow?.title;
-  // the buttons the goal's footer will have, from its row (a goal in my approvals, or my own), so the drawer holds them while it reads the goal
-  const held = heldButtonsOf(shownRow, session.person.id, (approvals?.data?.items ?? []).some((item) => item.id === details.value));
+  // held while the drawer reads the goal, so the footer is the one it ends with from the first frame
+  const held = heldButtonsOf(shownRow);
   const newLevel = LEVELS.find((level) => level === creating.value);
 
   return (

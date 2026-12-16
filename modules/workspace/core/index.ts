@@ -17,6 +17,7 @@ export {
   isActivePerson,
   isAdmin,
   isManagerOf,
+  managedAmong,
   managerChain,
   managerOf,
   MAX_CHAIN_DEPTH,
