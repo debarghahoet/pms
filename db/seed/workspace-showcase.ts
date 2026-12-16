@@ -348,7 +348,7 @@ const LAST_TARGETS: readonly [string, string, number, number][] = [
 ];
 
 /** The quarter's share gone on 10 Dec 2026 (71 of 92 days): the day the `share` figures were set for. */
-const REFERENCE_ELAPSED = 71 / 92;
+export const REFERENCE_ELAPSED = 71 / 92;
 
 /** The weekday on or before `day`: a closing reading is never on a Saturday or a Sunday. */
 const weekdayOnOrBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day - (isoWeekday(day) - 5) : day);

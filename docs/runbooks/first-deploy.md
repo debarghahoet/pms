@@ -114,6 +114,25 @@ Generate each value as 08 §12.1 specifies. Never reuse a staging value in produ
    - The wipe never touches `pms-prod`, and its summary shows people counts by `created_via`, never names or emails.
 4. Open `APP_ORIGIN` for staging. Every page shows the staging banner. Sign in as a persona with the access code (08 §A4.1a), or with a build-team Google account once staging's OAuth client exists. Only synthetic data is loaded (08 §13.3).
 
+### The owner's demo history (staging only)
+
+The staging seed fills the synthetic personas. The admin who signs in with their own Google account is not one of them: the app creates their account at their first sign-in (`BOOTSTRAP_ADMIN_EMAIL`), so their Home, Goals, Targets, 1:1s, Feedback, Reviews and My team start empty. `seed-staging-owner` gives that account a synthetic history without a wipe, so it does not sign them out.
+
+1. Sign in to staging once as the admin, so that the account exists. (After a `seed-staging` wipe, run the seed first and sign in after it, as in step 3 above.)
+2. Actions, `seed-staging-owner`, Run workflow, with the input `confirm` set to `attach owner demo`. It needs `STAGING_DEPLOY` on and `STAGING_CONTENT_KEK_V1`, like `seed-staging`.
+3. Reload staging. The run's summary lists the restore point, the staging seed's as-of day and the counts.
+
+What the owner sees. Their account becomes an HR admin who manages a small team in a new synthetic department, "Employee Experience": a head above them, four reports and a peer, all new synthetic people (nobody who exists is moved, and no persona gains a report). They get goals and key results for Q2, Q3 (closed) and Q4 2026 (in progress, one at risk, drafts waiting), targets with monthly entries (one behind pace), 1:1s with each report and with their head (past ones with notes and action items, upcoming ones on weekdays), a released 360 about them, requests to answer, notes given and received, the published review of the closed H1 2026 cycle, and this half's reviews for their four reports (two waiting for their assessment). It is dated from the staging seed's own as-of day, which the run reads from the database, so the owner's figures agree with the personas'.
+
+What the run does and does not do:
+
+- **Who is the owner.** Found inside the database when the files run, as the person holding an `hr_admin` grant approved for the reason `bootstrap_admin`, which only the sign-in creates (the seed's own bootstrap people have no such approval). No address, name or id is in the repository, the files or the log. The log and summary hold dates and counts only. If the admin list names several addresses that have signed in, each one (up to three) gets a team of its own, in the order their accounts were made.
+- **Changes to the owner's own row only:** the department and designation are filled if empty, and the joining date is moved back from the sign-in day to 6 January 2025, so that Q2 reads as theirs. Their name and address are never changed. Everything else is new rows.
+- **Idempotent.** Every row is insert-if-absent and keyed, not dated: running again with the same as-of day writes nothing. (A run on a later day than the seed's would still use the seed's as-of day, because it is read from the database.)
+- **Staging only.** The job runs against `pms-staging` with `--env staging`, `db/tools/seed-owner.mjs` refuses any other environment or database, and the files abort on any database that does not hold the base seed's rows (production never does), and when no owner has signed in yet.
+- **Side effect:** the owner's four reports are in this half's review cycle, so company-wide counts on Calibration and Insights (people, reviews, goals, feedback) rise by what the team adds, for every admin.
+- **To undo:** run `seed-staging` with `wipe` set to `wipe staging` (the owner signs in again after it, then runs this again), or restore the Time Travel bookmark in the run's summary.
+
 ## 7. First production release (only once every T-049 condition is met)
 
 1. Tag a commit on `main` that is already live on staging: `git tag v<x.y.z>`, then push the tag.

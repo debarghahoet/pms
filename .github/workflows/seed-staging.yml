@@ -15,6 +15,7 @@
 #   The run's summary also lists how many people there were by created_via (counts only; the repo and its logs are public).
 #   After a wipe, the admin must sign in to staging only once the run has finished: a sign-in before the seed puts a
 #   real person in the database and the guard trips again. A run with the input left empty does not wipe.
+# - The admin's own account has no demo history from this seed. After they have signed in, seed-staging-owner attaches one to it (no wipe, no sign-out).
 # - The Cloudflare token is in the environment of the wrangler steps only.
 # Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
 name: seed-staging
