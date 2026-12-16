@@ -67,6 +67,16 @@
     padding: var(--space-1);
     padding-block-end: var(--space-3);
   }
+  /* a row with an info tooltip on a label: every label is the icon's height (24) and centred, so the values of the other columns stay level with it */
+  @media (width >= 600px) {
+    .list[data-info] .label {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--size-chip);
+      overflow: visible;                                      /* the icon's focus ring is whole: no clip and no fade on a label that has one */
+      mask-image: none;
+    }
+  }
   .column {
     display: grid;
     align-content: start;
@@ -92,14 +102,6 @@
     line-height: var(--text-xs-lh);
     font-weight: var(--text-xs-weight);
     letter-spacing: var(--text-xs-tracking);
-  }
-  /* a row with an info tooltip on a label: every label is the icon's height (24) and centred, so the values of the other columns stay level with it */
-  @media (width >= 600px) {
-    .list[data-info] .label {
-      display: flex;
-      align-items: center;
-      min-block-size: var(--size-chip);
-    }
   }
   .value {
     color: var(--color-text);

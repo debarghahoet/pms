@@ -116,8 +116,7 @@
   }
   .root[data-axis="x"] > .track {
     inset-inline: 0;
-    inset-block-end: var(--space-1);
-    block-size: var(--space-1);                               /* a 4 high bar, inset 4 (rule 3.7a): the thumb fills it, so it is never 0 high nor the height of the content */
+    inset-block: calc(100% - var(--space-2)) var(--space-1);  /* a 4 high bar (8 up from the foot to 4 up), inset 4 (rule 3.7a): sized by its insets, so the thumb fills it and is never 0 high nor the height of the content */
   }
 
   .thumb {
@@ -134,7 +133,7 @@
     inline-size: 100%;
   }
   .root[data-axis="x"] > .track > .thumb {
-    block-size: var(--space-1);
+    block-size: 100%;
   }
   .thumb[data-visible] {
     opacity: 0.2;
