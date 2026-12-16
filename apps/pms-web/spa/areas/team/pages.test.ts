@@ -413,6 +413,8 @@ describe('My team: a quarter that is not the running one', () => {
     expect(screen.queryByRole('heading', { level: 2, name: TEAM.attention.title })).toBeNull();
     // the list itself is the live one the answer carries
     expect(within(section(TEAM.attention.titleToday)).getAllByRole('link')).toHaveLength(3);
+    // today's items open the person's page for the running quarter, where they are shown, not for the closed one chosen
+    for (const link of within(section(TEAM.attention.titleToday)).getAllByRole('link')) expect(link.getAttribute('href'), link.textContent ?? '').toBe(`/team/${E1.person.id}`);
     // a person who has nothing in the quarter reads as a dash in the quarter's columns, never a date from another one
     const row = within(section(TEAM.people.title)).getAllByRole('row').find((r) => r.textContent?.includes('Tech Engineer 01'));
     expect(row?.textContent).not.toMatch(/Nov|Dec/);

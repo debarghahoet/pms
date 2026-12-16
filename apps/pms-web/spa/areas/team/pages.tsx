@@ -71,8 +71,9 @@ export function TeamPage(): ReactNode {
         />
         <TeamKpis data={team} />
         <DashRow height="chart" columns="2-1">
+          {/* the list is today's, so each row opens the person's page for the running quarter, where what it names is shown */}
           <PeopleCard people={team.people} search={search} today={team.today} />
-          <AttentionCard rows={attentionRows(team.attention, search.period)} current={state === 'current'} />
+          <AttentionCard rows={attentionRows(team.attention, undefined)} current={state === 'current'} />
         </DashRow>
         <DashRow height="panel" columns="2-1">
           <ProgressCard series={team.series} empty={TEAM.progress.empty(state, quarter)} />
