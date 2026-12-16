@@ -13,14 +13,14 @@ import { companyGoalId, parentOf } from './workspace-align.ts';
 import { PLANS, type Quarter, quarterOf } from './workspace-performance.ts';
 import type { SeedWriter } from './writer.ts';
 
-type Status = 'on_track' | 'at_risk' | 'off_track';
+export type Status = 'on_track' | 'at_risk' | 'off_track';
 type Shape = 'steady' | 'fast' | 'late' | 'step' | 'stall' | 'dip';
 
 const TH = 1000;
 const STATUS_RANK: Readonly<Record<Status, number>> = { on_track: 1, at_risk: 2, off_track: 3 };
 const STATUS_WORD: Readonly<Record<Status, string>> = { on_track: 'on track', at_risk: 'at risk', off_track: 'off track' };
 
-interface KeyResultPlan {
+export interface KeyResultPlan {
   readonly title: string;
   readonly metric: 'number' | 'percent' | 'boolean';
   readonly start: number;
@@ -42,7 +42,7 @@ interface KeyResultPlan {
   readonly due?: number;
 }
 
-interface GoalPlan {
+export interface GoalPlan {
   readonly person: string;
   readonly title: string;
   readonly weight: number;
@@ -67,7 +67,7 @@ interface TargetPlan {
   readonly heldMeetings?: true;
 }
 
-const kr = (title: string, metric: KeyResultPlan['metric'], start: number, target: number, now: number, shape: Shape = 'steady', more: Partial<KeyResultPlan> = {}): KeyResultPlan => ({
+export const kr = (title: string, metric: KeyResultPlan['metric'], start: number, target: number, now: number, shape: Shape = 'steady', more: Partial<KeyResultPlan> = {}): KeyResultPlan => ({
   title,
   metric,
   start,
@@ -348,7 +348,7 @@ const LAST_TARGETS: readonly [string, string, number, number][] = [
 ];
 
 /** The quarter's share gone on 10 Dec 2026 (71 of 92 days): the day the `share` figures were set for. */
-const REFERENCE_ELAPSED = 71 / 92;
+export const REFERENCE_ELAPSED = 71 / 92;
 
 /** The weekday on or before `day`: a closing reading is never on a Saturday or a Sunday. */
 const weekdayOnOrBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day - (isoWeekday(day) - 5) : day);
@@ -452,7 +452,7 @@ function instant(day: DayNumber, j: number, ordinal: number): string {
 }
 
 /** What sets a goal apart from a person's own: the company's and a department's have no approval and no weight, and may sit under another. */
-interface GoalOptions {
+export interface GoalOptions {
   readonly level?: 'company' | 'department';
   readonly dept?: DeptKey;
   /** The goal this one is aligned to (it is written first). */
@@ -486,7 +486,7 @@ export function writeCompanyGoals(w: SeedWriter, org: Org): void {
   for (const d of EARLIER_DEPARTMENT_GOALS) goal(d.plan, 0, earlier, true, { level: 'department', dept: d.dept, era: 'earlier' });
 }
 
-function goalWriter(w: SeedWriter, org: Org) {
+export function goalWriter(w: SeedWriter, org: Org) {
   const A = org.asOf;
   const q = quarterOf(A);
   const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
@@ -602,7 +602,7 @@ function goalWriter(w: SeedWriter, org: Org) {
 }
 
 /** Goals not yet agreed: a person's own drafts, goals sent to their manager and waiting, and one sent back. They carry no weight until approved. */
-interface DraftPlan {
+export interface DraftPlan {
   readonly person: string;
   readonly title: string;
   readonly keyResult: string;
@@ -624,11 +624,11 @@ const DRAFTS: readonly DraftPlan[] = [
   { person: 'people.hr.admin.a', title: "Prepare next half's review cycle", keyResult: 'Set-up steps done', target: 10, unit: 'steps', approval: 'draft' },
 ];
 
-function writeDrafts(w: SeedWriter, org: Org): void {
+export function writeDrafts(w: SeedWriter, org: Org, drafts: readonly DraftPlan[] = DRAFTS): void {
   const A = org.asOf;
   const q = quarterOf(A);
   const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
-  for (const [i, d] of DRAFTS.entries()) {
+  for (const [i, d] of drafts.entries()) {
     const person = org.id(d.person);
     const manager = org.managerOn(d.person, A) ?? 'tech.head';
     const objective = seedId('ws_objective', 'draft', d.person, i);
@@ -686,58 +686,13 @@ function writeDrafts(w: SeedWriter, org: Org): void {
   }
 }
 
-export function writeShowcase(w: SeedWriter, org: Org): void {
-  const { goal, weights, q, A, at, managerOf } = goalWriter(w, org);
-  const last = quarterOf(A, 1);
-  const plans = meetingPlans(org);
-  // people the seed's own plans already give goals (or targets) keep theirs: more would take their weights past 100 or repeat a metric
-  const seededGoals = new Set(PLANS.map((p) => p.key));
-  const seededClosed = new Set(PLANS.filter((p) => p.closed !== undefined).map((p) => p.key));
-  const seededTargets = new Set(PLANS.filter((p) => p.targets.length > 0).map((p) => p.key));
-  const genericPeople: string[] = [];
-  const counter = new Map<string, number>();
-  const next = (person: string, closed: boolean): number => {
-    const k = `${closed ? 'last' : 'now'}|${person}`;
-    const n = counter.get(k) ?? 0;
-    counter.set(k, n + 1);
-    return n;
-  };
-  for (const plan of [...GOALS, ...OTHER_GOALS]) {
-    if (seededGoals.has(plan.person)) continue;
-    const n = next(plan.person, false);
-    goal(plan, n, q, false, { parent: parentOf(org, plan.person, n) });
-  }
-  for (const plan of LAST_GOALS) if (!seededClosed.has(plan.person)) goal(plan, next(plan.person, true), last, true);
-  const earlier = quarterOf(A, 2);
-  const earlierCount = new Map<string, number>();
-  for (const plan of EARLIER_GOALS) {
-    const n = earlierCount.get(plan.person) ?? 0;
-    earlierCount.set(plan.person, n + 1);
-    goal(plan, n, earlier, true, { era: 'earlier' });
-  }
-  // everyone else of the working departments
-  const planned = new Set([...GOALS, ...OTHER_GOALS].map((plan) => plan.person));
-  const generic = org.people.filter(
-    (p) => p.status === 'active' && GENERIC[p.spec.dept] !== undefined && p.spec.manager !== undefined && !p.spec.key.endsWith('.head') && !seededGoals.has(p.spec.key) && !planned.has(p.spec.key),
-  );
-  const share = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
-  for (const person of generic) {
-    const pool = GENERIC[person.spec.dept] ?? [];
-    const h = Number.parseInt(seedId('generic', person.spec.key).slice(0, 8), 16);
-    const [title, keyResult] = pool[h % pool.length] as readonly [string, string];
-    const status: Status = h % 10 < 7 ? 'on_track' : h % 10 < 9 ? 'at_risk' : 'off_track';
-    const pace = status === 'on_track' ? 1.05 : status === 'at_risk' ? 0.8 : 0.55;
-    const now = Math.max(6, Math.min(97, Math.round(100 * share * pace * (0.9 + ((h >>> 8) % 20) / 100))));
-    const n = next(person.spec.key, false);
-    goal({ person: person.spec.key, title, weight: 100, keyResults: [kr(keyResult, 'percent', 0, 100, now, status === 'at_risk' ? 'stall' : 'steady', { status })] }, n, q, false, { parent: parentOf(org, person.spec.key, n) });
-  }
-  genericPeople.push(...generic.filter((p, i) => i % 2 === 0).map((p) => p.spec.key));
-  writeDrafts(w, org);
-  for (const [key, sum] of weights) if (sum !== 100) throw new Error(`seed: ${key} has goal weights adding to ${sum}, not 100`);
-
-  // ---- targets
-  const elapsed = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
-  const target = (t: { person: string; metric: string; unit: 'number' | 'percent'; direction: 'higher' | 'lower'; aggregation: 'sum' | 'latest'; cadence: 'weekly' | 'monthly'; target: number }, plan: number, quarter: Quarter, key: string, quiet: number, counted?: readonly { day: DayNumber; value: number }[]): void => {
+/** The target writer of the showcase: one target of a person for a quarter, with its entries (the owner demo uses it too, db/seed/owner-demo.ts). */
+export interface TargetShape { person: string; metric: string; unit: 'number' | 'percent'; direction: 'higher' | 'lower'; aggregation: 'sum' | 'latest'; cadence: 'weekly' | 'monthly'; target: number }
+export function targetWriter(w: SeedWriter, org: Org) {
+  const A = org.asOf;
+  const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
+  const managerOf = (key: string): string => org.managerOn(key, A) ?? 'tech.head';
+  const target = (t: TargetShape, plan: number, quarter: Quarter, key: string, quiet: number, counted?: readonly { day: DayNumber; value: number }[]): void => {
     const subject = org.id(t.person);
     const id = seedId('ws_target', 'showcase', key);
     const created = at(quarter.from - 2, 14, 10);
@@ -811,6 +766,61 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
       });
     }
   };
+  return target;
+}
+
+export function writeShowcase(w: SeedWriter, org: Org): void {
+  const { goal, weights, q, A } = goalWriter(w, org);
+  const last = quarterOf(A, 1);
+  const plans = meetingPlans(org);
+  // people the seed's own plans already give goals (or targets) keep theirs: more would take their weights past 100 or repeat a metric
+  const seededGoals = new Set(PLANS.map((p) => p.key));
+  const seededClosed = new Set(PLANS.filter((p) => p.closed !== undefined).map((p) => p.key));
+  const seededTargets = new Set(PLANS.filter((p) => p.targets.length > 0).map((p) => p.key));
+  const genericPeople: string[] = [];
+  const counter = new Map<string, number>();
+  const next = (person: string, closed: boolean): number => {
+    const k = `${closed ? 'last' : 'now'}|${person}`;
+    const n = counter.get(k) ?? 0;
+    counter.set(k, n + 1);
+    return n;
+  };
+  for (const plan of [...GOALS, ...OTHER_GOALS]) {
+    if (seededGoals.has(plan.person)) continue;
+    const n = next(plan.person, false);
+    goal(plan, n, q, false, { parent: parentOf(org, plan.person, n) });
+  }
+  for (const plan of LAST_GOALS) if (!seededClosed.has(plan.person)) goal(plan, next(plan.person, true), last, true);
+  const earlier = quarterOf(A, 2);
+  const earlierCount = new Map<string, number>();
+  for (const plan of EARLIER_GOALS) {
+    const n = earlierCount.get(plan.person) ?? 0;
+    earlierCount.set(plan.person, n + 1);
+    goal(plan, n, earlier, true, { era: 'earlier' });
+  }
+  // everyone else of the working departments
+  const planned = new Set([...GOALS, ...OTHER_GOALS].map((plan) => plan.person));
+  const generic = org.people.filter(
+    (p) => p.status === 'active' && GENERIC[p.spec.dept] !== undefined && p.spec.manager !== undefined && !p.spec.key.endsWith('.head') && !seededGoals.has(p.spec.key) && !planned.has(p.spec.key),
+  );
+  const share = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
+  for (const person of generic) {
+    const pool = GENERIC[person.spec.dept] ?? [];
+    const h = Number.parseInt(seedId('generic', person.spec.key).slice(0, 8), 16);
+    const [title, keyResult] = pool[h % pool.length] as readonly [string, string];
+    const status: Status = h % 10 < 7 ? 'on_track' : h % 10 < 9 ? 'at_risk' : 'off_track';
+    const pace = status === 'on_track' ? 1.05 : status === 'at_risk' ? 0.8 : 0.55;
+    const now = Math.max(6, Math.min(97, Math.round(100 * share * pace * (0.9 + ((h >>> 8) % 20) / 100))));
+    const n = next(person.spec.key, false);
+    goal({ person: person.spec.key, title, weight: 100, keyResults: [kr(keyResult, 'percent', 0, 100, now, status === 'at_risk' ? 'stall' : 'steady', { status })] }, n, q, false, { parent: parentOf(org, person.spec.key, n) });
+  }
+  genericPeople.push(...generic.filter((p, i) => i % 2 === 0).map((p) => p.spec.key));
+  writeDrafts(w, org);
+  for (const [key, sum] of weights) if (sum !== 100) throw new Error(`seed: ${key} has goal weights adding to ${sum}, not 100`);
+
+  // ---- targets
+  const elapsed = Math.min(1, (A - q.from + 1) / (q.to - q.from + 1));
+  const target = targetWriter(w, org);
   for (const t of TARGETS) {
     if (seededTargets.has(t.person)) continue;
     const frac = t.aggregation === 'sum' ? Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED) : t.share;

@@ -209,7 +209,7 @@ export function quarterOf(day: DayNumber, back = 0): Quarter {
 }
 
 /** The half-year that holds `day`, or the one before it. */
-function halfOf(day: DayNumber, back = 0): { name: string; from: DayNumber; to: DayNumber } {
+export function halfOf(day: DayNumber, back = 0): { name: string; from: DayNumber; to: DayNumber } {
   const iso = isoDate(day);
   const index = Number(iso.slice(0, 4)) * 2 + (Number(iso.slice(5, 7)) <= 6 ? 0 : 1) - back;
   const year = Math.floor(index / 2);

@@ -9,7 +9,7 @@ import type { Org } from './org.ts';
 import { SEED_INVITED } from './roster.ts';
 import { writePerformance } from './workspace-performance.ts';
 import { writeCompanyGoals, writeShowcase } from './workspace-showcase.ts';
-import { HISTORY_FROM, hashOf, meetingPlans, weekdayOnOrAfter, weekdayOnOrBefore } from './meeting-plan.ts';
+import { HISTORY_FROM, hashOf, meetingPlans, type PairPlan, weekdayOnOrAfter, weekdayOnOrBefore } from './meeting-plan.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
 import { sealedRow, type SeedWriter } from './writer.ts';
 
@@ -75,8 +75,8 @@ function writeInvitations(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumb
 /** An item of a list by a position that may be negative (the older meetings count back from the last held). */
 const pick = (list: readonly string[], i: number): string => list[((i % list.length) + list.length) % list.length] ?? '';
 
-function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
-  for (const { pair: { organizer, participant, cadence, light }, index: p, slots } of meetingPlans(org)) {
+export function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string, plans: readonly PairPlan[] = meetingPlans(org)): void {
+  for (const { pair: { organizer, participant, cadence, light }, index: p, slots } of plans) {
     const series = seedId('ws_series', organizer, participant);
     const orgId = org.id(organizer);
     const partId = org.id(participant);
@@ -191,13 +191,14 @@ function writeMeetings(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
   }
 }
 
-interface Reviewer {
+export interface Reviewer {
   readonly key: string;
   readonly relationship: 'self' | 'manager' | 'peer' | 'report' | 'other';
   readonly state: 'pending' | 'submitted' | 'declined';
 }
 
-function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
+/** The two writers of a feedback request: `request` (a 360 with its reviewers) and `given` (a note given unasked). The owner demo uses them too (db/seed/owner-demo.ts). */
+export function feedbackWriters(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string) {
   const questions = JSON.stringify(FEEDBACK_QUESTIONS);
   const request = (n: string, subject: string, by: string, title: string, state: 'open' | 'released' | 'closed', anonymity: 'anonymous' | 'named', created: DayNumber, due: DayNumber, reviewers: readonly Reviewer[]): void => {
     const id = seedId('ws_feedback_request', n);
@@ -244,39 +245,6 @@ function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
     }
   };
 
-  // released: everyone answered, so the subject reads the summary (three peers, so that group shows)
-  request('released-1', 'tech.engineer.07', 'tech.manager.a', 'Feedback for Tech Engineer 07', 'released', 'anonymous', A - 24, A - 8, [
-    { key: 'tech.engineer.07', relationship: 'self', state: 'submitted' },
-    { key: 'tech.manager.a', relationship: 'manager', state: 'submitted' },
-    { key: 'tech.engineer.01', relationship: 'peer', state: 'submitted' },
-    { key: 'tech.engineer.02', relationship: 'peer', state: 'submitted' },
-    { key: 'tech.engineer.03', relationship: 'peer', state: 'submitted' },
-    { key: 'tech.engineer.04', relationship: 'peer', state: 'declined' },
-  ]);
-  request('released-2', 'product.member.01', 'product.manager.a', 'Feedback for Product Member 01', 'released', 'named', A - 30, A - 12, [
-    { key: 'product.member.01', relationship: 'self', state: 'submitted' },
-    { key: 'product.manager.a', relationship: 'manager', state: 'submitted' },
-    { key: 'product.member.02', relationship: 'peer', state: 'submitted' },
-    { key: 'product.member.03', relationship: 'peer', state: 'submitted' },
-  ]);
-  // open: some answers in, some still owed, one due soon, one a little late
-  request('open-1', 'tech.engineer.08', 'tech.manager.b', 'Feedback for Tech Engineer 08', 'open', 'anonymous', A - 4, A + 9, [
-    { key: 'tech.manager.b', relationship: 'manager', state: 'submitted' },
-    { key: 'tech.engineer.09', relationship: 'peer', state: 'submitted' },
-    { key: 'tech.engineer.10', relationship: 'peer', state: 'pending' },
-    { key: 'people.hr.admin.a', relationship: 'peer', state: 'pending' },
-  ]);
-  request('open-2', 'pod.a.member.01', 'pod.manager.a', 'Feedback for Pod A Member 01', 'open', 'named', A - 12, A - 1, [
-    { key: 'pod.manager.a', relationship: 'manager', state: 'submitted' },
-    { key: 'pod.a.member.02', relationship: 'peer', state: 'pending' },
-    { key: 'people.hr.admin.a', relationship: 'peer', state: 'pending' },
-  ]);
-  request('open-3', 'tech.manager.a', 'tech.head', 'Feedback for Tech Manager A', 'open', 'anonymous', A - 2, A + 12, [
-    { key: 'tech.head', relationship: 'manager', state: 'pending' },
-    { key: 'tech.engineer.07', relationship: 'report', state: 'pending' },
-    { key: 'tech.engineer.01', relationship: 'report', state: 'submitted' },
-  ]);
-  // given without being asked: one note, named, shared with the manager
   const given = (n: string, subject: string, by: string, relationship: 'manager' | 'peer' | 'report', shared: boolean, day: DayNumber, note: string): void => {
     const id = seedId('ws_feedback_request', n);
     const rid = seedId('ws_feedback_reviewer', n, by);
@@ -316,6 +284,45 @@ function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber,
       'content',
     );
   };
+  return { request, given };
+}
+
+function writeFeedback(w: SeedWriter, org: Org, A: DayNumber, at: (d: DayNumber, h: number, m?: number) => string): void {
+  const { request, given } = feedbackWriters(w, org, A, at);
+
+  // released: everyone answered, so the subject reads the summary (three peers, so that group shows)
+  request('released-1', 'tech.engineer.07', 'tech.manager.a', 'Feedback for Tech Engineer 07', 'released', 'anonymous', A - 24, A - 8, [
+    { key: 'tech.engineer.07', relationship: 'self', state: 'submitted' },
+    { key: 'tech.manager.a', relationship: 'manager', state: 'submitted' },
+    { key: 'tech.engineer.01', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.02', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.03', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.04', relationship: 'peer', state: 'declined' },
+  ]);
+  request('released-2', 'product.member.01', 'product.manager.a', 'Feedback for Product Member 01', 'released', 'named', A - 30, A - 12, [
+    { key: 'product.member.01', relationship: 'self', state: 'submitted' },
+    { key: 'product.manager.a', relationship: 'manager', state: 'submitted' },
+    { key: 'product.member.02', relationship: 'peer', state: 'submitted' },
+    { key: 'product.member.03', relationship: 'peer', state: 'submitted' },
+  ]);
+  // open: some answers in, some still owed, one due soon, one a little late
+  request('open-1', 'tech.engineer.08', 'tech.manager.b', 'Feedback for Tech Engineer 08', 'open', 'anonymous', A - 4, A + 9, [
+    { key: 'tech.manager.b', relationship: 'manager', state: 'submitted' },
+    { key: 'tech.engineer.09', relationship: 'peer', state: 'submitted' },
+    { key: 'tech.engineer.10', relationship: 'peer', state: 'pending' },
+    { key: 'people.hr.admin.a', relationship: 'peer', state: 'pending' },
+  ]);
+  request('open-2', 'pod.a.member.01', 'pod.manager.a', 'Feedback for Pod A Member 01', 'open', 'named', A - 12, A - 1, [
+    { key: 'pod.manager.a', relationship: 'manager', state: 'submitted' },
+    { key: 'pod.a.member.02', relationship: 'peer', state: 'pending' },
+    { key: 'people.hr.admin.a', relationship: 'peer', state: 'pending' },
+  ]);
+  request('open-3', 'tech.manager.a', 'tech.head', 'Feedback for Tech Manager A', 'open', 'anonymous', A - 2, A + 12, [
+    { key: 'tech.head', relationship: 'manager', state: 'pending' },
+    { key: 'tech.engineer.07', relationship: 'report', state: 'pending' },
+    { key: 'tech.engineer.01', relationship: 'report', state: 'submitted' },
+  ]);
+  // given without being asked: one note, named, shared with the manager
   given('given-1', 'tech.engineer.07', 'people.hr.admin.a', 'peer', true, A - 5, 'Thank you for the careful review last week. It saved us a late fix.');
   given('given-2', 'tech.engineer.01', 'tech.engineer.07', 'peer', false, A - 9, 'The pairing session on the migration was really useful.');
   given('given-3', 'tech.manager.a', 'tech.engineer.07', 'report', true, A - 14, 'The weekly notes make it easy to know what is expected of us.');
