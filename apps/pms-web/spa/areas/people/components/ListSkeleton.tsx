@@ -13,7 +13,8 @@ import { TableCard } from './TableCard.tsx';
 type Skeleton = DataTableColumn<never>;
 
 /** The tables' columns, as cells of nothing: the skeleton's table has the loaded table's column boxes. */
-const columnsOf = (ids: readonly string[], headers: Readonly<Record<string, string>>, widths: Readonly<Record<string, string>>): Skeleton[] =>
+type Words = Readonly<Record<string, string>>;
+const columnsOf = (ids: readonly string[], headers: Words, widths: Words): Skeleton[] =>
   ids.map((id) => ({
     id,
     header: headers[id] ?? id,

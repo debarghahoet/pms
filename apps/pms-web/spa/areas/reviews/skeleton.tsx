@@ -4,7 +4,7 @@
 import { Card, DataTable, FilterSelect, KpiStrip, SkeletonBar, SummaryRow, Toolbar } from '@pms/ui';
 import { getRouteApi } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Page, Section, SkeletonAction, SkeletonCards } from '../../shared/layout.tsx';
+import { Page, Section, SkeletonCards } from '../../shared/layout.tsx';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { Kpi } from '../_kit/Kpi.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
@@ -14,6 +14,7 @@ import { ReviewsFrame } from './components/ReviewsFrame.tsx';
 import { CYCLE_COLUMNS, GRADE_COLUMNS, teamColumns } from './columns.ts';
 import { REVIEWS } from './copy.ts';
 import { MineTiles } from './mine/MineTiles.tsx';
+import { skeletonAction } from './skeletonAction.tsx';
 import { currentTab, tabsFor } from './model.ts';
 import reviewStyles from './review/review.module.css';
 
@@ -115,15 +116,7 @@ export function ReviewsPending(): ReactNode {
       </>
     );
   }
-  // the header's one filled action of an admin's tab (a manager's team tab and everyone's own have none)
-  const admin = session.capabilities.includes('workspace.admin');
-  const actions = !admin ? undefined : current === 'cycles' ? (
-    <SkeletonAction>{REVIEWS.cycles.create}</SkeletonAction>
-  ) : current === 'calibration' ? (
-    <SkeletonAction icon="check-circle">{REVIEWS.calibration.publish}</SkeletonAction>
-  ) : current === 'grades' ? (
-    <SkeletonAction>{REVIEWS.grades.save}</SkeletonAction>
-  ) : undefined;
+  const actions = skeletonAction(current, session.capabilities.includes('workspace.admin'));
   return (
     <ReviewsFrame tabs={tabs} current={current} busy {...(actions ? { actions } : {})}>
       {body}

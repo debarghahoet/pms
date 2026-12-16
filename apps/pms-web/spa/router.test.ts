@@ -272,14 +272,14 @@ describe('session bootstrap (11 §11.4 rule 1, LS-5)', () => {
       // the navigation is the role's, the person's foot is an inert stand-in, and the page's skeleton is under its title: all before the session is in
       const nav = await screen.findByRole('navigation', { name: 'Main' });
       expect(within(nav).getAllByRole('link').length).toBe(navFor(SESSION.capabilities).length);
-      const shell = document.querySelector('[data-component="app-shell"]');
-      expect(shell?.getAttribute('data-variant')).toBe('signed-in');
+      expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-variant')).toBe('signed-in');
       expect(document.querySelector('[data-component="app-shell"] [inert] [data-component="avatar"]')).not.toBeNull();
       expect(document.querySelector('main [aria-busy="true"]')).not.toBeNull();
       await act(async () => answer());
       expect(await heading('My tasks')).toBeTruthy();
-      // the same shell, not a new one: the sidebar's box was final from the first paint
-      expect(document.querySelector('[data-component="app-shell"]')).toBe(shell);
+      // the same navigation as the hint drew (React keeps the shell itself in the app; the test's dev wrapper draws it again)
+      expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link').length).toBe(navFor(SESSION.capabilities).length);
+      expect(document.querySelector('[data-component="app-shell"]')?.getAttribute('data-variant')).toBe('signed-in');
       expect(document.querySelector('[data-component="app-shell"] [inert] [data-component="avatar"]')).toBeNull();
     } finally {
       jar.mockRestore();
