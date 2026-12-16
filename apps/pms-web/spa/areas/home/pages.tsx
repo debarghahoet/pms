@@ -92,7 +92,7 @@ export function HomePage(): ReactNode {
         )}
         {data.setup === null ? null : (
           <DashRow height="kpi" columns="1">
-            <SetupCard data={data.setup} />
+            <SetupCard data={data.setup} period={search.period} />
           </DashRow>
         )}
       </Dash>

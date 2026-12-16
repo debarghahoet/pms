@@ -171,6 +171,8 @@ export const HOME_PAGE = {
   kpis: {
     progress: 'Goal progress',
     achievement: 'Target achievement',
+    /** The average counts each target up to 100%, so one at 105% adds 100. */
+    achievementInfo: 'The average achievement of your targets, each counted up to 100%.',
     held: '1:1s held',
     feedback: 'Feedback received',
     byMonth: (label: string): string => `${label}, by month`,
@@ -303,6 +305,8 @@ export const HOME_PAGE = {
     more: 'More for workspace set-up',
     note: 'How far the workspace is set up.',
     people: 'People',
+    /** Says who the figure counts: it is not the People page's "of" total. */
+    peopleInfo: 'Everyone in the directory today. Deactivated people and invitees who start later are not counted.',
     departments: 'Departments',
     companyGoals: 'Company goals',
     cycle: 'Review cycle',

@@ -3,6 +3,7 @@
 // note, an answer or a reviewer: titles, names, numbers, dates and statuses only.
 import { primaryLine } from '@pms/policy';
 import { activePerson, prepare, REPORTS_OF_ME_SQL, type SqlParams, type Stmt, type WsContext } from '../core/index.ts';
+import { periodOf, quarterOf } from './period.ts';
 
 /** The most rows each list reads; a person with more is shown the figures of the newest. */
 export const LIMITS = { goals: 600, updates: 1500, targets: 200, entries: 4000, meetings: 20, feedback: 50, drafts: 50, stale: 50, team: 500, teamGoals: 3000, teamTargets: 2000, seriesGoals: 2000, seriesUpdates: 3000 } as const;
@@ -37,6 +38,8 @@ const GOAL_ORDER = `ORDER BY o.weight DESC, o.title, o.id, k.ordinal, k.id`;
 
 export const TARGET_COLUMNS = `t.id, t.metric_name, t.period_label, t.period_from, t.period_to, t.target_value, t.direction, t.aggregation`;
 const MY_TARGETS = `t.subject_person_id = :me AND t.period_from <= :to AND t.period_to >= :previousFrom AND (t.state = 'active' OR t.period_to < :from)`;
+
+const NOW_TARGETS = `t.subject_person_id = :me AND t.state = 'active' AND t.period_from <= :nowTo AND t.period_to >= :nowFrom`;
 
 const NOT_CANCELLED_WITH_ME = `m.state <> 'cancelled' AND (m.organizer_person_id = :me OR m.participant_person_id = :me)`;
 /** The other person of a meeting the signed-in person is in. */
@@ -75,6 +78,8 @@ export const AT = {
   receivedMonths: 28,
   cycle: 29,
   firstJoined: 30,
+  nowTargets: 31,
+  nowEntries: 32,
 } as const;
 
 /** The goals of a scope that touch the chart's weeks (with their key results), and the updates of those key results, newest first. */
@@ -103,6 +108,8 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
   const today = ctx.today;
   const db = ctx.db;
   const goalWindow = { me, to: w.to, previousFrom: w.previousFrom };
+  const running = periodOf(quarterOf(today));
+  const nowWindow = { me, nowFrom: running.from, nowTo: running.to };
   const targetWindow = { me, to: w.to, previousFrom: w.previousFrom, from: w.from };
   return [
     // AT.goals: the person's active and closed goals that touch the window or the one before it, with their key results
@@ -294,9 +301,9 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
          (SELECT COUNT(*) FROM person p WHERE ${activePerson('p')}) AS people,
          (SELECT COUNT(*) FROM org_unit u WHERE u.kind = 'department' AND u.archived = 0) AS departments,
          (SELECT COUNT(*) FROM ws_objective o WHERE o.level = 'company' AND o.state <> 'cancelled') AS company_goals,
-         EXISTS (SELECT 1 FROM ws_review_cycle c WHERE c.state <> 'draft') AS cycle_started,
-         EXISTS (SELECT 1 FROM ws_review_cycle c WHERE c.state NOT IN ('draft','closed')) AS cycle_active`,
-      { me, today },
+         (SELECT COUNT(*) FROM ws_objective o WHERE o.level = 'company' AND o.state IN ('active','closed') AND o.period_key = :period) AS period_company_goals,
+         EXISTS (SELECT 1 FROM ws_review_cycle c WHERE c.state <> 'draft') AS cycle_started`,
+      { me, today, period: quarterOf(w.from) },
     ),
     // AT.prefs: which getting-started lists they hid
     prepare(db, `SELECT p.key, p.value_json FROM ws_pref p WHERE p.person_id = :me AND p.key LIKE 'home.checklist.%' LIMIT 10`, { me }),
@@ -338,7 +345,7 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
     // themselves), anyone else's over their own review, and an admin's over the company's, so "of N" is the same N on every screen
     prepare(
       db,
-      `SELECT c.id, c.name, COUNT(*) AS total, SUM(r.self_submitted_at IS NOT NULL) AS self_done,
+      `SELECT c.id, c.name, c.state, COUNT(*) AS total, SUM(r.self_submitted_at IS NOT NULL) AS self_done,
               SUM(r.manager_submitted_at IS NOT NULL) AS manager_done, SUM(r.published_at IS NOT NULL) AS published
          FROM ws_review r JOIN ws_review_cycle c ON c.id = r.cycle_id
         WHERE c.id = (SELECT x.id FROM ws_review_cycle x WHERE x.state <> 'draft' AND x.period_from <= :to AND x.period_to >= :from
@@ -351,5 +358,20 @@ export function homeStatements(ctx: WsContext, w: Window): Stmt[] {
     ),
     // AT.firstJoined: the earliest day anyone joined the workspace (the day their record was made, where none is given), where the period picker's list begins
     prepare(db, `SELECT MIN(COALESCE(joined_on, substr(created_at, 1, 10))) AS first_on FROM person`, {}),
+    // AT.nowTargets and AT.nowEntries: their active targets in the quarter that holds today, and the entries of those, whichever quarter is chosen: "Needs your
+    // attention" is today's list, so a target behind pace there is one that is behind pace today, not one of the quarter being looked at
+    prepare(
+      db,
+      `SELECT ${TARGET_COLUMNS}, t.state FROM ws_target t WHERE ${NOW_TARGETS}
+        ORDER BY t.period_from DESC, t.metric_name, t.id LIMIT ${LIMITS.targets}`,
+      nowWindow,
+    ),
+    prepare(
+      db,
+      `SELECT e.target_id, e.entry_on, e.value FROM ws_target_entry e
+        WHERE e.target_id IN (SELECT t.id FROM ws_target t WHERE ${NOW_TARGETS})
+        ORDER BY e.target_id, e.entry_on LIMIT ${LIMITS.entries}`,
+      nowWindow,
+    ),
   ];
 }

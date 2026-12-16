@@ -265,6 +265,10 @@ describe('Home: the data', () => {
     const months = section(H.byMonth.title);
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
+    // the latest month's column is solid at rest, with its callout, as the grade distribution's largest is; the others are the pale hatch (never all pale, never all solid)
+    const columns = [...months.querySelectorAll('[data-component="column-chart"] svg path[d]')];
+    expect(columns.filter((c) => c.getAttribute('fill') === null)).toHaveLength(1);
+    expect(columns.at(-1)?.getAttribute('fill')).toBeNull();
     // a chart card's legend line, with its total: how far the columns moved over the months shown (60% in October, 55% now), not the achievement tile's own figure (rule 5.3)
     const legend = months.querySelector('[data-component="chart-legend"]') as HTMLElement;
     expect(legend.textContent).toBe(`${H.byMonth.series}-5 pts since Oct`);
@@ -553,6 +557,9 @@ describe('Home: the period', () => {
     // the team list shows people with figures: it follows the quarter, so it is not marked as today's and, with no one to list, has its own empty line naming the quarter
     expect(titles).toContain(H.team.lookFirst);
     expect(within(section(H.team.lookFirst)).getByText(H.team.none('past', 'Q1 2025'))).toBeTruthy();
+    // empty, it is the table placeholder in its own columns (Person / Goal progress / Targets behind), as every table card's is, not the list's rows
+    expect(section(H.team.lookFirst).querySelector('[data-kind="table"]')).not.toBeNull();
+    expect(section(H.team.lookFirst).querySelector('[data-kind="rows"]')).toBeNull();
     expect(titles).not.toContain(H.attention.title);
     expect(titles).not.toContain(H.upNext.title);
     const summary = screen.getByRole('group', { name: H.team.figures });
@@ -727,6 +734,11 @@ describe('Home: accessibility', () => {
     const setup = screen.getByRole('group', { name: H.setup.title });
     expect(within(setup).getByRole('link', { name: H.linkName(H.setup.people, '1') }).getAttribute('href')).toBe('/people?view=admin');
     expect(within(setup).getByRole('link', { name: H.linkName(H.setup.cycle, H.setup.cycleNone) })).toBeTruthy();
+    // the company goals counted are those of the quarter chosen, so the link to them names that quarter (none for the running one)
+    expect(within(setup).getByRole('link', { name: H.linkName(H.setup.companyGoals, '0') }).getAttribute('href')).toBe('/goals?view=company');
+    cleanup();
+    await openHome(signedIn({}, dashboard(() => ADMIN_NEW)), '/home?period=2025-Q3');
+    expect(within(screen.getByRole('group', { name: H.setup.title })).getByRole('link', { name: H.linkName(H.setup.companyGoals, '0') }).getAttribute('href')).toBe('/goals?view=company&period=2025-Q3');
   });
 
   it('ties "View all" to the list it opens and says whether it is open', async () => {

@@ -39,6 +39,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
       />
       <Kpi
         label={H.kpis.achievement}
+        info={H.kpis.achievementInfo}
         value={noTargets ? HOME_PAGE.noFigure : targets.averageAchievement}
         tone={noTargets ? undefined : averageTone(targets.averageAchievement, elapsed)}
         {...(noTargets ? {} : { unit: H.tiles.percent })}

@@ -55,6 +55,22 @@
     display: block;
     border-block-start: var(--size-border) dashed var(--color-chart-grid);
   }
+  /* with a button, the line may wrap to three lines on a phone (60) over the 44 button and the 12 between: that clear band, half of it each side of the centre
+     and 12 more, is kept free of gridlines and of the wave, so the text and the button sit on blank ground with the ghost behind and around them (O-36) */
+  .root[data-action] {
+    --clear: calc((var(--text-ui-lh) * 3 + var(--space-3) + var(--size-control-touch)) / 2 + var(--space-3));
+  }
+  .root[data-action] .gridline {
+    position: absolute;
+    inset-inline: 0;
+  }
+  .root[data-action] .gridline:nth-child(1) { inset-block-start: 0; }
+  .root[data-action] .gridline:nth-child(2) { inset-block-start: calc(50% - var(--clear)); }
+  .root[data-action] .gridline:nth-child(3) { inset-block-start: calc(50% + var(--clear)); }
+  .root[data-action] .gridline:nth-child(4) { inset-block-start: calc(100% - var(--size-border)); }
+  .root[data-action] .wave {
+    inset-block-start: calc(50% + var(--clear));
+  }
   .wave {
     position: absolute;
     inset-block: 55% var(--space-2);                          /* the lower part of the plot, under the centre where the line is */

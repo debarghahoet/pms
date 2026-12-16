@@ -94,7 +94,7 @@ export const INSIGHTS = {
     unaligned: (n: number): string => (n === 0 ? 'All aligned' : `${short(n)} unaligned`),
     showUnaligned: 'See the people with goals that are not aligned',
     targets: 'Target achievement',
-    targetsInfo: 'The average achievement of active targets whose period includes today.',
+    targetsInfo: 'The average achievement of active targets whose period includes today, each counted up to 100%.',
     /** The line under the average: how many targets it is over. How many are behind is the attention list's row, so it is not said here too. */
     across: (count: number): string => (count === 1 ? 'One target' : `Across ${short(count)} targets`),
     showBehind: 'See the people with targets behind pace',
@@ -141,7 +141,7 @@ export const INSIGHTS = {
   },
   reviews: {
     title: 'Reviews',
-    info: 'Where each person is in the current review cycle, from what has been submitted.',
+    info: 'Where each person is in the current review cycle, from what has been submitted. Everyone in the cycle except you.',
     chart: 'People at each stage of the review',
     noCycle: 'No review cycle is running.',
     more: 'More for reviews',

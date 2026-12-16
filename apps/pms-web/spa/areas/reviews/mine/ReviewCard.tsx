@@ -3,7 +3,7 @@
 import type { WsReviewMineItem } from '@pms/contracts/api';
 import { Card } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate, formatDateTime } from '../../../format.ts';
+import { formatDate, formatEventDate } from '../../../format.ts';
 import { GradeChip, StageChip } from '../components/chips.tsx';
 import { DueText } from '../components/DueText.tsx';
 import { ChipRow, Muted, Note } from '../components/layout.tsx';
@@ -36,7 +36,7 @@ export function ReviewCard({ item, today }: { item: WsReviewMineItem; today: str
         </ChipRow>
         <Note>{nextNote(item, today)}</Note>
         {item.next === 'write_self' ? <DueText due={item.selfDueOn} today={today} /> : null}
-        {item.selfSubmittedAt !== null && item.next !== 'write_self' ? <Muted as="p">{REVIEWS.mine.selfSubmitted(formatDateTime(item.selfSubmittedAt))}</Muted> : null}
+        {item.selfSubmittedAt !== null && item.next !== 'write_self' ? <Muted as="p">{REVIEWS.mine.selfSubmitted(formatEventDate(item.selfSubmittedAt, { today }))}</Muted> : null}
       </div>
     </Card>
   );

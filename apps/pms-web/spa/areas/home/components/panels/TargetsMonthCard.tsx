@@ -15,6 +15,12 @@ const T = HOME_PAGE.byMonth;
 /** The chart's height in px: the panel row (312) less the card's padding (20 a side), its header and gaps, and the legend line above it (20 and 8). */
 export const PANEL_CHART_HEIGHT = 186;
 
+/** The column that is solid at rest: the latest month that has a figure (the current month in a running quarter, the quarter's last in a closed one). */
+export function currentMonth(months: WsHome['targets']['byMonth']): number | null {
+  const at = months.findLastIndex((m) => m.achievement !== null);
+  return at < 0 ? null : at;
+}
+
 export function TargetsMonthCard({ months, empty }: { months: WsHome['targets']['byMonth']; empty: string }): ReactNode {
   const nothing = months.every((m) => m.achievement === null);
   if (nothing) return <HomeEmptyCard icon="target" kind="column" heading={T.title} message={empty} />;
@@ -27,7 +33,7 @@ export function TargetsMonthCard({ months, empty }: { months: WsHome['targets'][
           height={PANEL_CHART_HEIGHT}
           categories={months.map((m) => shortMonth(m.month))}
           values={months.map((m) => m.achievement)}
-          current={null}
+          current={currentMonth(months)}
           reference={{ value: 100, label: T.reference }}
           max={120}
           format={(v) => `${Math.round(v)}%`}

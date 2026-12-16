@@ -110,7 +110,12 @@ describe('ScrollArea', () => {
     const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
     const source = (await fs.readFile(`${root}${decodeURIComponent(new URL('./ScrollArea.module.css', import.meta.url).pathname)}`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
     expect(source).not.toMatch(/:hover|\[data-hovered\]/);
-    expect(/\.root\[data-axis="y"\] \.track\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/inset-inline-end:\s*var\(--space-1\);\s*inline-size:\s*var\(--space-1\);/);
+    expect(/\.root\[data-axis="y"\] > \.track\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/inset-inline-end:\s*var\(--space-1\);\s*inline-size:\s*var\(--space-1\);/);
+    // the sideways bar is 4 high (its insets leave 8 down to 4 above the foot) and the thumb fills it, so it is never 0 high nor as tall as the content
+    expect(/\.root\[data-axis="x"\] > \.track\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/inset-block:\s*calc\(100% - var\(--space-2\)\) var\(--space-1\);/);
+    expect(/\.root\[data-axis="x"\] > \.track > \.thumb\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/block-size:\s*100%;/);
+    // a track or thumb rule never reaches into a nested area of the other axis
+    expect(source).not.toMatch(/\.root\[data-axis="[xy]"\] \.(track|thumb)/);
     expect(/\.thumb\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/border-radius:\s*var\(--radius-full\);/);
     expect(/\.thumb\[data-visible\]\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/opacity:\s*0\.2;/);
     expect(/\.track\s*{([^}]*)}/.exec(source)?.[1]).not.toMatch(/background/);

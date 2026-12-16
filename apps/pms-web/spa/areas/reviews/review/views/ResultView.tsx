@@ -3,7 +3,7 @@
 import type { WsReviewDetail } from '@pms/contracts/api';
 import { PlainText, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDateTime } from '../../../../format.ts';
+import { formatEventDate } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
 import { Muted } from '../../components/layout.tsx';
 import { REVIEWS } from '../../copy.ts';
@@ -32,7 +32,7 @@ export function ResultView({ detail }: { detail: WsReviewDetail }): ReactNode {
     ...(detail.calibrationNote === null ? [] : [{ id: 'note', term: R.calibrationNote, value: <PlainText text={detail.calibrationNote} /> }]),
     ...(detail.acknowledgedAt === null
       ? []
-      : [{ id: 'acknowledged', term: R.acknowledge.on(formatDateTime(detail.acknowledgedAt)), value: detail.acknowledgementNote === null ? <Muted>{R.acknowledge.noComment}</Muted> : <PlainText text={detail.acknowledgementNote} /> }]),
+      : [{ id: 'acknowledged', term: R.acknowledge.on(formatEventDate(detail.acknowledgedAt)), value: detail.acknowledgementNote === null ? <Muted>{R.acknowledge.noComment}</Muted> : <PlainText text={detail.acknowledgementNote} /> }]),
   ];
   return <SummaryList items={items} emptyValue={REVIEWS.none} />;
 }

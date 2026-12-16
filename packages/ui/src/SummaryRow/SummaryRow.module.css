@@ -47,15 +47,35 @@
       mask-image: none;
       overflow-wrap: anywhere;
     }
+    /* a value longer than its 112 wide column ("Share the link yourself") wraps to a second line inside the 136 card (label 30, gap, two lines 40: 78 of 96)
+       rather than being cut at the column's edge; the other columns' values stay one line, at the same top */
+    :global([data-fixed]) .value {
+      white-space: normal;
+      mask-image: none;
+      overflow: visible;
+      overflow-wrap: anywhere;
+    }
   }
   /* a fixed row's columns sit in a sideways ScrollArea, which clips: the area reaches 4 past the row on every side (a ring's 2 + 2, one
      --space-1, into the card's 20 of padding) and the list pads back by as much, so nothing moves and a link's focus ring is whole at every
      edge, at the scroll's start and end too, at every width (ui-standards, States; a vertical ScrollArea leaves the same room at its sides) */
   .area {
     margin: calc(-1 * var(--space-1));
+    margin-block-end: calc(-1 * var(--space-3));              /* the area reaches 12 below the values, so its 4 high scroll thumb (inset 4) sits under them, never over a second line */
   }
   .area .list {
     padding: var(--space-1);
+    padding-block-end: var(--space-3);
+  }
+  /* a row with an info tooltip on a label: every label is the icon's height (24) and centred, so the values of the other columns stay level with it */
+  @media (width >= 600px) {
+    .list[data-info] .label {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--size-chip);
+      overflow: visible;                                      /* the icon's focus ring is whole: no clip and no fade on a label that has one */
+      mask-image: none;
+    }
   }
   .column {
     display: grid;

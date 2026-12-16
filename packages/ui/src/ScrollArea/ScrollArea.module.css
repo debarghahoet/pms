@@ -21,12 +21,12 @@
     overflow-x: visible;
     overflow-y: clip;
   }
-  .root[data-axis="y"] .view {
+  .root[data-axis="y"] > .view {
     inline-size: auto;                                        /* stretched by the column: the box's width and both margins */
     margin-inline: calc(-1 * var(--space-1));
     padding-inline: var(--space-1);
   }
-  .root[data-axis="y"] .view:focus-visible {
+  .root[data-axis="y"] > .view:focus-visible {
     outline-offset: calc(-1 * (var(--size-focus-ring) + var(--space-1)));   /* the region's own ring stays on the box, inside the side room */
   }
 
@@ -44,7 +44,7 @@
   .view::-webkit-scrollbar {
     display: none;
   }
-  .root[data-axis="x"] .view {
+  .root[data-axis="x"] > .view {
     block-size: auto;
     overflow: auto hidden;
   }
@@ -108,15 +108,15 @@
     z-index: var(--z-sticky);
     pointer-events: none;
   }
-  .root[data-axis="y"] .track {
+  /* child combinators: a sideways area inside the page's vertical one is not a descendant of the vertical rule (its track would stretch over the content) */
+  .root[data-axis="y"] > .track {
     inset-block: 0;
     inset-inline-end: var(--space-1);
     inline-size: var(--space-1);
   }
-  .root[data-axis="x"] .track {
+  .root[data-axis="x"] > .track {
     inset-inline: 0;
-    inset-block-end: var(--space-1);
-    min-block-size: var(--space-1);
+    inset-block: calc(100% - var(--space-2)) var(--space-1);  /* a 4 high bar (8 up from the foot to 4 up), inset 4 (rule 3.7a): sized by its insets, so the thumb fills it and is never 0 high nor the height of the content */
   }
 
   .thumb {
@@ -129,10 +129,10 @@
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--motion-ease);
   }
-  .root[data-axis="y"] .thumb {
+  .root[data-axis="y"] > .track > .thumb {
     inline-size: 100%;
   }
-  .root[data-axis="x"] .thumb {
+  .root[data-axis="x"] > .track > .thumb {
     block-size: 100%;
   }
   .thumb[data-visible] {

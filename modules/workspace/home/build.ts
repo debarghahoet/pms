@@ -266,6 +266,21 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   const standingAt = (t: TargetFacts, asOf: string) => standingOf(t, statsAsOf(entriesByTarget.get(t.id) ?? [], asOf), asOf);
   const standingsNow = currentTargets.map((t) => ({ target: t, standing: standingAt(t, today) }));
   const standingsThen = previousTargets.map((t) => standingAt(t, period.previousTo));
+  // "Needs your attention" is today's list in any quarter: its behind-pace targets are those of the quarter that holds today
+  const behindToday =
+    key === quarterOf(today)
+      ? standingsNow
+      : (() => {
+          const nowEntries = new Map<string, EntryFacts[]>();
+          for (const r of at(AT.nowEntries)) {
+            const list = nowEntries.get(text(r.target_id)) ?? [];
+            list.push({ on: text(r.entry_on), value: num(r.value) });
+            nowEntries.set(text(r.target_id), list);
+          }
+          return at(AT.nowTargets)
+            .map((r) => targetOf(r))
+            .map((t) => ({ target: t, standing: standingOf(t, statsAsOf(nowEntries.get(t.id) ?? [], today), today) }));
+        })();
   const averageNow = meanAchievement(standingsNow.map((s) => s.standing));
   const averageThen = meanAchievement(standingsThen);
   const targets: WsHome['targets'] = {
@@ -409,9 +424,11 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     ? {
         people: num(s.people),
         departments: num(s.departments),
-        companyGoals: num(s.company_goals),
-        reviewCycleStarted: flag(s.cycle_started),
-        reviewCycleActive: flag(s.cycle_active),
+        // both follow the quarter chosen, as the cards on the screen do: the company goals that quarter lists (what the link opens), and the state of the cycle the
+        // Review cycle card shows for it (none for a quarter no started cycle covers; a closed one is "finished", any other started one is "active")
+        companyGoals: num(s.period_company_goals),
+        reviewCycleStarted: cycleRow !== undefined,
+        reviewCycleActive: cycleRow !== undefined && text(cycleRow.state) !== 'closed',
         canInvite: canSendInvitations(ctx.env),
       }
     : null;
@@ -483,7 +500,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
       ),
       ...singlesOrGroup(
         'target_behind',
-        standingsNow
+        behindToday
           .filter((x) => x.standing.pace === 'behind')
           .map((x) => ({ id: x.target.id, title: x.target.metricName, detail: x.target.periodLabel, dueOn: x.target.periodTo })),
       ),

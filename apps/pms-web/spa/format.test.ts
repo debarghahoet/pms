@@ -4,6 +4,7 @@ import {
   daysBetween,
   formatDate,
   formatDateTime,
+  formatEventDate,
   formatPeriod,
   formatTime,
   isBusinessDate,
@@ -61,6 +62,12 @@ describe("09 §9.4's formats", () => {
   it('writes an instant as its IST date and time', () => {
     expect(formatDateTime('2027-03-02T11:10:00.000Z')).toBe('Tue 2 Mar 2027 16:40 IST');
     expect(formatDateTime('2027-02-23T19:00:00.000Z')).toBe('Wed 24 Feb 2027 00:30 IST');
+  });
+
+  it('writes the day of an event short: no time or zone, the year only outside the current one', () => {
+    expect(formatEventDate('2026-12-10T09:30:00.000Z', { today: '2026-12-16' })).toBe('Thu 10 Dec');
+    expect(formatEventDate('2026-12-10T19:00:00.000Z', { today: '2026-12-16' })).toBe('Fri 11 Dec'); // IST date of the instant
+    expect(formatEventDate('2025-12-10T09:30:00.000Z', { today: '2026-12-16' })).toBe('Wed 10 Dec 2025');
   });
 
   it('refuses what is not a date', () => {

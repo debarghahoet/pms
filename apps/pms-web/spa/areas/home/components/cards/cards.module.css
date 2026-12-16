@@ -168,5 +168,11 @@
   .factLink[data-variant] {
     min-inline-size: var(--size-target-min);                  /* a one-digit figure is still a 24 by 24 target (WCAG 2.5.8) */
     color: var(--color-text);
+    /* the plain figures beside it are --text-md (SummaryRow .value), so a linked one is too */
+    font-family: var(--text-md-family);
+    font-size: var(--text-md);
+    font-weight: var(--text-md-weight);
+    line-height: var(--text-md-lh);
+    letter-spacing: var(--text-md-tracking);
   }
 }

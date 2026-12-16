@@ -3,7 +3,7 @@
 import type { WsReviewDetail } from '@pms/contracts/api';
 import { PlainText, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDateTime } from '../../../../format.ts';
+import { formatEventDate } from '../../../../format.ts';
 import { GradeChip } from '../../components/chips.tsx';
 import { Muted, Note, Stack } from '../../components/layout.tsx';
 import { REVIEWS } from '../../copy.ts';
@@ -32,7 +32,7 @@ export function ManagerView({ detail }: { detail: WsReviewDetail }): ReactNode {
   ].filter((item) => item.value !== null);
   return (
     <Stack>
-      <Muted as="p">{assessment.submittedAt === null ? (stageIndex(cycle.state) > stageIndex('manager_review') ? M.draftClosed : M.draftNote) : M.submittedOn(formatDateTime(assessment.submittedAt))}</Muted>
+      <Muted as="p">{assessment.submittedAt === null ? (stageIndex(cycle.state) > stageIndex('manager_review') ? M.draftClosed : M.draftNote) : M.submittedOn(formatEventDate(assessment.submittedAt))}</Muted>
       <PlainText text={assessment.comments} empty={REVIEWS.none} />
       {items.length === 0 ? null : <SummaryList items={items} />}
     </Stack>
