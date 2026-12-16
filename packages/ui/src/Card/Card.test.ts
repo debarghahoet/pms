@@ -185,14 +185,14 @@ describe('EmptyCard', () => {
     expect(pressed).toBe(1);
   });
 
-  it('draws the header\'s icon tile as a 32 square at every width: its own token, which the touch sizes below 600 do not change', async () => {
+  it('draws the header\'s icon tile as a 32 square at every width: from the spacing scale, never the touch-sized control token', async () => {
     const source = await moduleCss(new URL('./Card.module.css', import.meta.url));
     const tile = /\.tile\s*{([^}]*)}/.exec(source)?.[1] ?? '';
-    expect(tile).toMatch(/inline-size:\s*var\(--size-icon-tile\);/);
-    expect(tile).toMatch(/block-size:\s*var\(--size-icon-tile\);/);
-    expect(tile).not.toMatch(/size-control/);
+    expect(tile).toMatch(/min-inline-size:\s*var\(--space-8\);/);
+    expect(tile).toMatch(/min-block-size:\s*var\(--space-8\);/);
+    expect(tile).not.toMatch(/size-control/); // --size-control-sm is 44 below 600 px
     const tokens = await moduleCss(new URL('../tokens.css', import.meta.url));
-    expect(tokens.match(/--size-icon-tile:\s*32px;/g)).toHaveLength(1); // set once, never in the phone block
+    expect(tokens).toMatch(/--space-8:\s*32px;/);
   });
 
   it('keeps its row height empty, as a fixed card at the row\'s token', async () => {
