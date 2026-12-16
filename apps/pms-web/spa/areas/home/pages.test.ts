@@ -188,7 +188,7 @@ describe('Home: the data', () => {
     const name = (n: number): string => items[n]?.querySelector('a')?.textContent ?? '';
     expect(name(0)).toBe('2 action items with Tech Manager A 1:1 · Was due Tue 8 Dec');
     expect(name(1)).toBe('Q4 peer view Feedback · Due Sat 12 Dec');
-    expect(name(2)).toBe('Renewal rate needs an update Goal');
+    expect(name(2)).toBe('“Renewal rate” needs an update Goal');
     expect(name(3)).toBe('4 targets are behind pace Target');
     for (const [n, item] of items.entries()) {
       expect(item.querySelector('a')?.hasAttribute('aria-label')).toBe(false);

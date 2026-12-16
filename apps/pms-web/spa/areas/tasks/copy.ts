@@ -53,9 +53,9 @@ export const TASKS = {
         case 'assessments_waiting':
           return `Write ${plural(item.count, 'manager review', 'manager reviews')}`;
         case 'key_result_stale':
-          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : `${item.title ?? 'A key result'} needs an update`;
+          return group ? `${plural(item.count, 'key result needs', 'key results need')} an update` : (item.title === null ? 'A key result needs an update' : `“${item.title}” needs an update`);
         case 'target_behind':
-          return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : `${item.title ?? 'A target'} is behind pace`;
+          return group ? `${plural(item.count, 'target is', 'targets are')} behind pace` : (item.title === null ? 'A target is behind pace' : `“${item.title}” is behind pace`);
         case 'action_items_due':
           if (about === '') return `${plural(item.count, 'action item', 'action items')} to follow up`;
           return item.count === 1 ? `Follow up with ${about}` : `${plural(item.count, 'action item', 'action items')} with ${about}`;
@@ -64,7 +64,7 @@ export const TASKS = {
         case 'approvals_waiting':
           return `${plural(item.count, 'goal is', 'goals are')} waiting for your approval`;
         case 'goal_returned':
-          return group ? `${plural(item.count, 'goal was', 'goals were')} sent back to you` : `Revise ${item.title ?? 'your goal'}`;
+          return group ? `${plural(item.count, 'goal was', 'goals were')} sent back to you` : (item.title === null ? 'Revise your goal' : `Revise the goal “${item.title}”`);
       }
     },
   },

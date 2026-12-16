@@ -148,6 +148,14 @@ describe('Feedback: loading and errors', () => {
     expect((screen.queryByRole('group', { name: FEEDBACK.filter.label }) !== null)).toBe(tab === 'requested');
   });
 
+  it('names no control with a doubled word: the info icons the kit names "About <label>" never meet a label that begins with "About"', async () => {
+    await openFeedback(signedIn({ capabilities: ['workspace.manager'] }, overview(() => OVERVIEW)), '/feedback?tab=about');
+    const names = [...document.querySelectorAll('button, a, [role="button"]')].map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()).filter((name) => name !== '');
+    expect(names).toContain(`About ${FEEDBACK.tiles.about}`);
+    expect(names).toContain(`About ${FEEDBACK.card.about}`);
+    for (const name of names) expect(name, name).not.toMatch(/\b(\w+) \1\b/i);
+  });
+
   it('says it has nothing to show when the overview fails, and its button reads again', async () => {
     let up = false;
     const worker = signedIn({}, overview(() => (up ? OVERVIEW : apiError('INTERNAL', 500))));

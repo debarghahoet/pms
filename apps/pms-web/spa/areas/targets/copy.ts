@@ -224,7 +224,7 @@ export const TARGETS = {
   },
 
   archive: {
-    title: (metric: string) => `Archive ${metric}?`,
+    title: (metric: string) => `Archive “${metric}”?`,
     body: 'The target leaves the current and past lists and takes no more entries. Its entries are kept, and it stays under Archived.',
     keep: 'Keep target',
     confirm: 'Archive target',
