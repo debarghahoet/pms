@@ -40,8 +40,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    min-inline-size: var(--size-control-sm);
-    min-block-size: var(--size-control-sm);
+    inline-size: var(--size-icon-tile);                            /* ui-standards 4: a 32 square at every width (not a control: it does not take the touch size) */
+    block-size: var(--size-icon-tile);
     border-radius: var(--radius-8);                           /* ui-standards 2: the header tile is a 32 square with radius 8 */
     corner-shape: var(--corner-shape);
     background-color: var(--color-accent-subtle-bg);

@@ -307,6 +307,7 @@
   --size-target-min: 24px;
   --size-icon-sm: 16px;
   --size-icon-md: 20px;
+  --size-icon-tile: 32px;                                          /* the card header's icon tile: not a control, so it does not grow on phones (ui-standards 4: a 32 square) */
   --size-checkbox: 16px;
   --size-radio: 16px;
   --size-chip: 24px;
