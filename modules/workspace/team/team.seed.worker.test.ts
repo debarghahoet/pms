@@ -215,6 +215,46 @@ describe('one series, one start: Home\'s "Mine" line and the Goals page\'s weekl
   });
 });
 
+describe('the last check-in is the last one inside the quarter', () => {
+  const lastIn = async (personId: string, from: string, to: string) =>
+    (
+      await env.DB.prepare(`SELECT MAX(record_on) AS last_on FROM record WHERE kind = 'checkin' AND state = 'submitted' AND subject_person_id = ?1 AND record_on BETWEEN ?2 AND ?3`)
+        .bind(personId, from, to)
+        .first<{ last_on: string | null }>()
+    )?.last_on ?? null;
+
+  it('shows, for the running quarter, the latest check-in dated inside it, for everyone who held one', async () => {
+    const t = await team(managerA);
+    const shown = t.people.filter((m) => m.lastCheckinOn !== null);
+    expect(shown.length, 'someone has a check-in this quarter').toBeGreaterThan(0);
+    for (const m of shown) expect(m.lastCheckinOn, m.person.displayName).toBe(await lastIn(m.person.id, '2026-10-01', '2026-12-31'));
+  });
+
+  it('shows a check-in of an earlier quarter on that quarter\'s page, and none on the running one\'s (a record is copied back into August for one person)', async () => {
+    const who = (await team(managerA)).people.find((m) => m.lastCheckinOn !== null);
+    expect(who).toBeDefined();
+    const id = who?.person.id ?? '';
+    const source = await env.DB.prepare(`SELECT id FROM record WHERE kind = 'checkin' AND state = 'submitted' AND subject_person_id = ?1 LIMIT 1`).bind(id).first<{ id: string }>();
+    const copy = `00000000-0000-4000-8000-00000000c0de`;
+    // the same record, made again with its own id and an August date (the assignment link is left empty: it belongs to the first)
+    const columns = (await env.DB.prepare(`PRAGMA table_info(record)`).all<{ name: string }>()).results.map((c) => c.name);
+    const list = columns.map((c) => (c === 'id' ? '?1' : c === 'record_on' ? "'2026-08-12'" : c === 'assignment_id' ? 'NULL' : c)).join(', ');
+    await env.DB.prepare(`INSERT INTO record (${columns.join(', ')}) SELECT ${list} FROM record WHERE id = ?2`).bind(copy, source?.id ?? '').run();
+    try {
+      const q3 = await team(managerA, { period: '2026-Q3' });
+      expect(q3.people.find((m) => m.person.id === id)?.lastCheckinOn).toBe('2026-08-12');
+      expect((await person(managerA, id, { period: '2026-Q3' })).checkins.lastOn).toBe('2026-08-12');
+      expect(await lastIn(id, '2026-07-01', '2026-09-30')).toBe('2026-08-12');
+      // the running quarter's page still gives its own latest date
+      expect((await team(managerA)).people.find((m) => m.person.id === id)?.lastCheckinOn).toBe(who?.lastCheckinOn);
+      // the quarter before it has none
+      expect((await team(managerA, { period: '2026-Q2' })).people.find((m) => m.person.id === id)?.lastCheckinOn).toBeNull();
+    } finally {
+      await env.DB.prepare(`DELETE FROM record WHERE id = ?1`).bind(copy).run();
+    }
+  });
+});
+
 describe('no date of another quarter on a quarter\'s pages (the attention list is the one exception: it is today\'s)', () => {
   const inside = (date: string | null, from: string, to: string): boolean => date === null || (date >= from && date <= to);
 
