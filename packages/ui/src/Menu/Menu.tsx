@@ -51,6 +51,11 @@ export interface MenuProps {
   kind?: 'button' | 'more';
   /** The trigger button's class. */
   className?: string;
+  /**
+   * Holds the trigger while what the menu lists is not known yet (a drawer's footer before its goal is read): the trigger keeps its box, does not
+   * open, and is read with this reason, never a silent disabled button. `reasonId` is the id of the element that says why.
+   */
+  heldReasonId?: string;
 }
 
 /**
@@ -59,7 +64,7 @@ export interface MenuProps {
  * The trigger keeps its box whether the list is open or not, and the list is an overlay.
  */
 export function Menu(props: MenuProps): ReactElement {
-  const { label, accessibleName, items, onAction, variant = 'secondary', size = 'md', align = 'start', leadingIcon, kind = 'button', className } = props;
+  const { label, accessibleName, items, onAction, variant = 'secondary', size = 'md', align = 'start', leadingIcon, kind = 'button', className, heldReasonId } = props;
   const more = kind === 'more';
   const act = (id: string): void => {
     const item = items.find((candidate) => candidate.id === id);
@@ -74,6 +79,7 @@ export function Menu(props: MenuProps): ReactElement {
         size={more ? 'sm' : size}
         {...(more ? { shape: 'icon' as const, 'aria-label': accessibleName ?? label } : accessibleName !== undefined ? { 'aria-label': accessibleName } : {})}
         {...(className !== undefined ? { className } : {})}
+        {...(heldReasonId !== undefined ? { disabledReasonId: heldReasonId } : {})}
       >
         {more ? (
           <Icon name="more" />

@@ -53,10 +53,14 @@ export function RequestDrawer({ overview }: { overview: WsFeedbackOverview }): R
     <>
       <Drawer
         title={id === undefined ? FEEDBACK.drawer.title : (detail?.title ?? titleFrom(overview, id))}
+        tallOnPhone
         isOpen={id !== undefined && compose.value === undefined}
         onOpenChange={overlay.onOpenChange}
+        // while the request is read the footer's bar is already there, empty (the buttons arrive into it): the body is as tall loading as loaded
         footer={
-          detail === undefined || id === undefined ? null : (
+          id === undefined ? null : detail === undefined ? (
+            <></>
+          ) : (
             <RequestActions
               detail={detail}
               viewOnly={viewOnly}

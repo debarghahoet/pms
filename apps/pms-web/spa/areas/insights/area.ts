@@ -1,4 +1,5 @@
-import { createRoute } from '@tanstack/react-router';
+import { navItemsFor } from '@pms/contracts/api';
+import { createRoute, notFound } from '@tanstack/react-router';
 import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
@@ -16,6 +17,11 @@ const insightsRoute = createRoute({
   path: '/insights',
   staticData: { title: INSIGHTS.title },
   validateSearch: insightsSearch,
+  // Insights is for someone who leads people or an admin (the navigation shows it to no one else). The same session says so here, so an address
+  // typed by someone else is the app's own "Page not found" at once, with no read the API would refuse (a console error) first.
+  beforeLoad: ({ context }) => {
+    if (!navItemsFor(context.session.capabilities).includes('insights')) throw notFound();
+  },
   // Only the department changes what is read. The tab, the sort and the two drawers are views of the same answer, so
   // changing one leaves the figures as they are.
   loaderDeps: ({ search }) => ({ department: search.department }),

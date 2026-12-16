@@ -1,5 +1,7 @@
 /* Placeholder: the static ghost an empty card holds its space with. Dashed outlines in the neutral border greys, never a status or series
-   colour, where the loading skeleton is a flat --color-bg-subtle fill. Nothing here moves. Ladder: row gap 8 < the body's padding 20 (card). */
+   colour, where the loading skeleton is a flat --color-bg-subtle fill. Nothing here moves. Ladder: row gap 8 < the body's padding 20 (card).
+   One rule places the line over it, at every card height: the line is centred in the body and the ghost leaves the centre clear (a list's or
+   table's middle row is empty for it, a chart's shape keeps below it, a gauge's arc sits above it). The line has no box, so nothing is cut. */
 @layer components {
   .body {
     position: relative;
@@ -14,6 +16,7 @@
     position: absolute;
     inset: 0;
     display: grid;
+    align-content: center;                                    /* a list's rows are around the centre, where the line is */
     overflow: hidden;
     pointer-events: none;
     user-select: none;
@@ -24,10 +27,7 @@
     justify-items: center;
     gap: var(--space-3);
     max-inline-size: 100%;
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-8);
-    corner-shape: var(--corner-shape);
-    background-color: var(--color-bg-canvas);                 /* the line keeps its contrast over the ghost */
+    padding-inline: var(--space-3);                           /* no box and no fill: the ghost has nothing at the centre for the line to cover */
     text-align: center;
   }
   .message {
@@ -57,7 +57,7 @@
   }
   .wave {
     position: absolute;
-    inset-block: 24% var(--space-2);                          /* the lower three quarters of the plot, under the gridlines */
+    inset-block: 55% var(--space-2);                          /* the lower part of the plot, under the centre where the line is */
     inset-inline: 0;
   }
   .wave svg {
@@ -82,11 +82,11 @@
     inset-inline: var(--space-2);
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(10, 1fr);                      /* uneven heights, so the ghost reads as columns to come, never as a row of zeros */
+    grid-template-rows: repeat(20, 1fr);                      /* uneven heights, all in the lower 40%, so the ghost reads as columns to come, never as a row of zeros, and the centre is clear */
     gap: var(--space-3);
   }
   .column {
-    grid-row: 6 / -1;
+    grid-row: 14 / -1;
     min-inline-size: 0;
     border-start-start-radius: var(--radius-4);
     border-start-end-radius: var(--radius-4);
@@ -98,13 +98,13 @@
     inset-inline: var(--space-2);
     display: flex;
     flex-direction: column;
-    justify-content: space-evenly;
+    gap: var(--space-2);
   }
-  .column:nth-child(2) { grid-row: 4 / -1; }
-  .column:nth-child(3) { grid-row: 7 / -1; }
-  .column:nth-child(4) { grid-row: 3 / -1; }
-  .column:nth-child(5) { grid-row: 5 / -1; }
-  .column:nth-child(6) { grid-row: 4 / -1; }
+  .column:nth-child(2) { grid-row: 13 / -1; }
+  .column:nth-child(3) { grid-row: 16 / -1; }
+  .column:nth-child(4) { grid-row: 13 / -1; }
+  .column:nth-child(5) { grid-row: 15 / -1; }
+  .column:nth-child(6) { grid-row: 14 / -1; }
   .barRow {
     inline-size: 72%;
     min-block-size: var(--space-4);
@@ -112,12 +112,15 @@
     corner-shape: var(--corner-shape);
     background-color: var(--color-bg-track);
   }
-  .barRow:nth-child(2) { inline-size: 52%; }
+  .barRow:nth-child(2) { inline-size: 52%; margin-block-end: auto; }   /* two bars at the top, two at the bottom: the centre is clear */
   .barRow:nth-child(3) { inline-size: 36%; }
+  .barRow:nth-child(4) { inline-size: 60%; }
+  /* the ring sits above the centre, its base (or its foot) 12 over the line, which is at the centre: margin-block-end is twice the ring's offset */
   .gauge,
   .donut {
     place-self: center;
     box-sizing: border-box;
+    margin-block-end: calc(var(--space-16) * 2 - var(--space-2));
     border: var(--space-4) solid var(--color-bg-track);
   }
   .gauge {
@@ -128,8 +131,9 @@
     border-start-end-radius: var(--radius-full);
   }
   .donut {
-    inline-size: calc(var(--space-16) * 2);
+    inline-size: calc(var(--space-16) * 1.5);
     aspect-ratio: 1;
+    border-width: var(--space-3);
     border-radius: var(--radius-full);
   }
 
@@ -140,6 +144,10 @@
     align-content: start;
     gap: var(--space-2);
     padding: var(--space-2);
+  }
+  /* a table's header row is above the three rows: the same room below them, so the middle row is at the centre of the ghost */
+  .rows[data-part="table"] {
+    padding-block-end: calc(var(--space-2) + var(--space-6) + var(--space-2));
   }
   /* a table's ghost is drawn in the table's own columns (--tracks, set from them): a head row of short ticks and three rows of cells, each
      column's end-aligned cells at its end, so the ghost's columns are the real table's count and alignment */
@@ -189,6 +197,13 @@
   .row .cell:first-of-type {
     flex-grow: 2;
   }
+  /* the middle row is the line's: empty, the height of two lines of text, and as tall as the line and its button when there is one */
+  .row[data-band] {
+    min-block-size: var(--space-12);
+  }
+  .root[data-action] .row[data-band] {
+    min-block-size: calc(var(--text-ui-lh) * 2 + var(--space-3) + var(--size-control-sm));
+  }
   .rows[data-part="table"] .row {
     display: grid;
     grid-template-columns: var(--tracks, minmax(0, 1fr));
@@ -207,6 +222,9 @@
   }
   /* below 600 the real rows are stacked cards: the ghost's rows are too, the first cell on a line of its own and the others two to a line */
   @media (width < 600px) {
+    .rows[data-part="table"] {
+      padding-block-end: var(--space-2);                      /* no header row to balance */
+    }
     .rows[data-part="table"] .head {
       display: none;
     }

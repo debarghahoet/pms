@@ -36,7 +36,9 @@ function treeOf(items: readonly WsOkrObjectiveSummary[], search: GoalsSearch): T
         <span className={styles.treeBar}>
           <ProgressBar label={GOALS.progressLabel(goal.title)} value={goal.progress} hideLabel size="sm" tone={BAR_TONE[goal.status]} />
         </span>
-        <StatusPill status={goal.status} />
+        <span className={styles.treeStatus}>
+          <StatusPill status={goal.status} />
+        </span>
       </span>
     ),
     href: goalsHref(search, { objective: goal.id, new: undefined, parent: undefined }),

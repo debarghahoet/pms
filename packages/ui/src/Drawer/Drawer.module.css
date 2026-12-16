@@ -35,6 +35,13 @@
     transition-duration: var(--motion-slow);
     transition-timing-function: var(--motion-ease);
   }
+  /* a sheet whose content arrives after it opens is at its tallest from the first frame, so it never grows (and moves everything in it) when the
+     content comes; a panel from 600 px is the full height already */
+  @media (width < 600px) {
+    .modal[data-tall] {
+      min-block-size: 90svh;                                  /* with the max of 90svh above: one height */
+    }
+  }
   .modal[data-entering] {
     opacity: 0;
     transform: translateY(100%);
@@ -149,11 +156,22 @@
     display: flex;
     flex: none;
     flex-wrap: wrap;                                          /* at 390 px the buttons wrap; they never shrink their words */
+    align-items: center;
     justify-content: flex-end;
     gap: var(--space-2);
+    box-sizing: border-box;
+    /* a button tall at least, so a footer that holds a link or a message alone is no shorter than the one with its buttons (nothing moves when they arrive) */
+    min-block-size: calc(var(--size-control-md) + 2 * var(--space-4) + var(--size-border));
     padding: var(--space-4) var(--space-5);
     border-block-start: var(--size-border) solid var(--color-border);
     background-color: var(--color-bg-canvas);
+  }
+  /*
+   * The one control that leads a viewing drawer's footer (Close, or the link to a person's page) sits at the start edge and the actions the
+   * person may take sit at the end: the actions arrive with the goal's or the person's read, and the lead, already on screen, never moves.
+   */
+  .footer > [data-footer-lead] {
+    margin-inline-end: auto;
   }
 
   /* 600 px and wider: the full height at the end edge, square corners, sliding in from that edge */

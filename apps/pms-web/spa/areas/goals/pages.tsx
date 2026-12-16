@@ -11,6 +11,7 @@ import { useSearchOverlay } from '../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { GOALS, type GoalsView } from './copy.ts';
+import { heldButtonsOf } from './detail/heldFooter.ts';
 import { CreateDrawer, ObjectiveDrawer, preloadOverlays } from './lazy.ts';
 import { ViewBody } from './list/ViewBody.tsx';
 import { canApprove, goalsHref } from './model.ts';
@@ -41,7 +42,10 @@ export function GoalsPage(): ReactNode {
     );
   }
   const data = list.data;
-  const shownTitle = [...data.items, ...(approvals?.data?.items ?? [])].find((item) => item.id === details.value)?.title;
+  const shownRow = [...data.items, ...(approvals?.data?.items ?? [])].find((item) => item.id === details.value);
+  const shownTitle = shownRow?.title;
+  // the buttons the goal's footer will have, from its row (a goal in my approvals, or my own), so the drawer holds them while it reads the goal
+  const held = heldButtonsOf(shownRow, session.person.id, (approvals?.data?.items ?? []).some((item) => item.id === details.value));
   const newLevel = LEVELS.find((level) => level === creating.value);
 
   return (
@@ -68,6 +72,7 @@ export function GoalsPage(): ReactNode {
         <ObjectiveDrawer
           id={newLevel === undefined ? details.value : undefined}
           listTitle={shownTitle}
+          held={held}
           onOpenChange={details.onOpenChange}
           onAlign={(parentId, level) => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, objective: undefined, new: level, parent: parentId }) })}
           onHop={(goalId) => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, objective: goalId }), replace: true })}

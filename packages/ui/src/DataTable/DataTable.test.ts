@@ -57,6 +57,12 @@ describe('DataTable', () => {
     expect(cells.map((c) => c.lastElementChild?.textContent)).toEqual(['Tech Manager A', 'Tech', '4', 'Edit Tech Manager A']);
   });
 
+  it('moves an end-aligned sortable header to the end of its cell, with its words where the column\'s figures end (a flex row ignores text-align)', async () => {
+    const source = await moduleCss(new URL('./DataTable.module.css', import.meta.url));
+    expect(declarations(source, '.headCell[data-align="end"] > .headLabel:has(.sortButton)').join(' ')).toMatch(/justify-content:\s*flex-end/);
+    expect(declarations(source, '.headCell[data-align="end"] .sortButton').join(' ')).toMatch(/flex-direction:\s*row-reverse/);
+  });
+
   it('marks alignment, the column width and a hidden header', () => {
     render(table());
     const heads = screen.getAllByRole('columnheader');

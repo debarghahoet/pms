@@ -54,6 +54,11 @@ export interface DrawerProps {
   isKeyboardDismissDisabled?: boolean;
   /** The close button's name. "Close" by default. */
   closeLabel?: string;
+  /**
+   * For a drawer whose content arrives after it opens (a goal, a request): below 600 px the sheet is always at its tallest instead of as tall as
+   * what it holds, so it does not grow when the content comes. From 600 px a panel is the full height already.
+   */
+  tallOnPhone?: boolean;
   className?: string;
 }
 
@@ -80,7 +85,7 @@ function useTitleFocus(): RefObject<HTMLHeadingElement | null> {
  * transform and opacity alone, and leaves quicker than it arrives.
  */
 export function Drawer(props: DrawerProps): ReactElement {
-  const { size = 'md', fill = false, isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', className } = props;
+  const { size = 'md', fill = false, isOpen, onOpenChange, isDismissable = true, isKeyboardDismissDisabled, closeLabel = 'Close', tallOnPhone = false, className } = props;
   // closed by its page, it leaves showing what it showed: a page that empties its content as it closes does not make the panel slide out blank
   const { title, description, children, footer } = useHeld(isOpen !== false, { title: props.title, description: props.description, children: props.children, footer: props.footer });
   const descriptionId = useId();
@@ -93,7 +98,7 @@ export function Drawer(props: DrawerProps): ReactElement {
       isDismissable={isDismissable}
       className={cx(styles.overlay)}
     >
-      <Modal className={cx(styles.modal, size === 'lg' && styles.lg, size === 'full' && styles.full)}>
+      <Modal className={cx(styles.modal, size === 'lg' && styles.lg, size === 'full' && styles.full)} {...(tallOnPhone ? { 'data-tall': '' } : {})}>
         <AriaDialog
           {...(description ? { 'aria-describedby': descriptionId } : {})}
           className={cx(styles.surface, className)}

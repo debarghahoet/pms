@@ -18,7 +18,7 @@ export function DrawerFooter({ id, row, actions, onEdit }: DrawerFooterProps): R
   const viewOnly = useViewOnly();
   return (
     <>
-      <Link href={`/people/${id}`} variant="standalone">
+      <Link href={`/people/${id}`} variant="standalone" data-footer-lead>
         {PEOPLE.actions.openPage}
       </Link>
       {row === undefined ? null : (

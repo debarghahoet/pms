@@ -50,7 +50,7 @@ export function EmptyState({ title, action, headingLevel = 3, reserveRows, borde
       data-ghost={ghost === false ? undefined : ghost.kind}
       {...(rows > 0 ? { style: { '--empty-rows': rows } as CSSProperties } : {})}
     >
-      {ghost === false ? null : ghost.kind === 'table' ? <Placeholder kind="table" columns={ghost.columns} /> : <Placeholder kind={ghost.kind} />}
+      {ghost === false ? null : ghost.kind === 'table' ? <Placeholder kind="table" columns={ghost.columns} withAction={Boolean(action)} /> : <Placeholder kind={ghost.kind} withAction={Boolean(action)} />}
       <div className={styles.message}>
         <Heading className={styles.title}>{title}</Heading>
       </div>

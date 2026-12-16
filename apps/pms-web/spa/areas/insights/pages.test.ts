@@ -11,6 +11,7 @@ import { PAGE_STATES } from '../../shared/copy.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, apiError, fakeId, on, signedIn, wsPerson } from '../../testing/fakeWorker.ts';
 import { expectOneLineRows } from '../../testing/oneLine.ts';
+import { feedbackWords } from './components/people/feedbackWords.ts';
 import { INSIGHTS } from './copy.ts';
 
 beforeAll(async () => {
@@ -106,6 +107,16 @@ async function openInsights(worker: FakeWorker, path = '/insights') {
   await waitFor(() => expect(document.querySelector('main [aria-busy="true"]')).toBeNull());
   return app;
 }
+
+describe('Insights: who may open it', () => {
+  it('shows an employee the app\'s "Page not found" without asking the API (no refused read, no console error)', async () => {
+    const worker = signedIn({ capabilities: ['tasks.checkins'] as never[] }, read(() => OVERVIEW));
+    await openApp('/insights', worker);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Page not found'));
+    expect(reads(worker)).toBe(0);
+    expect(document.title).toBe('Page not found · PMS');
+  });
+});
 
 describe('Insights: the overview', () => {
   it('leads with the figures, then the week and what needs attention, each with the people behind it one press away', async () => {
@@ -226,7 +237,7 @@ describe('Insights: the people', () => {
     expect(expectOneLineRows(table)).toHaveLength(3); // 44 high: the person's role is in their drawer, not under their name
     const first = within(rows[0] as HTMLElement).getAllByRole('cell').map((cell) => cell.textContent);
     expect(first).toContain(`${INSIGHTS.people.columns.aligned}33%`);
-    expect(first).toContain(`${INSIGHTS.people.columns.feedback}${INSIGHTS.people.feedbackPair('1', '2')}`);
+    expect(first).toContain(`${INSIGHTS.people.columns.feedback}${feedbackWords('1', '2')}`); // each count with its word, not "1 / 2"
     expect(within(rows[0] as HTMLElement).getByText(INSIGHTS.reviews.stageShort.awaiting_manager)).toBeTruthy();
     expect(within(rows[2] as HTMLElement).getByText(INSIGHTS.people.noReview)).toBeTruthy();
     // a person with no one-on-one has "Never", not a blank

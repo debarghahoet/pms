@@ -40,6 +40,14 @@
     gap: var(--space-3);
   }
 
+  /* the status chip's own slot, as wide as the widest status ("Off track", 89), the chip at its start: so every row's bar ends at the same x and the bars make a column */
+  .treeStatus {
+    display: flex;
+    flex: none;
+    justify-content: flex-start;
+    min-inline-size: calc(var(--space-12) * 2);
+  }
+
   /* a row's two lines: the name (14) and the quiet line (12), 4 apart, each one line that fades at its edge, the whole text in the tooltip and the page */
   .treeWords {
     display: grid;

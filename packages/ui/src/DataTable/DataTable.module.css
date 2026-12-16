@@ -80,6 +80,14 @@
   .headCell[data-align="end"] > .headLabel {
     mask-image: none;
   }
+  /* a sortable header is a flex row, which text-align does not move: an end-aligned one is moved by hand, to the end of its cell, with its mark
+     before the words so the words end where the column's figures end (ui-standards, Table: numbers and their header right-aligned) */
+  .headCell[data-align="end"] > .headLabel:has(.sortButton) {
+    justify-content: flex-end;
+  }
+  .headCell[data-align="end"] .sortButton {
+    flex-direction: row-reverse;
+  }
 
   .cell {
     padding: calc((var(--size-row-regular) - var(--size-border) - var(--size-control-sm)) / 2) var(--space-3);   /* 5.5 */

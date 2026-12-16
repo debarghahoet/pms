@@ -91,7 +91,7 @@ export function RespondDrawer({ overlay }: { overlay: SearchOverlay }): ReactNod
   // closing the drawer (Escape, the scrim, Back) unmounts the form, so what was typed is kept here, for that request, until it is sent
   const [typed, setTyped] = useState<Typed | null>(null);
   return (
-    <Drawer title={T.titleLoading} size="lg" fill isOpen={id !== undefined} onOpenChange={overlay.onOpenChange}>
+    <Drawer title={T.titleLoading} size="lg" fill tallOnPhone isOpen={id !== undefined} onOpenChange={overlay.onOpenChange}>
       {id === undefined ? null : <RespondContent key={id} id={id} typed={typed?.id === id ? typed.draft : null} onTyped={(draft) => setTyped(draft === null ? null : { id, draft })} />}
     </Drawer>
   );

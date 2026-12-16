@@ -37,7 +37,7 @@ export function CellDrawer({ cell, calibration, search, onOpenChange }: CellDraw
       {...(band === undefined || potential === undefined ? {} : { description: G.panelNote(REVIEWS.band[band], REVIEWS.potentialShort[potential]) })}
       isOpen={cell !== undefined}
       onOpenChange={onOpenChange}
-      footer={<Button slot="close">{G.close}</Button>}
+      footer={<Button slot="close" data-footer-lead>{G.close}</Button>}
     >
       {rows.length === 0 ? (
         <Muted>{G.panelEmpty}</Muted>

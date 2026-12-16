@@ -59,7 +59,7 @@ export function CycleDrawer({ id, summary, onOpenChange }: CycleDrawerProps): Re
       onOpenChange={onOpenChange}
       footer={
         <>
-          <Button slot="close">{D.close}</Button>
+          <Button slot="close" data-footer-lead>{D.close}</Button>
           {step === null ? null : (
             <Button variant="primary" onPress={() => setConfirming(true)} {...(nothingToPublish ? { disabledReasonId: reasonId } : viewOnlyProps(viewOnly))}>
               {step.action}

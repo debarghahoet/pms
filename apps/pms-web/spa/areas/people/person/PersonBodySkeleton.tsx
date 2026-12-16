@@ -23,7 +23,13 @@ export function PersonBodySkeleton({ admin, where = 'drawer' }: { admin: boolean
           </span>
         </div>
       )}
-      <SummaryList items={terms.map((term, index) => ({ term, value: <SkeletonBar width={BAR_WIDTHS[index] ?? '50%'} /> }))} />
+      <SummaryList
+        items={terms.map((term, index) => {
+          const bar = <SkeletonBar width={BAR_WIDTHS[index] ?? '50%'} />;
+          // the rows that hold a chip when loaded are a chip high, so is their bar
+          return { term, value: term === words.state || term === words.invitation ? <span className={styles.chipHigh}>{bar}</span> : bar };
+        })}
+      />
     </div>
   );
 }
