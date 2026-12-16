@@ -2,7 +2,7 @@
 // Goals through the fake Worker: the list loaded, its empty state and its failed read, the skeleton, a goal's drawer by
 // its address, a progress update, creating a goal, approving one from the Team tab, the alignment tree, and view-only.
 // Synthetic people, named by role.
-import { fromThousandths, WS_OKR_ENDPOINTS } from '@pms/contracts/api';
+import { fromThousandths, WS_OKR_ENDPOINTS, type WsOkrObjectiveDetail } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
@@ -194,6 +194,26 @@ describe('Goals: a goal in the drawer', () => {
     });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ship the billing rewrite' })).toBeNull());
     expect(screen.getByRole('table', { name: GOALS.tableCaption.mine })).toBeTruthy();
+  });
+
+  it('holds the footer its row says the goal will have while the goal is read: the same buttons, held with a reason, then ready in the same places', async () => {
+    const summary = goal(1, { title: 'Ship the billing rewrite' });
+    let release: (answer: WsOkrObjectiveDetail) => void = () => undefined;
+    const held = new Promise<WsOkrObjectiveDetail>((resolve) => (release = resolve));
+    const { worker } = withDetail({ ...on(WS_OKR_ENDPOINTS['API-202'], () => held) });
+    const { router } = await openGoals(worker);
+    const link = within(screen.getByRole('table', { name: GOALS.tableCaption.mine })).getByRole('link', { name: /Ship the billing rewrite/ });
+    await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Ship the billing rewrite' });
+    const footer = (): HTMLElement => [...drawer.children].find((part) => part.matches('[class*="footer"]')) as HTMLElement;
+    const words = (): (string | null)[] => within(footer()).getAllByRole('button').map((b) => b.textContent);
+    // my own active goal: Close, More and Edit, the two after it held
+    expect(words()).toEqual([GOALS.close, `${GOALS.actions.more}`, GOALS.actions.edit]);
+    expect(within(footer()).getByRole('button', { name: GOALS.actions.edit }).getAttribute('aria-disabled')).toBe('true');
+    expect(within(footer()).getByRole('button', { name: GOALS.close }).hasAttribute('aria-disabled')).toBe(false);
+    await act(async () => release(detailOf(summary)));
+    await waitFor(() => expect(within(footer()).getByRole('button', { name: GOALS.actions.edit }).hasAttribute('aria-disabled')).toBe(false));
+    expect(words()).toEqual([GOALS.close, `${GOALS.actions.more}`, GOALS.actions.edit]);
   });
 
   it('moves between goals inside the drawer without stacking history: Close and Back still close it', async () => {

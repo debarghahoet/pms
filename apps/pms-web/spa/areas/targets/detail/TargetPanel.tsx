@@ -4,6 +4,7 @@ import type { WsTarget } from '@pms/contracts/api';
 import { Button, Drawer } from '@pms/ui';
 import { type ReactNode, useRef } from 'react';
 import { istToday } from '../../../format.ts';
+import { useWorkspace } from '../../../shared/workspace.ts';
 import { Note } from '../components/text.tsx';
 import { useRefocus } from '../components/useRefocus.ts';
 import { TARGETS } from '../copy.ts';
@@ -15,7 +16,8 @@ import { useEntryForm } from '../forms/useEntryForm.ts';
 import { useTargetForm } from '../forms/useTargetForm.ts';
 import type { TargetsMode } from '../model.ts';
 import { DetailsBody } from './DetailsBody.tsx';
-import { DetailsFooter, EditFooter, EntryFooter } from './Footers.tsx';
+import { DetailsFooter, EditFooter, EntryFooter, HeldDetailsFooter } from './Footers.tsx';
+import { heldDetailsButtons } from './heldFooter.ts';
 import { ReadMessage } from './ReadMessage.tsx';
 import { useTargetRead } from './useTargetRead.ts';
 
@@ -49,10 +51,17 @@ export function TargetPanel({ id, shownId, mode, summary, viewOnly, onOpenChange
   useRefocus(body, showing);
 
   let content: ReactNode;
-  let footer: ReactNode = <Button slot="close" data-footer-lead>{TARGETS.details.close}</Button>;
+  // before the target is read: Close, and what its row says the footer will have, held (the same boxes, so nothing moves when it arrives)
+  const { session } = useWorkspace();
+  let footer: ReactNode = <HeldDetailsFooter held={heldDetailsButtons(summary, session.person.id, session.capabilities.includes('workspace.admin'), istToday())} />;
 
   if (failed) {
     content = <ReadMessage missing={missing} onRetry={retry} />;
+    footer = (
+      <Button slot="close" data-footer-lead>
+        {TARGETS.details.close}
+      </Button>
+    );
   } else if (detail === undefined || target === undefined) {
     content = <DetailsBody target={null} summary={summary} entries={[]} changes={[]} />;
   } else if (showing === 'entry') {

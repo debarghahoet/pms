@@ -27,6 +27,15 @@ function open(): HTMLElement {
 }
 
 describe('Menu', () => {
+  it('can be held while what it lists is not known: the trigger keeps its box, is read with its reason and does not open', () => {
+    render(h('div', null, h('span', { id: 'why' }, 'Loading goals…'), actions({ items: [], heldReasonId: 'why' })));
+    const trigger = screen.getByRole('button', { name: 'Goal actions' });
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    expect(describedBy(trigger)).toEqual(['Loading goals…']);
+    act(() => fireEvent.click(trigger));
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('is the kit\'s Button, named by its label, with a chevron, closed until pressed', () => {
     render(actions());
     const trigger = screen.getByRole('button', { name: 'Goal actions' });

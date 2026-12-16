@@ -10,8 +10,8 @@ import { describe, expect, it } from 'vitest';
 const AREAS = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LEADS: Record<string, RegExp> = {
   'goals/detail/DrawerFooter.tsx': /<Button slot="close" data-footer-lead>\{GOALS\.close\}/,
-  'targets/detail/Footers.tsx': /<Button slot="close" data-footer-lead>\{TARGETS\.details\.close\}/,
-  'targets/detail/TargetPanel.tsx': /<Button slot="close" data-footer-lead>\{TARGETS\.details\.close\}/,
+  'targets/detail/Footers.tsx': /<Button slot="close" data-footer-lead>\s*\{TARGETS\.details\.close\}/,
+  'targets/detail/TargetPanel.tsx': /<Button slot="close" data-footer-lead>\s*\{TARGETS\.details\.close\}/,
   'reviews/cycles/CycleDrawer.tsx': /<Button slot="close" data-footer-lead>\{D\.close\}/,
   'people/person/DrawerFooter.tsx': /variant="standalone" data-footer-lead/,
   'insights/drawers/DrawerShell.tsx': /<Button slot="close" data-footer-lead>/,

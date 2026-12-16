@@ -1,10 +1,43 @@
 // The buttons under a target's drawer: one set for the details, one for either of its forms.
 import { Button } from '@pms/ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
+import { PAGE_STATES } from '../../../shared/copy.ts';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { TARGETS } from '../copy.ts';
 import type { EntryForm } from '../forms/useEntryForm.ts';
 import type { TargetForm } from '../forms/useTargetForm.ts';
+import type { HeldDetailsButtons } from './heldFooter.ts';
+
+/** The details footer while the target is read: Close, which leads and never moves, and the buttons the target's row says it will have, held with their reason. */
+export function HeldDetailsFooter({ held }: { held: HeldDetailsButtons | null }): ReactNode {
+  const reasonId = useId();
+  return (
+    <>
+      <Button slot="close" data-footer-lead>
+        {TARGETS.details.close}
+      </Button>
+      {held === null ? null : (
+        <>
+          <VisuallyHidden elementType="span" id={reasonId}>
+            {PAGE_STATES.reloading}
+          </VisuallyHidden>
+          {held.change ? (
+            <Button variant="danger" disabledReasonId={reasonId}>
+              {TARGETS.details.archive}
+            </Button>
+          ) : null}
+          {held.change ? <Button disabledReasonId={reasonId}>{TARGETS.details.edit}</Button> : null}
+          {held.enter ? (
+            <Button variant="primary" disabledReasonId={reasonId}>
+              {TARGETS.addEntry}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
 
 export interface DetailsFooterProps {
   /** The person may edit and archive this target (and it is active). */

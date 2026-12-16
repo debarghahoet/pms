@@ -13,6 +13,7 @@ import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { DrawerBody } from './DrawerBody.tsx';
 import { DrawerFooter } from './DrawerFooter.tsx';
 import { FOCUS_KEYS, focusInDrawer } from './focus.ts';
+import type { HeldButton } from './heldFooter.ts';
 import { preloadDrawerForms } from './lazyForm.ts';
 import { type Confirm, drawerTitle, type Mode } from './mode.ts';
 import { useGoalActions } from './useGoalActions.ts';
@@ -24,6 +25,8 @@ export interface ObjectiveDrawerProps {
   id: string | undefined;
   /** The title the list already has, so the drawer is named before its read arrives. */
   listTitle: string | undefined;
+  /** The buttons the goal's row in the lists says the footer will have, held until the goal is read (./heldFooter.ts); null when it does not say. */
+  held: readonly HeldButton[] | null;
   onOpenChange: (isOpen: boolean) => void;
   /** Starts a new goal aligned to this one, in place of this drawer. */
   onAlign: (parentId: string, level: Extract<WsOkrLevel, 'department' | 'individual'>) => void;
@@ -31,7 +34,7 @@ export interface ObjectiveDrawerProps {
   onHop: (id: string) => void;
 }
 
-export function ObjectiveDrawer({ id, listTitle, onOpenChange, onAlign, onHop }: ObjectiveDrawerProps): ReactNode {
+export function ObjectiveDrawer({ id, listTitle, held, onOpenChange, onAlign, onHop }: ObjectiveDrawerProps): ReactNode {
   // keep the last goal on screen while the drawer slides away, and start each goal on its details
   const [shown, setShown] = useState(id);
   const [mode, setMode] = useState<Mode>(VIEW);
@@ -101,6 +104,7 @@ export function ObjectiveDrawer({ id, listTitle, onOpenChange, onAlign, onHop }:
         closeLabel={GOALS.drawer.closeLabel}
         {...(mode.kind !== 'view' && o !== undefined ? { description: o.title } : {})}
         size="md"
+        tallOnPhone
         isOpen={id !== undefined}
         onOpenChange={onOpenChange}
         isDismissable={!formPending}
@@ -110,6 +114,7 @@ export function ObjectiveDrawer({ id, listTitle, onOpenChange, onAlign, onHop }:
             mode={mode}
             can={detail?.can}
             state={o?.state}
+            held={held}
             formPending={formPending}
             submitPending={actions.submit.isPending}
             approvePending={actions.approve.isPending}
