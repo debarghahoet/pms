@@ -49,6 +49,18 @@ export function shiftPeriod(key: string, by: number): { key: PeriodKey; from: st
   return quarter(Math.floor(index / 4), (index % 4) + 1);
 }
 
+/** The keys of the quarters a period (`from` to `to`, business dates) touches, oldest first: at most `limit` of them. */
+export function quartersBetween(from: string, to: string, limit = 8): PeriodKey[] {
+  const keys: PeriodKey[] = [];
+  let at: { key: PeriodKey } | null = periodOf(from);
+  const last = periodOf(to).key;
+  while (at !== null && at.key <= last && keys.length < limit) {
+    keys.push(at.key);
+    at = shiftPeriod(at.key, 1);
+  }
+  return keys;
+}
+
 const clamp = (n: number): number => (Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0);
 
 export interface KeyResultFigures {
