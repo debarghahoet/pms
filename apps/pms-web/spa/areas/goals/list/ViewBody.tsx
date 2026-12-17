@@ -1,5 +1,5 @@
-// The body of one tab, in the dashboard grid: the filters, the figures and what they show (the quarter by week), the approvals
-// waiting (Team), and the goals in a card of their own. Presentational: the page reads the data and hands it down.
+// The body of one tab, in the dashboard grid: the filters, the goals in a card of their own (the screen's job, first: ui-standards 5.8), the
+// approvals waiting (Team), then the figures and what they show (the quarter by week). Presentational: the page reads the data and hands it down.
 import type { WsOkrContext, WsOkrList } from '@pms/contracts/api';
 import { Card } from '@pms/ui';
 import { type ReactNode, Suspense } from 'react';
@@ -40,18 +40,7 @@ export function ViewBody({ view, search, data, context, approvals, manager }: Vi
   return (
     <Dash>
       <Filters search={search} period={data.periodKey} periods={periodKeys(context, data.periodKey)} current={context?.currentPeriodKey} />
-      {drafts ? null : (
-        <Overview
-          summary={data.summary}
-          previous={data.previous}
-          weekly={data.weekly}
-          search={search}
-          waiting={manager ? (approvals?.items.length ?? null) : undefined}
-          chart={view !== 'alignment'}
-          elapsed={elapsedOf(context, data.periodKey)}
-          quarter={{ state, name: GOALS.period(data.periodKey) }}
-        />
-      )}
+      <GoalsCard view={view} data={data} search={search} state={state} />
       {view === 'team' ? (
         approvals != null ? (
           <Suspense fallback={<ApprovalsSkeleton />}>
@@ -66,7 +55,18 @@ export function ViewBody({ view, search, data, context, approvals, manager }: Vi
           </DashRow>
         )
       ) : null}
-      <GoalsCard view={view} data={data} search={search} state={state} />
+      {drafts ? null : (
+        <Overview
+          summary={data.summary}
+          previous={data.previous}
+          weekly={data.weekly}
+          search={search}
+          waiting={manager ? (approvals?.items.length ?? null) : undefined}
+          chart={view !== 'alignment'}
+          elapsed={elapsedOf(context, data.periodKey)}
+          quarter={{ state, name: GOALS.period(data.periodKey) }}
+        />
+      )}
     </Dash>
   );
 }

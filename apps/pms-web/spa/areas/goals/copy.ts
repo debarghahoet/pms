@@ -8,6 +8,15 @@ const goalsLine = (state: PeriodState, period: string, now: string, ahead: strin
 
 export const GOALS = {
   title: 'Goals',
+  /** What each view is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: {
+    mine: 'Your goals this quarter. Keep their progress up to date.',
+    drafts: 'Goals you are still writing. Send them for approval when they are ready.',
+    team: "Your team's goals this quarter, and the ones waiting for your approval.",
+    department: "Your department's goals this quarter. See how they are doing.",
+    company: "The company's goals this quarter, and how they are doing.",
+    alignment: 'How goals line up, from the company down to each person.',
+  } as const satisfies Record<GoalsView, string>,
   newGoal: 'New goal',
   /** The list couldn't be read and there is nothing from an earlier read. */
   failed: "Your goals couldn't be loaded.",

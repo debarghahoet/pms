@@ -38,7 +38,7 @@ export function GoalsPage(): ReactNode {
 
   if (list.data === null) {
     return (
-      <Page title={GOALS.title}>
+      <Page title={GOALS.title} purpose={GOALS.purpose[view]}>
         <PageError>{GOALS.failed}</PageError>
       </Page>
     );
@@ -55,6 +55,7 @@ export function GoalsPage(): ReactNode {
   return (
     <Page
       title={GOALS.title}
+      purpose={GOALS.purpose[view]}
       actions={
         <Button variant="primary" data-tour="goals.primary" onPress={() => creating.open('individual')} {...viewOnlyProps(viewOnly)}>
           <Icon name="plus" />

@@ -25,15 +25,6 @@ export function GoalsPending(): ReactNode {
   const body = (
     <Dash>
       <Filters search={search} period={search.period ?? ''} periods={[]} />
-      {view === 'drafts' ? null : <Overview summary={null} previous={undefined} weekly={null} search={search} waiting={manager ? null : undefined} chart={false} elapsed={null} />}
-      {view === 'drafts' || view === 'alignment' ? null : (
-        <DashRow height="panel" columns="1">
-          <Card as="section" fixed icon="line-chart" heading={GOALS.chart.title(GOALS.tiles.average)} moreHeld>
-            <SkeletonBar width="100%" />
-          </Card>
-        </DashRow>
-      )}
-      {view === 'team' ? <ApprovalsSkeleton /> : null}
       <DashRow height="chart" columns="1">
         <Card as="section" fixed icon="goal" heading={GOALS.table.heading[view]} moreHeld>
           {view === 'alignment' ? (
@@ -43,12 +34,22 @@ export function GoalsPending(): ReactNode {
           )}
         </Card>
       </DashRow>
+      {view === 'team' ? <ApprovalsSkeleton /> : null}
+      {view === 'drafts' ? null : <Overview summary={null} previous={undefined} weekly={null} search={search} waiting={manager ? null : undefined} chart={false} elapsed={null} />}
+      {view === 'drafts' || view === 'alignment' ? null : (
+        <DashRow height="panel" columns="1">
+          <Card as="section" fixed icon="line-chart" heading={GOALS.chart.title(GOALS.tiles.average)} moreHeld>
+            <SkeletonBar width="100%" />
+          </Card>
+        </DashRow>
+      )}
     </Dash>
   );
   // the header keeps its primary action's box (a pending button is its loaded size), so the title row never moves
   return (
     <Page
       title={GOALS.title}
+      purpose={GOALS.purpose[view]}
       busy
       actions={
         <SkeletonAction icon="plus">{GOALS.newGoal}</SkeletonAction>
