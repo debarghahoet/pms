@@ -34,7 +34,7 @@ export function TeamPage(): ReactNode {
 
   if (team === null) {
     return (
-      <Page title={TEAM.title}>
+      <Page title={TEAM.title} purpose={TEAM.purpose}>
         <PageError>{TEAM.failed}</PageError>
       </Page>
     );
@@ -42,7 +42,7 @@ export function TeamPage(): ReactNode {
   // someone with no one below them has no figures to show: the header, and a line that says so
   if (team.people.length === 0) {
     return (
-      <Page title={TEAM.title}>
+      <Page title={TEAM.title} purpose={TEAM.purpose}>
         {outOfDate ? <PageError variant="warning" /> : null}
         <PageEmpty title={TEAM.empty} placeholder={{ kind: 'rows' }} />
       </Page>
@@ -55,7 +55,7 @@ export function TeamPage(): ReactNode {
   const go = (change: Partial<typeof search>): void => void navigate({ href: teamHref({ ...search, person: undefined, ...change }) });
   const member = team.people.find((m) => m.person.id === drawer.value);
   return (
-    <Page title={TEAM.title} meta={TEAM.meta(team.people.length)}>
+    <Page title={TEAM.title} purpose={TEAM.purpose} meta={TEAM.meta(team.people.length)}>
       {outOfDate ? <PageError variant="warning" /> : null}
       <Dash>
         <Toolbar
@@ -69,12 +69,12 @@ export function TeamPage(): ReactNode {
             </>
           }
         />
-        <TeamKpis data={team} />
-        <DashRow height="chart" columns="2-1">
+        <DashRow height="chart" columns="1-2">
+          <AttentionCard rows={attentionRows(team.attention, undefined)} current={state === 'current'} />
           {/* the list is today's, so each row opens the person's page for the running quarter, where what it names is shown */}
           <PeopleCard people={team.people} search={search} today={team.today} />
-          <AttentionCard rows={attentionRows(team.attention, undefined)} current={state === 'current'} />
         </DashRow>
+        <TeamKpis data={team} />
         <DashRow height="panel" columns="2-1">
           <ProgressCard series={team.series} empty={TEAM.progress.empty(state, quarter)} />
           <StandingCard goals={team.goals} empty={TEAM.standing.empty(state, quarter)} info={TEAM.standing.info(state, quarter)} />

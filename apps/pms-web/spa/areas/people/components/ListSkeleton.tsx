@@ -1,4 +1,4 @@
-// A view's body while it loads: its toolbar, the figures where the view has them, and the table's card with a table of bars, in
+// A view's body while it loads: its toolbar, the table's card with a table of bars and the figures after it where the view has them, in
 // the boxes the loaded view uses. The route's skeleton (../skeleton.tsx) and the lazy boundary around the admin views both draw
 // it, so the page never moves when either ends. It is imported by ../skeleton.tsx, so it is in the eager bundle.
 import type { DataTableColumn } from '@pms/ui';
@@ -57,8 +57,8 @@ export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filte
           onChange={() => undefined}
         />
       )}
-      {view === 'departments' ? null : tiles}
       <TableCard heading={table.heading} info={table.info} caption={table.caption} columns={table.columns} rows={[]} rowKey={() => ''} loading />
+      {view === 'departments' ? null : tiles}
     </Dash>
   );
 }

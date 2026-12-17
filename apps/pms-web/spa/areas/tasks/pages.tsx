@@ -45,7 +45,7 @@ export function TasksPage(): ReactNode {
           ? { text: TASKS.tiles.nothingHere }
           : undefined;
   return (
-    <Page title={TASKS.title}>
+    <Page title={TASKS.title} purpose={TASKS.purpose}>
       <Dash>
         <Filter due={due} />
         {outOfDate ? (
@@ -53,10 +53,10 @@ export function TasksPage(): ReactNode {
             {TASKS.outOfDate}
           </InlineMessage>
         ) : null}
-        <Tiles groups={tasks === null ? null : list.groups} failed={tasks === null} />
         <DashRow height="chart" columns="1">
           <TasksCard rows={rows} shared={shared.join(' · ')} message={message} canStart={!(readOnly || viewOnly)} heldReasonId={viewOnly ? VIEW_ONLY_REASON_ID : undefined} />
         </DashRow>
+        <Tiles groups={tasks === null ? null : list.groups} failed={tasks === null} />
       </Dash>
       <CheckinOverlays open="write" preload />
     </Page>

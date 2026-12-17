@@ -32,7 +32,7 @@ export function MeetingPage(): ReactNode {
 
   if (data === null) {
     return (
-      <Page title={ONE_ON_ONES.meeting.title} back={{ href: '/one-on-ones', label: ONE_ON_ONES.meeting.back }}>
+      <Page title={ONE_ON_ONES.meeting.title} purpose={ONE_ON_ONES.meeting.purpose} back={{ href: '/one-on-ones', label: ONE_ON_ONES.meeting.back }}>
         <PageError>{ONE_ON_ONES.meeting.failed}</PageError>
       </Page>
     );
@@ -54,6 +54,7 @@ export function MeetingPage(): ReactNode {
 
   return (
     <Page
+      purpose={words.purpose}
       title={participant ? words.with(other.displayName) : words.between(meeting.organizer.displayName, meeting.participant.displayName)}
       back={{ href: '/one-on-ones', label: words.back }}
       status={<StateChip meeting={meeting} today={today} />}

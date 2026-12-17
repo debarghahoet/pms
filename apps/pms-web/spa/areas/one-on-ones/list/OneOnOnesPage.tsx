@@ -1,5 +1,5 @@
 // The list page: the page's one action, the tabs (Upcoming, Past, My action items and, for an administrator, every meeting), and
-// under the chosen tab the toolbar, the three figures and the table card. The tab and its filters live in the URL; the schedule
+// under the chosen tab the toolbar, the table card and, after it, the three figures. The tab and its filters live in the URL; the schedule
 // dialog has its own key.
 import { Button, EmptyCard, Tabs } from '@pms/ui';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
@@ -41,6 +41,7 @@ export function OneOnOnesPage(): ReactNode {
   return (
     <Page
       title={ONE_ON_ONES.title}
+      purpose={ONE_ON_ONES.purpose[tab]}
       actions={
         <Button variant="primary" data-tour="one-on-ones.primary" {...viewOnlyProps(viewOnly)} onPress={openSchedule}>
           {ONE_ON_ONES.schedule}

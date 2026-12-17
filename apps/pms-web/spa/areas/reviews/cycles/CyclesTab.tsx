@@ -45,12 +45,12 @@ export function CyclesTab(): ReactNode {
         <PageEmpty title={REVIEWS.cycles.empty.title} placeholder={{ kind: 'table', columns: CYCLE_COLUMNS }} />
       ) : (
         <>
-          <CycleTiles cycle={latest} href={open(latest.id)} />
           <DashRow height="chart" columns="1" tour="reviews.list">
             <Card as="section" fixed icon="cycle" heading={REVIEWS.cycles.heading} footer={paged.pager}>
               <CyclesTable rows={paged.rows} today={istToday()} hrefOf={open} />
             </Card>
           </DashRow>
+          <CycleTiles cycle={latest} href={open(latest.id)} />
         </>
       )}
       {/* one overlay at a time: an address that asks for both opens the new-cycle drawer alone */}

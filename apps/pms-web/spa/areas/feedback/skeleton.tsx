@@ -4,7 +4,7 @@
 // renders it, and a component is never called as a function.
 import { Card, DataTable, type DataTableColumn, SkeletonBar } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { CardGrid, Page, SkeletonAction, SkeletonCards } from '../../shared/layout.tsx';
+import { Page, SkeletonAction } from '../../shared/layout.tsx';
 import { Dash, DashRow } from '../_kit/dash.tsx';
 import { FEEDBACK } from './copy.ts';
 import { FeedbackFrame } from './list/FeedbackFrame.tsx';
@@ -15,20 +15,18 @@ export function FeedbackPending(): ReactNode {
 }
 
 export function ResultsPending(): ReactNode {
+  // the cards the loaded page leads with (the ratings, then the responses or comments); its figures come after them and are drawn with the data
   return (
-    <Page title={FEEDBACK.results.titleLoading} width="wide" busy>
-      <CardGrid columns={3} dense>
-        <Card>
-          <SkeletonBar width="60%" />
-        </Card>
-        <Card>
-          <SkeletonBar width="50%" />
-        </Card>
-        <Card>
-          <SkeletonBar width="40%" />
-        </Card>
-      </CardGrid>
-      <SkeletonCards count={2} columns={2} />
+    <Page title={FEEDBACK.results.titleLoading} purpose={FEEDBACK.results.purpose} width="wide" busy>
+      <Dash>
+        {[0, 1].map((row) => (
+          <DashRow key={row} height="chart" columns="1">
+            <Card as="section" fixed padding="sm">
+              <SkeletonBar width={row === 0 ? '60%' : '50%'} />
+            </Card>
+          </DashRow>
+        ))}
+      </Dash>
     </Page>
   );
 }
@@ -46,6 +44,7 @@ export function SettingsPending(): ReactNode {
   return (
     <Page
       title={FEEDBACK.settings.title}
+      purpose={FEEDBACK.settings.purpose}
       width="wide"
       back={{ href: '/feedback', label: FEEDBACK.settings.back }}
       busy

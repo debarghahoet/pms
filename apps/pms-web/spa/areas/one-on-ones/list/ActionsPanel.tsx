@@ -17,7 +17,7 @@ export interface ActionsPanelProps {
   today: string;
   me: string;
   viewOnly: boolean;
-  /** The figures, between the toolbar and the card. */
+  /** The figures, after the card (the list is the screen's job: ui-standards 5.8). */
   tiles: ReactNode;
 }
 
@@ -40,7 +40,6 @@ export function ActionsPanel({ actions, search, today, me, viewOnly, tiles }: Ac
   return (
     <>
       <ActionFilters owner={owner} state={state} onChange={go} />
-      {tiles}
       <WriteError message={writeMessage(ticks.refusal)} />
       <TableCard
         key={`${owner}-${state}`}
@@ -55,6 +54,7 @@ export function ActionsPanel({ actions, search, today, me, viewOnly, tiles }: Ac
         truncated={actions?.hasMore === true}
         empty={{ message: state === 'done' ? words.done : owner === 'them' ? words.them : words.message }}
       />
+      {tiles}
     </>
   );
 }

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { formatDate } from '../../../format.ts';
 import { Page } from '../../../shared/layout.tsx';
 import { SubmittedChip } from '../components/SubmittedChip.tsx';
-import { CHECKIN, RECORD } from '../copy.ts';
+import { CHECKIN, CHECKIN_PURPOSE, RECORD } from '../copy.ts';
 import { byLine } from './byLine.ts';
 
 export type MetadataPageProps = { record: Pick<RecordView, 'subject' | 'author' | 'onBehalfOf' | 'recordOn' | 'state'>; me: string };
@@ -16,6 +16,7 @@ export function MetadataPage({ record, me }: MetadataPageProps): ReactNode {
       width="measure"
       title={RECORD.titleFor(record.subject.displayName, formatDate(record.recordOn))}
       documentTitle={CHECKIN}
+      purpose={CHECKIN_PURPOSE}
       back={RECORD.backOther}
       status={record.state === 'submitted' ? <SubmittedChip /> : null}
       meta={byLine(record.author, record.onBehalfOf, me)}

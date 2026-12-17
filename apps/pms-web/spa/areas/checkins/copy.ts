@@ -8,6 +8,8 @@ type AmendReason = Exclude<(typeof AMEND_REASONS)[number], 'returned'>;
 
 /** The record's name in titles. The document title has no person's name in it *(proposal)*: tab titles and history aren't the app's to share. */
 export const CHECKIN = 'Check-in';
+/** What the record screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+export const CHECKIN_PURPOSE = 'What was covered in this check-in, and who has seen it.';
 
 export const EDITOR = {
   /** The step list's words, for the form shown a part at a time. */

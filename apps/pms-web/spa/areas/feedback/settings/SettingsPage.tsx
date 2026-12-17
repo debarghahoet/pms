@@ -19,21 +19,21 @@ export function SettingsPage(): ReactNode {
 
   if (!admin) {
     return (
-      <Page title={FEEDBACK.settings.title} width="measure" back={back}>
+      <Page title={FEEDBACK.settings.title} purpose={FEEDBACK.settings.purpose} width="measure" back={back}>
         <PageEmpty title={FEEDBACK.settings.adminOnly} placeholder={{ kind: 'rows' }} />
       </Page>
     );
   }
   if (data === null) {
     return (
-      <Page title={FEEDBACK.settings.title} width="measure" back={back}>
+      <Page title={FEEDBACK.settings.title} purpose={FEEDBACK.settings.purpose} width="measure" back={back}>
         <PageError>{FEEDBACK.settings.failed}</PageError>
       </Page>
     );
   }
   if (viewOnly) {
     return (
-      <Page title={FEEDBACK.settings.title} width="measure" back={back} meta={FEEDBACK.settings.visibleTo}>
+      <Page title={FEEDBACK.settings.title} purpose={FEEDBACK.settings.purpose} width="measure" back={back} meta={FEEDBACK.settings.visibleTo}>
         {outOfDate ? <PageError variant="warning" /> : null}
         <InlineMessage variant="info">{FEEDBACK.viewOnly}</InlineMessage>
       </Page>

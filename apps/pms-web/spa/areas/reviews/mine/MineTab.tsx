@@ -29,7 +29,6 @@ export function MineTab(): ReactNode {
   return (
     <ReviewsFrame tabs={tabs} current="mine" actions={action}>
       {loaded.outOfDate ? <PageError variant="warning" /> : null}
-      <MineTiles items={items} team={loaded.team} today={today} />
       {items.length === 0 ? (
         <PageEmpty
           title={admin ? REVIEWS.mine.empty.admin : REVIEWS.mine.empty.title}
@@ -53,6 +52,8 @@ export function MineTab(): ReactNode {
           </CardGrid>
         </Section>
       )}
+      {/* the figures come after the cards, which are the screen's job (ui-standards 5.8) */}
+      <MineTiles items={items} team={loaded.team} today={today} />
     </ReviewsFrame>
   );
 }

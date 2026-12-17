@@ -61,13 +61,13 @@ export function TeamTab(): ReactNode {
               />
             }
           />
-          <TeamTiles items={all} search={search} state={cycle.state} today={today} />
           {/* a card of the chart row's height: what does not fit scrolls inside it and the pager sits in its foot, so the card never grows */}
           <DashRow height="chart" columns="1" tour="reviews.list">
             <Card as="section" fixed icon="users" heading={T.heading} footer={paged.pager}>
               <TeamTable rows={paged.rows} state={cycle.state} today={today} showDue={!oneDue} empty={all.length > 0 ? noMatch : { message: T.empty.title }} />
             </Card>
           </DashRow>
+          <TeamTiles items={all} search={search} state={cycle.state} today={today} />
         </>
       )}
     </ReviewsFrame>

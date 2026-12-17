@@ -26,6 +26,7 @@ export function PeoplePending(): ReactNode {
   return (
     <Page
       title={PEOPLE.title}
+      purpose={PEOPLE.purpose[view]}
       busy
       actions={
         admin ? (
@@ -52,7 +53,7 @@ export function PersonPending(): ReactNode {
   const { session } = useWorkspace();
   const admin = session.capabilities.includes('workspace.admin');
   return (
-    <Page title={PEOPLE.details.title} back={PEOPLE.details.page.back} busy>
+    <Page title={PEOPLE.details.title} purpose={PEOPLE.details.purpose} back={PEOPLE.details.page.back} busy>
       <SummaryRow aria-label={PEOPLE.details.summary} columns={summaryColumns(null, admin ? null : undefined, () => '')} />
       {admin ? (
         <Card>

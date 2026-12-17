@@ -25,7 +25,7 @@ export interface AdminViewProps {
   setSearch: (patch: Partial<PeopleSearch>) => void;
   personHref: (id: string) => string;
   actions: PersonActions;
-  /** The figures, between the toolbar and the table. */
+  /** The figures, after the table (the list is the screen's job: ui-standards 5.8). */
   tiles?: ReactNode;
 }
 
@@ -78,7 +78,6 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
         departments={departments}
         onChange={setSearch}
       />
-      {tiles}
       <PeopleTable
         heading={PEOPLE.cards.admin}
         info={PEOPLE.cards.info.admin}
@@ -97,6 +96,7 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
           onClear: () => setSearch({ q: undefined, department: undefined, state: undefined }),
         })}
       />
+      {tiles}
       {viewing === null ? null : <ViewAsDialog api={api} person={viewing} isOpen={viewOpen} onOpenChange={setViewOpen} />}
     </Dash>
   );

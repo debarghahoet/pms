@@ -30,6 +30,7 @@ export function TargetsPending(): ReactNode {
   return (
     <Page
       title={TARGETS.title}
+      purpose={TARGETS.purpose(team, search.scope === 'archived')}
       busy
       actions={
         // the loaded page has no action when there is nothing to enter an entry on (mine), so this one is drawn for the usual case
@@ -40,7 +41,6 @@ export function TargetsPending(): ReactNode {
         <div data-tour="targets.views">
           <TargetFilters search={search} manager={manager} view={team ? 'team' : 'mine'} departments={[]} showDepartment={team && admin} period={search.period ?? quarter} currentPeriod={quarter} today={today} />
         </div>
-        {current ? <Tiles figures={null} search={search} /> : null}
         {team ? (
           <DashRow height="chart" columns="1">
             <Card as="section" fixed icon="users" heading={TARGETS.team.heading}>
@@ -53,6 +53,9 @@ export function TargetsPending(): ReactNode {
             <TargetCard target={null} showPeriod={!current} />
           </CardGrid>
         )}
+        {/* the figures come after the list. Under the team table, whose card is one height, they are drawn here too. Under My targets' cards they are
+            not: how many cards there are is the data's, so figures drawn under two would be moved down when the rest arrive. They are drawn with the data. */}
+        {current && team ? <Tiles figures={null} search={search} /> : null}
       </div>
     </Page>
   );

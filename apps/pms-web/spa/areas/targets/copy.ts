@@ -6,6 +6,15 @@ import { type PeriodState, periodLine } from '../../shared/period.ts';
 
 export const TARGETS = {
   title: 'Targets',
+  /** What the screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: (team: boolean, archived: boolean): string =>
+    archived
+      ? team
+        ? "Your team's archived targets."
+        : 'Your archived targets.'
+      : team
+        ? 'Set targets for your team and see who is on pace.'
+        : 'Enter your progress on each target and see which are on pace.',
   views: { label: 'Target views', mine: 'My targets', team: 'Team targets' },
   failed: "Targets couldn't be loaded.",
   tryAgain: 'Try again',

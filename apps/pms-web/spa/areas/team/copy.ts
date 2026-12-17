@@ -99,6 +99,8 @@ const ATTENTION = {
 
 export const TEAM = {
   title: 'My team',
+  /** What the screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: 'Who on your team needs a look, and how the team is doing.',
   failed: "Your team couldn't be loaded.",
   /** The header's one line: how many people. */
   meta: (count: number): string => plural(count, 'person', 'people'),
@@ -170,6 +172,7 @@ export const TEAM = {
 /** The person page's words. */
 export const PERSON = {
   title: 'Person',
+  purpose: 'How this person is doing: their goals, targets and conversations.',
   failed: "This person's page couldn't be loaded.",
   back: { label: 'My team', href: '/team' },
   schedule: 'Schedule 1:1',

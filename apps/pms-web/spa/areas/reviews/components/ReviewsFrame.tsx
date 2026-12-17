@@ -19,7 +19,7 @@ export interface ReviewsFrameProps {
 
 export function ReviewsFrame({ tabs, current, actions, busy = false, children }: ReviewsFrameProps): ReactNode {
   return (
-    <Page title={REVIEWS.title} actions={actions} busy={busy}>
+    <Page title={REVIEWS.title} purpose={REVIEWS.purpose[current]} actions={actions} busy={busy}>
       <div>
         {tabs.length > 1 ? (
           <Tabs tour="reviews.views" aria-label={REVIEWS.tabs.label} selectedKey={current} tabs={tabs.map((tab) => ({ id: tab, label: REVIEWS.tabs[tab], href: reviewsHref({}, { tab }) }))}>

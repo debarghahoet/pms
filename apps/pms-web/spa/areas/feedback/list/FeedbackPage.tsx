@@ -17,7 +17,7 @@ export function FeedbackPage(): ReactNode {
   const router = useRouter();
   if (data === null) {
     return (
-      <Page title={FEEDBACK.title}>
+      <Page title={FEEDBACK.title} purpose={FEEDBACK.purpose.give}>
         <DashRow height="chart" columns="1">
           <EmptyCard kind="rows" heading={FEEDBACK.title} icon="message" message={FEEDBACK.failed} action={{ label: FEEDBACK.card.tryAgain, onPress: () => void router.invalidate() }} />
         </DashRow>

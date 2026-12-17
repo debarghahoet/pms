@@ -1,6 +1,6 @@
 // One person's page (`/team/<id>`): their performance at the viewer's level. The header names them, with their role, department and how long
-// they have been here, and the one action, scheduling a 1:1. Under the quarter picker, the four figures, then rows of equal cards: their goals
-// beside their targets, their 1:1s beside their check-ins, their reviews beside their feedback. It reads API-361 in the route's loader, so the
+// they have been here, and the one action, scheduling a 1:1. Under the quarter picker, rows of equal cards: their goals
+// beside their targets, then the four figures, then their 1:1s beside their check-ins, their reviews beside their feedback. It reads API-361 in the route's loader, so the
 // page renders once, with its data. Figures, dates and statuses only; what was said is never here.
 import { Icon, Toolbar, cx } from '@pms/ui';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
@@ -31,7 +31,7 @@ export function PersonPage(): ReactNode {
 
   if (data === null) {
     return (
-      <Page title={PERSON.title} back={PERSON.back}>
+      <Page title={PERSON.title} purpose={PERSON.purpose} back={PERSON.back}>
         <PageError>{PERSON.failed}</PageError>
       </Page>
     );
@@ -42,6 +42,7 @@ export function PersonPage(): ReactNode {
   return (
     <Page
       title={data.person.displayName}
+      purpose={PERSON.purpose}
       back={PERSON.back}
       meta={personMeta(data)}
       actions={
@@ -60,11 +61,11 @@ export function PersonPage(): ReactNode {
           aria-label={PERSON.toolbar}
           end={<PeriodControl period={search.period ?? current} periods={data.periods.quarters} current={current} onChange={(period) => void navigate({ href: personHref(personId, period) })} />}
         />
-        <PersonKpis data={data} />
         <DashRow height="panel" columns="1-1">
           <GoalsCard goals={data.goals} empty={PERSON.cards.goals.empty(state, quarter)} caption={PERSON.cards.goals.caption(state, quarter)} />
           <TargetsCard targets={data.targets} empty={PERSON.cards.targets.empty(state, quarter)} caption={PERSON.cards.targets.caption(state, quarter)} />
         </DashRow>
+        <PersonKpis data={data} />
         <DashRow height="chart" columns="1-1">
           <OneOnOnesCard data={data} />
           <CheckinsCard data={data} />

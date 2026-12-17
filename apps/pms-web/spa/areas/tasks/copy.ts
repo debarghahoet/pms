@@ -7,6 +7,8 @@ import { plural } from '../../shared/counts.ts';
 
 export const TASKS = {
   title: 'My tasks',
+  /** What the screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: 'What is waiting for you, and when it is due.',
   /** SCR-02's group headings; "Waiting for your decision" waits for a task with no due date. */
   groups: { overdue: 'Overdue', thisWeek: 'Due this week', later: 'Later' },
   /**

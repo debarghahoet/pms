@@ -32,7 +32,7 @@ export function TargetsPage(): ReactNode {
     // the header keeps its one action when the read failed: setting a target needs nothing from the list
     const failedTeam = loaded.view === 'team';
     return (
-      <Page title={TARGETS.title} actions={failedTeam ? <PrimaryAction action="setTarget" viewOnly={viewOnly} onPress={overlays.openCreate} /> : null}>
+      <Page title={TARGETS.title} purpose={TARGETS.purpose(failedTeam, loaded.scope === 'archived')} actions={failedTeam ? <PrimaryAction action="setTarget" viewOnly={viewOnly} onPress={overlays.openCreate} /> : null}>
         <PageError>{TARGETS.failed}</PageError>
       </Page>
     );
@@ -64,7 +64,7 @@ export function TargetsPage(): ReactNode {
   };
 
   return (
-    <Page title={TARGETS.title} actions={action === null ? null : <PrimaryAction action={action} viewOnly={viewOnly} onPress={press} />}>
+    <Page title={TARGETS.title} purpose={TARGETS.purpose(team, scope === 'archived')} actions={action === null ? null : <PrimaryAction action={action} viewOnly={viewOnly} onPress={press} />}>
       <TargetsView data={data} outOfDate={loaded.outOfDate} team={team} scope={scope} search={search} access={access} viewOnly={viewOnly} actions={actions} />
       <OverlayBoundary
         overlays={overlays}

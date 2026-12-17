@@ -26,6 +26,13 @@ export const FEEDBACK = {
     more: 'More actions',
     viewOnly: "You're viewing as this person, so you can't give feedback.",
   },
+  /** What each tab is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: {
+    give: 'Feedback people have asked you for. Answer each request.',
+    about: 'What people have said about you.',
+    requested: 'The feedback you asked for, and the answers so far.',
+    given: 'The feedback you have given, and who it was shared with.',
+  },
   /** The tabs' names and the "Feedback views" label of the tab list. */
   tabs: { label: 'Feedback views', give: 'To give', about: 'About me', requested: 'Requested', given: 'Given' },
   tiles: {
@@ -310,6 +317,7 @@ export const FEEDBACK = {
   },
 
   results: {
+    purpose: 'What people said: the ratings, and the comments.',
     title: (name: string): string => `Results: ${name}`,
     titleLoading: 'Results',
     back: 'Feedback',
@@ -366,6 +374,7 @@ export const FEEDBACK = {
 
   settings: {
     title: 'Question settings',
+    purpose: 'Choose the questions every feedback request asks.',
     back: 'Feedback',
     failed: "The default questions couldn't be loaded.",
     adminOnly: 'Only admins can edit the default questions.',

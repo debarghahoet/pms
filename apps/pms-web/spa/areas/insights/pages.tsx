@@ -37,7 +37,7 @@ export function InsightsPage(): ReactNode {
 
   if (data === null) {
     return (
-      <Page title={INSIGHTS.title}>
+      <Page title={INSIGHTS.title} purpose={INSIGHTS.purpose[tab]}>
         <PageError>{INSIGHTS.failed}</PageError>
       </Page>
     );
@@ -55,7 +55,7 @@ export function InsightsPage(): ReactNode {
   const onShowAllDepartments = (): void => go({ department: undefined });
 
   return (
-    <Page title={INSIGHTS.title} actions={<DownloadButton rows={rows} />}>
+    <Page title={INSIGHTS.title} purpose={INSIGHTS.purpose[tab]} actions={<DownloadButton rows={rows} />}>
       {outOfDate ? <PageError variant="warning" /> : null}
       <div>
         <Tabs tour="insights.views" aria-label={INSIGHTS.tabs.label} tabs={INSIGHTS_TABS} selectedKey={tab} onSelectionChange={(key) => go({ tab: key === 'people' ? 'people' : undefined })}>

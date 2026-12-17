@@ -27,7 +27,7 @@ export function ResultsPage(): ReactNode {
   const back = { href: '/feedback', label: FEEDBACK.results.back };
   if (data === null) {
     return (
-      <Page title={FEEDBACK.results.titleLoading} back={back}>
+      <Page title={FEEDBACK.results.titleLoading} purpose={FEEDBACK.results.purpose} back={back}>
         <PageError>{FEEDBACK.results.failed}</PageError>
       </Page>
     );
@@ -43,6 +43,7 @@ export function ResultsPage(): ReactNode {
   return (
     <Page
       title={titleOf(data, full)}
+      purpose={FEEDBACK.results.purpose}
       back={back}
       status={<RequestStateChip state={data.state} />}
       meta={full ? FEEDBACK.results.fullNote : FEEDBACK.results.summaryNote}
@@ -50,13 +51,13 @@ export function ResultsPage(): ReactNode {
     >
       {outOfDate ? <PageError variant="warning" /> : null}
       <Dash>
-        {hasRatings ? <ResultTiles data={data} full={full} /> : null}
         {data.withheldGroups.length > 0 ? (
           <InlineMessage variant="warning">{FEEDBACK.results.withheld(data.withheldGroups.map((group) => FEEDBACK.relationshipGroup[group]).join(', '), WS_FEEDBACK_MIN_GROUP)}</InlineMessage>
         ) : null}
         {!full && data.anonymity === 'anonymous' && data.withheldGroups.length === 0 ? <InlineMessage variant="info">{FEEDBACK.results.anonymousNote}</InlineMessage> : null}
         {hasRatings ? <RatingsSection data={data} /> : null}
         {full ? <ResponsesSection data={data} /> : <CommentsSection data={data} />}
+        {hasRatings ? <ResultTiles data={data} full={full} /> : null}
       </Dash>
     </Page>
   );

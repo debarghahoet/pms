@@ -9,6 +9,8 @@ export { plural };
 
 export const HOME_PAGE = {
   title: 'Home',
+  /** What the screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: 'What needs you today, and what is coming up next.',
   /** The dashboard couldn't be read and there is nothing from an earlier read. */
   failed: "Your dashboard couldn't be loaded.",
   /** Under the title, by the hour. No name: a person's display name is not always a first name. */

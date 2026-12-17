@@ -30,6 +30,7 @@ export function OneOnOnesPending(): ReactNode {
   return (
     <Page
       title={ONE_ON_ONES.title}
+      purpose={ONE_ON_ONES.purpose[tab]}
       busy
       actions={
         <SkeletonAction>{ONE_ON_ONES.schedule}</SkeletonAction>
@@ -45,12 +46,12 @@ export function OneOnOnesPending(): ReactNode {
           ...(admin ? [{ id: 'everyone', label: ONE_ON_ONES.tabs.everyone }] : []),
         ]}
       >
-        {/* the same toolbar as the loaded tab, then the figures and the card, so nothing moves when the data arrives */}
+        {/* the same toolbar as the loaded tab, then the card and the figures after it, so nothing moves when the data arrives */}
         <Dash>
           {tab === 'actions' ? <ActionFilters owner={search.owner ?? 'me'} state={search.state ?? 'open'} /> : null}
           {tab === 'everyone' ? <EveryoneFilters when={search.when ?? 'upcoming'} /> : null}
-          <Tiles figures={null} today="" me={session.person.id} />
           <TableCard heading={ONE_ON_ONES.list.card[tab === 'actions' ? 'actions' : tab === 'everyone' ? 'everyone' : tab]} caption={ONE_ON_ONES.title} columns={columns} rows={[]} rowKey={() => ''} loading />
+          <Tiles figures={null} today="" me={session.person.id} />
         </Dash>
       </Tabs>
     </Page>
@@ -74,7 +75,7 @@ export function MeetingPending(): ReactNode {
     </div>
   );
   return (
-    <Page title={ONE_ON_ONES.meeting.title} busy back={{ href: '/one-on-ones', label: ONE_ON_ONES.meeting.back }} meta={<SkeletonBar width="40%" />}>
+    <Page title={ONE_ON_ONES.meeting.title} purpose={ONE_ON_ONES.meeting.purpose} busy back={{ href: '/one-on-ones', label: ONE_ON_ONES.meeting.back }} meta={<SkeletonBar width="40%" />}>
       <Dash>
         <DashRow height="chart" columns="1-1">
           <Card fixed padding="sm" heading={ONE_ON_ONES.agenda.title}>{rows}</Card>

@@ -57,19 +57,19 @@ export function TeamPending(): ReactNode {
   // the attention list is today's whatever quarter is chosen, and its title says so: the skeleton prints the title the loaded card will
   const attentionTitle = period === '' || periodState(period, quarterKeyOf(istToday())) === 'current' ? TEAM.attention.title : TEAM.attention.titleToday;
   return (
-    <Page title={TEAM.title} meta={<SkeletonBar width="20%" />} busy>
+    <Page title={TEAM.title} purpose={TEAM.purpose} meta={<SkeletonBar width="20%" />} busy>
       <Dash>
         <Toolbar aria-label={TEAM.toolbar} className={cx(styles.toolbar)} end={<><ShowFilter value={undefined} /><PeriodControl period={period} periods={[]} /></>} />
+        <DashRow height="chart" columns="1-2">
+          <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
+          <TableSkeleton<never> heading={TEAM.people.title} icon="users" caption={TEAM.people.caption} columns={PEOPLE_COLUMNS} />
+        </DashRow>
         <KpiStrip>
           <FigureSkeleton label={TEAM.kpi.progress} />
           <FigureSkeleton label={TEAM.kpi.achievement} />
           <FigureSkeleton label={TEAM.kpi.held} />
           <FigureSkeleton label={TEAM.kpi.reviews} />
         </KpiStrip>
-        <DashRow height="chart" columns="2-1">
-          <TableSkeleton<never> heading={TEAM.people.title} icon="users" caption={TEAM.people.caption} columns={PEOPLE_COLUMNS} />
-          <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
-        </DashRow>
         <DashRow height="panel" columns="2-1">
           <CardSkeleton heading={TEAM.progress.title} icon="line-chart" more chart />
           <CardSkeleton heading={TEAM.standing.title} icon="goal" more />
@@ -83,19 +83,19 @@ export function PersonPending(): ReactNode {
   const period = personApi.useSearch().period ?? '';
   const viewOnly = useViewOnly();
   return (
-    <Page title={PERSON.title} back={PERSON.back} meta={<SkeletonBar width="30%" />} busy actions={viewOnly ? null : <SkeletonAction icon="calendar">{PERSON.schedule}</SkeletonAction>}>
+    <Page title={PERSON.title} purpose={PERSON.purpose} back={PERSON.back} meta={<SkeletonBar width="30%" />} busy actions={viewOnly ? null : <SkeletonAction icon="calendar">{PERSON.schedule}</SkeletonAction>}>
       <Dash>
         <Toolbar aria-label={PERSON.toolbar} className={cx(styles.toolbar)} end={<PeriodControl period={period} periods={[]} />} />
+        <DashRow height="panel" columns="1-1">
+          <TableSkeleton<never> heading={PERSON.cards.goals.title} icon="goal" caption={PERSON.cards.goals.caption('current', '')} columns={GOAL_COLUMNS} />
+          <TableSkeleton<never> heading={PERSON.cards.targets.title} icon="target" caption={PERSON.cards.targets.caption('current', '')} columns={TARGET_COLUMNS} />
+        </DashRow>
         <KpiStrip>
           <FigureSkeleton label={PERSON.kpi.progress} />
           <FigureSkeleton label={PERSON.kpi.achievement} />
           <FigureSkeleton label={PERSON.kpi.held} />
           <FigureSkeleton label={PERSON.kpi.feedback} />
         </KpiStrip>
-        <DashRow height="panel" columns="1-1">
-          <TableSkeleton<never> heading={PERSON.cards.goals.title} icon="goal" caption={PERSON.cards.goals.caption('current', '')} columns={GOAL_COLUMNS} />
-          <TableSkeleton<never> heading={PERSON.cards.targets.title} icon="target" caption={PERSON.cards.targets.caption('current', '')} columns={TARGET_COLUMNS} />
-        </DashRow>
         <DashRow height="chart" columns="1-1">
           <CardSkeleton heading={PERSON.cards.oneOnOnes.title} icon="calendar" />
           <CardSkeleton heading={PERSON.cards.checkins.title} icon="tasks" />

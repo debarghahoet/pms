@@ -47,7 +47,7 @@ export function PeoplePage(): ReactNode {
 
   if (data === null) {
     return (
-      <Page title={PEOPLE.title}>
+      <Page title={PEOPLE.title} purpose={PEOPLE.purpose[admin ? (search.view ?? 'directory') : 'directory']}>
         <PageError>{PEOPLE.failed}</PageError>
       </Page>
     );
@@ -71,7 +71,7 @@ export function PeoplePage(): ReactNode {
   );
 
   return (
-    <Page title={PEOPLE.title} actions={headerActions}>
+    <Page title={PEOPLE.title} purpose={PEOPLE.purpose[view]} actions={headerActions}>
       {outOfDate ? <PageError variant="warning" /> : null}
       <PeopleViews
         admin={admin}

@@ -13,7 +13,6 @@ import { ChipRow, Muted, Note, Stack } from './components/layout.tsx';
 import { ReviewsFrame } from './components/ReviewsFrame.tsx';
 import { CYCLE_COLUMNS, GRADE_COLUMNS, teamColumns } from './columns.ts';
 import { REVIEWS } from './copy.ts';
-import { MineTiles } from './mine/MineTiles.tsx';
 import { skeletonAction } from './skeletonAction.tsx';
 import { currentTab, tabsFor } from './model.ts';
 import reviewStyles from './review/review.module.css';
@@ -54,7 +53,6 @@ export function ReviewsPending(): ReactNode {
   const { session } = useWorkspace();
   const tabs = tabsFor(session.capabilities);
   const current = currentTab(search, tabs);
-  const manager = session.capabilities.includes('workspace.manager') || session.capabilities.includes('workspace.admin');
   const tiles = (labels: readonly string[]) => <KpiStrip>{labels.map((label) => <Kpi key={label} label={label} value={0} helper="" loading />)}</KpiStrip>;
   let body: ReactNode;
   const cycleToolbar = (label: string, filter?: ReactNode) => <CycleToolbar label={label} cycles={[]} value="" onChange={NO_CELL} {...(filter === undefined ? {} : { filter })} />;
@@ -62,27 +60,26 @@ export function ReviewsPending(): ReactNode {
     body = (
       <>
         {cycleToolbar(REVIEWS.team.filtersLabel, <FilterSelect label={REVIEWS.team.show} allLabel={REVIEWS.team.showAll} options={[]} value={undefined} onChange={NO_CELL} />)}
-        {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written])}
         <DashRow height="chart" columns="1">
           <Card as="section" fixed icon="users" heading={REVIEWS.team.heading}>
             <DataTable flush caption={REVIEWS.team.caption} columns={teamColumns(false).map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading />
           </Card>
         </DashRow>
+        {tiles([REVIEWS.team.tiles.selfIn, REVIEWS.team.tiles.toWrite, REVIEWS.team.tiles.written])}
       </>
     );
   } else if (current === 'cycles') {
     body = (
       <>
         <Toolbar aria-label={REVIEWS.cycles.tiles.loading} start={<Muted>{REVIEWS.cycles.tiles.loading}</Muted>} />
-        {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded])}
         <DashRow height="chart" columns="1"><Card as="section" fixed icon="cycle" heading={REVIEWS.cycles.heading}><DataTable flush caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading /></Card></DashRow>
+        {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded])}
       </>
     );
   } else if (current === 'calibration') {
     body = (
       <Dash>
         {cycleToolbar(REVIEWS.calibration.filtersLabel)}
-        {tiles([REVIEWS.calibration.tiles.inCycle, REVIEWS.calibration.tiles.graded, REVIEWS.calibration.tiles.waiting, REVIEWS.calibration.tiles.published])}
         <DashRow height="chart" columns="1-1">
           <Card as="section" fixed icon="chart" heading={REVIEWS.calibration.distribution.heading}>
             <SkeletonBar width="100%" />
@@ -96,6 +93,7 @@ export function ReviewsPending(): ReactNode {
             <SkeletonBar width="100%" />
           </Card>
         </DashRow>
+        {tiles([REVIEWS.calibration.tiles.inCycle, REVIEWS.calibration.tiles.graded, REVIEWS.calibration.tiles.waiting, REVIEWS.calibration.tiles.published])}
       </Dash>
     );
   } else if (current === 'grades') {
@@ -108,12 +106,11 @@ export function ReviewsPending(): ReactNode {
     );
   } else {
     body = (
-      <>
-        <MineTiles items={null} team={manager ? null : undefined} today="" />
-        <Section title={REVIEWS.mine.heading}>
-          <SkeletonCards count={2} columns={2} />
-        </Section>
-      </>
+      // the figures come after the cards, and how many cards there are is the data's: figures drawn under two would be moved down when the rest
+      // arrive, so they are drawn with the data
+      <Section title={REVIEWS.mine.heading}>
+        <SkeletonCards count={2} columns={2} />
+      </Section>
     );
   }
   const actions = skeletonAction(current, session.capabilities.includes('workspace.admin'));
@@ -131,7 +128,7 @@ export function ReviewsPending(): ReactNode {
 export function ReviewPending(): ReactNode {
   const R = REVIEWS.review;
   return (
-    <Page title={R.title} back={{ href: '/reviews', label: R.back }} status={<ChipRow />} busy>
+    <Page title={R.title} purpose={R.purpose} back={{ href: '/reviews', label: R.back }} status={<ChipRow />} busy>
       <SummaryRow aria-label={R.summary.heading} columns={SUMMARY_IDS.map((id) => ({ id, label: R.summary[id], value: <SkeletonBar width="60%" /> }))} />
       <div className={reviewStyles.layout}>
         <Stack gap="section">

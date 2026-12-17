@@ -38,7 +38,7 @@ export function HomePage(): ReactNode {
 
   if (data === null) {
     return (
-      <Page title={H.title}>
+      <Page title={H.title} purpose={H.purpose}>
         <PageError>{H.failed}</PageError>
       </Page>
     );
@@ -52,6 +52,7 @@ export function HomePage(): ReactNode {
   return (
     <Page
       title={H.title}
+      purpose={H.purpose}
       meta={H.greeting[data.greeting]}
       actions={
         <>
@@ -70,15 +71,18 @@ export function HomePage(): ReactNode {
           aria-label={H.period.label}
           end={<PeriodControl period={search.period ?? data.periods.current} periods={data.periods.quarters} current={data.periods.current} />}
         />
-        <HomeKpis data={data} />
+        {/* what needs the person today comes first, with what is coming up beside it; the figures and charts follow (ui-standards 5.8) */}
         <DashRow height="chart" columns="2-1">
-          <GoalProgressCard series={data.goals.series} empty={H.progress.empty(state, quarter)} />
           <AttentionCard rows={rows} current={state === 'current'} viewing={viewOnly} />
+          <UpNextCard meetings={upNextMeetings(data.oneOnOnes.upcoming, rows)} today={data.today} current={state === 'current'} />
         </DashRow>
-        <DashRow height="panel" columns="1-1-1">
+        <HomeKpis data={data} />
+        <DashRow height="chart" columns="1">
+          <GoalProgressCard series={data.goals.series} empty={H.progress.empty(state, quarter)} />
+        </DashRow>
+        <DashRow height="panel" columns="1-1">
           <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} empty={H.cycle.empty(state, quarter)} canStart={state === 'current'} />
           <TargetsMonthCard months={data.targets.byMonth} empty={H.byMonth.empty(state, quarter)} />
-          <UpNextCard meetings={upNextMeetings(data.oneOnOnes.upcoming, rows)} today={data.today} current={state === 'current'} />
         </DashRow>
         <GettingStartedSection checklists={data.checklists} viewOnly={viewOnly} />
         {data.team === null ? null : (

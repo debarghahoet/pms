@@ -28,7 +28,7 @@ export function ReviewPage(): ReactNode {
 
   if (data === null) {
     return (
-      <Page title={R.title}>
+      <Page title={R.title} purpose={R.purpose}>
         <PageError>{R.failed}</PageError>
       </Page>
     );
@@ -45,6 +45,7 @@ export function ReviewPage(): ReactNode {
   return (
     <Page
       title={viewer.self ? R.own(cycle.name) : R.of(subject.displayName, cycle.name)}
+      purpose={R.purpose}
       documentTitle={R.title}
       back={back}
       status={<StageChip state={cycle.state} />}

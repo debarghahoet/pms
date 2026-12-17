@@ -40,6 +40,11 @@ export type InsightsSort =
 
 export const INSIGHTS = {
   title: 'Insights',
+  /** What each tab is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: {
+    overview: 'The organisation at a glance: goals, feedback, reviews and what needs attention.',
+    people: 'The same figures for each person, so you can see who needs support.',
+  },
   /** The read failed and there is nothing from an earlier read. */
   failed: "Insights couldn't be loaded.",
   download: 'Download CSV',

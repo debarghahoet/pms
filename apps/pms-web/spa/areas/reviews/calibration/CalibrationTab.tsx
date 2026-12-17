@@ -79,7 +79,6 @@ export function CalibrationTab(): ReactNode {
       {graded === 0 && canPublish ? <Hint id={reasonId}>{REVIEWS.cycles.advance.nothingToPublish}</Hint> : null}
       <Dash>
         <CycleToolbar label={C.filtersLabel} cycles={started} value={cycle.id} onChange={(id) => go(reviewsHref({ tab: 'calibration' }, { cycle: id }))} />
-        <CalibrationTiles calibration={calibration} />
         <DashRow height="chart" columns="1-1">
           <DistributionCard calibration={calibration} picked="cycle" />
           <PotentialGrid calibration={calibration} onOpen={cellOverlay.open} />
@@ -94,6 +93,7 @@ export function CalibrationTab(): ReactNode {
             onShowAll={() => go(reviewsHref({ ...search, tab: 'calibration', show: undefined }, {}))}
           />
         </DashRow>
+        <CalibrationTiles calibration={calibration} />
       </Dash>
       <CellDrawer cell={cellOverlay.value} calibration={calibration} search={search} onOpenChange={cellOverlay.onOpenChange} />
       {/* one form for each person: opening another person starts from that person's own grade and note, never the last one's edits */}

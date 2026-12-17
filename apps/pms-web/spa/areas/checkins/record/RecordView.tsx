@@ -9,7 +9,7 @@ import { Page } from '../../../shared/layout.tsx';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { SubmittedChip } from '../components/SubmittedChip.tsx';
-import { CHECKIN, RECORD } from '../copy.ts';
+import { CHECKIN, CHECKIN_PURPOSE, RECORD } from '../copy.ts';
 import { editorModel, visibleToText } from '../model.ts';
 import { Acknowledgement } from './Acknowledgement.tsx';
 import { Answers } from './Answers.tsx';
@@ -39,6 +39,7 @@ export function RecordView({ record, version, me }: RecordViewProps): ReactNode 
       width="wide"
       title={subjectViewing ? RECORD.title(date) : RECORD.titleFor(record.subject.displayName, date)}
       documentTitle={CHECKIN}
+      purpose={CHECKIN_PURPOSE}
       back={subjectViewing ? RECORD.backSubject : RECORD.backOther}
       status={record.state === 'submitted' ? <SubmittedChip /> : null}
     >

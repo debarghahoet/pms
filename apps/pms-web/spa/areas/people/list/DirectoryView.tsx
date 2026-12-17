@@ -21,7 +21,7 @@ export interface DirectoryViewProps {
   /** The address of a person's details over the list. */
   personHref: (id: string) => string;
   admin: boolean;
-  /** An admin's figures, between the toolbar and the table. */
+  /** An admin's figures, after the table (the list is the screen's job: ui-standards 5.8). */
   tiles?: ReactNode;
 }
 
@@ -37,7 +37,6 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
       <div data-tour={admin ? undefined : 'people.views'}>
         <FilterBar label={PEOPLE.filters.label} q={filters.q} department={filters.department} departments={departments} onChange={setSearch} searchTour={admin ? undefined : 'people.primary'} />
       </div>
-      {tiles}
       <PeopleTable
         heading={PEOPLE.cards.directory}
         info={PEOPLE.cards.info.directory}
@@ -55,6 +54,7 @@ export function DirectoryView({ search, departments, setSearch, personHref, admi
           onClear: () => setSearch({ q: undefined, department: undefined, state: undefined }),
         })}
       />
+      {tiles}
     </Dash>
   );
 }

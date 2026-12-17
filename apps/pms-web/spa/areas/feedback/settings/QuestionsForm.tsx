@@ -69,6 +69,7 @@ export function QuestionsForm({ initial, back, banner }: { initial: WsQuestionSe
   return (
     <Page
       title={S.title}
+      purpose={S.purpose}
       width="wide"
       back={back}
       actions={

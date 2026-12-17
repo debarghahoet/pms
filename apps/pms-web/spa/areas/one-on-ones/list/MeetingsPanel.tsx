@@ -14,7 +14,7 @@ export interface MeetingsPanelProps {
   search: OneOnOnesSearch;
   today: string;
   me: string;
-  /** The figures, between the toolbar and the card. */
+  /** The figures, after the card (the list is the screen's job: ui-standards 5.8). */
   tiles: ReactNode;
 }
 
@@ -27,7 +27,6 @@ export function MeetingsPanel({ list, tab, search, today, me, tiles }: MeetingsP
   return (
     <>
       {everyone ? <EveryoneFilters when={when} onChange={(next) => void router.navigate({ href: listHref({ tab: 'everyone', when: next === 'past' ? 'past' : undefined }) })} /> : null}
-      {tiles}
       <TableCard
         key={`${tab}-${when}`}
         tour="one-on-ones.list"
@@ -41,6 +40,7 @@ export function MeetingsPanel({ list, tab, search, today, me, tiles }: MeetingsP
         truncated={list.hasMore}
         empty={{ message: empty }}
       />
+      {tiles}
     </>
   );
 }

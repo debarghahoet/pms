@@ -13,6 +13,14 @@ export const REVIEWS = {
   required: 'Required',
   /** The length of what is typed, under a long field. */
   charCount: (used: number, max: number) => `${formatCount(used)} of ${formatCount(max)} characters`,
+  /** What each tab is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: {
+    mine: 'Your reviews. Write your self review, then read the result.',
+    team: 'Write the reviews for your team and see who is still waiting.',
+    cycles: 'Start, run and close the review cycles.',
+    calibration: 'Settle the grades across the organisation before they are shared.',
+    grades: 'The grades reviews use and what each one means.',
+  },
   tabs: { label: 'Review views', mine: 'My reviews', team: 'Team reviews', cycles: 'Cycles', calibration: 'Calibration', grades: 'Grade scale' },
 
   stage: {
@@ -433,6 +441,7 @@ export const REVIEWS = {
   },
 
   review: {
+    purpose: 'One review: the self review, the manager review and the result, with the period it covers.',
     /** The parts of a review form, shown one at a time. */
     steps: {
       label: 'Parts of this form',

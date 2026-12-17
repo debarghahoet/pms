@@ -22,6 +22,7 @@ export function InsightsPending(): ReactNode {
   return (
     <Page
       title={INSIGHTS.title}
+      purpose={INSIGHTS.purpose[tab]}
       busy
       actions={
         <SkeletonAction>{INSIGHTS.download}</SkeletonAction>

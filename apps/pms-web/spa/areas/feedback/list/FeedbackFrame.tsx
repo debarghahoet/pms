@@ -1,6 +1,6 @@
 // The feedback page's frame, shared by the page and its skeleton so both have the same boxes: the header with its
-// actions, the tabs, and under the chosen tab the toolbar (Requested's status filter), the few figures that matter and the
-// selected list's card. In the eager bundle (../skeleton.tsx imports it), so it holds only the frame: the lists, the drawers
+// actions, the tabs, and under the chosen tab the toolbar (Requested's status filter), the selected list's card and, after it, the few figures
+// that matter. In the eager bundle (../skeleton.tsx imports it), so it holds only the frame: the lists, the drawers
 // and their code load with the page.
 import { type TabItem, Tabs } from '@pms/ui';
 import type { ReactNode } from 'react';
@@ -40,14 +40,14 @@ export function FeedbackFrame({ figures, notice, panel, children }: FeedbackFram
   const selected = visible.find((tab) => tab === search.tab) ?? 'give';
   const tabs: TabItem[] = visible.map((tab) => ({ id: tab, label: FEEDBACK.tabs[tab], href: tabHref(tab) }));
   return (
-    <Page title={FEEDBACK.title} actions={<HeaderActions />} busy={figures === null}>
+    <Page title={FEEDBACK.title} purpose={FEEDBACK.purpose[selected]} actions={<HeaderActions />} busy={figures === null}>
       {notice}
       <Tabs tour="feedback.views" aria-label={FEEDBACK.tabs.label} tabs={tabs} selectedKey={selected}>
         {() => (
           <Dash>
             {selected === 'requested' ? <RequestedToolbar /> : null}
-            <FigureTiles figures={figures} manager={manager} />
             {panel(selected)}
+            <FigureTiles figures={figures} manager={manager} />
           </Dash>
         )}
       </Tabs>

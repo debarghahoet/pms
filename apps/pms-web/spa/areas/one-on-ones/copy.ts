@@ -4,6 +4,13 @@ import { countedList, plural } from '../../shared/counts.ts';
 
 export const ONE_ON_ONES = {
   title: '1:1s',
+  /** What each tab is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: {
+    upcoming: 'Your next conversations, with their talking points.',
+    past: 'Your past conversations and their notes.',
+    actions: 'What you each agreed to do next. Tick items off as they are done.',
+    everyone: 'Every 1:1 in the organisation, past and upcoming.',
+  },
   schedule: 'Schedule 1:1',
   failed: "1:1s couldn't be loaded.",
 
@@ -99,6 +106,7 @@ export const ONE_ON_ONES = {
 
   meeting: {
     title: '1:1',
+    purpose: 'Agree what to talk about, keep notes and write down what each of you does next.',
     with: (name: string) => `1:1 with ${name}`,
     between: (a: string, b: string) => `${a} and ${b}`,
     back: '1:1s',

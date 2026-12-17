@@ -1,4 +1,4 @@
-// One view of the list screen: the toolbar, the figures and the list (cards for My targets, a table for Team targets), with
+// One view of the list screen: the toolbar, the list (cards for My targets, a table for Team targets) and the figures after it, with
 // the one empty state both share. It draws what it is given; the page owns the data and what the actions do.
 import type { WsTarget, WsTargetScope } from '@pms/contracts/api';
 import { Card, InlineMessage } from '@pms/ui';
@@ -59,7 +59,6 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
       <div data-tour="targets.views">
         <TargetFilters search={search} manager={access.manager} view={team ? 'team' : 'mine'} departments={data.departments} showDepartment={team && access.admin} period={period} currentPeriod={currentPeriod} today={today} />
       </div>
-      {scope === 'current' ? <Tiles figures={headline(all)} search={search} state={state} quarter={quarterLabel(period)} /> : null}
       {data.truncated ? <InlineMessage variant="info">{TARGETS.truncated}</InlineMessage> : null}
       {team ? (
         // the table is a card of the chart row's height: what does not fit scrolls inside it and the pager sits in its foot, so the card never grows
@@ -74,6 +73,8 @@ export function TargetsView({ data, outOfDate, team, scope, search, access, view
           {paged.foot}
         </div>
       )}
+      {/* the figures come after the list, which is the screen's job (ui-standards 5.8) */}
+      {scope === 'current' ? <Tiles figures={headline(all)} search={search} state={state} quarter={quarterLabel(period)} /> : null}
     </div>
   );
 }

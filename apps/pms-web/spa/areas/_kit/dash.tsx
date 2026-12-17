@@ -7,8 +7,8 @@ import styles from './dash.module.css';
 
 /** The row types: figures, a large chart beside a list, smaller panels. Their heights are `--layout-row-kpi`, `-chart` and `-panel`. */
 export type DashHeight = 'kpi' | 'chart' | 'panel';
-/** The columns from 1024 px, as shares: one card, two equal, two and a third, three equal. One column below 1024 px. */
-export type DashColumns = '1' | '1-1' | '2-1' | '1-1-1';
+/** The columns from 1024 px, as shares: one card, two equal, two and a third, a third and two, three equal. One column below 1024 px. */
+export type DashColumns = '1' | '1-1' | '2-1' | '1-2' | '1-1-1';
 
 export interface DashRowProps {
   height: DashHeight;

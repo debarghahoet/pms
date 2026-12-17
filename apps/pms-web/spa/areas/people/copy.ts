@@ -71,6 +71,12 @@ const BULK_COLUMNS = ['Work email', 'Name', 'Designation', 'Department', "Manage
 
 export const PEOPLE = {
   title: 'People',
+  /** What each view is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
+  purpose: {
+    directory: 'Find anyone in the organisation and see who they work with.',
+    admin: 'Keep the people list right: add people, change their details and manage who is active.',
+    departments: 'The departments, who heads each one and how many people are in it.',
+  },
   failed: "People couldn't be loaded.",
   tryAgain: 'Try again',
   close: 'Close',
@@ -270,6 +276,7 @@ export const PEOPLE = {
   },
 
   details: {
+    purpose: 'Who this person is, who they report to and who reports to them.',
     title: 'Person',
     missing: 'This person could not be found. They may have left, or the link may be wrong.',
     failed: "This person couldn't be loaded.",

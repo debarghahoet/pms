@@ -24,17 +24,17 @@ describe('Page: data arriving', () => {
   const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
 
   it('fades in (--motion-fast) only when it replaces a skeleton page, never when it is drawn with its data', async () => {
-    const skeleton = render(h(Page, { title: 'Goals', busy: true }));
+    const skeleton = render(h(Page, { purpose: 'What this page is for.', title: 'Goals', busy: true }));
     expect(body()?.getAttribute('data-motion')).toBeNull();
     skeleton.unmount();
     await tick(); // a skeleton that has gone is forgotten once the commit that removed it is over
-    render(h(Page, { title: 'Goals' }, h('p', null, 'Data')));
+    render(h(Page, { purpose: 'What this page is for.', title: 'Goals' }, h('p', null, 'Data')));
     expect(body()?.getAttribute('data-motion')).toBeNull(); // a later visit, or a page whose data was ready: no animation
   });
 
   it('is drawn in the same commit that removes the skeleton: the real page fades in over the skeleton\'s boxes', () => {
-    const { rerender } = render(h('div', null, h(Page, { key: 'pending', title: 'Goals', busy: true })));
-    rerender(h('div', null, h(Page, { key: 'real', title: 'Goals' }, h('p', null, 'Data'))));
+    const { rerender } = render(h('div', null, h(Page, { purpose: 'What this page is for.', key: 'pending', title: 'Goals', busy: true })));
+    rerender(h('div', null, h(Page, { purpose: 'What this page is for.', key: 'real', title: 'Goals' }, h('p', null, 'Data'))));
     expect(body()?.getAttribute('data-motion')).toBe('arrive');
   });
 
@@ -46,13 +46,13 @@ describe('Page: data arriving', () => {
       if (waiting) use(waiting);
       return null;
     }
-    const fallback = (): ReactElement => h(Page, { title: 'Goals', busy: true });
-    const { rerender } = render(h(Suspense, { fallback: fallback() }, h(Page, { title: 'Goals' }, h('p', null, 'Data'), h(Suspender))));
+    const fallback = (): ReactElement => h(Page, { purpose: 'What this page is for.', title: 'Goals', busy: true });
+    const { rerender } = render(h(Suspense, { fallback: fallback() }, h(Page, { purpose: 'What this page is for.', title: 'Goals' }, h('p', null, 'Data'), h(Suspender))));
     const page = document.querySelector('[data-component="page"]');
     expect(body()?.getAttribute('data-motion')).toBeNull(); // drawn with its data: no fade
     for (let change = 0; change < 2; change += 1) {
       waiting = waits(); // the next quarter's read: the boundary shows the skeleton and keeps the page, hidden, under it
-      await act(async () => rerender(h(Suspense, { fallback: fallback() }, h(Page, { title: 'Goals' }, h('p', null, `Data ${change}`), h(Suspender)))));
+      await act(async () => rerender(h(Suspense, { fallback: fallback() }, h(Page, { purpose: 'What this page is for.', title: 'Goals' }, h('p', null, `Data ${change}`), h(Suspender)))));
       expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
       waiting = null;
       await act(async () => release());
@@ -69,8 +69,8 @@ describe('Page: data arriving', () => {
     const matches = document.documentElement.matches.bind(document.documentElement);
     document.documentElement.matches = ((selector: string) => selector === ':active-view-transition-type(page)' || matches(selector)) as typeof matches;
     try {
-      const { rerender } = render(h('div', null, h(Page, { key: 'pending', title: 'Goals', busy: true })));
-      rerender(h('div', null, h(Page, { key: 'real', title: 'Goals' }, h('p', null, 'Data'))));
+      const { rerender } = render(h('div', null, h(Page, { purpose: 'What this page is for.', key: 'pending', title: 'Goals', busy: true })));
+      rerender(h('div', null, h(Page, { purpose: 'What this page is for.', key: 'real', title: 'Goals' }, h('p', null, 'Data'))));
       expect(body()?.getAttribute('data-motion')).toBeNull();
     } finally {
       document.documentElement.matches = matches;
@@ -80,18 +80,18 @@ describe('Page: data arriving', () => {
 
 describe('Page', () => {
   it('is the page header, with the one h1 that names the tab, then the body; wide unless asked for the measure', () => {
-    const { rerender } = render(h(Page, { title: 'Goals' }, h('p', null, 'A section')));
+    const { rerender } = render(h(Page, { purpose: 'What this page is for.', title: 'Goals' }, h('p', null, 'A section')));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Goals');
     expect(document.title).toBe('Goals · PMS');
     const page = document.querySelector('[data-component="page"]');
     expect(page?.getAttribute('data-width')).toBe('wide');
     expect(page?.querySelector('[aria-busy]')).toBeNull();
-    rerender(h(Page, { title: 'New objective', width: 'measure' }));
+    rerender(h(Page, { purpose: 'What this page is for.', title: 'New objective', width: 'measure' }));
     expect(page?.getAttribute('data-width')).toBe('measure');
   });
 
   it('marks its body busy and shown as a skeleton when it stands in for a loading page', () => {
-    render(h(Page, { title: 'Goals', busy: true }, h('p', null, 'bars')));
+    render(h(Page, { purpose: 'What this page is for.', title: 'Goals', busy: true }, h('p', null, 'bars')));
     const body = screen.getByText('bars').parentElement;
     expect(body?.getAttribute('aria-busy')).toBe('true');
     expect(body?.getAttribute('data-skeleton')).toBe('shown');
@@ -196,12 +196,12 @@ describe('PageEmpty', () => {
 
 describe('PageSkeleton', () => {
   it("shows the route's title at once and a busy region of card or row stand-ins", () => {
-    const { rerender } = render(h(PageSkeleton, { title: 'Goals', columns: 4 }));
+    const { rerender } = render(h(PageSkeleton, { purpose: 'What this page is for.', title: 'Goals', columns: 4 }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Goals');
     const busy = () => document.querySelector('[aria-busy="true"]');
     expect(busy()?.getAttribute('data-skeleton')).toBe('shown');
     expect(busy()?.querySelectorAll('[data-component="card"]')).toHaveLength(4);
-    rerender(h(PageSkeleton, { title: 'People', layout: 'list' }));
+    rerender(h(PageSkeleton, { purpose: 'What this page is for.', title: 'People', layout: 'list' }));
     expect(busy()?.querySelectorAll('li')).toHaveLength(5);
     expect(busy()?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(10);
   });

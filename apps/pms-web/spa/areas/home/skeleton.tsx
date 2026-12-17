@@ -54,6 +54,7 @@ export function HomePending(): ReactNode {
     // gives it) and the overflow menu, which a person viewing as someone does not have (the hint says so)
     <Page
       title={H.title}
+      purpose={H.purpose}
       meta={<SkeletonBar width="60%" />}
       busy
       actions={
@@ -67,20 +68,22 @@ export function HomePending(): ReactNode {
     >
       <Dash>
         <Toolbar aria-label={H.period.label} end={<PeriodControl period={period} periods={[]} />} />
+        <DashRow height="chart" columns="2-1">
+          <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
+          <CardSkeleton heading={running ? H.upNext.title : H.upNext.titleToday} icon="calendar" rows={2} />
+        </DashRow>
         <KpiStrip>
           <FigureSkeleton label={H.kpis.progress} chart="trend" />
           <FigureSkeleton label={H.kpis.achievement} chart="trend" />
           <FigureSkeleton label={H.kpis.held} chart="columns" />
           <FigureSkeleton label={H.kpis.feedback} chart="columns" />
         </KpiStrip>
-        <DashRow height="chart" columns="2-1">
+        <DashRow height="chart" columns="1">
           <CardSkeleton heading={H.progress.title} icon="line-chart" chart />
-          <CardSkeleton heading={attentionTitle} icon="tasks" rows={3} />
         </DashRow>
-        <DashRow height="panel" columns="1-1-1">
+        <DashRow height="panel" columns="1-1">
           <CardSkeleton heading={H.cycle.title} icon="cycle" />
           <CardSkeleton heading={H.byMonth.title} icon="target" />
-          <CardSkeleton heading={running ? H.upNext.title : H.upNext.titleToday} icon="calendar" rows={2} />
         </DashRow>
       </Dash>
     </Page>

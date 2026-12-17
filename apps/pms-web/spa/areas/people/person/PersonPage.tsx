@@ -27,7 +27,7 @@ export function PersonPage(): ReactNode {
 
   if (data === null) {
     return (
-      <Page title={PEOPLE.details.title} back={PEOPLE.details.page.back}>
+      <Page title={PEOPLE.details.title} purpose={PEOPLE.details.purpose} back={PEOPLE.details.page.back}>
         <PageError>{PEOPLE.details.failed}</PageError>
       </Page>
     );
@@ -35,6 +35,7 @@ export function PersonPage(): ReactNode {
   return (
     <Page
       title={data.person.displayName}
+      purpose={PEOPLE.details.purpose}
       back={PEOPLE.details.page.back}
       actions={admin && row !== undefined ? <PageActions row={row} actions={actions} onEdit={edit} /> : null}
     >
