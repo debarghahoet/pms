@@ -167,9 +167,9 @@ describe('CardGrid', () => {
     expect(source).not.toMatch(/gap:\s*var\(--space-(4|6|8)\)/);
   });
 
-  it('caps the wide page at the content box and the measure page at the reading measure', async () => {
+  it('lets the wide page use the window\'s width and caps the measure page at the reading measure', async () => {
     const source = await css();
-    expect(source).toMatch(/\.page\[data-width="wide"\]\s*{\s*max-inline-size:\s*var\(--layout-content-max\);/);
+    expect(source).toMatch(/\.page\[data-width="wide"\]\s*{\s*max-inline-size:\s*none;/);
     expect(source).toMatch(/\.page\[data-width="measure"\]\s*{\s*max-inline-size:\s*var\(--layout-measure\);/);
     expect(source.trim().startsWith('@layer components {')).toBe(true);
   });

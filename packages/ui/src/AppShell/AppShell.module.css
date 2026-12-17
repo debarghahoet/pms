@@ -382,7 +382,7 @@
     display: flex;
     align-items: center;
     column-gap: var(--space-3);
-    max-inline-size: var(--layout-content-max);
+    max-inline-size: none;                                   /* owner rule of 17 Dec (ui-standards 3.5a): the page uses the full width of the screen, gutters only */
     margin-inline-start: 0;                                   /* the content starts at the gutter after the sidebar, never centred away from it (ui-standards 3.7d) */
     margin-inline-end: auto;
     /* 10 + 36 + 9 + the 1 px hairline = 56; below 600 px 6 + 44 + 5 + 1 = 56 (D92) */
@@ -416,7 +416,7 @@
     padding-block-end: calc(var(--dock-size, 0px) + var(--dock-offset, 0px));
   }
   .content {
-    max-inline-size: var(--layout-content-max);
+    max-inline-size: none;                                   /* owner rule of 17 Dec (ui-standards 3.5a): the page uses the full width of the screen, gutters only */
     margin-inline-start: 0;                                   /* starts the gutter after the pill's or the sidebar's end edge, at any window width */
     margin-inline-end: auto;
     padding-block: var(--space-header) var(--space-section);

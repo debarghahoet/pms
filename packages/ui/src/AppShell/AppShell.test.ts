@@ -912,9 +912,11 @@ describe('AppShell (CMP-64)', () => {
       expect(shown.split(';').map((d) => d.split(':')[0]?.trim()).filter(Boolean).sort()).toEqual(['outline', 'outline-offset', 'transform']);
     });
 
-    it('limits the content to 1280 wide, between the gutters', async () => {
+    it('lets the content and the top bar use the window\'s width, between the gutters (ui-standards 3.5a)', async () => {
       const source = await css();
-      expect(rule(source, '.content')).toMatch(/max-inline-size:\s*var\(--layout-content-max\);/);
+      expect(rule(source, '.content')).toMatch(/max-inline-size:\s*none;/);
+      expect(rule(source, '.bar')).toMatch(/max-inline-size:\s*none;/);
+      expect(source).not.toMatch(/--layout-content-max/);
       expect(rule(source, '.main')).toMatch(/padding-inline:\s*var\(--space-page\);/);
     });
 
