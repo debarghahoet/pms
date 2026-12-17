@@ -38,7 +38,7 @@ describe('SummaryRow', () => {
     const long = 'A value that is far too long to fit in a sixth of the row, even at the widest screen there is';
     row([column(1, { label: long, value: long })]);
     expect(screen.getAllByText(long)).toHaveLength(2);
-    expect(within(screen.getByRole('group')).getAllByText(long).some((node) => node.getAttribute('title') === long)).toBe(true);
+    expect(within(screen.getByRole('group')).getAllByText(long).some((node) => node.closest('dd')?.getAttribute('title') === long)).toBe(true);
     const source = await moduleCss(new URL('./SummaryRow.module.css', import.meta.url));
     const text = /\.label,\s*\.value\s*{([^}]*)}/.exec(source)?.[1] ?? '';
     expect(text).toMatch(/min-inline-size:\s*0;/);
@@ -62,6 +62,16 @@ describe('SummaryRow', () => {
     expect(label).toMatch(/mask-image:\s*none;/);
     render(h(SummaryRow, { fixed: true, 'aria-label': 'Setup', columns: [{ id: 'a', label: 'People', value: '8' }, { id: 'b', label: 'Departments', value: '3' }] }));
     expect(document.querySelector('[data-component="summary-row"] [data-component="scroll-area"][data-axis="x"] dl')).not.toBeNull();
+  });
+
+  it('below 600 px a value wraps in two reserved lines instead of fading, and only text past line two fades, at the end of line two', async () => {
+    const source = await moduleCss(new URL('./SummaryRow.module.css', import.meta.url));
+    const phone = /@media \(width < 600px\)\s*{([\s\S]*?)\n {2}}\n/.exec(source)?.[1] ?? '';
+    const value = /\.list \.value\s*{([^}]*)}/.exec(phone)?.[1] ?? '';
+    expect(value).toMatch(/white-space:\s*normal;/);
+    expect(value).toMatch(/overflow-wrap:\s*anywhere;/);
+    expect(value).toMatch(/grid-template-rows:\s*calc\(var\(--text-md-lh\) \* 2\);/);
+    expect(value).toMatch(/mask-position:\s*0 0, 0 var\(--text-md-lh\);/);
   });
 
   it('lays the columns out in equal shares in one row from 1024 px, three across below it and two below 600 px', async () => {

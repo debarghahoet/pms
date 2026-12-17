@@ -51,10 +51,10 @@ export function SummaryRow({ columns, 'aria-label': label, fixed = false, classN
         <div key={column.id} className={styles.column}>
           <dt className={styles.label}>
             {column.label}
-            {column.info === undefined ? null : <InfoTip label={`About ${column.label}`}>{column.info}</InfoTip>}
+            {column.info === undefined ? null : <InfoTip label={`About ${column.label}`} className={cx(styles.info)}>{column.info}</InfoTip>}
           </dt>
           <dd className={styles.value} {...(typeof column.value === 'string' ? { title: column.value } : {})}>
-            {column.value}
+            <span>{column.value}</span>
           </dd>
           {column.bar ? (
             <dd className={styles.visual}>
