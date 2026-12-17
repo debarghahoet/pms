@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THUMB_MIN, edgesOf, thumbOf } from './geometry.ts';
+import { THUMB_MIN, edgesOf, fadesOver, thumbOf } from './geometry.ts';
 import { ScrollArea, THUMB_LINGER_MS } from './ScrollArea.tsx';
 
 afterEach(cleanup);
@@ -37,6 +37,16 @@ describe('edgesOf', () => {
     expect(edgesOf(200, 400, 100)).toEqual({ start: true, end: true });
     expect(edgesOf(200, 400, 200)).toEqual({ start: true, end: false });
     expect(edgesOf(200, 200, 0)).toEqual({ start: false, end: false });
+  });
+});
+
+describe('fadesOver', () => {
+  it('names the edges whose 16 px fade lies over the item that has focus', () => {
+    const view = { start: 100, end: 374 };
+    expect(fadesOver({ start: 100, end: 156 }, view, 16)).toEqual({ start: true, end: false }); // the first row at the top
+    expect(fadesOver({ start: 318, end: 374 }, view, 16)).toEqual({ start: false, end: true }); // the last row at the foot, where the scroll ends
+    expect(fadesOver({ start: 130, end: 186 }, view, 16)).toEqual({ start: false, end: false }); // scrolled clear of both
+    expect(fadesOver({ start: 358, end: 414 }, view, 16)).toEqual({ start: false, end: true });
   });
 });
 
@@ -119,5 +129,16 @@ describe('ScrollArea', () => {
     expect(/\.thumb\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/border-radius:\s*var\(--radius-full\);/);
     expect(/\.thumb\[data-visible\]\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/opacity:\s*0\.2;/);
     expect(/\.track\s*{([^}]*)}/.exec(source)?.[1]).not.toMatch(/background/);
+  });
+
+  it('puts a fade out at once, not by a fade-out, when the item that has keyboard focus is under it, and keeps 16 of scroll padding', async () => {
+    const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+    const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+    const source = (await fs.readFile(`${root}${decodeURIComponent(new URL('./ScrollArea.module.css', import.meta.url).pathname)}`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const clear = /\.root\[data-clear-start\]::before,\s*\.root\[data-clear-end\]::after\s*{([^}]*)}/.exec(source)?.[1] ?? '';
+    expect(clear).toMatch(/opacity:\s*0;/);
+    expect(clear).toMatch(/transition-property:\s*none;/);
+    expect(/\n\s*\.view\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/scroll-padding:\s*var\(--space-4\);/);
+    expect(/\.root\[data-axis="y"\]::before,\s*\.root\[data-axis="y"\]::after\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--space-4\);/);
   });
 });

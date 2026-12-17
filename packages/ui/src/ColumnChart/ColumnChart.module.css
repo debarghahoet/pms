@@ -51,6 +51,14 @@
   .columnOn {
     fill: var(--color-chart-primary);
   }
+  /* the pale column's shape: a 1 px line in the accent (6.29:1 on white), just inside its edge; the current column stays the one solid mark */
+  .outline {
+    fill: transparent;
+    stroke: var(--color-chart-primary);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
   .marker {
     stroke: var(--color-text);
     stroke-width: 2;

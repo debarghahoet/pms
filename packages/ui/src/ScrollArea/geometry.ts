@@ -38,3 +38,11 @@ export function edgesOf(client: number, scroll: number, position: number): Edges
   if (!(scroll > client + 1)) return { start: false, end: false };
   return { start: position > 1, end: position < scroll - client - 1 };
 }
+
+/**
+ * The edges whose fade lies over a focused item: the item (its `start` and `end` along the scroll axis, in the same px as the view's) reaches
+ * into the `fade` px at an edge of the view. Those fades are put out while the item has keyboard focus, so its ring is never under one.
+ */
+export function fadesOver(item: { start: number; end: number }, view: { start: number; end: number }, fade: number): Edges {
+  return { start: item.start < view.start + fade, end: item.end > view.end - fade };
+}

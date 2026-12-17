@@ -176,13 +176,18 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
           {values.map((v, i) => {
             const h = v === null || !Number.isFinite(v) ? 2 : Math.max(2, plot.y + plot.h - yAt(v));
             const on = i === active;
+            // a column that is not the current one is drawn in its pale fill, and its shape is read from a 1 px accent line just inside its edge (1.4.11,
+            // 3:1): the line is a path of its own, half a px in, so the column's own box and the callout's place do not move; a column with no data is a stub, not a shape
+            const outlined = !on && v !== null && Number.isFinite(v) && h >= 4;
             return (
-              <path
-                key={i}
-                className={cx(styles.column, on && styles.columnOn)}
-                fill={on ? undefined : `url(#${hatch})`}
-                d={columnPath(xAt(i) - barW / 2, plot.y + plot.h - h, barW, h, 8)}
-              />
+              <Fragment key={i}>
+                <path
+                  className={cx(styles.column, on && styles.columnOn)}
+                  fill={on ? undefined : `url(#${hatch})`}
+                  d={columnPath(xAt(i) - barW / 2, plot.y + plot.h - h, barW, h, 8)}
+                />
+                {outlined ? <path className={styles.outline} d={columnPath(xAt(i) - barW / 2 + 0.5, plot.y + plot.h - h + 0.5, barW - 1, h - 1, 7.5)} /> : null}
+              </Fragment>
             );
           })}
           {markers?.map((m, i) =>
