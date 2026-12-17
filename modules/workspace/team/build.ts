@@ -21,7 +21,9 @@ import {
 import type { WsInsightsReviewStage } from '@pms/contracts/api';
 import { type IsoDate, type IsoInstant, istDate } from '@pms/platform/time';
 import { toPerson, type Stmt, type WsContext, wsRead, type WsRow } from '../core/index.ts';
-import { type GoalRecord, goalsFrom, targetOf } from '../home/records.ts';
+import { type GoalRecord, goalsFrom, targetOf, withTargets } from '../home/records.ts';
+import { type ProgressFacts, progressFacts, progressStmts } from '../okr/data.ts';
+import { shiftPeriod } from '../okr/progress.ts';
 import {
   type EntryStats,
   elapsedOf,
@@ -60,11 +62,12 @@ function groupBy(rows: readonly WsRow[], column: string): Map<string, WsRow[]> {
 const inWindow = (g: { periodFrom: string; periodTo: string }, from: string, to: string): boolean => g.periodTo >= from && g.periodFrom <= to;
 
 /** The quarter's goals (and the last quarter's), and how they stand: the figures of Home's goals block, over any set of goals. */
-function goalFigures(records: readonly GoalRecord[], previousUpdates: ReadonlyMap<string, readonly UpdateFacts[]>, period: WsHomePeriod) {
+function goalFigures(records: readonly GoalRecord[], now: ReadonlyMap<string, number>, period: WsHomePeriod) {
   const current = records.filter((g) => inWindow(g, period.from, period.to));
   const previous = records.filter((g) => inWindow(g, period.previousFrom, period.previousTo));
-  const average = meanProgress(current, NO_UPDATES, null);
-  const before = meanProgress(previous, previousUpdates, period.previousTo as IsoDate);
+  // every goal is the figure the Goals page gives it (the goals module's progress, rolled up), and last quarter's goals are read as they stand
+  const average = meanProgress(current, NO_UPDATES, null, now);
+  const before = meanProgress(previous, NO_UPDATES, null, now);
   return {
     current,
     total: current.length,
@@ -111,7 +114,7 @@ function targetFigures(rows: readonly WsRow[], period: WsHomePeriod, today: stri
 const SERIES_STATUS_ORDER = { off_track: 0, at_risk: 1, on_track: 2 } as const;
 
 /** The mean goal progress of the team at the end of each of the chart's weeks (a day that is today is read from where the goals stand now). */
-function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], weeks: readonly string[], today: string): (number | null)[] {
+function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], weeks: readonly string[], today: string, now: ReadonlyMap<string, number>): (number | null)[] {
   // updates come newest first; each key result's go oldest first
   const updates = new Map<string, UpdateFacts[]>();
   for (const r of [...rows].reverse()) {
@@ -119,7 +122,7 @@ function weeklyProgress(goals: readonly GoalRecord[], rows: readonly WsRow[], we
     list.push({ value: num(r.value), createdAt: text(r.created_at) });
     updates.set(text(r.key_result_id), list);
   }
-  return weeks.map((d) => meanProgress(goals, updates, d === today ? null : (d as IsoDate)));
+  return weeks.map((d) => meanProgress(goals, updates, d === today ? null : (d as IsoDate), now));
 }
 
 /** Before any date a record can have: where the running quarter's open things begin to count (nothing carried into it is left out). */
@@ -138,9 +141,12 @@ export function windowOf(key: string, today: string): { period: WsHomePeriod; wi
 /** One batch of reads, as the answers' builders take them. */
 async function read(ctx: WsContext, scope: Scope, key: string) {
   const { period, window } = windowOf(key, ctx.today);
-  const batch = await wsRead(ctx, teamStatements(ctx, scope, window));
+  const statements = teamStatements(ctx, scope, window);
+  // the goals module's progress figures ride in the same batch: a goal is the figure the Goals page gives it, here too
+  const batch = await wsRead(ctx, [...statements, ...progressStmts(ctx, key, shiftPeriod(key, -1)?.key ?? key)]);
   const at = (index: number): readonly WsRow[] => batch[index] ?? [];
-  return { period, window, at, periods: offeredQuarters(nullableText(at(AT.firstJoined)[0]?.first_on), ctx.today) };
+  const facts = progressFacts((index) => batch[statements.length + index] ?? []);
+  return { period, window, at, facts, periods: offeredQuarters(nullableText(at(AT.firstJoined)[0]?.first_on), ctx.today) };
 }
 
 type Read = Awaited<ReturnType<typeof read>>;
@@ -159,8 +165,9 @@ export function teamMembers(
   ctx: WsContext,
   key: string,
   at: (index: number) => readonly WsRow[],
+  facts: ProgressFacts,
 ): { members: WsTeamMember[]; quarter: { goalsAtRisk: number; targetsBehind: number }; each: ReadonlyMap<string, { goalsAtRisk: number; targetsBehind: number }> } {
-  const rows = byPerson({ period: windowOf(key, ctx.today).period, at }, ctx.today);
+  const rows = byPerson({ period: windowOf(key, ctx.today).period, at, facts }, ctx.today);
   const entries = at(AT.people).map((p) => memberOf(rows, p));
   return {
     members: entries.map((e) => e.member),
@@ -170,18 +177,16 @@ export function teamMembers(
 }
 
 /** The rows each person's figures are made of, by person. */
-function byPerson(r: Pick<Read, 'at' | 'period'>, today: string) {
-  const { at, period } = r;
+function byPerson(r: Pick<Read, 'at' | 'period' | 'facts'>, today: string) {
+  const { at, period, facts } = r;
   const live = periodOf(quarterOf(today));
   const isLive = live.key === period.key;
   const goalsOf = (rows: readonly WsRow[]): Map<string, GoalRecord[]> => {
     const out = new Map<string, GoalRecord[]>();
-    for (const g of goalsFrom(rows)) out.set(g.ownerId, [...(out.get(g.ownerId) ?? []), g]);
+    for (const g of withTargets(goalsFrom(rows), facts)) out.set(g.ownerId, [...(out.get(g.ownerId) ?? []), g]);
     return out;
   };
   const goals = goalsOf(at(AT.goals));
-  const previousUpdates = new Map<string, UpdateFacts[]>();
-  for (const u of at(AT.prevUpdates)) previousUpdates.set(text(u.key_result_id), [{ value: num(u.value), createdAt: text(u.created_at) }]);
   const targets = groupBy(at(AT.targets), 'subject_person_id');
   // today's: the attention counts read the running quarter's goals and targets, which are the quarter's own when it is the one chosen
   const liveGoals = isLive ? goals : goalsOf(at(AT.liveGoals));
@@ -197,7 +202,7 @@ function byPerson(r: Pick<Read, 'at' | 'period'>, today: string) {
   const checkinsDue = groupBy(at(AT.checkinsDue), 'person_id');
   const next = new Map<string, WsRow>();
   for (const m of at(AT.meetingsWithMe)) if (!next.has(text(m.person_id)) && m.state === 'scheduled') next.set(text(m.person_id), m);
-  return { period, live, today, goals, liveGoals, liveTargets, reviewsWaiting, checkinsQuarter, previousUpdates, targets, held, actions, feedback, stale, reviews, checkinsLast, checkinsDue, next, meetingsWithMe: at(AT.meetingsWithMe) };
+  return { period, live, today, goals, liveGoals, liveTargets, reviewsWaiting, checkinsQuarter, now: facts.now, targets, held, actions, feedback, stale, reviews, checkinsLast, checkinsDue, next, meetingsWithMe: at(AT.meetingsWithMe) };
 }
 
 type Rows = ReturnType<typeof byPerson>;
@@ -228,14 +233,14 @@ interface Live {
 }
 
 const liveOf = (rows: Rows, id: string): Live => ({
-  goals: goalFigures(rows.liveGoals.get(id) ?? [], rows.previousUpdates, rows.live),
+  goals: goalFigures(rows.liveGoals.get(id) ?? [], rows.now, rows.live),
   targets: targetFigures(rows.liveTargets.get(id) ?? [], rows.live, rows.today),
 });
 
 /** A member of the team as the table and the drawer show them, with the figures of the quarter chosen that Home's list of who to look at first reads. */
 function memberOf(rows: Rows, p: WsRow): { member: WsTeamMember; quarter: { goalsAtRisk: number; targetsBehind: number } } {
   const id = text(p.id);
-  const goals = goalFigures(rows.goals.get(id) ?? [], rows.previousUpdates, rows.period);
+  const goals = goalFigures(rows.goals.get(id) ?? [], rows.now, rows.period);
   const targets = targetFigures(rows.targets.get(id) ?? [], rows.period, rows.today);
   const live = liveOf(rows, id);
   return {
@@ -276,7 +281,7 @@ export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
 
   // the team's figures pool the goals and targets of everyone, as Home's team block does: the mean of all of them, not of the people's means
   const allGoals = [...rows.goals.values()].flat();
-  const goals = goalFigures(allGoals, rows.previousUpdates, period);
+  const goals = goalFigures(allGoals, rows.now, period);
   const targets = targetFigures(at(AT.targets), period, ctx.today);
   const heldTeam = at(AT.heldTeam)[0];
   const reviewRows = at(AT.reviews);
@@ -301,7 +306,7 @@ export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
     reviews: reviewRows.length === 0 ? null : { cycleName: text(reviewRows[0]?.cycle_name), total: reviewRows.length, done: reviewRows.filter((x) => num(x.manager_done) === 1).length },
     feedbackGiven: at(AT.feedback).reduce((sum, x) => sum + num(x.given), 0),
     // a quarter that has not begun has no weeks to draw (`seriesDates` gives none)
-    series: { weeks: seriesDates(period, ctx.today), values: weeklyProgress(goalsFrom(at(AT.seriesGoals)).filter((g) => inWindow(g, period.from, period.to)), at(AT.seriesUpdates), seriesDates(period, ctx.today), ctx.today) },
+    series: { weeks: seriesDates(period, ctx.today), values: weeklyProgress(withTargets(goalsFrom(at(AT.seriesGoals)), r.facts).filter((g) => inWindow(g, period.from, period.to)), at(AT.seriesUpdates), seriesDates(period, ctx.today), ctx.today, r.facts.now) },
     attention: attentionList(people),
   };
 }
@@ -317,7 +322,7 @@ export async function buildTeamPerson(ctx: WsContext, personId: string, key: str
   if (row === undefined) return null;
   const rows = byPerson(r, ctx.today);
   const id = text(row.id);
-  const goals = goalFigures(rows.goals.get(id) ?? [], rows.previousUpdates, period);
+  const goals = goalFigures(rows.goals.get(id) ?? [], rows.now, period);
   const targets = targetFigures(rows.targets.get(id) ?? [], period, ctx.today);
   const live = liveOf(rows, id);
   const held = first(rows.held, id);
@@ -354,7 +359,7 @@ export async function buildTeamPerson(ctx: WsContext, personId: string, key: str
       items: [...goals.current]
         .sort((a, b) => Number(a.closed) - Number(b.closed) || SERIES_STATUS_ORDER[a.status] - SERIES_STATUS_ORDER[b.status] || b.weight - a.weight || a.title.localeCompare(b.title))
         .slice(0, WS_TEAM_GOALS_MAX)
-        .map((g) => ({ id: g.id, title: g.title, progress: Math.round(goalProgress(g, NO_UPDATES, null) ?? 0), status: g.status, closed: g.closed })),
+        .map((g) => ({ id: g.id, title: g.title, progress: Math.round(goalProgress(g, NO_UPDATES, null, rows.now) ?? 0), status: g.status, closed: g.closed })),
     },
     targets: {
       total: targets.total,

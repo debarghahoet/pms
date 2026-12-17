@@ -1,9 +1,11 @@
 // The goals chart's arithmetic, with no I/O: the weeks of a quarter, and the mean progress of a set of goals at the end of
 // each, read from the key results' update history (a key result's value on a date is its latest update by then, else where
-// it started). Pure functions over business dates (`YYYY-MM-DD`) and instants, so the rules are tested without a database.
+// it started) and of the targets attached to them (a target's achievement from its entries dated by then). Pure functions over
+// business dates (`YYYY-MM-DD`) and instants, so the rules are tested without a database.
 import { meanOfPercents, quarterWeeks } from '@pms/contracts/api';
 import { type IsoDate, istEndUtc } from '@pms/platform/time';
-import { keyResultProgress } from './progress.ts';
+import { achievementOf, actualOf, type DatedEntry, statsUpTo } from '../targets/measure.ts';
+import { keyResultPart, ownProgress, type ProgressPart, targetPart } from './progress.ts';
 
 export interface WeeklyKeyResult {
   readonly id: string;
@@ -15,6 +17,24 @@ export interface WeeklyKeyResult {
   readonly weight: number;
   readonly createdAt: string;
 }
+
+/** A target attached to a goal, as the chart reads it: its definition and when it was made. */
+export interface WeeklyTarget {
+  readonly id: string;
+  readonly objectiveId: string;
+  readonly direction: 'higher' | 'lower';
+  readonly aggregation: 'sum' | 'latest' | 'average';
+  readonly targetValue: number;
+  readonly createdAt: string;
+}
+
+/** The attached active targets of the goals and their entries (oldest date first, by target id). */
+export interface WeeklyTargets {
+  readonly list: readonly WeeklyTarget[];
+  readonly entries: ReadonlyMap<string, readonly DatedEntry[]>;
+}
+
+const NO_TARGETS: WeeklyTargets = { list: [], entries: new Map() };
 
 export interface WeeklyGoal {
   readonly id: string;
@@ -32,7 +52,9 @@ export const weeksOf = (period: { readonly from: string; readonly to: string }, 
 
 /**
  * The mean progress, a whole percent, of the goals that pass `include` at the end of each week; null for a week in which none of
- * them existed or had a key result yet. `updates` holds each key result's updates, oldest first.
+ * them existed or had a key result or a target yet. `updates` holds each key result's updates, oldest first. A goal is read by the
+ * one formula of `ownProgress` (key results and targets alike); a goal measured by neither is left out of the weeks before the last,
+ * which `settleLastWeek` takes from the rolled-up figures.
  */
 export function weeklyProgress(
   goals: readonly WeeklyGoal[],
@@ -40,17 +62,19 @@ export function weeklyProgress(
   updates: ReadonlyMap<string, readonly WeeklyUpdate[]>,
   weeks: readonly string[],
   include: (goal: WeeklyGoal) => boolean = () => true,
+  targets: WeeklyTargets = NO_TARGETS,
 ): (number | null)[] {
   const chosen = goals.filter(include);
   const byGoal = new Map<string, WeeklyKeyResult[]>();
   for (const kr of keyResults) byGoal.set(kr.objectiveId, [...(byGoal.get(kr.objectiveId) ?? []), kr]);
+  const targetsByGoal = new Map<string, WeeklyTarget[]>();
+  for (const target of targets.list) targetsByGoal.set(target.objectiveId, [...(targetsByGoal.get(target.objectiveId) ?? []), target]);
   return weeks.map((week) => {
     const end = istEndUtc(week as IsoDate);
     const values: number[] = [];
     for (const goal of chosen) {
       if (goal.createdAt > end) continue;
-      let sum = 0;
-      let weights = 0;
+      const parts: ProgressPart[] = [];
       for (const kr of byGoal.get(goal.id) ?? []) {
         if (kr.createdAt > end) continue;
         let value = kr.start;
@@ -58,10 +82,16 @@ export function weeklyProgress(
           if (update.createdAt > end) break;
           value = update.value;
         }
-        sum += keyResultProgress({ metric: kr.metric, start: kr.start, target: kr.target, current: value }) * kr.weight;
-        weights += kr.weight;
+        parts.push(keyResultPart({ metric: kr.metric, start: kr.start, target: kr.target, current: value, weight: kr.weight }));
       }
-      if (weights > 0) values.push(Math.round(sum / weights));
+      for (const target of targetsByGoal.get(goal.id) ?? []) {
+        if (target.createdAt > end) continue;
+        // an entry has a business date: the week's own date is its last day
+        const actual = actualOf(target.aggregation, statsUpTo(targets.entries.get(target.id) ?? [], week));
+        parts.push(targetPart(achievementOf(target.direction, target.targetValue, actual)));
+      }
+      const own = ownProgress(parts);
+      if (own !== null) values.push(Math.round(own));
     }
     return meanOfPercents(values);
   });

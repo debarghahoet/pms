@@ -1,6 +1,7 @@
 // The goals and targets of a read, as the dashboards' arithmetic takes them (home/measure.ts): rows from home/read.ts's statements in, plain facts out. Shared by
 // Home and My team, which read the same rows by the same rules, so a figure of a person is one figure on both.
 import type { WsRow } from '../core/index.ts';
+import type { ProgressFacts } from '../okr/data.ts';
 import type { GoalFacts, TargetFacts } from './measure.ts';
 
 const text = (v: unknown): string => String(v);
@@ -61,3 +62,8 @@ export const targetOf = (r: WsRow): TargetFacts => ({
   direction: r.direction as TargetFacts['direction'],
   aggregation: r.aggregation as TargetFacts['aggregation'],
 });
+
+/** The goals with the active targets attached to them (from `progressFacts`), which their progress at a past date is read from as well as their key results. */
+export function withTargets<T extends GoalFacts>(goals: readonly T[], facts: ProgressFacts): T[] {
+  return goals.map((goal) => ({ ...goal, targets: facts.targets.get(goal.id) ?? [] }));
+}

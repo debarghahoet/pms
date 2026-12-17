@@ -16,7 +16,7 @@ const DAY_MS = 86_400_000;
 const LINE = primaryLine('rl');
 
 /** The most rows each read holds; a team or a person with more is shown the figures of the first. */
-export const LIMITS = { people: 500, goals: 6000, targets: 2000, meetings: 1000, grades: 5, seriesGoals: 2000, seriesUpdates: 3000, prevUpdates: 6000 } as const;
+export const LIMITS = { people: 500, goals: 6000, targets: 2000, meetings: 1000, grades: 5, seriesGoals: 2000, seriesUpdates: 3000 } as const;
 
 /** Whose rows an answer covers. */
 export type Scope = { readonly kind: 'team' } | { readonly kind: 'person'; readonly id: string };
@@ -47,27 +47,26 @@ export const AT = {
   people: 0,
   firstJoined: 1,
   goals: 2,
-  prevUpdates: 3,
-  targets: 4,
-  held: 5,
-  heldTeam: 6,
-  actions: 7,
-  meetingsWithMe: 8,
-  feedback: 9,
-  stale: 10,
-  reviews: 11,
-  checkinsLast: 12,
-  checkinsDue: 13,
-  seriesGoals: 14,
-  seriesUpdates: 15,
+  targets: 3,
+  held: 4,
+  heldTeam: 5,
+  actions: 6,
+  meetingsWithMe: 7,
+  feedback: 8,
+  stale: 9,
+  reviews: 10,
+  checkinsLast: 11,
+  checkinsDue: 12,
+  seriesGoals: 13,
+  seriesUpdates: 14,
   /** The running quarter's goals and targets of the people in scope, read only when another quarter is chosen (the attention list is today's). */
-  liveGoals: 16,
-  liveTargets: 17,
+  liveGoals: 15,
+  liveTargets: 16,
   /** Manager reviews the caller still owes, in the running cycle (today's). */
-  reviewsWaiting: 18,
+  reviewsWaiting: 17,
   /** Check-ins still to hold that fall in the quarter. */
-  checkinsQuarter: 19,
-  grades: 20,
+  checkinsQuarter: 18,
+  grades: 19,
 } as const;
 
 /**
@@ -159,17 +158,6 @@ export function teamStatements(ctx: WsContext, scope: Scope, w: TeamWindow): Stm
       `SELECT o.owner_person_id, ${GOAL_COLUMNS}, o.period_from, o.period_to FROM ${GOAL_FROM}
         WHERE ${goalsWhere('o.owner_person_id', ':previousFrom', ':to')}
         ORDER BY o.owner_person_id, o.weight DESC, o.title, o.id, k.ordinal, k.id LIMIT ${LIMITS.goals}`,
-    ),
-    // AT.prevUpdates: each key result's value when the last quarter ended: its latest update by then (the change since the last quarter)
-    run(
-      `SELECT u.key_result_id, u.value, u.created_at FROM ws_kr_update u
-        WHERE u.key_result_id IN (SELECT k.id FROM ws_key_result k JOIN ws_objective o ON o.id = k.objective_id
-                                   WHERE k.state = 'active' AND ${inScope('o.owner_person_id')} AND o.state IN ('active','closed')
-                                     AND o.period_from <= :previousTo AND o.period_to >= :previousFrom)
-          AND u.created_at <= :previousToAt
-          AND NOT EXISTS (SELECT 1 FROM ws_kr_update v WHERE v.key_result_id = u.key_result_id AND v.created_at <= :previousToAt
-                             AND (v.created_at > u.created_at OR (v.created_at = u.created_at AND v.id > u.id)))
-        LIMIT ${LIMITS.prevUpdates}`,
     ),
     // AT.targets: their targets that touch the quarter (active) or the one before it (any state), with what the entries add up to
     // today and when the last quarter ended

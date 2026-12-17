@@ -72,6 +72,22 @@ describe('progress', () => {
     expect(goalProgress(goal, updates, '2026-07-31' as IsoDate)).toBeNull();
   });
 
+  it('counts the targets attached to it with its key results, now and at a date, by the goals module’s one formula', () => {
+    const target = { id: 't', createdAt: '2026-08-01T00:00:00.000Z', direction: 'higher' as const, aggregation: 'sum' as const, targetValue: 100000, entries: [{ on: '2026-09-10', value: 50000 }, { on: '2026-11-10', value: 150000 }] };
+    const withTarget: GoalFacts = { ...goal, targets: [target] };
+    // key results at 3 and 1 weight (80 and 0), a target at weight 1 reaching 200 now (counted as 100): (80 * 3 + 0 + 100) / 5
+    expect(goalProgress(withTarget, new Map(), null)).toBe(68);
+    // at the end of September the target has 50 of 100 (the key results are at their start): (0 + 0 + 50) / 5
+    expect(goalProgress(withTarget, new Map(), '2026-09-30' as IsoDate)).toBe(10);
+  });
+
+  it('reads a goal now from the quarter’s rolled-up figures when they hold it', () => {
+    expect(goalProgress(goal, new Map(), null, new Map([['g', 42.5]]))).toBe(42.5);
+    expect(goalProgress(goal, new Map(), null, new Map([['other', 1]]))).toBe(60);
+    // a past date is read from the history (no update yet: the key results are at their start), whatever the figures say
+    expect(goalProgress(goal, new Map(), '2026-09-30' as IsoDate, new Map([['g', 42.5]]))).toBe(0);
+  });
+
   it('draws a trend only from two points', () => {
     expect(trendDates('2026-12-09' as IsoDate)).toHaveLength(6);
     expect(trendDates('2026-12-09' as IsoDate).at(-1)).toBe('2026-12-09');
