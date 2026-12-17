@@ -11,6 +11,9 @@ export const VIEW_AS = {
   banner: {
     /** "Viewing as Tech Engineer A · view only": each thing said once ("view only" already means nothing can be changed). Also the reason a disabled control gives (VIEW_ONLY_REASON_ID); the screens' tests read "view only" in it. */
     viewing: (name: string) => `Viewing as ${name} · view only`,
+    /** The same words around the name, for the bar drawn before the name is known. */
+    viewingBefore: 'Viewing as ',
+    viewingAfter: ' · view only',
     /** Between the words and the time left. */
     separator: ' · ',
     timeLeft: (minutes: number) => `${minutes} min left`,

@@ -9,20 +9,25 @@ const COOKIE = '__Host-pms_ui';
 
 export interface PageHint {
   readonly capabilities: Session['capabilities'];
+  /** An admin is viewing as this person, and the viewing has not run out: the first paint draws the view-as bar. */
   readonly viewing: boolean;
+  /** When that viewing ends (an ISO instant); null when nobody is viewing. */
+  readonly viewingUntil: string | null;
 }
 
 /** The hint in `cookie` (a `document.cookie` string), or undefined when there is none or it is not one. */
-export function parsePageHint(cookie: string): PageHint | undefined {
+export function parsePageHint(cookie: string, now: number = Date.now()): PageHint | undefined {
   const found = cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${COOKIE}=`));
   if (found === undefined) return undefined;
   try {
     const raw: unknown = JSON.parse(decodeURIComponent(found.slice(COOKIE.length + 1)));
     if (typeof raw !== 'object' || raw === null) return undefined;
-    const { c, v } = raw as { c?: unknown; v?: unknown };
+    const { c, v, x } = raw as { c?: unknown; v?: unknown; x?: unknown };
     const capabilities = Capability.array().safeParse(c);
     if (!capabilities.success || typeof v !== 'boolean') return undefined;
-    return { capabilities: capabilities.data, viewing: v };
+    // a viewing counts only with an end that is still ahead: no bar is drawn for one that has run out, so none appears and goes
+    const until = typeof x === 'string' && Date.parse(x) > now ? x : null;
+    return { capabilities: capabilities.data, viewing: v && until !== null, viewingUntil: v ? until : null };
   } catch {
     return undefined;
   }
@@ -57,7 +62,7 @@ export function hintedSession(): Session {
     roles: [],
     prefs: { firstRunSeen: true, guideSeen: {} },
     mode: 'normal',
-    viewingAs: hint?.viewing ? { displayName: '', startedAt: '1970-01-01T00:00:00.000Z', expiresAt: '2100-01-01T00:00:00.000Z' } : null,
+    viewingAs: hint?.viewing && hint.viewingUntil !== null ? { displayName: '', startedAt: '1970-01-01T00:00:00.000Z', expiresAt: hint.viewingUntil } : null,
     notice: null,
     stepUpUntil: null,
     idleLimitSeconds: 1800,

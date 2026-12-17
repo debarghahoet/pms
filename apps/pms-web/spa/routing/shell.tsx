@@ -16,7 +16,7 @@ import type { Session } from '@pms/contracts/api';
 import type { ApiClient, SystemStore } from '../apiClient.ts';
 import { TourHost } from '../shared/tour/TourHost.tsx';
 // the banner's own file, not the folder's index, which reaches this shell back through the workspace hook
-import { viewAsBanner } from '../shared/viewAs/ViewAsBanner.tsx';
+import { viewAsBanner, viewAsBannerFromHint } from '../shared/viewAs/ViewAsBanner.tsx';
 import { currentNavItem, navFor, navGroupsFor } from './nav.ts';
 import { systemNotice } from './notices.tsx';
 import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
@@ -176,7 +176,7 @@ function SignedInLayout(): ReactNode {
         banners={
           <>
             {environmentBanner()}
-            {session ? viewAsBanner(session, api) : null}
+            {session ? viewAsBanner(session, api) : hint?.viewing ? viewAsBannerFromHint(hint.viewingUntil, api) : null}
           </>
         }
         notice={session ? systemNotice(state.notice, api) : undefined}
