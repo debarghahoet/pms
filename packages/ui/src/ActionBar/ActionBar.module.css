@@ -27,7 +27,7 @@
   }
   /* the rows line up with the form above it: AppShell's content column, centred, then FormShell's measure from its start */
   .root[data-position="fixed-bottom"] .bar {
-    max-inline-size: var(--layout-content-max);
+    max-inline-size: none;                                   /* owner rule of 17 Dec (ui-standards 3.5a): the page uses the full width of the screen, gutters only */
     margin-inline-start: 0;                                 /* start-aligned, as <main>'s content is beside the pill */
     margin-inline-end: auto;
   }
