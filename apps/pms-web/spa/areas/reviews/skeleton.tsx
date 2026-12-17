@@ -71,8 +71,8 @@ export function ReviewsPending(): ReactNode {
   } else if (current === 'cycles') {
     body = (
       <>
-        <Toolbar aria-label={REVIEWS.cycles.tiles.loading} start={<Muted>{REVIEWS.cycles.tiles.loading}</Muted>} />
         <DashRow height="chart" columns="1"><Card as="section" fixed icon="cycle" heading={REVIEWS.cycles.heading}><DataTable flush caption={REVIEWS.cycles.caption} columns={CYCLE_COLUMNS.map((column) => ({ ...column, cell: NO_CELL }))} rows={[]} rowKey={() => ''} loading /></Card></DashRow>
+        <Toolbar aria-label={REVIEWS.cycles.tiles.loading} start={<Muted>{REVIEWS.cycles.tiles.loading}</Muted>} />
         {tiles([REVIEWS.cycles.tiles.people, REVIEWS.cycles.tiles.self, REVIEWS.cycles.tiles.manager, REVIEWS.cycles.tiles.graded])}
       </>
     );
