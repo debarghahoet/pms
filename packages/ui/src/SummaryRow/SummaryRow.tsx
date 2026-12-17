@@ -1,10 +1,11 @@
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useRef } from 'react';
 import { Card } from '../Card/Card.tsx';
 import { cx } from '../cx.ts';
 import { InfoTip } from '../InfoTip/InfoTip.tsx';
 import { ProgressBar, type ProgressTone } from '../ProgressBar/ProgressBar.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Sparkline, type SparklineTone } from '../Sparkline/Sparkline.tsx';
+import { useClipped } from '../useClipped.ts';
 import styles from './SummaryRow.module.css';
 
 export interface SummaryColumn {
@@ -34,6 +35,20 @@ export interface SummaryRowProps {
   className?: string;
 }
 
+/**
+ * A column's value. Below 600 px it is one row of exactly two lines and wraps in it; only when the text runs past line two does it say so
+ * (`data-clipped`), and only then is line two's end faded.
+ */
+function Value({ value }: { value: ReactNode }): ReactElement {
+  const box = useRef<HTMLElement | null>(null);
+  const clipped = useClipped(box, value, 'y');
+  return (
+    <dd ref={box} className={styles.value} {...(clipped ? { 'data-clipped': '' } : {})} {...(typeof value === 'string' ? { title: value } : {})}>
+      <span>{value}</span>
+    </dd>
+  );
+}
+
 /** At most this many columns (ui-standards 4, Summary row). */
 export const SUMMARY_ROW_MAX = 6;
 
@@ -53,9 +68,7 @@ export function SummaryRow({ columns, 'aria-label': label, fixed = false, classN
             {column.label}
             {column.info === undefined ? null : <InfoTip label={`About ${column.label}`} className={cx(styles.info)}>{column.info}</InfoTip>}
           </dt>
-          <dd className={styles.value} {...(typeof column.value === 'string' ? { title: column.value } : {})}>
-            <span>{column.value}</span>
-          </dd>
+          <Value value={column.value} />
           {column.bar ? (
             <dd className={styles.visual}>
               <ProgressBar label={column.bar.label} value={column.bar.value} hideLabel hideValue size="sm" tone={column.bar.tone ?? 'accent'} />

@@ -4,7 +4,7 @@
 import type { WsReviewCycleBody } from '@pms/contracts/api';
 import { Button, Checkbox, CheckboxGroup, DateInput, Drawer, InlineMessage, Radio, RadioGroup, TextField } from '@pms/ui';
 import { type ReactNode, useState } from 'react';
-import { formatDate, istToday } from '../../../format.ts';
+import { formatDate, formatDateRange, istToday } from '../../../format.ts';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
@@ -81,7 +81,7 @@ export function NewCycleDrawer(): ReactNode {
             </CheckboxGroup>
           )
         ) : null}
-        <Hint as="p">{N.defaults(formatDate(values.periodFrom), formatDate(values.periodTo), formatDate(values.selfDueOn), formatDate(values.managerDueOn))}</Hint>
+        <Hint as="p">{N.defaults(formatDateRange(values.periodFrom, values.periodTo), formatDate(values.selfDueOn), formatDate(values.managerDueOn))}</Hint>
         <MoreOptions label={N.more} forceOpen={dateErrors.some((message) => message !== undefined)}>
           <div className={styles.pair}>
             <DateInput label={N.fields.from} description={requiredHelp()} value={values.periodFrom} onChange={(value) => set('periodFrom', value)} isRequired {...fieldError(shown.periodFrom)} />

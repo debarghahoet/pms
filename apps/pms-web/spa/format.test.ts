@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   daysBetween,
   formatDate,
+  formatDateEnds,
   formatDateRange,
   formatDateTime,
   formatEventDate,
@@ -51,6 +52,11 @@ describe("09 §9.4's formats", () => {
     expect(formatDate('2028-01-03', { today })).toBe('Mon 3 Jan 2028');
   });
 
+  it('writes the two ends of a range together, with the year on both or on neither', () => {
+    expect(formatDateEnds('2026-12-20', '2027-01-03', { today: '2026-12-17' })).toEqual(['Sun 20 Dec 2026', 'Sun 3 Jan 2027']);
+    expect(formatDateEnds('2026-12-20', '2026-12-31', { today: '2026-12-17' })).toEqual(['Sun 20 Dec', 'Thu 31 Dec']);
+  });
+
   it('writes a range with the year on neither end when both are in the current year, else on both', () => {
     expect(formatDateRange('2026-07-01', '2026-12-31', { today: '2026-12-17' })).toBe('Wed 1 Jul to Thu 31 Dec');
     expect(formatDateRange('2026-01-01', '2026-06-30', { today: '2026-12-17' })).toBe('Thu 1 Jan to Tue 30 Jun');
@@ -70,9 +76,10 @@ describe("09 §9.4's formats", () => {
     expect(formatTime('2027-03-02T11:10:00.000Z')).toBe('16:40 IST');
   });
 
-  it('writes an instant as its IST date and time', () => {
-    expect(formatDateTime('2027-03-02T11:10:00.000Z')).toBe('Tue 2 Mar 2027 16:40 IST');
-    expect(formatDateTime('2027-02-23T19:00:00.000Z')).toBe('Wed 24 Feb 2027 00:30 IST');
+  it('writes an instant as its IST date and time, the date as every date is written', () => {
+    expect(formatDateTime('2027-03-02T11:10:00.000Z', { today: '2027-02-24' })).toBe('Tue 2 Mar 16:40 IST');
+    expect(formatDateTime('2027-02-23T19:00:00.000Z', { today: '2027-02-24' })).toBe('Wed 24 Feb 00:30 IST');
+    expect(formatDateTime('2027-02-23T19:00:00.000Z', { today: '2026-12-16' })).toBe('Wed 24 Feb 2027 00:30 IST');
   });
 
   it('writes the day of an event short: no time or zone, the year only outside the current one', () => {

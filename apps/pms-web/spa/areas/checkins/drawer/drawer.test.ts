@@ -88,7 +88,7 @@ describe('the write drawer: its address', () => {
     const shared = checkinWorker({ record: submittedRecord() });
     const { router } = await openApp(WRITE_PATH, shared);
     await waitFor(() => expect(router.state.location.pathname).toBe(RECORD_PATH));
-    await screen.findByText(RECORD.locked('Wed 24 Feb 2027 16:40 IST'), { exact: false });
+    await screen.findByText(RECORD.locked('Wed 24 Feb 16:40 IST'), { exact: false });
     expect(reads(shared)).toBe(1); // the drawer's read is the record page's: no second, audited read
   });
 });

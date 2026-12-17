@@ -2,6 +2,7 @@ import { createRoute } from '@tanstack/react-router';
 import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
+import { KEPT_FRESH_MS } from '../../shared/load.ts';
 import { PEOPLE } from './copy.ts';
 import { peopleSearch } from './model.ts';
 import { loadDepartments, loadPerson, personAdminQuery, personQuery } from './queries.ts';
@@ -28,8 +29,8 @@ const peopleRoute = createRoute({
       const admin = context.session.capabilities.includes('workspace.admin');
       const [departments] = await Promise.all([
         loadDepartments(context.queryClient, context.api),
-        person === undefined ? undefined : context.queryClient.prefetchQuery(personQuery(context.api, person)),
-        person === undefined || !admin ? undefined : context.queryClient.prefetchQuery(personAdminQuery(context.api, person)),
+        person === undefined ? undefined : context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, ...personQuery(context.api, person) }),
+        person === undefined || !admin ? undefined : context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, ...personAdminQuery(context.api, person) }),
       ]);
       return departments;
     },
@@ -50,7 +51,7 @@ const personRoute = createRoute({
       const admin = context.session.capabilities.includes('workspace.admin');
       const [loaded] = await Promise.all([
         loadPerson(context.queryClient, context.api, params.id),
-        admin ? context.queryClient.prefetchQuery(personAdminQuery(context.api, params.id)) : undefined,
+        admin ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, ...personAdminQuery(context.api, params.id) }) : undefined,
       ]);
       return loaded;
     },

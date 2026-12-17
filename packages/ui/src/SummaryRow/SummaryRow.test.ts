@@ -71,7 +71,21 @@ describe('SummaryRow', () => {
     expect(value).toMatch(/white-space:\s*normal;/);
     expect(value).toMatch(/overflow-wrap:\s*anywhere;/);
     expect(value).toMatch(/grid-template-rows:\s*calc\(var\(--text-md-lh\) \* 2\);/);
-    expect(value).toMatch(/mask-position:\s*0 0, 0 var\(--text-md-lh\);/);
+    // the fade is only for a value that runs past line two (the component says so with data-clipped), at the end of line two
+    expect(/\.list \.value:not\(\[data-clipped\]\)\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/mask-image:\s*none;/);
+    expect(/\.list \.value\[data-clipped\]\s*{([^}]*)}/.exec(phone)?.[1]).toMatch(/mask-position:\s*0 0, 0 var\(--text-md-lh\);/);
+  });
+
+  it('marks a value that runs past its second line as clipped, and no other', () => {
+    const calls: [number, number][] = [[40, 40], [40, 60]];
+    const [fits, overflows] = calls.map(([client, scroll]) => {
+      Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => client });
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => scroll });
+      cleanup();
+      row([column(1)]);
+      return document.querySelector('dd')?.hasAttribute('data-clipped');
+    });
+    expect([fits, overflows]).toEqual([false, true]);
   });
 
   it('lays the columns out in equal shares in one row from 1024 px, three across below it and two below 600 px', async () => {

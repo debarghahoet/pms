@@ -83,14 +83,19 @@ export function formatDate(date: string, { today }: DateFormatOptions = {}): str
 }
 
 /**
- * A range of business dates, such as a review cycle's period: "Wed 1 Jul to Thu 31 Dec" when both ends fall in the current
- * year, and "Thu 1 Jan 2026 to Tue 30 Jun 2026" with the year on both ends otherwise, never on one end alone.
+ * The two ends of a range of business dates, written together: with the year on neither when both fall in the current year, and on
+ * both otherwise, never on one end alone ("Wed 1 Jul", "Thu 31 Dec"; "Thu 1 Jan 2026", "Tue 30 Jun 2026").
  */
-export function formatDateRange(from: string, to: string, { today }: DateFormatOptions = {}): string {
+export function formatDateEnds(from: string, to: string, { today }: DateFormatOptions = {}): [string, string] {
   const now = today ?? istToday();
-  const both = inThisYear(from, now) && inThisYear(to, now);
-  const write = both ? (date: string) => formatDate(date, { today: now }) : formatDateWithYear;
-  return `${write(from)} to ${write(to)}`;
+  const write = inThisYear(from, now) && inThisYear(to, now) ? (date: string) => formatDate(date, { today: now }) : formatDateWithYear;
+  return [write(from), write(to)];
+}
+
+/** A range of business dates, such as a review cycle's period: "Wed 1 Jul to Thu 31 Dec", with the year on both ends or on neither. */
+export function formatDateRange(from: string, to: string, options: DateFormatOptions = {}): string {
+  const [start, end] = formatDateEnds(from, to, options);
+  return `${start} to ${end}`;
 }
 
 const monthYear = new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -110,9 +115,9 @@ export function formatTime(instant: string): string {
   return `${hour}:${minute} IST`;
 }
 
-/** An instant as a date and a time: "Tue 2 Mar 2027 16:40 IST" (09 §9.1). */
-export function formatDateTime(instant: string): string {
-  return `${formatDateWithYear(istDateOf(instant))} ${formatTime(instant)}`;
+/** An instant as a date and a time: "Tue 2 Mar 16:40 IST", the date as every date is written (the year only outside the current one, 09 §9.1). */
+export function formatDateTime(instant: string, options: DateFormatOptions = {}): string {
+  return `${formatDate(istDateOf(instant), options)} ${formatTime(instant)}`;
 }
 
 /**

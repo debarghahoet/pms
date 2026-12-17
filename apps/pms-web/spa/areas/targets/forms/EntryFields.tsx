@@ -1,6 +1,6 @@
 import { DateInput, InlineMessage, NumberField, TextArea } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate } from '../../../format.ts';
+import { formatDateEnds } from '../../../format.ts';
 import { Choice } from '../components/Choice.tsx';
 import { Note } from '../components/text.tsx';
 import { TARGETS } from '../copy.ts';
@@ -31,7 +31,7 @@ export function EntryFields({ form }: { form: EntryForm }): ReactNode {
             min={target.periodFrom}
             max={form.latest}
             isRequired
-            description={TARGETS.entry.dateRange(formatDate(target.periodFrom), formatDate(form.latest))}
+            description={TARGETS.entry.dateRange(...formatDateEnds(target.periodFrom, form.latest))}
             {...(errors.date ? { errorMessage: errors.date } : {})}
           />
           <NumberField label={TARGETS.entry.value} value={form.value} onChange={form.setValue} min={0} step={0.01} isRequired {...unitSuffix(target.unit)} {...(errors.value ? { errorMessage: errors.value } : {})} />

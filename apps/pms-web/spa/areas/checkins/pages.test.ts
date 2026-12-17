@@ -139,7 +139,7 @@ describe('SCR-04: starting and the draft', () => {
     expect(header(sent(worker, 'POST', '/submit')[0], 'Idempotency-Key')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(h1));
     expect(announced()).toContain(title);
-    expect(screen.getByText(RECORD.locked('Wed 24 Feb 2027 10:44 IST'), { exact: false })).toBeTruthy();
+    expect(screen.getByText(RECORD.locked('Wed 24 Feb 10:44 IST'), { exact: false })).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(sent(worker, 'PUT', '/draft')).toHaveLength(1); // nothing saves once it is sent
   });
@@ -273,7 +273,7 @@ describe('SCR-05: the record and its acknowledgement', () => {
     await openApp(RECORD_PATH, checkinWorker({ record: submittedRecord() }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb'));
     expect(screen.getByRole('link', { name: RECORD.amend }).getAttribute('href')).toBe(AMEND_PATH);
-    expect(screen.getByText(VERSIONS.entry(1, false, 'Wed 24 Feb 2027 16:40 IST', RECORD.by('you')), { exact: false })).toBeTruthy();
+    expect(screen.getByText(VERSIONS.entry(1, false, 'Wed 24 Feb 16:40 IST', RECORD.by('you')), { exact: false })).toBeTruthy();
     expect(screen.getByText(ACKNOWLEDGE.awaitingOther('Engineer C'))).toBeTruthy();
     expect(screen.getByText(/Pair with QA before release \(done\)/)).toBeTruthy();
   });

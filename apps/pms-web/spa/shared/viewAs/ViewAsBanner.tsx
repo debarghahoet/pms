@@ -8,8 +8,8 @@
 //
 // Wire it in routing/shell.tsx: banners={<>{environmentBanner()}{viewAsBanner(session, api)}</>}, importing from
 // '../shared/viewAs/ViewAsBanner.tsx' (not the folder's index, which reaches the shell back: a circular import).
-import { Banner, Button, Icon, SkeletonBar, toast } from '@pms/ui';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { Banner, Button, Icon, SkeletonBar, toast, useClipped } from '@pms/ui';
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Session } from '@pms/contracts/api';
 import { ApiError, type ApiClient } from '../../apiClient.ts';
 import { VIEW_AS, VIEW_ONLY_REASON_ID } from './copy.ts';
@@ -74,6 +74,22 @@ function ExitButton({ api, name }: { api: ApiClient; name: string | null }): Rea
   );
 }
 
+/**
+ * The bar's words. Below 1024 px they have a box of exactly two lines, so the bar's height does not depend on the name's length (the stand-in
+ * before the name is known and the name itself take the same room); the words wrap in it, and only text that runs past line two says so
+ * (`data-clipped`) and fades there.
+ */
+function Words({ name, children }: { name: string | null; children: ReactNode }): ReactElement {
+  const box = useRef<HTMLSpanElement | null>(null);
+  const clipped = useClipped(box, name, 'y');
+  return (
+    <span ref={box} className={styles.words} {...(clipped ? { 'data-clipped': '' } : {})}>
+      {/* one item inside the words' box, so the box can hold it to two lines */}
+      <span>{children}</span>
+    </span>
+  );
+}
+
 /** The bar itself: `name` is null until the session says who is viewed, and its place is held by a blank of about a name's width. */
 function bar(name: string | null, expiresAt: string, api: ApiClient): ReactElement {
   return (
@@ -81,24 +97,21 @@ function bar(name: string | null, expiresAt: string, api: ApiClient): ReactEleme
       <span className={styles.eye}>
         <Icon name="eye" />
       </span>
-      <span className={styles.words}>
-        {/* one item inside the words' box, so the box can hold it to two lines on a phone */}
-        <span>
-          <span id={VIEW_ONLY_REASON_ID}>
-            {VIEW_AS.banner.viewingBefore}
-            {name === null ? (
-              <span className={styles.nameStand} aria-hidden="true">
-                <SkeletonBar width="100%" />
-              </span>
-            ) : (
-              name
-            )}
-            {VIEW_AS.banner.viewingAfter}
-          </span>
-          {VIEW_AS.banner.separator}
-          <TimeLeft expiresAt={expiresAt} />
+      <Words name={name}>
+        <span id={VIEW_ONLY_REASON_ID}>
+          {VIEW_AS.banner.viewingBefore}
+          {name === null ? (
+            <span className={styles.nameStand} aria-hidden="true">
+              <SkeletonBar width="100%" />
+            </span>
+          ) : (
+            name
+          )}
+          {VIEW_AS.banner.viewingAfter}
         </span>
-      </span>
+        {VIEW_AS.banner.separator}
+        <TimeLeft expiresAt={expiresAt} />
+      </Words>
     </Banner>
   );
 }

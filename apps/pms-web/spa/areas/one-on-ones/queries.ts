@@ -2,7 +2,7 @@
 import { WS_MEETINGS_ENDPOINTS, WS_ORG_ENDPOINTS, type WsMeetingActions, type WsMeetingList } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
-import { loadQuery } from '../../shared/load.ts';
+import { KEPT_FRESH_MS, loadQuery } from '../../shared/load.ts';
 import type { ActionOwner, ActionState, OneOnOnesTab } from './model.ts';
 
 type View = 'upcoming' | 'past';
@@ -34,7 +34,7 @@ export function myManagerQuery(api: ApiClient) {
   return queryOptions({
     queryKey: ['one-on-ones', 'manager'] as const,
     queryFn: async ({ signal }) => (await api.request(WS_ORG_ENDPOINTS['API-340'], { signal })).data.manager,
-    staleTime: 60_000,
+    staleTime: KEPT_FRESH_MS,
   });
 }
 
