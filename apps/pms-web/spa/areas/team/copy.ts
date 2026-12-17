@@ -59,7 +59,7 @@ const KPI = {
   noTargets: (state: PeriodState, name: string): string => (state === 'current' ? 'No targets this quarter yet.' : `No targets in ${name}.`),
   /** The definitions, in the info tooltips. */
   info: {
-    progress: (state: PeriodState, name: string): string => `The average progress of your team's goals ${inQuarter(state, name)}, and its change against the goals of the quarter before when it ended. A goal's progress is the average of its key results and its targets, each target counted up to 100%. A goal with neither takes the average of the goals aligned to it.`,
+    progress: (state: PeriodState, name: string): string => `The average progress of your team's goals ${inQuarter(state, name)}, and its change against the goals of the quarter before when it ended. A goal's progress is the average of its key results and its targets. A target counts only up to its full value. A goal with neither takes the average of the goals aligned to it.`,
     achievement: "The average achievement of your team's targets, each counted up to 100%.",
     held: (state: PeriodState, name: string): string => `1:1s completed ${inQuarter(state, name)} with someone from your team taking part, each counted once.`,
     reviews: (state: PeriodState, name: string): string =>

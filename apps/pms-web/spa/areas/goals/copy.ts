@@ -79,7 +79,7 @@ export const GOALS = {
   tiles: {
     average: 'Average progress',
     /** How a goal's progress is worked out, as the tile's info says it. */
-    averageInfo: "A goal's progress is the average of its key results and its targets, each target counted up to 100%. A goal with neither takes the average of the goals aligned to it.",
+    averageInfo: "A goal's progress is the average of its key results and its targets. A target counts only up to its full value. A goal with neither takes the average of the goals aligned to it.",
     onTrack: 'On track',
     atRisk: 'At risk',
     offTrack: 'Off track',

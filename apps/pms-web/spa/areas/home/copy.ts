@@ -171,7 +171,7 @@ export const HOME_PAGE = {
   kpis: {
     progress: 'Goal progress',
     /** How a goal's progress is worked out, as the tile's info says it. */
-    progressInfo: "A goal's progress is the average of its key results and its targets, each target counted up to 100%. A goal with neither takes the average of the goals aligned to it.",
+    progressInfo: "A goal's progress is the average of its key results and its targets. A target counts only up to its full value. A goal with neither takes the average of the goals aligned to it.",
     achievement: 'Target achievement',
     /** The average counts each target up to 100%, so one at 105% adds 100. */
     achievementInfo: 'The average achievement of your targets, each counted up to 100%.',
