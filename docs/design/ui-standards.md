@@ -69,14 +69,16 @@ Grouping reads from space before colour or lines. Each level's gap is strictly l
 
 | Rule | Check |
 |---|---|
-| 3.1 Every page has the same parts, in this order: the page header (title on the left, at most one main action on the right); the toolbar (view switch on the left, filters on the right, one row); the KPI strip (optional, at most four tiles); then the content. | review |
+| 3.1 Every page has the same parts, in this order: the page header (title on the left, at most one main action on the right, the purpose line under the title); the toolbar (view switch on the left, filters on the right, one row); the screen's job (5.8); then the summary figures (the optional KPI strip, at most four tiles), except where the figures are the job (Insights). Amended by the owner's rule of 17 Dec (5.8). | review |
 | 3.2 A 12-column grid. Cards span 3, 4, 6, 8 or 12 columns. At most three cards in a row at 1440 wide. | review |
 | 3.3 Cards in a row share one height, set by a token for each row type. Content that does not fit scrolls in a ScrollArea or pages inside the card; the card never grows. | test |
 | 3.4 A fixed-height card of stacked rows spreads them with space-between: top row at the top, bottom row at the bottom, the value centred. Value baselines and bottom rows line up across a strip, with or without a unit. | test |
-| 3.5 At 1440×900 the page header, toolbar, KPI strip and the first row of cards fit without scrolling. | test |
+| 3.5 At 1440×900 the page header, toolbar and the first row of the screen's job (5.8) fit without scrolling. | test |
+| 3.5a The owner's rule (17 Dec): pages use the screen's width. Dashboards and lists fill the window beside the sidebar at every width, keeping only the page gutters, so a wide screen (1920×1080, 2560×1440) shows no empty band beside the content; the top bar follows the same width. Forms and reading pages keep the 640 measure. This replaces the 1280 content maximum (DESIGN.md `layout.content-max`). | test (at 1920×1080 and 2560×1440 the content box ends one gutter from the window's end) |
 | 3.6 Filters are compact selects in the toolbar, with the label inside the control ("Period: Current"). A label is never stacked above. More than three filters go behind one "Filters" button. | review |
 | 3.7 No native scrollbars. Every scrolling area is the kit's ScrollArea, and `overflow: auto` or `scroll` appears only in its styles. Dialogs, popovers, the tour, tabs that overflow, and the forms in drawers use it too. | lint |
 | 3.7a The ScrollArea's look: a 4 thumb, inset 4 from the edge, fully rounded, in ink at 20%. There is no track. It shows while the content scrolls and fades out 800 ms after; it never appears on hover. At rest, a soft fade at the edge signals that there is more content. | test |
+| 3.7a-1 The owner's rule (17 Dec): the page always scrolls under the pointer. A wheel or trackpad over any card, list or strip scrolls the page, unless that box can still scroll the same way itself; once it reaches its end, the next scroll moves the page. A box that does not overflow, and a sideways strip under a vertical scroll, never hold the scroll. | test (wheel over every card on every signed-in screen at 1440 and 360 moves the page) |
 | 3.7b The sidebar fits without scrolling at 1440×800 and taller. It scrolls only on shorter screens. | test |
 | 3.7c The sidebar holds navigation only. The guided tours and Help live in the person menu. It opens and closes by a click: in the pill, the mark itself is the "Open sidebar" button; in the open panel, a "Close sidebar" icon button sits beside the mark. | review |
 | 3.7d The owner's rule (13 Dec): closed, the sidebar is a floating pill, not a strip from top to bottom. From 1024 px the pill sits 12 from the window's top and start edges, 56 wide, as tall as what it holds (never the window's height), fully rounded (radius 28), on the surface colour with a 1 border and `--shadow-1`. It holds the mark and the navigation icons as 40 round buttons with 8 padding around them, so the pill's radius is the buttons' 20 plus the 8 (nested radii). The page's content starts 32 (the gutter) after the pill's end edge. On a window too short for every icon, the icons scroll inside the pill (ScrollArea) and the pill stops 12 above the bottom edge. | test |
@@ -251,6 +253,26 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
 | 5.5 Actions are stated once. An action repeated on every card becomes a quiet icon, a hover action or a menu item. The page keeps one main action. | review |
 | 5.6 Screens open on what most people need (their own items, the current period), with filters already set. | review |
 | 5.7 Density limits at 1440 wide: up to four KPI tiles, three cards in a row, and seven rows per card. | review |
+| 5.8 The owner's rule (17 Dec): each screen's purpose is apparent at first sight. Under the title, one muted line says what the screen is for, in the reader's words. The first block under the header is the screen's job (table below); summary figures that are not the job (averages, counts by state) come after it, never above it. | review (each screen at 1440×900 shows its job first) |
+
+**5.8, screen by screen.**
+
+| Screen | Its job | First under the header | Summary figures |
+|---|---|---|---|
+| Home | What needs you today | "Needs your attention", with "Up next" beside it | After them, with the charts |
+| Goals (every view) | The goals to work on and update | The goals list | After the list |
+| Targets (mine and team) | The targets to enter against, or to set and track | The targets list | After the list |
+| 1:1s | The next conversations and their notes | The meetings list | After the list |
+| Feedback (every tab) | The requests to answer, and what people said | The tab's list | After the list |
+| Reviews: mine | My review and what to do next | My review cards | After them |
+| Reviews: team | Whose review to write | The reviews table | After the table |
+| Reviews: cycles | Running the review cycles | The cycles table | After the table |
+| Calibration | Settling the grades | The 9-box and the reviews to calibrate | After them |
+| My team | Who on my team needs a look | "Needs your attention", then the team table | After them |
+| A person (My team, People) | How this person is doing | Their summary row (who they are), then their goals and targets | After them |
+| People admin | Keeping the people list right | The people table | After the table |
+| My tasks | What to do next | The task list | After the list |
+| Insights | The organisation's figures | The figures: here the KPI tiles are the job | First |
 
 ## 6. Numbers and charts get the attention
 

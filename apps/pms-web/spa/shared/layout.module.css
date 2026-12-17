@@ -10,9 +10,9 @@
     min-inline-size: 0;
   }
 
-  /* dashboards and lists: the shell's content box, fluid below it */
+  /* dashboards and lists: the full width beside the sidebar, gutters only (owner rule of 17 Dec, ui-standards 3.5a) */
   .page[data-width="wide"] {
-    max-inline-size: var(--layout-content-max);
+    max-inline-size: none;
   }
 
   /* forms and reading pages: the 640 measure */
