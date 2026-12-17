@@ -222,7 +222,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   // "vs last quarter" compares like with like, as the Goals page does: this window's mean progress now against the last
   // window's goals' mean progress when that window ended (not the same goals' growth since then).
   const now = meanProgress(current, updates, null, figures.now);
-  const then = meanProgress(previous, updates, null, figures.now);
+  const then = meanProgress(previous, updates, period.previousTo as IsoDate);
   const draftRows = at(AT.drafts);
   const goals: WsHome['goals'] = {
     total: current.length,

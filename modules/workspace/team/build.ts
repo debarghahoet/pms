@@ -62,12 +62,12 @@ function groupBy(rows: readonly WsRow[], column: string): Map<string, WsRow[]> {
 const inWindow = (g: { periodFrom: string; periodTo: string }, from: string, to: string): boolean => g.periodTo >= from && g.periodFrom <= to;
 
 /** The quarter's goals (and the last quarter's), and how they stand: the figures of Home's goals block, over any set of goals. */
-function goalFigures(records: readonly GoalRecord[], now: ReadonlyMap<string, number>, period: WsHomePeriod) {
+function goalFigures(records: readonly GoalRecord[], previousUpdates: ReadonlyMap<string, readonly UpdateFacts[]>, now: ReadonlyMap<string, number>, period: WsHomePeriod) {
   const current = records.filter((g) => inWindow(g, period.from, period.to));
   const previous = records.filter((g) => inWindow(g, period.previousFrom, period.previousTo));
-  // every goal is the figure the Goals page gives it (the goals module's progress, rolled up), and last quarter's goals are read as they stand
+  // every goal of the quarter is the figure the Goals page gives it (the goals module's progress, rolled up); last quarter's are read as they stood when it ended
   const average = meanProgress(current, NO_UPDATES, null, now);
-  const before = meanProgress(previous, NO_UPDATES, null, now);
+  const before = meanProgress(previous, previousUpdates, period.previousTo as IsoDate);
   return {
     current,
     total: current.length,
@@ -187,6 +187,8 @@ function byPerson(r: Pick<Read, 'at' | 'period' | 'facts'>, today: string) {
     return out;
   };
   const goals = goalsOf(at(AT.goals));
+  const previousUpdates = new Map<string, UpdateFacts[]>();
+  for (const u of at(AT.prevUpdates)) previousUpdates.set(text(u.key_result_id), [{ value: num(u.value), createdAt: text(u.created_at) }]);
   const targets = groupBy(at(AT.targets), 'subject_person_id');
   // today's: the attention counts read the running quarter's goals and targets, which are the quarter's own when it is the one chosen
   const liveGoals = isLive ? goals : goalsOf(at(AT.liveGoals));
@@ -202,7 +204,7 @@ function byPerson(r: Pick<Read, 'at' | 'period' | 'facts'>, today: string) {
   const checkinsDue = groupBy(at(AT.checkinsDue), 'person_id');
   const next = new Map<string, WsRow>();
   for (const m of at(AT.meetingsWithMe)) if (!next.has(text(m.person_id)) && m.state === 'scheduled') next.set(text(m.person_id), m);
-  return { period, live, today, goals, liveGoals, liveTargets, reviewsWaiting, checkinsQuarter, now: facts.now, targets, held, actions, feedback, stale, reviews, checkinsLast, checkinsDue, next, meetingsWithMe: at(AT.meetingsWithMe) };
+  return { period, live, today, goals, liveGoals, liveTargets, reviewsWaiting, checkinsQuarter, previousUpdates, now: facts.now, targets, held, actions, feedback, stale, reviews, checkinsLast, checkinsDue, next, meetingsWithMe: at(AT.meetingsWithMe) };
 }
 
 type Rows = ReturnType<typeof byPerson>;
@@ -233,14 +235,14 @@ interface Live {
 }
 
 const liveOf = (rows: Rows, id: string): Live => ({
-  goals: goalFigures(rows.liveGoals.get(id) ?? [], rows.now, rows.live),
+  goals: goalFigures(rows.liveGoals.get(id) ?? [], rows.previousUpdates, rows.now, rows.live),
   targets: targetFigures(rows.liveTargets.get(id) ?? [], rows.live, rows.today),
 });
 
 /** A member of the team as the table and the drawer show them, with the figures of the quarter chosen that Home's list of who to look at first reads. */
 function memberOf(rows: Rows, p: WsRow): { member: WsTeamMember; quarter: { goalsAtRisk: number; targetsBehind: number } } {
   const id = text(p.id);
-  const goals = goalFigures(rows.goals.get(id) ?? [], rows.now, rows.period);
+  const goals = goalFigures(rows.goals.get(id) ?? [], rows.previousUpdates, rows.now, rows.period);
   const targets = targetFigures(rows.targets.get(id) ?? [], rows.period, rows.today);
   const live = liveOf(rows, id);
   return {
@@ -281,7 +283,7 @@ export async function buildTeam(ctx: WsContext, key: string): Promise<WsTeam> {
 
   // the team's figures pool the goals and targets of everyone, as Home's team block does: the mean of all of them, not of the people's means
   const allGoals = [...rows.goals.values()].flat();
-  const goals = goalFigures(allGoals, rows.now, period);
+  const goals = goalFigures(allGoals, rows.previousUpdates, rows.now, period);
   const targets = targetFigures(at(AT.targets), period, ctx.today);
   const heldTeam = at(AT.heldTeam)[0];
   const reviewRows = at(AT.reviews);
@@ -322,7 +324,7 @@ export async function buildTeamPerson(ctx: WsContext, personId: string, key: str
   if (row === undefined) return null;
   const rows = byPerson(r, ctx.today);
   const id = text(row.id);
-  const goals = goalFigures(rows.goals.get(id) ?? [], rows.now, period);
+  const goals = goalFigures(rows.goals.get(id) ?? [], rows.previousUpdates, rows.now, period);
   const targets = targetFigures(rows.targets.get(id) ?? [], period, ctx.today);
   const live = liveOf(rows, id);
   const held = first(rows.held, id);

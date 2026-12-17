@@ -9,7 +9,7 @@ import { heldByWeek, hashOf, meetingPlans } from './meeting-plan.ts';
 import type { Org } from './org.ts';
 import type { DeptKey } from './roster.ts';
 import { type DayNumber, isoDate, isoWeekday, ist, parseIsoDate } from './time.ts';
-import { companyGoalId, parentOf } from './workspace-align.ts';
+import { companyGoalId, parentOf, targetGoal } from './workspace-align.ts';
 import { PLANS, type Quarter, quarterOf } from './workspace-performance.ts';
 import type { SeedWriter } from './writer.ts';
 
@@ -692,8 +692,10 @@ export function targetWriter(w: SeedWriter, org: Org) {
   const A = org.asOf;
   const at = (day: DayNumber, hh: number, mm = 0) => ist(day, hh, mm);
   const managerOf = (key: string): string => org.managerOn(key, A) ?? 'tech.head';
-  const target = (t: TargetShape, plan: number, quarter: Quarter, key: string, quiet: number, counted?: readonly { day: DayNumber; value: number }[]): void => {
+  const target = (t: TargetShape, plan: number, quarter: Quarter, key: string, quiet: number, counted?: readonly { day: DayNumber; value: number }[], counts?: boolean): void => {
     const subject = org.id(t.person);
+    // a target of the running quarter may count toward a goal of that quarter (a realistic share of them do); the quarters that are over are left as they were
+    const goal = counts === true ? targetGoal(w, org, t.person, t.metric, quarter.key) : null;
     const id = seedId('ws_target', 'showcase', key);
     const created = at(quarter.from - 2, 14, 10);
     w.insert('ws_target', {
@@ -710,6 +712,7 @@ export function targetWriter(w: SeedWriter, org: Org) {
       target_value: t.target * TH,
       set_by_person_id: org.id(managerOf(t.person)),
       state: 'active',
+      ...(goal === null ? {} : { objective_id: goal }),
       created_at: created,
       updated_at: created,
     });
@@ -824,7 +827,7 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
   for (const t of TARGETS) {
     if (seededTargets.has(t.person)) continue;
     const frac = t.aggregation === 'sum' ? Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED) : t.share;
-    target(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, t.quiet ?? 0, t.heldMeetings === undefined ? undefined : heldByWeek(plans, t.person, q.from, q.to, A));
+    target(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, t.quiet ?? 0, t.heldMeetings === undefined ? undefined : heldByWeek(plans, t.person, q.from, q.to, A), true);
   }
   for (const person of genericPeople) {
     const dept = org.get(person).spec.dept;
@@ -832,7 +835,7 @@ export function writeShowcase(w: SeedWriter, org: Org): void {
     const h = Number.parseInt(seedId('generic-target', person).slice(0, 8), 16);
     const t: TargetPlan = { person, metric, unit: 'number', direction: 'higher', aggregation: 'sum', cadence: 'weekly', target: 50, share: 0.6 + (h % 40) / 100 };
     const frac = Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED);
-    target(t, Math.round(t.target * frac), q, `now.${person}.${metric}`, 0);
+    target(t, Math.round(t.target * frac), q, `now.${person}.${metric}`, 0, undefined, true);
   }
   // The closed targets of the last quarter and of the one before it. A count of the manager's 1:1s is read off the meetings themselves, so the target
   // and the 1:1s module give one figure; the others are plans, the earlier quarter's reaching a different share of its own goal (some more, some less).

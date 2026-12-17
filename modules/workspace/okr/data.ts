@@ -312,7 +312,7 @@ export function toUniverse(objectives: readonly WsRow[], keyResults: readonly Ws
 export interface ProgressFacts {
   /** Progress, 0 to 100 (not rounded), of every goal of the quarter and the one before it. */
   readonly now: ReadonlyMap<string, number>;
-  /** The active targets attached to each goal of the quarter, by goal id, entries oldest date first. */
+  /** The active targets attached to each goal of the quarter and the one before it, by goal id, entries oldest date first. */
   readonly targets: ReadonlyMap<string, readonly AttachedTarget[]>;
 }
 
@@ -331,24 +331,24 @@ export const PROGRESS_STMT_COUNT = 2 * UNIVERSE_STMT_COUNT + 2;
 
 /**
  * The statements a dashboard reads goal progress by: the universe of the quarter and of the one before it (the figures now, rolled up as the Goals
- * page has them), and the quarter's attached active targets with their entries (the figures at the end of each past week). Read them from
+ * page has them), and the attached active targets of the quarter and the one before it, with their entries (the figures at the end of each past week, and when last quarter ended). Read them from
  * `progressFacts`.
  */
 export function progressStmts(ctx: WsContext, periodKey: string, previousKey: string): Stmt[] {
-  const attached = `FROM ws_target t JOIN ws_objective o ON o.id = t.objective_id WHERE o.period_key = :period AND o.state IN ('active','closed') AND t.state = 'active'`;
+  const attached = `FROM ws_target t JOIN ws_objective o ON o.id = t.objective_id WHERE o.period_key IN (:period, :previous) AND o.state IN ('active','closed') AND t.state = 'active'`;
   return [
     ...universeStmts(ctx, periodKey),
     ...universeStmts(ctx, previousKey),
     prepare(
       ctx.db,
       `SELECT t.id, t.objective_id, t.direction, t.aggregation, t.target_value, t.created_at ${attached} ORDER BY t.id LIMIT ${UNIVERSE_TARGETS}`,
-      { period: periodKey },
+      { period: periodKey, previous: previousKey },
     ),
     prepare(
       ctx.db,
       `SELECT e.target_id, e.entry_on, e.value FROM ws_target_entry e
         WHERE e.target_id IN (SELECT t.id ${attached}) ORDER BY e.target_id, e.entry_on LIMIT ${UNIVERSE_TARGETS * 2}`,
-      { period: periodKey },
+      { period: periodKey, previous: previousKey },
     ),
   ];
 }

@@ -416,7 +416,7 @@ function writeSlot(w: SeedWriter, base: Org, slot: number): string[] {
   const tplans = targetPlans(slot);
   for (const t of tplans.now) {
     const frac = t.aggregation === 'sum' ? Math.min(1.2, (t.share * elapsed) / REFERENCE_ELAPSED) : t.share;
-    write(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, 0);
+    write(t, Math.round(t.target * frac), q, `now.${t.person}.${t.metric}`, 0, undefined, true);
   }
   for (const [person, metric, goalValue, share] of tplans.closed) {
     const plain: TargetShape = { person, metric, unit: 'number', direction: 'higher', aggregation: 'sum', cadence: person === k.owner ? 'monthly' : 'weekly', target: goalValue };
