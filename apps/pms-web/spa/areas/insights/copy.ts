@@ -163,7 +163,8 @@ export const INSIGHTS = {
     } as const satisfies Record<WsInsightsReviewStage, string>,
   },
   empty: {
-    message: 'Figures appear once the people you lead set goals, hold 1:1s and answer feedback.',
+    /** An admin sees everyone; a manager sees the people they lead. */
+    message: (everyone: boolean): string => `Figures appear once ${everyone ? 'people' : 'the people you lead'} set goals, hold 1:1s and answer feedback.`,
     action: 'Open goals',
   },
   people: {

@@ -7,6 +7,7 @@ import { toast } from '@pms/ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
+import { KEPT_FRESH_MS } from '../../shared/load.ts';
 import { VIEW_AS } from '../../shared/viewAs/index.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, SESSION, apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
@@ -266,7 +267,7 @@ describe('Home: the data', () => {
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
     // the latest month's column is solid at rest, with its callout, as the grade distribution's largest is; the others are the pale hatch (never all pale, never all solid)
-    const columns = [...months.querySelectorAll('[data-component="column-chart"] svg path[d]')];
+    const columns = [...months.querySelectorAll('[data-component="column-chart"] svg path[d]:not([class*="outline"])')];
     expect(columns.filter((c) => c.getAttribute('fill') === null)).toHaveLength(1);
     expect(columns.at(-1)?.getAttribute('fill')).toBeNull();
     // a chart card's legend line, with its total: how far the columns moved over the months shown (60% in October, 55% now), not the achievement tile's own figure (rule 5.3)
@@ -671,6 +672,7 @@ describe('Home: loading and errors', () => {
     const { go } = await openHome(signedIn({}, dashboard(() => (up ? BUSY : apiError('INTERNAL', 500)))));
     await go('/tasks');
     up = false;
+    vi.setSystemTime(Date.now() + KEPT_FRESH_MS + 1); // what this visit read is fresh for a minute: after it, the visit reads again, and this read fails
     await go('/home');
     expect(screen.getByText(PAGE_STATES.outOfDate)).toBeTruthy();
     expect(screen.getByText(H.attention.title)).toBeTruthy();

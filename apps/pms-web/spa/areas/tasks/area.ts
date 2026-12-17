@@ -16,8 +16,8 @@ const tasksRoute = createRoute({
   path: '/tasks',
   staticData: { title: TASKS.title },
   validateSearch: tasksSearch,
-  // The list is read on every arrival, and a return to the page waits for it as a first visit does: the router's
-  // default would paint the list it kept and then swap in the new one (11 §11.4 rule 4).
+  // The list is read afresh unless this visit read it in the last minute and no write has come since (shared/load.ts, KEPT_FRESH_MS), and a return
+  // that must read waits for it as a first visit does: the router's default would paint the list it kept and then swap in the new one (11 §11.4 rule 4).
   loader: { handler: ({ context }) => loadMyTasks(context.queryClient, context.api), staleReloadMode: 'blocking' },
   pendingComponent: TasksPending,
   component: TasksPage,

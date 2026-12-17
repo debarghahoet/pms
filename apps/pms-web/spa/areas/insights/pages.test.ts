@@ -336,7 +336,7 @@ describe('Insights: accessibility', () => {
 describe('Insights: nothing to show yet', () => {
   it('says there is nothing to measure, with one action: to add people, for an admin on their own', async () => {
     const { router } = await openInsights(signedIn(ADMIN, read(() => EMPTY)));
-    expect(screen.getByText(INSIGHTS.empty.message)).toBeTruthy();
+    expect(screen.getByText(INSIGHTS.empty.message(true))).toBeTruthy(); // an admin leads no one directly: the line speaks of people, not "the people you lead"
     expect(screen.getByRole('main').textContent).not.toMatch(/\bof 0\b|\b0%/); // a figure over nothing is not a zero
     // the buttons besides the department filter and the info tips: the page's one action and the empty state's
     const buttons = main().getAllByRole('button').filter((button) => !(button.textContent ?? '').startsWith(INSIGHTS.filters.department) && !(button.getAttribute('aria-label') ?? '').startsWith('About '));
@@ -344,6 +344,13 @@ describe('Insights: nothing to show yet', () => {
     expect(document.querySelector('[data-tour="insights.list"]')).toBeTruthy();
     await press(INSIGHTS.people.none.add);
     await waitFor(() => expect(router.state.location.pathname).toBe('/people'));
+  });
+
+  it('says the people a manager leads, for a manager who is not an admin', async () => {
+    await openInsights(signedIn(MANAGER, read(() => EMPTY)));
+    expect(screen.getByText(INSIGHTS.empty.message(false))).toBeTruthy();
+    expect(INSIGHTS.empty.message(false)).toContain('the people you lead');
+    expect(INSIGHTS.empty.message(true)).not.toContain('you lead');
   });
 
   it('offers an admin on their own to add people from the empty People tab too, and nothing while viewing as someone', async () => {
@@ -362,7 +369,7 @@ describe('Insights: nothing to show yet', () => {
     const worker = signedIn(MANAGER, read((department) => (department === undefined ? OVERVIEW : { ...EMPTY, people: 0, items: [], departmentId: department })));
     const { router } = await openInsights(worker, `/insights?department=${DEPT_B.id}`);
     expect(screen.getByText(INSIGHTS.people.none.message)).toBeTruthy();
-    expect(screen.queryByText(INSIGHTS.empty.message)).toBeNull();
+    expect(screen.queryByText(INSIGHTS.empty.message(false))).toBeNull();
     await press(INSIGHTS.people.none.action);
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('department'));
     expect(await screen.findByText(INSIGHTS.attention.rows.goals_stale)).toBeTruthy();

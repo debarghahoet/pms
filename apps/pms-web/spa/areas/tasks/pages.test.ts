@@ -10,6 +10,7 @@ import { announced, heading, mountAnnouncer, mountApp, openApp, unmountAnnouncer
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
 import { SESSION, apiError, json, signedIn, type Answer, type FakeWorker } from '../../testing/fakeWorker.ts';
 import { ACKNOWLEDGE, EDITOR, RECORD, WRITE } from '../checkins/copy.ts';
+import { KEPT_FRESH_MS } from '../../shared/load.ts';
 import { SESSION_ENDED_PAGE, SIGN_IN_PAGE } from '../sign-in/copy.ts';
 import { TASKS } from './copy.ts';
 
@@ -283,6 +284,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
     await go('/nowhere');
     up = false;
+    ageKept(); // what this visit read is fresh for a minute: after it, the visit reads again, and this read fails
     await go('/tasks');
     expect(screen.getByText(TASKS.outOfDate)).toBeTruthy();
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
@@ -290,6 +292,9 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     await press(TASKS.reload);
     await waitFor(() => expect(screen.queryByText(TASKS.outOfDate)).toBeNull());
   });
+
+  /** Moves the clock past the minute data read in this visit stays fresh for (shared/load.ts). */
+  const ageKept = (): void => void vi.setSystemTime(Date.now() + KEPT_FRESH_MS + 1);
 
   // A 401 isn't the list's to show: the session flow takes the person to sign in, as from any page (09 §4.1).
   const ENDINGS = [
@@ -339,6 +344,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
     await go('/nowhere');
     end();
+    ageKept();
     const shown = await shownDuring(ON_THE_WAY, async () => {
       await act(() => router.navigate({ to: '/tasks' }));
       await heading(title);
@@ -383,7 +389,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     await act(() => fireEvent.keyDown(drawer, { key: 'Escape' }));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('write'));
     expect(router.state.location.search).toMatchObject({ due: 'thisWeek' });
-    await waitFor(() => expect(reads(worker)).toBe(2)); // closing reads the list again: the draft may have been started or changed
+    expect(reads(worker)).toBe(1); // closing reads nothing again: the list was read a moment ago and nothing was written (a write marks it stale, routing/keptFresh.ts)
   });
 
   it("a draft's own record address, and the old start address, both open the drawer over this list in place of their own history entry", async () => {

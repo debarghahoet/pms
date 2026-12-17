@@ -1,5 +1,6 @@
 // The SPA's router (08 §2.6; 14 §1: AG-00 owns this file). Routes are declared in code, one area at a time, and
 // each area's pages are one lazy chunk (D80). The timing options are 11 §11.4's, set once for every route.
+import { markStaleOnWrites } from './routing/keptFresh.ts';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRoute, createRouter, lazyRouteComponent, redirect, type RouterHistory } from '@tanstack/react-router';
 import type { ApiClient, SystemStore } from './apiClient.ts';
@@ -112,7 +113,7 @@ export interface AppRouterOptions {
 export function createAppRouter({ queryClient, api, system, history }: AppRouterOptions) {
   const router = createRouter({
     routeTree,
-    context: { queryClient, api, system },
+    context: { queryClient, api: markStaleOnWrites(api, queryClient), system },
     ...(history ? { history } : {}),
     ...ROUTER_OPTIONS,
   });
