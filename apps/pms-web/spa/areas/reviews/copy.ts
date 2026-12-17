@@ -37,7 +37,6 @@ export const REVIEWS = {
   potentialShort: { high: 'High', medium: 'Medium', low: 'Low' },
   noGrade: 'Not graded yet',
   none: '—',
-  period: (from: string, to: string) => `${from} to ${to}`,
   due: (date: string) => `Due ${date}`,
   overdue: (date: string) => `Overdue since ${date}`,
   noDue: 'No due date',
@@ -176,7 +175,7 @@ export const REVIEWS = {
       created: (name: string) => `Cycle "${name}" created`,
       createdNext: 'Open it from the list and start it when you are ready.',
       more: 'Dates and due dates',
-      defaults: (from: string, to: string, selfDue: string, managerDue: string): string => `Period ${from} to ${to}. Self review due ${selfDue}, manager review due ${managerDue}.`,
+      defaults: (period: string, selfDue: string, managerDue: string): string => `Period ${period}. Self review due ${selfDue}, manager review due ${managerDue}.`,
       fields: {
         name: 'Cycle name',
         from: 'Period starts',

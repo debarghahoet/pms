@@ -14,6 +14,8 @@ export interface OverviewTabProps {
   search: InsightsSearch;
   /** Add people: offered to an admin who has just started. Left out when nothing can be added (viewing as someone). */
   onAddPeople: (() => void) | undefined;
+  /** An admin's Insights cover everyone, not only the people they lead: the empty line says so. */
+  everyone: boolean;
   onOpenGoals: () => void;
   onShowAllDepartments: () => void;
 }
@@ -23,7 +25,7 @@ function isBare(o: WsInsightsOverview): boolean {
   return o.goals.active + o.goals.awaitingApproval === 0 && o.targets.count === 0 && o.oneOnOnes.held === 0 && o.oneOnOnes.previousHeld === 0 && o.feedback.asked === 0 && o.reviews.total === 0;
 }
 
-export function OverviewTab({ data, search, onAddPeople, onOpenGoals, onShowAllDepartments }: OverviewTabProps): ReactNode {
+export function OverviewTab({ data, search, onAddPeople, everyone, onOpenGoals, onShowAllDepartments }: OverviewTabProps): ReactNode {
   if (search.department !== undefined && data.people === 0) {
     return (
       <DashRow height="chart" columns="1" tour="insights.list">
@@ -41,7 +43,7 @@ export function OverviewTab({ data, search, onAddPeople, onOpenGoals, onShowAllD
     <>
       <Tiles overview={data} search={search} />
       <DashRow height="chart" columns="1" tour="insights.list">
-        <EmptyInsights action={action} />
+        <EmptyInsights everyone={everyone} action={action} />
       </DashRow>
     </>
   );

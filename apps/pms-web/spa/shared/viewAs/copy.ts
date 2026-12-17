@@ -11,6 +11,9 @@ export const VIEW_AS = {
   banner: {
     /** "Viewing as Tech Engineer A · view only": each thing said once ("view only" already means nothing can be changed). Also the reason a disabled control gives (VIEW_ONLY_REASON_ID); the screens' tests read "view only" in it. */
     viewing: (name: string) => `Viewing as ${name} · view only`,
+    /** The same words around the name, for the bar drawn before the name is known. */
+    viewingBefore: 'Viewing as ',
+    viewingAfter: ' · view only',
     /** Between the words and the time left. */
     separator: ' · ',
     timeLeft: (minutes: number) => `${minutes} min left`,
@@ -28,7 +31,7 @@ export const VIEW_AS = {
   dialog: {
     title: (name: string) => `View as ${name}`,
     description: (minutes: number) =>
-      `You'll see the app as they do, for ${minutes} minutes. It's view only: you can't change anything, and their private 1:1 notes and 360 answers stay hidden. Your reason is recorded.`,
+      `You'll see the app as they do, for ${minutes} minutes. It's view only: you can't change anything, and their private 1:1 notes, 360 answers and check-in to-dos stay hidden. Your reason is recorded.`,
     reason: 'Reason',
     reasonHelp: 'Say why you need to see this, in 5 to 300 characters.',
     reasonTooShort: 'Write at least 5 characters.',

@@ -113,7 +113,10 @@ const INTERACTIVE = 'a, button, input, select, textarea, label, summary, [role="
 function followRowLink(event: MouseEvent<HTMLTableRowElement>): void {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   // React bubbles a click through a portal: one inside a dialog or menu the row opened is not on the row
-  if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest(INTERACTIVE)) return;
+  if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
+  // a control inside the row; one outside it is no business of the row's (the card's scroll area is a tab stop, `[tabindex]`, around the whole table)
+  const control = event.target.closest(INTERACTIVE);
+  if (control !== null && control !== event.currentTarget && event.currentTarget.contains(control)) return;
   if (event.currentTarget.ownerDocument.getSelection()?.toString()) return;
   event.currentTarget.querySelector<HTMLAnchorElement>('a[data-row-link]')?.click();
 }

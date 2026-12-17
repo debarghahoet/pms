@@ -134,6 +134,22 @@ describe('ColumnChart', () => {
     for (const gap of document.querySelectorAll('text tspan[aria-hidden="true"]')) expect(gap.getAttribute('font-size')).toBe('0'); // no advance: the lines stay centred where they were
   });
 
+  it('outlines every column that is not the current one with a 1 px accent line just inside its edge, and leaves the current one solid and the box as it was', () => {
+    render(h(ColumnChart, props));
+    const columns = [...document.querySelectorAll('path[class*="column"]')].filter((node) => !String(node.getAttribute('class')).includes('outline'));
+    const outlines = [...document.querySelectorAll('path[class*="outline"]')];
+    expect(columns.length).toBe(props.values.length);
+    expect(outlines).toHaveLength(props.values.length - 1); // all but the current column
+    const box = (d: string | null): number[] => (d ?? '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+    // each outline starts half a px inside its column's left edge and ends half a px short of its foot
+    const first = outlines[0]?.getAttribute('d');
+    const own = columns.find((c) => box(c.getAttribute('d'))[0] === (box(first ?? null)[0] ?? 0) - 0.5);
+    expect(own).toBeTruthy();
+    expect(box(first ?? null)[1]).toBe((box(own?.getAttribute('d') ?? null)[1] ?? 0) - 0.5);
+    expect(document.querySelectorAll('path[class*="columnOn"]')).toHaveLength(1);
+    expect(columns.filter((c) => c.getAttribute('fill') === null)).toHaveLength(1); // only the current one is solid
+  });
+
   it('draws no solid column and no callout at rest when `current` is null, and shows them on the arrow keys', () => {
     render(h(ColumnChart, { ...props, current: null }));
     expect(document.querySelector('[data-component="callout"]')).toBeNull();

@@ -1,8 +1,7 @@
 // What the one-on-ones screens work out from the API's answers: the URL's search, a person's side of a meeting, how
 // a time is typed, and what a date is from today. Pure, so the tests can reach it without a screen.
 import type { WsMeeting, WsMeetingActionRow, WsMeetingSummary } from '@pms/contracts/api';
-import { daysBetween, formatDate } from '../../format.ts';
-import { ONE_ON_ONES } from './copy.ts';
+import { daysBetween, formatDate, formatMeetingWhen } from '../../format.ts';
 
 export type OneOnOnesTab = 'upcoming' | 'past' | 'actions' | 'everyone';
 export type ActionOwner = 'me' | 'them' | 'all';
@@ -107,11 +106,11 @@ function safeDaysBetween(from: string, to: string): number | null {
 }
 
 /** A date for a list: no year in the current one. */
-export const shortDate = (date: string, today: string): string => formatDate(date, { dense: true, today });
+export const shortDate = (date: string, today: string): string => formatDate(date, { today });
 
 /** A meeting's day, and its start time (`15:30 IST`) when it has one, for a line of words. */
 export const whenOf = (meeting: Pick<WsMeetingSummary, 'scheduledOn' | 'startTime'>, today: string): string =>
-  meeting.startTime === null ? shortDate(meeting.scheduledOn, today) : `${shortDate(meeting.scheduledOn, today)}, ${ONE_ON_ONES.time(meeting.startTime)}`;
+  formatMeetingWhen(shortDate(meeting.scheduledOn, today), meeting.startTime);
 
 /** A meeting still scheduled whose day has gone by: nobody marked it completed. */
 export const isOverdue = (meeting: Pick<WsMeetingSummary, 'state' | 'scheduledOn'>, today: string): boolean => meeting.state === 'scheduled' && meeting.scheduledOn < today;

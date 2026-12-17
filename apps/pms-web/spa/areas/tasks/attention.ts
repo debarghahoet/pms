@@ -50,7 +50,7 @@ export const attentionDue = (item: WsHomeAttention): string | null => (undated(i
 function whenOf(item: WsHomeAttention, today: string): string | null {
   if (undated(item) || item.dueOn === null) return null;
   const days = daysBetween(today, item.dueOn);
-  const date = formatDate(item.dueOn, { dense: true, today });
+  const date = formatDate(item.dueOn, { today });
   if (item.kind === 'meeting_soon') return days === 0 ? TASKS.row.today : days === 1 ? TASKS.row.tomorrow : date;
   if (days === 0) return TASKS.row.dueToday;
   return days < 0 ? TASKS.row.wasDueOn(date) : TASKS.row.dueOn(date);

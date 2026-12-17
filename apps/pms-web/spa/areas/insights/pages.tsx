@@ -71,6 +71,7 @@ export function InsightsPage(): ReactNode {
                 data={data}
                 search={search}
                 onAddPeople={onAddPeople}
+                everyone={session.capabilities.includes('workspace.admin')}
                 onOpenGoals={() => void navigate({ to: '/goals' })}
                 onShowAllDepartments={onShowAllDepartments}
               />

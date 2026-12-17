@@ -9,7 +9,7 @@ import { Block } from './Block.tsx';
 /** The target's entries, newest first, as a table. `target` is null while the drawer's own read is on its way: the table shows its skeleton rows. */
 export function EntriesSection({ target, entries }: { target: WsTarget | null; entries: readonly WsTargetEntry[] }): ReactNode {
   const columns: DataTableColumn<WsTargetEntry>[] = [
-    { id: 'date', header: TARGETS.details.entryDate, width: '22%', cell: (row) => formatDate(row.entryOn, { dense: true }) },
+    { id: 'date', header: TARGETS.details.entryDate, width: '22%', cell: (row) => formatDate(row.entryOn) },
     { id: 'note', header: TARGETS.details.entryNote, cell: (row) => row.note },
     // who entered it has a column of its own: a manager's entry for someone is told from their own at a glance
     { id: 'by', header: TARGETS.details.entryBy, width: '26%', cell: (row) => row.enteredBy.displayName },

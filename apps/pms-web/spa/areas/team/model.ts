@@ -87,7 +87,7 @@ export function whenText(date: string, today: string): string {
   const days = daysBetween(today, date);
   if (days === 0) return TEAM.dates.today;
   if (days === 1) return TEAM.dates.tomorrow;
-  return formatDate(date, { dense: true, today });
+  return formatDate(date, { today });
 }
 
 /** The line under a person's name in the drawer and header: their role and department. */

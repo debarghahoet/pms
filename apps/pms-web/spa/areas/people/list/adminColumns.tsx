@@ -27,7 +27,7 @@ function InvitationCell({ invitation }: { invitation: NonNullable<WsPeopleAdminR
   return (
     <>
       <SendChip state={invitation.sendState} />
-      {sent === null ? null : <Muted>{` ${formatDate(istDateOf(sent), { dense: true })}`}</Muted>}
+      {sent === null ? null : <Muted>{` ${formatDate(istDateOf(sent))}`}</Muted>}
     </>
   );
 }

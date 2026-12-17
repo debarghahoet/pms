@@ -134,7 +134,7 @@ describe('Insights with nothing', () => {
     expect(cards()).toHaveLength(1);
     const card = cards()[0] as HTMLElement;
     expect(card.hasAttribute('data-fixed')).toBe(true);
-    expect(within(card).getByText(INSIGHTS.empty.message)).toBeTruthy();
+    expect(within(card).getByText(INSIGHTS.empty.message(true))).toBeTruthy();
     // the four figures stay, in their boxes, with no value they have not got
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     expect(document.querySelectorAll('[data-component="kpi-strip-item"][data-tone]')).toHaveLength(0);

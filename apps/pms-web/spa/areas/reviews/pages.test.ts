@@ -241,7 +241,7 @@ describe('Team reviews', () => {
     expect(tiles).toHaveLength(3);
     expect(tiles[1]).toContain(REVIEWS.team.tiles.toWrite);
     // every row has the same due date, so it is said once under the figure of the step it is for, and the table has no Due column (ui-standards 5.4)
-    expect(tiles[1]).toContain(REVIEWS.due(formatDate('2027-01-10', { dense: true, today: istToday() })));
+    expect(tiles[1]).toContain(REVIEWS.due(formatDate('2027-01-10', { today: istToday() })));
     const table = screen.getByRole('table', { name: REVIEWS.team.caption });
     expect(within(table).queryByRole('columnheader', { name: REVIEWS.team.columns.due })).toBeNull();
     expect(within(table).getAllByRole('columnheader')).toHaveLength(4);

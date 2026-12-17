@@ -14,7 +14,7 @@ import {
 } from '@pms/contracts/api';
 import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
-import { loadQuery } from '../../shared/load.ts';
+import { KEPT_FRESH_MS, loadQuery } from '../../shared/load.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
 import type { GoalsView } from './copy.ts';
 
@@ -100,7 +100,7 @@ export async function loadGoals(
 ) {
   const [, list, context, approvals] = await Promise.all([
     // a failure here is the drawer's to show: it reads the goal itself then
-    objective === undefined || queryClient.getQueryData(objectiveQuery(api, objective).queryKey) !== undefined ? undefined : queryClient.prefetchQuery(objectiveQuery(api, objective)),
+    objective === undefined || queryClient.getQueryData(objectiveQuery(api, objective).queryKey) !== undefined ? undefined : queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, ...objectiveQuery(api, objective) }),
     loadQuery(queryClient, listQuery(api, { view: viewOf(deps.view), period: deps.period, status: deps.status })),
     loadQuery(queryClient, contextQuery(api)),
     (approves && deps.view !== 'drafts') || deps.view === 'team' ? loadQuery(queryClient, listQuery(api, { view: 'approvals', period: deps.period })) : Promise.resolve(null),

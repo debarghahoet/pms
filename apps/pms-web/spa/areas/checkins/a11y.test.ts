@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The check-in screens for people who use a keyboard or a screen reader, and while an admin views as someone: the heading
 // outline, the lists' semantics, the acknowledgement's card keeping its box without an inline style, and every write held
-// with the bar's reason. The clock is IST's Wed 24 Feb 2027, 10:42. Synthetic data only.
+// with the bar's reason. The clock is IST's Wed 24 Feb, 10:42. Synthetic data only.
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
@@ -96,7 +96,7 @@ describe('the acknowledgement keeps its card’s box without an inline style', (
     await openApp(RECORD_PATH, checkinWorker({ viewer: PEOPLE.subject, record: submittedRecord() }));
     const panel = (await screen.findByRole('heading', { level: 2, name: ACKNOWLEDGE.heading })).closest('section') as HTMLElement;
     act(() => fireEvent.click(within(panel).getByRole('button', { name: ACKNOWLEDGE.button })));
-    const confirmation = await within(panel).findByText(ACKNOWLEDGE.done('Wed 24 Feb 2027', false), { selector: 'p' });
+    const confirmation = await within(panel).findByText(ACKNOWLEDGE.done('Wed 24 Feb', false), { selector: 'p' });
     await waitFor(() => expect(document.activeElement).toBe(confirmation));
     // the card and its parts set no height of their own (a kit part may style itself)
     expect(panel.hasAttribute('style')).toBe(false);

@@ -122,7 +122,7 @@ export const HOST_COOKIE = { prefix: 'host', path: '/', secure: true, httpOnly: 
 /**
  * `__Host-pms_ui`: the shape of the signed-in person's pages, for the first paint, which draws the page's skeleton before the session read
  * has answered (docs/dev/workspace-ui.md). It holds the capabilities (names of what the person may open) and whether an admin is viewing as
- * them, and nothing else: no name, address or id. Readable by the page, because the page reads it before its first render. A hint for the
+ * them (and when that viewing ends), and nothing else: no name, address or id. Readable by the page, because the page reads it before its first render. A hint for the
  * drawing only: every server check reads the session, never this.
  */
 export const UI_HINT_COOKIE = 'pms_ui';
@@ -363,7 +363,9 @@ export function clearSessionCookie(c: AppContext): void {
 
 /** Writes the page-shape hint from a session answer (API-005 does it on every read, so it follows a change of role). */
 export function setUiHint(c: AppContext, session: Pick<Session, 'capabilities' | 'viewingAs'>): void {
-  setCookie(c, UI_HINT_COOKIE, JSON.stringify({ c: session.capabilities, v: session.viewingAs != null }), UI_HINT);
+  // `x`: when the viewing ends, so a first paint after it has run out draws no bar that would then go (the page skips an expired one)
+  const viewing = session.viewingAs ?? undefined;
+  setCookie(c, UI_HINT_COOKIE, JSON.stringify({ c: session.capabilities, v: viewing !== undefined, ...(viewing === undefined ? {} : { x: viewing.expiresAt }) }), UI_HINT);
 }
 
 export function clearUiHint(c: AppContext): void {

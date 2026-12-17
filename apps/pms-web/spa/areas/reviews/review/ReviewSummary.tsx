@@ -4,8 +4,7 @@
 import type { WsReviewDetail } from '@pms/contracts/api';
 import { SummaryRow } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate } from '../../../format.ts';
-import { shortDay } from '../../_kit/dates.ts';
+import { formatDate, formatDateRange } from '../../../format.ts';
 import { REVIEWS } from '../copy.ts';
 
 const R = REVIEWS.review.summary;
@@ -25,7 +24,7 @@ export function ReviewSummary({ detail, today }: ReviewSummaryProps): ReactNode 
       columns={[
         ...(subject.designation === null ? [] : [{ id: 'role', label: R.role, value: subject.designation }]),
         { id: 'manager', label: R.manager, value: manager?.displayName ?? R.noManager },
-        { id: 'period', label: R.period, value: REVIEWS.period(shortDay(cycle.periodFrom), shortDay(cycle.periodTo)) },
+        { id: 'period', label: R.period, value: formatDateRange(cycle.periodFrom, cycle.periodTo, { today }) },
         { id: 'selfDue', label: R.selfDue, value: dueWords(detail.selfDueOn) },
         { id: 'managerDue', label: R.managerDue, value: dueWords(detail.managerDueOn) },
       ]}

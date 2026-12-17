@@ -6,7 +6,7 @@ import { type ContentKeys, contentKeys, importKeks } from '@pms/platform/crypto/
 import { AppError } from '@pms/platform/errors';
 import { istDate } from '@pms/platform/time';
 import { WORKSPACE_ENDPOINTS, type WsContext, type WsRoute } from '@pms/workspace';
-import { type AppContext, type Bindings, bodyLimit, csrf, origin, principal, rateLimit, readJson, readQuery, requireSession, type RouteDef, sessionKey } from '../http';
+import { type AppContext, type Bindings, bodyLimit, csrf, origin, principal, rateLimit, readJson, readQuery, requireSession, type RouteDef, sessionKey, setUiHintFor } from '../http';
 
 /**
  * The content keys (08 §12.1), as app.ts keeps them for the check-in routes: imported on first use and kept for the
@@ -54,6 +54,9 @@ async function context(c: AppContext, route: WsRoute, keys: (env: Partial<Bindin
   return route.content ? { ...base, keys: await keys(c.env) } : base;
 }
 
+/** Start (API-347) and end (API-348) a viewing as someone. */
+const VIEWING_CHANGES: ReadonlySet<string> = new Set(['API-347', 'API-348']);
+
 function served(route: WsRoute, keys: (env: Partial<Bindings>) => Promise<ContentKeys>): RouteDef {
   const { id, method, path, query, body } = route.contract;
   return {
@@ -71,7 +74,10 @@ function served(route: WsRoute, keys: (env: Partial<Bindings>) => Promise<Conten
           query: query === undefined ? {} : readQuery(c, query),
           body: method === 'POST' && body !== undefined ? await readJson(c, body) : undefined,
         };
-        return c.json((await route.handle(await context(c, route, keys), input)) as object);
+        const answer = (await route.handle(await context(c, route, keys), input)) as object;
+        // starting or ending a viewing changes the bar the next page load draws: the page-shape hint follows it at once, not at the next session read
+        if (VIEWING_CHANGES.has(id)) await setUiHintFor(c, principal(c).sessionIdHash);
+        return c.json(answer);
       },
     ],
   };

@@ -6,8 +6,8 @@ import { INSIGHTS } from '../copy.ts';
 import { PEOPLE_COLUMN_SPECS } from './people/columnSpecs.ts';
 
 /** Nothing to measure yet: the figures stay, and this card says what makes them appear. */
-export function EmptyInsights({ action }: { action: { label: string; onPress: () => void } }): ReactNode {
-  return <EmptyCard heading={INSIGHTS.tabs.overview} info={INSIGHTS.activity.info} icon="line-chart" kind="area" message={INSIGHTS.empty.message} action={action} />;
+export function EmptyInsights({ everyone, action }: { everyone: boolean; action: { label: string; onPress: () => void } }): ReactNode {
+  return <EmptyCard heading={INSIGHTS.tabs.overview} info={INSIGHTS.activity.info} icon="line-chart" kind="area" message={INSIGHTS.empty.message(everyone)} action={action} />;
 }
 
 /** A department with nobody in it (a stale link, or one outside a manager's reach): the way out is every department. */

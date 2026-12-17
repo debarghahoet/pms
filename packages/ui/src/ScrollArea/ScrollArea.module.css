@@ -102,6 +102,12 @@
   .root[data-end]::after {
     opacity: 1;
   }
+  /* a fade is never over the item that has keyboard focus: its ring is whole. It goes at once, with no fade-out to be caught in */
+  .root[data-clear-start]::before,
+  .root[data-clear-end]::after {
+    opacity: 0;
+    transition-property: none;
+  }
 
   .track {
     position: absolute;

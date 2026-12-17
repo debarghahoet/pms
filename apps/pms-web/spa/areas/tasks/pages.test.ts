@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // SCR-02 My tasks (09 §3.3, §3.4, W-01, W-02) on API-007, through the fake Worker (../../testing/checkins.ts), and the
 // proof of concept's loop from it: a manager starts and submits the check-in from their list, and the employee
-// acknowledges it from theirs. The clock is IST's Wed 24 Feb 2027, 10:42. Synthetic data only.
+// acknowledges it from theirs. The clock is IST's Wed 24 Feb, 10:42. Synthetic data only.
 import type { Task } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { announced, heading, mountAnnouncer, mountApp, openApp, unmountAnnouncer
 import { IDS, PEOPLE, checkinWorker, submittedRecord } from '../../testing/checkins.ts';
 import { SESSION, apiError, json, signedIn, type Answer, type FakeWorker } from '../../testing/fakeWorker.ts';
 import { ACKNOWLEDGE, EDITOR, RECORD, WRITE } from '../checkins/copy.ts';
+import { KEPT_FRESH_MS } from '../../shared/load.ts';
 import { SESSION_ENDED_PAGE, SIGN_IN_PAGE } from '../sign-in/copy.ts';
 import { TASKS } from './copy.ts';
 
@@ -283,6 +284,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
     await go('/nowhere');
     up = false;
+    ageKept(); // what this visit read is fresh for a minute: after it, the visit reads again, and this read fails
     await go('/tasks');
     expect(screen.getByText(TASKS.outOfDate)).toBeTruthy();
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
@@ -290,6 +292,9 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     await press(TASKS.reload);
     await waitFor(() => expect(screen.queryByText(TASKS.outOfDate)).toBeNull());
   });
+
+  /** Moves the clock past the minute data read in this visit stays fresh for (shared/load.ts). */
+  const ageKept = (): void => void vi.setSystemTime(Date.now() + KEPT_FRESH_MS + 1);
 
   // A 401 isn't the list's to show: the session flow takes the person to sign in, as from any page (09 §4.1).
   const ENDINGS = [
@@ -339,6 +344,7 @@ describe('SCR-02: loading and errors (09 §3.7; 11 §11.4, §11.6)', () => {
     expect(link(TASKS.hold('Engineer F'))).toBeTruthy();
     await go('/nowhere');
     end();
+    ageKept();
     const shown = await shownDuring(ON_THE_WAY, async () => {
       await act(() => router.navigate({ to: '/tasks' }));
       await heading(title);
@@ -364,7 +370,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     // the write drawer is in parts: the send is on the last one
     while (screen.queryByRole('button', { name: 'Next' }) !== null) await press('Next');
     await press(EDITOR.submit('Engineer C'));
-    expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'))).toBeTruthy();
+    expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb'))).toBeTruthy();
     expect(router.state.location.pathname).toBe(RECORD_PATH);
     expect(await showsDuring(HOLD, () => go('/tasks'))).toBe(false);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title);
@@ -383,7 +389,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     await act(() => fireEvent.keyDown(drawer, { key: 'Escape' }));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('write'));
     expect(router.state.location.search).toMatchObject({ due: 'thisWeek' });
-    await waitFor(() => expect(reads(worker)).toBe(2)); // closing reads the list again: the draft may have been started or changed
+    expect(reads(worker)).toBe(1); // closing reads nothing again: the list was read a moment ago and nothing was written (a write marks it stale, routing/keptFresh.ts)
   });
 
   it("a draft's own record address, and the old start address, both open the drawer over this list in place of their own history entry", async () => {
@@ -433,7 +439,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     expect(described(acknowledge)).toBe('Tech growth check-ins · Due Wed 3 Mar · in 7 days');
     expect(await go(acknowledge.getAttribute('href') ?? '')).toBeTruthy();
     await press(ACKNOWLEDGE.button);
-    expect(await screen.findByText(ACKNOWLEDGE.done('Wed 24 Feb 2027', false), { selector: 'p' })).toBeTruthy();
+    expect(await screen.findByText(ACKNOWLEDGE.done('Wed 24 Feb', false), { selector: 'p' })).toBeTruthy();
     expect(await showsDuring('Acknowledge your check-in', () => go('/tasks'))).toBe(false);
     expect(screen.getByText(startsWith(TASKS.empty))).toBeTruthy();
     expect(reads(worker)).toBe(2);

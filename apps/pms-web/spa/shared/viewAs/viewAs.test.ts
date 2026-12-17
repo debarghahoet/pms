@@ -16,7 +16,7 @@ import { VIEW_AS } from './copy.ts';
 import { useViewOnly, viewOnlyProps } from './hooks.ts';
 import { viewAsNavigation } from './navigation.ts';
 import { ViewAsButton } from './ViewAsButton.tsx';
-import { minutesLeft, viewAsBanner } from './ViewAsBanner.tsx';
+import { minutesLeft, viewAsBanner, viewAsBannerFromHint } from './ViewAsBanner.tsx';
 
 afterEach(() => {
   cleanup();
@@ -96,6 +96,17 @@ describe('the bar', () => {
     await openProbe({});
     expect(document.querySelector('[data-view-as]')).toBeNull();
     expect(viewAsBanner({ person: { id: TARGET.id, displayName: TARGET.displayName, status: 'active' }, viewingAs: null }, signedIn().api)).toBeNull();
+  });
+
+  it('is drawn from the hint before the session answers: the same words and button, the name left blank, the minutes from the hint, and nothing when it has run out', () => {
+    expect(VIEW_AS.banner.viewing(TARGET.displayName)).toBe(`${VIEW_AS.banner.viewingBefore}${TARGET.displayName}${VIEW_AS.banner.viewingAfter}`);
+    expect(viewAsBannerFromHint(null, signedIn().api)).toBeNull();
+    const { container } = render(viewAsBannerFromHint(inMinutes(29.5), signedIn().api) ?? null);
+    const bar = container.querySelector('[data-view-as]');
+    expect(bar?.textContent).toContain('Viewing as ');
+    expect(bar?.textContent).toContain(' · view only · 30 min left');
+    expect(bar?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(1); // where the name will be
+    expect(screen.getByRole('button', { name: VIEW_AS.banner.exit })).toBeTruthy();
   });
 
   it('exits: ends the viewing at the API, then loads the people page afresh', async () => {

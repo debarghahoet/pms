@@ -47,13 +47,43 @@
       mask-image: none;
       overflow-wrap: anywhere;
     }
-    /* a value longer than its 112 wide column ("Share the link yourself") wraps to a second line inside the 136 card (label 30, gap, two lines 40: 78 of 96)
-       rather than being cut at the column's edge; the other columns' values stay one line, at the same top */
-    :global([data-fixed]) .value {
-      white-space: normal;
-      mask-image: none;
+    /* the info icon's button is 24 high and a label's line 16: its box is held to the line's height and the button, centred on it, reaches 4 above and
+       below, so a label with an icon never makes its line taller and starts at the same y as one without, with the others' gap to its value (O-07).
+       The strip's scroll area ends 4 above the labels, so the button's ring is drawn inside it (2, inset) instead of 4 outside: the standard's way for
+       something that sits at a clip edge (ui-standards, States), and whole there */
+    .info {
+      vertical-align: top;
+      block-size: 1lh;                                        /* the label's own line */
+    }
+    .info button:focus-visible {
+      outline-offset: calc(-1 * var(--size-focus-ring));
+    }
+    .list[data-info] .label {
       overflow: visible;
+      mask-image: none;
+    }
+    /* a value wraps instead of fading (O-03), in two lines every value reserves, as the labels do, so the row is level and its height does not
+       depend on the data: "Engineering Manager" in a 133 wide column, "Share the link yourself" in a 112 wide one. Only text longer than two
+       lines fades, at the end of the second line: the mask keeps line one whole and fades line two's last 24 (the value's text is one item of that row) */
+    .list .value {
+      display: grid;                                          /* one row of exactly two lines holds the text: a box of a set height, never more, never less */
+      grid-template-rows: calc(var(--text-md-lh) * 2);
+      white-space: normal;
       overflow-wrap: anywhere;
+    }
+    /* the fade is drawn only on a value that runs past its second line, at the end of that line: line one stays whole and line two's last 24 fade;
+       a value that fits (even one whose second line reaches the edge) is whole */
+    .list .value:not([data-clipped]) {
+      mask-image: none;
+    }
+    .list .value[data-clipped] {
+      mask-image: linear-gradient(var(--color-text), var(--color-text)), linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+      mask-size: 100% var(--text-md-lh);
+      mask-position: 0 0, 0 var(--text-md-lh);
+      mask-repeat: no-repeat;
+    }
+    .list .value[data-clipped]:has(:focus-visible, [data-focus-visible]) {
+      mask-image: none;                                       /* a link in it keeps its whole ring while it has focus */
     }
   }
   /* a fixed row's columns sit in a sideways ScrollArea, which clips: the area reaches 4 past the row on every side (a ring's 2 + 2, one

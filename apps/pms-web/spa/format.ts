@@ -59,24 +59,43 @@ export function daysBetween(from: string, to: string): number {
 }
 
 export interface DateFormatOptions {
-  /**
-   * Dense lists drop the year when it's the current one (09 §9.4), "Fri 26 Feb". Records and anything over 6 months
-   * away keep it, so leave this off for them.
-   */
-  dense?: boolean;
-  /** Today's business date, for `dense`; IST today when left out. */
+  /** Today's business date, to tell the current year from another; IST today when left out. */
   today?: string;
 }
 
-/** A business date: "Sat 12 Dec 2026", or "Fri 26 Feb" in a dense list (09 §9.4). */
-export function formatDate(date: string, { dense = false, today }: DateFormatOptions = {}): string {
+/** A business date with its year always on: "Sat 12 Dec 2026". */
+function formatDateWithYear(date: string): string {
   const parts = dateParts(date);
   if (!parts) throw new RangeError(`formatDate: not a date (${date})`);
   const { weekday, day, year } = partsOf(longDate, parts.ms);
-  const month = MONTHS[parts.month - 1];
+  return `${weekday} ${day} ${MONTHS[parts.month - 1]} ${year}`;
+}
+
+const inThisYear = (date: string, today: string | undefined): boolean => date.slice(0, 4) === (today ?? istToday()).slice(0, 4);
+
+/**
+ * A business date, one form on every screen (09 §9.4): "Fri 26 Feb", and the year ("Fri 26 Feb 2027") only when it is not in the
+ * current one.
+ */
+export function formatDate(date: string, { today }: DateFormatOptions = {}): string {
+  const withYear = formatDateWithYear(date);
+  return inThisYear(date, today) ? withYear.slice(0, -5) : withYear;
+}
+
+/**
+ * The two ends of a range of business dates, written together: with the year on neither when both fall in the current year, and on
+ * both otherwise, never on one end alone ("Wed 1 Jul", "Thu 31 Dec"; "Thu 1 Jan 2026", "Tue 30 Jun 2026").
+ */
+export function formatDateEnds(from: string, to: string, { today }: DateFormatOptions = {}): [string, string] {
   const now = today ?? istToday();
-  const nearThisYear = dense && year === now.slice(0, 4) && Math.abs(daysBetween(now, date)) <= 183;
-  return nearThisYear ? `${weekday} ${day} ${month}` : `${weekday} ${day} ${month} ${year}`;
+  const write = inThisYear(from, now) && inThisYear(to, now) ? (date: string) => formatDate(date, { today: now }) : formatDateWithYear;
+  return [write(from), write(to)];
+}
+
+/** A range of business dates, such as a review cycle's period: "Wed 1 Jul to Thu 31 Dec", with the year on both ends or on neither. */
+export function formatDateRange(from: string, to: string, options: DateFormatOptions = {}): string {
+  const [start, end] = formatDateEnds(from, to, options);
+  return `${start} to ${end}`;
 }
 
 const monthYear = new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -96,9 +115,9 @@ export function formatTime(instant: string): string {
   return `${hour}:${minute} IST`;
 }
 
-/** An instant as a date and a time: "Tue 2 Mar 2027 16:40 IST" (09 §9.1). */
-export function formatDateTime(instant: string): string {
-  return `${formatDate(istDateOf(instant))} ${formatTime(instant)}`;
+/** An instant as a date and a time: "Tue 2 Mar 16:40 IST", the date as every date is written (the year only outside the current one, 09 §9.1). */
+export function formatDateTime(instant: string, options: DateFormatOptions = {}): string {
+  return `${formatDate(istDateOf(instant), options)} ${formatTime(instant)}`;
 }
 
 /**
@@ -106,7 +125,15 @@ export function formatDateTime(instant: string): string {
  * outside the current one. No time and no zone; the activity timelines, which show the order within a day, keep `formatDateTime`.
  */
 export function formatEventDate(instant: string, options: DateFormatOptions = {}): string {
-  return formatDate(istDateOf(instant), { ...options, dense: true });
+  return formatDate(istDateOf(instant), options);
+}
+
+/**
+ * A meeting's day and its start time, one form wherever a meeting is named: "Fri 25 Dec, 10:30 IST". `day` is the date as written (or
+ * "Today" and "Tomorrow", where a screen says those); a meeting with no start time is only its day.
+ */
+export function formatMeetingWhen(day: string, startTime: string | null): string {
+  return startTime === null ? day : `${day}, ${startTime} IST`;
 }
 
 const count = new Intl.NumberFormat(LOCALE);

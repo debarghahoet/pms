@@ -18,9 +18,10 @@ const homeRoute = createRoute({
   // The period is in the address, so a view can be bookmarked and Back returns to the one before.
   validateSearch: homeSearch,
   loaderDeps: ({ search }) => ({ period: search.period }),
-  // Read on every arrival, and a return to the page waits for it as a first visit does: the router's default would
-  // paint the data it kept and then swap in the new (11 §11.4 rule 4).
-  loader: { handler: ({ context, deps }) => loadHome(context.queryClient, context.api, deps.period), staleReloadMode: 'blocking' },
+  // What this visit read in the last minute is kept (shared/load.ts, KEPT_FRESH_MS), so a return to a quarter paints it at once; older, or after a
+  // write, the read runs again and the return waits for it as a first visit does: the router's default would paint the data it kept and then swap
+  // in the new (11 §11.4 rule 4).
+  loader: { handler: ({ context, deps }) => loadHome(context.queryClient, context.api, deps.period, context.session.capabilities), staleReloadMode: 'blocking' },
   pendingComponent: HomePending,
   component: HomePage,
 });

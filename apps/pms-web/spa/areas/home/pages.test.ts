@@ -7,6 +7,7 @@ import { toast } from '@pms/ui';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PAGE_STATES } from '../../shared/copy.ts';
+import { KEPT_FRESH_MS } from '../../shared/load.ts';
 import { VIEW_AS } from '../../shared/viewAs/index.ts';
 import { announced, mountAnnouncer, openApp, unmountAnnouncer } from '../../testing/app.ts';
 import { type FakeWorker, SESSION, apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
@@ -266,7 +267,7 @@ describe('Home: the data', () => {
     expect(months.querySelector('[data-component="column-chart"]')).not.toBeNull();
     expect(months.textContent).toContain('October 2026: 60%');
     // the latest month's column is solid at rest, with its callout, as the grade distribution's largest is; the others are the pale hatch (never all pale, never all solid)
-    const columns = [...months.querySelectorAll('[data-component="column-chart"] svg path[d]')];
+    const columns = [...months.querySelectorAll('[data-component="column-chart"] svg path[d]:not([class*="outline"])')];
     expect(columns.filter((c) => c.getAttribute('fill') === null)).toHaveLength(1);
     expect(columns.at(-1)?.getAttribute('fill')).toBeNull();
     // a chart card's legend line, with its total: how far the columns moved over the months shown (60% in October, 55% now), not the achievement tile's own figure (rule 5.3)
@@ -274,7 +275,7 @@ describe('Home: the data', () => {
     expect(legend.textContent).toBe(`${H.byMonth.series}-5 pts since Oct`);
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
-    expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
+    expect(within(next).getByText('Tomorrow, 15:30 IST')).toBeTruthy();
     // the action items and the overdue count are rows of "Needs your attention", not figures here again (ui-standards 5.3)
     expect(next.textContent).not.toMatch(/action item|overdue/i);
     // every card's menu is its round three-dot button, at its top right
@@ -282,7 +283,7 @@ describe('Home: the data', () => {
   });
 
   it("puts the person's check-in tasks in the same list, from the existing My tasks read", async () => {
-    await openHome(signedIn({}, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) }));
+    await openHome(signedIn({ capabilities: ['tasks.checkins'] }, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) }));
     // five rows show, so a list that fits never scrolls; "View all" opens the rest
     const items = within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(5);
@@ -291,6 +292,21 @@ describe('Home: the data', () => {
     expect(task?.querySelector('a')?.textContent).toMatch(/^Hold the check-in with Tech Engineer B Check-in · (Due|Was due) \w{3} \d+ \w{3}$/); // one form of the date
     expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit?over=%2Fhome`);
     expect(within(section(H.attention.title)).queryByRole('button', { name: /^View all/ })).toBeNull();
+  });
+
+  it('does not ask for check-in tasks without the capability, as while viewing as someone, and says once on the card that they are left out', async () => {
+    const VIEWING: Partial<Session> = { capabilities: [], viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } };
+    const worker = signedIn(VIEWING, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) });
+    await openHome(worker);
+    expect(worker.requests.some((request) => request.url?.includes('/me/tasks'))).toBe(false);
+    const card = section(H.attention.title);
+    expect(within(card).getAllByText(H.attention.checkinsHidden)).toHaveLength(1);
+    expect(card.textContent).not.toContain('Hold the check-in');
+  });
+
+  it('says nothing about check-in to-dos on the attention card when nobody is viewing', async () => {
+    await openHome(signedIn({ capabilities: ['tasks.checkins'] }, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [] })) }));
+    expect(within(section(H.attention.title)).queryByText(H.attention.checkinsHidden)).toBeNull();
   });
 
   it("opens a check-in's drawer over Home when it was started from here, and its address keeps Home as it is", async () => {
@@ -656,6 +672,7 @@ describe('Home: loading and errors', () => {
     const { go } = await openHome(signedIn({}, dashboard(() => (up ? BUSY : apiError('INTERNAL', 500)))));
     await go('/tasks');
     up = false;
+    vi.setSystemTime(Date.now() + KEPT_FRESH_MS + 1); // what this visit read is fresh for a minute: after it, the visit reads again, and this read fails
     await go('/home');
     expect(screen.getByText(PAGE_STATES.outOfDate)).toBeTruthy();
     expect(screen.getByText(H.attention.title)).toBeTruthy();

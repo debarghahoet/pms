@@ -8,8 +8,8 @@
 //
 // Wire it in routing/shell.tsx: banners={<>{environmentBanner()}{viewAsBanner(session, api)}</>}, importing from
 // '../shared/viewAs/ViewAsBanner.tsx' (not the folder's index, which reaches the shell back: a circular import).
-import { Banner, Button, Icon, toast } from '@pms/ui';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { Banner, Button, Icon, SkeletonBar, toast, useClipped } from '@pms/ui';
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Session } from '@pms/contracts/api';
 import { ApiError, type ApiClient } from '../../apiClient.ts';
 import { VIEW_AS, VIEW_ONLY_REASON_ID } from './copy.ts';
@@ -51,12 +51,12 @@ function TimeLeft({ expiresAt }: { expiresAt: string }): ReactElement {
 }
 
 /** Ends the viewing (API-348), then loads the people page afresh: the admin is themselves again. */
-function ExitButton({ api, name }: { api: ApiClient; name: string }): ReactElement {
+function ExitButton({ api, name }: { api: ApiClient; name: string | null }): ReactElement {
   const [pending, setPending] = useState(false);
   return (
     <Button
       size="sm"
-      {...(pending ? {} : { 'aria-label': VIEW_AS.banner.exitAs(name) })} // while busy the name is the pending label's
+      {...(pending || name === null ? {} : { 'aria-label': VIEW_AS.banner.exitAs(name) })} // while busy the name is the pending label's
       isPending={pending}
       pendingLabel={VIEW_AS.banner.exiting}
       onPress={() => {
@@ -75,22 +75,61 @@ function ExitButton({ api, name }: { api: ApiClient; name: string }): ReactEleme
 }
 
 /**
+ * The bar's words. Below 1024 px they have a box of exactly two lines, so the bar's height does not depend on the name's length (the stand-in
+ * before the name is known and the name itself take the same room); the words wrap in it, and only text that runs past line two says so
+ * (`data-clipped`) and fades there.
+ */
+function Words({ name, children }: { name: string | null; children: ReactNode }): ReactElement {
+  const box = useRef<HTMLSpanElement | null>(null);
+  const clipped = useClipped(box, name, 'y');
+  return (
+    <span ref={box} className={styles.words} {...(clipped ? { 'data-clipped': '' } : {})}>
+      {/* one item inside the words' box, so the box can hold it to two lines */}
+      <span>{children}</span>
+    </span>
+  );
+}
+
+/** The bar itself: `name` is null until the session says who is viewed, and its place is held by a blank of about a name's width. */
+function bar(name: string | null, expiresAt: string, api: ApiClient): ReactElement {
+  return (
+    <Banner kind="acting-for" data-view-as="" action={<ExitButton api={api} name={name} />}>
+      <span className={styles.eye}>
+        <Icon name="eye" />
+      </span>
+      <Words name={name}>
+        <span id={VIEW_ONLY_REASON_ID}>
+          {VIEW_AS.banner.viewingBefore}
+          {name === null ? (
+            <span className={styles.nameStand} aria-hidden="true">
+              <SkeletonBar width="100%" />
+            </span>
+          ) : (
+            name
+          )}
+          {VIEW_AS.banner.viewingAfter}
+        </span>
+        {VIEW_AS.banner.separator}
+        <TimeLeft expiresAt={expiresAt} />
+      </Words>
+    </Banner>
+  );
+}
+
+/**
  * The banner element, or null when nobody is viewing as someone. `session.person` is the viewed person (the whole
  * session is theirs); `session.viewingAs` is the admin.
  */
 export function viewAsBanner(session: Pick<Session, 'person' | 'viewingAs'>, api: ApiClient): ReactElement | null {
   const viewing = session.viewingAs;
   if (viewing === null || viewing === undefined) return null;
-  return (
-    <Banner kind="acting-for" data-view-as="" action={<ExitButton api={api} name={session.person.displayName} />}>
-      <span className={styles.eye}>
-        <Icon name="eye" />
-      </span>
-      <span className={styles.words}>
-        <span id={VIEW_ONLY_REASON_ID}>{VIEW_AS.banner.viewing(session.person.displayName)}</span>
-        {VIEW_AS.banner.separator}
-        <TimeLeft expiresAt={viewing.expiresAt} />
-      </span>
-    </Banner>
-  );
+  return bar(session.person.displayName, viewing.expiresAt, api);
+}
+
+/**
+ * The same bar before the session has answered: drawn at its final height on the first paint from the page-shape hint (the viewing's end is
+ * in it, the name is not), so the page is never pushed down when the session arrives. The name fills in then; nothing else changes.
+ */
+export function viewAsBannerFromHint(viewingUntil: string | null, api: ApiClient): ReactElement | null {
+  return viewingUntil === null ? null : bar(null, viewingUntil, api);
 }

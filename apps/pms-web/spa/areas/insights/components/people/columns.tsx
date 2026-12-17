@@ -21,7 +21,7 @@ const CELLS: Record<PeopleColumnId, (row: WsInsightsPerson) => ReactNode> = {
   atRisk: (row) => num(count(row.goalsAtRisk)),
   aligned: (row) => num(shareOrOutOf(row.alignedPercent, row.goals)),
   target: (row) => num(countOrDash(row.targetAchievement, INSIGHTS.tiles.percent)),
-  lastOneOnOne: (row) => num(row.lastOneOnOneOn === null ? INSIGHTS.people.never : formatDate(row.lastOneOnOneOn, { dense: true })),
+  lastOneOnOne: (row) => num(row.lastOneOnOneOn === null ? INSIGHTS.people.never : formatDate(row.lastOneOnOneOn)),
   // none given and none received is no figure, not "0 / 0" (ui-standards, a figure over nothing)
   feedback: (row) => num(row.feedbackGiven === 0 && row.feedbackReceived === 0 ? INSIGHTS.figures.dash : INSIGHTS.people.feedbackPair(count(row.feedbackGiven), count(row.feedbackReceived))),
   review: (row) =>

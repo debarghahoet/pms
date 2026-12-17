@@ -49,6 +49,7 @@
     background-color: var(--color-chart-secondary);
   }
   .mark[data-tone="soft"] {
+    border: var(--size-border) solid var(--color-chart-primary);   /* as the pale columns: the pale fill with a 1 px accent outline */
     background-color: var(--color-chart-primary-soft);
     background-image: repeating-linear-gradient(135deg, var(--color-chart-hatch) 0 var(--size-border), transparent var(--size-border) var(--space-1));
   }

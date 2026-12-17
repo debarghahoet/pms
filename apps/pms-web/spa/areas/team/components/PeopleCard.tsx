@@ -40,7 +40,7 @@ export function PeopleCard({ people, search, today }: PeopleCardProps): ReactNod
         <span className={styles.name}>{m.person.displayName}</span>
       </span>
     ),
-    lastOneOnOne: (m) => (m.lastOneOnOneOn === null ? P.none : formatDate(m.lastOneOnOneOn, { dense: true, today })),
+    lastOneOnOne: (m) => (m.lastOneOnOneOn === null ? P.none : formatDate(m.lastOneOnOneOn, { today })),
     review: (m) => (m.reviewStage === null ? P.none : stageChip(m.reviewStage)),
     progress: (m) =>
       m.goalProgress === null ? (

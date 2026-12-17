@@ -53,7 +53,7 @@ export function TeamTable({ rows, search, viewOnly, isPeriod, empty, onAddEntry,
           {TARGETS.entryDue}
         </span>
       ) : (
-        <Figure>{row.lastEntryOn === null ? TARGETS.team.noEntries : formatDate(row.lastEntryOn, { dense: true })}</Figure>
+        <Figure>{row.lastEntryOn === null ? TARGETS.team.noEntries : formatDate(row.lastEntryOn)}</Figure>
       ),
     actions: (row) => {
       const reason = viewOnly ? { disabledReason: TARGETS.viewOnly } : {};

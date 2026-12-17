@@ -9,6 +9,39 @@
     min-inline-size: 0;
   }
 
+  /* the bar holds its height from the first paint to the loaded page, and its words and its button are one row on one centre line at every
+     width: the words take what the button leaves and wrap (the kit's banner would put the button under them). Below 1024 the words have a box of
+     two lines, always, so a long name never makes the bar taller, and one line of words sits in the middle of it; text that runs past line two
+     fades at the end of line two (marked by the component), as a summary value does. From 1024 the words are one line, whatever the name. */
+  div:global([data-view-as]) {
+    flex-wrap: nowrap;
+  }
+  div:global([data-view-as]) > p {
+    flex-basis: 0;
+  }
+  @media (width < 1024px) {
+    .words {
+      display: grid;                                          /* one row of exactly two lines holds the text */
+      grid-template-rows: calc(var(--text-ui-lh) * 2);
+      align-items: center;
+      overflow: hidden;
+    }
+    .words[data-clipped] {
+      align-items: start;
+      mask-image: linear-gradient(var(--color-info-text), var(--color-info-text)), linear-gradient(to right, var(--color-info-text) calc(100% - var(--space-6)), transparent);
+      mask-size: 100% var(--text-ui-lh);
+      mask-position: 0 0, 0 var(--text-ui-lh);
+      mask-repeat: no-repeat;
+    }
+  }
+
+  /* the name's place before the session says who is viewed: a blank about as wide as a name, on the line's height */
+  .nameStand {
+    display: inline-block;
+    inline-size: 12ch;
+    vertical-align: top;
+  }
+
   /* "29 min left" to "1 min left": tabular figures in a box as wide as the longest, so the words don't shift */
   .time {
     display: inline-block;

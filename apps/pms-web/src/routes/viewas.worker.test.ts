@@ -295,6 +295,21 @@ describe('ending', () => {
     expect(WsViewAsStopped.parse(await (await stop(e, sid)).json())).toEqual({ stopped: false }); // a second press does no harm
   });
 
+  it('keeps the page-shape hint in step: a viewing starts it with its end, stopping and signing out take it away', async () => {
+    const e = testEnv(db);
+    const sid = await adminSession(e);
+    const hintOf = (res: Response): unknown => {
+      const found = (res.headers.get('set-cookie') ?? '').match(/__Host-pms_ui=([^;]*); Path=\/; Secure; SameSite=Lax/);
+      return found === null ? undefined : JSON.parse(decodeURIComponent(found[1] ?? ''));
+    };
+    const started = await start(e, sid, report.id);
+    const until = WsViewAsStarted.parse(await started.json()).expiresAt;
+    expect(hintOf(started)).toEqual({ c: expect.any(Array), v: true, x: until });
+    expect(hintOf(await stop(e, sid))).toEqual({ c: expect.any(Array), v: false });
+    await start(e, sid, report.id, 'A second look, to sign out of');
+    expect((await api(e, '/auth/logout', post(sid))).headers.get('set-cookie')).toMatch(/__Host-pms_ui=; Max-Age=0/);
+  });
+
   it('writes both audit events, as the admin, about the viewed person', async () => {
     const e = testEnv(db);
     const sid = await adminSession(e);

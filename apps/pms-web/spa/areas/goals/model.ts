@@ -64,8 +64,8 @@ export function formatValue(metric: WsOkrMetric, unit: string | null, thousandth
 export const canApprove = (capabilities: readonly string[]): boolean => capabilities.includes('workspace.manager') || capabilities.includes('workspace.admin');
 
 /** A business date from an instant, as lists show it. */
-export const updatedOn = (instant: string): string => formatDate(istDateOf(instant), { dense: true });
+export const updatedOn = (instant: string): string => formatDate(istDateOf(instant));
 
 /** A date range's end as the drawer shows it. */
-export const shortDate = (date: string): string => formatDate(date, { dense: true });
+export const shortDate = (date: string): string => formatDate(date);
 

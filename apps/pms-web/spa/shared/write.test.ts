@@ -6,17 +6,21 @@ import { QueryClientProvider, queryOptions } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRoute, createRouter } from '@tanstack/react-router';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement as h, type ReactNode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ApiError, type ApiClient } from '../apiClient.ts';
 import { createQueryClient } from '../queryClient.ts';
+import { markStaleOnWrites } from '../routing/keptFresh.ts';
 import { rootRoute, signedInLayout } from '../routing/shell.tsx';
 import { type Answer, apiError, on, signedIn } from '../testing/fakeWorker.ts';
 import { PAGE_STATES } from './copy.ts';
-import { type Loaded, loadQuery } from './load.ts';
+import { KEPT_FRESH_MS, type Loaded, loadQuery } from './load.ts';
 import { invalidFields, useWrite, writeMessage } from './write.ts';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const Things = z.strictObject({ items: z.array(z.string()) });
 const THINGS = {
@@ -67,7 +71,7 @@ async function openProbe(answers: Record<string, Answer>) {
   const history = createMemoryHistory({ initialEntries: ['/probe'] });
   const router = createRouter({
     routeTree,
-    context: { queryClient, api: worker.api, system: worker.system },
+    context: { queryClient, api: markStaleOnWrites(worker.api, queryClient), system: worker.system },
     history,
     defaultPendingMs: 50, // the app's is 300: short here, so a slow reload would show the skeleton if anything did
     defaultPendingMinMs: 0,
@@ -187,8 +191,37 @@ describe('loadQuery', () => {
     const queryClient = createQueryClient();
     expect(await loadQuery(queryClient, one(api, 'a'))).toEqual({ data: { name: 'thing a' }, outOfDate: false });
     up = false;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + KEPT_FRESH_MS + 1); // a minute on: what was read is no longer fresh, so the read is made, and fails
     expect(await loadQuery(queryClient, one(api, 'a'))).toEqual({ data: { name: 'thing a' }, outOfDate: true });
     expect(await loadQuery(queryClient, one(api, 'b'))).toEqual({ data: null, outOfDate: false });
+  });
+
+  it('serves what this visit read in the last minute without reading again, and reads again once it is older', async () => {
+    let reads = 0;
+    const { api } = signedIn({}, on(THINGS.one, ({ params }) => ((reads += 1), { name: `thing ${params.id} (read ${reads})` })));
+    const queryClient = createQueryClient();
+    expect(await loadQuery(queryClient, one(api, 'a'))).toEqual({ data: { name: 'thing a (read 1)' }, outOfDate: false });
+    expect(await loadQuery(queryClient, one(api, 'a'))).toEqual({ data: { name: 'thing a (read 1)' }, outOfDate: false });
+    expect(reads).toBe(1);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + KEPT_FRESH_MS + 1);
+    expect((await loadQuery(queryClient, one(api, 'a'))).data).toEqual({ name: 'thing a (read 2)' });
+  });
+
+  it('marks every kept read stale after any write through the client, kept-for-good reads excepted', async () => {
+    let reads = 0;
+    const { api: raw } = signedIn({}, { ...on(THINGS.one, ({ params }) => ((reads += 1), { name: `thing ${params.id} (read ${reads})` })), ...on(THINGS.add, () => ({ items: [] })), ...on(THINGS.list, () => ({ items: [] })) });
+    const queryClient = createQueryClient();
+    const api = markStaleOnWrites(raw, queryClient);
+    await queryClient.fetchQuery({ queryKey: ['kept'], queryFn: () => 'for good', staleTime: Infinity });
+    await loadQuery(queryClient, one(api, 'a'));
+    await api.request(THINGS.list);
+    expect(queryClient.getQueryState(['probe', 'thing', 'a'])?.isInvalidated).toBe(false); // a read is not a write
+    await api.request(THINGS.add, { body: { name: 'x' }, idempotencyKey: 'a-key' });
+    expect(queryClient.getQueryState(['probe', 'thing', 'a'])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(['kept'])?.isInvalidated).toBe(false);
+    expect((await loadQuery(queryClient, one(api, 'a'))).data).toEqual({ name: 'thing a (read 2)' }); // read again on the next arrival
   });
 
   it('turns a missing or forbidden thing into "Page not found" only for a read by id that asks for it', async () => {
