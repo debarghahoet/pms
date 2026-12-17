@@ -172,13 +172,13 @@ const pickerButtons = (root: ParentNode = document) => {
 const names = () => within(section(TEAM.people.title)).getAllByRole('rowheader').map((cell) => (cell.textContent ?? '').replace(/^Person[A-Z]{1,2}/, ''));
 
 describe('My team: the page', () => {
-  it('has the page parts in order: the header, the toolbar, the four figures, then the rows of cards', async () => {
+  it('has the page parts in order: the header, the toolbar, who needs a look and the team, the four figures, then the charts (ui-standards 5.8)', async () => {
     await openTeam(signedIn(MANAGER, team(() => TEAM_DATA)));
     const header = document.querySelector('[data-component="page-header"]') as HTMLElement;
     const toolbar = document.querySelector('[data-component="toolbar"]') as HTMLElement;
     const kpis = document.querySelector('[data-component="kpi-strip"]') as HTMLElement;
     const rows = Array.from(document.querySelectorAll('[data-height]')) as HTMLElement[];
-    const order = [header, toolbar, kpis, ...rows];
+    const order = [header, toolbar, rows[0]!, kpis, rows[1]!];
     for (let i = 1; i < order.length; i += 1) {
       expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, `part ${i}`).toBeTruthy();
     }
@@ -186,9 +186,9 @@ describe('My team: the page', () => {
     expect(document.title).toBe('My team · PMS');
     expect(header.textContent).toContain('3 people'); // one line of meta, with the count
     expect(kpis.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4); // at most four
-    expect(rows.map((row) => [row.getAttribute('data-height'), row.getAttribute('data-columns')])).toEqual([['chart', '2-1'], ['panel', '2-1']]); // 8 and 4 of 12, twice
+    expect(rows.map((row) => [row.getAttribute('data-height'), row.getAttribute('data-columns')])).toEqual([['chart', '1-2'], ['panel', '2-1']]); // 4 and 8 of 12, then 8 and 4
     expect(section(TEAM.people.title)).toBeTruthy();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([TEAM.people.title, TEAM.attention.title, TEAM.progress.title, TEAM.standing.title]);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([TEAM.attention.title, TEAM.people.title, TEAM.progress.title, TEAM.standing.title]);
   });
 
   it('puts the filter and the quarter in the toolbar\'s end, and nothing in its start (ui-standards 3.1)', async () => {
@@ -532,7 +532,7 @@ describe('My team: the empty team, errors and loading', () => {
     const region = document.querySelector('main [aria-busy="true"]') as HTMLElement;
     expect(region.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TEAM.title); // the route's title, at once
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([TEAM.people.title, TEAM.attention.title, TEAM.progress.title, TEAM.standing.title]);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([TEAM.attention.title, TEAM.people.title, TEAM.progress.title, TEAM.standing.title]);
     const shape = (root: ParentNode) => ({
       kpis: root.querySelectorAll('[data-component="kpi-strip-item"]').length,
       rows: Array.from(root.querySelectorAll('[data-height]')).map((row) => `${row.getAttribute('data-height')}/${row.getAttribute('data-columns')}/${row.children.length}`),
@@ -563,7 +563,7 @@ describe('My team: the empty team, errors and loading', () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(350));
     expect(document.querySelector('main [aria-busy="true"]')?.getAttribute('data-skeleton')).toBe('shown');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([TEAM.people.title, TEAM.attention.titleToday, TEAM.progress.title, TEAM.standing.title]);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([TEAM.attention.titleToday, TEAM.people.title, TEAM.progress.title, TEAM.standing.title]);
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
@@ -595,13 +595,15 @@ describe('Person: the page', () => {
     expect(actions.map((b) => b.textContent)).toEqual([PERSON.schedule]);
   });
 
-  it('has the page parts in order: header, the quarter\'s toolbar, four figures, then rows of equal cards', async () => {
+  it('has the page parts in order: header, the quarter\'s toolbar, their goals and targets, the four figures, then rows of equal cards (ui-standards 5.8)', async () => {
     await open();
+    const rows = Array.from(document.querySelectorAll('[data-height]'));
     const parts = [
       document.querySelector('[data-component="page-header"]'),
       document.querySelector('[data-component="toolbar"]'),
+      rows[0],
       document.querySelector('[data-component="kpi-strip"]'),
-      ...Array.from(document.querySelectorAll('[data-height]')),
+      ...rows.slice(1),
     ] as HTMLElement[];
     for (let i = 1; i < parts.length; i += 1) expect(parts[i - 1]!.compareDocumentPosition(parts[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);

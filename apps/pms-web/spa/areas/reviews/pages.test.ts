@@ -211,7 +211,7 @@ describe('My reviews', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(REVIEWS.title);
-    expect(region?.querySelectorAll('[data-component="kpi-strip"]')).toHaveLength(1); // the three figures are one strip
+    expect(region?.querySelectorAll('[data-component="kpi-strip"]')).toHaveLength(0); // the figures come after the cards and are drawn with the data: how many cards there are is the data's
     expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2); // and two review cards
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));

@@ -268,9 +268,8 @@ describe('Targets: loading and errors', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TARGETS.title);
-    expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
-    expect(region?.querySelectorAll('[data-component="kpi-strip"]')).toHaveLength(1); // the four figures are one strip
-    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2); // and two target cards
+    expect(region?.querySelectorAll('[data-component="kpi-strip"]')).toHaveLength(0); // the figures come after the cards and are drawn with the data: how many cards there are is the data's
+    expect(region?.querySelectorAll('[data-component="card"]')).toHaveLength(2); // two target cards
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());

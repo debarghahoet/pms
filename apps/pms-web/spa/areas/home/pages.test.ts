@@ -612,7 +612,7 @@ describe('Home: loading and errors', () => {
     const region = document.querySelector('main [aria-busy="true"]');
     expect(region?.getAttribute('data-skeleton')).toBe('shown');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(H.title); // the route's title, at once
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.progress.title, H.attention.title, H.cycle.title, H.byMonth.title, H.upNext.title]);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.attention.title, H.upNext.title, H.progress.title, H.cycle.title, H.byMonth.title]); // what needs the person first (ui-standards 5.8)
     expect(region?.querySelectorAll('[data-component="kpi-strip-item"]')).toHaveLength(4);
     // the period control is already there, in the same box as the page's: the picker with no quarters and no label
     const skeletonPicker = pickerButtons(region as HTMLElement);
@@ -647,7 +647,7 @@ describe('Home: loading and errors', () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(350));
     expect(document.querySelector('main [aria-busy="true"]')?.getAttribute('data-skeleton')).toBe('shown');
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.progress.title, H.attention.titleToday, H.cycle.title, H.byMonth.title, H.upNext.titleToday]);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h2) => h2.textContent)).toEqual([H.attention.titleToday, H.upNext.titleToday, H.progress.title, H.cycle.title, H.byMonth.title]);
     act(() => answer());
     await act(() => vi.advanceTimersByTimeAsync(250));
     await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());

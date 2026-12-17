@@ -162,11 +162,13 @@ describe('My team: the page\'s parts, from its source', () => {
     const team = read(join(ROOT, 'pages.tsx'));
     expect(team.indexOf('<Toolbar')).toBeGreaterThan(-1);
     expect(team.indexOf('<Toolbar')).toBeLessThan(team.indexOf('<TeamKpis'));
-    expect(team.indexOf('<TeamKpis')).toBeLessThan(team.indexOf('<DashRow'));
+    expect(team.indexOf('<DashRow')).toBeLessThan(team.indexOf('<TeamKpis')); // the job first, the figures after it (ui-standards 5.8)
+    expect(team.indexOf('<Toolbar')).toBeLessThan(team.indexOf('<DashRow'));
     expect([...team.matchAll(/<DashRow/g)]).toHaveLength(2);
     const person = read(join(ROOT, 'person/PersonPage.tsx'));
     expect(person.indexOf('<Toolbar')).toBeLessThan(person.indexOf('<PersonKpis'));
-    expect(person.indexOf('<PersonKpis')).toBeLessThan(person.indexOf('<DashRow'));
+    expect(person.indexOf('<DashRow')).toBeLessThan(person.indexOf('<PersonKpis')); // goals and targets first, the figures after them
+    expect(person.indexOf('<PersonKpis')).toBeLessThan(person.indexOf('<DashRow', person.indexOf('<PersonKpis')));
     expect([...person.matchAll(/<DashRow/g)]).toHaveLength(3);
   });
 

@@ -52,7 +52,6 @@ describe('Reviews: its own chunk', () => {
       'components/ReviewsFrame.tsx',
       'components/layout.tsx',
       'copy.ts',
-      'mine/MineTiles.tsx',
       'model.ts',
       'queries.ts',
       'skeleton.tsx',
