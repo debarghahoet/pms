@@ -7,6 +7,8 @@ export interface PageHeaderProps {
   title: string;
   /** The document title's page part, when it should be shorter than the h1. " · PMS" is added (09 §10.2, 2.4.2). */
   documentTitle?: string;
+  /** What the screen is for, in the reader's words: one muted line under the title (ui-standards 5.8). Static copy, so a skeleton draws it from the first paint. */
+  purpose?: string;
   /** "‹ My tasks" (09 W-03): one back link, no breadcrumbs. */
   back?: { href: string; label: string };
   /** The status slot: chips, badges and markers from the screen, so this L2 card imports no L3 one. */
@@ -26,7 +28,7 @@ export interface PageHeaderProps {
  * comes with the page's main response, so it is in the first paint (LS-1). The `h1` takes
  * programmatic focus (`tabIndex={-1}`): a dismissed banner sends focus to it (11 §15.2).
  */
-export function PageHeader({ title, documentTitle, back, status, meta, stamp, actions, reserveMeta = false }: PageHeaderProps): ReactElement {
+export function PageHeader({ title, documentTitle, purpose, back, status, meta, stamp, actions, reserveMeta = false }: PageHeaderProps): ReactElement {
   const page = documentTitle ?? title;
   useEffect(() => {
     document.title = `${page} · PMS`;
@@ -39,6 +41,7 @@ export function PageHeader({ title, documentTitle, back, status, meta, stamp, ac
         {/* the title and its line are one block, so on a narrow screen the actions wrap under both, never between them */}
         <div className={styles.heading}>
           <h1 className={styles.title} tabIndex={-1}>{title}</h1>
+          {purpose ? <p className={styles.purpose} data-purpose="">{purpose}</p> : null}
           {status || meta || reserveMeta ? (
             <div className={styles.meta} {...(status || meta ? {} : { 'aria-hidden': true })}>
               {status}

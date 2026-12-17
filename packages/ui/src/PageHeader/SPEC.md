@@ -7,7 +7,8 @@
 ## 2. Anatomy
 - `<header data-component="page-header">`: back Link (`variant="back"`) · title row (`h1`, page actions) · status and meta row (the screen's chips and badges, then one muted line) · stamp (DataStamp, reports).
 - Built on: native `<header>` and `<h1>`; Link (CMP-02). The status slot and stamp take nodes from the screen, so this L2 card imports no L3 one (12).
-- DOM order = reading order: back, title, actions, status, meta, stamp.
+- Optional `purpose` (ui-standards 5.8): one muted line under the title saying what the screen is for. Static copy, never data, so a skeleton page passes the same words and draws it from the first paint.
+- DOM order = reading order: back, title, purpose, actions, status, meta, stamp.
 
 ## 3. Tokens
 | Part | Property | Token |
@@ -16,6 +17,7 @@
 | title | font | --text-page-title* |
 | title focus-visible | outline | --size-focus-ring solid --color-focus-ring, offset --size-focus-ring-offset |
 | meta line | font, color | --text-ui*; --color-text-muted |
+| purpose line | font, color | --text-ui*; --color-text-muted |
 
 ## 4. Variants and sizes
 12's variants are slot combinations, so there's no variant prop:
@@ -55,7 +57,7 @@ Its controls are md; the back link is 44 px tall on touch (Link).
 - "Say who and when" (09 §9.1). The kit holds no words; " · PMS" is the document title's suffix.
 
 ## 11. Tests
-- `PageHeader.test.ts`: one `h1` in the header, focusable from code, and the document title; the order back, title, actions, status, meta, stamp, and a `documentTitle`; rows with nothing in them aren't rendered.
+- `PageHeader.test.ts`: the purpose line sits right under the `h1` in muted `--text-ui` and is left out when not given; one `h1` in the header, focusable from code, and the document title; the order back, title, actions, status, meta, stamp, and a `documentTitle`; rows with nothing in them aren't rendered.
 
 ## 12. Inventory record
 - Status: built, gate G1a, owner role Build lead.

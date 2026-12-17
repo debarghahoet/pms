@@ -60,4 +60,18 @@ describe('PageHeader (CMP-28)', () => {
     expect(document.querySelector('header')?.children).toHaveLength(1);
     expect(document.querySelectorAll('[class*="meta"]')).toHaveLength(1); // the room is kept, with nothing in it
   });
+  it('draws one muted purpose line right under the title, before the status and meta line (ui-standards 5.8)', async () => {
+    render(h(PageHeader, { title: 'Goals', purpose: 'Your goals this quarter. Keep their progress up to date.', status: h('span', null, 'Open'), meta: 'Q1' }));
+    const line = document.querySelector('[data-purpose]');
+    expect(line?.tagName).toBe('P');
+    expect(line?.textContent).toBe('Your goals this quarter. Keep their progress up to date.');
+    expect(line?.previousElementSibling?.tagName).toBe('H1');
+    expect(line?.nextElementSibling?.textContent).toBe('OpenQ1');
+    cleanup();
+    render(h(PageHeader, { title: 'Goals' }));
+    expect(document.querySelector('[data-purpose]')).toBeNull();
+    const css = await moduleCss(new URL('./PageHeader.module.css', import.meta.url));
+    expect(declarations(css, '.purpose').join(' ')).toMatch(/color:\s*var\(--color-text-muted\)/);
+    expect(declarations(css, '.purpose').join(' ')).toMatch(/font-size:\s*var\(--text-ui\)/);
+  });
 });

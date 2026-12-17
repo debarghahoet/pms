@@ -10,7 +10,9 @@ import styles from './layout.module.css';
 
 export type PageWidth = 'wide' | 'measure';
 
-export interface PageProps extends PageHeaderProps {
+export interface PageProps extends Omit<PageHeaderProps, 'purpose'> {
+  /** What the screen is for, in the reader's words (ui-standards 5.8): one muted line under the title, drawn in the skeleton too. Required on every page. */
+  purpose: string;
   /** `wide` for dashboards and lists (the shell's content box, fluid below it); `measure` for forms and reading. */
   width?: PageWidth;
   /**
@@ -317,6 +319,8 @@ export function SkeletonRows({ count = SKELETON_ROWS }: { count?: number }): Rea
 export interface PageSkeletonProps {
   /** The route's title, shown at once: the same words the loaded page's `<h1>` starts with. */
   title: string;
+  /** The loaded page's purpose line, word for word. */
+  purpose: string;
   width?: PageWidth;
   /** What the loaded page mostly is: a grid of cards, or a list. */
   layout?: 'cards' | 'list';
@@ -328,9 +332,9 @@ export interface PageSkeletonProps {
  * The standard `pendingComponent` for a route: the page's header, then a busy region of stand-ins. The router shows
  * it once a load has taken 300 ms. A page whose boxes differ from these writes its own with `<Page busy>`.
  */
-export function PageSkeleton({ title, width = 'wide', layout = 'cards', columns = 3 }: PageSkeletonProps): ReactElement {
+export function PageSkeleton({ title, purpose, width = 'wide', layout = 'cards', columns = 3 }: PageSkeletonProps): ReactElement {
   return (
-    <Page title={title} width={width} busy>
+    <Page title={title} purpose={purpose} width={width} busy>
       {layout === 'cards' ? <SkeletonCards count={columns} columns={columns} /> : <SkeletonRows />}
     </Page>
   );

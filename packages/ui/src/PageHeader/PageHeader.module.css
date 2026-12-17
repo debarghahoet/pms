@@ -44,6 +44,17 @@
     outline: var(--size-focus-ring) solid var(--color-focus-ring);
     outline-offset: var(--size-focus-ring-offset);
   }
+  /* the purpose line (ui-standards 5.8): what the screen is for, one muted line under the title; it wraps on a phone, never cuts */
+  .purpose {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-ui);
+    font-weight: var(--text-ui-weight);
+    line-height: var(--text-ui-lh);
+    letter-spacing: var(--text-ui-tracking);
+    overflow-wrap: anywhere;
+  }
   .actions {
     display: flex;
     flex-wrap: wrap;
