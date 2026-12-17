@@ -139,6 +139,15 @@ describe('DataTable', () => {
       expect(navigate.mock.calls[0]?.[0]).toBe('/people/p1');
     });
 
+    it('follows it when the table sits in a box that is itself a tab stop (a card\'s scroll area), wherever on the row the click lands', () => {
+      const navigate = vi.fn();
+      const rowHref = (p: Person): string | undefined => (p.id === 'p1' ? `/people/${p.id}` : undefined);
+      render(h(RouterProvider, { navigate, children: h('div', { tabIndex: 0, role: 'region', 'aria-label': 'Card' }, table({ rowHref })) }));
+      for (const cell of ['Tech', 'Tech Manager A']) fireEvent.click(screen.getByText(cell).closest('td, th')!);
+      fireEvent.click(screen.getAllByRole('row')[1]!);
+      expect(navigate).toHaveBeenCalledTimes(3);
+    });
+
     it('does not follow it for a click inside something the row opened in a portal (a dialog, a menu)', () => {
       const navigate = vi.fn();
       const columns: DataTableColumn<Person>[] = [
