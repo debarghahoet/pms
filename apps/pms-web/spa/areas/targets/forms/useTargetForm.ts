@@ -5,6 +5,7 @@ import { WS_TARGET_MAX_SUBJECTS } from '@pms/contracts/api';
 import { toast } from '@pms/ui';
 import { useState } from 'react';
 import { istToday } from '../../../format.ts';
+import { ApiError } from '../../../apiClient.ts';
 import { invalidFields, useWrite, writeMessage } from '../../../shared/write.ts';
 import { TARGETS } from '../copy.ts';
 import { createTargets, updateTarget, WRITE_REFRESH } from '../queries.ts';
@@ -28,6 +29,12 @@ export interface TargetForm {
   readonly submit: (subjects?: readonly string[]) => void;
   readonly reset: () => void;
   readonly isPending: boolean;
+}
+
+/** The reason the server gave for refusing the goal (`details.code`), or the one sentence for a reason this build does not know. */
+function refusalCode(error: unknown): keyof typeof TARGETS.form.errors.goal {
+  const code = error instanceof ApiError && typeof error.details === 'object' && error.details !== null ? (error.details as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && code in TARGETS.form.errors.goal ? (code as keyof typeof TARGETS.form.errors.goal) : 'other';
 }
 
 const FIELDS_OF: Record<TargetPart, readonly (keyof TargetErrors)[]> = { what: ['metric', 'target'], when: ['label', 'dates'] };
@@ -84,8 +91,10 @@ export function useTargetForm(kind: 'create' | 'edit', targetId: string | undefi
   };
 
   const server = invalidFields(save.error);
+  const goalRefusal = server.includes('objectiveId') ? refusalCode(save.error) : null;
   const serverErrors: TargetErrors = {
     ...(server.includes('periodTo') || server.includes('periodFrom') ? { dates: TARGETS.form.errors.dates } : {}),
+    ...(goalRefusal === null ? {} : { goal: TARGETS.form.errors.goal[goalRefusal] }),
     ...(server.includes('subjectPersonIds') || server.includes('metricName') ? { exists: kind === 'edit' ? TARGETS.form.errors.existsEdit : TARGETS.form.errors.exists } : {}),
   };
   return {

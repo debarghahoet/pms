@@ -28,6 +28,15 @@ export function subjectsQuery(api: ApiClient) {
   });
 }
 
+/** The goals a target for these people may count toward in this period (the form's Goal field). Read when the field is on screen. */
+export function goalChoicesQuery(api: ApiClient, subjects: readonly string[], periodFrom: string, periodTo: string) {
+  return queryOptions({
+    queryKey: ['targets', 'goals', [...subjects].sort().join(','), periodFrom, periodTo] as const,
+    queryFn: async ({ signal }) =>
+      (await api.request(WS_TARGETS_ENDPOINTS['API-228'], { query: { subjectPersonIds: [...subjects].sort().join(','), periodFrom, periodTo }, signal })).data,
+  });
+}
+
 export function detailQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: ['targets', 'detail', id] as const,
@@ -85,8 +94,8 @@ export async function loadTargets(
 // ---------------------------------------------------------------------------------------------------------------
 // Writes: each is `useWrite`'s `send`, so a form shows the result and owns its words.
 
-/** Besides the page's own loader, a write refreshes the targets read elsewhere (the drawer, the forms) and home's figures. */
-export const WRITE_REFRESH = [['targets'], ['home']] as const;
+/** Besides the page's own loader, a write refreshes the targets read elsewhere (the drawer, the forms) and the figures that count a target toward a goal: Home's, My team's and the goals'. */
+export const WRITE_REFRESH = [['targets'], ['home'], ['goals'], ['team']] as const;
 
 /** API-227: a value for a date, which replaces an earlier entry for that date. */
 export const addEntry = (api: ApiClient, variables: { readonly id: string; readonly body: WsTargetEntryBody }, idempotencyKey: string) =>

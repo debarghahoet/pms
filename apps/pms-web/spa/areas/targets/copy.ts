@@ -171,6 +171,14 @@ export const TARGETS = {
     periodFrom: 'Starts on',
     periodTo: 'Ends on',
     periodRange: 'Up to 400 days.',
+    goal: 'Goal (optional)',
+    goalHelp: "Its achievement, up to 100%, becomes part of this goal's progress.",
+    noGoal: 'No goal',
+    goalLoading: 'Loading goals…',
+    goalNone: 'No goals fit these people and dates.',
+    /** What a choice's second line names: its level. A department goal names the department. */
+    goalLevel: { company: 'Company', individual: 'Personal' },
+    summaryGoal: 'Counts toward',
     periods: { month: 'This month', nextMonth: 'Next month', quarter: 'This quarter', custom: 'Custom dates' },
     next: 'Next',
     back: 'Back',
@@ -198,6 +206,14 @@ export const TARGETS = {
       label: 'Name the period, up to 40 characters.',
       dates: "Pick the first and last day. The last day can't be before the first. The period can be at most 400 days, and it must still cover every entry already added.",
       existsEdit: 'This person already has another target with this metric and period. Change the metric or the period.',
+      /** One sentence for each reason the server refuses a goal (its `details.code`). */
+      goal: {
+        goal_unknown: "This goal isn't available. Choose another goal, or none.",
+        goal_not_active: 'This goal is no longer active. Choose another goal, or none.',
+        goal_period: "This goal's quarter doesn't overlap the target's dates. Choose another goal, or change the dates.",
+        goal_not_theirs: "The people you chose don't all work toward this goal. Choose a company goal, their department's, or their own.",
+        other: "This goal can't be used. Choose another goal, or none.",
+      },
     },
   },
 
@@ -212,6 +228,7 @@ export const TARGETS = {
     aggregation: 'Entries combined as',
     cadence: 'Entries due',
     setBy: 'Set by',
+    countsToward: 'Counts toward',
     entries: 'Entries',
     entriesCaption: 'Entries for this target',
     entryDate: 'Date',

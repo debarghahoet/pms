@@ -18,7 +18,12 @@ export interface TargetValues {
   periodTo: string;
   /** In the unit's own figures (the API takes thousandths); null while the field is empty. */
   targetValue: number | null;
+  /** The goal it counts toward: a goal's id, or `NO_GOAL`. */
+  goal: string;
 }
+
+/** The Goal field's "No goal": the target counts toward no goal. */
+export const NO_GOAL = 'none';
 
 /** A new target's defaults: this month, a number, higher is better, the sum of daily entries. */
 export function newValues(today: string): TargetValues {
@@ -34,6 +39,7 @@ export function newValues(today: string): TargetValues {
     periodFrom: month?.from ?? today,
     periodTo: month?.to ?? today,
     targetValue: null,
+    goal: NO_GOAL,
   };
 }
 
@@ -49,9 +55,10 @@ export const valuesOf = (target: WsTarget): TargetValues => ({
   periodFrom: target.periodFrom,
   periodTo: target.periodTo,
   targetValue: target.targetValue / 1000,
+  goal: target.goal?.id ?? NO_GOAL,
 });
 
-export type TargetErrors = Partial<Record<'metric' | 'target' | 'label' | 'dates' | 'exists', string>>;
+export type TargetErrors = Partial<Record<'metric' | 'target' | 'label' | 'dates' | 'exists' | 'goal', string>>;
 
 /** What is wrong with the values, by field; empty when they can be sent. */
 export function checkValues(values: TargetValues): TargetErrors {
@@ -76,4 +83,5 @@ export const bodyOf = (values: TargetValues & { targetValue: number }): WsTarget
   periodFrom: values.periodFrom,
   periodTo: values.periodTo,
   targetValue: toThousandths(values.targetValue),
+  objectiveId: values.goal === NO_GOAL ? null : values.goal,
 });

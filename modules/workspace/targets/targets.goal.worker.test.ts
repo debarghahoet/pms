@@ -27,7 +27,7 @@ const goals = async <T>(who: Who, id: string, input: { params?: Record<string, s
 const targets = async <T>(who: Who, id: string, input: { params?: Record<string, string>; query?: Record<string, string>; body?: unknown } = {}): Promise<T> => call<T>(targetsEndpoints, id, await org.ctx(who), input);
 const create = (who: Who, subjects: readonly string[], more: Record<string, unknown> = {}) => targets<{ ids: string[] }>(who, 'API-224', { body: { ...LEADS, subjectPersonIds: subjects, ...more } });
 const update = (who: Who, id: string, more: Record<string, unknown> = {}) => targets<{ id: string }>(who, 'API-225', { params: { id }, body: { ...LEADS, ...more } });
-const choices = async (who: Who, subjects: readonly string[], from = LEADS.periodFrom, to = LEADS.periodTo): Promise<string[]> =>
+const choices = async (who: Who, subjects: readonly string[], from: string = LEADS.periodFrom, to: string = LEADS.periodTo): Promise<string[]> =>
   (await targets<WsTargetGoalChoices>(who, 'API-228', { query: { subjectPersonIds: subjects.join(','), periodFrom: from, periodTo: to } })).items.map((g) => g.title);
 const refusedWith = (promise: Promise<unknown>, code: string) =>
   expect(promise).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { fields: ['objectiveId'], code } });
