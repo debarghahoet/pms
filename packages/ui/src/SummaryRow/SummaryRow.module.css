@@ -47,10 +47,12 @@
       mask-image: none;
       overflow-wrap: anywhere;
     }
-    /* the info icon's button is 24 high and a label's line 16: its box is held to the line's height and the button, centred in it, reaches 4 past
-       the line above and below, so a label with an icon never makes its line taller and starts at the same y as one without, with the others' gap to
-       its value (O-07). The label does not clip, so the button's focus ring is whole */
+    /* the info icon's button is 24 high and a label's line 16: its box is held to the line's height, the button at its top, reaching 8 below the line, so a
+       label with an icon never makes its line taller and starts at the same y as one without, with the others' gap to its value (O-07). It sits at the
+       line's top, not centred on it, because the strip's scroll area ends 4 above the labels: the button's ring (4 outside it) is whole there. The
+       label does not clip, so the ring is whole at the foot too */
     .info {
+      align-items: flex-start;
       vertical-align: top;
       block-size: 1lh;                                        /* the label's own line */
     }

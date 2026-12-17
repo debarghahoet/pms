@@ -65,7 +65,7 @@ export const loadObjective = (queryClient: QueryClient, api: ApiClient, id: stri
   loadQuery(queryClient, objectiveQuery(api, id), { missing: 'page' });
 ```
 
-`loadQuery` (`shared/load.ts`) reads afresh on every arrival and answers `{ data, outOfDate }`:
+`loadQuery` (`shared/load.ts`) answers `{ data, outOfDate }`. What this visit read in the last minute (`KEPT_FRESH_MS`) is served as it is, so a return to a page paints at once with no skeleton; older, it reads again and the page waits for it as a first visit does. Every write through the client marks all kept reads stale (`routing/keptFresh.ts`), so what a write changed is read again on the next arrival:
 
 | Loader data | The page shows |
 |---|---|
@@ -79,7 +79,7 @@ A loader that needs two reads awaits both with `Promise.all` and returns both re
 
 ## 3. Writing
 
-Every write is a POST through `useWrite` (`shared/write.ts`). It sends one request with a new `Idempotency-Key`, then runs this page's loaders again, then calls `onDone`. The button stays busy until the new data has been read.
+Every write is a POST through `useWrite` (`shared/write.ts`). It sends one request with a new `Idempotency-Key` (which marks every kept read stale), then runs this page's loaders again, then calls `onDone`. The button stays busy until the new data has been read.
 
 ```tsx
 const save = useWrite(
