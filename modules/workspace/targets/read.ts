@@ -7,11 +7,13 @@ import { achievementOf, actualOf, elapsedOf, type EntryStats, entryDueOf, NO_ENT
 export const TARGET_FROM = `ws_target t
   JOIN person s ON s.id = t.subject_person_id
   LEFT JOIN org_unit u ON u.id = s.department_id
-  JOIN person sb ON sb.id = t.set_by_person_id`;
+  JOIN person sb ON sb.id = t.set_by_person_id
+  LEFT JOIN ws_objective g ON g.id = t.objective_id AND NOT (g.state = 'draft' OR (g.state = 'cancelled' AND g.approval_state IN ('draft','submitted','returned')))`;
 
 export const TARGET_COLUMNS = `t.id, t.metric_name, t.unit, t.direction, t.aggregation, t.cadence, t.period_label, t.period_from, t.period_to,
-  t.target_value, t.state, t.set_by_person_id, sb.display_name AS set_by_name,
-  s.id AS subject_id, s.display_name AS subject_name, s.designation AS subject_designation, u.id AS department_id, u.name AS department_name`;
+  t.target_value, t.state, t.objective_id, t.set_by_person_id, sb.display_name AS set_by_name,
+  s.id AS subject_id, s.display_name AS subject_name, s.designation AS subject_designation, u.id AS department_id, u.name AS department_name,
+  g.id AS goal_id, g.title AS goal_title, g.level AS goal_level`;
 
 export interface TargetRow {
   readonly id: string;
@@ -25,6 +27,8 @@ export interface TargetRow {
   readonly period_to: string;
   readonly target_value: number;
   readonly state: WsTarget['state'];
+  /** The goal it counts toward, whether or not the caller may read that goal. */
+  readonly objective_id: string | null;
   readonly set_by_person_id: string;
   readonly set_by_name: string;
   readonly subject_id: string;
@@ -32,6 +36,10 @@ export interface TargetRow {
   readonly subject_designation: string | null;
   readonly department_id: string | null;
   readonly department_name: string | null;
+  /** The goal it counts toward, where the goal is not a private one (a draft, or a cancelled one never approved): null otherwise. */
+  readonly goal_id: string | null;
+  readonly goal_title: string | null;
+  readonly goal_level: 'company' | 'department' | 'individual' | null;
 }
 
 /** The SQL condition for a scope and the parameters it binds (a statement refuses parameters it does not name). */
@@ -115,6 +123,7 @@ function toTarget(ctx: WsContext, row: TargetRow, stats: EntryStats, trend: numb
     periodTo: row.period_to,
     targetValue: row.target_value,
     state: row.state,
+    goal: row.goal_id === null || row.goal_title === null || row.goal_level === null ? null : { id: row.goal_id, title: row.goal_title, level: row.goal_level },
     actualValue: actual,
     achievementPercent: achievement,
     elapsedPercent: elapsed,

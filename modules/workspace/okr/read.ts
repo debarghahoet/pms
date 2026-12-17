@@ -2,6 +2,7 @@
 // and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
 import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrGoalRef, type WsOkrObjectiveSummary, type WsOkrRowCan, type WsOkrWeekly } from '@pms/contracts/api';
 import {
+  allReports,
   endpoint,
   managerChain,
   notFound,
@@ -36,6 +37,7 @@ import {
   maySelfDecide,
 } from './data.ts';
 import { keyResultProgress, parsePeriod, periodOf, shiftPeriod, wholePercent } from './progress.ts';
+import { measureTargets, targetRows } from '../targets/read.ts';
 import type { DatedEntry } from '../targets/measure.ts';
 import { settleLastWeek, type WeeklyKeyResult, type WeeklyTarget, type WeeklyTargets, type WeeklyUpdate, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
 
@@ -305,6 +307,10 @@ export const readEndpoints: readonly WsRoute[] = [
       ),
     ]);
     const universe = toUniverse(universeObjectives ?? [], universeKrs ?? [], universeTargets ?? []);
+    // the targets that count toward it: every active one counts in its progress, but only those the caller may read are listed (a person's own, their reports', an admin's)
+    const attached = await targetRows(ctx, `t.objective_id = :goal AND t.state = 'active'`, 's.display_name, t.metric_name, t.id', { goal: row.id }, 200);
+    const reach = ctx.actor.isAdmin ? null : new Set([me, ...(await allReports(ctx, me))]);
+    const listed = await measureTargets(ctx, attached.filter((t) => reach === null || reach.has(t.subject_id)));
     const basis = await writeBasis(ctx, row);
     const can = rowCan(row, { me, basis, manager: rel.manager, selfDecide: row.owner_person_id === me && row.state === 'draft' && row.approval_state === 'submitted' && (await maySelfDecide(ctx)), admin: ctx.actor.isAdmin });
     // the aligned goals, the parent and the chain above it: one read of the caller's reach for all of them, so a hop to any holds its footer
@@ -348,6 +354,16 @@ export const readEndpoints: readonly WsRoute[] = [
           canUpdate: row.state === 'active' && (mayUpdateAll || String(k.owner_person_id) === me),
         };
       }),
+      targets: listed.map((t) => ({
+        id: t.id,
+        metricName: t.metricName,
+        subject: { id: t.subject.id, displayName: t.subject.displayName },
+        periodLabel: t.periodLabel,
+        achievementPercent: t.achievementPercent,
+        elapsedPercent: t.elapsedPercent,
+        pace: t.pace,
+      })),
+      targetCount: attached.length,
       parent: parent === undefined ? null : goalRef(parent, cans),
       ancestors: (ancestorRows ?? []).map((a) => goalRef(a, cans)),
       children: (childRows ?? []).map((child) => toRow(child, universe, cans.get(String(child.id)) as WsOkrRowCan)),
