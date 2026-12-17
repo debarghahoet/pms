@@ -152,7 +152,7 @@ const [owner, setOwner] = useState<PickedPerson | null>(null);   // { id, displa
 Everything comes from `shared/layout.tsx` and `@pms/ui`. Write CSS only for what neither has.
 
 ```tsx
-<Page title={GOALS.title} actions={<Button variant="primary">{GOALS.create}</Button>}>
+<Page title={GOALS.title} purpose={GOALS.purpose} actions={<Button variant="primary">{GOALS.create}</Button>}>
   <CardGrid columns={4} dense>
     <StatTile label="On track" value="7" unit="of 12" />
   </CardGrid>
@@ -166,7 +166,7 @@ Everything comes from `shared/layout.tsx` and `@pms/ui`. Write CSS only for what
 
 | Need | Use |
 |---|---|
-| The page frame and its one `<h1>` | `Page` (`width="wide"` by default; `"measure"`, 640 px, for forms and reading). It takes PageHeader's props: `title`, `back`, `actions`, `status`, `meta` |
+| The page frame and its one `<h1>` | `Page` (`width="wide"` by default; `"measure"`, 640 px, for forms and reading). It takes PageHeader's props: `title`, `purpose` (required: one muted line saying what the screen is for, in the reader's words, ui-standards 5.8; the skeleton passes the same words), `back`, `actions`, `status`, `meta`. Under the header, the screen's job comes first and its summary figures after it |
 | A titled block, with one optional action | `Section` |
 | Cards or tiles in equal columns | `CardGrid`: as many equal columns as fit, up to `columns` (2, 3 or 4), each at least 200 px wide (160 px with `dense`). It has no breakpoints: beside the sidebar, the window's width is not the page's |
 | A page's summary strip of 3 or 4 figures | `Kpi` from `areas/_kit` in a `CardGrid`: a headline figure, a comparison line, an optional meter or sparkline, and a link to the records it counts |
