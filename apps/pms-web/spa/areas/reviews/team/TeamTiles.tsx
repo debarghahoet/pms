@@ -19,7 +19,7 @@ const T = REVIEWS.team.tiles;
 export function sharedDueNote(items: WsReviewTeam['items'], state: WsReviewState, today: string): string {
   const { shared, due, done } = sharedDue(items, state);
   if (!shared || due === null) return '';
-  const words = formatDate(due, { dense: true, today });
+  const words = formatDate(due, { today });
   return !done && isOverdue(due, today) ? REVIEWS.overdue(words) : REVIEWS.due(words);
 }
 

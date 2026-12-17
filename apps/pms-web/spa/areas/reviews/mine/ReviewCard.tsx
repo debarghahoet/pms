@@ -3,7 +3,7 @@
 import type { WsReviewMineItem } from '@pms/contracts/api';
 import { Card } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate, formatEventDate } from '../../../format.ts';
+import { formatDate, formatDateRange, formatEventDate } from '../../../format.ts';
 import { GradeChip, StageChip } from '../components/chips.tsx';
 import { DueText } from '../components/DueText.tsx';
 import { ChipRow, Muted, Note } from '../components/layout.tsx';
@@ -14,7 +14,7 @@ import { StateChip } from '../../../shared/status/StateChip.tsx';
 
 /** What the card says in a sentence about the review's next step. */
 function nextNote(item: WsReviewMineItem, today: string): string {
-  if (item.next === 'write_self') return REVIEWS.mine.nextNote.write_self(item.selfDueOn === null ? REVIEWS.noDue.toLowerCase() : formatDate(item.selfDueOn, { dense: true, today }));
+  if (item.next === 'write_self') return REVIEWS.mine.nextNote.write_self(item.selfDueOn === null ? REVIEWS.noDue.toLowerCase() : formatDate(item.selfDueOn, { today }));
   if (item.next === 'wait') return REVIEWS.mine.nextNote.wait[item.cycle.state];
   return REVIEWS.mine.nextNote[item.next];
 }
@@ -28,7 +28,7 @@ export function ReviewCard({ item, today }: { item: WsReviewMineItem; today: str
       href={reviewHref(item.id)}
     >
       <div className={styles.cardBody}>
-        <Muted as="p">{REVIEWS.period(formatDate(item.cycle.periodFrom, { dense: true, today }), formatDate(item.cycle.periodTo, { dense: true, today }))}</Muted>
+        <Muted as="p">{formatDateRange(item.cycle.periodFrom, item.cycle.periodTo, { today })}</Muted>
         <ChipRow>
           <StageChip state={item.cycle.state} />
           {needsYou(item) ? <StateChip kind="reviewNext" state={item.next}>{REVIEWS.mine.next[item.next]}</StateChip> : null}

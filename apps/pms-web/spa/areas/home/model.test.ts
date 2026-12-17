@@ -57,7 +57,7 @@ describe('dates in words', () => {
 
   it('says today, tomorrow or the date, with the time in IST when there is one', () => {
     expect(whenText(TODAY, TODAY, null)).toBe('Today');
-    expect(whenText('2026-12-10', TODAY, '15:30')).toBe('Tomorrow at 15:30 IST');
+    expect(whenText('2026-12-10', TODAY, '15:30')).toBe('Tomorrow, 15:30 IST');
     expect(whenText('2026-12-14', TODAY, null)).toBe('Mon 14 Dec');
   });
 });

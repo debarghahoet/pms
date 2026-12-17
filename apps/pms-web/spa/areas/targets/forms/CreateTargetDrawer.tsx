@@ -3,7 +3,7 @@
 import { toThousandths, WS_TARGET_MAX_SUBJECTS } from '@pms/contracts/api';
 import { Button, Drawer, StepButtons, SummaryList } from '@pms/ui';
 import { type ReactNode, useRef, useState } from 'react';
-import { formatDate, istToday } from '../../../format.ts';
+import { formatDateRange, istToday } from '../../../format.ts';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { StepIndicator } from '../../_kit/parts.tsx';
 import { Note } from '../components/text.tsx';
@@ -85,7 +85,7 @@ export function CreateTargetDrawer({ onClose, viewOnly, isOpen = true }: { onClo
                   { term: TARGETS.form.summary.people, value: TARGETS.form.selected(subjects.length) },
                   { term: TARGETS.form.summary.target, value: TARGETS.form.summaryTarget(values.metricName.trim(), values.targetValue === null ? '' : formatValue(values.unit, toThousandths(values.targetValue))) },
                   { term: TARGETS.form.summary.better, value: TARGETS.form.summaryCounted(TARGETS.direction[values.direction], TARGETS.aggregation[values.aggregation], TARGETS.cadence[values.cadence]) },
-                  { term: TARGETS.form.summary.period, value: TARGETS.form.summaryPeriod(values.periodLabel.trim(), formatDate(values.periodFrom, { dense: true }), formatDate(values.periodTo, { dense: true })) },
+                  { term: TARGETS.form.summary.period, value: TARGETS.form.summaryPeriod(values.periodLabel.trim(), formatDateRange(values.periodFrom, values.periodTo)) },
                 ]}
               />
             </>

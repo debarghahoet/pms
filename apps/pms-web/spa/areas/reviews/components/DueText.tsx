@@ -12,6 +12,6 @@ import styles from './person.module.css';
 export function DueText({ due, today, done = false, bare = false }: { due: string | null; today: string; done?: boolean; bare?: boolean }): ReactNode {
   if (due === null) return <Muted>{bare ? REVIEWS.noValue : REVIEWS.noDue}</Muted>;
   const late = !done && isOverdue(due, today);
-  const words = formatDate(due, { dense: true, today });
+  const words = formatDate(due, { today });
   return <span className={late ? styles.late : undefined}>{late ? REVIEWS.overdue(words) : bare ? words : REVIEWS.due(words)}</span>;
 }

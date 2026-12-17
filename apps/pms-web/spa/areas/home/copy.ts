@@ -33,8 +33,6 @@ export const HOME_PAGE = {
     due: (date: string): string => `Due ${date}`,
     today: 'Today',
     tomorrow: 'Tomorrow',
-    /** "Tomorrow at 15:30 IST". */
-    at: (day: string, time: string): string => `${day} at ${time} IST`,
   },
   /** The header's one primary action: the most useful next step for this person. */
   primary: {

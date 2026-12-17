@@ -64,7 +64,7 @@ export function PersonDrawer({ member, onOpenChange, period, today, current = tr
           emptyValue={D.nothing}
           items={[
             { term: D.next, value: shown.nextOneOnOneOn === null ? null : whenText(shown.nextOneOnOneOn, today) },
-            { term: D.lastCheckin, value: shown.lastCheckinOn === null ? null : formatDate(shown.lastCheckinOn, { dense: true, today }) },
+            { term: D.lastCheckin, value: shown.lastCheckinOn === null ? null : formatDate(shown.lastCheckinOn, { today }) },
             { term: D.review, value: shown.reviewStage === null ? null : <StateChip kind="personReview" state={shown.reviewStage}>{TEAM.people.stage[shown.reviewStage]}</StateChip> },
             { term: current ? D.attention : D.attentionToday, value: lines.length === 0 ? D.attentionNone : lines.join(' · ') },
           ]}

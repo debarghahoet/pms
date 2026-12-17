@@ -37,7 +37,6 @@ export const REVIEWS = {
   potentialShort: { high: 'High', medium: 'Medium', low: 'Low' },
   noGrade: 'Not graded yet',
   none: '—',
-  period: (from: string, to: string) => `${from} to ${to}`,
   due: (date: string) => `Due ${date}`,
   overdue: (date: string) => `Overdue since ${date}`,
   noDue: 'No due date',

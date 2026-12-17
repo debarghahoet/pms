@@ -103,7 +103,6 @@ export const ONE_ON_ONES = {
     between: (a: string, b: string) => `${a} and ${b}`,
     back: '1:1s',
     failed: "This 1:1 couldn't be loaded.",
-    when: (date: string, time: string | null) => (time === null ? date : `${date}, ${time}`),
     metaJoin: (parts: readonly string[]) => parts.join(' · '),
     repeatsEvery: { weekly: 'Repeats every week', fortnightly: 'Repeats every two weeks', monthly: 'Repeats every month' },
     previous: (date: string) => `Previous: ${date}`,

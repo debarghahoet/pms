@@ -3,7 +3,7 @@
 import type { WsReviewCycleDetail, WsReviewCycleSummary } from '@pms/contracts/api';
 import { DataTable, ProgressBar, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate } from '../../../format.ts';
+import { formatDate, formatDateRange } from '../../../format.ts';
 import { StageChip } from '../components/chips.tsx';
 import { DrawerSection } from '../components/fields.tsx';
 import { Stack } from '../components/layout.tsx';
@@ -37,7 +37,7 @@ export function CycleBody({ detail, summary, today, viewOnly }: CycleBodyProps):
       <SummaryList
         items={[
           { term: D.stage, value: cycle ? <StageChip state={cycle.state} /> : <SkeletonBar width="30%" /> },
-          { term: D.period, value: cycle ? REVIEWS.period(formatDate(cycle.periodFrom, { today }), formatDate(cycle.periodTo, { today })) : <SkeletonBar width="50%" /> },
+          { term: D.period, value: cycle ? formatDateRange(cycle.periodFrom, cycle.periodTo, { today }) : <SkeletonBar width="50%" /> },
           { term: D.selfDue, value: cycle ? dateWords(cycle.selfDueOn, today) : <SkeletonBar width="40%" /> },
           { term: D.managerDue, value: cycle ? dateWords(cycle.managerDueOn, today) : <SkeletonBar width="40%" /> },
         ]}

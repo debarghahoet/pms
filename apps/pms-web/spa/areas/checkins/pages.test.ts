@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // SCR-04 and SCR-05 on the fake Worker's record routes (../../testing/checkins.ts), which follow AG-06's build: the
 // start, the draft's drawer over My tasks (its autosave with If-Match, a stale version, the submit that goes to the record,
-// discard), the acknowledgement, versions and the amend drawer over the record. The clock is IST's Wed 24 Feb 2027, 10:42.
+// discard), the acknowledgement, versions and the amend drawer over the record. The clock is IST's Wed 24 Feb, 10:42.
 // Synthetic data only.
 import { EntityTag, RecordFull } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -130,7 +130,7 @@ describe('SCR-04: starting and the draft', () => {
     type('Pointer 2 of 3', 'Led the design review');
     await toLast();
     await press(EDITOR.submit('Engineer C'));
-    const title = RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027');
+    const title = RECORD.titleFor('Engineer C', 'Wed 24 Feb');
     const h1 = await heading(title);
     expect(router.state.location.pathname).toBe(RECORD_PATH);
     expect(history.length).toBe(1); // the record took the drawer's entry
@@ -256,13 +256,13 @@ describe('SCR-05: the record and its acknowledgement', () => {
   it('the subject acknowledges with a note: the panel confirms it, focused and announced', async () => {
     const worker = checkinWorker({ viewer: PEOPLE.subject, record: submittedRecord() });
     await openApp(RECORD_PATH, worker);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(RECORD.title('Wed 24 Feb 2027'));
-    expect(screen.getByText(ACKNOWLEDGE.due('Wed 3 Mar 2027', 7))).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(RECORD.title('Wed 24 Feb'));
+    expect(screen.getByText(ACKNOWLEDGE.due('Wed 3 Mar', 7))).toBeTruthy();
     expect(screen.queryByRole('link', { name: RECORD.amend })).toBeNull();
     await press(ACKNOWLEDGE.addNote);
     type(ACKNOWLEDGE.noteLabel, 'Agreed on the QA pairing');
     await press(ACKNOWLEDGE.button);
-    const done = ACKNOWLEDGE.done('Wed 24 Feb 2027', true);
+    const done = ACKNOWLEDGE.done('Wed 24 Feb', true);
     const confirmation = await screen.findByText(done, { selector: 'p' }); // the announcer says it too
     await waitFor(() => expect(document.activeElement).toBe(confirmation));
     expect(announced()).toContain(done);
@@ -271,7 +271,7 @@ describe('SCR-05: the record and its acknowledgement', () => {
 
   it('the author reads it locked, with Amend and the versions', async () => {
     await openApp(RECORD_PATH, checkinWorker({ record: submittedRecord() }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb'));
     expect(screen.getByRole('link', { name: RECORD.amend }).getAttribute('href')).toBe(AMEND_PATH);
     expect(screen.getByText(VERSIONS.entry(1, false, 'Wed 24 Feb 2027 16:40 IST', RECORD.by('you')), { exact: false })).toBeTruthy();
     expect(screen.getByText(ACKNOWLEDGE.awaitingOther('Engineer C'))).toBeTruthy();
@@ -289,7 +289,7 @@ describe('SCR-05: the record and its acknowledgement', () => {
     const { router } = await openApp(AMEND_PATH, worker);
     const drawer = await amendDrawer();
     expect(within(drawer).getByText(AMEND.title('Engineer C'))).toBeTruthy();
-    expect(document.querySelector('main h1')?.textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027')); // the record is behind it
+    expect(document.querySelector('main h1')?.textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb')); // the record is behind it
     await toLast();
     await press(AMEND.submit('Engineer C'));
     expect(within(screen.getByRole('group', { name: ERROR_SUMMARY })).getByRole('link', { name: MESSAGES.reasonMissing })).toBeTruthy();

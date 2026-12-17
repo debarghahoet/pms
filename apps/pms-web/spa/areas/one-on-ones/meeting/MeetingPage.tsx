@@ -13,7 +13,7 @@ import { useWorkspace } from '../../../shared/workspace.ts';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { StateChip } from '../components/StateChip.tsx';
 import { ONE_ON_ONES } from '../copy.ts';
-import { otherPerson, shortDate, sideOf } from '../model.ts';
+import { otherPerson, sideOf, whenOf } from '../model.ts';
 import { ActionsCard } from './ActionsCard.tsx';
 import { AdminView } from './AdminView.tsx';
 import { AgendaCard } from './AgendaCard.tsx';
@@ -48,7 +48,7 @@ export function MeetingPage(): ReactNode {
   const meta = [
     // the other person's designation: the list's rows are one line, so it is said here, with the meeting
     participant ? other.designation : null,
-    words.when(shortDate(meeting.scheduledOn, today), meeting.startTime === null ? null : ONE_ON_ONES.time(meeting.startTime)),
+    whenOf(meeting, today),
     repeats ? words.repeatsEvery[meeting.cadence as Exclude<WsMeetingCadence, 'none'>] : null,
   ].filter((part): part is string => part !== null);
 

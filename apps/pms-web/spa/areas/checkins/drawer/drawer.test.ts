@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The check-in drawers (write: `?write=` over My tasks; amend: `?amend=` over the record): they open from their address and the old routes
 // go there, focus goes in and back to the opener, a reopened draft is read afresh, the skeleton is the loaded drawer's box, a long template
-// comes in steps, and the drawer asks again what the old pages' loaders asked. The clock is IST's Wed 24 Feb 2027, 10:42.
+// comes in steps, and the drawer asks again what the old pages' loaders asked. The clock is IST's Wed 24 Feb, 10:42.
 import type { RecordFull } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -190,7 +190,7 @@ describe('the amend drawer', () => {
     const drawer = await amendDrawer();
     expect(drawerBox(drawer)).toMatchObject({ size: 'lg', scrollAreas: 1, footer: { bar: true, position: 'drawer' } });
     expect(router.state.location.pathname).toBe(RECORD_PATH);
-    expect(document.querySelector('main h1')?.textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'));
+    expect(document.querySelector('main h1')?.textContent).toBe(RECORD.titleFor('Engineer C', 'Wed 24 Feb'));
     cleanup();
     const old = await openApp(`${RECORD_PATH}/amend`, checkinWorker({ record: submittedRecord() }));
     await amendDrawer();

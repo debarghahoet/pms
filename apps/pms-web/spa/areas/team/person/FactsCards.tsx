@@ -52,7 +52,7 @@ export function OneOnOnesCard({ data }: { data: WsTeamPerson }): ReactNode {
           </ul>
         )}
         <dl className={styles.facts}>
-          <Fact term={c.lastHeld}>{oneOnOnes.lastOn === null ? NONE : formatDate(oneOnOnes.lastOn, { dense: true, today })}</Fact>
+          <Fact term={c.lastHeld}>{oneOnOnes.lastOn === null ? NONE : formatDate(oneOnOnes.lastOn, { today })}</Fact>
           <Fact term={c.openActions}>{formatCount(oneOnOnes.openActions)}</Fact>
           <Fact term={c.overdueActions}>{formatCount(oneOnOnes.overdueActions)}</Fact>
         </dl>
@@ -70,8 +70,8 @@ export function CheckinsCard({ data }: { data: WsTeamPerson }): ReactNode {
   return (
     <Card as="section" fixed padding="sm" icon="tasks" heading={c.title} more={{ label: c.more, items: [{ id: 'open', label: c.open, href: '/tasks' }] }}>
       <dl className={styles.facts}>
-        <Fact term={c.last}>{checkins.lastOn === null ? c.none : formatDate(checkins.lastOn, { dense: true, today })}</Fact>
-        <Fact term={c.next}>{checkins.nextDueOn === null ? c.noneDue : formatDate(checkins.nextDueOn, { dense: true, today })}</Fact>
+        <Fact term={c.last}>{checkins.lastOn === null ? c.none : formatDate(checkins.lastOn, { today })}</Fact>
+        <Fact term={c.next}>{checkins.nextDueOn === null ? c.noneDue : formatDate(checkins.nextDueOn, { today })}</Fact>
         <Fact term={c.overdue}>{formatCount(checkins.overdue)}</Fact>
       </dl>
     </Card>

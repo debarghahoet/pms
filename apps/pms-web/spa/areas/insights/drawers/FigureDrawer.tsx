@@ -17,7 +17,7 @@ export interface FigureDrawerProps {
 
 /** What a person has in a figure, as a short phrase on the row's end: "3 goals", or their latest one-on-one. */
 function whatOf(figure: InsightsFigure, item: WsInsightsPerson, count: number): string {
-  if (figure === 'meetings_none') return item.lastOneOnOneOn === null ? INSIGHTS.drawer.noLast : INSIGHTS.drawer.lastOn(formatDate(item.lastOneOnOneOn, { dense: true }));
+  if (figure === 'meetings_none') return item.lastOneOnOneOn === null ? INSIGHTS.drawer.noLast : INSIGHTS.drawer.lastOn(formatDate(item.lastOneOnOneOn));
   if (figure.startsWith('review_')) return '';
   return INSIGHTS.drawer.unit[figure](count);
 }

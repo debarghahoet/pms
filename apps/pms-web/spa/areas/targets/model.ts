@@ -2,7 +2,7 @@
 // status are written, what a target takes today, and who sees what. The list's own logic is in ./list/listModel.ts and the
 // form's periods in ./forms/periods.ts. Pure, so it is tested alone.
 import { fromThousandths, type WsTarget, type WsTargetPace, type WsTargetScope, type WsTargetUnit } from '@pms/contracts/api';
-import { formatDate } from '../../format.ts';
+import { formatDateRange } from '../../format.ts';
 import { TARGETS } from './copy.ts';
 
 export type TargetsView = 'mine' | 'team';
@@ -71,7 +71,7 @@ export const formatPercent = (percent: number): string => `${number.format(perce
 
 /** "December 2026 · Tue 1 Dec to Thu 31 Dec": the period's name and its first and last day. */
 export const periodWords = (target: Pick<WsTarget, 'periodLabel' | 'periodFrom' | 'periodTo'>): string =>
-  TARGETS.card.period(target.periodLabel, formatDate(target.periodFrom, { dense: true }), formatDate(target.periodTo, { dense: true }));
+  TARGETS.card.period(target.periodLabel, formatDateRange(target.periodFrom, target.periodTo));
 
 /** "of 1,000": the target the actual figure is read against. */
 export const targetWords = (target: Pick<WsTarget, 'unit' | 'targetValue'>): string => TARGETS.card.of(formatValue(target.unit, target.targetValue));

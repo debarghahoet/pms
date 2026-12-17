@@ -8,6 +8,6 @@ const DAY_MS = 86_400_000;
 export const addDaysTo = (date: string, days: number): string => istDateOf(Date.parse(date) + days * DAY_MS);
 
 /** A due date for a list: dense, and "No due date" for none. */
-export const dueText = (dueOn: string | null): string => (dueOn === null ? FEEDBACK.table.noDue : formatDate(dueOn, { dense: true }));
+export const dueText = (dueOn: string | null): string => (dueOn === null ? FEEDBACK.table.noDue : formatDate(dueOn));
 
 export const isOverdue = (dueOn: string | null, today: string = istToday()): boolean => dueOn !== null && dueOn < today;

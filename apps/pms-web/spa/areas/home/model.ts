@@ -1,7 +1,7 @@
 // Home's pure helpers for its lazy chunk: where each thing opens, how a date reads, the attention list's rows, and which
 // getting-started lists show. (The route's own facts, which are eager, are in ./route.ts.) Words come from ./copy.ts.
 import type { Task, WsHome, WsHomeAttention, WsHomeChecklist, WsHomeChecklistAudience, WsHomeChecklistStep } from '@pms/contracts/api';
-import { daysBetween, formatDate } from '../../format.ts';
+import { daysBetween, formatDate, formatMeetingWhen } from '../../format.ts';
 import { taskHref, taskTitle } from '../../shared/tasks.ts';
 import { HOME_PAGE as H } from './copy.ts';
 import type { AttentionRow } from './route.ts';
@@ -52,14 +52,14 @@ export const STEP_HREF: Readonly<Record<WsHomeChecklistStep, string>> = {
 export function dueText(dueOn: string, today: string): string {
   const days = daysBetween(today, dueOn);
   if (days === 0) return H.when.dueToday;
-  return days < 0 ? H.when.overdueSince(formatDate(dueOn, { dense: true, today })) : H.when.due(formatDate(dueOn, { dense: true, today }));
+  return days < 0 ? H.when.overdueSince(formatDate(dueOn, { today })) : H.when.due(formatDate(dueOn, { today }));
 }
 
 /** When a meeting is: "Today", "Tomorrow", or the date. */
 export function whenText(date: string, today: string, startTime: string | null): string {
   const days = daysBetween(today, date);
-  const day = days === 0 ? H.when.today : days === 1 ? H.when.tomorrow : formatDate(date, { dense: true, today });
-  return startTime === null ? day : H.when.at(day, startTime);
+  const day = days === 0 ? H.when.today : days === 1 ? H.when.tomorrow : formatDate(date, { today });
+  return formatMeetingWhen(day, startTime);
 }
 
 /** How urgent a date is, for the row's glyph: `overdue` once it has passed, `soon` within two days, null otherwise. The words give the date, once. */

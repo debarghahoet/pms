@@ -27,7 +27,7 @@ export function taskHref(task: Task, from: TaskPage): string {
 export function taskTitle(task: Task, today: string): string {
   return task.kind === 'hold_checkin'
     ? TASK_WORDS.hold(task.subject.displayName)
-    : TASK_WORDS.acknowledge(formatDate(task.recordOn, { dense: true, today }));
+    : TASK_WORDS.acknowledge(formatDate(task.recordOn, { today }));
 }
 
 export interface DueBadgeText {
@@ -41,9 +41,9 @@ export interface DueBadgeText {
  */
 export function dueBadge(task: Task, today: string): DueBadgeText {
   const days = daysBetween(today, task.dueOn);
-  const date = formatDate(task.dueOn, { dense: true, today });
+  const date = formatDate(task.dueOn, { today });
   if (days >= 0) return { text: TASK_WORDS.due.upcoming(date, days), overdue: false };
   const overdue = TASK_WORDS.due.overdue(date, -days);
   if (task.kind === 'acknowledge_checkin') return { text: overdue, overdue: true };
-  return { text: TASK_WORDS.due.grace(overdue, formatDate(task.closesOn, { dense: true, today })), overdue: true };
+  return { text: TASK_WORDS.due.grace(overdue, formatDate(task.closesOn, { today })), overdue: true };
 }

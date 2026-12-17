@@ -32,7 +32,7 @@ export function TargetCard({ target, href, onAddEntry, showPeriod = false, viewO
       </Card>
     );
   }
-  const text = target.lastEntryOn === null ? (target.periodTo < istToday() ? TARGETS.card.noEntriesEnded : TARGETS.card.noEntries) : TARGETS.card.lastEntry(formatDate(target.lastEntryOn, { dense: true }));
+  const text = target.lastEntryOn === null ? (target.periodTo < istToday() ? TARGETS.card.noEntriesEnded : TARGETS.card.noEntries) : TARGETS.card.lastEntry(formatDate(target.lastEntryOn));
   return (
     <Card
       variant="interactive"

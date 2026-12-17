@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // SCR-02 My tasks (09 §3.3, §3.4, W-01, W-02) on API-007, through the fake Worker (../../testing/checkins.ts), and the
 // proof of concept's loop from it: a manager starts and submits the check-in from their list, and the employee
-// acknowledges it from theirs. The clock is IST's Wed 24 Feb 2027, 10:42. Synthetic data only.
+// acknowledges it from theirs. The clock is IST's Wed 24 Feb, 10:42. Synthetic data only.
 import type { Task } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -364,7 +364,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     // the write drawer is in parts: the send is on the last one
     while (screen.queryByRole('button', { name: 'Next' }) !== null) await press('Next');
     await press(EDITOR.submit('Engineer C'));
-    expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb 2027'))).toBeTruthy();
+    expect(await heading(RECORD.titleFor('Engineer C', 'Wed 24 Feb'))).toBeTruthy();
     expect(router.state.location.pathname).toBe(RECORD_PATH);
     expect(await showsDuring(HOLD, () => go('/tasks'))).toBe(false);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TASKS.title);
@@ -433,7 +433,7 @@ describe('the loop: hold a check-in from My tasks, then acknowledge it from My t
     expect(described(acknowledge)).toBe('Tech growth check-ins · Due Wed 3 Mar · in 7 days');
     expect(await go(acknowledge.getAttribute('href') ?? '')).toBeTruthy();
     await press(ACKNOWLEDGE.button);
-    expect(await screen.findByText(ACKNOWLEDGE.done('Wed 24 Feb 2027', false), { selector: 'p' })).toBeTruthy();
+    expect(await screen.findByText(ACKNOWLEDGE.done('Wed 24 Feb', false), { selector: 'p' })).toBeTruthy();
     expect(await showsDuring('Acknowledge your check-in', () => go('/tasks'))).toBe(false);
     expect(screen.getByText(startsWith(TASKS.empty))).toBeTruthy();
     expect(reads(worker)).toBe(2);

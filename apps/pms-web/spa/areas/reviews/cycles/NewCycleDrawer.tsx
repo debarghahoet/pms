@@ -81,7 +81,7 @@ export function NewCycleDrawer(): ReactNode {
             </CheckboxGroup>
           )
         ) : null}
-        <Hint as="p">{N.defaults(formatDate(values.periodFrom, { dense: true }), formatDate(values.periodTo, { dense: true }), formatDate(values.selfDueOn, { dense: true }), formatDate(values.managerDueOn, { dense: true }))}</Hint>
+        <Hint as="p">{N.defaults(formatDate(values.periodFrom), formatDate(values.periodTo), formatDate(values.selfDueOn), formatDate(values.managerDueOn))}</Hint>
         <MoreOptions label={N.more} forceOpen={dateErrors.some((message) => message !== undefined)}>
           <div className={styles.pair}>
             <DateInput label={N.fields.from} description={requiredHelp()} value={values.periodFrom} onChange={(value) => set('periodFrom', value)} isRequired {...fieldError(shown.periodFrom)} />

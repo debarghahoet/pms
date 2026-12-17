@@ -66,7 +66,7 @@ const SEPARATOR = ' · ';
 
 export function rowOf(task: Task, today: string, shared: readonly string[], query = ''): TaskRowData {
   const days = daysBetween(today, task.dueOn);
-  const date = formatDate(task.dueOn, { dense: true, today });
+  const date = formatDate(task.dueOn, { today });
   const own = taskContext(task).filter((part) => !shared.includes(part));
   const state = task.kind === 'hold_checkin' ? task.state : 'acknowledge';
   const glyphLabel = TASKS.row.glyph[state];

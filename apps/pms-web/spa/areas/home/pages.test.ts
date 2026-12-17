@@ -274,7 +274,7 @@ describe('Home: the data', () => {
     expect(legend.textContent).toBe(`${H.byMonth.series}-5 pts since Oct`);
     const next = section(H.upNext.title);
     expect(hrefOf(/Tech Manager A/, next)).toBe(`/one-on-ones/meetings/${fakeId(10)}`);
-    expect(within(next).getByText('Tomorrow at 15:30 IST')).toBeTruthy();
+    expect(within(next).getByText('Tomorrow, 15:30 IST')).toBeTruthy();
     // the action items and the overdue count are rows of "Needs your attention", not figures here again (ui-standards 5.3)
     expect(next.textContent).not.toMatch(/action item|overdue/i);
     // every card's menu is its round three-dot button, at its top right

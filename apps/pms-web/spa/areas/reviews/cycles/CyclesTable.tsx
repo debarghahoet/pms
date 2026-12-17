@@ -2,7 +2,7 @@
 import type { WsReviewCycleSummary } from '@pms/contracts/api';
 import { DataTable, ProgressBar } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { formatDate } from '../../../format.ts';
+import { formatDate, formatDateRange } from '../../../format.ts';
 import { StageChip } from '../components/chips.tsx';
 import { CYCLE_COLUMNS } from '../columns.ts';
 import { REVIEWS } from '../copy.ts';
@@ -22,11 +22,11 @@ export interface CyclesTableProps {
 }
 
 export function CyclesTable({ rows, today, hrefOf }: CyclesTableProps): ReactNode {
-  const day = (date: string | null): string | null => (date === null ? null : formatDate(date, { dense: true, today }));
+  const day = (date: string | null): string | null => (date === null ? null : formatDate(date, { today }));
   const cells: Record<string, (row: WsReviewCycleSummary) => ReactNode> = {
     name: (row) => row.name,
     stage: (row) => <StageChip state={row.state} />,
-    period: (row) => REVIEWS.period(formatDate(row.periodFrom, { dense: true, today }), formatDate(row.periodTo, { dense: true, today })),
+    period: (row) => formatDateRange(row.periodFrom, row.periodTo, { today }),
     progress: (row) => {
       const { done, total } = stageProgress(row);
       return <ProgressBar label={row.name} hideLabel size="sm" value={percentOf(done, total)} valueText={REVIEWS.cycles.progress(done, total)} />;
