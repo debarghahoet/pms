@@ -2,8 +2,8 @@
   "counts": {
     "tables": 99,
     "withoutRowid": 29,
-    "indexes": 168,
-    "namedIndexes": 138,
+    "indexes": 169,
+    "namedIndexes": 139,
     "uniqueConstraintIndexes": 30,
     "triggers": 76,
     "versionTriggers": 46,
@@ -589,7 +589,7 @@
     {
       "name": "ws_target",
       "table": "ws_target",
-      "sql": "CREATE TABLE `ws_target` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`metric_name` text NOT NULL,\n\t`unit` text NOT NULL,\n\t`direction` text NOT NULL,\n\t`aggregation` text NOT NULL,\n\t`cadence` text NOT NULL,\n\t`period_label` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`target_value` integer NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_target_unit\" CHECK(\"ws_target\".\"unit\" IN ('number','currency','percent')),\n\tCONSTRAINT \"ws_target_direction\" CHECK(\"ws_target\".\"direction\" IN ('higher','lower')),\n\tCONSTRAINT \"ws_target_aggregation\" CHECK(\"ws_target\".\"aggregation\" IN ('sum','latest','average')),\n\tCONSTRAINT \"ws_target_cadence\" CHECK(\"ws_target\".\"cadence\" IN ('daily','weekly','monthly')),\n\tCONSTRAINT \"ws_target_state\" CHECK(\"ws_target\".\"state\" IN ('active','archived')),\n\tCONSTRAINT \"ws_target_created_at\" CHECK(\"ws_target\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_updated_at\" CHECK(\"ws_target\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_period_from\" CHECK(date(\"ws_target\".\"period_from\") IS \"ws_target\".\"period_from\"),\n\tCONSTRAINT \"ws_target_period_to\" CHECK(date(\"ws_target\".\"period_to\") IS \"ws_target\".\"period_to\"),\n\tCONSTRAINT \"ws_target_metric_name\" CHECK(length(\"ws_target\".\"metric_name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"ws_target_period_label\" CHECK(length(\"ws_target\".\"period_label\") BETWEEN 1 AND 40),\n\tCONSTRAINT \"ws_target_period\" CHECK(\"ws_target\".\"period_to\" >= \"ws_target\".\"period_from\")\n)",
+      "sql": "CREATE TABLE `ws_target` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject_person_id` text NOT NULL,\n\t`metric_name` text NOT NULL,\n\t`unit` text NOT NULL,\n\t`direction` text NOT NULL,\n\t`aggregation` text NOT NULL,\n\t`cadence` text NOT NULL,\n\t`period_label` text NOT NULL,\n\t`period_from` text NOT NULL,\n\t`period_to` text NOT NULL,\n\t`target_value` integer NOT NULL,\n\t`set_by_person_id` text NOT NULL,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL, `objective_id` text REFERENCES ws_objective(id),\n\tFOREIGN KEY (`subject_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by_person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"ws_target_unit\" CHECK(\"ws_target\".\"unit\" IN ('number','currency','percent')),\n\tCONSTRAINT \"ws_target_direction\" CHECK(\"ws_target\".\"direction\" IN ('higher','lower')),\n\tCONSTRAINT \"ws_target_aggregation\" CHECK(\"ws_target\".\"aggregation\" IN ('sum','latest','average')),\n\tCONSTRAINT \"ws_target_cadence\" CHECK(\"ws_target\".\"cadence\" IN ('daily','weekly','monthly')),\n\tCONSTRAINT \"ws_target_state\" CHECK(\"ws_target\".\"state\" IN ('active','archived')),\n\tCONSTRAINT \"ws_target_created_at\" CHECK(\"ws_target\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_updated_at\" CHECK(\"ws_target\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"ws_target_period_from\" CHECK(date(\"ws_target\".\"period_from\") IS \"ws_target\".\"period_from\"),\n\tCONSTRAINT \"ws_target_period_to\" CHECK(date(\"ws_target\".\"period_to\") IS \"ws_target\".\"period_to\"),\n\tCONSTRAINT \"ws_target_metric_name\" CHECK(length(\"ws_target\".\"metric_name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"ws_target_period_label\" CHECK(length(\"ws_target\".\"period_label\") BETWEEN 1 AND 40),\n\tCONSTRAINT \"ws_target_period\" CHECK(\"ws_target\".\"period_to\" >= \"ws_target\".\"period_from\")\n)",
       "withoutRowid": false
     },
     {
@@ -1140,6 +1140,11 @@
       "name": "ix_ws_review_person",
       "table": "ws_review",
       "sql": "CREATE INDEX `ix_ws_review_person` ON `ws_review` (`subject_person_id`,`published_at`)"
+    },
+    {
+      "name": "ix_ws_target_objective",
+      "table": "ws_target",
+      "sql": "CREATE INDEX `ix_ws_target_objective` ON `ws_target` (`objective_id`,`state`)"
     },
     {
       "name": "ix_ws_target_set_by",

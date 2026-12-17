@@ -175,6 +175,7 @@ export const wsTarget = sqliteTable(
     targetValue: integer('target_value').notNull(),
     setByPersonId: ref('set_by_person_id', 'person').notNull(),
     state: text('state', { enum: WS_TARGET_STATE }).notNull().default('active'),
+    objectiveId: ref('objective_id', 'ws_objective'), // the goal this target counts toward, if any: at most one
     ...stamps(),
   },
   (t) => [
@@ -187,6 +188,7 @@ export const wsTarget = sqliteTable(
     check('ws_target_period', sql`${t.periodTo} >= ${t.periodFrom}`),
     index('ix_ws_target_subject').on(t.subjectPersonId, t.state, t.periodFrom),
     index('ix_ws_target_set_by').on(t.setByPersonId, t.state),
+    index('ix_ws_target_objective').on(t.objectiveId, t.state),
   ],
 );
 
