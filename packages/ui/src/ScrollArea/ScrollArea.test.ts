@@ -141,4 +141,15 @@ describe('ScrollArea', () => {
     expect(/\n\s*\.view\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/scroll-padding:\s*var\(--space-4\);/);
     expect(/\.root\[data-axis="y"\]::before,\s*\.root\[data-axis="y"\]::after\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/min-block-size:\s*var\(--space-4\);/);
   });
+  it('lets the wheel reach the page (3.7a-1): the view chains its scroll, and only what floats over the page keeps it', async () => {
+    const fs = (await import(/* @vite-ignore */ 'node:fs/promises' as string)) as { readFile: (path: string, enc: 'utf8') => Promise<string> };
+    const root = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+    const source = (await fs.readFile(`${root}${decodeURIComponent(new URL('./ScrollArea.module.css', import.meta.url).pathname)}`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(/\n\s*\.view\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/overscroll-behavior:\s*auto;/);
+    // the page behind a drawer, dialog or popover stays put
+    for (const kind of ['drawer', 'dialog', 'popover']) {
+      expect(source).toMatch(new RegExp(`:global\\(\\[data-component="${kind}"\\]\\) \\.view`));
+    }
+    expect(/:global\(\[data-component="popover"\]\) \.view\s*{([^}]*)}/.exec(source)?.[1]).toMatch(/overscroll-behavior:\s*contain;/);
+  });
 });

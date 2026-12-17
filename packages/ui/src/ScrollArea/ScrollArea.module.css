@@ -37,12 +37,18 @@
     inline-size: 100%;
     block-size: 100%;
     overflow: hidden auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: auto;                                /* the page scrolls under the pointer (ui-standards 3.7a-1): a box that cannot scroll further the same way chains the wheel to the page; one that does not overflow, and a sideways strip under a vertical scroll, never hold it */
     scrollbar-width: none;                                    /* the platform's bar is hidden: ours is drawn over it */
     scroll-padding: var(--space-4);                           /* what focus scrolls into view stops clear of the 16 fades, its ring whole (ui-standards, States) */
   }
   .view::-webkit-scrollbar {
     display: none;
+  }
+  /* what sits over the page keeps its scroll to itself: the page behind a drawer, dialog or popover does not move under the wheel */
+  :global([data-component="drawer"]) .view,
+  :global([data-component="dialog"]) .view,
+  :global([data-component="popover"]) .view {
+    overscroll-behavior: contain;
   }
   .root[data-axis="x"] > .view {
     block-size: auto;
