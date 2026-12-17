@@ -177,8 +177,9 @@ export function ColumnChart(props: ColumnChartProps): ReactElement {
             const h = v === null || !Number.isFinite(v) ? 2 : Math.max(2, plot.y + plot.h - yAt(v));
             const on = i === active;
             // a column that is not the current one is drawn in its pale fill, and its shape is read from a 1 px accent line just inside its edge (1.4.11,
-            // 3:1): the line is a path of its own, half a px in, so the column's own box and the callout's place do not move; a column with no data is a stub, not a shape
-            const outlined = !on && v !== null && Number.isFinite(v) && h >= 4;
+            // 3:1): the line is a path of its own, half a px in, so the column's own box and the callout's place do not move. A column of 0 is a 2 px stub, outlined
+            // too; only a column with no data (null) is a stub with no figure, and has no outline
+            const outlined = !on && v !== null && Number.isFinite(v);
             return (
               <Fragment key={i}>
                 <path
