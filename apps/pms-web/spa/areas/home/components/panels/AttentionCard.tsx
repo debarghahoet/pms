@@ -7,6 +7,7 @@ import type { AttentionRow } from '../../route.ts';
 import { HomeEmptyCard } from '../HomeEmptyCard.tsx';
 import { AttentionItem } from '../attention/AttentionItem.tsx';
 import attention from '../attention/attention.module.css';
+import text from '../text.module.css';
 
 const A = HOME_PAGE.attention;
 
@@ -14,13 +15,13 @@ const A = HOME_PAGE.attention;
 export const ATTENTION_FIRST = 5;
 
 /** `current` is false for a quarter that is not the running one: the list is still today's, and its title says so. */
-export function AttentionCard({ rows, current = true }: { rows: readonly AttentionRow[]; current?: boolean }): ReactNode {
+export function AttentionCard({ rows, current = true, viewing = false }: { rows: readonly AttentionRow[]; current?: boolean; viewing?: boolean }): ReactNode {
   const title = current ? A.title : A.titleToday;
   const listId = useId();
   const [all, setAll] = useState(false);
   const more = rows.length > ATTENTION_FIRST;
   if (rows.length === 0) {
-    return <HomeEmptyCard icon="tasks" kind="rows" heading={title} message={A.empty} />;
+    return <HomeEmptyCard icon="tasks" kind="rows" heading={title} message={viewing ? `${A.empty} ${A.checkinsHidden}` : A.empty} />;
   }
   return (
     <Card
@@ -29,12 +30,17 @@ export function AttentionCard({ rows, current = true }: { rows: readonly Attenti
       padding="sm"
       icon="tasks"
       heading={title}
-      {...(more
+      {...(more || viewing
         ? {
             footer: (
-              <Button variant="quiet" size="sm" aria-expanded={all} aria-controls={listId} onPress={() => setAll(!all)}>
-                {all ? A.showFewer : A.viewAll(rows.length)}
-              </Button>
+              <>
+                {more ? (
+                  <Button variant="quiet" size="sm" aria-expanded={all} aria-controls={listId} onPress={() => setAll(!all)}>
+                    {all ? A.showFewer : A.viewAll(rows.length)}
+                  </Button>
+                ) : null}
+                {viewing ? <p className={text.meta}>{A.checkinsHidden}</p> : null}
+              </>
             ),
           }
         : {})}

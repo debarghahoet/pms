@@ -58,6 +58,8 @@ export const HOME_PAGE = {
     showFewer: 'Show fewer',
     /** One plain line, and nothing to press: there is nothing for the person to do. */
     empty: 'Nothing needs you right now.',
+    /** While an admin views as someone: the check-in to-dos are left out on purpose, and the card says so, once, in a muted line. */
+    checkinsHidden: 'Check-in to-dos are not shown while viewing.',
     /** The kind's chip. */
     kind: {
       feedback_to_give: 'Feedback',

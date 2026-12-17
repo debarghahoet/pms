@@ -20,7 +20,7 @@ const homeRoute = createRoute({
   loaderDeps: ({ search }) => ({ period: search.period }),
   // Read on every arrival, and a return to the page waits for it as a first visit does: the router's default would
   // paint the data it kept and then swap in the new (11 §11.4 rule 4).
-  loader: { handler: ({ context, deps }) => loadHome(context.queryClient, context.api, deps.period), staleReloadMode: 'blocking' },
+  loader: { handler: ({ context, deps }) => loadHome(context.queryClient, context.api, deps.period, context.session.capabilities), staleReloadMode: 'blocking' },
   pendingComponent: HomePending,
   component: HomePage,
 });

@@ -73,7 +73,7 @@ export function HomePage(): ReactNode {
         <HomeKpis data={data} />
         <DashRow height="chart" columns="2-1">
           <GoalProgressCard series={data.goals.series} empty={H.progress.empty(state, quarter)} />
-          <AttentionCard rows={rows} current={state === 'current'} />
+          <AttentionCard rows={rows} current={state === 'current'} viewing={viewOnly} />
         </DashRow>
         <DashRow height="panel" columns="1-1-1">
           <ReviewCycleCard cycle={data.cycle} isAdmin={data.isAdmin} empty={H.cycle.empty(state, quarter)} canStart={state === 'current'} />

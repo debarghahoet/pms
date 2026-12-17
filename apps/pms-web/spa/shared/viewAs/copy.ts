@@ -31,7 +31,7 @@ export const VIEW_AS = {
   dialog: {
     title: (name: string) => `View as ${name}`,
     description: (minutes: number) =>
-      `You'll see the app as they do, for ${minutes} minutes. It's view only: you can't change anything, and their private 1:1 notes and 360 answers stay hidden. Your reason is recorded.`,
+      `You'll see the app as they do, for ${minutes} minutes. It's view only: you can't change anything, and their private 1:1 notes, 360 answers and check-in to-dos stay hidden. Your reason is recorded.`,
     reason: 'Reason',
     reasonHelp: 'Say why you need to see this, in 5 to 300 characters.',
     reasonTooShort: 'Write at least 5 characters.',

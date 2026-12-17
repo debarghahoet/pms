@@ -282,7 +282,7 @@ describe('Home: the data', () => {
   });
 
   it("puts the person's check-in tasks in the same list, from the existing My tasks read", async () => {
-    await openHome(signedIn({}, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) }));
+    await openHome(signedIn({ capabilities: ['tasks.checkins'] }, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) }));
     // five rows show, so a list that fits never scrolls; "View all" opens the rest
     const items = within(within(section(H.attention.title)).getByRole('list')).getAllByRole('listitem');
     expect(items).toHaveLength(5);
@@ -291,6 +291,21 @@ describe('Home: the data', () => {
     expect(task?.querySelector('a')?.textContent).toMatch(/^Hold the check-in with Tech Engineer B Check-in · (Due|Was due) \w{3} \d+ \w{3}$/); // one form of the date
     expect(task?.querySelector('a')?.getAttribute('href')).toBe(`/check-ins/${fakeId(40)}/edit?over=%2Fhome`);
     expect(within(section(H.attention.title)).queryByRole('button', { name: /^View all/ })).toBeNull();
+  });
+
+  it('does not ask for check-in tasks without the capability, as while viewing as someone, and says once on the card that they are left out', async () => {
+    const VIEWING: Partial<Session> = { capabilities: [], viewingAs: { displayName: 'HR Admin A', startedAt: '2026-12-09T05:00:00.000Z', expiresAt: '2026-12-09T05:30:00.000Z' } };
+    const worker = signedIn(VIEWING, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [CHECKIN] })) });
+    await openHome(worker);
+    expect(worker.requests.some((request) => request.url?.includes('/me/tasks'))).toBe(false);
+    const card = section(H.attention.title);
+    expect(within(card).getAllByText(H.attention.checkinsHidden)).toHaveLength(1);
+    expect(card.textContent).not.toContain('Hold the check-in');
+  });
+
+  it('says nothing about check-in to-dos on the attention card when nobody is viewing', async () => {
+    await openHome(signedIn({ capabilities: ['tasks.checkins'] }, { ...dashboard(() => BUSY), ...on(TASK_ENDPOINTS['API-007'], () => ({ tasks: [] })) }));
+    expect(within(section(H.attention.title)).queryByText(H.attention.checkinsHidden)).toBeNull();
   });
 
   it("opens a check-in's drawer over Home when it was started from here, and its address keeps Home as it is", async () => {
