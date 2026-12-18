@@ -3,6 +3,8 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { KPIS } from './copy.ts';
+import { loadMyKpis } from '../../shared/pilotKpis.ts';
+import { kpisSearch } from './model.ts';
 import { KpisPending } from './skeleton.tsx';
 
 const KpisPage = lazyPage(() => import('./pages.tsx'), 'KpisPage');
@@ -13,6 +15,9 @@ const kpisRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/kpis',
   staticData: { title: KPIS.title },
+  // the KPI, its edit form and the add form are in the address, so any of them can be shared and Back closes it
+  validateSearch: kpisSearch,
+  loader: { handler: ({ context }) => loadMyKpis(context.queryClient, context.api), staleReloadMode: 'blocking' },
   pendingComponent: KpisPending,
   component: KpisPage,
 });

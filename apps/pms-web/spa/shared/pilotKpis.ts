@@ -22,3 +22,22 @@ export const personKpisQuery = (api: ApiClient, personId: string) =>
   });
 
 export const loadMyKpis = (queryClient: QueryClient, api: ApiClient) => loadQuery(queryClient, myKpisQuery(api));
+
+/** The people who report to the viewer, with this month's counts (API-377). */
+export const teamQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['pilot', 'team'] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_KPI_ENDPOINTS['API-377'], { signal })).data,
+  });
+
+export const loadTeam = (queryClient: QueryClient, api: ApiClient) => loadQuery(queryClient, teamQuery(api));
+
+/** A report's page: a refusal or an unknown person is "Page not found", never a hint that the person exists. */
+export const loadPersonKpis = (queryClient: QueryClient, api: ApiClient, personId: string) => loadQuery(queryClient, personKpisQuery(api, personId), { missing: 'page' });
+
+/** Every department's default period (API-378): an admin's read. */
+export const departmentPeriodsQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['pilot', 'departments', 'periods'] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_KPI_ENDPOINTS['API-378'], { signal })).data,
+  });

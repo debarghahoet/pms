@@ -1,7 +1,147 @@
-// My KPIs' words (docs/design/voice-and-tone.md). The foundation has the title and the purpose line only; the KPI slice adds the rest.
+// My KPIs' words and the words the KPI drawers share with the report's page (docs/design/voice-and-tone.md). No number is ever shown for
+// a level: the labels come from the contracts' PILOT_LEVELS. A KPI's period is "Monthly", "Quarterly", "Half-yearly" or "Yearly".
+import { PILOT_PERIOD_LABELS, type PilotPeriodKind, periodLabel, pilotLevelLabel } from '@pms/contracts/api';
+import { plural } from '../../shared/counts.ts';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+/** "December 2026" for `2026-12`. */
+export const monthLabel = (month: string): string => periodLabel(month);
+
+/** "December" for `2026-12`: the month alone, for a switch between two months. */
+export const monthName = (month: string): string => MONTHS[Number(month.split('-')[1]) - 1] ?? month;
+
+/** "Monthly", "Quarterly"… for a period kind. */
+export const periodWord = (period: PilotPeriodKind): string => PILOT_PERIOD_LABELS[period];
+
+/** "Q4 2026", "December 2026"… for a period id. */
+export const periodName = periodLabel;
+
 export const KPIS = {
   title: 'My KPIs',
   /** What the screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
   purpose: "What you're working on, and how this month is going.",
-  empty: { title: 'No KPIs yet' },
+  add: 'Add my own KPI',
+  sections: {
+    assigned: { title: 'From your manager', info: 'KPIs your manager gave you. They rate each one at the end of its period.' },
+    own: { title: 'My own', note: "These count for you, but they aren't what you're judged on." },
+  },
+  /** The KPIs table, for a person: one column for each thing to do. */
+  columns: {
+    kpi: 'KPI',
+    period: 'Period',
+    note: 'Your note',
+    rating: "Manager's rating",
+    theirNote: 'Their note',
+    reportRating: 'Your rating',
+  },
+  table: {
+    assigned: 'KPIs from your manager',
+    own: 'Your own KPIs',
+    note: { written: 'Written', toWrite: 'To write', closed: 'Closed' },
+    rating: { none: 'Not rated yet', notYet: 'Not due yet', toRate: 'To rate' },
+  },
+  emptyAssigned: 'Your manager has not given you a KPI yet.',
+  emptyOwn: 'You have not added a KPI of your own.',
+  /** With no KPI at all: what a KPI is, since there is nothing to show yet. */
+  empty: {
+    title: 'No KPIs yet. A KPI is something you work on, written in words. Your manager can give you some, and you can add your own.',
+  },
+  failed: "Your KPIs couldn't be loaded.",
 } as const;
+
+/** The drawer a KPI opens in, for the person, their manager and anyone else who may see it. */
+export const KPI_DRAWER = {
+  assignedBy: (name: string): string => `Assigned by ${name}`,
+  own: 'Added by you',
+  ownOf: (name: string): string => `Added by ${name}`,
+  period: (period: PilotPeriodKind): string => `Period: ${periodWord(period)}`,
+  closed: 'Closed',
+  noDescription: 'No description.',
+  descriptionHeading: 'Description',
+  monthSwitch: 'Month',
+  periodSwitch: 'Period to rate',
+  close: 'Close',
+  /** The person's note for a month. */
+  note: {
+    heading: (month: string): string => `Your note for ${monthLabel(month)}`,
+    comment: 'What happened',
+    commentHelp: 'What you did on this KPI, and what is next.',
+    level: 'How do you think you did?',
+    save: 'Save note',
+    saving: 'Saving…',
+    saved: 'Note saved',
+    missing: 'Write a note of up to 2,000 characters.',
+    missingLevel: 'Choose how you think you did.',
+    lockedClosed: 'This KPI is closed, so its notes can no longer be changed.',
+  },
+  /** The manager's rating for a period. */
+  rating: {
+    heading: (period: string): string => `Rate ${periodName(period)}`,
+    theirNote: (name: string, month: string): string => `${name}'s note for ${monthLabel(month)}`,
+    noNote: 'No note written yet.',
+    comment: 'Your comment',
+    commentHelp: 'Optional. They see it as soon as you save.',
+    level: 'Your rating',
+    save: 'Save rating',
+    saving: 'Saving…',
+    saved: 'Rating saved',
+    missingLevel: 'Choose a rating.',
+    notOpen: 'Ratings open in the last month of the period, and stay open to the end of the month after.',
+  },
+  history: {
+    heading: 'History',
+    none: 'Nothing has been written for this KPI yet.',
+    noteBy: (name: string): string => `${name}'s note`,
+    yourNote: 'Your note',
+    rating: (period: string, name: string): string => `${periodName(period)} rating by ${name}`,
+    notWritten: 'No note',
+    level: (level: number): string => pilotLevelLabel(level),
+  },
+  edit: 'Edit KPI',
+  failed: "This KPI couldn't be loaded.",
+} as const;
+
+/** The form that adds or edits a KPI. */
+export const KPI_FORM = {
+  addOwnTitle: 'Add my own KPI',
+  addOwnHelp: 'Something you work on that you want to keep track of. Your manager sees it, and you are not judged on it.',
+  assignTitle: (name: string): string => `Assign a KPI to ${name}`,
+  assignHelp: 'Write it in words, with no numbers or targets. They write a note on it each month, and you rate it each period.',
+  editTitle: 'Edit KPI',
+  editHelp: 'The title, the description and the period. What was written before stays as it is.',
+  title: 'Title',
+  titleHelp: 'One line, up to 120 characters.',
+  description: 'Description',
+  descriptionHelp: 'Optional. What it covers and what good looks like.',
+  period: 'Period',
+  periodHelp: 'How often it is rated. The default is the team\'s.',
+  add: 'Add KPI',
+  adding: 'Adding…',
+  assign: 'Assign KPI',
+  assigning: 'Assigning…',
+  save: 'Save changes',
+  saving: 'Saving…',
+  closeKpi: 'Close KPI',
+  closing: 'Closing…',
+  reopen: 'Reopen KPI',
+  reopening: 'Reopening…',
+  remove: 'Delete KPI',
+  cancel: 'Cancel',
+  errors: { title: 'Enter a title of up to 120 characters.' },
+  added: 'KPI added',
+  assigned: (name: string): string => `KPI assigned to ${name}`,
+  saved: 'KPI saved',
+  closed: 'KPI closed',
+  reopened: 'KPI reopened',
+  deleted: 'KPI deleted',
+  stale: 'Someone changed this KPI first. Close this and open it again to see the latest.',
+  limit: 'This person already has the most KPIs a person can have. Close or delete one first.',
+  /** Delete's question: the consequence, then the choice. */
+  confirmDelete: { title: 'Delete this KPI?', body: 'It has no notes or ratings yet. Deleting it cannot be undone.', keep: 'Keep', confirm: 'Delete', working: 'Deleting…' },
+  /** A KPI with entries cannot be deleted; close it to keep the history. */
+  cannotDelete: 'A KPI with notes or ratings cannot be deleted. Close it to keep its history.',
+} as const;
+
+/** How many KPIs, for a line that counts them. */
+export const kpiCount = (count: number): string => plural(count, 'KPI', 'KPIs');

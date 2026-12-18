@@ -1,0 +1,92 @@
+/* The KPI screens' small pieces: a drawer's blocks, a form's fields, the history list, the quiet text. Tokens only. Nothing here sets a
+   size that changes with state, so nothing moves when data arrives. */
+@layer components {
+  /* the drawer's body: its blocks 20 apart (the card padding: blocks are the level above a block's own items) */
+  .body {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  /* a titled block: the heading 16 above its content (header to body) */
+  .block {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .blockTitle {
+    margin: 0;
+    font-family: var(--text-card-title-family);
+    font-size: var(--text-card-title);
+    font-weight: var(--text-card-title-weight);
+    line-height: var(--text-card-title-lh);
+    letter-spacing: var(--text-card-title-tracking);
+  }
+
+  /* a form's fields, 12 apart (items of a card) */
+  .form {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* the lines of one item: 4 apart */
+  .lines {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* a drawer's head line: who made the KPI, and its state */
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--size-chip);
+  }
+
+  .muted {
+    color: var(--color-text-muted);
+    font-family: var(--text-xs-family);
+    font-size: var(--text-xs);
+    font-weight: var(--text-xs-weight);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
+    overflow-wrap: anywhere;
+  }
+
+  .text {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  /* the history: one item for each month, 12 apart, the lines of an item 4 apart */
+  .history {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .month {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  /* what one person wrote in a month: the label above their words */
+  .entry {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  /* a table cell's one line */
+  .cell {
+    overflow-wrap: anywhere;
+  }
+}
