@@ -4,7 +4,7 @@ import type { PilotKpi, PilotKpiView } from '@pms/contracts/api';
 import { Card, DataTable, type DataTableColumn, EmptyCard } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { DashRow } from '../../_kit/dash.tsx';
-import { KPI_DRAWER, KPIS, periodWord } from '../copy.ts';
+import { KPI_DRAWER, KPIS, periodShort, periodWord } from '../copy.ts';
 import { latestRating, noteOf } from '../model.ts';
 import styles from './kpis.module.css';
 
@@ -19,18 +19,20 @@ export function kpiColumns(view: Pick<PilotKpiView, 'window'> | null, who: Table
     if (kpi.state === 'closed') return KPIS.table.note.closed;
     const entry = view === null ? undefined : noteOf(kpi, view.window.current);
     if (who === 'mine') return entry === undefined ? KPIS.table.note.toWrite : KPIS.table.note.written;
-    return entry === undefined ? KPI_DRAWER.history.notWritten : KPI_DRAWER.history.level(entry.level);
+    return entry === undefined ? KPIS.table.note.notWritten : KPIS.table.note.writtenWith(KPI_DRAWER.history.level(entry.level));
   };
   const rating = (kpi: PilotKpi): string => {
-    const { rating: latest, due } = latestRating(kpi);
-    if (who === 'mine') return latest !== undefined ? KPI_DRAWER.history.level(latest.level) : due ? KPIS.table.rating.none : KPIS.table.rating.notYet;
-    if (due) return KPIS.table.rating.toRate;
-    return latest === undefined ? KPIS.table.rating.notYet : KPI_DRAWER.history.level(latest.level);
+    const { rating: latest, dueFor } = latestRating(kpi);
+    const given = latest === undefined ? null : KPIS.table.rating.given(KPI_DRAWER.history.level(latest.level), periodShort(latest.periodId));
+    // the person sees the latest rating with its period, or that there is none; the manager sees what is to rate now, with its period
+    if (who === 'mine') return given ?? KPIS.table.rating.none;
+    if (dueFor !== undefined) return KPIS.table.rating.toRate(periodShort(dueFor));
+    return given ?? KPIS.table.rating.notYet;
   };
   return [
     { id: 'kpi', header: KPIS.columns.kpi, width: '40%', cell: (kpi) => cell(kpi.title), title: (kpi) => kpi.title },
     { id: 'period', header: KPIS.columns.period, width: '14%', cell: (kpi) => cell(periodWord(kpi.period)) },
-    { id: 'note', header: who === 'mine' ? KPIS.columns.note : KPIS.columns.theirNote, width: '22%', cell: (kpi) => cell(note(kpi)) },
+    { id: 'note', header: who === 'mine' ? KPIS.columns.note : KPIS.columns.thisMonth, width: '22%', cell: (kpi) => cell(note(kpi)) },
     { id: 'rating', header: who === 'mine' ? KPIS.columns.rating : KPIS.columns.reportRating, width: '24%', cell: (kpi) => cell(rating(kpi)) },
   ];
 }

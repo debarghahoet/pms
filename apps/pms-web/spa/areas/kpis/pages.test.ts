@@ -29,7 +29,8 @@ describe('My KPIs', () => {
     ]);
     expect(rows[0]?.textContent).toContain('Monthly');
     expect(rows[0]?.textContent).toContain(KPIS.table.note.written);
-    expect(rows[0]?.textContent).toContain('Outstanding'); // the latest rating, by its label
+    expect(rows[0]?.textContent).toContain('Outstanding · Nov 2026'); // the latest rating, by its label and the period it is for
+    expect(within(assigned).getByRole('columnheader', { name: 'Latest rating' })).toBeTruthy();
     expect(rows[1]?.textContent).toContain('Quarterly');
     expect(rows[1]?.textContent).toContain(KPIS.table.note.toWrite);
     expect(rows[1]?.textContent).toContain(KPIS.table.rating.none);
@@ -71,6 +72,7 @@ describe('My KPIs', () => {
     expect(within(drawer).getByRole('radio', { name: 'Best' })).toBeTruthy();
     expect(within(within(drawer).getByRole('radiogroup', { name: KPI_DRAWER.note.level })).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['1', '2', '3', '4']);
     expect(drawer.textContent).toContain(KPI_DRAWER.history.heading);
+    expect(drawer.textContent).toContain('Your view: Better'); // a past note's own level on its own line (an earlier month in the history)
     expect(drawer.textContent).toContain('Excellent delivery.');
   });
 

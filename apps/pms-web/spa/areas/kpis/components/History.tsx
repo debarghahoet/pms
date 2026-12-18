@@ -32,7 +32,8 @@ export function History({ kpi, personName, isSelf, leaveOut = [] }: HistoryProps
             {note === undefined ? null : (
               <div className={styles.entry}>
                 <Muted>{isSelf ? words.yourNote : words.noteBy(personName)}</Muted>
-                <Written>{`${words.level(note.level)}. ${note.comment}`}</Written>
+                <span>{words.view(note.level, isSelf)}</span>
+                <Written>{note.comment}</Written>
               </div>
             )}
             {ratings.map((rating) => (

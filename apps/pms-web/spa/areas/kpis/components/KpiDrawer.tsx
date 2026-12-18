@@ -138,7 +138,14 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
           <Block title={words.rating.heading(targetPeriod)}>
             <div className={styles.entry}>
               <Muted>{words.rating.theirNote(person, theirNote?.month ?? view.window.current)}</Muted>
-              {theirNote === undefined ? <Muted>{words.rating.noNote}</Muted> : <Written>{`${words.history.level(theirNote.level)}. ${theirNote.comment}`}</Written>}
+              {theirNote === undefined ? (
+                <Muted>{words.rating.noNote}</Muted>
+              ) : (
+                <>
+                  <span>{words.history.view(theirNote.level, false)}</span>
+                  <Written>{theirNote.comment}</Written>
+                </>
+              )}
             </div>
             <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
               <LevelField label={words.rating.level} value={level} onChange={setLevel} {...(levelBad || fields.includes('level') ? { errorMessage: words.rating.missingLevel } : {})} />

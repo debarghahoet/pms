@@ -45,7 +45,10 @@ export const viewOf = (more: Partial<PilotKpiView> = {}): PilotKpiView => ({
 
 export const MINE = viewOf({
   assigned: [
-    kpi(1, 'Ship the payments retry service', { notes: [{ month: '2026-12', comment: 'Shipped, with the runbook.', level: 3, at: AT }], ratings: [{ periodId: '2026-11', level: 4, comment: 'Excellent delivery.', by: MANAGER, at: AT }] }),
+    kpi(1, 'Ship the payments retry service', { notes: [
+        { month: '2026-12', comment: 'Shipped, with the runbook.', level: 3, at: AT },
+        { month: '2026-11', comment: 'Went well.', level: 2, at: AT },
+      ], ratings: [{ periodId: '2026-11', level: 4, comment: 'Excellent delivery.', by: MANAGER, at: AT }] }),
     kpi(2, 'Keep review turnaround under a day', { period: 'quarterly', ratingOpen: ['2026-Q4'] }),
   ],
   own: [kpi(3, 'Write the migration guide', { origin: 'own', createdBy: { id: ENGINEER.id, displayName: ENGINEER.displayName }, canEdit: true, canDelete: true, description: 'Covers the new billing tables.' })],

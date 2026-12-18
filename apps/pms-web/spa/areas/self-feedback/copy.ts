@@ -35,7 +35,7 @@ export const SELF_FEEDBACK = {
     caption: 'Self feedback from your direct reports',
     person: 'Person',
     latest: 'Latest',
-    rating: 'Their rating',
+    rating: 'Their view',
     reply: 'Reply',
     asked: 'Asked',
     none: 'None yet',

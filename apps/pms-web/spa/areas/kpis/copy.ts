@@ -14,8 +14,11 @@ export const monthName = (month: string): string => MONTHS[Number(month.split('-
 /** "Monthly", "Quarterly"… for a period kind. */
 export const periodWord = (period: PilotPeriodKind): string => PILOT_PERIOD_LABELS[period];
 
-/** "Q4 2026", "December 2026"… for a period id. */
+/** "Q4 2026", "December 2026"… for a period id: the wording of the rating drawer's "Rate Q4 2026". */
 export const periodName = periodLabel;
+
+/** The same, with a month shortened for a table's cell: "Nov 2026", "Q3 2026". */
+export const periodShort = (periodId: string): string => (/^\d{4}-\d\d$/.test(periodId) ? `${MONTHS[Number(periodId.slice(5)) - 1]?.slice(0, 3) ?? periodId} ${periodId.slice(0, 4)}` : periodLabel(periodId));
 
 export const KPIS = {
   title: 'My KPIs',
@@ -31,15 +34,15 @@ export const KPIS = {
     kpi: 'KPI',
     period: 'Period',
     note: 'Your note',
-    rating: "Manager's rating",
-    theirNote: 'Their note',
+    rating: 'Latest rating',
+    thisMonth: 'This month',
     reportRating: 'Your rating',
   },
   table: {
     assigned: 'KPIs from your manager',
     own: 'Your own KPIs',
-    note: { written: 'Written', toWrite: 'To write', closed: 'Closed' },
-    rating: { none: 'Not rated yet', notYet: 'Not due yet', toRate: 'To rate' },
+    note: { written: 'Written', toWrite: 'To write', closed: 'Closed', notWritten: 'Not written', writtenWith: (view: string): string => `Written · ${view}` },
+    rating: { none: 'Not rated yet', notYet: 'Not due yet', toRate: (period: string): string => `To rate · ${period}`, given: (level: string, period: string): string => `${level} · ${period}` },
   },
   emptyAssigned: 'Your manager has not given you a KPI yet.',
   emptyOwn: 'You have not added a KPI of your own.',
@@ -95,6 +98,8 @@ export const KPI_DRAWER = {
     noteBy: (name: string): string => `${name}'s note`,
     yourNote: 'Your note',
     rating: (period: string, name: string): string => `${periodName(period)} rating by ${name}`,
+    /** A note's own level, on a line of its own above the note: how the person saw it, not the manager's rating. */
+    view: (level: number, isSelf: boolean): string => `${isSelf ? 'Your' : 'Their'} view: ${pilotLevelLabel(level)}`,
     notWritten: 'No note',
     level: (level: number): string => pilotLevelLabel(level),
   },

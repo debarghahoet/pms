@@ -36,10 +36,11 @@ export function writableMonths(kpi: Pick<PilotKpi, 'state' | 'createdAt'>, windo
  * The line of a KPI for the table: what the manager's latest rating says, or whether one is due. The latest rating by period, then
  * whether a rating window is open.
  */
-export function latestRating(kpi: Pick<PilotKpi, 'ratings' | 'ratingOpen'>): { rating: PilotKpiRating | undefined; due: boolean } {
+export function latestRating(kpi: Pick<PilotKpi, 'ratings' | 'ratingOpen'>): { rating: PilotKpiRating | undefined; dueFor: string | undefined } {
   const rating = kpi.ratings[0];
-  const due = kpi.ratingOpen.some((id) => ratingOf(kpi, id) === undefined);
-  return { rating, due };
+  // the most recent open period with no rating yet: what the manager is to rate now
+  const dueFor = [...kpi.ratingOpen].reverse().find((id) => ratingOf(kpi, id) === undefined);
+  return { rating, dueFor };
 }
 
 /** The last month of a period id: where its rating sits in a month-by-month history. */

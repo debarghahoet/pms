@@ -68,8 +68,9 @@ describe("A report's page (pilot)", () => {
     const assigned = within(main()).getByRole('table', { name: PILOT_TEAM.person.assigned.table });
     expect(assigned.textContent).toContain('Ship the payments retry service');
     expect(assigned.textContent).toContain('Quarterly');
-    expect(assigned.textContent).toContain('Best'); // their level this month, by its label
-    expect(assigned.textContent).toContain('To rate');
+    expect(assigned.textContent).toContain('Written · Best'); // a note written, with their own view of it: never a bare level
+    expect(assigned.textContent).toContain('To rate · Q4 2026');
+    expect(within(assigned).getByRole('columnheader', { name: 'This month' })).toBeTruthy();
     expect(within(main()).getByRole('table', { name: PILOT_TEAM.person.own.table }).textContent).toContain('Write the migration guide');
     expect(within(main()).getByRole('button', { name: PILOT_TEAM.person.assign })).toBeTruthy();
     expect(main().textContent).toContain(PILOT_TEAM.person.assigned.you);
@@ -87,6 +88,7 @@ describe("A report's page (pilot)", () => {
     await open(`/team/${ENGINEER.id}?kpi=${REPORT.assigned[0]?.id}`, { ...answers(), ...rate });
     const drawer = await screen.findByRole('dialog', { name: 'Ship the payments retry service' });
     expect(drawer.textContent).toContain(KPI_DRAWER.rating.heading('2026-Q4')); // "Rate Q4 2026"
+    expect(drawer.textContent).toContain('Their view: Best');
     expect(drawer.textContent).toContain('Shipped, with the runbook.');
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.rating.save })));
     expect(saved).toEqual([]);
