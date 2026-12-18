@@ -2,6 +2,8 @@
 
 Each finished piece of work (a slice) reaches production within about half an hour of being done, through the same gates every time. There is no single big release at the end.
 
+To expedite a release, follow `expedited-release.md`: the same gates, run side by side, with fixes before the tag.
+
 ## The pipeline
 
 | Step | Trigger | What runs | Time |
