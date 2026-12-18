@@ -76,6 +76,19 @@ jobs:
             sleep 5
           done
           echo "::error::$APP_ORIGIN/healthz answered $status, not 200"; exit 1
+      # The scope flag holds on the live site: a pilot endpoint asks for a session (401), and the full product's
+      # goals, reviews and check-in endpoints answer as unknown paths (404). Signed out, so nothing is read.
+      - name: The pilot serves only the pilot's API
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+        run: |
+          set -euo pipefail
+          expect() { s=$(curl -s -o /dev/null -w '%{http_code}' "$APP_ORIGIN$2"); [ "$s" = "$1" ] || { echo "::error::$2 answered $s, not $1"; exit 1; }; echo "$2 $s"; }
+          expect 401 /api/v1/pilot/kpis/mine
+          expect 404 /api/v1/goals/objectives
+          expect 404 /api/v1/reviews/mine
+          expect 404 /api/v1/me/tasks
+          expect 404 /api/v1/insights/overview
       # A wrong code must get 401: PERSONA_ACCESS_CODE is set and long enough (as deploy-staging checks).
       - name: The pilot's persona sign-in refuses a wrong code with 401
         env:
