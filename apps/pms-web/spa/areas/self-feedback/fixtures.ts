@@ -75,6 +75,8 @@ function emptyKpiView(forManager: boolean): PilotKpiView {
     person: forManager ? REPORT : wsPerson(1, 'Sample Person'),
     window: { current: '2026-12', previous: '2026-11' },
     levels: LEVELS,
+    today: '2026-12-09',
+    defaultPeriod: 'monthly',
     isSelf: !forManager,
     canAssign: forManager,
     canRate: forManager,

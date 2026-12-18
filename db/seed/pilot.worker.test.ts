@@ -1,0 +1,176 @@
+// The pilot demo layer (pilot branch only) on a migrated local D1, applied after the base seed as CI applies its files: counts, levels in 1 to 4,
+// months and periods in their shapes, every KPI's person reporting to whoever assigned it, a second run writing nothing, the layer sealed, and
+// the pilot's own endpoints reading it back as the personas see it.
+import { env } from 'cloudflare:test';
+import type { PilotKpiView, PilotSelfFeedbackMine, PilotTeam } from '@pms/contracts/api';
+import { periodOf } from '../../packages/contracts/api/pilot-periods.ts';
+import { kpisEndpoints } from '../../modules/pilot/kpis/endpoints.ts';
+import { selfFeedbackEndpoints } from '../../modules/pilot/self-feedback/endpoints.ts';
+import { call, ctxFor } from '../../modules/workspace/core/testkit.ts';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Seed } from './build.ts';
+import { DEPARTMENT_PERIODS, KPI_PLANS, SELF_FEEDBACK_PLANS, writePilot } from './pilot.ts';
+import { pilotStatements } from './pilot-sql.ts';
+import { currentKek } from './seal.ts';
+import { applyStatements, seedTestDatabase, TEST_KEK } from './testkit.ts';
+
+let seed: Seed;
+let pilot: string[];
+const rows = async <T>(sql: string, ...binds: unknown[]) => (await env.DB.prepare(sql).bind(...binds).all<T>()).results;
+const one = async <T>(sql: string, ...binds: unknown[]) => (await env.DB.prepare(sql).bind(...binds).first<T>()) as T;
+const count = async (table: string) => (await one<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)).n;
+
+beforeAll(async () => {
+  seed = await seedTestDatabase(env.DB);
+  const kek = currentKek(TEST_KEK);
+  if (!kek) throw new Error('no test KEK');
+  pilot = await pilotStatements(seed, kek);
+  await applyStatements(env.DB, pilot);
+});
+
+describe('the pilot layer', () => {
+  it('writes one row for each planned KPI, and its notes and ratings in the shapes the tables check', async () => {
+    expect(await count('pilot_kpi')).toBe(KPI_PLANS.length);
+    expect(await count('pilot_kpi_month')).toBe(KPI_PLANS.reduce((sum, p) => sum + p.notes.length, 0));
+    expect(await count('pilot_kpi_rating')).toBeGreaterThan(15);
+    expect(await count('pilot_self_feedback')).toBe(SELF_FEEDBACK_PLANS.length);
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('keeps every level in 1 to 4 and every month as YYYY-MM', async () => {
+    const levels = await rows<{ level: number }>(
+      `SELECT level FROM pilot_kpi_rating UNION ALL SELECT self_level FROM pilot_kpi_month UNION ALL SELECT self_level FROM pilot_self_feedback WHERE self_level IS NOT NULL`,
+    );
+    expect(levels.length).toBeGreaterThan(40);
+    for (const { level } of levels) expect([1, 2, 3, 4]).toContain(level);
+    const used = new Set(levels.map((l) => l.level));
+    expect(used.size).toBe(4); // varied: every label shows somewhere
+    for (const { month } of await rows<{ month: string }>('SELECT month FROM pilot_kpi_month')) expect(month).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
+  });
+
+  it('rates each KPI for a period of its own kind, never in the future, and only for periods that have ended', async () => {
+    const ratings = await rows<{ period: string; period_id: string; rated_at: string }>(
+      `SELECT k.period, r.period_id, r.rated_at FROM pilot_kpi_rating r JOIN pilot_kpi k ON k.id = r.kpi_id`,
+    );
+    for (const r of ratings) {
+      const parts = periodOf(r.period_id);
+      expect(parts?.kind, r.period_id).toBe(r.period);
+      expect(r.rated_at <= `${seed.asOf}T23:59:59.999Z`, r.rated_at).toBe(true);
+      expect(`${parts?.last}-31` < `${seed.asOf.slice(0, 7)}-32`).toBe(true);
+      expect(parts?.last && parts.last < seed.asOf.slice(0, 7)).toBe(true);
+    }
+  });
+
+  it('makes every KPI by its own person (own) or by their direct manager (assigned)', async () => {
+    const kpis = await rows<{ person_id: string; created_by: string; origin: string; manager: string | null }>(
+      `SELECT k.person_id, k.created_by, k.origin,
+              (SELECT rl.manager_person_id FROM reporting_line rl WHERE rl.person_id = k.person_id AND rl.kind = 'primary' AND rl.valid_to IS NULL) AS manager
+         FROM pilot_kpi k`,
+    );
+    expect(kpis.some((k) => k.origin === 'own')).toBe(true);
+    for (const k of kpis) expect(k.origin === 'own' ? k.created_by : k.manager, JSON.stringify(k)).toBe(k.origin === 'own' ? k.person_id : k.created_by);
+    // a rating is by the person's direct manager
+    for (const r of await rows<{ rated_by: string; manager: string }>(
+      `SELECT r.rated_by, (SELECT rl.manager_person_id FROM reporting_line rl WHERE rl.person_id = k.person_id AND rl.kind = 'primary' AND rl.valid_to IS NULL) AS manager
+         FROM pilot_kpi_rating r JOIN pilot_kpi k ON k.id = r.kpi_id`,
+    ))
+      expect(r.rated_by).toBe(r.manager);
+  });
+
+  it("gives Tech Engineer 07 a monthly, a quarterly and a half-yearly KPI from their manager, and Product Member 01 mostly quarterly ones", async () => {
+    const byPerson = async (key: string) =>
+      rows<{ period: string; origin: string }>(`SELECT period, origin FROM pilot_kpi WHERE person_id = ?1 ORDER BY origin, period`, seed.org.id(key));
+    const tech = await byPerson('tech.engineer.07');
+    expect(tech.filter((k) => k.origin === 'assigned').map((k) => k.period).sort()).toEqual(['half_yearly', 'monthly', 'quarterly']);
+    expect(tech.filter((k) => k.origin === 'own')).toHaveLength(2);
+    const prod = (await byPerson('product.member.01')).filter((k) => k.origin === 'assigned');
+    expect(prod.filter((k) => k.period === 'quarterly').length).toBeGreaterThan(prod.length / 2);
+  });
+
+  it('leaves the current period unrated, so it shows as To rate', async () => {
+    const current = await rows<{ n: number }>(
+      `SELECT count(*) AS n FROM pilot_kpi_rating WHERE period_id IN (?1, ?2)`,
+      seed.asOf.slice(0, 7),
+      `${seed.asOf.slice(0, 4)}-Q${Math.floor((Number(seed.asOf.slice(5, 7)) - 1) / 3) + 1}`,
+    );
+    expect(current[0]?.n).toBe(0);
+  });
+
+  it('gives Tech and Product their default periods', async () => {
+    const found = await rows<{ name: string; period: string }>(`SELECT u.name, d.period FROM pilot_department_period d JOIN org_unit u ON u.id = d.org_unit_id ORDER BY u.name`);
+    expect(found).toEqual(DEPARTMENT_PERIODS.map((d) => ({ name: d.dept === 'tech' ? 'Tech' : 'Product', period: d.period })).sort((a, b) => (a.name < b.name ? -1 : 1)));
+  });
+
+  it('has the self feedback the demo shows: an open request, one replied to, one waiting for a reply', async () => {
+    const open = await rows<{ person_id: string; requested_by: string }>(`SELECT person_id, requested_by FROM pilot_self_feedback WHERE state = 'requested'`);
+    expect(open).toEqual([{ person_id: seed.org.id('tech.engineer.07'), requested_by: seed.org.id('tech.manager.a') }]);
+    const replied = await rows<{ person_id: string; replied_by: string }>(`SELECT person_id, replied_by FROM pilot_self_feedback WHERE reply_ct IS NOT NULL`);
+    expect(replied).toEqual([{ person_id: seed.org.id('product.member.01'), replied_by: seed.org.id('product.manager.a') }]);
+    const waiting = await rows<{ person_id: string }>(`SELECT person_id FROM pilot_self_feedback WHERE state = 'submitted' AND reply_ct IS NULL`);
+    expect(waiting).toHaveLength(1);
+  });
+
+  it('seals every free text and holds no plain text of it', async () => {
+    const texts = (
+      await Promise.all(
+        [
+          'SELECT description_ct AS t FROM pilot_kpi WHERE description_ct IS NOT NULL',
+          'SELECT self_ct AS t FROM pilot_kpi_month',
+          'SELECT comment_ct AS t FROM pilot_kpi_rating WHERE comment_ct IS NOT NULL',
+          'SELECT request_note_ct AS t FROM pilot_self_feedback WHERE request_note_ct IS NOT NULL',
+          'SELECT answers_ct AS t FROM pilot_self_feedback WHERE answers_ct IS NOT NULL',
+          'SELECT reply_ct AS t FROM pilot_self_feedback WHERE reply_ct IS NOT NULL',
+        ].map((sql) => rows<{ t: string }>(sql)),
+      )
+    ).flat();
+    expect(texts.length).toBeGreaterThan(50);
+    for (const { t } of texts) expect(t.startsWith('v1.')).toBe(true);
+    // the statements carry ciphertext only: a title is plain (as goal titles are), a description, note, comment or answer never is
+    for (const plain of ['follow without asking', 'Alert ownership was unclear', 'Slower than planned', 'design notes idea: let us try', 'before our next one to one']) {
+      expect(pilot.filter((statement) => statement.includes(plain)), plain).toEqual([]);
+    }
+  });
+
+  it('writes nothing on a second run, and its rows are all in the content tier', async () => {
+    const before = [await count('pilot_kpi'), await count('pilot_kpi_month'), await count('pilot_kpi_rating'), await count('pilot_self_feedback')];
+    await applyStatements(env.DB, pilot);
+    expect([await count('pilot_kpi'), await count('pilot_kpi_month'), await count('pilot_kpi_rating'), await count('pilot_self_feedback')]).toEqual(before);
+    expect(writePilot(seed.org).ops.every((op) => op.tier === 'content')).toBe(true);
+  });
+
+  it('keeps the base seed as it was: nothing of the pilot in it', () => {
+    expect(seed.ops.some((op) => op.table.startsWith('pilot_'))).toBe(false);
+  });
+});
+
+describe('what the pilot reads back', () => {
+  const now = () => `${seed.asOf}T04:30:00.000Z` as never;
+
+  it("shows Tech Engineer 07 their KPIs, this month's and last month's, and no number", async () => {
+    const ctx = await ctxFor(seed.org.id('tech.engineer.07'), { now: now(), content: true });
+    const view = await call<PilotKpiView>(kpisEndpoints, 'API-370', ctx);
+    expect(view.assigned.map((k) => k.title)).toContain('Ship the payments retry service with on-call runbook');
+    expect(view.assigned).toHaveLength(3);
+    expect(view.own).toHaveLength(2);
+    expect(view.assigned.flatMap((k) => k.notes).length).toBeGreaterThan(5);
+  });
+
+  it('shows Tech Manager A a team with ratings to give, and the open self feedback request', async () => {
+    const ctx = await ctxFor(seed.org.id('tech.manager.a'), { now: now(), content: true });
+    const team = await call<PilotTeam>(kpisEndpoints, 'API-377', ctx);
+    const engineer = team.people.find((p) => p.person.id === seed.org.id('tech.engineer.07'));
+    expect(engineer?.activeKpis).toBe(5);
+    expect(engineer?.toRate).toBeGreaterThan(0);
+    expect(engineer?.selfFeedbackOpen).toBe(1);
+    expect(team.people.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('shows the engineer their open request and Product Member 01 their replied one', async () => {
+    const engineer = await call<PilotSelfFeedbackMine>(selfFeedbackEndpoints, 'API-380', await ctxFor(seed.org.id('tech.engineer.07'), { now: now(), content: true }));
+    expect(engineer.open?.requestedBy?.displayName).toBe('Tech Manager A');
+    expect(engineer.open?.requestNote).toBeTruthy();
+    const member = await call<PilotSelfFeedbackMine>(selfFeedbackEndpoints, 'API-380', await ctxFor(seed.org.id('product.member.01'), { now: now(), content: true }));
+    expect(member.items).toHaveLength(1);
+    expect(member.items[0]?.reply?.by.displayName).toBe('Product Manager A');
+  });
+});

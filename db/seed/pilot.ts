@@ -3,9 +3,10 @@
 // on top of the base seed and applied after it, from its own file (`db/tools/seed.mjs --pilot` writes seed-pilot.sql); the base seed is
 // unchanged. Every free text is sealed (`_ct`), so every row of the layer is in the content tier. Synthetic and deterministic: ids come
 // from seedId, text from pilot-text.ts, levels from a fixed plan. Role labels only.
-import { seedId } from './ids.ts';
+import { addMonths, periodIdOf, periodOf, type PilotPeriodKind } from '../../packages/contracts/api/pilot-periods.ts';
+import { rng, seedId } from './ids.ts';
 import type { Org } from './org.ts';
-import { NOTE_BY_LEVEL, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT } from './pilot-text.ts';
+import { NOTE_BY_LEVEL, OTHER_PRODUCT, OTHER_TECH, PRODUCT_ASSIGNED, PRODUCT_OWN, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT, TECH_ASSIGNED, TECH_OWN, type KpiText } from './pilot-text.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
 import { sealedRow, SeedWriter } from './writer.ts';
 
@@ -20,6 +21,11 @@ export function monthStart(day: DayNumber, back = 0): DayNumber {
 
 /** 'YYYY-MM' of the month `back` months before the month of `day`. */
 export const monthId = (day: DayNumber, back = 0): string => isoDate(monthStart(day, back)).slice(0, 7);
+
+/*
+ * Every sealed cell takes the as-of day as its business date, which picks the data key: the base seed's content tier uses one active key
+ * (data_key allows one), so a KPI made in the half before it must not ask for another year's.
+ */
 
 /** An instant at 10:00 IST on `day`, never after the as-of day's own 10:00. */
 export const at = (day: DayNumber, hh = 10, mm = 0): string => ist(day, hh, mm);
@@ -58,6 +64,7 @@ export const SELF_FEEDBACK_PLANS: readonly SelfFeedbackPlan[] = [
 
 function writeSelfFeedback(w: SeedWriter, org: Org): void {
   const A = org.asOf;
+  const sealedOn = isoDate(A);
   for (const plan of SELF_FEEDBACK_PLANS) {
     const id = seedId('pilot_self_feedback', plan.person);
     const text = SELF_FEEDBACK_TEXT[plan.kind];
@@ -65,15 +72,14 @@ function writeSelfFeedback(w: SeedWriter, org: Org): void {
     const submittedOn: DayNumber = plan.submittedPrevMonthDay !== undefined ? monthStart(A, 1) + plan.submittedPrevMonthDay - 1 : A - (plan.submittedDaysAgo ?? 0);
     const askedOn: DayNumber = open ? A - 3 : submittedOn - (plan.asked?.daysBeforeSubmit ?? 0);
     const requested = plan.asked !== undefined;
-    const business = isoDate(open ? askedOn : submittedOn);
     const row: Record<string, string | number | null | ReturnType<typeof sealedRow>> = {
       id,
       person_id: org.id(plan.person),
       requested_by: requested ? org.id(plan.asked?.by ?? '') : null,
-      request_note_ct: requested ? sealedRow('pilot_self_feedback', 'request_note_ct', id, 1, SELF_FEEDBACK_TEXT.requestNote, isoDate(askedOn)) : null,
+      request_note_ct: requested ? sealedRow('pilot_self_feedback', 'request_note_ct', id, 1, SELF_FEEDBACK_TEXT.requestNote, sealedOn) : null,
       requested_at: requested ? at(askedOn, 9, 30) : null,
       state: open ? 'requested' : 'submitted',
-      answers_ct: open ? null : sealedRow('pilot_self_feedback', 'answers_ct', id, 1, JSON.stringify({ wentWell: text.wentWell, hard: text.hard, grow: text.grow }), business),
+      answers_ct: open ? null : sealedRow('pilot_self_feedback', 'answers_ct', id, 1, JSON.stringify({ wentWell: text.wentWell, hard: text.hard, grow: text.grow }), sealedOn),
       self_level: open ? null : plan.level,
       submitted_at: open ? null : at(submittedOn, 15, 0),
       reply_ct: null,
@@ -84,7 +90,7 @@ function writeSelfFeedback(w: SeedWriter, org: Org): void {
     };
     if (plan.replied !== undefined) {
       const repliedOn = submittedOn + plan.replied.daysAfter;
-      row.reply_ct = sealedRow('pilot_self_feedback', 'reply_ct', id, 1, SELF_FEEDBACK_TEXT.reply, isoDate(repliedOn));
+      row.reply_ct = sealedRow('pilot_self_feedback', 'reply_ct', id, 1, SELF_FEEDBACK_TEXT.reply, sealedOn);
       row.replied_by = org.id(plan.replied.by);
       row.replied_at = at(repliedOn, 11, 0);
       row.updated_at = at(repliedOn, 11, 0);
@@ -93,9 +99,157 @@ function writeSelfFeedback(w: SeedWriter, org: Org): void {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// KPIs, their monthly notes and their period ratings
+
+/** What is written for one KPI. Months are counted back from the as-of day: 0 is this month, 1 last month, 2 the month before. */
+interface KpiPlan {
+  readonly person: string;
+  readonly by: string;
+  readonly text: KpiText;
+  readonly period: PilotPeriodKind;
+  /** Months with the person's note. */
+  readonly notes: readonly number[];
+  /** Rate the periods that have ended: the last one that ended, and (monthly only) the one before it. 'last' rates only the last. */
+  readonly rated: 'none' | 'last' | 'two';
+}
+
+const tech = (text: KpiText, period: PilotPeriodKind, notes: readonly number[], rated: KpiPlan['rated'], person = 'tech.engineer.07'): KpiPlan => ({ person, by: 'tech.manager.a', text, period, notes, rated });
+const product = (text: KpiText, period: PilotPeriodKind, notes: readonly number[], rated: KpiPlan['rated'], person = 'product.member.01'): KpiPlan => ({ person, by: 'product.manager.a', text, period, notes, rated });
+const own = (person: string, text: KpiText, period: PilotPeriodKind, notes: readonly number[], rated: KpiPlan['rated']): KpiPlan => ({ person, by: person, text, period, notes, rated });
+const asg = (list: readonly KpiText[], i: number): KpiText => list[i] as KpiText;
+
+/**
+ * The demo's KPIs. The Tech engineer's assigned ones are one monthly, one quarterly and one half-yearly; the Product member's are mostly
+ * quarterly. The other reports have two or three each and lighter history. What is not yet rated (this month's monthly ones, this quarter's
+ * quarterly ones) shows as To rate: its window is open.
+ */
+export const KPI_PLANS: readonly KpiPlan[] = [
+  tech(asg(TECH_ASSIGNED, 0), 'monthly', [2, 1, 0], 'two'),
+  tech(asg(TECH_ASSIGNED, 1), 'quarterly', [2, 1, 0], 'last'),
+  tech(asg(TECH_ASSIGNED, 2), 'half_yearly', [2, 1], 'last'),
+  own('tech.engineer.07', asg(TECH_OWN, 0), 'monthly', [2, 1], 'last'),
+  own('tech.engineer.07', asg(TECH_OWN, 1), 'quarterly', [1], 'none'),
+  product(asg(PRODUCT_ASSIGNED, 0), 'quarterly', [2, 1, 0], 'last'),
+  product(asg(PRODUCT_ASSIGNED, 1), 'quarterly', [2, 1], 'last'),
+  product(asg(PRODUCT_ASSIGNED, 2), 'monthly', [2, 1, 0], 'two'),
+  own('product.member.01', asg(PRODUCT_OWN, 0), 'quarterly', [1], 'none'),
+  own('product.member.01', asg(PRODUCT_OWN, 1), 'quarterly', [2, 1], 'last'),
+  // the other reports of the same two managers
+  tech(asg(OTHER_TECH, 0), 'monthly', [1, 0], 'last', 'tech.engineer.01'),
+  tech(asg(OTHER_TECH, 1), 'quarterly', [1], 'last', 'tech.engineer.01'),
+  tech(asg(OTHER_TECH, 1), 'monthly', [1], 'last', 'tech.engineer.02'),
+  tech(asg(OTHER_TECH, 2), 'quarterly', [1, 0], 'last', 'tech.engineer.02'),
+  tech(asg(OTHER_TECH, 0), 'monthly', [1, 0], 'last', 'tech.engineer.03'),
+  tech(asg(OTHER_TECH, 2), 'half_yearly', [1], 'last', 'tech.engineer.03'),
+  tech(asg(OTHER_TECH, 1), 'quarterly', [1], 'none', 'tech.engineer.03'),
+  tech(asg(OTHER_TECH, 2), 'monthly', [1], 'last', 'tech.engineer.04'),
+  tech(asg(OTHER_TECH, 0), 'quarterly', [1, 0], 'last', 'tech.engineer.04'),
+  product(asg(OTHER_PRODUCT, 0), 'quarterly', [1, 0], 'last', 'product.member.02'),
+  product(asg(OTHER_PRODUCT, 1), 'monthly', [1], 'last', 'product.member.02'),
+  product(asg(OTHER_PRODUCT, 2), 'quarterly', [1], 'last', 'product.member.03'),
+  product(asg(OTHER_PRODUCT, 1), 'quarterly', [1, 0], 'none', 'product.member.03'),
+];
+
+/** The departments' default periods (decision P9): Tech rates monthly, Product quarterly. */
+export const DEPARTMENT_PERIODS = [
+  { dept: 'tech', period: 'monthly' },
+  { dept: 'product', period: 'quarterly' },
+] as const;
+
+/** A level for the nth rating of a KPI: mostly Better and Best, now and then Good or Outstanding. */
+function levelOf(key: string): Level {
+  return ([1, 2, 2, 3, 3, 4] as const)[rng(`pilot|level|${key}`).int(0, 5)] as Level;
+}
+
+const clamp = (day: DayNumber, A: DayNumber): DayNumber => Math.min(day, A);
+
+/** The period of `kind` before the one that holds `month`. */
+function periodBefore(kind: PilotPeriodKind, month: string): string {
+  const current = periodOf(periodIdOf(kind, month));
+  if (current === null) throw new Error(`seed: no period of ${kind} at ${month}`);
+  return periodIdOf(kind, addMonths(current.first, -1));
+}
+
+function writeKpis(w: SeedWriter, org: Org): void {
+  const A = org.asOf;
+  const month = (back: number): string => monthId(A, back);
+  const sealedOn = isoDate(A);
+  const hr = org.id('people.hr.admin.a');
+  for (const { dept, period } of DEPARTMENT_PERIODS) {
+    w.insert('pilot_department_period', { org_unit_id: org.deptId[dept], period, updated_by: hr, created_at: at(A - 20), updated_at: at(A - 20) }, 'content');
+  }
+  for (const [n, plan] of KPI_PLANS.entries()) {
+    const id = seedId('pilot_kpi', plan.person, plan.text.title);
+    const mine = plan.by === plan.person;
+    const lastEnded = periodBefore(plan.period, month(0));
+    const endedParts = periodOf(lastEnded) as NonNullable<ReturnType<typeof periodOf>>;
+    // made at the start of the earliest period it is shown for: the month three back, or the start of the last period that ended
+    const madeOn = Math.min(monthStart(A, 2), parseIsoDate(`${endedParts.first}-01`)) + 3;
+    w.insert(
+      'pilot_kpi',
+      {
+        id,
+        person_id: org.id(plan.person),
+        origin: mine ? 'own' : 'assigned',
+        created_by: org.id(plan.by),
+        title: plan.text.title,
+        description_ct: sealedRow('pilot_kpi', 'description_ct', id, 1, plan.text.description, sealedOn),
+        state: 'active',
+        period: plan.period,
+        closed_at: null,
+        created_at: at(madeOn, 11, 0),
+        updated_at: at(madeOn, 11, 0),
+      },
+      'content',
+    );
+    for (const back of plan.notes) {
+      const m = month(back);
+      const day = clamp(monthStart(A, back) + (back === 0 ? 11 : 24), A);
+      const level = levelOf(`${id}|note|${m}`);
+      w.insert(
+        'pilot_kpi_month',
+        {
+          kpi_id: id,
+          month: m,
+          self_ct: sealedRow('pilot_kpi_month', 'self_ct', `${id}:${m}`, 1, noteText(level, n + back), sealedOn),
+          self_level: level,
+          self_at: at(day, 17, 0),
+          created_at: at(day, 17, 0),
+          updated_at: at(day, 17, 0),
+        },
+        'content',
+      );
+    }
+    if (plan.rated === 'none') continue;
+    const periods = plan.rated === 'two' && plan.period === 'monthly' ? [periodBefore('monthly', lastEnded), lastEnded] : [lastEnded];
+    for (const periodId of periods) {
+      const parts = periodOf(periodId) as NonNullable<ReturnType<typeof periodOf>>;
+      const ratedOn = clamp(monthStart(parseIsoDate(`${addMonths(parts.last, 1)}-01`)) + 5, A);
+      const level = levelOf(`${id}|rating|${periodId}`);
+      const withComment = rng(`pilot|comment|${id}|${periodId}`).int(0, 4) !== 0;
+      w.insert(
+        'pilot_kpi_rating',
+        {
+          kpi_id: id,
+          period_id: periodId,
+          level,
+          comment_ct: withComment ? sealedRow('pilot_kpi_rating', 'comment_ct', `${id}:${periodId}`, 1, ratingText(level, n), sealedOn) : null,
+          rated_by: org.id(org.managerOn(plan.person, A) ?? plan.by),
+          rated_at: at(ratedOn, 16, 0),
+          created_at: at(ratedOn, 16, 0),
+          updated_at: at(ratedOn, 16, 0),
+        },
+        'content',
+      );
+    }
+  }
+}
+
 /** The pilot layer: every row of it, in the content tier. `org` is the base seed's. */
 export function writePilot(org: Org): SeedWriter {
   const w = new SeedWriter();
+  writeKpis(w, org);
   writeSelfFeedback(w, org);
   return w;
 }
