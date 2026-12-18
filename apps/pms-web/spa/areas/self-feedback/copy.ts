@@ -68,7 +68,6 @@ export const SELF_FEEDBACK = {
     askedBy: 'Asked by',
     note: 'Their note',
     unasked: 'You offered it',
-    unaskedTheirs: 'They offered it',
     rating: 'How you rated yourself',
     ratingTheirs: 'How they rated themselves',
     replyFrom: (name: string, at: string): string => `Reply from ${name}, ${formatEventDate(at)}`,

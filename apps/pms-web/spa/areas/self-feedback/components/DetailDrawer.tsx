@@ -10,8 +10,13 @@ import styles from './self-feedback.module.css';
 export function submissionRows(item: PilotSelfFeedback, whose: 'mine' | 'theirs'): { term: string; value: ReactNode }[] {
   const answers = item.answers;
   return [
-    { term: COPY.detail.askedBy, value: item.requestedBy?.displayName ?? (whose === 'mine' ? COPY.detail.unasked : COPY.detail.unaskedTheirs) },
-    ...(item.requestNote === null ? [] : [{ term: COPY.detail.note, value: item.requestNote }]),
+    // on a report's page the manager knows who asked and what they wrote: the facts start at the answers
+    ...(whose === 'theirs'
+      ? []
+      : [
+          { term: COPY.detail.askedBy, value: item.requestedBy?.displayName ?? COPY.detail.unasked },
+          ...(item.requestNote === null ? [] : [{ term: COPY.detail.note, value: item.requestNote }]),
+        ]),
     ...PILOT_SELF_FEEDBACK_QUESTIONS.map((q) => ({ term: q.text, value: answers === null ? '' : <PlainText text={answers[q.id]} /> })),
     { term: whose === 'mine' ? COPY.detail.rating : COPY.detail.ratingTheirs, value: item.level === null ? '' : pilotLevelLabel(item.level) },
   ];
