@@ -1,7 +1,7 @@
 // The direct manager's reply to a submission, written once and editable: the same drawer for both, with the saved reply in the field.
 import { PILOT_TEXT_MAX, type PilotSelfFeedback } from '@pms/contracts/api';
 import { Button, Drawer, InlineMessage, TextArea, toast } from '@pms/ui';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { SELF_FEEDBACK as COPY } from '../copy.ts';
 import { refusedWith, useReply } from '../mutations.ts';
@@ -9,16 +9,25 @@ import { fieldError } from './fields.ts';
 import styles from './self-feedback.module.css';
 
 export interface ReplyDrawerProps {
-  item: PilotSelfFeedback;
+  /** The submission replied to; kept by the caller while the drawer fades out. Null before the first one. */
+  item: PilotSelfFeedback | null;
+  isOpen: boolean;
   onClose: () => void;
 }
 
-/** Mounted only while open, so its field starts from the saved reply each time. */
-export function ReplyDrawer({ item, onClose }: ReplyDrawerProps): ReactNode {
+/** Always mounted, so it fades as it closes; its field starts from the saved reply each time it opens. */
+export function ReplyDrawer({ item, isOpen, onClose }: ReplyDrawerProps): ReactNode {
   const viewOnly = useViewOnly();
-  const editing = item.reply !== null;
-  const [comment, setComment] = useState(item.reply?.comment ?? '');
+  const editing = item?.reply != null;
+  const saved = item?.reply?.comment ?? '';
+  const [comment, setComment] = useState(saved);
   const [error, setError] = useState<string | undefined>();
+  useEffect(() => {
+    if (isOpen) {
+      setComment(saved);
+      setError(undefined);
+    }
+  }, [isOpen, item?.id, saved]);
   const send = useReply(() => {
     toast.success(editing ? COPY.replyForm.saved : COPY.replyForm.sent);
     onClose();
@@ -28,13 +37,13 @@ export function ReplyDrawer({ item, onClose }: ReplyDrawerProps): ReactNode {
     if (text === '') return setError(COPY.replyForm.required);
     if (text.length > PILOT_TEXT_MAX) return setError(COPY.replyForm.tooLong);
     setError(undefined);
-    send.mutate({ id: item.id, comment: text });
+    if (item !== null) send.mutate({ id: item.id, comment: text });
   };
   const refused = refusedWith(send.error, {});
   return (
     <Drawer
       title={editing ? COPY.replyForm.editTitle : COPY.replyForm.title}
-      isOpen
+      isOpen={isOpen}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
