@@ -153,7 +153,7 @@ export const TARGETS = {
     people: 'People',
     /** The people field's guidance: it is required, and says so in words, since a group of ticks cannot carry `aria-required`. */
     /** Said once above a form's fields: the kit's `isRequired` is for assistive technology only, so the words say it too. */
-    allRequired: 'All fields are required.',
+    allRequired: 'Every field is required unless it says optional.',
     peopleHelp: (max: number, count: number) => `Required. Choose up to ${max} people. ${plural(count, 'person', 'people')} chosen.`,
     search: 'Search people',
     selected: (count: number) => `${plural(count, 'person', 'people')} chosen`,
