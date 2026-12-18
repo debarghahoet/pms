@@ -48,6 +48,14 @@ describe('My KPIs', () => {
     expect(main().textContent).toContain(KPIS.emptyAssigned);
   });
 
+  it("reads the self feedback banner's data with the page, so an open request moves nothing when it shows", async () => {
+    const worker = signedIn({}, mineOf());
+    await open('/kpis', worker);
+    const calls = worker.calls.map((call) => call.split('?')[0]);
+    expect(calls.indexOf('GET /api/v1/pilot/self-feedback/mine')).toBeGreaterThan(-1);
+    expect(calls.indexOf('GET /api/v1/pilot/kpis/mine')).toBeGreaterThan(-1);
+  });
+
   it("shows a page that couldn't be loaded", async () => {
     await open('/kpis', signedIn({}, on(PILOT_KPI_ENDPOINTS['API-370'], () => apiError('INTERNAL', 500))));
     expect(main().textContent).toContain(KPIS.failed);
