@@ -35,7 +35,8 @@ CREATE TABLE `pilot_kpi_rating` (
 	CONSTRAINT "pilot_kpi_rating_level" CHECK("pilot_kpi_rating"."level" BETWEEN 1 AND 4)
 );
 --> statement-breakpoint
-PRAGMA foreign_keys=OFF;--> statement-breakpoint
+-- The rebuild defers foreign keys, as 0003 does: PRAGMA foreign_keys does nothing inside a migration's transaction on D1.
+PRAGMA defer_foreign_keys = true;--> statement-breakpoint
 CREATE TABLE `__new_pilot_kpi_month` (
 	`kpi_id` text NOT NULL,
 	`month` text NOT NULL,
@@ -60,6 +61,5 @@ CREATE TABLE `__new_pilot_kpi_month` (
 INSERT INTO `__new_pilot_kpi_month`("kpi_id", "month", "self_ct", "self_level", "self_at", "created_at", "updated_at", "version") SELECT "kpi_id", "month", "self_ct", "self_level", "self_at", "created_at", "updated_at", "version" FROM `pilot_kpi_month`;--> statement-breakpoint
 DROP TABLE `pilot_kpi_month`;--> statement-breakpoint
 ALTER TABLE `__new_pilot_kpi_month` RENAME TO `pilot_kpi_month`;--> statement-breakpoint
-PRAGMA foreign_keys=ON;--> statement-breakpoint
 -- A KPI's period (decision P9): an added column keeps the table, its rows and its triggers as they are.
 ALTER TABLE `pilot_kpi` ADD `period` text DEFAULT 'monthly' NOT NULL CONSTRAINT "pilot_kpi_period" CHECK(`period` IN ('monthly','quarterly','half_yearly','yearly'));
