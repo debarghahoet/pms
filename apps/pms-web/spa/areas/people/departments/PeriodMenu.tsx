@@ -15,7 +15,7 @@ export interface PeriodMenuProps {
 
 export function PeriodMenu({ departmentName, period, onChange, viewOnly }: PeriodMenuProps): ReactNode {
   const words = PEOPLE.departments.period;
-  if (period === undefined) return <span>{PEOPLE.noValue}</span>;
+  if (period === undefined) return <span>—</span>;
   const label = words.of[period];
   return (
     <Menu
