@@ -1,6 +1,7 @@
 // Staging's persona sign-in, as plain functions: how the list is grouped, and what a refused call means.
 import { PERSONA_TEAMS, type Persona, PersonaRefusal, type PersonaTeam, type SignInOutcome } from '@pms/contracts/api';
 import { ApiError } from '../../../apiClient.ts';
+import { PRODUCT, type Product } from '../../../routing/product.ts';
 import { PERSONA_MESSAGES, TEAM_LABELS } from './copy.ts';
 
 /** A field's error, found before the call (inline, D97), or the server's answer (`field: null`, the reserved line). */
@@ -13,7 +14,19 @@ export interface PersonaGroup {
   personas: Persona[];
 }
 
-export function groupsOf(personas: readonly Persona[]): PersonaGroup[] {
+/** The pilot's personas, in the picker's order (pilot branch). The admin persona has the pilot's own label. */
+export const PILOT_PERSONAS = ['tech_engineer', 'tech_manager', 'tech_head', 'product_member', 'product_reviewer', 'product_head', 'hr_admin_a'] as const;
+const PILOT_ADMIN = { key: 'hr_admin_a', label: 'Pilot admin' } as const;
+
+/** In the pilot's build the list is only its seven personas, in that order; the full product's list is whole. */
+export function personasFor(personas: readonly Persona[], product: Product = PRODUCT): Persona[] {
+  if (product !== 'pilot') return [...personas];
+  const found = PILOT_PERSONAS.flatMap((key) => personas.filter((persona) => persona.key === key));
+  return found.map((persona) => (persona.key === PILOT_ADMIN.key ? { ...persona, label: PILOT_ADMIN.label } : persona));
+}
+
+export function groupsOf(all: readonly Persona[], product: Product = PRODUCT): PersonaGroup[] {
+  const personas = personasFor(all, product);
   return PERSONA_TEAMS.map((team) => ({
     id: team,
     title: TEAM_LABELS[team],
