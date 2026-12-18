@@ -1,0 +1,31 @@
+/* the forms in the drawers: fields 20 apart (the card level), as the feedback area's forms */
+@layer components {
+  .form {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  /* a submission in a drawer or in a section: its facts, 12 apart */
+  .facts {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  /* a submission on a report's page: the cards of a list, 12 apart (the items of a list) */
+  .items {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+}

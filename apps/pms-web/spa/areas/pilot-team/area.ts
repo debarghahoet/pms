@@ -3,6 +3,8 @@ import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { PILOT_TEAM } from './copy.ts';
+import { kpisSearch } from '../kpis/model.ts';
+import { loadPersonKpis, loadTeam } from './queries.ts';
 import { PilotTeamPending, PilotTeamPersonPending } from './skeleton.tsx';
 
 const PilotTeamPage = lazyPage(() => import('./pages.tsx'), 'PilotTeamPage');
@@ -14,6 +16,7 @@ const teamRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/team',
   staticData: { title: PILOT_TEAM.title },
+  loader: { handler: ({ context }) => loadTeam(context.queryClient, context.api), staleReloadMode: 'blocking' },
   pendingComponent: PilotTeamPending,
   component: PilotTeamPage,
 });
@@ -22,6 +25,9 @@ const personRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/team/$personId',
   staticData: { title: PILOT_TEAM.title },
+  // the KPI, its edit form and the assign form are in the address
+  validateSearch: kpisSearch,
+  loader: { handler: ({ context, params }) => loadPersonKpis(context.queryClient, context.api, params.personId), staleReloadMode: 'blocking' },
   pendingComponent: PilotTeamPersonPending,
   component: PilotTeamPersonPage,
 });

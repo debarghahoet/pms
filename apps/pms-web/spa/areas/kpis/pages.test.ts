@@ -1,0 +1,110 @@
+// @vitest-environment happy-dom
+// My KPIs through the fake Worker: the two lists with their words and no numbers, the empty and failed states, the KPI's drawer by its address
+// (the person's note form, the history), adding one's own KPI with its period, and view-only. Synthetic people named by role.
+import { PILOT_KPI_ENDPOINTS } from '@pms/contracts/api';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { openApp } from '../../testing/app.ts';
+import { apiError, fakeId, on, signedIn } from '../../testing/fakeWorker.ts';
+import { expectOneLineRows } from '../../testing/oneLine.ts';
+import { KPI_DRAWER, KPI_FORM, KPIS } from './copy.ts';
+import { kpi, mineOf, MINE, useKpiTestSetup, viewOf } from './fixtures.ts';
+
+useKpiTestSetup();
+
+const open = (path: string, worker = signedIn({}, mineOf())) => openApp(path, worker, 'pilot');
+const main = (): HTMLElement => document.querySelector('main') ?? document.body;
+
+describe('My KPIs', () => {
+  it("shows the title and purpose line, 'From your manager' and 'My own', and each KPI with its period, note and rating in words", async () => {
+    await open('/kpis');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(KPIS.title);
+    expect(main().textContent).toContain(KPIS.purpose);
+    expect(document.title).toBe('My KPIs · PMS');
+    const assigned = within(main()).getByRole('table', { name: KPIS.table.assigned });
+    const rows = within(assigned).getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Ship the payments retry service'),
+      expect.stringContaining('Keep review turnaround under a day'),
+    ]);
+    expect(rows[0]?.textContent).toContain('Monthly');
+    expect(rows[0]?.textContent).toContain(KPIS.table.note.written);
+    expect(rows[0]?.textContent).toContain('Outstanding'); // the latest rating, by its label
+    expect(rows[1]?.textContent).toContain('Quarterly');
+    expect(rows[1]?.textContent).toContain(KPIS.table.note.toWrite);
+    expect(rows[1]?.textContent).toContain(KPIS.table.rating.none);
+    expect(expectOneLineRows(assigned)).toHaveLength(2);
+    const own = within(main()).getByRole('table', { name: KPIS.table.own });
+    expect(within(own).getByText('Write the migration guide')).toBeTruthy();
+    expect(main().textContent).toContain(KPIS.sections.own.note);
+    expect(main().textContent).not.toMatch(/\b[1-4]\s*\/\s*4\b|%/); // no number stands for a level
+  });
+
+  it('says what a KPI is when there is none, and a section with none says so', async () => {
+    await open('/kpis', signedIn({}, mineOf(viewOf())));
+    expect(main().textContent).toContain(KPIS.empty.title);
+    cleanup();
+    await open('/kpis', signedIn({}, mineOf(viewOf({ own: [kpi(3, 'Only mine', { origin: 'own', createdBy: { id: fakeId(2), displayName: 'Tech Engineer A' } })] }))));
+    expect(main().textContent).toContain(KPIS.emptyAssigned);
+  });
+
+  it("reads the self feedback banner's data with the page, so an open request moves nothing when it shows", async () => {
+    const worker = signedIn({}, mineOf());
+    await open('/kpis', worker);
+    const calls = worker.calls.map((call) => call.split('?')[0]);
+    expect(calls.indexOf('GET /api/v1/pilot/self-feedback/mine')).toBeGreaterThan(-1);
+    expect(calls.indexOf('GET /api/v1/pilot/kpis/mine')).toBeGreaterThan(-1);
+  });
+
+  it("shows a page that couldn't be loaded", async () => {
+    await open('/kpis', signedIn({}, on(PILOT_KPI_ENDPOINTS['API-370'], () => apiError('INTERNAL', 500))));
+    expect(main().textContent).toContain(KPIS.failed);
+  });
+
+  it("opens a KPI's drawer from its address, with the note form and the history", async () => {
+    await open(`/kpis?kpi=${MINE.assigned[0]?.id}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Ship the payments retry service' });
+    expect(drawer.textContent).toContain(KPI_DRAWER.assignedBy('Tech Manager A'));
+    expect(drawer.textContent).toContain(KPI_DRAWER.period('monthly'));
+    expect(within(drawer).getByLabelText(KPI_DRAWER.note.comment)).toBeTruthy();
+    expect((within(drawer).getByLabelText(KPI_DRAWER.note.comment) as HTMLTextAreaElement).value).toBe('Shipped, with the runbook.');
+    expect(within(drawer).getByRole('radio', { name: 'Best' })).toBeTruthy();
+    expect(within(within(drawer).getByRole('radiogroup', { name: KPI_DRAWER.note.level })).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['1', '2', '3', '4']);
+    expect(drawer.textContent).toContain(KPI_DRAWER.history.heading);
+    expect(drawer.textContent).toContain('Excellent delivery.');
+  });
+
+  it('saves a note for this month, and asks for what is missing first', async () => {
+    const saved: unknown[] = [];
+    const worker = signedIn({}, { ...mineOf(), ...on(PILOT_KPI_ENDPOINTS['API-375'], ({ params, body }) => (saved.push({ params, body }), { id: params.id, version: 2 })) });
+    const second = MINE.assigned[1]?.id ?? '';
+    await open(`/kpis?kpi=${second}`, worker);
+    const drawer = await screen.findByRole('dialog');
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.note.save })));
+    expect(saved).toEqual([]);
+    expect(drawer.textContent).toContain(KPI_DRAWER.note.missing);
+    await act(() => fireEvent.change(within(drawer).getByLabelText(KPI_DRAWER.note.comment), { target: { value: 'Reviews are quick.' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('radio', { name: 'Better' })));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.note.save })));
+    await waitFor(() => expect(saved).toEqual([{ params: { id: second, month: '2026-12' }, body: { comment: 'Reviews are quick.', level: 2 } }]));
+  });
+
+  it("adds one's own KPI with a period that starts as the team's, in a drawer opened by `?add=1`", async () => {
+    const made: unknown[] = [];
+    const worker = signedIn({}, { ...mineOf(viewOf({ defaultPeriod: 'quarterly' })), ...on(PILOT_KPI_ENDPOINTS['API-372'], ({ body }) => (made.push(body), { id: fakeId(200), version: 1 })) });
+    await open('/kpis?add=1', worker);
+    const drawer = await screen.findByRole('dialog', { name: KPI_FORM.addOwnTitle });
+    expect(within(drawer).getByRole('button', { name: /Quarterly/ })).toBeTruthy();
+    await act(() => fireEvent.change(within(drawer).getByLabelText(new RegExp(KPI_FORM.title)), { target: { value: 'Learn the billing domain' } }));
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_FORM.add })));
+    await waitFor(() => expect(made.length).toBe(1));
+    expect(made).toEqual([{ personId: fakeId(2), title: 'Learn the billing domain', period: 'quarterly' }]);
+  });
+
+  it('refuses an empty title', async () => {
+    await open('/kpis?add=1');
+    const drawer = await screen.findByRole('dialog', { name: KPI_FORM.addOwnTitle });
+    await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_FORM.add })));
+    expect(drawer.textContent).toContain(KPI_FORM.errors.title);
+  });
+});

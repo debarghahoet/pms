@@ -1,12 +1,12 @@
 {
   "counts": {
-    "tables": 102,
+    "tables": 104,
     "withoutRowid": 29,
     "indexes": 173,
     "namedIndexes": 143,
     "uniqueConstraintIndexes": 30,
-    "triggers": 79,
-    "versionTriggers": 49,
+    "triggers": 81,
+    "versionTriggers": 51,
     "ruleTriggers": 30
   },
   "tables": [
@@ -335,15 +335,27 @@
       "withoutRowid": true
     },
     {
+      "name": "pilot_department_period",
+      "table": "pilot_department_period",
+      "sql": "CREATE TABLE `pilot_department_period` (\n\t`org_unit_id` text PRIMARY KEY NOT NULL,\n\t`period` text NOT NULL,\n\t`updated_by` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`updated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_department_period_period\" CHECK(\"pilot_department_period\".\"period\" IN ('monthly','quarterly','half_yearly','yearly')),\n\tCONSTRAINT \"pilot_department_period_created_at\" CHECK(\"pilot_department_period\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_department_period_updated_at\" CHECK(\"pilot_department_period\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_department_period_version\" CHECK(\"pilot_department_period\".\"version\" >= 1)\n)",
+      "withoutRowid": false
+    },
+    {
       "name": "pilot_kpi",
       "table": "pilot_kpi",
-      "sql": "CREATE TABLE `pilot_kpi` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`origin` text NOT NULL,\n\t`created_by` text NOT NULL,\n\t`title` text NOT NULL,\n\t`description_ct` text,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`closed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_origin\" CHECK(\"pilot_kpi\".\"origin\" IN ('assigned','own')),\n\tCONSTRAINT \"pilot_kpi_description_ct\" CHECK(\"pilot_kpi\".\"description_ct\" IS NULL OR \"pilot_kpi\".\"description_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_state\" CHECK(\"pilot_kpi\".\"state\" IN ('active','closed')),\n\tCONSTRAINT \"pilot_kpi_created_at\" CHECK(\"pilot_kpi\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_updated_at\" CHECK(\"pilot_kpi\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_version\" CHECK(\"pilot_kpi\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_closed_at\" CHECK(\"pilot_kpi\".\"closed_at\" IS NULL OR \"pilot_kpi\".\"closed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_title\" CHECK(length(\"pilot_kpi\".\"title\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"pilot_kpi_origin_creator\" CHECK((\"pilot_kpi\".\"origin\" = 'own') = (\"pilot_kpi\".\"created_by\" = \"pilot_kpi\".\"person_id\")),\n\tCONSTRAINT \"pilot_kpi_closed\" CHECK((\"pilot_kpi\".\"state\" = 'closed') = (\"pilot_kpi\".\"closed_at\" IS NOT NULL))\n)",
+      "sql": "CREATE TABLE `pilot_kpi` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`origin` text NOT NULL,\n\t`created_by` text NOT NULL,\n\t`title` text NOT NULL,\n\t`description_ct` text,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`closed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL, `period` text DEFAULT 'monthly' NOT NULL CONSTRAINT \"pilot_kpi_period\" CHECK(`period` IN ('monthly','quarterly','half_yearly','yearly')),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_origin\" CHECK(\"pilot_kpi\".\"origin\" IN ('assigned','own')),\n\tCONSTRAINT \"pilot_kpi_description_ct\" CHECK(\"pilot_kpi\".\"description_ct\" IS NULL OR \"pilot_kpi\".\"description_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_state\" CHECK(\"pilot_kpi\".\"state\" IN ('active','closed')),\n\tCONSTRAINT \"pilot_kpi_created_at\" CHECK(\"pilot_kpi\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_updated_at\" CHECK(\"pilot_kpi\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_version\" CHECK(\"pilot_kpi\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_closed_at\" CHECK(\"pilot_kpi\".\"closed_at\" IS NULL OR \"pilot_kpi\".\"closed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_title\" CHECK(length(\"pilot_kpi\".\"title\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"pilot_kpi_origin_creator\" CHECK((\"pilot_kpi\".\"origin\" = 'own') = (\"pilot_kpi\".\"created_by\" = \"pilot_kpi\".\"person_id\")),\n\tCONSTRAINT \"pilot_kpi_closed\" CHECK((\"pilot_kpi\".\"state\" = 'closed') = (\"pilot_kpi\".\"closed_at\" IS NOT NULL))\n)",
       "withoutRowid": false
     },
     {
       "name": "pilot_kpi_month",
       "table": "pilot_kpi_month",
-      "sql": "CREATE TABLE `pilot_kpi_month` (\n\t`kpi_id` text NOT NULL,\n\t`month` text NOT NULL,\n\t`self_ct` text,\n\t`self_level` integer,\n\t`self_at` text,\n\t`manager_level` integer,\n\t`manager_ct` text,\n\t`manager_by` text,\n\t`manager_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`kpi_id`, `month`),\n\tFOREIGN KEY (`kpi_id`) REFERENCES `pilot_kpi`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`manager_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_month_self_ct\" CHECK(\"pilot_kpi_month\".\"self_ct\" IS NULL OR \"pilot_kpi_month\".\"self_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_month_manager_ct\" CHECK(\"pilot_kpi_month\".\"manager_ct\" IS NULL OR \"pilot_kpi_month\".\"manager_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_month_created_at\" CHECK(\"pilot_kpi_month\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_month_updated_at\" CHECK(\"pilot_kpi_month\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_month_version\" CHECK(\"pilot_kpi_month\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_month_self_at\" CHECK(\"pilot_kpi_month\".\"self_at\" IS NULL OR \"pilot_kpi_month\".\"self_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_month_manager_at\" CHECK(\"pilot_kpi_month\".\"manager_at\" IS NULL OR \"pilot_kpi_month\".\"manager_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_month_month\" CHECK(\"pilot_kpi_month\".\"month\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(\"pilot_kpi_month\".\"month\", 6, 2) BETWEEN '01' AND '12'),\n\tCONSTRAINT \"pilot_kpi_month_self_level\" CHECK(\"pilot_kpi_month\".\"self_level\" IS NULL OR \"pilot_kpi_month\".\"self_level\" BETWEEN 1 AND 4),\n\tCONSTRAINT \"pilot_kpi_month_manager_level\" CHECK(\"pilot_kpi_month\".\"manager_level\" IS NULL OR \"pilot_kpi_month\".\"manager_level\" BETWEEN 1 AND 4),\n\tCONSTRAINT \"pilot_kpi_month_self_whole\" CHECK((\"pilot_kpi_month\".\"self_ct\" IS NULL) = (\"pilot_kpi_month\".\"self_level\" IS NULL) AND (\"pilot_kpi_month\".\"self_level\" IS NULL) = (\"pilot_kpi_month\".\"self_at\" IS NULL)),\n\tCONSTRAINT \"pilot_kpi_month_manager_whole\" CHECK((\"pilot_kpi_month\".\"manager_level\" IS NULL) = (\"pilot_kpi_month\".\"manager_by\" IS NULL) AND (\"pilot_kpi_month\".\"manager_level\" IS NULL) = (\"pilot_kpi_month\".\"manager_at\" IS NULL) AND (\"pilot_kpi_month\".\"manager_level\" IS NOT NULL OR \"pilot_kpi_month\".\"manager_ct\" IS NULL))\n)",
+      "sql": "CREATE TABLE \"pilot_kpi_month\" (\n\t`kpi_id` text NOT NULL,\n\t`month` text NOT NULL,\n\t`self_ct` text,\n\t`self_level` integer,\n\t`self_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`kpi_id`, `month`),\n\tFOREIGN KEY (`kpi_id`) REFERENCES `pilot_kpi`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_month_self_ct\" CHECK(\"pilot_kpi_month\".\"self_ct\" IS NULL OR \"pilot_kpi_month\".\"self_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_month_created_at\" CHECK(\"pilot_kpi_month\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_month_updated_at\" CHECK(\"pilot_kpi_month\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_month_version\" CHECK(\"pilot_kpi_month\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_month_self_at\" CHECK(\"pilot_kpi_month\".\"self_at\" IS NULL OR \"pilot_kpi_month\".\"self_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_month_month\" CHECK(\"pilot_kpi_month\".\"month\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(\"pilot_kpi_month\".\"month\", 6, 2) BETWEEN '01' AND '12'),\n\tCONSTRAINT \"pilot_kpi_month_self_level\" CHECK(\"pilot_kpi_month\".\"self_level\" IS NULL OR \"pilot_kpi_month\".\"self_level\" BETWEEN 1 AND 4),\n\tCONSTRAINT \"pilot_kpi_month_self_whole\" CHECK((\"pilot_kpi_month\".\"self_ct\" IS NULL) = (\"pilot_kpi_month\".\"self_level\" IS NULL) AND (\"pilot_kpi_month\".\"self_level\" IS NULL) = (\"pilot_kpi_month\".\"self_at\" IS NULL))\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_kpi_rating",
+      "table": "pilot_kpi_rating",
+      "sql": "CREATE TABLE `pilot_kpi_rating` (\n\t`kpi_id` text NOT NULL,\n\t`period_id` text NOT NULL,\n\t`level` integer NOT NULL,\n\t`comment_ct` text,\n\t`rated_by` text NOT NULL,\n\t`rated_at` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`kpi_id`, `period_id`),\n\tFOREIGN KEY (`kpi_id`) REFERENCES `pilot_kpi`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`rated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_rating_comment_ct\" CHECK(\"pilot_kpi_rating\".\"comment_ct\" IS NULL OR \"pilot_kpi_rating\".\"comment_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_rating_created_at\" CHECK(\"pilot_kpi_rating\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_updated_at\" CHECK(\"pilot_kpi_rating\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_version\" CHECK(\"pilot_kpi_rating\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_rating_rated_at\" CHECK(\"pilot_kpi_rating\".\"rated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_period_id\" CHECK(\"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-Q[1-4]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-H[1-2]'),\n\tCONSTRAINT \"pilot_kpi_rating_level\" CHECK(\"pilot_kpi_rating\".\"level\" BETWEEN 1 AND 4)\n)",
       "withoutRowid": false
     },
     {
@@ -1747,9 +1759,19 @@
       "sql": "CREATE TRIGGER trg_person_version BEFORE UPDATE ON person\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
+      "name": "trg_pilot_department_period_version",
+      "table": "pilot_department_period",
+      "sql": "CREATE TRIGGER trg_pilot_department_period_version BEFORE UPDATE ON pilot_department_period\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
       "name": "trg_pilot_kpi_month_version",
       "table": "pilot_kpi_month",
       "sql": "CREATE TRIGGER trg_pilot_kpi_month_version BEFORE UPDATE ON pilot_kpi_month\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_pilot_kpi_rating_version",
+      "table": "pilot_kpi_rating",
+      "sql": "CREATE TRIGGER trg_pilot_kpi_rating_version BEFORE UPDATE ON pilot_kpi_rating\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
       "name": "trg_pilot_kpi_version",

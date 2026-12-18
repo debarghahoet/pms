@@ -1,0 +1,37 @@
+// The team table's card, shared by the page and its skeleton (so it is in the eager bundle).
+import type { PilotTeamRow } from '@pms/contracts/api';
+import { Card, DataTable, type DataTableColumn, EmptyCard } from '@pms/ui';
+import type { ReactNode } from 'react';
+import { DashRow } from '../_kit/dash.tsx';
+import { PILOT_TEAM } from './copy.ts';
+
+export const teamColumns = (): DataTableColumn<PilotTeamRow>[] => {
+  const words = PILOT_TEAM.card;
+  return [
+    { id: 'person', header: words.columns.person, width: '46%', cell: (row) => <span>{row.person.displayName}</span>, title: (row) => row.person.displayName },
+    { id: 'notes', header: words.columns.notes, align: 'end', cell: (row) => words.of(row.notesWritten, row.activeKpis) },
+    { id: 'rated', header: words.columns.rated, align: 'end', cell: (row) => words.of(row.rated, row.rateable) },
+    { id: 'toRate', header: words.columns.toRate, align: 'end', cell: (row) => words.toRate(row.toRate) },
+  ];
+};
+
+export interface TeamCardProps {
+  rows: readonly PilotTeamRow[];
+  loading?: boolean;
+}
+
+export function TeamCard({ rows, loading = false }: TeamCardProps): ReactNode {
+  const words = PILOT_TEAM.card;
+  const columns = teamColumns();
+  return (
+    <DashRow height="chart" columns="1">
+      {rows.length === 0 && !loading ? (
+        <EmptyCard kind="table" columns={columns} heading={words.heading} info={words.info} message={words.empty} />
+      ) : (
+        <Card as="section" fixed padding="sm" heading={words.heading} info={words.info}>
+          <DataTable flush truncate caption={words.caption} columns={columns} rows={rows} rowKey={(row) => row.person.id} rowHref={(row) => `/team/${row.person.id}`} loading={loading} />
+        </Card>
+      )}
+    </DashRow>
+  );
+}

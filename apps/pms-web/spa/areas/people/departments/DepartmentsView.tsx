@@ -1,8 +1,14 @@
 // The departments, for an admin: a table of them with their parent, head and people, in a card that pages. Adding one is the page header's action. Adding and editing are in the dialog (./DepartmentDialog.tsx), opened by the address (`?dept=new`, `?dept=<id>`). The
 // whole list is read at once, so the pages are cut here.
-import type { WsPeopleDepartment } from '@pms/contracts/api';
-import { Pager } from '@pms/ui';
+import type { PilotPeriod, WsPeopleDepartment } from '@pms/contracts/api';
+import { Pager, toast } from '@pms/ui';
+import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { PRODUCT } from '../../../routing/product.ts';
+import { departmentPeriodsQuery, PILOT_READS, setDepartmentPeriod } from '../../../shared/pilotKpis.ts';
+import { useViewOnly } from '../../../shared/viewAs/index.ts';
+import { useWorkspace } from '../../../shared/workspace.ts';
+import { useWrite } from '../../../shared/write.ts';
 import { Dash } from '../../_kit/dash.tsx';
 import { TableCard } from '../components/TableCard.tsx';
 import { PEOPLE } from '../copy.ts';
@@ -28,6 +34,15 @@ const PAGER = {
 export function DepartmentsView({ departments, peopleHref, editHref }: DepartmentsViewProps): ReactNode {
   const words = PEOPLE.departments;
   const [start, setStart] = useState(0);
+  // the pilot's column: each department's default KPI period, for an admin to see and change (never read in the full product)
+  const { api } = useWorkspace();
+  const viewOnly = useViewOnly();
+  const periods = useQuery({ ...departmentPeriodsQuery(api), enabled: PRODUCT === 'pilot' });
+  const byId = new Map((periods.data?.items ?? []).map((item) => [item.department.id, item.period]));
+  const setPeriod = useWrite((client, variables: { id: string; period: PilotPeriod; name: string }, idempotencyKey) => setDepartmentPeriod(client, variables.id, variables.period, idempotencyKey), {
+    invalidates: PILOT_READS,
+    onDone: (_data, variables) => void toast.success(words.period.saved(variables.name)),
+  });
   // a department removed since leaves the page it was on empty: step back to the first
   const from = start >= departments.length ? 0 : start;
   return (
@@ -36,7 +51,12 @@ export function DepartmentsView({ departments, peopleHref, editHref }: Departmen
         heading={PEOPLE.cards.departments}
         info={PEOPLE.cards.info.departments}
         caption={words.caption}
-        columns={departmentColumns({ peopleHref })}
+        columns={departmentColumns({
+          peopleHref,
+          ...(PRODUCT === 'pilot'
+            ? { period: { of: (id: string) => byId.get(id), set: (id: string, period: PilotPeriod) => setPeriod.mutate({ id, period, name: departments.find((d) => d.id === id)?.name ?? '' }), viewOnly } }
+            : {}),
+        })}
         rowHref={(d) => editHref(d.id)}
         rows={departments.slice(from, from + PAGE_SIZE)}
         rowKey={(d) => d.id}

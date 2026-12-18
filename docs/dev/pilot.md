@@ -35,3 +35,13 @@ optimistic version is a `version` in an update's body.
 
 `VITE_PRODUCT=pilot npm run build -- --mode staging`, then `wrangler dev --config apps/pms-web/wrangler.pilot.toml --local --var PRODUCT:pilot`
 with local secrets and a local database (`wrangler d1 migrations apply DB --local --config apps/pms-web/wrangler.pilot.toml`). Never `--remote`.
+
+## Periods (decision P9)
+
+- A KPI has a period: monthly, quarterly, half-yearly or yearly. The person writes a note every month whatever it is; the manager rates once for each
+  period (`pilot_kpi_rating`, keyed by KPI and period id: `YYYY-MM`, `YYYY-Qn`, `YYYY-Hn`, `YYYY`). A period can be rated from the first day of its last
+  month to the end of the month after it ends. All of that arithmetic is `packages/contracts/api/pilot-periods.ts` (tested), and the calendar is one constant,
+  `PILOT_YEAR_START_MONTH = 1`.
+- A department's default period is `pilot_department_period` (an admin sets it in People, Departments: API-378 and API-379); a new KPI starts with its
+  person's department's, or monthly, unless its creator chooses another. Existing KPIs keep their period.
+- Migrations 0006 and 0007 are applied to the remote pilot database: never edit them. 0008 and 0009 are the periods.
