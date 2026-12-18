@@ -22,12 +22,12 @@ describe('db/migrations on an empty D1', () => {
     expect(diffSchema(expected, await actualSchema())).toEqual([]);
   });
 
-  it("hold 08 §A1.10's counts plus the workspace's and the pilot's: 102 tables, 49 version triggers, 30 rule triggers, 143 named indexes", () => {
+  it("hold 08 §A1.10's counts plus the workspace's and the pilot's: 104 tables, 51 version triggers, 30 rule triggers, 143 named indexes", () => {
     // A re-snapshot can't silently change the totals: a table or index nobody listed fails here first. 08 §A1.10 has
-    // 81 tables and 108 named indexes; migration 0004 adds the 18 `ws_` tables with 30 (no version column, no trigger); migration 0005 adds the goal index of `ws_target`; migrations 0006 and 0007 add the pilot's 3 `pilot_` tables with 4 named indexes and their version triggers.
-    expect(expected.counts).toMatchObject({ tables: 102, versionTriggers: 49, ruleTriggers: 30, namedIndexes: 143 });
+    // 81 tables and 108 named indexes; migration 0004 adds the 18 `ws_` tables with 30 (no version column, no trigger); migration 0005 adds the goal index of `ws_target`; migrations 0006 and 0007 add the pilot's 3 `pilot_` tables with 4 named indexes and their version triggers; 0008 and 0009 add the period tables `pilot_kpi_rating` and `pilot_department_period`, a period on `pilot_kpi`, and drop the manager's columns of `pilot_kpi_month`.
+    expect(expected.counts).toMatchObject({ tables: 104, versionTriggers: 51, ruleTriggers: 30, namedIndexes: 143 });
     expect(expected.tables.filter((t) => t.name.startsWith('ws_'))).toHaveLength(18);
-    expect(expected.tables.filter((t) => t.name.startsWith('pilot_')).map((t) => t.name)).toEqual(['pilot_kpi', 'pilot_kpi_month', 'pilot_self_feedback']);
+    expect(expected.tables.filter((t) => t.name.startsWith('pilot_')).map((t) => t.name)).toEqual(['pilot_department_period', 'pilot_kpi', 'pilot_kpi_month', 'pilot_kpi_rating', 'pilot_self_feedback']);
   });
 
   it('start an empty database with the workspace defaults and in normal mode (migration 0004)', async () => {

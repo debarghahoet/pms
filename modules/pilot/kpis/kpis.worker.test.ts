@@ -3,7 +3,7 @@
 // stored in plain; the optimistic version; the team table. NOW is Wednesday 9 December 2026, 11:00 IST: this month is 2026-12.
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { PilotKpiView, PilotTeam, PilotWritten } from '@pms/contracts/api';
+import type { PilotDepartmentPeriods, PilotKpiView, PilotTeam, PilotWritten } from '@pms/contracts/api';
 import { addLine, addPerson, call, createTestOrg, rows, type TestOrg, type TestPerson } from '../../workspace/core/testkit.ts';
 import { kpisEndpoints } from './endpoints.ts';
 
@@ -20,14 +20,16 @@ const view = async (as_: TestPerson, of?: TestPerson) =>
   of === undefined || of.id === as_.id
     ? call<PilotKpiView>(kpisEndpoints, 'API-370', await as(as_))
     : call<PilotKpiView>(kpisEndpoints, 'API-371', await as(as_), { params: { personId: of.id } });
-const create = async (who: TestPerson, personId: string, title: string, description?: string) =>
-  call<PilotWritten>(kpisEndpoints, 'API-372', await as(who), { body: { personId, title, ...(description === undefined ? {} : { description }) } });
+const create = async (who: TestPerson, personId: string, title: string, description?: string, period?: string) =>
+  call<PilotWritten>(kpisEndpoints, 'API-372', await as(who), { body: { personId, title, ...(description === undefined ? {} : { description }), ...(period === undefined ? {} : { period }) } });
 const update = async (who: TestPerson, id: string, body: Record<string, unknown>) => call<PilotWritten>(kpisEndpoints, 'API-373', await as(who), { params: { id }, body });
 const remove = async (who: TestPerson, id: string) => call<{ id: string }>(kpisEndpoints, 'API-374', await as(who), { params: { id } });
 const note = async (who: TestPerson, id: string, month: string, body: { comment: string; level: number }) =>
   call<PilotWritten>(kpisEndpoints, 'API-375', await as(who), { params: { id, month }, body });
-const rate = async (who: TestPerson, id: string, month: string, body: { level: number; comment?: string }) =>
-  call<PilotWritten>(kpisEndpoints, 'API-376', await as(who), { params: { id, month }, body });
+const rate = async (who: TestPerson, id: string, periodId: string, body: { level: number; comment?: string }, now?: string) =>
+  call<PilotWritten>(kpisEndpoints, 'API-376', await (now === undefined ? as(who) : org.ctx(who, { now: now as never })), { params: { id, periodId }, body });
+const periods = async (who: TestPerson) => call<PilotDepartmentPeriods>(kpisEndpoints, 'API-378', await as(who));
+const setPeriod = async (who: TestPerson, id: string, period: string) => call(kpisEndpoints, 'API-379', await as(who), { params: { id }, body: { period } });
 const backdate = (id: string, at: string) => env.DB.prepare('UPDATE pilot_kpi SET created_at = ?2, version = version + 1 WHERE id = ?1').bind(id, at).run();
 
 const THIS = '2026-12';
@@ -121,6 +123,7 @@ describe('editing, closing and deleting', () => {
     expect((await rows<{ title: string }>('SELECT title FROM pilot_kpi WHERE id = ?1', made.id))[0]?.title).toBe('Stale test, edited');
   });
 
+
   it('closes and reopens a KPI, keeping its history, and refuses entries while it is closed', async () => {
     const made = await create(A1(), A1().id, 'To close');
     await note(A1(), made.id, THIS, { comment: 'Going well.', level: 2 });
@@ -130,167 +133,234 @@ describe('editing, closing and deleting', () => {
     await expect(note(A1(), made.id, THIS, { comment: 'More.', level: 2 })).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
     await expect(rate(MGR(), made.id, THIS, { level: 2 })).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
     const history = (await view(A1())).own.find((k) => k.id === made.id);
-    expect(history?.state).toBe('closed');
-    expect(history?.months[0]?.note?.comment).toBe('Going well.');
+    expect([history?.state, history?.notes[0]?.comment, history?.ratingOpen]).toEqual(['closed', 'Going well.', []]);
     const reopened = await update(A1(), made.id, { version: closed.version, state: 'active' });
     expect(reopened.version).toBe(3);
     expect((await rows<{ closed_at: string | null }>('SELECT closed_at FROM pilot_kpi WHERE id = ?1', made.id))[0]?.closed_at).toBeNull();
     await note(A1(), made.id, THIS, { comment: 'More.', level: 3 });
   });
 
-  it('deletes a KPI only while no month has an entry, and only on the creator side', async () => {
+  it('deletes a KPI only while it has no note or rating, and only on the creator side', async () => {
     const empty = await create(A1(), A1().id, 'Delete me');
     const used = await create(A1(), A1().id, 'Keep me');
+    const rated = await create(MGR(), A1().id, 'Rated early');
     await note(A1(), used.id, THIS, { comment: 'Started.', level: 1 });
+    await rate(MGR(), rated.id, THIS, { level: 3 });
     await expect(remove(MGR(), empty.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(remove(org.reportA2, empty.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(remove(A1(), used.id)).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
+    await expect(remove(MGR(), rated.id)).rejects.toMatchObject({ code: 'CONFLICT_STATE' }); // a rating is an entry
     expect(await remove(A1(), empty.id)).toEqual({ id: empty.id });
     expect(await rows('SELECT id FROM pilot_kpi WHERE id IN (?1, ?2)', empty.id, used.id)).toEqual([{ id: used.id }]);
     await expect(remove(A1(), empty.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
-
-  it('refuses a rating-only entry to delete too: a rating is an entry', async () => {
-    const made = await create(MGR(), A1().id, 'Rated early');
-    await rate(MGR(), made.id, THIS, { level: 3 });
-    await expect(remove(MGR(), made.id)).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
-  });
 });
 
-describe('the month entries', () => {
-  it("takes the person's note and level, either side first, and shows the rating to the person at once", async () => {
-    const made = await create(MGR(), A1().id, 'Ship the retry service');
-    const early = await rate(MGR(), made.id, THIS, { level: 4, comment: 'Excellent delivery.' });
-    expect(early.version).toBe(1);
-    let mine = (await view(A1())).assigned.find((k) => k.id === made.id);
-    expect(mine?.months).toEqual([{ month: THIS, note: null, rating: { level: 4, comment: 'Excellent delivery.', by: { id: MGR().id, displayName: 'Manager A' }, at: '2026-12-09T05:30:00.000Z' } }]);
-    const written = await note(A1(), made.id, THIS, { comment: 'Shipped, with the runbook.', level: 3 });
-    expect(written.version).toBe(2);
-    mine = (await view(A1())).assigned.find((k) => k.id === made.id);
-    expect(mine?.months[0]?.note).toEqual({ comment: 'Shipped, with the runbook.', level: 3, at: '2026-12-09T05:30:00.000Z' });
-    expect(mine?.months[0]?.rating?.level).toBe(4);
-    // both are editable inside the window, and an edit keeps the other half
-    await note(A1(), made.id, THIS, { comment: 'Shipped; runbook reviewed.', level: 4 });
-    await rate(MGR(), made.id, THIS, { level: 3 });
-    const after = (await view(MGR(), A1())).assigned.find((k) => k.id === made.id)?.months[0];
-    expect([after?.note?.comment, after?.note?.level, after?.rating?.level, after?.rating?.comment]).toEqual(['Shipped; runbook reviewed.', 4, 3, '']);
+describe('the monthly notes', () => {
+  it("are the person's, in the current and the previous month, and either may be rewritten", async () => {
+    const made = await create(A1(), A1().id, 'Notes test');
+    await backdate(made.id, '2026-09-20T05:30:00.000Z');
+    const first = await note(A1(), made.id, LAST, { comment: 'Last month.', level: 2 });
+    expect(first.version).toBe(1);
+    expect((await note(A1(), made.id, LAST, { comment: 'Last month, revised.', level: 3 })).version).toBe(2);
+    await note(A1(), made.id, THIS, { comment: 'This month.', level: 2 });
+    const seen = (await view(A1())).own.find((k) => k.id === made.id);
+    expect(seen?.notes.map((n) => [n.month, n.comment, n.level])).toEqual([
+      [THIS, 'This month.', 2],
+      [LAST, 'Last month, revised.', 3],
+    ]);
   });
 
-  it('seals the note and the rating comment, bound to the KPI and the month', async () => {
-    const made = await create(MGR(), A1().id, 'Sealed entries');
+  it('are sealed, bound to the KPI and the month', async () => {
+    const made = await create(A1(), A1().id, 'Sealed note');
     await note(A1(), made.id, THIS, { comment: 'My secret-ish thoughts about this.', level: 2 });
-    await rate(MGR(), made.id, THIS, { level: 2, comment: 'Their candid view.' });
-    const [row] = await rows<{ self_ct: string; manager_ct: string; self_level: number; manager_level: number }>('SELECT self_ct, manager_ct, self_level, manager_level FROM pilot_kpi_month WHERE kpi_id = ?1', made.id);
-    for (const ct of [row?.self_ct, row?.manager_ct]) expect(ct?.startsWith('v1.')).toBe(true);
+    const [row] = await rows<{ self_ct: string }>('SELECT self_ct FROM pilot_kpi_month WHERE kpi_id = ?1', made.id);
+    expect(row?.self_ct.startsWith('v1.')).toBe(true);
     expect(row?.self_ct).not.toContain('secret-ish');
-    expect(row?.manager_ct).not.toContain('candid');
-    expect([row?.self_level, row?.manager_level]).toEqual([2, 2]);
-    // moved to another row, the ciphertext does not open
-    await env.DB.prepare(`UPDATE pilot_kpi_month SET self_ct = ?2, version = version + 1 WHERE kpi_id = ?1`).bind(made.id, row?.manager_ct).run();
-    await expect(view(A1())).rejects.toBeDefined();
-    await env.DB.prepare(`UPDATE pilot_kpi_month SET self_ct = ?2, version = version + 1 WHERE kpi_id = ?1`).bind(made.id, row?.self_ct).run();
+    const other = await create(A1(), A1().id, 'Another KPI');
+    await note(A1(), other.id, THIS, { comment: 'Plain words.', level: 1 });
+    const [theirs] = await rows<{ self_ct: string }>('SELECT self_ct FROM pilot_kpi_month WHERE kpi_id = ?1', other.id);
+    await env.DB.prepare('UPDATE pilot_kpi_month SET self_ct = ?2, version = version + 1 WHERE kpi_id = ?1').bind(made.id, theirs?.self_ct).run();
+    await expect(view(A1())).rejects.toBeDefined(); // moved to another row, it does not open
+    await env.DB.prepare('UPDATE pilot_kpi_month SET self_ct = ?2, version = version + 1 WHERE kpi_id = ?1').bind(made.id, row?.self_ct).run();
   });
 
-  it('keeps no comment for a rating with none', async () => {
-    const made = await create(MGR(), A1().id, 'No comment rating');
-    await rate(MGR(), made.id, THIS, { level: 1 });
-    expect((await rows<{ manager_ct: string | null }>('SELECT manager_ct FROM pilot_kpi_month WHERE kpi_id = ?1', made.id))[0]?.manager_ct).toBeNull();
-  });
-
-  it('is open for the current and the previous month only (by IST date), and not before the KPI was made', async () => {
-    const made = await create(A1(), A1().id, 'Window test');
+  it('stay monthly whatever the KPI period is, and are open for the current and the previous month only (by IST date), and not before the KPI was made', async () => {
+    const made = await create(A1(), A1().id, 'Window test', undefined, 'yearly');
     await backdate(made.id, '2026-09-20T05:30:00.000Z');
     await note(A1(), made.id, LAST, { comment: 'Last month.', level: 2 });
     await note(A1(), made.id, THIS, { comment: 'This month.', level: 2 });
     for (const month of ['2026-10', '2026-09', '2026-01', '2027-01', '2026-13']) {
-      const attempt = note(A1(), made.id, month, { comment: 'Too early or too late.', level: 2 });
-      await expect(attempt, month).rejects.toMatchObject({ code: month === '2026-13' ? 'NOT_FOUND' : 'WINDOW_CLOSED' });
+      await expect(note(A1(), made.id, month, { comment: 'Too early or too late.', level: 2 }), month).rejects.toMatchObject({ code: month === '2026-13' ? 'NOT_FOUND' : 'WINDOW_CLOSED' });
     }
-    await expect(rate(MGR(), made.id, '2026-10', { level: 2 })).rejects.toBeDefined(); // a manager has no basis for an own KPI of a person they do not manage? they do: window closed
-    // a KPI made this month has no previous month to write
     const fresh = await create(A1(), A1().id, 'Made this month');
     await expect(note(A1(), fresh.id, LAST, { comment: 'Before it existed.', level: 1 })).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
   });
 
-  it('is by the IST date: at 00:10 IST on 1 January the window is December and January', async () => {
-    const newYear = '2026-12-31T18:40:00.000Z'; // 00:10 IST on 1 January 2027
-    const ctx = await org.ctx(A1(), { now: newYear as never });
+  it('go by the IST date: at 00:10 IST on 1 January the window is December and January', async () => {
+    const ctx = await org.ctx(A1(), { now: '2026-12-31T18:40:00.000Z' as never });
     const made = await call<PilotWritten>(kpisEndpoints, 'API-372', ctx, { body: { personId: A1().id, title: 'New year' } });
-    const first = await call<PilotKpiView>(kpisEndpoints, 'API-370', ctx);
-    expect(first.window).toEqual({ current: '2027-01', previous: '2026-12' });
+    expect((await call<PilotKpiView>(kpisEndpoints, 'API-370', ctx)).window).toEqual({ current: '2027-01', previous: '2026-12' });
     await call(kpisEndpoints, 'API-375', ctx, { params: { id: made.id, month: '2027-01' }, body: { comment: 'First.', level: 1 } });
     await expect(call(kpisEndpoints, 'API-375', ctx, { params: { id: made.id, month: '2026-12' }, body: { comment: 'Before it existed.', level: 1 } })).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
   });
 
-  it('is the person alone who notes: their manager, a manager above, an admin and a peer may not', async () => {
+  it('are the person alone who notes: their manager, a manager above, an admin and a peer may not', async () => {
     const made = await create(MGR(), A1().id, 'Note permissions');
-    await expect(note(MGR(), made.id, THIS, { comment: 'Writing for them.', level: 2 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(note(org.head, made.id, THIS, { comment: 'Writing for them.', level: 2 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(note(org.admin, made.id, THIS, { comment: 'Writing for them.', level: 2 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    for (const who of [MGR(), org.head, org.admin]) await expect(note(who, made.id, THIS, { comment: 'Writing for them.', level: 2 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(note(org.reportA2, made.id, THIS, { comment: 'A peer.', level: 2 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(note(A1(), made.id, THIS, { comment: '', level: 2 })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(note(A1(), made.id, THIS, { comment: 'Fine.', level: 5 })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(note(A1(), made.id, THIS, { comment: 'x'.repeat(2001), level: 1 })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
+});
 
-  it("is the person's direct manager alone who rates, on assigned and own KPIs: the person, a manager above, an admin and others may not", async () => {
+describe('the ratings, once for each period', () => {
+  it("are the person's direct manager's alone, on assigned and own KPIs: the person, a manager above, an admin and others may not", async () => {
     const assigned = await create(MGR(), A1().id, 'Rate permissions, assigned');
     const own = await create(A1(), A1().id, 'Rate permissions, own');
     for (const id of [assigned.id, own.id]) {
       await rate(MGR(), id, THIS, { level: 2, comment: 'Seen.' });
-      await expect(rate(A1(), id, THIS, { level: 4 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      await expect(rate(org.head, id, THIS, { level: 4 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      await expect(rate(org.admin, id, THIS, { level: 4 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      await expect(rate(org.reportA2, id, THIS, { level: 4 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-      await expect(rate(org.managerB, id, THIS, { level: 4 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      for (const who of [A1(), org.head, org.admin]) await expect(rate(who, id, THIS, { level: 4 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      for (const who of [org.reportA2, org.managerB]) await expect(rate(who, id, THIS, { level: 4 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     }
     await expect(rate(MGR(), assigned.id, THIS, { level: 0 })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(rate(MGR(), assigned.id, THIS, { level: 2, comment: 'x'.repeat(2001) })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    // the person sees it on both
     const mine = await view(A1());
-    for (const id of [assigned.id, own.id]) expect([...mine.assigned, ...mine.own].find((k) => k.id === id)?.months[0]?.rating?.comment).toBe('Seen.');
+    for (const id of [assigned.id, own.id]) expect([...mine.assigned, ...mine.own].find((k) => k.id === id)?.ratings[0]?.comment).toBe('Seen.'); // the person sees it at once
   });
 
-  it('keeps entries after a manager change: the new manager rates and edits, the old one has no basis', async () => {
+  it('are saved again for the same period, keeping the latest, with the comment sealed and absent when empty', async () => {
+    const made = await create(MGR(), A1().id, 'Rewritten rating');
+    await backdate(made.id, '2026-10-01T05:30:00.000Z');
+    expect((await rate(MGR(), made.id, THIS, { level: 4, comment: 'Excellent delivery, with a candid note.' })).version).toBe(1);
+    expect((await rate(MGR(), made.id, THIS, { level: 3 })).version).toBe(2);
+    const [row] = await rows<{ level: number; comment_ct: string | null }>('SELECT level, comment_ct FROM pilot_kpi_rating WHERE kpi_id = ?1', made.id);
+    expect([row?.level, row?.comment_ct]).toEqual([3, null]);
+    await rate(MGR(), made.id, LAST, { level: 1, comment: 'Their candid view.' });
+    const [sealed] = await rows<{ comment_ct: string }>('SELECT comment_ct FROM pilot_kpi_rating WHERE kpi_id = ?1 AND period_id = ?2', made.id, LAST);
+    expect(sealed?.comment_ct.startsWith('v1.')).toBe(true);
+    expect(sealed?.comment_ct).not.toContain('candid');
+    const seen = (await view(MGR(), A1())).assigned.find((k) => k.id === made.id);
+    expect(seen?.ratings.map((r) => [r.periodId, r.level, r.comment, r.by.id])).toEqual([
+      [THIS, 3, '', MGR().id],
+      [LAST, 1, 'Their candid view.', MGR().id],
+    ]);
+  });
+
+  it('go on the KPI period: monthly KPIs rate this month and last, and rate nothing older, later or of another kind', async () => {
+    const made = await create(MGR(), A1().id, 'Monthly rating', undefined, 'monthly');
+    await backdate(made.id, '2026-10-01T05:30:00.000Z');
+    expect((await view(A1())).assigned.find((k) => k.id === made.id)?.ratingOpen).toEqual([LAST, THIS]);
+    await rate(MGR(), made.id, LAST, { level: 2 });
+    for (const periodId of ['2026-10', '2027-01', '2026-Q4', '2026']) await expect(rate(MGR(), made.id, periodId, { level: 2 }), periodId).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
+    await expect(rate(MGR(), made.id, '2026-Q9', { level: 2 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('open for a quarterly KPI from the first day of its last month and shut at the end of the month after, across the year end', async () => {
+    const made = await create(MGR(), A1().id, 'Quarterly rating', undefined, 'quarterly');
+    await backdate(made.id, '2026-10-01T05:30:00.000Z');
+    await expect(rate(MGR(), made.id, '2026-Q3', { level: 2 })).rejects.toMatchObject({ code: 'WINDOW_CLOSED' }); // Q3 closed at the end of October
+    expect((await view(MGR(), A1())).assigned.find((k) => k.id === made.id)?.ratingOpen).toEqual(['2026-Q4']);
+    await rate(MGR(), made.id, '2026-Q4', { level: 3, comment: 'A good quarter.' });
+    await rate(MGR(), made.id, '2026-Q4', { level: 4 }, '2027-01-31T10:00:00.000Z'); // the last day: still open
+    await expect(rate(MGR(), made.id, '2026-Q4', { level: 4 }, '2027-02-01T05:30:00.000Z')).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
+    expect((await rows<{ level: number }>('SELECT level FROM pilot_kpi_rating WHERE kpi_id = ?1', made.id))[0]?.level).toBe(4);
+  });
+
+  it('are not for a period that ended before the KPI was made', async () => {
+    const made = await create(MGR(), A1().id, 'Made in December', undefined, 'monthly');
+    await expect(rate(MGR(), made.id, LAST, { level: 2 })).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
+    expect((await view(A1())).assigned.find((k) => k.id === made.id)?.ratingOpen).toEqual([THIS]);
+  });
+
+  it('keep their history after a manager change: the new manager rates and edits, the old one has no basis', async () => {
     const mover = await addPerson('Mover A', { departmentId: org.departments.b, managerId: org.managerB.id });
     const made = await create(org.managerB, mover.id, 'Before the move');
     await rate(org.managerB, made.id, THIS, { level: 2 });
-    await env.DB.prepare(`UPDATE reporting_line SET valid_to = ?2 WHERE person_id = ?1 AND valid_to IS NULL`).bind(mover.id, '2026-12-09').run();
+    await env.DB.prepare('UPDATE reporting_line SET valid_to = ?2 WHERE person_id = ?1 AND valid_to IS NULL').bind(mover.id, '2026-12-09').run();
     await addLine(mover.id, org.managerA.id, { validFrom: '2026-12-09' });
     await expect(rate(org.managerB, made.id, THIS, { level: 3 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(update(org.managerB, made.id, { version: 1, title: 'Old manager' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await rate(org.managerA, made.id, THIS, { level: 3 });
     await update(org.managerA, made.id, { version: 1, title: 'After the move' });
     const seen = (await view(org.managerA, mover)).assigned.find((k) => k.id === made.id);
-    expect([seen?.title, seen?.months[0]?.rating?.by.id, seen?.createdBy.id]).toEqual(['After the move', org.managerA.id, org.managerB.id]);
+    expect([seen?.title, seen?.ratings[0]?.by.id, seen?.createdBy.id]).toEqual(['After the move', org.managerA.id, org.managerB.id]);
+  });
+});
+
+describe('periods: the department default and the KPI choice', () => {
+  it('are monthly where no department period is set, and for a person with no department', async () => {
+    const made = await create(A1(), A1().id, 'Default period');
+    expect((await view(A1())).own.find((k) => k.id === made.id)?.period).toBe('monthly');
+    expect((await view(A1())).defaultPeriod).toBe('monthly');
+    const stray = await addPerson('No Department A');
+    expect((await call<PilotKpiView>(kpisEndpoints, 'API-370', await as(stray))).defaultPeriod).toBe('monthly');
+  });
+
+  it('are set for a department by an admin alone, and start the KPIs made after it', async () => {
+    const before = await periods(org.admin);
+    expect(before.items.map((i) => [i.department.name, i.period])).toEqual([['Department A', 'monthly'], ['Department B', 'monthly']]);
+    await expect(periods(MGR())).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(setPeriod(MGR(), org.departments.a, 'quarterly')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(setPeriod(org.admin, org.departments.a, 'weekly')).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(setPeriod(org.admin, crypto.randomUUID(), 'quarterly')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const old = await create(MGR(), A1().id, 'Made before');
+    expect(await setPeriod(org.admin, org.departments.a, 'quarterly')).toEqual({ department: { id: org.departments.a, name: 'Department A' }, period: 'quarterly' });
+    expect((await periods(org.admin)).items.map((i) => i.period)).toEqual(['quarterly', 'monthly']);
+    const assigned = await create(MGR(), A1().id, 'Made after');
+    const chosen = await create(A1(), A1().id, 'Chosen', undefined, 'half_yearly');
+    const seen = await view(A1());
+    expect(seen.defaultPeriod).toBe('quarterly');
+    const period = (id: string) => [...seen.assigned, ...seen.own].find((k) => k.id === id)?.period;
+    expect([period(old.id), period(assigned.id), period(chosen.id)]).toEqual(['monthly', 'quarterly', 'half_yearly']); // existing KPIs keep theirs
+    await setPeriod(org.admin, org.departments.a, 'yearly'); // again: a second write
+    expect((await rows<{ version: number }>('SELECT version FROM pilot_department_period WHERE org_unit_id = ?1', org.departments.a))[0]?.version).toBe(2);
+    await setPeriod(org.admin, org.departments.a, 'monthly');
+  });
+
+  it("is changed later by the creator side, which moves the ratings it asks for and keeps the ones given", async () => {
+    const made = await create(MGR(), A1().id, 'Changing period', undefined, 'monthly');
+    await rate(MGR(), made.id, THIS, { level: 2 });
+    await expect(update(A1(), made.id, { version: 1, period: 'quarterly' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await update(MGR(), made.id, { version: 1, period: 'quarterly' });
+    const seen = (await view(A1())).assigned.find((k) => k.id === made.id);
+    expect([seen?.period, seen?.ratingOpen, seen?.ratings.map((r) => r.periodId)]).toEqual(['quarterly', ['2026-Q4'], [THIS]]);
+    await rate(MGR(), made.id, '2026-Q4', { level: 3 });
+    await expect(rate(MGR(), made.id, '2026-12', { level: 3 })).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
   });
 });
 
 describe('the team table (API-377)', () => {
-  it("lists the viewer's direct reports with this month's counts over active KPIs", async () => {
+  it("lists the viewer's direct reports with this month's notes and the ratings to give", async () => {
     const before = await call<PilotTeam>(kpisEndpoints, 'API-377', await as(MGR()));
     expect(before.month).toBe(THIS);
     expect(before.people.map((p) => p.person.displayName)).toEqual(['Mover A', 'Report A1', 'Report A2']);
     const a1 = before.people.find((p) => p.person.id === A1().id);
-    expect(a1 !== undefined && a1.activeKpis >= 6).toBe(true);
-    expect(a1 !== undefined && a1.notesWritten > 0 && a1.rated > 0).toBe(true);
-    expect(a1?.toRate).toBeGreaterThan(0);
-    expect(before.people.find((p) => p.person.id === org.reportA2.id)).toMatchObject({ activeKpis: 0, notesWritten: 0, rated: 0, toRate: 0, selfFeedbackOpen: 0 });
+    expect(a1 !== undefined && a1.activeKpis >= 6 && a1.notesWritten > 0 && a1.rateable > 0 && a1.rated > 0 && a1.toRate > 0).toBe(true);
+    expect(a1 !== undefined && a1.rated + a1.toRate === a1.rateable).toBe(true);
+    expect(before.people.find((p) => p.person.id === org.reportA2.id)).toMatchObject({ activeKpis: 0, notesWritten: 0, rateable: 0, rated: 0, toRate: 0, selfFeedbackOpen: 0 });
   });
 
-  it('counts exactly: a note makes one to rate, the rating clears it, a closed KPI leaves the counts, and a request shows as open self feedback', async () => {
+  it('counts exactly: a rating clears a KPI to rate, a quarterly KPI counts from December, a closed KPI leaves the counts, and a request shows as open self feedback', async () => {
     const a2 = org.reportA2;
-    const one = await create(MGR(), a2.id, 'First');
-    const two = await create(MGR(), a2.id, 'Second');
+    const one = await create(MGR(), a2.id, 'First', undefined, 'monthly');
+    const two = await create(MGR(), a2.id, 'Second', undefined, 'monthly');
+    const quarter = await create(MGR(), a2.id, 'Third', undefined, 'quarterly');
     const row = async () => (await call<PilotTeam>(kpisEndpoints, 'API-377', await as(MGR()))).people.find((p) => p.person.id === a2.id);
-    expect(await row()).toMatchObject({ activeKpis: 2, notesWritten: 0, rated: 0, toRate: 0 });
+    expect(await row()).toMatchObject({ activeKpis: 3, notesWritten: 0, rateable: 3, rated: 0, toRate: 3 });
     await note(a2, one.id, THIS, { comment: 'Done.', level: 3 });
-    expect(await row()).toMatchObject({ notesWritten: 1, rated: 0, toRate: 1 });
-    await rate(MGR(), one.id, THIS, { level: 3 });
+    await rate(MGR(), one.id, THIS, { level: 3 }); // made this month: only this month's window applies
+    expect(await row()).toMatchObject({ notesWritten: 1, rateable: 3, rated: 1, toRate: 2 });
+    await backdate(two.id, '2026-10-01T05:30:00.000Z'); // a monthly KPI with last month's window open too: rated only when both are
     await rate(MGR(), two.id, THIS, { level: 1 });
-    expect(await row()).toMatchObject({ notesWritten: 1, rated: 2, toRate: 0 });
-    await update(MGR(), two.id, { version: 1, state: 'closed' });
-    expect(await row()).toMatchObject({ activeKpis: 1, notesWritten: 1, rated: 1 });
+    expect(await row()).toMatchObject({ rateable: 3, rated: 1, toRate: 2 });
+    await rate(MGR(), two.id, LAST, { level: 1 });
+    expect(await row()).toMatchObject({ rateable: 3, rated: 2, toRate: 1 });
+    await rate(MGR(), quarter.id, '2026-Q4', { level: 2 });
+    expect(await row()).toMatchObject({ rateable: 3, rated: 3, toRate: 0 });
+    await update(MGR(), two.id, { version: 2, state: 'closed' });
+    expect(await row()).toMatchObject({ activeKpis: 2, rateable: 2, rated: 2, toRate: 0 });
     const id = crypto.randomUUID();
     await env.DB.prepare(
       `INSERT INTO pilot_self_feedback (id, person_id, requested_by, request_note_ct, requested_at, state, created_at, updated_at) VALUES (?1, ?2, ?3, NULL, '2026-12-08T05:30:00.000Z', 'requested', '2026-12-08T05:30:00.000Z', '2026-12-08T05:30:00.000Z')`,
@@ -315,6 +385,8 @@ describe('the endpoints as served', () => {
       ['API-375', 'POST'],
       ['API-376', 'POST'],
       ['API-377', 'GET'],
+      ['API-378', 'GET'],
+      ['API-379', 'POST'],
     ]);
   });
 });

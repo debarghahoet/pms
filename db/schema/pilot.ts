@@ -8,6 +8,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { PILOT_KPI_ORIGIN, PILOT_KPI_STATE, PILOT_SELF_FEEDBACK_STATE } from '../../packages/contracts/api/pilot.ts';
+import { PILOT_PERIOD } from '../../packages/contracts/api/pilot-periods.ts';
 import { checks, id, instant, isInstant, ref, std } from './_table.ts';
 
 /**
@@ -24,6 +25,8 @@ export const pilotKpi = sqliteTable(
     title: text('title').notNull(), // plain text, as goal titles are
     descriptionCt: text('description_ct'), // sealed
     state: text('state', { enum: PILOT_KPI_STATE }).notNull().default('active'),
+    /** How often the manager rates it (decision P9); the department's default unless the creator chose another. */
+    period: text('period', { enum: PILOT_PERIOD }).notNull().default('monthly'),
     closedAt: instant('closed_at'),
     ...std(),
   },
@@ -39,8 +42,8 @@ export const pilotKpi = sqliteTable(
 );
 
 /**
- * One month of one KPI: the person's note and level (`self_*`), and the manager's rating (`manager_*`), either of which
- * may come first. `month` is `YYYY-MM`. The sealed columns are bound to this row by `kpi_id` and `month`.
+ * One month of one KPI: the person's note and level. `month` is `YYYY-MM`. The sealed column is bound to this row by `kpi_id` and `month`.
+ * (Migration 0008 dropped the manager's columns: the manager rates once for each period, in `pilot_kpi_rating`.)
  */
 export const pilotKpiMonth = sqliteTable(
   'pilot_kpi_month',
@@ -50,26 +53,52 @@ export const pilotKpiMonth = sqliteTable(
     selfCt: text('self_ct'), // sealed
     selfLevel: integer('self_level'),
     selfAt: instant('self_at'),
-    managerLevel: integer('manager_level'),
-    managerCt: text('manager_ct'), // sealed; null when the manager wrote no comment
-    managerBy: ref('manager_by', 'person'),
-    managerAt: instant('manager_at'),
     ...std(),
   },
   (t) => [
     ...checks(t),
     isInstant(t.selfAt),
-    isInstant(t.managerAt),
     primaryKey({ columns: [t.kpiId, t.month] }),
     check('pilot_kpi_month_month', sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.month}, 6, 2) BETWEEN '01' AND '12'`),
     check('pilot_kpi_month_self_level', sql`${t.selfLevel} IS NULL OR ${t.selfLevel} BETWEEN 1 AND 4`),
-    check('pilot_kpi_month_manager_level', sql`${t.managerLevel} IS NULL OR ${t.managerLevel} BETWEEN 1 AND 4`),
     check('pilot_kpi_month_self_whole', sql`(${t.selfCt} IS NULL) = (${t.selfLevel} IS NULL) AND (${t.selfLevel} IS NULL) = (${t.selfAt} IS NULL)`),
-    check(
-      'pilot_kpi_month_manager_whole',
-      sql`(${t.managerLevel} IS NULL) = (${t.managerBy} IS NULL) AND (${t.managerLevel} IS NULL) = (${t.managerAt} IS NULL) AND (${t.managerLevel} IS NOT NULL OR ${t.managerCt} IS NULL)`,
-    ),
   ],
+);
+
+/**
+ * The manager's rating of a KPI for one period (decision P9). `period_id` is `YYYY-MM`, `YYYY-Qn`, `YYYY-Hn` or `YYYY`
+ * (packages/contracts/api/pilot-periods.ts says what each is and when it can be rated). The comment is sealed, and null when none was written.
+ */
+export const pilotKpiRating = sqliteTable(
+  'pilot_kpi_rating',
+  {
+    kpiId: ref('kpi_id', 'pilot_kpi').notNull(),
+    periodId: text('period_id').notNull(),
+    level: integer('level').notNull(),
+    commentCt: text('comment_ct'), // sealed
+    ratedBy: ref('rated_by', 'person').notNull(),
+    ratedAt: instant('rated_at').notNull(),
+    ...std(),
+  },
+  (t) => [
+    ...checks(t),
+    isInstant(t.ratedAt),
+    primaryKey({ columns: [t.kpiId, t.periodId] }),
+    check('pilot_kpi_rating_period_id', sql`${t.periodId} GLOB '[0-9][0-9][0-9][0-9]' OR ${t.periodId} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' OR ${t.periodId} GLOB '[0-9][0-9][0-9][0-9]-Q[1-4]' OR ${t.periodId} GLOB '[0-9][0-9][0-9][0-9]-H[1-2]'`),
+    check('pilot_kpi_rating_level', sql`${t.level} BETWEEN 1 AND 4`),
+  ],
+);
+
+/** A department's default KPI period, set by an admin; a department with no row is monthly. Keyed on the department's `org_unit` id. */
+export const pilotDepartmentPeriod = sqliteTable(
+  'pilot_department_period',
+  {
+    orgUnitId: ref('org_unit_id', 'org_unit').primaryKey(),
+    period: text('period', { enum: PILOT_PERIOD }).notNull(),
+    updatedBy: ref('updated_by', 'person').notNull(),
+    ...std(),
+  },
+  (t) => [...checks(t)],
 );
 
 /**
