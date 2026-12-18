@@ -9,7 +9,7 @@ import { personaDirectory } from '@pms/access';
 import { createApp } from './app';
 import type { AppDeps } from './http';
 import { personaEnabled, productOf, routeKey, routeTable } from './routes';
-import { addPerson, addSession, prepareDb, randomSecret, spa, testEnv } from './test-fixtures';
+import { addPerson, addRole, addSession, prepareDb, randomSecret, spa, testEnv } from './test-fixtures';
 
 const deps: AppDeps = { personas: personaDirectory([]) };
 const db = env.DB;
@@ -114,5 +114,48 @@ describe('requests, signed in', () => {
     expect((await get('/api/v1/org/me')).status).toBe(200);
     expect((await get('/api/v1/goals/objectives')).status).toBe(404);
     expect((await get('/api/v1/me/tasks')).status).toBe(404);
+  });
+});
+
+/** The tests' key-encryption key: 32 bytes 0 to 31. Not a secret, and never a deployed key. */
+const KEK = { CONTENT_KEK_V1: 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8', KEK_CURRENT: '1' };
+
+describe('the pilot over HTTP', () => {
+  const pepper = randomSecret();
+  const e = testEnv(db, { PRODUCT: 'pilot', SESSION_PEPPER: pepper, ...KEK });
+  const app = createApp(e, deps);
+  const send = (path: string, sid: string, body?: unknown) =>
+    Promise.resolve(
+      app.request(`https://pms.test${path}`, body === undefined ? { headers: spa(sid) } : { method: 'POST', headers: { ...spa(sid), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, e),
+    );
+
+  it('creates an own KPI and reads it back, and a POST without the CSRF header is refused', async () => {
+    const person = await addPerson(db);
+    const sid = await addSession(db, pepper, person.id);
+    const made = await send('/api/v1/pilot/kpis', sid, { personId: person.id, title: 'Write the runbook', description: 'For the on-call rota.' });
+    expect(made.status).toBe(200);
+    const mine = await send('/api/v1/pilot/kpis/mine', sid);
+    expect(mine.status).toBe(200);
+    const body = (await mine.json()) as { own: { title: string; description: string }[]; assigned: unknown[] };
+    expect(body.own.map((k) => [k.title, k.description])).toEqual([['Write the runbook', 'For the on-call rota.']]);
+    expect(body.assigned).toEqual([]);
+    const noCsrf = await app.request('https://pms.test/api/v1/pilot/kpis', { method: 'POST', headers: { Cookie: `__Host-pms_sid=${sid}`, 'Content-Type': 'application/json' }, body: '{}' }, e);
+    expect(noCsrf.status).toBe(403);
+  });
+
+  it('refuses every write while an admin views as someone, and still serves the reads', async () => {
+    const person = await addPerson(db);
+    const admin = await addPerson(db);
+    await addRole(db, admin.id, 'hr_admin');
+    const sid = await addSession(db, pepper, admin.id);
+    const started = await send('/api/v1/org/view-as', sid, { personId: person.id, reason: 'Checking what this person sees' });
+    expect(started.status).toBe(200);
+    const write = await send('/api/v1/pilot/kpis', sid, { personId: person.id, title: 'Written while viewing' });
+    expect(write.status).toBe(403);
+    expect((await errorOf(write)).code).toBe('FORBIDDEN');
+    expect((await send('/api/v1/pilot/kpis/mine', sid)).status).toBe(200);
+    expect((await send('/api/v1/goals/objectives', sid)).status).toBe(404);
+    const count = await db.prepare('SELECT COUNT(*) AS n FROM pilot_kpi WHERE title = ?1').bind('Written while viewing').first<{ n: number }>();
+    expect(count?.n).toBe(0);
   });
 });

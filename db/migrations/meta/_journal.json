@@ -57,6 +57,20 @@
       "when": 1797625251820,
       "tag": "0007_version_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797627057426,
+      "tag": "0008_pilot_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797627089641,
+      "tag": "0009_version_triggers",
+      "breakpoints": true
     }
   ]
 }
