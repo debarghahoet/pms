@@ -83,12 +83,14 @@ jobs:
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
         run: |
           set -euo pipefail
-          expect() { s=$(curl -s -o /dev/null -w '%{http_code}' "$APP_ORIGIN$2"); [ "$s" = "$1" ] || { echo "::error::$2 answered $s, not $1"; exit 1; }; echo "$2 $s"; }
-          expect 401 /api/v1/pilot/kpis/mine
-          expect 404 /api/v1/goals/objectives
-          expect 404 /api/v1/reviews/mine
-          expect 404 /api/v1/me/tasks
-          expect 404 /api/v1/insights/overview
+          # Retried while the new version reaches every edge: right after a deploy, some requests still meet the old one.
+          check() { s=$(curl -s -o /dev/null -w '%{http_code}' "$APP_ORIGIN$2"); echo "$2 $s"; [ "$s" = "$1" ]; }
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if check 401 /api/v1/pilot/kpis/mine && check 404 /api/v1/goals/objectives && check 404 /api/v1/reviews/mine \
+              && check 404 /api/v1/me/tasks && check 404 /api/v1/insights/overview; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::The pilot still serves an endpoint outside its scope (or not its own) after 80 seconds"; exit 1
       # A wrong code must get 401: PERSONA_ACCESS_CODE is set and long enough (as deploy-staging checks).
       - name: The pilot's persona sign-in refuses a wrong code with 401
         env:
