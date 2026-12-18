@@ -107,3 +107,150 @@ jobs:
           done
           echo "::error::The persona sign-in probe got HTTP $status, not 401. Set PERSONA_ACCESS_CODE (32+ characters) on pms-pilot."
           exit 1
+
+  # The demo data (synthetic people, personas, KPIs, notes, ratings, self feedback), loaded after a deploy only when the pushed
+  # commit's message says [seed pilot]; it also wipes first only when the message says [wipe pilot]. A workflow can be started
+  # by hand only from the default branch, and nothing of the pilot goes there, so the commit message is the switch: every load
+  # is a commit in the pilot branch's history. The files are idempotent and their guards refuse a real person or a changed key.
+  seed:
+    needs: deploy
+    if: contains(github.event.head_commit.message, '[seed pilot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pilot
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      PILOT_CONFIG: apps/pms-web/wrangler.pilot.toml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The config's database is pms-pilot, and nothing else
+        run: |
+          set -euo pipefail
+          names=$(grep -E '^database_name *=' "$PILOT_CONFIG" | sed -E 's/^database_name *= *"([^"]*)".*/\1/')
+          if [ "$names" != "pms-pilot" ]; then
+            echo "::error::$PILOT_CONFIG names the database(s) '$names', not exactly pms-pilot."
+            exit 1
+          fi
+          if grep -qE '^\[env\.' "$PILOT_CONFIG"; then
+            echo "::error::$PILOT_CONFIG has an [env.*] section; the pilot's config has none."
+            exit 1
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      # Opt-in wipe (inputs.wipe). pms-pilot by name, with the pilot's config and no --env.
+      - name: Wipe 1/4, record the Time Travel bookmark (restore point)
+        if: contains(github.event.head_commit.message, '[wipe pilot]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          bookmark=$(npx wrangler d1 time-travel info pms-pilot --json --config "$PILOT_CONFIG" | jq -r '.bookmark')
+          test -n "$bookmark" && test "$bookmark" != null
+          {
+            echo "### Wiping pms-pilot"
+            echo "- D1 Time Travel bookmark before the wipe: \`$bookmark\`"
+            echo "- To undo: \`npx wrangler d1 time-travel restore pms-pilot --config $PILOT_CONFIG --bookmark $bookmark\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Wipe 2/4, count the people before the wipe (counts only)
+        if: contains(github.event.head_commit.message, '[wipe pilot]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # No emails or names: this log and summary are public. A database with no person table yet has nothing to count.
+          if npx wrangler d1 execute pms-pilot --remote --config "$PILOT_CONFIG" --json \
+              --command "SELECT created_via, count(*) AS n FROM person GROUP BY created_via ORDER BY created_via" > "$RUNNER_TEMP/people-before.json"; then
+            { echo "- People before the wipe, by created_via:"; jq -r '.[0].results[] | "  - \(.created_via): \(.n)"' "$RUNNER_TEMP/people-before.json"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- People before the wipe: no person table to count" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Wipe 3/4, drop every table, trigger and view
+        if: contains(github.event.head_commit.message, '[wipe pilot]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          db() { npx wrangler d1 execute pms-pilot --remote --config "$PILOT_CONFIG" "$@"; }
+          db --json --command "SELECT type, name, tbl_name, sql FROM sqlite_master" > "$RUNNER_TEMP/objects.json"
+          node db/tools/drop-all.mjs "$RUNNER_TEMP/objects.json" > "$RUNNER_TEMP/drop.sql"
+          echo "drop.sql: $(grep -c '^DROP TABLE' "$RUNNER_TEMP/drop.sql") tables, $(grep -c '^DROP TRIGGER' "$RUNNER_TEMP/drop.sql") triggers, $(grep -c '^DROP VIEW' "$RUNNER_TEMP/drop.sql" || true) views, $(grep -c '^UPDATE' "$RUNNER_TEMP/drop.sql" || true) ring breaks"
+          db --yes --file "$RUNNER_TEMP/drop.sql"
+
+      - name: Wipe 4/4, check that no table is left
+        if: contains(github.event.head_commit.message, '[wipe pilot]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute pms-pilot --remote --config "$PILOT_CONFIG" --json \
+            --command "SELECT type, name, tbl_name, sql FROM sqlite_master" > "$RUNNER_TEMP/objects-after.json"
+          left=$(node db/tools/drop-all.mjs "$RUNNER_TEMP/objects-after.json" --list-tables)
+          if [ -n "$left" ]; then
+            echo "::error::The wipe left tables behind:"
+            echo "$left"
+            exit 1
+          fi
+          echo "- After the wipe: 0 tables. Migrations and the seed follow." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply migrations to pms-pilot first (D70)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply DB --remote --config "$PILOT_CONFIG"
+
+      # The synthetic base, then the pilot layer (--pilot). The pilot's content (KPI descriptions, notes, ratings, self feedback) is
+      # sealed, so the content key is required: a pilot without it would have KPIs and no words.
+      - name: Write the seed files, the synthetic base and the pilot layer
+        env:
+          CONTENT_KEK_V1: ${{ secrets.PILOT_CONTENT_KEK_V1 }}
+          KEK_CURRENT: '1'
+        run: |
+          set -euo pipefail
+          if [ -z "$CONTENT_KEK_V1" ]; then
+            echo "::error::The environment secret PILOT_CONTENT_KEK_V1 isn't set; the pilot's seed is sealed text and needs it."
+            exit 1
+          fi
+          npm run db:seed -- --out "$RUNNER_TEMP/seed" --require-content --pilot
+
+      - name: Apply the seed to pms-pilot, plain tier, content tier, then the pilot layer
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          apply() { npx wrangler d1 execute DB --remote --config "$PILOT_CONFIG" --yes --file "$1"; }
+          apply "$RUNNER_TEMP/seed/seed-plain.sql"
+          apply "$RUNNER_TEMP/seed/seed-content.sql"
+          apply "$RUNNER_TEMP/seed/seed-pilot.sql"
+          echo "### Pilot seeded: $(ls "$RUNNER_TEMP/seed" | grep -c '\.sql$') SQL files applied" >> "$GITHUB_STEP_SUMMARY"
+
+      # Read-only; counts only.
+      - name: Count what the pilot layer made
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute pms-pilot --remote --config "$PILOT_CONFIG" --json \
+            --command "SELECT (SELECT count(*) FROM pilot_kpi) AS kpis, (SELECT count(*) FROM pilot_kpi_month) AS months, (SELECT count(*) FROM pilot_self_feedback) AS self_feedback" > "$RUNNER_TEMP/counts.json"
+          {
+            echo "- Pilot rows after the seed:"
+            jq -r '.[0].results[0] | "  - KPIs: \(.kpis)", "  - KPI months: \(.months)", "  - Self feedback: \(.self_feedback)"' "$RUNNER_TEMP/counts.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+          kpis=$(jq '.[0].results[0].kpis' "$RUNNER_TEMP/counts.json")
+          if [ "$kpis" -lt 1 ]; then
+            echo "::error::No pilot KPIs after the seed."
+            exit 1
+          fi

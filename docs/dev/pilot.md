@@ -45,3 +45,11 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 - A department's default period is `pilot_department_period` (an admin sets it in People, Departments: API-378 and API-379); a new KPI starts with its
   person's department's, or monthly, unless its creator chooses another. Existing KPIs keep their period.
 - Migrations 0006 and 0007 are applied to the remote pilot database: never edit them. 0008 and 0009 are the periods.
+
+## Deploying and the demo data
+
+- Every push to the `pilot` branch runs ci's gates, then deploys pms-pilot (`.github/workflows/deploy-pilot.yml`). Never tag the
+  pilot branch: a `v*` tag deploys production.
+- The demo data loads after a deploy only when the pushed commit's message contains `[seed pilot]`, and the database is wiped
+  first only when it also contains `[wipe pilot]` (with a Time Travel restore point in the run's summary). A workflow can be
+  started by hand only from the default branch, and nothing of the pilot goes there, so the commit message is the switch.
