@@ -5,6 +5,8 @@
 //                                           has to be seeded on the day it is shown: meetings, goals and reviews are all dated from it.
 //   npm run db:seed -- --people-only        a brand-new workspace: departments and people only, no goals, targets, 1:1s, feedback, reviews or cycles
 //   npm run db:seed -- --require-content    fails if CONTENT_KEK_V<n> and KEK_CURRENT are not in the environment
+//   npm run db:seed -- --pilot              the KPI-and-feedback pilot's demo layer as well (pilot branch only): seed-pilot.sql, sealed, applied
+//                                           after the other two. Needs the content key. The default seed is unchanged without it.
 //   npm run db:seed:local                   writes the files, then applies them to the local staging copy
 // Both SQL files are idempotent (a second run writes nothing) and start with a guard that aborts the whole file on
 // any database holding a person outside the seed's domain: staging and local only. Only CI applies them to
@@ -16,6 +18,7 @@ import { parseArgs } from 'node:util';
 import { COMPANY_SETTINGS_SEED } from '@pms/contracts/config';
 import { readSources } from '../../tools/config-load.ts';
 import { buildSeed } from '../seed/build.ts';
+import { pilotStatements } from '../seed/pilot-sql.ts';
 import { EARLIEST_AS_OF, LATEST_AS_OF } from '../seed/org.ts';
 import { currentKek, seedSealer } from '../seed/seal.ts';
 import { seedSql, SYNTHETIC_ONLY_GUARD, tierStatements } from '../seed/sql.ts';
@@ -28,6 +31,7 @@ const { values } = parseArgs({
     'require-content': { type: 'boolean', default: false },
     'apply-local': { type: 'boolean', default: false },
     'people-only': { type: 'boolean', default: false },
+    pilot: { type: 'boolean', default: false },
   },
 });
 
@@ -58,6 +62,16 @@ if (kek) {
     process.exit(1);
   }
   console.log('seed-content.sql: not written (no CONTENT_KEK_V<n> and KEK_CURRENT in the environment)');
+}
+const pilotPath = join(out, 'seed-pilot.sql');
+if (values.pilot) {
+  if (!kek) {
+    console.error('seed: --pilot needs CONTENT_KEK_V<n> and KEK_CURRENT: the pilot layer is sealed text');
+    process.exit(1);
+  }
+  files.push(write('seed-pilot.sql', await pilotStatements(seed, kek)));
+} else {
+  rmSync(pilotPath, { force: true });
 }
 for (const f of seed.files) writeFileSync(join(out, 'people', f.name), f.text);
 console.log(`${join(values.out, 'people')}: ${seed.files.map((f) => f.name).join(', ')}`);
