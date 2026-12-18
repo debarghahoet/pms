@@ -1,0 +1,94 @@
+# Deploys the KPI-and-feedback pilot (pms-pilot) from the pilot branch. The pilot branch is never merged into main,
+# and main's ci and deploy-staging run only for main, so nothing here reaches staging or production.
+# - Every gate of ci runs first, unchanged (ci.yml as a reusable workflow), then the deploy.
+# - Only this workflow applies migrations to pms-pilot (D70). Its config file names the pilot Worker and database at
+#   the top level (apps/pms-web/wrangler.pilot.toml), so no command here can reach production.
+# - The SPA is built with VITE_PRODUCT=pilot (the pilot's screens) in staging mode (the persona picker and banner,
+#   for the demo phase).
+name: deploy-pilot
+run-name: deploy-pilot ${{ github.sha }}
+
+on:
+  push:
+    branches: [pilot]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-pilot
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: pilot
+      url: ${{ vars.APP_ORIGIN }}
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      DEPLOY_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build the SPA with the pilot's screens, in staging mode
+        env:
+          VITE_PRODUCT: pilot
+        run: npm run build -- --mode staging
+      - name: The build has the persona picker and the banner
+        run: npm run check:spa -- staging
+      - name: Apply migrations to pms-pilot (D70)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply DB --remote --config apps/pms-web/wrangler.pilot.toml
+      - name: Deploy pms-pilot
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          ALLOWED_HD: ${{ vars.ALLOWED_HD }}
+          OIDC_CLIENT_ID: ${{ vars.OIDC_CLIENT_ID }}
+        run: >-
+          npx wrangler deploy --config apps/pms-web/wrangler.pilot.toml
+          --var "APP_ORIGIN:$APP_ORIGIN" --var "ALLOWED_HD:$ALLOWED_HD" --var "OIDC_CLIENT_ID:$OIDC_CLIENT_ID"
+          --message "$DEPLOY_SHA"
+      - name: The pilot answers its health check
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' "$APP_ORIGIN/healthz")
+            [ "$status" = 200 ] && { echo "healthz 200"; exit 0; }
+            sleep 5
+          done
+          echo "::error::$APP_ORIGIN/healthz answered $status, not 200"; exit 1
+      # A wrong code must get 401: PERSONA_ACCESS_CODE is set and long enough (as deploy-staging checks).
+      - name: The pilot's persona sign-in refuses a wrong code with 401
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$APP_ORIGIN/auth/persona" \
+              -H 'content-type: application/json' -H 'x-pms-request: 1' -H 'sec-fetch-site: same-origin' \
+              -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
+              --data '{"key":"tech_manager","accessCode":"deploy-probe-never-the-code","mode":"login"}')
+            [ "$status" = 401 ] && { echo "Persona sign-in is set up: a wrong code gets 401."; exit 0; }
+            sleep 5
+          done
+          echo "::error::The persona sign-in probe got HTTP $status, not 401. Set PERSONA_ACCESS_CODE (32+ characters) on pms-pilot."
+          exit 1

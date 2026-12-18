@@ -1,0 +1,54 @@
+# pms-pilot: the KPI-and-feedback pilot (pilot branch only; never merged into main).
+# A config of its own, with the pilot Worker and database at the top level: a command run with this file and no
+# --env can only reach the pilot, never production. Deployed by .github/workflows/deploy-pilot.yml.
+# Values in <angle brackets> come from the `pilot` GitHub environment's variables at deploy time (`--var`).
+name = "pms-pilot"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../../dist/spa"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/auth/*", "/healthz"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pms-pilot"
+database_id = "9efe5976-dda3-4200-8259-8fe310caaa6a"
+migrations_dir = "../../db/migrations"
+
+# Namespaces of their own, so the pilot's limits never share counters with production or staging (1001 to 1003).
+[[ratelimits]]
+name = "RL_API"
+namespace_id = "2001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RL_SENSITIVE"
+namespace_id = "2002"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_SIGNIN"
+namespace_id = "2003"
+simple = { limit = 60, period = 60 }
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[vars]
+APP_ORIGIN = "<set by deploy-pilot from APP_ORIGIN>"
+ALLOWED_HD = "<set by deploy-pilot from ALLOWED_HD>"
+# The demo phase: persona sign-in with made-up people. Real people need the owner's go-ahead (T-049), the Google
+# redirect for this origin on the OAuth client and D17; then this becomes "production".
+ENVIRONMENT = "staging"
+KEK_CURRENT = "1"
+OIDC_CLIENT_ID = "<set by deploy-pilot from OIDC_CLIENT_ID>"
+# Only the pilot's screens and endpoints are served (modules/pilot; docs/dev/pilot.md).
+PRODUCT = "pilot"
+# Secrets (wrangler secret put --config apps/pms-web/wrangler.pilot.toml; never in files): CONTENT_KEK_V1,
+# COOKIE_KEY, SESSION_PEPPER, PERSONA_ACCESS_CODE (32+ characters), OIDC_CLIENT_SECRET, BOOTSTRAP_ADMIN_EMAIL.
