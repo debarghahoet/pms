@@ -4,9 +4,18 @@ import type { ReactNode } from 'react';
 import { PreviewChart } from './PreviewChart.tsx';
 import { PreviewGoals } from './PreviewGoals.tsx';
 import { PreviewKpis } from './PreviewKpis.tsx';
+import { PreviewKpiTable } from './PreviewKpiTable.tsx';
+import type { Product } from '../../../routing/product.ts';
 import styles from './preview.module.css';
 
-export function Preview(): ReactNode {
+export function Preview({ product }: { product: Product }): ReactNode {
+  if (product === 'pilot') {
+    return (
+      <div className={styles.preview} aria-hidden="true" inert data-component="landing-preview">
+        <PreviewKpiTable />
+      </div>
+    );
+  }
   return (
     <div className={styles.preview} aria-hidden="true" inert data-component="landing-preview">
       <PreviewKpis />

@@ -2,8 +2,9 @@
 // OutcomePage (CMP-71) in a card, all in AppShell's minimal frame.
 // Staging adds its persona picker through ./staging.ts; production's build has only the provider's button.
 import { Link, OutcomePage } from '@pms/ui';
-import { useSearch } from '@tanstack/react-router';
+import { useRouter, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { PRODUCT } from '../../routing/product.ts';
 import { OUTCOME_ACTIONS, OUTCOME_PAGES, SESSION_ENDED_PAGE, SIGNED_OUT_PAGE } from './copy.ts';
 import { SignInFrame } from './frame.tsx';
 import { Landing } from './landing/Landing.tsx';
@@ -17,7 +18,9 @@ import { stagingSignIn } from './staging.ts';
 export function SignInPage(): ReactNode {
   const { return: returnTo } = useSearch({ from: '/public/sign-in' });
   const Staging = stagingSignIn();
-  return <Landing actions={Staging ? <Staging /> : <ProviderSignIn returnTo={returnTo} />} returnTo={returnTo} />;
+  // the router says which product it is (tests build both in one build); the build's own is the default
+  const product = useRouter().options.context.product ?? PRODUCT;
+  return <Landing actions={Staging ? <Staging /> : <ProviderSignIn returnTo={returnTo} />} returnTo={returnTo} product={product} />;
 }
 
 /** `/no-access?reason=`: where a sign-in that found no session ends (09 §4.1). An unknown reason reads as `failed`. */
