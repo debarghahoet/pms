@@ -6,6 +6,7 @@
 // That keeps an admin's main menu at 8 items (docs/design/dashboard-ux-analysis.md, rule 13).
 import { type Capability, type NavItem, navItemsFor } from '@pms/contracts/api';
 import type { IconName, RoleNavGroup, RoleNavItem, RoleNavMenu, RoleNavProps } from '@pms/ui';
+import { PRODUCT, type Product } from './product.ts';
 
 /** The items' labels. */
 export const NAV_LABELS: Readonly<Record<NavItem, string>> = {
@@ -86,8 +87,36 @@ function groupOf(id: NavItem): NavGroupId {
   return 'performance';
 }
 
+/**
+ * The pilot's navigation (pilot branch): a list of its own, since the contracts' NAV_ITEMS are pinned for the full product.
+ * My KPIs for everyone, My team for holders of `workspace.manager`, Self feedback for everyone, then People for everyone
+ * (not under Admin: its Admin menu holds Departments alone, for admins). The ids are the pilot areas' ids (router.tsx).
+ */
+export const PILOT_NAV: readonly NavEntry[] = [
+  { id: 'my_kpis', label: 'My KPIs', href: '/kpis', icon: 'target', group: 'performance' },
+  { id: 'my_team', label: 'My team', href: '/team', icon: 'user', group: 'performance' },
+  { id: 'self_feedback', label: 'Self feedback', href: '/self-feedback', icon: 'message', group: 'performance' },
+  { id: 'people', label: 'People', href: '/people', icon: 'users', group: 'organisation' },
+  { id: 'departments', label: 'Departments', href: '/people?view=departments', icon: 'building', group: 'organisation', menu: 'admin' },
+];
+
+/** What the pilot's items that not everyone sees need; an item not named here is everyone's. */
+const PILOT_NEEDS: Readonly<Record<string, Capability>> = { my_team: 'workspace.manager', departments: 'workspace.admin' };
+
+const pilotItems = (capabilities: readonly Capability[]): NavEntry[] =>
+  PILOT_NAV.filter((entry) => {
+    const needs = PILOT_NEEDS[entry.id];
+    return needs === undefined || capabilities.includes(needs);
+  });
+
+/** The pilot's ids, for the prefetch (the areas' own ids): what a person's navigation leads to. */
+export function pilotNavIds(capabilities: readonly Capability[]): string[] {
+  return pilotItems(capabilities).map((entry) => entry.id);
+}
+
 /** The items a person sees, in the order the sidebar shows them: by group, and within a group the area items first. */
-export function navFor(capabilities: readonly Capability[]): NavEntry[] {
+export function navFor(capabilities: readonly Capability[], product: Product = PRODUCT): NavEntry[] {
+  if (product === 'pilot') return pilotItems(capabilities);
   const admin = capabilities.includes('workspace.admin');
   const areas: NavEntry[] = navItemsFor(capabilities).map((id) => ({
     id,
@@ -114,8 +143,8 @@ export function navFor(capabilities: readonly Capability[]): NavEntry[] {
  * The sidebar's groups for a session: only those with an item. The links of the Admin menu come as one item that holds
  * them, where the first of them (People) would be, so the main menu shows "Admin" once.
  */
-export function navGroupsFor(capabilities: readonly Capability[]): RoleNavGroup[] {
-  const entries = navFor(capabilities);
+export function navGroupsFor(capabilities: readonly Capability[], product: Product = PRODUCT): RoleNavGroup[] {
+  const entries = navFor(capabilities, product);
   const link = ({ id, label, href, icon }: NavEntry): RoleNavItem => ({ id, label, href, icon });
   const itemsOf = (group: NavGroupId): RoleNavGroup['items'] => {
     const here = entries.filter((entry) => entry.group === group);

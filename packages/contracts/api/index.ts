@@ -29,3 +29,4 @@ export * from './ws-prefs.ts';
 export * from './ws-viewas.ts';
 export * from './endpoints.ts';
 export * from './ws-team.ts';
+export * from './pilot.ts';

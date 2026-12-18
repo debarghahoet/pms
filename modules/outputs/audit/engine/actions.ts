@@ -100,6 +100,11 @@ export const AUDIT_ACTIONS = [
   'review.write',
   'review.publish',
   'workspace.setting',
+  // The KPI-and-feedback pilot (pilot branch only; modules/pilot): KPIs, their monthly entries and self feedback. Writes only,
+  // with the changed field names as details, as the workspace's.
+  'pilot.kpi.write',
+  'pilot.kpi_month.write',
+  'pilot.self_feedback.write',
   // An admin viewing the workspace as another person, read-only (API-347, API-348; sign-out ends it too). The admin is
   // the actor and the viewed person the subject; the reason is kept in ws_view_as, not in the event (AZ-103).
   'admin.view_as_start',

@@ -6,6 +6,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { createQueryClient } from '../queryClient.ts';
 import { createAppRouter } from '../router.tsx';
+import type { Product } from '../routing/product.ts';
 import { type FakeWorker, signedIn } from './fakeWorker.ts';
 
 // The announcer's test hooks aren't in @pms/ui's index; the module is the same one the app imports.
@@ -31,17 +32,17 @@ export const heading = (name?: string): Promise<HTMLElement> =>
   );
 
 /** The app's router at `path`, on a memory history and a fake Worker, rendered. */
-export function mountApp(path: string, worker: FakeWorker) {
+export function mountApp(path: string, worker: FakeWorker, product?: Product) {
   const history = createMemoryHistory({ initialEntries: [path] });
   const queryClient = createQueryClient();
-  const router = createAppRouter({ queryClient, api: worker.api, system: worker.system, history });
+  const router = createAppRouter({ queryClient, api: worker.api, system: worker.system, history, ...(product === undefined ? {} : { product }) });
   render(h(QueryClientProvider, { client: queryClient, children: h(RouterProvider, { router }) }));
   return { router, history, queryClient, worker };
 }
 
 /** As `mountApp`, once the first page's `<h1>` shows. `go` navigates within the app and returns the next `<h1>`. */
-export async function openApp(path: string, worker: FakeWorker = signedIn()) {
-  const app = mountApp(path, worker);
+export async function openApp(path: string, worker: FakeWorker = signedIn(), product?: Product) {
+  const app = mountApp(path, worker, product);
   await heading();
   const go = async (href: string) => {
     await act(() => app.router.navigate({ href }));

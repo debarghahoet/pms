@@ -11,8 +11,15 @@ module.exports = {
       name: 'no-deep-module-imports',
       comment: 'Across modules, import only a module\'s index.ts.',
       severity: 'error',
-      from: { path: '^modules/(outputs/[^/]+|[^/]+)/' },
+      from: { path: '^modules/(outputs/[^/]+|[^/]+)/', pathNot: '^modules/pilot/' },
       to: { path: '^modules/(outputs/[^/]+|[^/]+)/.+', pathNot: ['^modules/$1/', '^modules/(outputs/[^/]+|[^/]+)/index\\.ts$'] },
+    },
+    {
+      name: 'pilot-no-deep-module-imports',
+      comment: 'The pilot (pilot branch only) imports another module through its index.ts, and the workspace test kit for its Worker tests.',
+      severity: 'error',
+      from: { path: '^modules/pilot/' },
+      to: { path: '^modules/(?!pilot/)(outputs/[^/]+|[^/]+)/.+', pathNot: ['^modules/(outputs/[^/]+|[^/]+)/index\\.ts$', '^modules/workspace/core/testkit\\.ts$'] },
     },
     {
       name: 'apps-use-module-index-only',

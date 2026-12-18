@@ -1,0 +1,50 @@
+// The pilot's endpoint tables as a whole: what is served is exactly what the contracts declare, inside the pilot's id
+// range and path root, with GET and POST only; and the workspace allowlist names no module the pilot leaves out.
+import { API_ENDPOINTS, PILOT_ENDPOINTS, PILOT_KPI_ENDPOINTS, PILOT_SELF_FEEDBACK_ENDPOINTS, type WsEndpoint } from '@pms/contracts/api';
+import { PILOT_WORKSPACE_ENDPOINTS, WORKSPACE_ENDPOINTS } from '@pms/workspace';
+import { describe, expect, it } from 'vitest';
+import { PILOT_ENDPOINTS_SERVED } from './index.ts';
+import { kpisEndpoints } from './kpis/endpoints.ts';
+import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
+
+const FOLDERS = [
+  { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379 },
+  { name: 'self-feedback', contracts: PILOT_SELF_FEEDBACK_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: selfFeedbackEndpoints, from: 380, to: 389 },
+] as const;
+
+describe.each(FOLDERS)('the pilot $name folder', ({ contracts, served, from, to }) => {
+  it('keeps its ids in its range and its paths under /api/v1/pilot, with GET and POST only', () => {
+    for (const [key, e] of Object.entries(contracts)) {
+      expect(e.id, key).toBe(key);
+      const n = Number(key.slice(4));
+      expect(n >= from && n <= to, `${key} is outside API-${from} to API-${to}`).toBe(true);
+      expect(e.path, key).toMatch(/^\/api\/v1\/pilot\//);
+      expect(['GET', 'POST'], key).toContain(e.method);
+    }
+  });
+
+  it('serves each of its contract entries once, and nothing else', () => {
+    const all: Readonly<Record<string, unknown>> = API_ENDPOINTS;
+    expect(served.map((r) => r.contract.id).sort()).toEqual(Object.keys(contracts).sort());
+    for (const r of served) expect(r.contract, r.contract.id).toBe(all[r.contract.id]);
+  });
+});
+
+describe('the pilot as a whole', () => {
+  it('serves every pilot contract entry, once', () => {
+    expect(PILOT_ENDPOINTS_SERVED.map((r) => r.contract.id).sort()).toEqual(Object.keys(PILOT_ENDPOINTS).sort());
+  });
+
+  it('keeps ids and routes unique across the pilot and the workspace', () => {
+    const all = [...WORKSPACE_ENDPOINTS, ...PILOT_ENDPOINTS_SERVED].map((r) => r.contract);
+    expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
+    expect(new Set(all.map((e) => `${e.method} ${e.path}`)).size).toBe(all.length);
+  });
+
+  it('allowlists organisation, preferences, view-as and people, and nothing else of the workspace', () => {
+    const roots = new Set(PILOT_WORKSPACE_ENDPOINTS.map((r) => r.contract.path.split('/')[3]));
+    expect([...roots].sort()).toEqual(['org', 'people']);
+    const served = new Set(WORKSPACE_ENDPOINTS.map((r) => r.contract.id));
+    for (const r of PILOT_WORKSPACE_ENDPOINTS) expect(served.has(r.contract.id), r.contract.id).toBe(true);
+  });
+});

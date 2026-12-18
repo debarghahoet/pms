@@ -22,6 +22,7 @@ import { systemNotice } from './notices.tsx';
 import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
 import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
+import { PRODUCT, type Product } from './product.ts';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { hintedSession, pageHint, roleKey } from './pageHint.ts';
 import { bootstrapSession, useCachedSession } from './session.ts';
@@ -32,13 +33,19 @@ export interface RouterContext {
   queryClient: QueryClient;
   api: ApiClient;
   system: SystemStore;
+  /** Which product's router this is (router.tsx); absent means the build's own. For the redirects that name the site's home. */
+  product?: Product;
 }
 
 /**
  * Home, the workspace's dashboard, for every role: where "PMS" and the site root go, and where a sign-in that names
- * no return address lands (the Worker's HOME_PATH, apps/pms-web/src/routes/google.ts, says the same).
+ * no return address lands (the Worker's HOME_PATH, apps/pms-web/src/routes/google.ts, says the same). The pilot has
+ * no Home: its site's home is My KPIs, and `/home`, where the sign-in lands, goes there (router.tsx).
  */
-export const SITE_HOME = '/home';
+export const SITE_HOME = PRODUCT === 'pilot' ? '/kpis' : '/home';
+
+/** The site's home for a router's product: tests build both products' routers in one build. */
+export const siteHomeFor = (product: Product | undefined): typeof SITE_HOME | '/kpis' => ((product ?? PRODUCT) === 'pilot' ? '/kpis' : SITE_HOME);
 
 /**
  * Staging's environment banner, on every staging screen (08 §A4.1a). The flag is Vite's mode, read here at render,
@@ -190,7 +197,7 @@ function SignedInLayout(): ReactNode {
           No tour while the PMS is in maintenance: its preferences read would answer, and any answer ends that page. Nor while the
           page is still a skeleton: the tour points at the page's own landmarks. */}
       <ToastRegion />
-      {state.maintenance || gone || loading || !session ? null : <TourHost api={api} session={session} />}
+      {state.maintenance || gone || loading || !session || PRODUCT === 'pilot' ? null : <TourHost api={api} session={session} />}
     </>
   );
 }

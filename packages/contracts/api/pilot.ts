@@ -1,0 +1,262 @@
+// The KPI-and-feedback pilot's contracts (docs/dev/pilot.md; pilot branch only, never merged into main): API-370 to
+// API-379 for KPIs and the monthly entries, API-380 to API-389 for self feedback. Paths are under /api/v1/pilot.
+//
+// Read before you use this file:
+// - Only GET and POST, as every workspace endpoint: a change is a POST to a sub-path (`/update`, `/delete`, `/note`,
+//   `/rating`, `/withdraw`, `/reply`), never PATCH, PUT or DELETE. The route registry serves nothing else.
+// - The optimistic version is a `version` in the body of an update, not If-Match (the If-Match list is pinned by a test).
+//   An update whose `version` is not the row's answers CONFLICT_STALE. Every table of db/schema/pilot.ts has a `version`
+//   column and so a trigger: each UPDATE must set `version = version + 1`.
+// - Every exported name starts with `Pilot` or `PILOT_`, so `export *` in the contracts index never clashes.
+// - Levels are stored 1 to 4; the labels live in PILOT_LEVELS only (decision P2). No number is ever shown.
+// - Self feedback (API-380 to API-385) is built by the second builder; its shapes are final here.
+import { z } from 'zod';
+import { BusinessDate, Count, Id, Instant } from './http.ts';
+import { PersonRef } from './refs.ts';
+import { type WsEndpoint, WsPerson } from './ws-org.ts';
+
+// ---------------------------------------------------------------------------------------------------------------
+// The scale and the enumerations
+
+/** Decision P2: the labels of the four levels, in one place. The database stores 1 to 4 and no more. */
+export const PILOT_LEVELS = [
+  { level: 1, label: 'Good' },
+  { level: 2, label: 'Better' },
+  { level: 3, label: 'Best' },
+  { level: 4, label: 'Outstanding' },
+] as const;
+export const PilotLevel = z.int().min(1).max(4);
+export type PilotLevel = z.infer<typeof PilotLevel>;
+export const PilotLevelEntry = z.strictObject({ level: PilotLevel, label: z.string().min(1).max(40) });
+export type PilotLevelEntry = z.infer<typeof PilotLevelEntry>;
+
+/** The label of a level, for the screens. */
+export function pilotLevelLabel(level: number): string {
+  return PILOT_LEVELS.find((l) => l.level === level)?.label ?? '';
+}
+
+export const PILOT_KPI_ORIGIN = ['assigned', 'own'] as const;
+export const PilotKpiOrigin = z.enum(PILOT_KPI_ORIGIN);
+export type PilotKpiOrigin = z.infer<typeof PilotKpiOrigin>;
+export const PILOT_KPI_STATE = ['active', 'closed'] as const;
+export const PilotKpiState = z.enum(PILOT_KPI_STATE);
+export type PilotKpiState = z.infer<typeof PilotKpiState>;
+export const PILOT_SELF_FEEDBACK_STATE = ['requested', 'submitted', 'cancelled'] as const;
+export const PilotSelfFeedbackState = z.enum(PILOT_SELF_FEEDBACK_STATE);
+export type PilotSelfFeedbackState = z.infer<typeof PilotSelfFeedbackState>;
+
+/** The limits the database checks too. */
+export const PILOT_TITLE_MAX = 120;
+export const PILOT_TEXT_MAX = 2000;
+export const PILOT_REQUEST_NOTE_MAX = 500;
+/** How many months of entries a KPI's answer holds, newest first. */
+export const PILOT_HISTORY_MONTHS = 12;
+/** The most KPIs one person holds in an answer, and the most reports in the team table. */
+export const PILOT_KPIS_MAX = 100;
+export const PILOT_TEAM_MAX = 200;
+
+/** A month, `YYYY-MM`. */
+export const PilotMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+export type PilotMonth = z.infer<typeof PilotMonth>;
+
+const Title = z.string().trim().min(1).max(PILOT_TITLE_MAX);
+const Text = z.string().trim().min(1).max(PILOT_TEXT_MAX);
+/** A comment that may be left empty. */
+const OptionalText = z.string().trim().max(PILOT_TEXT_MAX);
+
+/** The three questions of self feedback, as constants next to the levels (the answers' keys are the ids). */
+export const PILOT_SELF_FEEDBACK_QUESTIONS = [
+  { id: 'wentWell', text: 'What went well?' },
+  { id: 'hard', text: 'What was hard?' },
+  { id: 'grow', text: 'What do you want to get better at?' },
+] as const;
+export const PilotSelfFeedbackAnswers = z.strictObject({ wentWell: Text, hard: Text, grow: Text });
+export type PilotSelfFeedbackAnswers = z.infer<typeof PilotSelfFeedbackAnswers>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// KPIs (API-370 to API-377)
+
+/** The person's own comment on a KPI for a month, with how they think they did. */
+export const PilotKpiNote = z.strictObject({ comment: Text, level: PilotLevel, at: Instant });
+export type PilotKpiNote = z.infer<typeof PilotKpiNote>;
+
+/** The manager's rating of a KPI for a month. The comment is empty when they wrote none. */
+export const PilotKpiRating = z.strictObject({ level: PilotLevel, comment: OptionalText, by: PersonRef, at: Instant });
+export type PilotKpiRating = z.infer<typeof PilotKpiRating>;
+
+/** One month of one KPI: either half may be missing. Months with neither are not listed. */
+export const PilotKpiMonthEntry = z.strictObject({ month: PilotMonth, note: PilotKpiNote.nullable(), rating: PilotKpiRating.nullable() });
+export type PilotKpiMonthEntry = z.infer<typeof PilotKpiMonthEntry>;
+
+export const PilotKpi = z.strictObject({
+  id: Id,
+  title: Title,
+  description: z.string().max(PILOT_TEXT_MAX),
+  origin: PilotKpiOrigin,
+  state: PilotKpiState,
+  /** Who made it: the manager for an assigned KPI, the person for an own one. */
+  createdBy: PersonRef,
+  createdAt: Instant,
+  closedAt: Instant.nullable(),
+  /** The row's version, sent back with an update. */
+  version: z.int().min(1),
+  /** The viewer may edit, close or reopen it: the creator side only. */
+  canEdit: z.boolean(),
+  /** The viewer may delete it: the creator side, and only while no month has an entry. */
+  canDelete: z.boolean(),
+  /** Entries for the last PILOT_HISTORY_MONTHS months, newest first; months with no entry are left out. */
+  months: z.array(PilotKpiMonthEntry).max(PILOT_HISTORY_MONTHS),
+});
+export type PilotKpi = z.infer<typeof PilotKpi>;
+
+/** API-370 and API-371: a person's KPIs as the viewer may see them. */
+export const PilotKpiView = z.strictObject({
+  person: WsPerson,
+  /** The month before this one: the two whose entries may still be written (decision P5), by IST date. */
+  window: z.strictObject({ current: PilotMonth, previous: PilotMonth }),
+  levels: z.array(PilotLevelEntry).length(4),
+  /** The viewer is the person. They write the notes. */
+  isSelf: z.boolean(),
+  /** The viewer is the person's direct manager: they assign KPIs and rate. */
+  canAssign: z.boolean(),
+  canRate: z.boolean(),
+  /** From their manager. */
+  assigned: z.array(PilotKpi).max(PILOT_KPIS_MAX),
+  /** The person's own: they count for them but are not what they are judged on. */
+  own: z.array(PilotKpi).max(PILOT_KPIS_MAX),
+});
+export type PilotKpiView = z.infer<typeof PilotKpiView>;
+
+export const PilotKpiParams = z.strictObject({ id: Id });
+export type PilotKpiParams = z.infer<typeof PilotKpiParams>;
+export const PilotKpiMonthParams = z.strictObject({ id: Id, month: PilotMonth });
+export type PilotKpiMonthParams = z.infer<typeof PilotKpiMonthParams>;
+export const PilotPersonParams = z.strictObject({ personId: Id });
+export type PilotPersonParams = z.infer<typeof PilotPersonParams>;
+
+/** API-372: for oneself (an own KPI) or for a direct report (an assigned one). */
+export const PilotKpiCreateBody = z.strictObject({ personId: Id, title: Title, description: OptionalText.optional() });
+export type PilotKpiCreateBody = z.infer<typeof PilotKpiCreateBody>;
+
+/** API-373: what changes, with the version it was based on. `state` closes or reopens. */
+export const PilotKpiUpdateBody = z
+  .strictObject({ version: z.int().min(1), title: Title.optional(), description: OptionalText.optional(), state: PilotKpiState.optional() })
+  .refine((b) => b.title !== undefined || b.description !== undefined || b.state !== undefined, 'nothing to change');
+export type PilotKpiUpdateBody = z.infer<typeof PilotKpiUpdateBody>;
+
+/** API-375: the person's note for a month. */
+export const PilotKpiNoteBody = z.strictObject({ comment: Text, level: PilotLevel });
+export type PilotKpiNoteBody = z.infer<typeof PilotKpiNoteBody>;
+
+/** API-376: the manager's rating for a month; the comment may be empty. */
+export const PilotKpiRatingBody = z.strictObject({ level: PilotLevel, comment: OptionalText.default('') });
+export type PilotKpiRatingBody = z.infer<typeof PilotKpiRatingBody>;
+
+/** The answer to a write: what it made or changed, and the version to send with the next update. */
+export const PilotWritten = z.strictObject({ id: Id, version: z.int().min(1) });
+export type PilotWritten = z.infer<typeof PilotWritten>;
+/** The answer to a delete. */
+export const PilotDeleted = z.strictObject({ id: Id });
+export type PilotDeleted = z.infer<typeof PilotDeleted>;
+
+/** One direct report in the team table: this month's counts over their active KPIs. */
+export const PilotTeamRow = z.strictObject({
+  person: WsPerson,
+  activeKpis: Count,
+  /** Active KPIs they have written a note on this month. */
+  notesWritten: Count,
+  /** Active KPIs the viewer has rated this month. */
+  rated: Count,
+  /** Active KPIs with a note and no rating yet: the manager's to do. */
+  toRate: Count,
+  /** Self feedback asked of them and not yet answered (0 or 1). */
+  selfFeedbackOpen: Count,
+});
+export type PilotTeamRow = z.infer<typeof PilotTeamRow>;
+
+/** API-377: the viewer's direct reports. */
+export const PilotTeam = z.strictObject({
+  today: BusinessDate,
+  month: PilotMonth,
+  people: z.array(PilotTeamRow).max(PILOT_TEAM_MAX),
+});
+export type PilotTeam = z.infer<typeof PilotTeam>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Self feedback (API-380 to API-385; built by the second builder)
+
+/** One self feedback: an open request (`requested`), or a submission (`submitted`), with the manager's reply if any. */
+export const PilotSelfFeedback = z.strictObject({
+  id: Id,
+  person: PersonRef,
+  state: PilotSelfFeedbackState,
+  /** Who asked, and their note; null for self feedback given unasked. */
+  requestedBy: PersonRef.nullable(),
+  requestNote: z.string().max(PILOT_REQUEST_NOTE_MAX).nullable(),
+  requestedAt: Instant.nullable(),
+  /** Null until it is submitted. */
+  answers: PilotSelfFeedbackAnswers.nullable(),
+  level: PilotLevel.nullable(),
+  submittedAt: Instant.nullable(),
+  reply: z.strictObject({ comment: Text, by: PersonRef, at: Instant }).nullable(),
+  version: z.int().min(1),
+});
+export type PilotSelfFeedback = z.infer<typeof PilotSelfFeedback>;
+
+/** API-380: the viewer's own: the request open for them, and what they have given, newest first. */
+export const PilotSelfFeedbackMine = z.strictObject({
+  open: PilotSelfFeedback.nullable(),
+  items: z.array(PilotSelfFeedback).max(100),
+  levels: z.array(PilotLevelEntry).length(4),
+});
+export type PilotSelfFeedbackMine = z.infer<typeof PilotSelfFeedbackMine>;
+
+/** API-382: the same for a person the viewer may see, and what the viewer may do about it. */
+export const PilotSelfFeedbackPerson = z.strictObject({
+  person: WsPerson,
+  open: PilotSelfFeedback.nullable(),
+  items: z.array(PilotSelfFeedback).max(100),
+  levels: z.array(PilotLevelEntry).length(4),
+  canAsk: z.boolean(),
+  canReply: z.boolean(),
+});
+export type PilotSelfFeedbackPerson = z.infer<typeof PilotSelfFeedbackPerson>;
+
+/** API-381: answers an open request (`requestId`) or gives self feedback unasked. */
+export const PilotSelfFeedbackSubmitBody = z.strictObject({ requestId: Id.optional(), answers: PilotSelfFeedbackAnswers, level: PilotLevel });
+export type PilotSelfFeedbackSubmitBody = z.infer<typeof PilotSelfFeedbackSubmitBody>;
+/** API-383: the direct manager asks, with an optional note. */
+export const PilotSelfFeedbackRequestBody = z.strictObject({ personId: Id, note: z.string().trim().max(PILOT_REQUEST_NOTE_MAX).optional() });
+export type PilotSelfFeedbackRequestBody = z.infer<typeof PilotSelfFeedbackRequestBody>;
+/** API-385: the manager's reply, written once and editable. */
+export const PilotSelfFeedbackReplyBody = z.strictObject({ comment: Text });
+export type PilotSelfFeedbackReplyBody = z.infer<typeof PilotSelfFeedbackReplyBody>;
+
+export const PilotSelfFeedbackWritten = z.strictObject({ id: Id, version: z.int().min(1) });
+export type PilotSelfFeedbackWritten = z.infer<typeof PilotSelfFeedbackWritten>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// The catalogue
+
+export const PILOT_KPI_ENDPOINTS = {
+  'API-370': { id: 'API-370', method: 'GET', path: '/api/v1/pilot/kpis/mine', response: PilotKpiView },
+  'API-371': { id: 'API-371', method: 'GET', path: '/api/v1/pilot/people/:personId/kpis', params: PilotPersonParams, response: PilotKpiView },
+  'API-372': { id: 'API-372', method: 'POST', path: '/api/v1/pilot/kpis', body: PilotKpiCreateBody, response: PilotWritten },
+  'API-373': { id: 'API-373', method: 'POST', path: '/api/v1/pilot/kpis/:id/update', params: PilotKpiParams, body: PilotKpiUpdateBody, response: PilotWritten },
+  'API-374': { id: 'API-374', method: 'POST', path: '/api/v1/pilot/kpis/:id/delete', params: PilotKpiParams, response: PilotDeleted },
+  'API-375': { id: 'API-375', method: 'POST', path: '/api/v1/pilot/kpis/:id/months/:month/note', params: PilotKpiMonthParams, body: PilotKpiNoteBody, response: PilotWritten },
+  'API-376': { id: 'API-376', method: 'POST', path: '/api/v1/pilot/kpis/:id/months/:month/rating', params: PilotKpiMonthParams, body: PilotKpiRatingBody, response: PilotWritten },
+  'API-377': { id: 'API-377', method: 'GET', path: '/api/v1/pilot/team', response: PilotTeam },
+} as const satisfies Record<string, WsEndpoint>;
+
+export const PILOT_SELF_FEEDBACK_ENDPOINTS = {
+  'API-380': { id: 'API-380', method: 'GET', path: '/api/v1/pilot/self-feedback/mine', response: PilotSelfFeedbackMine },
+  'API-381': { id: 'API-381', method: 'POST', path: '/api/v1/pilot/self-feedback', body: PilotSelfFeedbackSubmitBody, response: PilotSelfFeedbackWritten },
+  'API-382': { id: 'API-382', method: 'GET', path: '/api/v1/pilot/people/:personId/self-feedback', params: PilotPersonParams, response: PilotSelfFeedbackPerson },
+  'API-383': { id: 'API-383', method: 'POST', path: '/api/v1/pilot/self-feedback/requests', body: PilotSelfFeedbackRequestBody, response: PilotSelfFeedbackWritten },
+  'API-384': { id: 'API-384', method: 'POST', path: '/api/v1/pilot/self-feedback/requests/:id/withdraw', params: PilotKpiParams, response: PilotSelfFeedbackWritten },
+  'API-385': { id: 'API-385', method: 'POST', path: '/api/v1/pilot/self-feedback/:id/reply', params: PilotKpiParams, body: PilotSelfFeedbackReplyBody, response: PilotSelfFeedbackWritten },
+} as const satisfies Record<string, WsEndpoint>;
+
+/** Everything the pilot serves beyond the workspace modules it keeps. */
+export const PILOT_ENDPOINTS = { ...PILOT_KPI_ENDPOINTS, ...PILOT_SELF_FEEDBACK_ENDPOINTS } as const;

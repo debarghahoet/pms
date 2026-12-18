@@ -14,6 +14,7 @@ import * as imports from './imports.ts';
 import * as jobs from './jobs.ts';
 import * as notify from './notify.ts';
 import * as org from './org.ts';
+import * as pilot from './pilot.ts';
 import * as platform from './platform.ts';
 import * as population from './population.ts';
 import * as programme from './programme.ts';
@@ -44,6 +45,7 @@ registerTables(
   goals,
   evidence,
   workspace,
+  pilot,
 );
 
 export { WITHOUT_ROWID } from './_table.ts';
@@ -59,6 +61,7 @@ export * from './imports.ts';
 export * from './jobs.ts';
 export * from './notify.ts';
 export * from './org.ts';
+export * from './pilot.ts';
 export * from './platform.ts';
 export * from './population.ts';
 export * from './programme.ts';

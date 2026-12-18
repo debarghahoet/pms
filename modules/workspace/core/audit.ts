@@ -22,6 +22,9 @@ export type WsAuditAction = Extract<
   | 'review.write'
   | 'review.publish'
   | 'workspace.setting'
+  | 'pilot.kpi.write'
+  | 'pilot.kpi_month.write'
+  | 'pilot.self_feedback.write'
 >;
 
 export interface WsAuditEvent {

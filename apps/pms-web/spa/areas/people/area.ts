@@ -2,7 +2,9 @@ import { createRoute } from '@tanstack/react-router';
 import type { Area } from '../../routing/area.ts';
 import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
+import { PRODUCT } from '../../routing/product.ts';
 import { KEPT_FRESH_MS } from '../../shared/load.ts';
+import { personKpisQuery } from '../../shared/pilotKpis.ts';
 import { PEOPLE } from './copy.ts';
 import { peopleSearch } from './model.ts';
 import { loadDepartments, loadPerson, personAdminQuery, personQuery } from './queries.ts';
@@ -52,6 +54,8 @@ const personRoute = createRoute({
       const [loaded] = await Promise.all([
         loadPerson(context.queryClient, context.api, params.id),
         admin ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, ...personAdminQuery(context.api, params.id) }) : undefined,
+        // the pilot's KPIs section is read with the page, so it is there from the first frame or not at all (people/person/PilotKpis.tsx)
+        PRODUCT === 'pilot' ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, retry: false, ...personKpisQuery(context.api, params.id) }) : undefined,
       ]);
       return loaded;
     },

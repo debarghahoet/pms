@@ -296,6 +296,8 @@ export const PEOPLE = {
     reportsMore: (more: number): string => `and ${more} more`,
     page: { back: { href: '/people', label: 'People' } },
     summary: 'Person summary',
+    /** The pilot's section: this person's KPIs, for whoever may see them. */
+    kpis: { heading: 'KPIs', none: 'No active KPIs.', open: 'Open their KPIs' },
   },
 
   departments: {

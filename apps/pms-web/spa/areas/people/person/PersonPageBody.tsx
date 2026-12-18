@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { PEOPLE } from '../copy.ts';
 import styles from './person.module.css';
 import { adminItems } from './PersonBody.tsx';
+import { PilotKpis, usePilotKpis } from './PilotKpis.tsx';
 import { ReportsList } from './ReportsList.tsx';
 import { summaryColumns } from './summaryColumns.tsx';
 
@@ -18,15 +19,17 @@ export interface PersonPageBodyProps {
 
 export function PersonPageBody({ data, admin, hrefOf }: PersonPageBodyProps): ReactNode {
   const items = admin === undefined ? [] : adminItems(admin, 'page');
+  const kpis = usePilotKpis(data.person.id);
   return (
     <>
       <SummaryRow aria-label={PEOPLE.details.summary} columns={summaryColumns(data, admin, hrefOf)} />
-      {items.length === 0 && data.reportCount === 0 ? null : (
+      {items.length === 0 && data.reportCount === 0 && kpis === null ? null : (
         <Card>
           <div className={styles.details}>
             {items.length === 0 ? null : <SummaryList items={items} />}
             {/* the page's title is the <h1>, so the headings inside are <h2> */}
             {data.reportCount === 0 ? null : <ReportsList reports={data.directReports} count={data.reportCount} hrefOf={hrefOf} level={2} />}
+            {kpis === null ? null : <PilotKpis personId={data.person.id} view={kpis} />}
           </div>
         </Card>
       )}

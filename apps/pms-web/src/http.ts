@@ -37,6 +37,11 @@ export interface Bindings {
   APP_ORIGIN: string;
   ALLOWED_HD: string;
   ENVIRONMENT: string;
+  /**
+   * Which product this deploy serves. Absent or empty: the full product, as it is today. "pilot": only the KPI-and-feedback
+   * pilot's endpoints (routes.ts `productOf`). Any other value fails closed: every /api/* request answers 500.
+   */
+  PRODUCT?: string;
   OIDC_CLIENT_ID?: string;
   // Secrets (08 §12.1): set with `wrangler secret put`, never in a file. Absent until set, so every use checks.
   OIDC_CLIENT_SECRET?: string;

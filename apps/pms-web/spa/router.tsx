@@ -9,17 +9,21 @@ import { feedbackArea } from './areas/feedback/area.ts';
 import { goalsArea } from './areas/goals/area.ts';
 import { homeArea } from './areas/home/area.ts';
 import { insightsArea } from './areas/insights/area.ts';
+import { kpisArea } from './areas/kpis/area.ts';
 import { oneOnOnesArea } from './areas/one-on-ones/area.ts';
 import { peopleArea } from './areas/people/area.ts';
+import { pilotTeamArea } from './areas/pilot-team/area.ts';
 import { reviewsArea } from './areas/reviews/area.ts';
+import { selfFeedbackArea } from './areas/self-feedback/area.ts';
 import { signInArea } from './areas/sign-in/area.ts';
 import { targetsArea } from './areas/targets/area.ts';
 import { teamArea } from './areas/team/area.ts';
 import { tasksArea } from './areas/tasks/area.ts';
 import { NotFoundPage, RouteErrorPage } from './routing/outcomes.tsx';
 import { PAGE_TRANSITION } from './routing/pageTransition.tsx';
+import { PRODUCT, type Product } from './routing/product.ts';
 import { followRouteChanges } from './routing/routeChange.ts';
-import { SITE_HOME, notFoundRoute, publicLayout, rootRoute, signedInLayout } from './routing/shell.tsx';
+import { notFoundRoute, publicLayout, rootRoute, signedInLayout, siteHomeFor } from './routing/shell.tsx';
 
 /**
  * Every signed-in area a navigation item leads to, in the navigation's order and under its item's id, for RoleNav's
@@ -27,6 +31,12 @@ import { SITE_HOME, notFoundRoute, publicLayout, rootRoute, signedInLayout } fro
  * in its own area.ts, never here.
  */
 export const AREAS = [homeArea, teamArea, goalsArea, targetsArea, oneOnOnesArea, feedbackArea, reviewsArea, insightsArea, peopleArea, tasksArea] as const;
+
+/**
+ * The pilot's areas (pilot branch), in its navigation's order and under its items' ids (routing/nav.ts, PILOT_NAV): My KPIs, My team,
+ * Self feedback, and People, which is the full product's own. The pilot's router holds these and the sign-in pages, nothing else.
+ */
+export const PILOT_AREAS = [kpisArea, pilotTeamArea, selfFeedbackArea, peopleArea] as const;
 
 /**
  * Areas no navigation item leads to, reached from tasks, records and links instead (09 §3.2): their chunks are
@@ -38,8 +48,8 @@ export const LINKED_AREAS = [checkinsArea] as const;
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  beforeLoad: () => {
-    throw redirect({ to: SITE_HOME, replace: true });
+  beforeLoad: ({ context }) => {
+    throw redirect({ to: siteHomeFor(context.product), replace: true });
   },
 });
 
@@ -50,8 +60,8 @@ const homeRoute = createRoute({
 const meRoute = createRoute({
   getParentRoute: () => signedInLayout,
   path: '/me',
-  beforeLoad: () => {
-    throw redirect({ to: SITE_HOME, replace: true });
+  beforeLoad: ({ context }) => {
+    throw redirect({ to: siteHomeFor(context.product), replace: true });
   },
 });
 
@@ -65,29 +75,89 @@ const kitRoutes =
     : [];
 
 /**
- * Public pages need no session; every other path is under the signed-in layout, whose `beforeLoad` is the session
- * bootstrap. Its splat route is "Page not found", so an unknown path is never told apart from a real one (UX-16).
+ * The pilot has no Home: `/home`, where a sign-in that names no return address lands, goes to the pilot's home. Like `/me`, it replaces the
+ * entry so Back never lands on it, and it sits under the signed-in layout so a signed-out visit signs in first.
  */
-const routeTree = rootRoute.addChildren([
-  homeRoute,
-  publicLayout.addChildren([...signInArea.routes]),
-  signedInLayout.addChildren([
-    ...homeArea.routes,
-    ...teamArea.routes,
-    ...goalsArea.routes,
-    ...targetsArea.routes,
-    ...oneOnOnesArea.routes,
-    ...feedbackArea.routes,
-    ...reviewsArea.routes,
-    ...insightsArea.routes,
-    ...peopleArea.routes,
-    ...tasksArea.routes,
-    meRoute,
-    ...checkinsArea.routes,
-    ...kitRoutes,
-    notFoundRoute,
-  ]),
-]);
+const pilotHomeRoute = createRoute({
+  getParentRoute: () => signedInLayout,
+  path: '/home',
+  beforeLoad: () => {
+    throw redirect({ to: '/kpis', replace: true });
+  },
+});
+
+/**
+ * One tree for each product (pilot branch), built when a router is: a route tree is made by `addChildren`, which sets the children of
+ * the layouts both trees share, so the trees can't both be built at load. Public pages need no session; every other path is under the
+ * signed-in layout, whose `beforeLoad` is the session bootstrap. Its splat route is "Page not found", so an unknown path is never told
+ * apart from a real one (UX-16). The pilot's tree has only its own areas, People, the sign-in pages, and `/home` and `/me` going to My KPIs.
+ */
+function fullTree() {
+  return rootRoute.addChildren([
+    homeRoute,
+    publicLayout.addChildren([...signInArea.routes]),
+    signedInLayout.addChildren([
+      ...homeArea.routes,
+      ...teamArea.routes,
+      ...goalsArea.routes,
+      ...targetsArea.routes,
+      ...oneOnOnesArea.routes,
+      ...feedbackArea.routes,
+      ...reviewsArea.routes,
+      ...insightsArea.routes,
+      ...peopleArea.routes,
+      ...tasksArea.routes,
+      meRoute,
+      ...checkinsArea.routes,
+      ...kitRoutes,
+      notFoundRoute,
+    ]),
+  ]);
+}
+
+function pilotTree() {
+  return rootRoute.addChildren([
+    homeRoute,
+    publicLayout.addChildren([...signInArea.routes]),
+    signedInLayout.addChildren([...kpisArea.routes, ...pilotTeamArea.routes, ...selfFeedbackArea.routes, ...peopleArea.routes, pilotHomeRoute, meRoute, notFoundRoute]),
+  ]);
+}
+
+/**
+ * What the router is typed by: the full product's routes and the pilot's own two (`/kpis`, `/self-feedback`; the pilot's My team has the
+ * full product's paths). Never called: a type for `Register`, so a link to a path of either product is checked, and the router of a product
+ * is cast to it. Exported only so that the linter sees it used.
+ */
+export function typedTree() {
+  return rootRoute.addChildren([
+    homeRoute,
+    publicLayout.addChildren([...signInArea.routes]),
+    signedInLayout.addChildren([
+      ...homeArea.routes,
+      ...teamArea.routes,
+      ...goalsArea.routes,
+      ...targetsArea.routes,
+      ...oneOnOnesArea.routes,
+      ...feedbackArea.routes,
+      ...reviewsArea.routes,
+      ...insightsArea.routes,
+      ...peopleArea.routes,
+      ...tasksArea.routes,
+      ...kpisArea.routes,
+      ...selfFeedbackArea.routes,
+      meRoute,
+      ...checkinsArea.routes,
+      ...kitRoutes,
+      notFoundRoute,
+    ]),
+  ]);
+}
+type TypedTree = ReturnType<typeof typedTree>;
+
+/** The route tree of a product. */
+export function routeTreeFor(product: Product): TypedTree {
+  return (product === 'pilot' ? pilotTree() : fullTree()) as unknown as TypedTree;
+}
 
 /** 11 §11.4's timing and loading rules, set once for every route. */
 export const ROUTER_OPTIONS = {
@@ -108,12 +178,14 @@ export interface AppRouterOptions {
   system: SystemStore;
   /** Tests pass a memory history; the app uses the browser's. */
   history?: RouterHistory;
+  /** Which product's screens: the build's (routing/product.ts) unless a test says otherwise. */
+  product?: Product;
 }
 
-export function createAppRouter({ queryClient, api, system, history }: AppRouterOptions) {
+export function createAppRouter({ queryClient, api, system, history, product = PRODUCT }: AppRouterOptions) {
   const router = createRouter({
-    routeTree,
-    context: { queryClient, api: markStaleOnWrites(api, queryClient), system },
+    routeTree: routeTreeFor(product),
+    context: { queryClient, api: markStaleOnWrites(api, queryClient), system, product },
     ...(history ? { history } : {}),
     ...ROUTER_OPTIONS,
   });

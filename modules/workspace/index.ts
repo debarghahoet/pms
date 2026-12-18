@@ -15,6 +15,8 @@ import { targetsEndpoints } from './targets/endpoints.ts';
 import { teamEndpoints } from './team/endpoints.ts';
 import { viewAsEndpoints } from './viewas/endpoints.ts';
 
+// What the pilot's modules (modules/pilot) build on: the core's helpers, through this index as every module's neighbours use it.
+export * from './core/index.ts';
 export type { WsActor, WsContext, WsRoute } from './core/index.ts';
 
 /** Every workspace endpoint, each module's table in turn. */
@@ -32,3 +34,9 @@ export const WORKSPACE_ENDPOINTS: readonly WsRoute[] = [
   ...insightsEndpoints,
   ...teamEndpoints,
 ];
+
+/**
+ * What the pilot site serves of the workspace (PRODUCT = "pilot"): the organisation (me, the people picker), preferences,
+ * view-as and people admin. An allowlist: a module added to WORKSPACE_ENDPOINTS above is not on the pilot until it is named here.
+ */
+export const PILOT_WORKSPACE_ENDPOINTS: readonly WsRoute[] = [...orgEndpoints, ...prefsEndpoints, ...viewAsEndpoints, ...peopleEndpoints];

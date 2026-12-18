@@ -25,7 +25,7 @@ import {
   sessionKey,
 } from './http';
 import { PERSONAS } from '../../../db/seed/personas.ts';
-import { registerRoutes, routeKey, routeTable } from './routes';
+import { productOf, registerRoutes, routeKey, routeTable } from './routes';
 import { googleConfigured, googleFaults, signInOptionsRoute } from './routes/google';
 
 export type { AppDeps, Bindings } from './http';
@@ -88,6 +88,14 @@ export function createApp(env: Partial<Bindings>, deps: AppDeps = defaultDeps(en
     await next();
     c.header('Cache-Control', 'no-store');
   });
+  // A PRODUCT this build doesn't know fails closed: no API request is answered, and the log says why (routes.ts `productOf`).
+  const product = productOf(env);
+  if (product === 'unknown') {
+    log.error('config.product_unknown', { product: String(env.PRODUCT).slice(0, 40) });
+    app.use('/api/*', async () => {
+      throw new AppError('INTERNAL', { reason: 'product_unknown' });
+    });
+  }
   const table = routeTable(env, deps);
   registerRoutes(app, table);
   // API-167, in every build: whether this one serves Google's sign-in, which SCR-01 asks before it offers the button.
@@ -95,24 +103,27 @@ export function createApp(env: Partial<Bindings>, deps: AppDeps = defaultDeps(en
   registerRoutes(app, [signInOptionsRoute(googleServed)]);
   // The check-in routes (WI-LL-15: API-010, API-012, API-014 to API-020) in every build, as a sub-app because
   // RouteDef takes only GET and POST. Each gets the API's §7.1 steps; its errors reach this app's mapper.
-  const keys = contentKeyCache();
-  app.route(
-    '/',
-    checkinRoutes<AppEnv>({
-      steps: (r) => [named(r.id, r.method, r.path), bodyLimit, rateLimit('RL_API', sessionKey), requireSession, csrf],
-      context: async (c) => {
-        const p = principal(c);
-        return {
-          db: c.env.DB,
-          budget: c.var.budget,
-          now: c.var.now,
-          actor: { personId: p.personId, personRef: p.personRef },
-          audit: { ...(await origin(c)), sessionIdHash: p.sessionIdHash },
-          keys: await keys(c.env),
-        };
-      },
-    }),
-  );
+  // The pilot serves no check-ins (nor does an unknown product, which serves no API).
+  if (product === 'full') {
+    const keys = contentKeyCache();
+    app.route(
+      '/',
+      checkinRoutes<AppEnv>({
+        steps: (r) => [named(r.id, r.method, r.path), bodyLimit, rateLimit('RL_API', sessionKey), requireSession, csrf],
+        context: async (c) => {
+          const p = principal(c);
+          return {
+            db: c.env.DB,
+            budget: c.var.budget,
+            now: c.var.now,
+            actor: { personId: p.personId, personRef: p.personRef },
+            audit: { ...(await origin(c)), sessionIdHash: p.sessionIdHash },
+            keys: await keys(c.env),
+          };
+        },
+      }),
+    );
+  }
   app.notFound((c) => errorResponse(c, new AppError('NOT_FOUND', { reason: 'no_route' })));
   app.onError((err, c) => errorResponse(c, err));
   return app;

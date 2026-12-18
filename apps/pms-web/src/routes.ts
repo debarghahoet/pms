@@ -9,12 +9,24 @@ import { googleRoutes } from './routes/google';
 import { personaRoutes } from './routes/persona';
 import { logout, session } from './routes/session';
 import { tasks } from './routes/tasks';
-import { workspaceRoutes } from './routes/workspace';
+import { routesFor, workspaceRoutes } from './routes/workspace';
+import { PILOT_WORKSPACE_ENDPOINTS } from '@pms/workspace';
+import { PILOT_ENDPOINTS_SERVED } from '../../../modules/pilot/index.ts';
 
 export type { RouteDef } from './http';
 
 /** What the registry reads from `env`: the environment and whether the persona code is set. */
-export type RouteEnv = Partial<Pick<Bindings, 'ENVIRONMENT' | 'PERSONA_ACCESS_CODE'>>;
+export type RouteEnv = Partial<Pick<Bindings, 'ENVIRONMENT' | 'PERSONA_ACCESS_CODE' | 'PRODUCT'>>;
+
+/** Which product a deploy serves: the full one (`PRODUCT` absent or empty), the pilot, or a value this build doesn't know. */
+export type Product = 'full' | 'pilot' | 'unknown';
+
+/** Fails closed: only the two known values name a product, and anything else is `unknown`, which serves no API at all (app.ts). */
+export function productOf(env: RouteEnv): Product {
+  const value = env.PRODUCT;
+  if (value === undefined || value === '') return 'full';
+  return value === 'pilot' ? 'pilot' : 'unknown';
+}
 
 /** §A4.1a guard 1: both conditions, or nothing. */
 export function personaEnabled(env: RouteEnv): boolean {
@@ -23,7 +35,7 @@ export function personaEnabled(env: RouteEnv): boolean {
 
 /** Builds are cached by what changes the table, so an isolate builds each table once. */
 export function routeKey(env: RouteEnv): string {
-  return personaEnabled(env) ? 'persona' : 'core';
+  return `${productOf(env)}:${personaEnabled(env) ? 'persona' : 'core'}`;
 }
 
 /** API-006 (§7.3): public, no session and no limiter, as JOB-24 calls it; its reader keeps an answer 30 seconds. */
@@ -39,16 +51,19 @@ export function routeTable(env: RouteEnv, deps: AppDeps): readonly RouteDef[] {
   // sign-in (app.ts's defaultDeps). A build without one doesn't serve them.
   const google = deps.identity === undefined ? [] : googleRoutes(deps.identity);
   const googleServed = ['API-001', 'API-002'].every((id) => google.some((r) => r.id === id));
+  const product = productOf(env);
+  const sessionAndAuth = [healthz(), ...google, logout, stepUpRoute(deps.personas, personaOn, deps.identity), session];
+  const personaRoutesOn = personaOn ? personaRoutes(deps.personas, googleServed) : [];
+  // The pilot serves health, sign-in and the session, an allowlist of the workspace and its own endpoints; every other
+  // path answers as an unknown one. An unknown product serves none of the API (app.ts answers /api/* with 500 for it).
+  if (product === 'pilot') return [...sessionAndAuth, ...routesFor(PILOT_WORKSPACE_ENDPOINTS), ...routesFor(PILOT_ENDPOINTS_SERVED), ...personaRoutesOn];
+  if (product === 'unknown') return [healthz()];
   return [
-    healthz(),
-    ...google,
-    logout,
-    stepUpRoute(deps.personas, personaOn, deps.identity),
-    session,
+    ...sessionAndAuth,
     tasks,
     // The workspace (API-200 to API-359), in every build: its modules' endpoint tables through one adapter.
     ...workspaceRoutes(),
-    ...(personaOn ? personaRoutes(deps.personas, googleServed) : []),
+    ...personaRoutesOn,
   ];
 }
 
