@@ -16,6 +16,8 @@ import {
   wsRead,
   type WsRoute,
 } from '../core/index.ts';
+import { toUniverse, universeStmts } from '../okr/data.ts';
+import { quartersBetween } from '../okr/progress.ts';
 import { feedbackOf, feedbackStmt, goalsOf, goalsStmt, targetsOf, targetsStmt } from './context.ts';
 import { accessTo, briefOf, dueFrom, dueOf, dueStmt, gradeRef, questionsOf, REVIEW_SELECT, type ReviewRow, reviewById, scaleOf, viewingAdminId } from './read.ts';
 
@@ -55,7 +57,9 @@ async function detailOf(ctx: WsContext, id: string): Promise<WsReviewDetail> {
 
   const scale = scaleOf(row.grade_scale_json);
   const people = [row.subject_person_id, ...(row.manager_person_id === null ? [] : [row.manager_person_id])];
-  const [peopleRows, dueRows, historyRows, goalRows, targetRows, requestRows] = await wsRead(ctx, [
+  // the goals' progress is the goals module's, for each quarter the review's period touches (so a goal is the figure the Goals page gives it)
+  const quarters = quartersBetween(row.period_from, row.period_to);
+  const [peopleRows, dueRows, historyRows, goalRows, targetRows, requestRows, ...universeRows] = await wsRead(ctx, [
     peopleStmt(ctx, people),
     dueStmt(ctx, [row.id]),
     prepare(
@@ -67,7 +71,10 @@ async function detailOf(ctx: WsContext, id: string): Promise<WsReviewDetail> {
     goalsStmt(ctx, row.subject_person_id, row.period_from, row.period_to),
     targetsStmt(ctx, row.subject_person_id, row.period_from, row.period_to),
     feedbackStmt(ctx, row.subject_person_id, row.period_from),
+    ...quarters.flatMap((key) => universeStmts(ctx, key)),
   ]);
+  const progress = new Map<string, number>();
+  for (let i = 0; i < quarters.length; i++) for (const [id, value] of toUniverse(universeRows[i * 3] ?? [], universeRows[i * 3 + 1] ?? [], universeRows[i * 3 + 2] ?? []).progress) progress.set(id, value);
   const byId = new Map((peopleRows ?? []).map((r) => [String(r.id), toPerson(r)]));
   const subject = byId.get(row.subject_person_id);
   if (subject === undefined) throw notFound('review_subject_missing');
@@ -132,7 +139,7 @@ async function detailOf(ctx: WsContext, id: string): Promise<WsReviewDetail> {
     acknowledgedAt: row.acknowledged_at,
     acknowledgementNote: await openOrNull(ctx, row.ack_note_ct, sealedAt(row.id, 'ack_note_ct')),
     context: {
-      goals: goalsOf(goalRows ?? []),
+      goals: goalsOf(goalRows ?? [], progress),
       targets: targetsOf(targetRows ?? []),
       feedback: await feedbackOf(ctx, requestRows ?? []),
     },

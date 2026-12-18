@@ -15,6 +15,7 @@ export const target = (more: Partial<WsTarget>): WsTarget => ({
   periodTo: '2026-12-31',
   targetValue: 1_000_000,
   state: 'active',
+  goal: null,
   actualValue: 400_000,
   achievementPercent: 40,
   elapsedPercent: 29,

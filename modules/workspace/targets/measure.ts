@@ -35,6 +35,28 @@ export interface EntryStats {
 
 export const NO_ENTRIES: EntryStats = { count: 0, total: 0, latest: null, lastOn: null };
 
+/** One entry of a target: its business date and value. */
+export interface DatedEntry {
+  readonly on: string;
+  readonly value: number;
+}
+
+/** The stats of the entries (oldest date first) dated on or before `date`: what a target stood at the end of that day. */
+export function statsUpTo(entries: readonly DatedEntry[], date: string): EntryStats {
+  let count = 0;
+  let total = 0;
+  let latest: number | null = null;
+  let lastOn: string | null = null;
+  for (const entry of entries) {
+    if (entry.on > date) break;
+    count += 1;
+    total += entry.value;
+    latest = entry.value;
+    lastOn = entry.on;
+  }
+  return count === 0 ? NO_ENTRIES : { count, total, latest, lastOn };
+}
+
 /** The aggregate of the entries, or null with none. An average rounds to the nearest thousandth. */
 export function actualOf(aggregation: Definition['aggregation'], stats: EntryStats): number | null {
   if (stats.count === 0) return null;

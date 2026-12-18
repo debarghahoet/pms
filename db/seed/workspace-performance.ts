@@ -11,7 +11,7 @@ import { type DayNumber, isoDate, isoWeekday, ist, parseIsoDate } from './time.t
 
 /** The weekday on or before `day`: a due date is never a Saturday or a Sunday. */
 const weekdayBefore = (day: DayNumber): DayNumber => (isoWeekday(day) > 5 ? day - (isoWeekday(day) - 5) : day);
-import { parentOf } from './workspace-align.ts';
+import { parentOf, targetGoal } from './workspace-align.ts';
 import { sealedRow, type SeedWriter } from './writer.ts';
 
 type Status = 'on_track' | 'at_risk' | 'off_track';
@@ -350,6 +350,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
 
     for (const [n, t] of plan.targets.entries()) {
       const id = seedId('ws_target', plan.key, n);
+      const goalOf = targetGoal(w, org, plan.key, t.metric, q.key);
       w.insert('ws_target', {
         id,
         subject_person_id: person,
@@ -364,6 +365,7 @@ export function writePerformance(w: SeedWriter, org: Org): void {
         target_value: 100000,
         set_by_person_id: manager,
         state: 'active',
+        ...(goalOf === null ? {} : { objective_id: goalOf }),
         created_at: at(q.from, 10),
         updated_at: at(q.from, 10),
       });

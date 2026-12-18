@@ -137,6 +137,8 @@ const summaryOf = (row: WsOkrObjectiveSummary | WsOkrObjectiveRow): WsOkrObjecti
 export const detailOf = (row: WsOkrObjectiveSummary | WsOkrObjectiveRow, more: Partial<WsOkrObjectiveDetail> = {}): WsOkrObjectiveDetail => ({
   objective: { ...summaryOf(row), description: 'Move billing to the new service.', createdBy: ME, createdAt: AT, submittedAt: null, decidedAt: null, decidedBy: null },
   keyResults: [KR],
+  targets: [],
+  targetCount: 0,
   parent: null,
   ancestors: [],
   children: [],

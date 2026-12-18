@@ -2,6 +2,7 @@
 // and 215 (its updates, comments and change log), API-216 (a person's weight) and API-217 (what the forms need).
 import { meanOfPercents, WS_OKR_ENDPOINTS, WS_OKR_LIMITS, type WsOkrGoalRef, type WsOkrObjectiveSummary, type WsOkrRowCan, type WsOkrWeekly } from '@pms/contracts/api';
 import {
+  allReports,
   endpoint,
   managerChain,
   notFound,
@@ -36,7 +37,9 @@ import {
   maySelfDecide,
 } from './data.ts';
 import { keyResultProgress, parsePeriod, periodOf, shiftPeriod, wholePercent } from './progress.ts';
-import { settleLastWeek, type WeeklyKeyResult, type WeeklyUpdate, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
+import { measureTargets, targetRows } from '../targets/read.ts';
+import type { DatedEntry } from '../targets/measure.ts';
+import { settleLastWeek, type WeeklyKeyResult, type WeeklyTarget, type WeeklyTargets, type WeeklyUpdate, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
 
 const LIST_LIMIT = 500;
 type WeeklyGoalStatus = 'on_track' | 'at_risk' | 'off_track';
@@ -116,6 +119,20 @@ function weeklyStmts(ctx: WsContext, view: View, periodKey: string, filters: Fil
           AND (:admin = 1 OR o.owner_person_id IN ${REPORTS_OF_ME_SQL}) LIMIT ${LIST_LIMIT}`,
       { me: params.me, today: params.today, admin: params.admin, period: params.period } as SqlParams,
     ),
+    // the active targets attached to the listed goals, and their entries by date (the chart reads a target at each week's end)
+    prepare(
+      ctx.db,
+      `SELECT t.id, t.objective_id, t.direction, t.aggregation, t.target_value, t.created_at, s.status, s.created_at AS goal_created
+         FROM ws_target t JOIN (${scope}) s ON s.id = t.objective_id WHERE t.state = 'active' ORDER BY t.id LIMIT 3000`,
+      params as SqlParams,
+    ),
+    prepare(
+      ctx.db,
+      `SELECT e.target_id, e.entry_on, e.value FROM ws_target_entry e
+        WHERE e.target_id IN (SELECT t.id FROM ws_target t JOIN (${scope}) s ON s.id = t.objective_id WHERE t.state = 'active')
+        ORDER BY e.target_id, e.entry_on LIMIT 20000`,
+      params as SqlParams,
+    ),
   ];
 }
 
@@ -160,14 +177,33 @@ function weeklyOf(
     list.push({ value: Number(r.value), createdAt: String(r.created_at) });
     updates.set(String(r.key_result_id), list);
   }
+  // a goal that has only targets still has a line: it is among the scope's goals even with no key result
+  for (const r of rows[3] ?? []) {
+    if (!goals.has(String(r.objective_id))) goals.set(String(r.objective_id), { id: String(r.objective_id), status: r.status as WeeklyGoalStatus, createdAt: String(r.goal_created) });
+  }
+  const targetList: WeeklyTarget[] = (rows[3] ?? []).map((r) => ({
+    id: String(r.id),
+    objectiveId: String(r.objective_id),
+    direction: String(r.direction) as WeeklyTarget['direction'],
+    aggregation: String(r.aggregation) as WeeklyTarget['aggregation'],
+    targetValue: Number(r.target_value),
+    createdAt: String(r.created_at),
+  }));
+  const entries = new Map<string, DatedEntry[]>();
+  for (const r of rows[4] ?? []) {
+    const list = entries.get(String(r.target_id)) ?? [];
+    list.push({ on: String(r.entry_on), value: Number(r.value) });
+    entries.set(String(r.target_id), list);
+  }
+  const targets: WeeklyTargets = { list: targetList, entries };
   const all = [...goals.values()];
   const waiting = (rows[2] ?? []).map((r) => ({ submittedAt: String(r.submitted_at), decidedAt: r.decided_at === null ? null : String(r.decided_at) }));
   const series = {
     weeks,
-    all: weeklyProgress(all, krs, updates, weeks),
-    onTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'on_track'),
-    atRisk: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'at_risk'),
-    offTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'off_track'),
+    all: weeklyProgress(all, krs, updates, weeks, undefined, targets),
+    onTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'on_track', targets),
+    atRisk: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'at_risk', targets),
+    offTrack: weeklyProgress(all, krs, updates, weeks, (g) => g.status === 'off_track', targets),
     waiting: waitingByWeek(waiting, weeks),
   };
   settleLastWeek(series, weeks, today, listed);
@@ -196,19 +232,19 @@ export const readEndpoints: readonly WsRoute[] = [
     const weeklyAt = HAS_WEEKLY.includes(view) ? stmts.length : null;
     if (weeklyAt !== null) stmts.push(...weeklyStmts(ctx, view, periodKey, filters));
     const results = await wsRead(ctx, stmts);
-    const universe = toUniverse(results[0] ?? [], results[1] ?? []);
-    const rows = results[2] ?? [];
+    const universe = toUniverse(results[0] ?? [], results[1] ?? [], results[2] ?? []);
+    const rows = results[3] ?? [];
     const listed = rows.slice(0, LIST_LIMIT);
     const cans = await canOfRows(ctx, listed as unknown as readonly ObjectiveRow[]);
     // `can` is what the row's drawer holds its footer by while the goal is read (the same answers the goal's own read gives)
     const all = listed.map((row) => toRow(row, universe, cans.get(String(row.id)) as WsOkrRowCan));
     let previous: { total: number; averageProgress: number } | null = null;
     if (previousKey !== undefined) {
-      const before = toUniverse(results[3] ?? [], results[4] ?? []);
-      previous = figures((results[5] ?? []).slice(0, LIST_LIMIT).map((row) => toSummary(row, before)));
+      const before = toUniverse(results[4] ?? [], results[5] ?? [], results[6] ?? []);
+      previous = figures((results[7] ?? []).slice(0, LIST_LIMIT).map((row) => toSummary(row, before)));
     }
-    const weightRows = view === 'mine' ? results[previousKey === undefined ? 3 : 6] : undefined;
-    const weeklyRows = weeklyAt === null ? undefined : [results[weeklyAt], results[weeklyAt + 1], results[weeklyAt + 2]];
+    const weightRows = view === 'mine' ? results[previousKey === undefined ? 4 : 8] : undefined;
+    const weeklyRows = weeklyAt === null ? undefined : [0, 1, 2, 3, 4].map((i) => results[weeklyAt + i]);
     const now = figures(all);
     return {
       periodKey,
@@ -232,7 +268,7 @@ export const readEndpoints: readonly WsRoute[] = [
     if (row === null || !(await canRead(ctx, row))) throw notFound('objective_unknown');
     const me = ctx.actor.personId;
     const rel = await relationTo(ctx, row.owner_person_id);
-    const [universeObjectives, universeKrs, krRows, childRows, parentRows, ancestorRows, weightRows] = await wsRead(ctx, [
+    const [universeObjectives, universeKrs, universeTargets, krRows, childRows, parentRows, ancestorRows, weightRows] = await wsRead(ctx, [
       ...universeStmts(ctx, row.period_key),
       prepare(
         ctx.db,
@@ -270,7 +306,11 @@ export const readEndpoints: readonly WsRoute[] = [
         { owner: row.owner_person_id, period: row.period_key },
       ),
     ]);
-    const universe = toUniverse(universeObjectives ?? [], universeKrs ?? []);
+    const universe = toUniverse(universeObjectives ?? [], universeKrs ?? [], universeTargets ?? []);
+    // the targets that count toward it: every active one counts in its progress, but only those the caller may read are listed (a person's own, their reports', an admin's)
+    const attached = await targetRows(ctx, `t.objective_id = :goal AND t.state = 'active'`, 's.display_name, t.metric_name, t.id', { goal: row.id }, 200);
+    const reach = ctx.actor.isAdmin ? null : new Set([me, ...(await allReports(ctx, me))]);
+    const listed = await measureTargets(ctx, attached.filter((t) => reach === null || reach.has(t.subject_id)));
     const basis = await writeBasis(ctx, row);
     const can = rowCan(row, { me, basis, manager: rel.manager, selfDecide: row.owner_person_id === me && row.state === 'draft' && row.approval_state === 'submitted' && (await maySelfDecide(ctx)), admin: ctx.actor.isAdmin });
     // the aligned goals, the parent and the chain above it: one read of the caller's reach for all of them, so a hop to any holds its footer
@@ -314,6 +354,16 @@ export const readEndpoints: readonly WsRoute[] = [
           canUpdate: row.state === 'active' && (mayUpdateAll || String(k.owner_person_id) === me),
         };
       }),
+      targets: listed.map((t) => ({
+        id: t.id,
+        metricName: t.metricName,
+        subject: { id: t.subject.id, displayName: t.subject.displayName },
+        periodLabel: t.periodLabel,
+        achievementPercent: t.achievementPercent,
+        elapsedPercent: t.elapsedPercent,
+        pace: t.pace,
+      })),
+      targetCount: attached.length,
       parent: parent === undefined ? null : goalRef(parent, cans),
       ancestors: (ancestorRows ?? []).map((a) => goalRef(a, cans)),
       children: (childRows ?? []).map((child) => toRow(child, universe, cans.get(String(child.id)) as WsOkrRowCan)),

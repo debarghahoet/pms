@@ -28,6 +28,7 @@ export function HomeKpis({ data }: HomeKpisProps): ReactNode {
     <KpiStrip>
       <Kpi
         label={H.kpis.progress}
+        info={H.kpis.progressInfo}
         value={noGoals ? HOME_PAGE.noFigure : goals.averageProgress}
         tone={noGoals ? undefined : averageTone(goals.averageProgress, elapsed)}
         {...(noGoals ? {} : { unit: H.tiles.percent })}

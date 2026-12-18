@@ -3,9 +3,13 @@
 //
 // - A key result's progress is where its current value sits between its start and its target, clamped to 0 to 100; a
 //   yes/no milestone is 0 or 100. A target equal to the start is 100 once the current value reaches it, else 0.
-// - An objective's progress is the weighted mean of its active key results' progress (weights in thousandths), clamped
-//   to 0 to 100. With no key results it is the mean of its aligned children's progress (the children that are active
-//   or closed: a draft is nobody's figure yet, a cancelled one is gone). With neither it is 0.
+// - A target's contribution to a goal is its achievement stopped at 100 (the achievement the Targets page shows, which
+//   itself runs to 999), at a weight of 1000 (a weight of 1, as a key result has by default).
+// - An objective's progress is the weighted mean of its active key results' progress and its attached active targets'
+//   contribution (weights in thousandths), clamped to 0 to 100. With neither it is the mean of its aligned children's
+//   progress (the children that are active or closed: a draft is nobody's figure yet, a cancelled one is gone). With no
+//   children either it is 0. So a goal that has a target of its own, or a key result, is measured by those and no longer
+//   by the goals aligned to it.
 
 export type PeriodKey = `${number}-Q${1 | 2 | 3 | 4}`;
 
@@ -45,6 +49,18 @@ export function shiftPeriod(key: string, by: number): { key: PeriodKey; from: st
   return quarter(Math.floor(index / 4), (index % 4) + 1);
 }
 
+/** The keys of the quarters a period (`from` to `to`, business dates) touches, oldest first: at most `limit` of them. */
+export function quartersBetween(from: string, to: string, limit = 8): PeriodKey[] {
+  const keys: PeriodKey[] = [];
+  let at: { key: PeriodKey } | null = periodOf(from);
+  const last = periodOf(to).key;
+  while (at !== null && at.key <= last && keys.length < limit) {
+    keys.push(at.key);
+    at = shiftPeriod(at.key, 1);
+  }
+  return keys;
+}
+
 const clamp = (n: number): number => (Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0);
 
 export interface KeyResultFigures {
@@ -61,6 +77,36 @@ export function keyResultProgress(kr: KeyResultFigures): number {
   return clamp(((kr.current - kr.start) / (kr.target - kr.start)) * 100);
 }
 
+/** What a target adds to the goal it counts toward: its weight, in thousandths (a weight of 1). */
+export const TARGET_WEIGHT = 1000;
+
+/** One thing a goal is measured by: a progress figure, 0 to 100, and a weight in thousandths. */
+export interface ProgressPart {
+  readonly progress: number;
+  readonly weight: number;
+}
+
+/** A target's part of a goal: its achievement (up to 999) stopped at 100, at `TARGET_WEIGHT`. */
+export const targetPart = (achievement: number): ProgressPart => ({ progress: clamp(achievement), weight: TARGET_WEIGHT });
+
+/** A key result's part of a goal: its progress at its weight. */
+export const keyResultPart = (kr: KeyResultFigures & { readonly weight: number }): ProgressPart => ({ progress: keyResultProgress(kr), weight: kr.weight });
+
+/**
+ * A goal's own progress from the parts it is measured by (its key results and its targets), 0 to 100 (not rounded): their weighted
+ * mean. Null when it has none, which is where a goal falls back on the goals aligned to it. The one formula every figure of a goal
+ * is made by, now (`computeProgress`) or as of a past date (the weekly series, Home's trend).
+ */
+export function ownProgress(parts: readonly ProgressPart[]): number | null {
+  let sum = 0;
+  let weight = 0;
+  for (const part of parts) {
+    sum += part.progress * part.weight;
+    weight += part.weight;
+  }
+  return weight > 0 ? clamp(sum / weight) : null;
+}
+
 export interface ProgressObjective {
   readonly id: string;
   readonly parentId: string | null;
@@ -73,17 +119,34 @@ export interface ProgressKeyResult extends KeyResultFigures {
   readonly weight: number;
 }
 
+/** A target attached to a goal, as the goal's progress takes it: its state and its achievement (0 to 999, as the Targets page shows it). */
+export interface ProgressTarget {
+  readonly objectiveId: string;
+  readonly state: string;
+  readonly achievement: number;
+}
+
 /**
- * Every given objective's progress, 0 to 100 (not rounded), from the objectives of one quarter and the active key
- * results of those objectives. A parent loop in the data ends instead of looping.
+ * Every given objective's progress, 0 to 100 (not rounded), from the objectives of one quarter, the active key results of those
+ * objectives and the targets attached to them (only an active target counts). A parent loop in the data ends instead of looping.
  */
-export function computeProgress(objectives: readonly ProgressObjective[], keyResults: readonly ProgressKeyResult[]): Map<string, number> {
-  const own = new Map<string, { sum: number; weight: number }>();
-  for (const kr of keyResults) {
-    const total = own.get(kr.objectiveId) ?? { sum: 0, weight: 0 };
-    total.sum += keyResultProgress(kr) * kr.weight;
-    total.weight += kr.weight;
-    own.set(kr.objectiveId, total);
+export function computeProgress(
+  objectives: readonly ProgressObjective[],
+  keyResults: readonly ProgressKeyResult[],
+  targets: readonly ProgressTarget[] = [],
+): Map<string, number> {
+  const parts = new Map<string, ProgressPart[]>();
+  const add = (objectiveId: string, part: ProgressPart): void => {
+    const list = parts.get(objectiveId);
+    if (list === undefined) parts.set(objectiveId, [part]);
+    else list.push(part);
+  };
+  for (const kr of keyResults) add(kr.objectiveId, keyResultPart(kr));
+  for (const target of targets) if (target.state === 'active') add(target.objectiveId, targetPart(target.achievement));
+  const own = new Map<string, number>();
+  for (const [id, list] of parts) {
+    const value = ownProgress(list);
+    if (value !== null) own.set(id, value);
   }
   const children = new Map<string, string[]>();
   for (const o of objectives) {
@@ -99,8 +162,8 @@ export function computeProgress(objectives: readonly ProgressObjective[], keyRes
     if (done !== undefined) return done;
     const mine = own.get(id);
     let value = 0;
-    if (mine !== undefined && mine.weight > 0) {
-      value = clamp(mine.sum / mine.weight);
+    if (mine !== undefined) {
+      value = mine;
     } else if (!walking.has(id)) {
       walking.add(id);
       const kids = children.get(id) ?? [];

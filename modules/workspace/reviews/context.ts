@@ -6,6 +6,7 @@
 import { type WsReviewContext, type WsReviewFeedbackContext, sharesOf, WS_FEEDBACK_MIN_GROUP, WsAnswer, WsQuestionSet } from '@pms/contracts/api';
 import { z } from 'zod';
 import { open, prepare, type Stmt, type WsContext, wsAll, type WsRow } from '../core/index.ts';
+import { keyResultPart, ownProgress, type ProgressPart } from '../okr/progress.ts';
 
 /** The most goals and targets shown, and the most 360 requests and answers read. */
 const GOALS_SHOWN = 20;
@@ -19,7 +20,7 @@ const ACHIEVEMENT_CAP = 999;
 export function goalsStmt(ctx: WsContext, personId: string, from: string, to: string): Stmt {
   return prepare(
     ctx.db,
-    `SELECT o.id, o.title, o.status, o.weight, k.id AS kr_id, k.start_value, k.target_value, k.current_value, k.weight AS kr_weight
+    `SELECT o.id, o.title, o.status, o.weight, k.id AS kr_id, k.metric, k.start_value, k.target_value, k.current_value, k.weight AS kr_weight
        FROM ws_objective o LEFT JOIN ws_key_result k ON k.objective_id = o.id AND k.state = 'active'
       WHERE o.owner_person_id = :person AND o.state IN ('active','closed') AND o.period_from <= :to AND o.period_to >= :from
       ORDER BY o.weight DESC, o.title, o.id, k.ordinal, k.id LIMIT 400`,
@@ -27,21 +28,18 @@ export function goalsStmt(ctx: WsContext, personId: string, from: string, to: st
   );
 }
 
-/** How far a key result has got, 0 to 1: the value's distance from its start over the distance to its target. */
-function krProgress(start: number, target: number, current: number): number {
-  const span = target - start;
-  if (span === 0) return current >= target ? 1 : 0;
-  return Math.max(0, Math.min(1, (current - start) / span));
-}
-
-export function goalsOf(rows: readonly WsRow[]): WsReviewContext['goals'] {
+/**
+ * The goals beside a review, each with its progress. `progress` holds the figures the goals module works out for the goals' quarters (a goal's key
+ * results and its targets, or the goals aligned to it when it has neither): a goal in it is that figure, as the Goals page, Home and My team have it.
+ * A goal not in it is read from its own key results by the same formula (`ownProgress`).
+ */
+export function goalsOf(rows: readonly WsRow[], progress: ReadonlyMap<string, number> = new Map()): WsReviewContext['goals'] {
   interface Acc {
     id: string;
     title: string;
     status: 'on_track' | 'at_risk' | 'off_track';
     weight: number;
-    done: number;
-    weights: number;
+    parts: ProgressPart[];
     count: number;
   }
   const byId = new Map<string, Acc>();
@@ -50,20 +48,18 @@ export function goalsOf(rows: readonly WsRow[]): WsReviewContext['goals'] {
     let acc = byId.get(id);
     if (acc === undefined) {
       if (byId.size >= GOALS_SHOWN) continue;
-      acc = { id, title: String(row.title), status: row.status as Acc['status'], weight: Number(row.weight), done: 0, weights: 0, count: 0 };
+      acc = { id, title: String(row.title), status: row.status as Acc['status'], weight: Number(row.weight), parts: [], count: 0 };
       byId.set(id, acc);
     }
     if (row.kr_id === null || row.kr_id === undefined) continue;
-    const weight = Number(row.kr_weight);
-    acc.done += weight * krProgress(Number(row.start_value), Number(row.target_value), Number(row.current_value));
-    acc.weights += weight;
+    acc.parts.push(keyResultPart({ metric: String(row.metric ?? 'number'), start: Number(row.start_value), target: Number(row.target_value), current: Number(row.current_value), weight: Number(row.kr_weight) }));
     acc.count += 1;
   }
   const objectives = [...byId.values()].map((acc) => ({
     id: acc.id,
     title: acc.title,
     status: acc.status,
-    progress: acc.weights === 0 ? 0 : Math.round((acc.done * 100) / acc.weights),
+    progress: Math.round(progress.get(acc.id) ?? ownProgress(acc.parts) ?? 0),
     weight: acc.weight,
     keyResultCount: acc.count,
   }));

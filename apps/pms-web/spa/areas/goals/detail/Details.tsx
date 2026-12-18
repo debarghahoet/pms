@@ -6,6 +6,7 @@ import { AlignedGoals, type AlignedGoalsProps } from './AlignedGoals.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { GoalSummary } from './GoalSummary.tsx';
 import { GoalTabs } from './GoalTabs.tsx';
+import { TargetsSection } from './TargetsSection.tsx';
 import type { KeyResultActions } from './KeyResultsPanel.tsx';
 import styles from './detail.module.css';
 
@@ -20,6 +21,7 @@ export function Details({ detail, onHop, onAlign, keyResults }: DetailsProps): R
       <Breadcrumb ancestors={detail.ancestors} onHop={onHop} />
       <GoalSummary detail={detail} onHop={onHop} />
       <AlignedGoals detail={detail} onHop={onHop} onAlign={onAlign} />
+      <TargetsSection detail={detail} />
       <GoalTabs detail={detail} actions={keyResults} />
     </div>
   );

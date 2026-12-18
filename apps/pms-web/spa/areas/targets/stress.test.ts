@@ -42,6 +42,7 @@ const many = (count: number, subject = wsPerson(100, 'Sample Person')): WsTarget
     periodTo: '2026-12-31',
     targetValue: 9_999_999_000,
     state: 'active',
+    goal: null,
     actualValue: 8_888_888_000,
     achievementPercent: 88,
     elapsedPercent: 70,

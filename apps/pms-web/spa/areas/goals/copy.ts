@@ -87,6 +87,8 @@ export const GOALS = {
   },
   tiles: {
     average: 'Average progress',
+    /** How a goal's progress is worked out, as the tile's info says it. */
+    averageInfo: "A goal's progress is the average of its key results and its targets. A target counts only up to its full value. A goal with neither takes the average of the goals aligned to it.",
     onTrack: 'On track',
     atRisk: 'At risk',
     offTrack: 'Off track',
@@ -214,6 +216,17 @@ export const GOALS = {
     /** Names the trail of goals above this one, from the top. */
     chain: 'Goals this one is aligned to',
     children: { title: 'Aligned goals', none: 'Nothing is aligned to this goal yet.', add: 'Add aligned goal' },
+    /** The targets that count toward this goal: each counts up to 100% of the goal's progress, with the weight of one key result. */
+    targets: {
+      title: 'Targets',
+      note: "Each target counts toward this goal's progress, up to 100%.",
+      line: (person: string, period: string): string => `${person} · ${period}`,
+      percent: (n: number): string => `${n}%`,
+      /** The one bar's words for assistive technology: the achievement and where the pace tick stands. */
+      valueText: (achieved: number, elapsed: number): string => `${achieved}%, pace ${elapsed}% of the period`,
+      /** Targets that count but are not this person's to open. */
+      hidden: (count: number, others: boolean): string => `${others ? 'And ' : ''}${plural(count, 'more target', 'more targets')} you can't open ${count === 1 ? 'counts' : 'count'} toward this goal.`,
+    },
   },
   actions: {
     edit: 'Edit goal',

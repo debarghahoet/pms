@@ -1,7 +1,7 @@
 // The details a target's drawer opens on: who it is for and where it stands, its definition, its entries and its changes.
 // With `target={null}` it is its own skeleton, in the same boxes, named by the row the list already had.
 import type { WsTarget, WsTargetChange, WsTargetEntry } from '@pms/contracts/api';
-import { SkeletonBar, SummaryList } from '@pms/ui';
+import { Link, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { PersonCell } from '../components/PersonCell.tsx';
 import { Standing, StandingSkeleton } from '../components/Standing.tsx';
@@ -23,7 +23,7 @@ export interface DetailsBodyProps {
 }
 
 /** The definition's terms and their values; a value is undefined until the target has arrived. */
-function definition(target: WsTarget | null): readonly (readonly [string, string | undefined])[] {
+function definition(target: WsTarget | null, goal: WsTarget['goal']): readonly (readonly [string, ReactNode])[] {
   const read = (from: (loaded: WsTarget) => string): string | undefined => (target === null ? undefined : from(target));
   return [
     [TARGETS.details.period, read(periodWords)],
@@ -32,6 +32,8 @@ function definition(target: WsTarget | null): readonly (readonly [string, string
     [TARGETS.details.aggregation, read((loaded) => TARGETS.aggregation[loaded.aggregation])],
     [TARGETS.details.cadence, read((loaded) => TARGETS.cadence[loaded.cadence])],
     [TARGETS.details.setBy, target?.setBy.displayName],
+    // the goal it counts toward, which opens in the Goals drawer; a target with none has no such fact (the list row says which before the read arrives)
+    ...(goal === null ? [] : ([[TARGETS.details.countsToward, target === null ? undefined : <Link key={goal.id} variant="standalone" href={`/goals?objective=${goal.id}`}>{goal.title}</Link>]] as const)),
   ];
 }
 
@@ -46,7 +48,7 @@ export function DetailsBody({ target, summary, entries, changes }: DetailsBodyPr
         </StatusRow>
         {target ? <Standing target={target} /> : <StandingSkeleton />}
       </div>
-      <SummaryList items={definition(target).map(([term, value]) => ({ term, value: value ?? <SkeletonBar width="50%" /> }))} />
+      <SummaryList items={definition(target, shown?.goal ?? null).map(([term, value]) => ({ term, value: value ?? <SkeletonBar width="50%" /> }))} />
       <EntriesSection target={target} entries={entries} />
       {target ? <ChangesSection changes={changes} /> : null}
     </div>

@@ -1,6 +1,6 @@
 // The goals arithmetic on its own: quarters, a key result's progress and an objective's roll-up.
 import { describe, expect, it } from 'vitest';
-import { computeProgress, keyResultProgress, parsePeriod, periodOf, shiftPeriod } from './progress.ts';
+import { computeProgress, keyResultProgress, ownProgress, parsePeriod, periodOf, shiftPeriod, TARGET_WEIGHT, targetPart } from './progress.ts';
 
 describe('quarters', () => {
   it('name the calendar quarter of a date, with its first and last day', () => {
@@ -65,5 +65,53 @@ describe('an objective’s progress', () => {
     // a goal with key results of its own is measured by them, not by its aligned goals
     expect(computeProgress(eight, [kr('g8', 70), kr('g4', 10)]).get('g1')).toBe(10);
     expect(computeProgress(eight, [kr('g8', 70), kr('g4', 10)]).get('g5')).toBe(70);
+  });
+});
+
+describe('a goal’s progress with targets attached', () => {
+  const objective = (id: string, parentId: string | null = null, state = 'active') => ({ id, parentId, state });
+  const kr = (objectiveId: string, current: number, weight = 1000) => ({ objectiveId, metric: 'number', start: 0, target: 100, current, weight });
+  const target = (objectiveId: string, achievement: number, state = 'active') => ({ objectiveId, state, achievement });
+
+  it('is the weighted mean of its targets when it has no key results, each at a weight of 1', () => {
+    const got = computeProgress([objective('a')], [], [target('a', 50), target('a', 100)]);
+    expect(got.get('a')).toBe(75);
+    expect(TARGET_WEIGHT).toBe(1000);
+  });
+  it('is the weighted mean of its key results and its targets together', () => {
+    // a key result at 100 with weight 3, a target at 0: (100 * 3 + 0 * 1) / 4
+    expect(computeProgress([objective('a')], [kr('a', 100, 3000)], [target('a', 0)]).get('a')).toBe(75);
+    // and with one of each at weight 1 it is their mean
+    expect(computeProgress([objective('a')], [kr('a', 20)], [target('a', 80)]).get('a')).toBe(50);
+  });
+  it('counts a target’s achievement up to 100, however far past its target it is', () => {
+    expect(computeProgress([objective('a')], [], [target('a', 999)]).get('a')).toBe(100);
+    // a capped target does not make up for a key result that is behind: (0 + 100) / 2, not (0 + 250) / 2
+    expect(computeProgress([objective('a')], [kr('a', 0)], [target('a', 250)]).get('a')).toBe(50);
+  });
+  it('leaves out a target that is archived, and a goal then falls back to what it had before', () => {
+    expect(computeProgress([objective('a')], [kr('a', 40)], [target('a', 100, 'archived')]).get('a')).toBe(40);
+    const rolled = computeProgress([objective('p'), objective('c', 'p')], [kr('c', 60)], [target('p', 100, 'archived')]);
+    expect(rolled.get('p')).toBe(60);
+  });
+  it('rolls up from the aligned goals when it has neither, so a person’s target moves the goals above them', () => {
+    const chain = [objective('company'), objective('department', 'company'), objective('report', 'department')];
+    const got = computeProgress(chain, [], [target('report', 30)]);
+    expect([got.get('company'), got.get('department'), got.get('report')]).toEqual([30, 30, 30]);
+  });
+  it('is measured by a target of its own and no longer by the goals aligned to it', () => {
+    const chain = [objective('p'), objective('c1', 'p'), objective('c2', 'p')];
+    const got = computeProgress(chain, [kr('c1', 100), kr('c2', 100)], [target('p', 20)]);
+    expect([got.get('p'), got.get('c1')]).toEqual([20, 100]);
+  });
+  it('ends at a loop in the parents, with targets in the loop too', () => {
+    const got = computeProgress([objective('x', 'y'), objective('y', 'x')], [], [target('x', 40)]);
+    expect([got.get('x'), got.get('y')]).toEqual([40, 40]);
+    expect(computeProgress([objective('x', 'y'), objective('y', 'x')], [], []).get('y')).toBe(0);
+  });
+  it('is one formula for a goal now and as of a date: ownProgress over key result and target parts', () => {
+    expect(ownProgress([])).toBeNull();
+    expect(ownProgress([targetPart(999), targetPart(50)])).toBe(75);
+    expect(ownProgress([{ progress: 100, weight: 3000 }, targetPart(0)])).toBe(75);
   });
 });

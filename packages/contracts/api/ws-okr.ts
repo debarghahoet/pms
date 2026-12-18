@@ -13,6 +13,7 @@ import {
   WS_PROGRESS_STATUS,
 } from './ws-enums.ts';
 import { WS_SERIES_WEEKS_MAX } from './ws-figures.ts';
+import { WS_TARGET_ACHIEVEMENT_CAP, WsTargetPace } from './ws-targets.ts';
 import { Thousandths, type WsEndpoint } from './ws-org.ts';
 
 /**
@@ -171,6 +172,20 @@ export type WsOkrKeyResult = z.infer<typeof WsOkrKeyResult>;
 export const WsOkrGoalRef = z.strictObject({ id: Id, title: z.string(), level: WsOkrLevel, can: WsOkrRowCan });
 export type WsOkrGoalRef = z.infer<typeof WsOkrGoalRef>;
 
+/** A target that counts toward a goal, as the goal's drawer lists it: its bar and its pace. Only targets the caller may read are listed. */
+export const WsOkrGoalTarget = z.strictObject({
+  id: Id,
+  metricName: z.string(),
+  subject: PersonRef,
+  periodLabel: z.string(),
+  /** The actual against the target, up to 999; the goal counts it up to 100. */
+  achievementPercent: z.int().min(0).max(WS_TARGET_ACHIEVEMENT_CAP),
+  /** The share of the target's period gone, a whole percent: where the bar's pace tick stands. */
+  elapsedPercent: Percent,
+  pace: WsTargetPace.nullable(),
+});
+export type WsOkrGoalTarget = z.infer<typeof WsOkrGoalTarget>;
+
 export const WsOkrObjectiveDetail = z.strictObject({
   objective: WsOkrObjectiveSummary.extend({
     description: z.string(),
@@ -181,6 +196,9 @@ export const WsOkrObjectiveDetail = z.strictObject({
     decidedBy: PersonRef.nullable(),
   }),
   keyResults: z.array(WsOkrKeyResult).max(WS_OKR_LIMITS.keyResults),
+  /** The targets that count toward the goal that the caller may read, and how many active ones count in all (the goal's progress counts every one). */
+  targets: z.array(WsOkrGoalTarget).max(WS_OKR_LIMITS.list),
+  targetCount: z.int().min(0),
   parent: WsOkrGoalRef.nullable(),
   /** What it is aligned to, from the top: the goal at the top of the chain first, its parent last; empty when it is not aligned. At most `WS_OKR_LIMITS.depth - 1` goals. */
   ancestors: z.array(WsOkrGoalRef).max(WS_OKR_LIMITS.depth),

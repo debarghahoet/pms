@@ -6,8 +6,10 @@ import type { ReactNode } from 'react';
 import { Choice, type Option } from '../components/Choice.tsx';
 import { TARGETS } from '../copy.ts';
 import { FieldPair } from './FormStack.tsx';
+import { GoalField } from './GoalField.tsx';
 import type { TargetValues } from './targetValues.ts';
 import { unitSuffix } from './unit.ts';
+import type { GoalChoices } from './useGoalChoices.ts';
 import type { TargetForm } from './useTargetForm.ts';
 
 const UNITS: readonly Option<WsTargetUnit>[] = [
@@ -64,7 +66,7 @@ export function TargetWhatFields({ form }: { form: TargetForm }): ReactNode {
 }
 
 /** How often entries are due and the period: a preset, or dates of the person's own. Refusals that name no field show here. */
-export function TargetWhenFields({ form }: { form: TargetForm }): ReactNode {
+export function TargetWhenFields({ form, goals }: { form: TargetForm; goals: GoalChoices }): ReactNode {
   const { values, errors, set } = form;
   return (
     <>
@@ -83,8 +85,9 @@ export function TargetWhenFields({ form }: { form: TargetForm }): ReactNode {
       ) : errors.dates ? (
         <InlineMessage variant="error" live>{errors.dates}</InlineMessage>
       ) : null}
+      <GoalField choices={goals} value={values.goal} onChange={(value) => set('goal', value)} errorMessage={errors.goal} />
       {errors.exists ? <InlineMessage variant="error" live>{errors.exists}</InlineMessage> : null}
-      {form.message && !errors.exists && !errors.dates ? <InlineMessage variant="error" live>{form.message}</InlineMessage> : null}
+      {form.message && !errors.exists && !errors.dates && !errors.goal ? <InlineMessage variant="error" live>{form.message}</InlineMessage> : null}
     </>
   );
 }

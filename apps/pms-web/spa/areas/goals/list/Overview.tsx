@@ -51,6 +51,7 @@ export function Overview({ summary, previous, weekly, search, waiting, chart, el
     <KpiStrip aria-label={GOALS.tiles.label}>
       <Kpi
         label={GOALS.tiles.average}
+        info={GOALS.tiles.averageInfo}
         value={none ? GOALS.tiles.noFigure : (summary?.averageProgress ?? 0)}
         tone={none ? undefined : averageTone(summary?.averageProgress, elapsed)}
         {...(none ? {} : { unit: GOALS.units.percent })}

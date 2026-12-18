@@ -38,7 +38,9 @@ import {
 } from './measure.ts';
 import { offeredQuarters, periodOf, quarterOf } from './period.ts';
 import { teamMembers, teamReads } from '../team/build.ts';
-import { type GoalRecord, goalsFrom, targetOf } from './records.ts';
+import { type ProgressFacts, progressFacts, progressStmts } from '../okr/data.ts';
+import { shiftPeriod } from '../okr/progress.ts';
+import { type GoalRecord, goalsFrom, targetOf, withTargets } from './records.ts';
 import { AT, homeStatements, type Window } from './read.ts';
 
 const DAY_MS = 86_400_000;
@@ -128,8 +130,8 @@ function updatesOf(rows: readonly WsRow[]): Map<string, UpdateFacts[]> {
  * The mean progress of goals at the end of each of the chart's weeks (`seriesDates`: the quarter's week-ends, the last being the quarter's last day once it
  * is over, else today, whose point is read from where the goals stand now). A quarter that has not begun has no weeks.
  */
-function weeklyProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, weeks: readonly string[], today: string): (number | null)[] {
-  return weeks.map((d) => meanProgress(goals, updates, d === today ? null : (d as IsoDate)));
+function weeklyProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, weeks: readonly string[], today: string, now: ReadonlyMap<string, number>): (number | null)[] {
+  return weeks.map((d) => meanProgress(goals, updates, d === today ? null : (d as IsoDate), now));
 }
 
 /** The mean achievement of the person's targets at the end of each month of the quarter (the day the quarter's charts end on, for the last one). */
@@ -197,12 +199,15 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   };
   // the team's own reads ride in the same batch (one query), after Home's: the list of who to look at first is made of them
   const home = homeStatements(ctx, window);
-  const read = await wsRead(ctx, [...home, ...teamReads(ctx, key)]);
+  const teamStatements = teamReads(ctx, key);
+  // and so do the goals module's progress figures (the quarter's and the last one's), so a goal is the same figure here as on the Goals page
+  const read = await wsRead(ctx, [...home, ...teamStatements, ...progressStmts(ctx, key, shiftPeriod(key, -1)?.key ?? key)]);
   const at = (index: number): readonly WsRow[] => read[index] ?? [];
   const teamAt = (index: number): readonly WsRow[] => read[home.length + index] ?? [];
+  const figures: ProgressFacts = progressFacts((index) => read[home.length + teamStatements.length + index] ?? []);
 
   // ---- goals ----
-  const records = goalsFrom(at(AT.goals));
+  const records = withTargets(goalsFrom(at(AT.goals)), figures);
   const updates = new Map<string, UpdateFacts[]>();
   for (const r of [...at(AT.updates)].reverse()) {
     const list = updates.get(text(r.key_result_id)) ?? [];
@@ -216,7 +221,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   const previous = records.filter((g) => g.periodTo >= period.previousFrom && g.periodFrom <= period.previousTo);
   // "vs last quarter" compares like with like, as the Goals page does: this window's mean progress now against the last
   // window's goals' mean progress when that window ended (not the same goals' growth since then).
-  const now = meanProgress(current, updates, null);
+  const now = meanProgress(current, updates, null, figures.now);
   const then = meanProgress(previous, updates, period.previousTo as IsoDate);
   const draftRows = at(AT.drafts);
   const goals: WsHome['goals'] = {
@@ -228,10 +233,10 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
     averageProgress: now,
     previousTotal: previous.length,
     progressChange: figureChange(now, then),
-    trend: asTrend(anchor === null ? [] : trendDates(anchor as IsoDate).map((d) => meanProgress(current, updates, d === today ? null : d))),
+    trend: asTrend(anchor === null ? [] : trendDates(anchor as IsoDate).map((d) => meanProgress(current, updates, d === today ? null : d, figures.now))),
     series: {
       weeks,
-      mine: weeklyProgress(goalsFrom(at(AT.mineSeriesGoals)).filter(inWindow), updatesOf(at(AT.mineSeriesUpdates)), weeks, today),
+      mine: weeklyProgress(withTargets(goalsFrom(at(AT.mineSeriesGoals)), figures).filter(inWindow), updatesOf(at(AT.mineSeriesUpdates)), weeks, today, figures.now),
       compare: null,
     },
     top: [...current]
@@ -240,7 +245,7 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
       .map((g) => ({
         id: g.id,
         title: g.title,
-        progress: Math.round(goalProgress(g, updates, null) ?? 0),
+        progress: Math.round(goalProgress(g, updates, null, figures.now) ?? 0),
         status: g.status,
         closed: g.closed,
         keyResults: g.keyResults.length,
@@ -375,18 +380,18 @@ export async function buildHome(ctx: WsContext, key: string): Promise<WsHome> {
   const cycleRow = at(AT.cycle)[0];
   // the chart's second line: the team's goals for a manager, else the company's
   goals.series.compare = isManager
-    ? { kind: 'team', values: weeklyProgress(goalsFrom(at(AT.teamSeriesGoals)).filter(inWindow), updatesOf(at(AT.teamSeriesUpdates)), goals.series.weeks, today) }
-    : { kind: 'company', values: weeklyProgress(goalsFrom(at(AT.companySeriesGoals)).filter(inWindow), updatesOf(at(AT.companySeriesUpdates)), goals.series.weeks, today) };
+    ? { kind: 'team', values: weeklyProgress(withTargets(goalsFrom(at(AT.teamSeriesGoals)), figures).filter(inWindow), updatesOf(at(AT.teamSeriesUpdates)), goals.series.weeks, today, figures.now) }
+    : { kind: 'company', values: weeklyProgress(withTargets(goalsFrom(at(AT.companySeriesGoals)), figures).filter(inWindow), updatesOf(at(AT.companySeriesUpdates)), goals.series.weeks, today, figures.now) };
   let team: WsHome['team'] = null;
   if (isManager) {
     const teamGoals = goalsFrom(at(AT.teamGoals));
-    const progressOf = (g: GoalRecord): number => Math.round(goalProgress(g, new Map(), null) ?? 0);
+    const progressOf = (g: GoalRecord): number => Math.round(goalProgress(g, new Map(), null, figures.now) ?? 0);
     // The reports to look at first are My team's: who needs a look, and in what order, is the contract's one rule (`attentionKinds`), the one the team page's
     // table and drawer and a person's page use, over the same counts, so Home never lists someone the drawer says needs nothing, nor the other way round.
     // The list shows each person's figures, so it follows the quarter chosen as My team does: in the running quarter it is that rule over today's counts; in
     // another one it is the people with a goal at risk or off track, or a target behind pace, in that quarter (the to-do kinds, a check-in or a review
     // that is late, are today's and are left to "Needs your attention"), and a quarter with no such person has none to list.
-    const { members, quarter, each } = teamMembers(ctx, key, teamAt);
+    const { members, quarter, each } = teamMembers(ctx, key, teamAt, figures);
     const running = key === quarterOf(today);
     const reasons = (member: (typeof members)[number]): WsTeamAttentionCounts => {
       if (running) return member.attention;

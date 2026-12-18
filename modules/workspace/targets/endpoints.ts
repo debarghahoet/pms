@@ -37,6 +37,7 @@ import {
   wsWrite,
   type WsRoute,
 } from '../core/index.ts';
+import { checkGoal, eligibleGoals, goalRefusal } from './goals.ts';
 import { measureTargets, scopeFilter, type TargetRow, targetRow, targetRows } from './read.ts';
 
 const MINE_LIMIT = 200;
@@ -46,13 +47,13 @@ const ENTRIES_LIMIT = 500;
 const CHANGES_LIMIT = 20;
 
 const INSERT_TARGET = `INSERT INTO ws_target (id, subject_person_id, metric_name, unit, direction, aggregation, cadence, period_label, period_from, period_to,
-    target_value, set_by_person_id, state, created_at, updated_at)
-  VALUES (:id, :subject, :metric, :unit, :direction, :aggregation, :cadence, :label, :from, :to, :value, :by, 'active', :at, :at)`;
+    target_value, set_by_person_id, state, objective_id, created_at, updated_at)
+  VALUES (:id, :subject, :metric, :unit, :direction, :aggregation, :cadence, :label, :from, :to, :value, :by, 'active', :objective, :at, :at)`;
 
 const periodTooLong = (from: string, to: string): boolean => daysBetween(from as IsoDate, to as IsoDate) + 1 > WS_TARGET_MAX_PERIOD_DAYS;
 
 /** The names of the fields of `row` that the update changes, in the words the change log uses. */
-function changedFields(row: TargetRow, body: WsTargetUpdate): { readonly fields: string[]; readonly words: string[] } {
+function changedFields(row: TargetRow, body: WsTargetUpdate, objectiveId: string | null): { readonly fields: string[]; readonly words: string[] } {
   const checks: readonly (readonly [string, string, boolean])[] = [
     ['metricName', 'the metric name', row.metric_name !== body.metricName],
     ['unit', 'the unit', row.unit !== body.unit],
@@ -62,6 +63,7 @@ function changedFields(row: TargetRow, body: WsTargetUpdate): { readonly fields:
     ['periodLabel', 'the period name', row.period_label !== body.periodLabel],
     ['periodFrom', 'the period dates', row.period_from !== body.periodFrom || row.period_to !== body.periodTo],
     ['targetValue', 'the target value', row.target_value !== body.targetValue],
+    ['objectiveId', 'the goal it counts toward', row.objective_id !== objectiveId],
   ];
   const hit = checks.filter(([, , changed]) => changed);
   const fields = hit.map(([field]) => field);
@@ -73,6 +75,13 @@ const sentence = (words: readonly string[]): string => {
   const list = words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
   return `Changed ${list}`;
 };
+
+/** A guard of the write: the goal the target counts toward is still active when the write lands (it may have been closed since it was read). */
+const goalStillActiveGuard = (goalId: string): WsGuard => ({
+  ok: `EXISTS (SELECT 1 FROM ws_objective o WHERE o.id = :gGoal AND o.state = 'active')`,
+  params: { gGoal: goalId },
+  error: () => goalRefusal('goal_not_active'),
+});
 
 /** A row's target, as a target the caller may act on: the row, or NOT_FOUND for no basis and FORBIDDEN for a read-only caller. */
 async function actableTarget(ctx: WsContext, id: string): Promise<TargetRow> {
@@ -125,6 +134,15 @@ export const targetsEndpoints: readonly WsRoute[] = [
     const ids = (await allReports(ctx, ctx.actor.personId)).slice(0, SUBJECTS_LIMIT);
     const people = await peopleByIds(ctx, ids);
     return { items: [...people.values()].sort((a, b) => a.displayName.localeCompare(b.displayName) || a.id.localeCompare(b.id)) };
+  }),
+
+  // API-228: the goals a target for these people may count toward in this period (the form's list). The people must be ones the caller may set targets for.
+  endpoint(WS_TARGETS_ENDPOINTS['API-228'], async (ctx, { query }) => {
+    const subjects = [...new Set(query.subjectPersonIds.split(','))];
+    if (periodTooLong(query.periodFrom, query.periodTo) || query.periodTo < query.periodFrom) throw invalid(['periodTo']);
+    const reach = ctx.actor.isAdmin ? null : new Set(await allReports(ctx, ctx.actor.personId));
+    if (reach !== null && subjects.some((id) => !reach.has(id))) throw notFound('subject_unknown');
+    return { items: await eligibleGoals(ctx, subjects, query.periodFrom, query.periodTo) };
   }),
 
   // API-223: one target and its history, for anyone with a basis to know it.
@@ -186,6 +204,10 @@ export const targetsEndpoints: readonly WsRoute[] = [
       if (subjects.includes(ctx.actor.personId)) throw forbidden('target_self');
     }
 
+    // the goal it counts toward is optional: when named it must suit every person the target is set for
+    const objectiveId = body.objectiveId ?? null;
+    if (objectiveId !== null) await checkGoal(ctx, objectiveId, subjects, body.periodFrom, body.periodTo);
+
     const ids = subjects.map(() => uuid());
     const changes: Stmt[] = subjects.flatMap((subject, index): Stmt[] => {
       const id = ids[index] ?? '';
@@ -203,6 +225,7 @@ export const targetsEndpoints: readonly WsRoute[] = [
           to: body.periodTo,
           value: body.targetValue,
           by: ctx.actor.personId,
+          objective: objectiveId,
           at: ctx.now,
         }),
         activity(ctx, { entityKind: 'target', entityId: id, action: 'created', summary: 'Set the target' }),
@@ -215,9 +238,12 @@ export const targetsEndpoints: readonly WsRoute[] = [
         ids,
         ...(subjects.length === 1 && subjects[0] !== undefined ? { subjectPersonId: subjects[0] } : {}),
         basis: ctx.actor.isAdmin ? 'admin' : 'manager',
-        fields: ['metricName', 'unit', 'direction', 'aggregation', 'cadence', 'periodLabel', 'periodFrom', 'periodTo', 'targetValue'],
+        fields: ['metricName', 'unit', 'direction', 'aggregation', 'cadence', 'periodLabel', 'periodFrom', 'periodTo', 'targetValue', ...(objectiveId === null ? [] : ['objectiveId'])],
       }),
-      guards: [noTwinGuard(subjects, body.metricName, body.periodLabel, null, () => invalid(['subjectPersonIds'], 'target_exists'))],
+      guards: [
+        noTwinGuard(subjects, body.metricName, body.periodLabel, null, () => invalid(['subjectPersonIds'], 'target_exists')),
+        ...(objectiveId === null ? [] : [goalStillActiveGuard(objectiveId)]),
+      ],
     });
     return { ids };
   }),
@@ -237,12 +263,19 @@ export const targetsEndpoints: readonly WsRoute[] = [
         error: () => invalid(['periodFrom', 'periodTo'], 'entries_outside_period'),
       });
     }
-    const { fields, words } = changedFields(row, body);
+    // the goal: omitted leaves it as it is, null takes it off, an id changes it. A new goal is checked in full; a goal it already has only against the period,
+    // which may have moved out from under it
+    const objectiveId = body.objectiveId === undefined ? row.objective_id : body.objectiveId;
+    const periodMoved = body.periodFrom !== row.period_from || body.periodTo !== row.period_to;
+    if (objectiveId !== null && objectiveId !== row.objective_id) await checkGoal(ctx, objectiveId, [row.subject_id], body.periodFrom, body.periodTo);
+    else if (objectiveId !== null && periodMoved) await checkGoal(ctx, objectiveId, [row.subject_id], body.periodFrom, body.periodTo, true);
+    if (objectiveId !== null && objectiveId !== row.objective_id) guards.push(goalStillActiveGuard(objectiveId));
+    const { fields, words } = changedFields(row, body, objectiveId);
     const changes: Stmt[] = [
       prepare(
         ctx.db,
         `UPDATE ws_target SET metric_name = :metric, unit = :unit, direction = :direction, aggregation = :aggregation, cadence = :cadence,
-                period_label = :label, period_from = :from, period_to = :to, target_value = :value, updated_at = :at
+                period_label = :label, period_from = :from, period_to = :to, target_value = :value, objective_id = :objective, updated_at = :at
           WHERE id = :id AND state = 'active'`,
         {
           id: row.id,
@@ -255,6 +288,7 @@ export const targetsEndpoints: readonly WsRoute[] = [
           from: body.periodFrom,
           to: body.periodTo,
           value: body.targetValue,
+          objective: objectiveId,
           at: ctx.now,
         },
       ),

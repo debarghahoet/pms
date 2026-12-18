@@ -1,7 +1,7 @@
 // The goals chart's arithmetic: the weeks of a quarter, the mean progress at each week's end from the update history, and the
 // approvals waiting by week. No database.
 import { describe, expect, it } from 'vitest';
-import { settleLastWeek, waitingByWeek, weeklyProgress, weeksOf } from './weekly.ts';
+import { settleLastWeek, waitingByWeek, weeklyProgress, type WeeklyTargets, weeksOf } from './weekly.ts';
 
 const Q4 = { from: '2026-10-01', to: '2026-12-31' };
 
@@ -82,5 +82,51 @@ describe('settleLastWeek', () => {
     const none = series();
     settleLastWeek(none, [], '2026-12-10', goals);
     expect(none.all).toEqual([10, 20, 30]);
+  });
+});
+
+describe('weeklyProgress with targets attached', () => {
+  const g = (id: string) => goal(id, 'on_track');
+  const target = (id: string, objectiveId: string, createdAt = '2026-09-01T00:00:00.000Z') => ({
+    id,
+    objectiveId,
+    direction: 'higher' as const,
+    aggregation: 'sum' as const,
+    targetValue: 100_000,
+    createdAt,
+  });
+  const weeks = ['2026-10-01', '2026-10-08', '2026-11-05', '2026-11-26'];
+
+  it('reads a target at the end of each week from its entries dated by then (a business date is compared with the week’s date)', () => {
+    const targets: WeeklyTargets = {
+      list: [target('t1', 'g1')],
+      entries: new Map([['t1', [{ on: '2026-10-08', value: 30_000 }, { on: '2026-11-20', value: 30_000 }]]]),
+    };
+    // 2026-10-08 is the second week’s own date: its entry counts that week
+    expect(weeklyProgress([g('g1')], [], new Map(), weeks, undefined, targets)).toEqual([0, 30, 30, 60]);
+  });
+
+  it('weights a target as one key result, counts one capped at 100, and leaves out a target made after the week', () => {
+    const targets: WeeklyTargets = {
+      list: [target('t1', 'g1'), target('t2', 'g1', '2026-11-10T00:00:00.000Z')],
+      entries: new Map([
+        ['t1', [{ on: '2026-10-02', value: 500_000 }]],
+        ['t2', [{ on: '2026-11-12', value: 0 }]],
+      ]),
+    };
+    const keyResults = [kr('k1', 'g1')];
+    // t1 is far past its target but counts 100; k1 is 0: their mean is 50; t2 joins in the last week (100, 0, 0 over three parts)
+    expect(weeklyProgress([g('g1')], keyResults, new Map(), weeks, undefined, targets)).toEqual([0, 50, 50, 33]);
+  });
+
+  it('gives a goal measured by targets only a line of its own', () => {
+    const targets: WeeklyTargets = { list: [target('t1', 'only')], entries: new Map([['t1', [{ on: '2026-10-03', value: 10_000 }]]]) };
+    expect(weeklyProgress([g('only')], [], new Map(), weeks, undefined, targets)).toEqual([0, 10, 10, 10]);
+  });
+
+  it('is the figure the goal has now in the last week, once settled to the listed goals', () => {
+    const series = { all: [10, 20], onTrack: [10, 20], atRisk: [null, null], offTrack: [null, null] } as Parameters<typeof settleLastWeek>[0];
+    settleLastWeek(series, ['2026-11-26', '2026-12-17'], '2026-12-17', [{ status: 'on_track', progress: 41 }]);
+    expect(series.all).toEqual([10, 41]);
   });
 });

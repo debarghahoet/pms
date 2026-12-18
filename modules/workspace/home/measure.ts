@@ -3,8 +3,7 @@
 // tables and never another module's code), and the weekly points of a trend. Integers in thousandths and business dates.
 import { meanOfPercents, quarterWeeks, WS_PACE_MARGIN, WS_HOME_SERIES_MONTHS, WS_HOME_TREND_WEEKS, WS_TARGET_ACHIEVEMENT_CAP } from '@pms/contracts/api';
 import { addDays, daysBetween, type IsoDate, istEndUtc } from '@pms/platform/time';
-
-const clamp = (n: number, low: number, high: number): number => (Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : low);
+import { keyResultPart, keyResultProgress as okrKeyResultProgress, ownProgress, type ProgressPart, targetPart } from '../okr/progress.ts';
 
 // ---- goals -------------------------------------------------------------------------------------------------------
 
@@ -19,6 +18,16 @@ export interface KeyResultFacts {
   readonly createdAt: string;
 }
 
+/** An active target attached to a goal, with its entries (oldest date first): what the goal's progress reads it by. */
+export interface GoalTargetFacts {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly direction: 'higher' | 'lower';
+  readonly aggregation: 'sum' | 'latest' | 'average';
+  readonly targetValue: number;
+  readonly entries: readonly EntryFacts[];
+}
+
 export interface GoalFacts {
   readonly id: string;
   readonly title: string;
@@ -27,6 +36,8 @@ export interface GoalFacts {
   readonly weight: number;
   readonly createdAt: string;
   readonly keyResults: readonly KeyResultFacts[];
+  /** The active targets attached to it; none where the read did not ask for them. */
+  readonly targets?: readonly GoalTargetFacts[];
 }
 
 /** One progress update of a key result. */
@@ -37,9 +48,7 @@ export interface UpdateFacts {
 
 /** A key result's progress, 0 to 100 (not rounded): where its value sits between its start and its target. */
 export function keyResultProgress(metric: string, start: number, target: number, value: number): number {
-  if (metric === 'boolean') return value >= 1000 ? 100 : 0;
-  if (target === start) return value >= target ? 100 : 0;
-  return clamp(((value - start) / (target - start)) * 100, 0, 100);
+  return okrKeyResultProgress({ metric, start, target, current: value });
 }
 
 /** The value of a key result on a date: its latest update by then, else where it started. Null before it existed. */
@@ -54,29 +63,38 @@ function valueAt(kr: KeyResultFacts, updates: readonly UpdateFacts[], end: strin
 }
 
 /**
- * A goal's progress, 0 to 100 (not rounded): the weighted mean of its key results. `asOf` is the date to read it at
- * (null: now, from each key result's current value). A goal with no key result is 0; one that did not exist yet is null.
+ * A goal's progress, 0 to 100 (not rounded): the weighted mean of its key results and its attached targets (`ownProgress`, the goals module's one
+ * formula). `asOf` is the date to read it at (null: now). Now, `now` holds the figures of the goals the quarter's progress was worked out for
+ * (`toUniverse`, which also rolls a goal that has neither up from the goals aligned to it), and a goal in it is read from there, so Home and My team give the figure the
+ * Goals page gives; a goal not in it is read from its own key results' current values. A goal with neither is 0; one that did not exist yet is null.
  */
-export function goalProgress(goal: GoalFacts, updates: ReadonlyMap<string, readonly UpdateFacts[]>, asOf: IsoDate | null): number | null {
+export function goalProgress(goal: GoalFacts, updates: ReadonlyMap<string, readonly UpdateFacts[]>, asOf: IsoDate | null, now?: ReadonlyMap<string, number>): number | null {
   const end = asOf === null ? null : istEndUtc(asOf);
   if (end !== null && goal.createdAt > end) return null;
-  let sum = 0;
-  let weights = 0;
+  if (end === null) {
+    const rolled = now?.get(goal.id);
+    if (rolled !== undefined) return rolled;
+  }
+  const parts: ProgressPart[] = [];
   for (const kr of goal.keyResults) {
     const value = end === null ? kr.current : valueAt(kr, updates.get(kr.id) ?? [], end);
     if (value === null) continue;
-    sum += keyResultProgress(kr.metric, kr.start, kr.target, value) * kr.weight;
-    weights += kr.weight;
+    parts.push(keyResultPart({ metric: kr.metric, start: kr.start, target: kr.target, current: value, weight: kr.weight }));
   }
-  return weights === 0 ? 0 : sum / weights;
+  for (const target of goal.targets ?? []) {
+    if (end !== null && target.createdAt > end) continue;
+    const stats = statsAsOf(target.entries, asOf ?? '9999-12-31');
+    parts.push(targetPart(achievementOf(target, stats)));
+  }
+  return ownProgress(parts) ?? 0;
 }
 
 /**
  * The mean of the goals' progress at a date, as the Goals page has it: each goal's whole percentage (the figure its row shows), then their mean
  * (`meanOfPercents`, the one function every average of goals uses). Null when no goal existed then.
  */
-export function meanProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, asOf: IsoDate | null): number | null {
-  const values = goals.map((goal) => goalProgress(goal, updates, asOf)).filter((v): v is number => v !== null);
+export function meanProgress(goals: readonly GoalFacts[], updates: ReadonlyMap<string, readonly UpdateFacts[]>, asOf: IsoDate | null, now?: ReadonlyMap<string, number>): number | null {
+  const values = goals.map((goal) => goalProgress(goal, updates, asOf, now)).filter((v): v is number => v !== null);
   return meanOfPercents(values.map((v) => Math.round(v)));
 }
 
@@ -201,6 +219,14 @@ export function elapsedOf(target: TargetFacts, asOf: string): number {
   return Math.round((passed * 100) / total);
 }
 
+/** The actual against the target as a whole percent, inverted when lower is better, up to 999; 0 with no entries. */
+export function achievementOf(target: Pick<TargetFacts, 'direction' | 'aggregation' | 'targetValue'>, stats: EntryStats): number {
+  const actual = actualOf(target.aggregation, stats);
+  if (actual === null) return 0;
+  if (target.direction === 'higher') return capped((actual * 100) / target.targetValue);
+  return actual <= 0 ? WS_TARGET_ACHIEVEMENT_CAP : capped((target.targetValue * 100) / actual);
+}
+
 export interface TargetStanding {
   /** The actual against the target as a whole percent, inverted when lower is better; 0 with no entries. */
   readonly achievement: number;
@@ -216,11 +242,7 @@ export interface TargetStanding {
  */
 export function standingOf(target: TargetFacts, stats: EntryStats, asOf: string): TargetStanding {
   const actual = actualOf(target.aggregation, stats);
-  let achievement = 0;
-  if (actual !== null) {
-    if (target.direction === 'higher') achievement = capped((actual * 100) / target.targetValue);
-    else achievement = actual <= 0 ? WS_TARGET_ACHIEVEMENT_CAP : capped((target.targetValue * 100) / actual);
-  }
+  const achievement = achievementOf(target, stats);
   if (asOf < target.periodFrom) return { achievement, pace: null };
   const elapsed = elapsedOf(target, asOf);
   if (actual === null) return { achievement, pace: elapsed <= PACE_MARGIN ? 'on_pace' : 'behind' };

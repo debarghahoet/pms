@@ -13,7 +13,8 @@ import { formatValue } from '../model.ts';
 import { FormStack } from './FormStack.tsx';
 import { PeopleChooser } from './PeopleChooser.tsx';
 import { TargetWhatFields, TargetWhenFields } from './TargetFields.tsx';
-import { newValues } from './targetValues.ts';
+import { newValues, NO_GOAL } from './targetValues.ts';
+import { useGoalChoices } from './useGoalChoices.ts';
 import { useTargetForm } from './useTargetForm.ts';
 
 const STEPS = ['who', 'what', 'when'] as const;
@@ -43,6 +44,9 @@ export function CreateTargetDrawer({ onClose, viewOnly, isOpen = true }: { onClo
     form.submit(subjects);
   };
   const { values } = form;
+  // the goals the target may count toward are read on its last step, for the people chosen and the dates picked there
+  const goals = useGoalChoices(subjects, values.periodFrom, values.periodTo, step === 2);
+  const goalTitle = values.goal === NO_GOAL ? undefined : goals.items.find((g) => g.id === values.goal)?.title;
   return (
     <Drawer
       title={TARGETS.form.createTitle}
@@ -79,13 +83,14 @@ export function CreateTargetDrawer({ onClose, viewOnly, isOpen = true }: { onClo
           {step === 1 ? <TargetWhatFields form={form} /> : null}
           {step === 2 ? (
             <>
-              <TargetWhenFields form={form} />
+              <TargetWhenFields form={form} goals={goals} />
               <SummaryList
                 items={[
                   { term: TARGETS.form.summary.people, value: TARGETS.form.selected(subjects.length) },
                   { term: TARGETS.form.summary.target, value: TARGETS.form.summaryTarget(values.metricName.trim(), values.targetValue === null ? '' : formatValue(values.unit, toThousandths(values.targetValue))) },
                   { term: TARGETS.form.summary.better, value: TARGETS.form.summaryCounted(TARGETS.direction[values.direction], TARGETS.aggregation[values.aggregation], TARGETS.cadence[values.cadence]) },
                   { term: TARGETS.form.summary.period, value: TARGETS.form.summaryPeriod(values.periodLabel.trim(), formatDateRange(values.periodFrom, values.periodTo)) },
+                  ...(goalTitle === undefined ? [] : [{ term: TARGETS.form.summaryGoal, value: goalTitle }]),
                 ]}
               />
             </>

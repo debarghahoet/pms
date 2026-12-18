@@ -13,6 +13,7 @@ import { FormStack } from '../forms/FormStack.tsx';
 import { TargetWhatFields, TargetWhenFields } from '../forms/TargetFields.tsx';
 import { newValues, valuesOf } from '../forms/targetValues.ts';
 import { useEntryForm } from '../forms/useEntryForm.ts';
+import { useGoalChoices } from '../forms/useGoalChoices.ts';
 import { useTargetForm } from '../forms/useTargetForm.ts';
 import type { TargetsMode } from '../model.ts';
 import { DetailsBody } from './DetailsBody.tsx';
@@ -45,6 +46,8 @@ export function TargetPanel({ id, shownId, mode, summary, viewOnly, onOpenChange
   const entry = useEntryForm(target ? [target] : [], target?.id, backToDetails);
   const edit = useTargetForm('edit', target?.id, target ? valuesOf(target) : newValues(istToday()), backToDetails);
   const busy = entry.isPending || edit.isPending;
+  // the goals the person's target may count toward, read while the edit form is open, for the dates it holds
+  const goals = useGoalChoices(target ? [target.subject.id] : [], edit.values.periodFrom, edit.values.periodTo, showing === 'edit');
 
   // the button that opened a form is gone once the form is there, and so is the form's own when it closes: keep the keyboard in the drawer
   const body = useRef<HTMLDivElement | null>(null);
@@ -72,7 +75,7 @@ export function TargetPanel({ id, shownId, mode, summary, viewOnly, onOpenChange
       <FormStack>
         <Note>{TARGETS.form.allRequired}</Note>
         <TargetWhatFields form={edit} />
-        <TargetWhenFields form={edit} />
+        <TargetWhenFields form={edit} goals={goals} />
       </FormStack>
     );
     footer = <EditFooter form={edit} viewOnly={viewOnly} onBack={backToDetails} />;
