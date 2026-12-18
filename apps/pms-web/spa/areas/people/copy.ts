@@ -303,7 +303,14 @@ export const PEOPLE = {
   departments: {
     caption: 'Departments',
     add: 'Add department',
-    columns: { name: 'Department', parent: 'Sits under', head: 'Head', people: 'People', actions: 'Actions' },
+    columns: { name: 'Department', parent: 'Sits under', head: 'Head', period: 'KPI period', people: 'People', actions: 'Actions' },
+    /** The pilot's default KPI period of a department, set by an admin: new KPIs of its people start with it. */
+    period: {
+      of: { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' } as const,
+      menuFor: (name: string): string => `default KPI period of ${name}`,
+      viewOnly: 'View only',
+      saved: (name: string): string => `Period saved for ${name}`,
+    },
     topLevel: 'Top level',
     noHead: 'No head',
     editLabel: (name: string): string => `Edit ${name}`,

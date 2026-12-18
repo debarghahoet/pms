@@ -1,5 +1,5 @@
 // The pilot's KPI reads, in shared/ because the people area's person page and the KPI areas both use them. Every key starts with `pilot`, so a write invalidates them all at once (`invalidates: PILOT_READS`).
-import { PILOT_KPI_ENDPOINTS } from '@pms/contracts/api';
+import { PILOT_KPI_ENDPOINTS, type PilotPeriod } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../apiClient.ts';
 import { loadQuery } from './load.ts';
@@ -41,3 +41,7 @@ export const departmentPeriodsQuery = (api: ApiClient) =>
     queryKey: ['pilot', 'departments', 'periods'] as const,
     queryFn: async ({ signal }) => (await api.request(PILOT_KPI_ENDPOINTS['API-378'], { signal })).data,
   });
+
+/** Sets a department's default period (API-379): an admin's write. */
+export const setDepartmentPeriod = (api: ApiClient, id: string, period: PilotPeriod, idempotencyKey: string) =>
+  api.request(PILOT_KPI_ENDPOINTS['API-379'], { params: { id }, body: { period }, idempotencyKey }).then((answer) => answer.data);
