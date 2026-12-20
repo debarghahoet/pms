@@ -105,6 +105,13 @@ export const AUDIT_ACTIONS = [
   'pilot.kpi.write',
   'pilot.kpi_month.write',
   'pilot.self_feedback.write',
+  // Pilot org tree, pods, configurable positions, manual overrides, slash-and-reparent, and Keka webhook ingestion (D10 pilot exception).
+  'pilot.org.pod.write',
+  'pilot.org.position.write',
+  'pilot.org.member.assign',
+  'pilot.org.override.reset',
+  'pilot.org.slash',
+  'pilot.keka.ingest',
   // An admin viewing the workspace as another person, read-only (API-347, API-348; sign-out ends it too). The admin is
   // the actor and the viewed person the subject; the reason is kept in ws_view_as, not in the event (AZ-103).
   'admin.view_as_start',

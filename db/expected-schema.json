@@ -1,12 +1,12 @@
 {
   "counts": {
-    "tables": 104,
+    "tables": 108,
     "withoutRowid": 29,
-    "indexes": 173,
-    "namedIndexes": 143,
-    "uniqueConstraintIndexes": 30,
-    "triggers": 81,
-    "versionTriggers": 51,
+    "indexes": 179,
+    "namedIndexes": 148,
+    "uniqueConstraintIndexes": 31,
+    "triggers": 84,
+    "versionTriggers": 54,
     "ruleTriggers": 30
   },
   "tables": [
@@ -341,6 +341,12 @@
       "withoutRowid": false
     },
     {
+      "name": "pilot_keka_event",
+      "table": "pilot_keka_event",
+      "sql": "CREATE TABLE `pilot_keka_event` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`event_id` text NOT NULL,\n\t`event_type` text NOT NULL,\n\t`hr_system_id` text,\n\t`status` text NOT NULL,\n\t`summary` text NOT NULL,\n\t`details_json` text DEFAULT '{}' NOT NULL,\n\t`received_at` text NOT NULL,\n\t`processed_at` text,\n\tCONSTRAINT \"pilot_keka_event_status\" CHECK(\"pilot_keka_event\".\"status\" IN ('applied','skipped_override','needs_review','failed')),\n\tCONSTRAINT \"pilot_keka_event_details_json\" CHECK(json_valid(\"pilot_keka_event\".\"details_json\")),\n\tCONSTRAINT \"pilot_keka_event_received_at\" CHECK(\"pilot_keka_event\".\"received_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_keka_event_processed_at\" CHECK(\"pilot_keka_event\".\"processed_at\" IS NULL OR \"pilot_keka_event\".\"processed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_keka_event_summary\" CHECK(length(\"pilot_keka_event\".\"summary\") <= 300)\n)",
+      "withoutRowid": false
+    },
+    {
       "name": "pilot_kpi",
       "table": "pilot_kpi",
       "sql": "CREATE TABLE `pilot_kpi` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`origin` text NOT NULL,\n\t`created_by` text NOT NULL,\n\t`title` text NOT NULL,\n\t`description_ct` text,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`closed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL, `period` text DEFAULT 'monthly' NOT NULL CONSTRAINT \"pilot_kpi_period\" CHECK(`period` IN ('monthly','quarterly','half_yearly','yearly')),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_origin\" CHECK(\"pilot_kpi\".\"origin\" IN ('assigned','own')),\n\tCONSTRAINT \"pilot_kpi_description_ct\" CHECK(\"pilot_kpi\".\"description_ct\" IS NULL OR \"pilot_kpi\".\"description_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_state\" CHECK(\"pilot_kpi\".\"state\" IN ('active','closed')),\n\tCONSTRAINT \"pilot_kpi_created_at\" CHECK(\"pilot_kpi\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_updated_at\" CHECK(\"pilot_kpi\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_version\" CHECK(\"pilot_kpi\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_closed_at\" CHECK(\"pilot_kpi\".\"closed_at\" IS NULL OR \"pilot_kpi\".\"closed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_title\" CHECK(length(\"pilot_kpi\".\"title\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"pilot_kpi_origin_creator\" CHECK((\"pilot_kpi\".\"origin\" = 'own') = (\"pilot_kpi\".\"created_by\" = \"pilot_kpi\".\"person_id\")),\n\tCONSTRAINT \"pilot_kpi_closed\" CHECK((\"pilot_kpi\".\"state\" = 'closed') = (\"pilot_kpi\".\"closed_at\" IS NOT NULL))\n)",
@@ -356,6 +362,24 @@
       "name": "pilot_kpi_rating",
       "table": "pilot_kpi_rating",
       "sql": "CREATE TABLE `pilot_kpi_rating` (\n\t`kpi_id` text NOT NULL,\n\t`period_id` text NOT NULL,\n\t`level` integer NOT NULL,\n\t`comment_ct` text,\n\t`rated_by` text NOT NULL,\n\t`rated_at` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`kpi_id`, `period_id`),\n\tFOREIGN KEY (`kpi_id`) REFERENCES `pilot_kpi`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`rated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_rating_comment_ct\" CHECK(\"pilot_kpi_rating\".\"comment_ct\" IS NULL OR \"pilot_kpi_rating\".\"comment_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_rating_created_at\" CHECK(\"pilot_kpi_rating\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_updated_at\" CHECK(\"pilot_kpi_rating\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_version\" CHECK(\"pilot_kpi_rating\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_rating_rated_at\" CHECK(\"pilot_kpi_rating\".\"rated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_period_id\" CHECK(\"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-Q[1-4]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-H[1-2]'),\n\tCONSTRAINT \"pilot_kpi_rating_level\" CHECK(\"pilot_kpi_rating\".\"level\" BETWEEN 1 AND 4)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_org_override",
+      "table": "pilot_org_override",
+      "sql": "CREATE TABLE `pilot_org_override` (\n\t`person_id` text NOT NULL,\n\t`field` text NOT NULL,\n\t`set_by` text NOT NULL,\n\t`set_at` text NOT NULL,\n\t`reason` text,\n\t`keka_value` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`person_id`, `field`),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`set_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_org_override_field\" CHECK(\"pilot_org_override\".\"field\" IN ('manager','department','pod','position','designation')),\n\tCONSTRAINT \"pilot_org_override_created_at\" CHECK(\"pilot_org_override\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_org_override_updated_at\" CHECK(\"pilot_org_override\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_org_override_version\" CHECK(\"pilot_org_override\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_org_override_set_at\" CHECK(\"pilot_org_override\".\"set_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_org_override_reason\" CHECK(\"pilot_org_override\".\"reason\" IS NULL OR length(\"pilot_org_override\".\"reason\") <= 200)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_position",
+      "table": "pilot_position",
+      "sql": "CREATE TABLE `pilot_position` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`department_id` text NOT NULL,\n\t`name` text NOT NULL,\n\t`tier` integer DEFAULT 2 NOT NULL,\n\t`description` text,\n\t`metadata_json` text DEFAULT '{}' NOT NULL,\n\t`archived` integer DEFAULT false NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_position_metadata_json\" CHECK(json_valid(\"pilot_position\".\"metadata_json\")),\n\tCONSTRAINT \"pilot_position_archived\" CHECK(\"pilot_position\".\"archived\" IN (0,1)),\n\tCONSTRAINT \"pilot_position_created_at\" CHECK(\"pilot_position\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_position_updated_at\" CHECK(\"pilot_position\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_position_version\" CHECK(\"pilot_position\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_position_name\" CHECK(length(\"pilot_position\".\"name\") BETWEEN 1 AND 80),\n\tCONSTRAINT \"pilot_position_tier\" CHECK(\"pilot_position\".\"tier\" BETWEEN 1 AND 20),\n\tCONSTRAINT \"pilot_position_desc\" CHECK(\"pilot_position\".\"description\" IS NULL OR length(\"pilot_position\".\"description\") <= 300)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_position_assignment",
+      "table": "pilot_position_assignment",
+      "sql": "CREATE TABLE `pilot_position_assignment` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`department_id` text NOT NULL,\n\t`org_unit_id` text,\n\t`position_id` text NOT NULL,\n\t`source` text DEFAULT 'app' NOT NULL,\n\t`is_override` integer DEFAULT false NOT NULL,\n\t`override_by` text,\n\t`override_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`position_id`) REFERENCES `pilot_position`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`override_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_position_assignment_source\" CHECK(\"pilot_position_assignment\".\"source\" IN ('app','keka')),\n\tCONSTRAINT \"pilot_position_assignment_is_override\" CHECK(\"pilot_position_assignment\".\"is_override\" IN (0,1)),\n\tCONSTRAINT \"pilot_position_assignment_created_at\" CHECK(\"pilot_position_assignment\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_position_assignment_updated_at\" CHECK(\"pilot_position_assignment\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_position_assignment_version\" CHECK(\"pilot_position_assignment\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_position_assignment_override_at\" CHECK(\"pilot_position_assignment\".\"override_at\" IS NULL OR \"pilot_position_assignment\".\"override_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
       "withoutRowid": false
     },
     {
@@ -917,6 +941,11 @@
       "sql": "CREATE INDEX `ix_person_name` ON `person` (`display_name`)"
     },
     {
+      "name": "ix_pilot_keka_event_status",
+      "table": "pilot_keka_event",
+      "sql": "CREATE INDEX `ix_pilot_keka_event_status` ON `pilot_keka_event` (`status`,`received_at`)"
+    },
+    {
       "name": "ix_pilot_kpi_created_by",
       "table": "pilot_kpi",
       "sql": "CREATE INDEX `ix_pilot_kpi_created_by` ON `pilot_kpi` (`created_by`)"
@@ -925,6 +954,21 @@
       "name": "ix_pilot_kpi_person",
       "table": "pilot_kpi",
       "sql": "CREATE INDEX `ix_pilot_kpi_person` ON `pilot_kpi` (`person_id`,`state`)"
+    },
+    {
+      "name": "ix_pilot_pos_assign_position",
+      "table": "pilot_position_assignment",
+      "sql": "CREATE INDEX `ix_pilot_pos_assign_position` ON `pilot_position_assignment` (`position_id`)"
+    },
+    {
+      "name": "ix_pilot_pos_assign_unit",
+      "table": "pilot_position_assignment",
+      "sql": "CREATE INDEX `ix_pilot_pos_assign_unit` ON `pilot_position_assignment` (`org_unit_id`)"
+    },
+    {
+      "name": "ix_pilot_position_dept",
+      "table": "pilot_position",
+      "sql": "CREATE INDEX `ix_pilot_position_dept` ON `pilot_position` (`department_id`,`archived`,`tier`)"
     },
     {
       "name": "ix_pilot_self_feedback_person",
@@ -1312,6 +1356,11 @@
       "sql": "CREATE UNIQUE INDEX `uq_person_ref_person_id` ON `person_ref` (`person_id`)"
     },
     {
+      "name": "uq_pilot_keka_event_id",
+      "table": "pilot_keka_event",
+      "sql": "CREATE UNIQUE INDEX `uq_pilot_keka_event_id` ON `pilot_keka_event` (`event_id`)"
+    },
+    {
       "name": "uq_programme_key",
       "table": "programme",
       "sql": "CREATE UNIQUE INDEX `uq_programme_key` ON `programme` (`key`)"
@@ -1440,6 +1489,11 @@
       "name": "ux_person_email",
       "table": "person",
       "sql": "CREATE UNIQUE INDEX `ux_person_email` ON `person` (`work_email`)"
+    },
+    {
+      "name": "ux_pilot_pos_assign_person_dept",
+      "table": "pilot_position_assignment",
+      "sql": "CREATE UNIQUE INDEX `ux_pilot_pos_assign_person_dept` ON `pilot_position_assignment` (`person_id`,`department_id`)"
     },
     {
       "name": "ux_pop_override_open",
@@ -1777,6 +1831,21 @@
       "name": "trg_pilot_kpi_version",
       "table": "pilot_kpi",
       "sql": "CREATE TRIGGER trg_pilot_kpi_version BEFORE UPDATE ON pilot_kpi\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_pilot_org_override_version",
+      "table": "pilot_org_override",
+      "sql": "CREATE TRIGGER trg_pilot_org_override_version BEFORE UPDATE ON pilot_org_override\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_pilot_position_assignment_version",
+      "table": "pilot_position_assignment",
+      "sql": "CREATE TRIGGER trg_pilot_position_assignment_version BEFORE UPDATE ON pilot_position_assignment\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_pilot_position_version",
+      "table": "pilot_position",
+      "sql": "CREATE TRIGGER trg_pilot_position_version BEFORE UPDATE ON pilot_position\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
       "name": "trg_pilot_self_feedback_version",
