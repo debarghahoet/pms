@@ -18,6 +18,7 @@ import { viewAsEndpoints } from './viewas/endpoints.ts';
 // What the pilot's modules (modules/pilot) build on: the core's helpers, through this index as every module's neighbours use it.
 export * from './core/index.ts';
 export type { WsActor, WsContext, WsRoute } from './core/index.ts';
+export { buildSlashPlan, type SlashPlan } from './people/slash.ts';
 
 /** Every workspace endpoint, each module's table in turn. */
 export const WORKSPACE_ENDPOINTS: readonly WsRoute[] = [

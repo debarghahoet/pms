@@ -16,6 +16,7 @@ import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvita
 import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
 import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
+import { buildSlashPlan } from './slash.ts';
 
 type AddBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-305']>['body'];
 type UpdateBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-306']>['body'];
@@ -338,6 +339,8 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
   if (id === ctx.actor.personId) throw refusal('deactivate_self');
   const current = await loadFacts(ctx, id);
   if (current.status === 'exited') throw refusal('person_deactivated');
+  // D-P3: slash-and-reparent direct reports (unassigned if Department Head / root, else shift up to previous parent).
+  const slash = await buildSlashPlan(ctx, id);
   // the person's own UPDATE comes first, then its line (made only if the UPDATE matched, so a person another request has just
   // deactivated is not deactivated twice); the audit event waits on the line
   const lineId = uuid();
@@ -357,10 +360,15 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
         `UPDATE employment_period SET exited_on = CASE WHEN joined_on > :today THEN joined_on ELSE :today END WHERE person_id = :id AND exited_on IS NULL`,
         { id, today: ctx.today },
       ),
+      ...slash.stmts,
       endSessionsStmt(ctx.db, id),
     ],
     {
-      audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status'] }, lineMade(lineId)),
+      audit: audit(
+        ctx,
+        { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status', ...(slash.reportIds.length > 0 ? ['manager'] : [])] },
+        lineMade(lineId),
+      ),
       reads: [adminRowStmt(ctx, id)],
     },
   );
