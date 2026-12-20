@@ -47,7 +47,7 @@ function mapUnitNode(row: WsRow): PilotOrgUnitNode {
 }
 
 export async function readOrgTree(ctx: WsContext, departmentId: string): Promise<PilotOrgTreeResponse> {
-  const deptRow = await wsFirst(
+  const deptRow = await wsFirst<WsRow>(
     ctx,
     `SELECT u.id, u.kind, u.name, u.parent_id, hp.id AS head_id, hp.display_name AS head_name,
             (SELECT COUNT(*) FROM person p WHERE p.department_id = u.id AND ${activePerson('p')}) AS member_count

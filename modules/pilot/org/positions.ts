@@ -2,7 +2,7 @@
 import type { PilotPosition, PilotPositionMetadata } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
-import { activePerson, audit, forbidden, invalid, notFound, prepare, type Stmt, wsAll, wsFirst, wsWrite, type WsContext } from '@pms/workspace';
+import { activePerson, audit, forbidden, invalid, notFound, prepare, type Stmt, wsAll, wsFirst, type WsRow, wsWrite, type WsContext } from '@pms/workspace';
 import { mapPositionRow } from './tree.ts';
 
 function requireAdmin(ctx: WsContext): void {
@@ -21,7 +21,7 @@ function posReadStmt(ctx: WsContext, id: string): Stmt {
 }
 
 export async function listPositions(ctx: WsContext, departmentId: string, includeArchived: boolean): Promise<{ items: PilotPosition[] }> {
-  const rows = await wsAll(
+  const rows = await wsAll<WsRow>(
     ctx,
     `SELECT pp.id, pp.department_id, pp.name, pp.tier, pp.description, pp.metadata_json, pp.archived, pp.version,
             (SELECT COUNT(*) FROM pilot_position_assignment pa JOIN person p ON p.id = pa.person_id
@@ -134,7 +134,7 @@ export async function updatePosition(
     fields.push('archived');
   }
   if (fields.length === 0) {
-    const row = await wsFirst(
+    const row = await wsFirst<WsRow>(
       ctx,
       `SELECT pp.id, pp.department_id, pp.name, pp.tier, pp.description, pp.metadata_json, pp.archived, pp.version,
               (SELECT COUNT(*) FROM pilot_position_assignment pa JOIN person p ON p.id = pa.person_id

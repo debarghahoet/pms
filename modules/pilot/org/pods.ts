@@ -132,7 +132,7 @@ export async function updatePod(
     fields.push('head');
   }
   if (fields.length === 0) {
-    const row = await wsFirst(
+    const row = await wsFirst<Record<string, unknown>>(
       ctx,
       `SELECT u.id, u.kind, u.name, u.parent_id, hp.id AS head_id, hp.display_name AS head_name,
               (SELECT COUNT(*) FROM person_org_unit po JOIN person p ON p.id = po.person_id

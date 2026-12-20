@@ -299,7 +299,7 @@ export async function listKekaEvents(
   if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
   const limit = Math.min(200, Math.max(1, Number(filters.limit ?? '50') || 50));
   const where = filters.status === undefined ? '' : 'WHERE status = :status';
-  const rows = await wsAll(
+  const rows = await wsAll<Record<string, unknown>>(
     ctx,
     `SELECT id, event_id, event_type, hr_system_id, status, summary, details_json, received_at, processed_at
        FROM pilot_keka_event ${where} ORDER BY received_at DESC, id DESC LIMIT :limit`,
