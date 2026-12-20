@@ -4,11 +4,12 @@ import type { WsPeopleDepartment } from '@pms/contracts/api';
 import { Tabs } from '@pms/ui';
 import { useRouter } from '@tanstack/react-router';
 import { type ReactNode, Suspense } from 'react';
+import { PRODUCT } from '../../../routing/product.ts';
 import type { PersonActions } from '../actions/usePersonActions.tsx';
 import { ListSkeleton } from '../components/ListSkeleton.tsx';
 import { VIEW_TABS } from '../components/viewTabs.ts';
 import { PEOPLE } from '../copy.ts';
-import { AdminView, DepartmentsView } from '../lazy.ts';
+import { AdminView, DepartmentsView, OrgTreeView } from '../lazy.ts';
 import { filtersOf, hrefWith, type PeopleSearch, type PeopleView } from '../model.ts';
 import { DirectoryView } from './DirectoryView.tsx';
 
@@ -37,6 +38,13 @@ function ViewBody({ admin, view, search, departments, setSearch, personHref, act
     return (
       <Suspense fallback={<ListSkeleton view="departments" filters={filtersOf({}, false)} />}>
         <DepartmentsView departments={departments} peopleHref={(id) => hrefWith({}, { department: id })} editHref={(id) => hrefWith({ view: 'departments' }, { dept: id })} />
+      </Suspense>
+    );
+  }
+  if (PRODUCT === 'pilot' && admin && view === 'tree') {
+    return (
+      <Suspense fallback={<ListSkeleton view="departments" filters={filtersOf({}, false)} />}>
+        <OrgTreeView departments={departments} />
       </Suspense>
     );
   }

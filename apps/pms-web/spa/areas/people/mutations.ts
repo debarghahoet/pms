@@ -2,6 +2,10 @@
 // reads what it changed again, and then calls `onDone`: what the screen says and closes is the screen's, so it is passed in.
 // A write that changes a person invalidates every read of the area (`PEOPLE_READS`).
 import {
+  PILOT_ORG_ENDPOINTS,
+  type PilotOrgPodDeleteResult,
+  type PilotOrgSlashResult,
+  type PilotOverrideField,
   WS_PEOPLE_ENDPOINTS,
   type WsPeopleAdd,
   type WsPeopleAdded,
@@ -90,5 +94,59 @@ export const useSaveDepartment = (id: string | null, onDone?: Done<unknown, WsPe
         ? api.request(WS_PEOPLE_ENDPOINTS['API-311'], { body, idempotencyKey })
         : api.request(WS_PEOPLE_ENDPOINTS['API-312'], { params: { id }, body, idempotencyKey })
       ).then((answer) => answer.data),
+    options(onDone),
+  );
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pilot org tree: pods, department positions, member overrides, slash-and-reparent
+
+export const useCreatePod = (onDone?: Done<unknown, { departmentId: string; name: string; headPersonId?: string | null }>) =>
+  useWrite(
+    (api, body: { departmentId: string; name: string; headPersonId?: string | null }, idempotencyKey) =>
+      api.request(PILOT_ORG_ENDPOINTS['API-391'], { body, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
+export const useDeletePod = (onDone?: Done<PilotOrgPodDeleteResult, { id: string }>) =>
+  useWrite(
+    (api, { id }: { id: string }, idempotencyKey) =>
+      api.request(PILOT_ORG_ENDPOINTS['API-393'], { params: { id }, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
+export const useCreatePosition = (onDone?: Done<unknown, { departmentId: string; name: string; tier: number; description?: string | null }>) =>
+  useWrite(
+    (api, body: { departmentId: string; name: string; tier: number; description?: string | null }, idempotencyKey) =>
+      api.request(PILOT_ORG_ENDPOINTS['API-395'], { body, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
+export interface AssignOrgMemberVars {
+  personId: string;
+  podId?: string | null;
+  managerId?: string | null;
+  positionId?: string | null;
+  designation?: string | null;
+  overrideReason?: string;
+}
+
+export const useAssignOrgMember = (onDone?: Done<unknown, AssignOrgMemberVars>) =>
+  useWrite(
+    (api, { personId, ...body }: AssignOrgMemberVars, idempotencyKey) =>
+      api.request(PILOT_ORG_ENDPOINTS['API-397'], { params: { personId }, body, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
+export const useResetOrgOverride = (onDone?: Done<{ ok: true; appliedKeka: boolean }, { personId: string; field: PilotOverrideField; applyKeka?: boolean }>) =>
+  useWrite(
+    (api, { personId, field, applyKeka }: { personId: string; field: PilotOverrideField; applyKeka?: boolean }, idempotencyKey) =>
+      api.request(PILOT_ORG_ENDPOINTS['API-398'], { params: { personId }, body: { field, applyKeka }, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
+export const useSlashOrgMember = (onDone?: Done<PilotOrgSlashResult, { personId: string }>) =>
+  useWrite(
+    (api, { personId }: { personId: string }, idempotencyKey) =>
+      api.request(PILOT_ORG_ENDPOINTS['API-399'], { params: { personId }, idempotencyKey }).then((answer) => answer.data),
     options(onDone),
   );

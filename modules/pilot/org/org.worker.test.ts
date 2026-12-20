@@ -107,9 +107,9 @@ describe('department-level configurable positions', () => {
 describe('slash-and-reparent rule (D-P3)', () => {
   it('shifts a mid-level manager reports up to their previous parent and decrements org_ancestor depth', async () => {
     const ctx = await adminCtx();
-    const root = await addPerson('tree.root', deptId);
-    const mid = await addPerson('tree.mid', deptId);
-    const leaf = await addPerson('tree.leaf', deptId);
+    const root = await addPerson('tree.root', { departmentId: deptId });
+    const mid = await addPerson('tree.mid', { departmentId: deptId });
+    const leaf = await addPerson('tree.leaf', { departmentId: deptId });
 
     // Build root -> mid -> leaf using API-397 so org_ancestor is populated accurately
     await call(pilotOrgEndpoints, 'API-397', ctx, { params: { personId: mid.id }, body: { managerId: root.id } });
@@ -143,8 +143,8 @@ describe('slash-and-reparent rule (D-P3)', () => {
 
   it('sets direct reports to unassigned when a Department Head is slashed', async () => {
     const ctx = await adminCtx();
-    const deptHead = await addPerson('dept.head.slash', deptId);
-    const sub = await addPerson('dept.sub.slash', deptId);
+    const deptHead = await addPerson('dept.head.slash', { departmentId: deptId });
+    const sub = await addPerson('dept.sub.slash', { departmentId: deptId });
     await env.DB.prepare(
       `INSERT INTO org_unit_head (id, org_unit_id, head_person_id, valid_from, valid_to, source, created_at)
        VALUES ('head-slash-row', ?1, ?2, '2026-01-01', NULL, 'hr', '2026-01-01T00:00:00.000Z')
@@ -183,7 +183,6 @@ describe('Keka webhook ingestion & manual override protection (D-P5)', () => {
   });
 
   it('creates employees, skips overridden fields while storing keka_value, replays idempotently, and slashes on exit', async () => {
-    const ctx = await adminCtx();
     const deptRows = await rows<{ name: string }>(`SELECT name FROM org_unit WHERE id = ?1`, deptId);
     const deptName = deptRows[0]!.name;
 

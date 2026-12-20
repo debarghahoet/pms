@@ -53,3 +53,24 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 - The demo data loads after a deploy only when the pushed commit's message contains `[seed pilot]`, and the database is wiped
   first only when it also contains `[wipe pilot]` (with a Time Travel restore point in the run's summary). A workflow can be
   started by hand only from the default branch, and nothing of the pilot goes there, so the commit message is the switch.
+
+## Production pilot (`pms-pilot-prod`), Org tree, and Keka webhook (20 Dec 2026)
+
+- **`pms-pilot` = staging/demo; `pms-pilot-prod` = clean production.** `apps/pms-web/wrangler.pilot-prod.toml` and
+  `.github/workflows/deploy-pilot-prod.yml` (triggered on `pilot-prod` branch or manual dispatch) build with
+  `VITE_PRODUCT=pilot npm run build -- --mode production`, verify no `PERSONA_ACCESS_CODE`, apply forward-only migrations
+  with **zero seed data**, and attach a dedicated custom hostname via `APP_HOST`.
+- **Org tree, pods, configurable department-level positions, manual overrides, and slash-and-reparent (`API-390`–`API-400`):**
+  - Migrations `0010_pilot_org_tree.sql` and `0011_version_triggers.sql` add `pilot_position`, `pilot_position_assignment`,
+    `pilot_org_override`, and `pilot_keka_event`.
+  - `modules/workspace/people/slash.ts` (`buildSlashPlan`) is the single source of truth: slashing a mid-level employee shifts
+    direct reports up to their previous manager and decrements `org_ancestor` depth; slashing a Department Head (or root)
+    sets direct reports to **unassigned** and clears open `org_unit_head` rows. Wired into `deactivate()`, `API-399`, and
+    Keka exit/delete webhook events.
+  - UI: **People → Org tree** (`?view=tree`, pilot builds only) renders each department tree, pods, positions, `Manual override`
+    badges with **Reset to Keka**, Assign/Slash dialogs, and recent Keka webhook activity.
+- **Keka integration (D10 pilot exception):**
+  - `POST /api/v1/webhooks/keka` is mounted only when `PRODUCT = "pilot"` and `KEKA_WEBHOOK_SECRET` (16+ chars) is set.
+    Verifies HMAC-SHA256 (`x-keka-signature`) or bearer secret, deduplicates by `event_id`, respects `pilot_org_override`
+    (storing skipped incoming values in `keka_value`), and applies slash-and-reparent on exit/delete.
+  - `tools/keka-discover.mjs` performs read-only structure discovery using `KEKA_BASE_URL` and `KEKA_ACCESS_TOKEN` env vars.

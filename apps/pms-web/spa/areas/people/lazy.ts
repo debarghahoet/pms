@@ -12,6 +12,7 @@ const loadDepartmentDialog = () => import('./departments/DepartmentDialog.tsx');
 const loadAddDrawer = () => import('./forms/AddPersonDrawer.tsx');
 const loadEditDrawer = () => import('./forms/EditPersonDrawer.tsx');
 const loadBulkDrawer = () => import('./bulk/BulkDrawer.tsx');
+const loadOrgTreeView = () => import('./tree/OrgTreeView.tsx');
 
 export const PersonDrawer = lazy(() => loadPersonDrawer().then((module) => ({ default: module.PersonDrawer })));
 export const AdminView = lazy(() => loadAdminView().then((module) => ({ default: module.AdminView })));
@@ -20,6 +21,7 @@ export const DepartmentDialog = lazy(() => loadDepartmentDialog().then((module) 
 export const AddPersonDrawer = lazy(() => loadAddDrawer().then((module) => ({ default: module.AddPersonDrawer })));
 export const EditPersonDrawer = lazy(() => loadEditDrawer().then((module) => ({ default: module.EditPersonDrawer })));
 export const BulkDrawer = lazy(() => loadBulkDrawer().then((module) => ({ default: module.BulkDrawer })));
+export const OrgTreeView = lazy(() => loadOrgTreeView().then((module) => ({ default: module.OrgTreeView })));
 
 /** Fetches the details drawer's code. Safe to call twice: the module loader caches. */
 export function preloadPerson(): Promise<unknown> {

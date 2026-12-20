@@ -40,6 +40,7 @@ const TABLES = {
   directory: { heading: PEOPLE.cards.directory, info: PEOPLE.cards.info.directory, caption: PEOPLE.directory.caption, columns: DIRECTORY },
   admin: { heading: PEOPLE.cards.admin, info: PEOPLE.cards.info.admin, caption: PEOPLE.admin.caption, columns: ROSTER },
   departments: { heading: PEOPLE.cards.departments, info: PEOPLE.cards.info.departments, caption: PEOPLE.departments.caption, columns: DEPARTMENTS },
+  tree: { heading: PEOPLE.cards.departments, info: PEOPLE.cards.info.departments, caption: PEOPLE.departments.caption, columns: DEPARTMENTS },
 } as const satisfies Record<PeopleView, { heading: string; info: string; caption: string; columns: Skeleton[] }>;
 
 export function ListSkeleton({ view, filters, tiles }: { view: PeopleView; filters: ListFilters; tiles?: ReactNode }): ReactNode {

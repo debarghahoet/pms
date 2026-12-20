@@ -22,7 +22,7 @@ async function fetchPaged(path) {
   let page = 1;
   while (page <= 50) {
     const url = `${baseUrl}${path}${path.includes('?') ? '&' : '?'}pageNumber=${page}&pageSize=100`;
-    const res = await fetch(url, {
+    const res = await globalThis.fetch(url, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     });
     if (!res.ok) throw new Error(`Keka ${path} returned HTTP ${res.status}`);

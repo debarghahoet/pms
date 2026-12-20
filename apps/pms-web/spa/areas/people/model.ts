@@ -4,7 +4,7 @@
 import { WS_PEOPLE_STATE, type WsPeopleState } from '@pms/contracts/api';
 import type { ListFilters } from './queries.ts';
 
-export const PEOPLE_VIEWS = ['directory', 'admin', 'departments'] as const;
+export const PEOPLE_VIEWS = ['directory', 'admin', 'departments', 'tree'] as const;
 export type PeopleView = (typeof PEOPLE_VIEWS)[number];
 
 /** A choice in a select: its id and the words it shows. */
