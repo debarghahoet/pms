@@ -74,6 +74,14 @@ export interface Bindings {
   SMTP_PASSWORD?: string;
   MAIL_FROM?: string;
   ORG_NAME?: string;
+  /**
+   * Keka pilot integration (D10 pilot exception; docs/dev/pilot.md), all secrets set via `wrangler secret put`:
+   * KEKA_ACCESS_TOKEN for read-only structure discovery, KEKA_WEBHOOK_SECRET to verify incoming ingestion webhooks,
+   * and KEKA_BASE_URL (e.g. https://<subdomain>.keka.com/api/v1).
+   */
+  KEKA_ACCESS_TOKEN?: string;
+  KEKA_WEBHOOK_SECRET?: string;
+  KEKA_BASE_URL?: string;
 }
 
 export interface Vars {
