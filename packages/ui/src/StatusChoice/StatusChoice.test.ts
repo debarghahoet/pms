@@ -84,11 +84,11 @@ describe('StatusChoice', () => {
       expect(source).not.toMatch(/text-overflow:\s*clip/);
     });
 
-    it('marks the chosen chip with the system highlight in forced colours, the strong chip too', async () => {
+    it('marks the chosen chip in forced colours with an outline in the text colour and an underline, the strong chip too', async () => {
       const source = await css();
       const forced = source.slice(source.indexOf('@media (forced-colors: active)'));
-      expect(forced).toMatch(/\.chip\[data-selected\],\s*\.chip\[data-selected\]\[data-strong\]\s*{[^}]*background-color: Highlight/);
-      expect(forced).toMatch(/color: HighlightText/);
+      expect(forced).toMatch(/\.chip\[data-selected\],\s*\.chip\[data-selected\]\[data-strong\]\s*{[^}]*outline: var\(--size-focus-ring\) solid currentColor/);
+      expect(forced).toMatch(/text-decoration-line: underline/);
     });
   });
 });

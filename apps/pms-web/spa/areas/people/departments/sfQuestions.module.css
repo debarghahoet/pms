@@ -78,7 +78,7 @@
   .optionsLine {
     display: flex;
     align-items: center;
-    block-size: var(--size-control-md);
+    min-block-size: var(--size-control-md);
     line-height: var(--text-ui-lh);
   }
 
@@ -93,15 +93,15 @@
 
   .menuBox {
     inline-size: var(--size-control-sm);
-    block-size: var(--size-control-sm);
+    min-block-size: var(--size-control-sm);
   }
 
   .fieldBox {
-    block-size: var(--size-control-md);
+    min-block-size: var(--size-control-md);
   }
 
   .buttonBox {
-    inline-size: 96px;
-    block-size: var(--size-control-md);
+    inline-size: calc(var(--space-12) * 2);
+    min-block-size: var(--size-control-md);
   }
 }

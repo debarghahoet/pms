@@ -7,6 +7,12 @@ import { PEOPLE } from '../copy.ts';
 import { sfqMessage } from '../errors.ts';
 import { type QuestionChange, useAddQuestion, useChangeQuestion, useSetMode } from '../mutations.ts';
 
+/** Whose questions the drawer shows: a department, or the company (`id` null). */
+export interface SfTarget {
+  id: string | null;
+  name: string;
+}
+
 const W = PEOPLE.departments.sfq;
 
 /** What is wrong with a question's text, in words, or undefined. */

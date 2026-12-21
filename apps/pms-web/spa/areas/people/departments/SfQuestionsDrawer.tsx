@@ -10,15 +10,11 @@ import { SfConfirms } from './SfConfirms.tsx';
 import { SfQuestionRow } from './SfQuestionRow.tsx';
 import { SfSkeleton } from './SfSkeleton.tsx';
 import styles from './sfQuestions.module.css';
-import { questionProblem, useSfQuestions } from './useSfQuestions.ts';
+import { questionProblem, type SfTarget, useSfQuestions } from './useSfQuestions.ts';
 
 const W = PEOPLE.departments.sfq;
 
-/** Whose questions the drawer shows: a department, or the company (`id` null). */
-export interface SfTarget {
-  id: string | null;
-  name: string;
-}
+export type { SfTarget } from './useSfQuestions.ts';
 
 export interface SfQuestionsDrawerProps {
   isOpen: boolean;
