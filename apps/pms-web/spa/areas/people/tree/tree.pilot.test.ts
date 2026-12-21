@@ -2,10 +2,10 @@
 // The pilot's org tree through the fake Worker (pilot build): the tab and the tree's rows, one menu on each row, the header's one action,
 // deactivating a person with who moves where, the same for a refusal, and a reporting-line change that sends only what changed.
 // Synthetic people, named by role. The product is fixed before the app's modules run, as in sign-in/pilotPersonas.test.ts.
-import { PILOT_ORG_ENDPOINTS, type PilotOrgMemberNode, type PilotOrgTreeResponse, type PilotOrgUnitNode } from '@pms/contracts/api';
+import { PILOT_ORG_ENDPOINTS, type PilotOrgMemberNode, type PilotOrgTreeResponse, type PilotOrgUnitNode, WS_PEOPLE_ENDPOINTS } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { apiError, fakeId, on, signedIn } from '../../../testing/fakeWorker.ts';
+import { apiError, fakeId, on, signedIn, wsPerson } from '../../../testing/fakeWorker.ts';
 import { PEOPLE, refusalText } from '../copy.ts';
 import { ADMIN, departmentsOf, DEPARTMENTS, main, open, posts, usePeopleTestSetup } from '../fixtures.ts';
 
@@ -148,6 +148,40 @@ describe('the pilot org tree', () => {
     expect(await within(dialog).findByText(W.move('Product Engineer C', null))).toBeTruthy();
     expect(within(dialog).getByText(W.deactivateConfirm.becomeUnassigned(3, true))).toBeTruthy();
     expect(within(dialog).getByRole('list', { name: W.moveListLabel }).querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(0);
+  });
+
+  it('keeps a manager from another department when only another field is saved', async () => {
+    const away = member(5, 'Tech Engineer C', { managerId: fakeId(77), designation: 'Engineer' }); // the manager is not in this department's tree
+    const tree: PilotOrgTreeResponse = { ...TREE, members: [...MEMBERS, away], unassignedIds: [away.personId] };
+    const worker = workerOf({
+      ...on(PILOT_ORG_ENDPOINTS['API-390'], () => tree),
+      ...on(WS_PEOPLE_ENDPOINTS['API-303'], () => ({ person: wsPerson(77, 'Leadership Member A'), manager: null, directReports: [], reportCount: 1, state: 'active' as const })),
+      ...on(PILOT_ORG_ENDPOINTS['API-397'], () => ({ ok: true as const, overriddenFields: ['designation' as const] })),
+    });
+    await open('/people?view=tree&assign=' + fakeId(5), worker, 'Tech Head');
+    const drawer = await screen.findByRole('dialog', { name: W.assignDrawer.title('Tech Engineer C') });
+    // the picker names the manager from the other department
+    await waitFor(() => expect((within(drawer).getByRole('combobox', { name: W.assignDrawer.manager }) as HTMLInputElement).value).toBe('Leadership Member A'));
+    act(() => fireEvent.change(within(drawer).getByLabelText(W.assignDrawer.designation, { exact: false }), { target: { value: 'Staff engineer' } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: W.assignDrawer.save })));
+    await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(5)}/assign`)).toHaveLength(1));
+    expect(JSON.parse(String(posts(worker, `/api/v1/pilot/org/members/${fakeId(5)}/assign`)[0]?.init.body))).toEqual({ designation: 'Staff engineer' });
+  });
+
+  it('never sends a manager when the name is not known yet', async () => {
+    const away = member(5, 'Tech Engineer C', { managerId: fakeId(77), designation: 'Engineer' });
+    const tree: PilotOrgTreeResponse = { ...TREE, members: [...MEMBERS, away], unassignedIds: [away.personId] };
+    const worker = workerOf({
+      ...on(PILOT_ORG_ENDPOINTS['API-390'], () => tree),
+      ...on(WS_PEOPLE_ENDPOINTS['API-303'], () => apiError('NOT_FOUND', 404)),
+      ...on(PILOT_ORG_ENDPOINTS['API-397'], () => ({ ok: true as const, overriddenFields: ['designation' as const] })),
+    });
+    await open('/people?view=tree&assign=' + fakeId(5), worker, 'Tech Head');
+    const drawer = await screen.findByRole('dialog', { name: W.assignDrawer.title('Tech Engineer C') });
+    act(() => fireEvent.change(within(drawer).getByLabelText(W.assignDrawer.designation, { exact: false }), { target: { value: 'Staff engineer' } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: W.assignDrawer.save })));
+    await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(5)}/assign`)).toHaveLength(1));
+    expect(JSON.parse(String(posts(worker, `/api/v1/pilot/org/members/${fakeId(5)}/assign`)[0]?.init.body))).toEqual({ designation: 'Staff engineer' });
   });
 
   it('asks for a change before it saves one', async () => {

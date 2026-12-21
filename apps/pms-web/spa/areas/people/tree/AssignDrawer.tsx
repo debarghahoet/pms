@@ -2,14 +2,17 @@
 // fields that changed are sent, because the server marks each field it receives as set by hand, and Keka then leaves it alone.
 import { PILOT_OVERRIDE_REASON_MAX, type PilotOrgMemberNode, type PilotOrgTreeResponse } from '@pms/contracts/api';
 import { Button, ComboBox, type ComboBoxItem, Drawer, InlineMessage, TextField, toast } from '@pms/ui';
+import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
-import { writeMessage } from '../../../shared/write.ts';
+import { useWorkspace } from '../../../shared/workspace.ts';
+import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { FormStack } from '../components/frames.tsx';
 import { PEOPLE } from '../copy.ts';
 import { usePendingFlag, useReportPending } from '../forms/usePending.ts';
 import { type AssignOrgMemberVars, useAssignOrgMember } from '../mutations.ts';
+import { personQuery } from '../queries.ts';
 
 const FORM_ID = 'org-assign-form';
 const W = PEOPLE.tree.assignDrawer;
@@ -51,11 +54,22 @@ export function AssignDrawer({ isOpen, value, tree, onClose }: AssignDrawerProps
 }
 
 function AssignForm({ member, tree, onClose, onPending }: { member: PilotOrgMemberNode; tree: PilotOrgTreeResponse; onClose: () => void; onPending: (pending: boolean) => void }): ReactNode {
-  const currentManager = useMemo<PickedPerson | null>(() => {
-    const found = member.managerId === null ? undefined : tree.members.find((candidate) => candidate.personId === member.managerId);
-    return found === undefined ? null : { id: found.personId, displayName: found.displayName };
-  }, [member, tree.members]);
-  const [manager, setManager] = useState<PickedPerson | null>(currentManager);
+  const { api } = useWorkspace();
+  // the manager's name: from the tree when they are in this department, from the department's or a pod's head, else read (a manager is often
+  // in another department). The picker shows them; whether they are known never decides what is sent.
+  const known = useMemo<PickedPerson | null>(() => {
+    if (member.managerId === null) return null;
+    const found = tree.members.find((candidate) => candidate.personId === member.managerId);
+    if (found !== undefined) return { id: found.personId, displayName: found.displayName };
+    const heads = [tree.department.head, ...tree.pods.map((pod) => pod.head)];
+    const head = heads.find((candidate) => candidate?.id === member.managerId);
+    return head === undefined || head === null ? null : { id: head.id, displayName: head.displayName };
+  }, [member.managerId, tree.members, tree.pods, tree.department.head]);
+  const lookup = useQuery({ ...personQuery(api, member.managerId ?? ''), enabled: member.managerId !== null && known === null });
+  const current: PickedPerson | null = known ?? (member.managerId !== null && lookup.data !== undefined ? { id: member.managerId, displayName: lookup.data.person.displayName } : null);
+  // undefined until the admin chooses (or empties) the field: only then is a manager sent
+  const [chosen, setChosen] = useState<PickedPerson | null | undefined>(undefined);
+  const manager = chosen === undefined ? current : chosen;
   const [podId, setPodId] = useState(member.podId ?? NONE);
   const [positionId, setPositionId] = useState(member.position?.id ?? NONE);
   const [designation, setDesignation] = useState(member.designation ?? '');
@@ -83,7 +97,7 @@ function AssignForm({ member, tree, onClose, onPending }: { member: PilotOrgMemb
     const text = designation.trim();
     if (text.length > DESIGNATION_MAX || reason.trim().length > PILOT_OVERRIDE_REASON_MAX) return;
     const changes: Omit<AssignOrgMemberVars, 'personId' | 'overrideReason'> = {
-      ...((manager?.id ?? null) === member.managerId ? {} : { managerId: manager?.id ?? null }),
+      ...(chosen === undefined || (chosen?.id ?? null) === member.managerId ? {} : { managerId: chosen?.id ?? null }),
       ...((podId === NONE ? null : podId) === member.podId ? {} : { podId: podId === NONE ? null : podId }),
       ...((positionId === NONE ? null : positionId) === (member.position?.id ?? null) ? {} : { positionId: positionId === NONE ? null : positionId }),
       ...((text === '' ? null : text) === member.designation ? {} : { designation: text === '' ? null : text }),
@@ -96,7 +110,7 @@ function AssignForm({ member, tree, onClose, onPending }: { member: PilotOrgMemb
   const message = writeMessage(assign.error);
   return (
     <FormStack id={FORM_ID} onSubmit={submit}>
-      <PersonPicker label={W.manager} value={manager} onChange={setManager} excludeIds={[member.personId]} autoFocus />
+      <PersonPicker label={W.manager} value={manager} onChange={setChosen} excludeIds={[member.personId]} autoFocus />
       <ComboBox label={W.pod} items={pods} selectedKey={podId} onSelectionChange={(key) => setPodId(key ?? NONE)} emptyText={W.noMatch} />
       <ComboBox label={W.position} items={positions} selectedKey={positionId} onSelectionChange={(key) => setPositionId(key ?? NONE)} emptyText={W.noMatch} />
       <TextField label={W.designation} value={designation} onChange={setDesignation} {...(own.designation === undefined ? {} : { errorMessage: own.designation })} />
