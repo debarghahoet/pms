@@ -1,32 +1,20 @@
-// The two questions the tree asks before it writes: deactivate a person and move their reports, remove a pod and move its people up. Each
+// The question the tree asks before it deactivates a person and moves their reports (removing a pod is RemovePodConfirm.tsx). Each
 // follows the ConfirmDialog contract (actions/ConfirmDialog.tsx): the consequence is the dialog's description, the safe button has focus,
 // Escape and the scrim wait while the write runs, and a refusal shows inside. Both stay mounted and are driven by `isOpen`, so they fade out.
-import type { PilotOrgMemberNode, PilotOrgTreeResponse, PilotOrgUnitNode } from '@pms/contracts/api';
+// Who moves where is the server's own dry run (API-401, API-402), from the plan the write uses; until it arrives, and if it cannot be read, the
+// tree's own data says it.
+import type { PilotOrgMemberNode, PilotOrgTreeResponse } from '@pms/contracts/api';
 import { Button, Dialog, InlineMessage, toast } from '@pms/ui';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useWorkspace } from '../../../shared/workspace.ts';
 import { PEOPLE } from '../copy.ts';
 import { refusalMessage } from '../errors.ts';
-import { useDeactivateAndMove, useDeletePod } from '../mutations.ts';
+import { useDeactivateAndMove } from '../mutations.ts';
+import { pilotSlashPlanQuery } from '../queries.ts';
+import { Moves } from './MovesList.tsx';
 import styles from './orgTree.module.css';
-import { movesOnLeaving, movesOnRemoving } from './treeModel.ts';
-
-const MOST_LISTED = 7;
-
-/** Who moves where, at most seven lines and then how many more. */
-function Moves({ lines }: { lines: readonly string[] }): ReactNode {
-  if (lines.length === 0) return null;
-  const rest = lines.length - MOST_LISTED;
-  return (
-    <ul className={styles.moves} aria-label={PEOPLE.tree.moveListLabel}>
-      {lines.slice(0, MOST_LISTED).map((line) => (
-        <li key={line} className={styles.move}>
-          {line}
-        </li>
-      ))}
-      {rest > 0 ? <li className={styles.move}>{PEOPLE.tree.moreMoves(rest)}</li> : null}
-    </ul>
-  );
-}
+import { movesOnLeaving } from './treeModel.ts';
 
 export interface DeactivateConfirmProps {
   member: PilotOrgMemberNode | null;
@@ -40,15 +28,22 @@ export function DeactivateConfirm({ member, tree, onClose }: DeactivateConfirmPr
     toast.success(PEOPLE.tree.toasts.deactivated(member?.displayName ?? '', result.reparentedCount, result.becameUnassigned));
     onClose();
   });
-  const preview = member === null ? null : movesOnLeaving(tree, member);
-  const reports = preview?.moves.length ?? 0;
+  const { api } = useWorkspace();
+  const plan = useQuery({ ...pilotSlashPlanQuery(api, member?.personId ?? ''), enabled: member !== null });
+  const local = member === null ? null : movesOnLeaving(tree, member);
+  // the server's plan once it is in: each person with the manager they will have
+  const moves = plan.data?.items.map((item) => ({ name: item.displayName, to: item.newManagerName })) ?? local?.moves.map((move) => ({ name: move.name, to: local.toName })) ?? [];
+  const reports = moves.length;
   const name = member?.displayName ?? '';
+  const targets = [...new Set(moves.map((move) => move.to))];
   const lead =
-    preview === null || reports === 0
+    reports === 0
       ? null
-      : preview.toName === null
+      : targets.length === 1 && targets[0] === null
         ? words.becomeUnassigned(reports, member?.isDepartmentHead === true)
-        : words.movesUp(reports, preview.toName);
+        : targets.length === 1 && targets[0] !== undefined && targets[0] !== null
+          ? words.movesUp(reports, targets[0])
+          : words.moves(reports);
   const failed = refusalMessage(deactivate.error);
   const cancel = (): void => {
     if (deactivate.isPending) return;
@@ -78,59 +73,7 @@ export function DeactivateConfirm({ member, tree, onClose }: DeactivateConfirmPr
     >
       <div className={styles.confirmBody}>
         {lead === null ? null : <p className={styles.lead}>{lead}</p>}
-        {preview === null ? null : <Moves lines={preview.moves.map((move) => PEOPLE.tree.move(move.name, preview.toName))} />}
-        {failed === null ? null : (
-          <InlineMessage variant="error" live>
-            {failed}
-          </InlineMessage>
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
-export interface RemovePodConfirmProps {
-  pod: PilotOrgUnitNode | null;
-  tree: PilotOrgTreeResponse;
-  onClose: () => void;
-}
-
-export function RemovePodConfirm({ pod, tree, onClose }: RemovePodConfirmProps): ReactNode {
-  const words = PEOPLE.tree.removePodConfirm;
-  const remove = useDeletePod(() => {
-    toast.success(PEOPLE.tree.toasts.podRemoved(pod?.name ?? ''));
-    onClose();
-  });
-  const preview = pod === null ? null : movesOnRemoving(tree, pod);
-  const failed = refusalMessage(remove.error);
-  const cancel = (): void => {
-    if (remove.isPending) return;
-    remove.reset();
-    onClose();
-  };
-  return (
-    <Dialog
-      variant="confirm"
-      title={words.title(pod?.name ?? '')}
-      description={words.body(preview?.toName ?? '')}
-      isOpen={pod !== null}
-      onOpenChange={(open) => {
-        if (!open) cancel();
-      }}
-      isKeyboardDismissDisabled={remove.isPending}
-      actions={
-        <>
-          <Button slot="close" autoFocus>
-            {words.keep}
-          </Button>
-          <Button variant="danger" isPending={remove.isPending} pendingLabel={words.working} onPress={() => pod !== null && remove.mutate({ id: pod.id })}>
-            {words.confirm}
-          </Button>
-        </>
-      }
-    >
-      <div className={styles.confirmBody}>
-        {preview === null ? null : <Moves lines={preview.names.map((moved) => PEOPLE.tree.move(moved, preview.toName))} />}
+        <Moves lines={moves.map((move) => PEOPLE.tree.move(move.name, move.to))} />
         {failed === null ? null : (
           <InlineMessage variant="error" live>
             {failed}

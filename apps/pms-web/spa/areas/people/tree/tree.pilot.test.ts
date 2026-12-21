@@ -30,6 +30,7 @@ const member = (n: number, displayName: string, more: Partial<PilotOrgMemberNode
   overrides: [],
   directReportCount: 0,
   hasKekaLink: false,
+  podHeadMismatch: false,
   ...more,
 });
 const MEMBERS = [
@@ -39,7 +40,14 @@ const MEMBERS = [
   member(4, 'Tech Engineer B', { managerId: fakeId(1) }),
 ];
 const TREE: PilotOrgTreeResponse = { companyRoot: null, department: DEPT, pods: [POD], positions: [], members: MEMBERS, unassignedIds: [], canManage: true };
-const workerOf = (more: Record<string, never> | ReturnType<typeof on> = {}) => signedIn(ADMIN, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => TREE), ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })), ...more });
+/** The server's dry run, as the fake answers it: each report of the person with their manager, or nobody for a head. */
+const planOf = ({ params }: { params: { personId: string } }) => {
+  const subject = MEMBERS.find((m) => m.personId === params.personId);
+  const parent = subject === undefined || subject.isDepartmentHead ? undefined : MEMBERS.find((m) => m.personId === subject.managerId);
+  const items = MEMBERS.filter((m) => m.managerId === params.personId).map((m) => ({ personId: m.personId, displayName: m.displayName, newManagerId: parent?.personId ?? null, newManagerName: parent?.displayName ?? null }));
+  return { kind: 'person' as const, subjectId: params.personId, items, shiftedCount: parent === undefined ? 0 : items.length, unassignedCount: parent === undefined ? items.length : 0, headsCleared: 0, movedUnits: 0, movedMembers: 0 };
+};
+const workerOf = (more: Record<string, never> | ReturnType<typeof on> = {}) => signedIn(ADMIN, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => TREE), ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })), ...on(PILOT_ORG_ENDPOINTS['API-401'], planOf), ...more });
 const menuOf = (name: string) => screen.getByRole('button', { name: W.actionsFor(name) });
 
 describe('the pilot org tree', () => {
@@ -105,6 +113,18 @@ describe('the pilot org tree', () => {
     await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/assign`)).toHaveLength(1));
     const sent = posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/assign`)[0];
     expect(JSON.parse(String(sent?.init.body))).toEqual({ designation: 'Staff engineer' });
+  });
+
+  it('removes a pod only after listing who moves where, from the server\'s plan', async () => {
+    const worker = workerOf(
+      on(PILOT_ORG_ENDPOINTS['API-402'], ({ params }) => ({ kind: 'pod' as const, subjectId: params.id, items: [{ personId: fakeId(3), displayName: 'Tech Engineer A', newManagerId: fakeId(1), newManagerName: 'Tech Head' }], shiftedCount: 1, unassignedCount: 0, headsCleared: 1, movedUnits: 0, movedMembers: 1 })),
+    );
+    await open('/people?view=tree', worker, 'Tech Head');
+    act(() => fireEvent.click(menuOf('Platform')));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.removePod })));
+    const dialog = await screen.findByRole('alertdialog', { name: W.removePodConfirm.title('Platform') });
+    expect(await within(dialog).findByText(W.move('Tech Engineer A', 'Tech Head'))).toBeTruthy();
+    expect(posts(worker, `/api/v1/pilot/org/pods/${POD.id}/delete`)).toHaveLength(0);
   });
 
   it('asks for a change before it saves one', async () => {

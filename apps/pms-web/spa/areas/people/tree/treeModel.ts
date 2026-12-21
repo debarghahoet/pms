@@ -51,7 +51,7 @@ export function buildOrgTree(tree: PilotOrgTreeResponse): OrgNode[] {
     // someone with no pod who reports to the pod's head sits in the pod too
     const alsoReport = headId === undefined ? [] : reportsOf(headId);
     const all = [...childPods, ...people, ...alsoReport];
-    const apart = headId === undefined ? 0 : members.filter((member) => member.managerId !== headId).length;
+    const apart = members.filter((member) => member.podHeadMismatch).length; // the server's flag (a pod head, and a person who reports elsewhere)
     return { kind: 'pod', key: nodeKey.pod(pod.id), pod, apart, people: members.length + alsoReport.length, children: all };
   }
 

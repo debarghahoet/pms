@@ -25,6 +25,7 @@ const member = (n: number, more: Partial<PilotOrgMemberNode> = {}): PilotOrgMemb
   overrides: [],
   directReportCount: 0,
   hasKekaLink: false,
+  podHeadMismatch: false,
   ...more,
 });
 const tree = (members: PilotOrgMemberNode[], pods: PilotOrgUnitNode[] = []): PilotOrgTreeResponse => ({
@@ -55,7 +56,7 @@ describe('the org tree', () => {
   it('nests a pod under its parent pod, and counts the people who report elsewhere', () => {
     const outer = pod(1, 'Outer', 2);
     const inner = pod(2, 'Inner', 3, outer.id);
-    const nodes = buildOrgTree(tree([member(1, { isDepartmentHead: true }), member(2, { podId: outer.id }), member(3, { podId: inner.id }), member(4, { podId: outer.id, managerId: fakeId(1) })], [outer, inner]));
+    const nodes = buildOrgTree(tree([member(1, { isDepartmentHead: true }), member(2, { podId: outer.id }), member(3, { podId: inner.id }), member(4, { podId: outer.id, managerId: fakeId(1), podHeadMismatch: true })], [outer, inner]));
     expect(shape(nodes)).toEqual([['Person 1', [['Outer', [['Inner'], ['Person 4']]]]]]);
     const root = nodes[0] as OrgNode;
     const outerNode = root.children[0] as Extract<OrgNode, { kind: 'pod' }>;

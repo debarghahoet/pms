@@ -22,7 +22,8 @@ import { OrgTreeSkeleton } from './OrgTreeSkeleton.tsx';
 import { PodDrawer } from './PodDrawer.tsx';
 import { PositionDrawer } from './PositionDrawer.tsx';
 import { PositionsCard } from './PositionsCard.tsx';
-import { DeactivateConfirm, RemovePodConfirm } from './TreeConfirms.tsx';
+import { RemovePodConfirm } from './RemovePodConfirm.tsx';
+import { DeactivateConfirm } from './TreeConfirms.tsx';
 import { buildOrgTree, parentKeys } from './treeModel.ts';
 
 const W = PEOPLE.tree;

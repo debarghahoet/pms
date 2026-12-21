@@ -468,6 +468,7 @@ export const PEOPLE = {
       /** Every case says it: the person is deactivated and signed out. */
       body: (name: string): string => `${name} is deactivated and signed out now. Their goals, feedback and reviews stay.`,
       movesUp: (reports: number, parent: string): string => `${reports === 1 ? 'Their 1 report moves' : `Their ${formatCount(reports)} reports move`} up to ${parent}:`,
+      moves: (reports: number): string => (reports === 1 ? 'Their 1 report moves:' : `Their ${formatCount(reports)} reports move:`),
       becomeUnassigned: (reports: number, head: boolean): string =>
         `${head ? 'They head this department, so ' : 'They have no manager, so '}${reports === 1 ? 'their 1 report has' : `their ${formatCount(reports)} reports have`} no manager afterwards:`,
       keep: 'Keep active',
@@ -481,6 +482,7 @@ export const PEOPLE = {
       confirm: 'Remove pod',
       working: 'Removing…',
     },
+    podsMove: (n: number): string => (n === 1 ? '1 pod under it moves up too' : `${formatCount(n)} pods under it move up too`),
     /** One line of a move preview: who, and where they go. */
     move: (name: string, to: string | null): string => `${name} → ${to ?? 'Unassigned'}`,
     moreMoves: (n: number): string => `and ${formatCount(n)} more`,
