@@ -10,6 +10,7 @@ import { goalsArea } from './areas/goals/area.ts';
 import { homeArea } from './areas/home/area.ts';
 import { insightsArea } from './areas/insights/area.ts';
 import { kpisArea } from './areas/kpis/area.ts';
+import { notificationsArea } from './areas/notifications/area.ts';
 import { oneOnOnesArea } from './areas/one-on-ones/area.ts';
 import { peopleArea } from './areas/people/area.ts';
 import { pilotTeamArea } from './areas/pilot-team/area.ts';
@@ -34,9 +35,9 @@ export const AREAS = [homeArea, teamArea, goalsArea, targetsArea, oneOnOnesArea,
 
 /**
  * The pilot's areas (pilot branch), in its navigation's order and under its items' ids (routing/nav.ts, PILOT_NAV): My KPIs, My team,
- * Self feedback, and People, which is the full product's own. The pilot's router holds these and the sign-in pages, nothing else.
+ * Self feedback, Notifications, and People, which is the full product's own. The pilot's router holds these and the sign-in pages, nothing else.
  */
-export const PILOT_AREAS = [kpisArea, pilotTeamArea, selfFeedbackArea, peopleArea] as const;
+export const PILOT_AREAS = [kpisArea, pilotTeamArea, selfFeedbackArea, notificationsArea, peopleArea] as const;
 
 /**
  * Areas no navigation item leads to, reached from tasks, records and links instead (09 §3.2): their chunks are
@@ -119,12 +120,12 @@ function pilotTree() {
   return rootRoute.addChildren([
     homeRoute,
     publicLayout.addChildren([...signInArea.routes]),
-    signedInLayout.addChildren([...kpisArea.routes, ...pilotTeamArea.routes, ...selfFeedbackArea.routes, ...peopleArea.routes, pilotHomeRoute, meRoute, notFoundRoute]),
+    signedInLayout.addChildren([...kpisArea.routes, ...pilotTeamArea.routes, ...selfFeedbackArea.routes, ...notificationsArea.routes, ...peopleArea.routes, pilotHomeRoute, meRoute, notFoundRoute]),
   ]);
 }
 
 /**
- * What the router is typed by: the full product's routes and the pilot's own two (`/kpis`, `/self-feedback`; the pilot's My team has the
+ * What the router is typed by: the full product's routes and the pilot's own three (`/kpis`, `/self-feedback`, `/notifications`; the pilot's My team has the
  * full product's paths). Never called: a type for `Register`, so a link to a path of either product is checked, and the router of a product
  * is cast to it. Exported only so that the linter sees it used.
  */
@@ -145,6 +146,7 @@ export function typedTree() {
       ...tasksArea.routes,
       ...kpisArea.routes,
       ...selfFeedbackArea.routes,
+      ...notificationsArea.routes,
       meRoute,
       ...checkinsArea.routes,
       ...kitRoutes,

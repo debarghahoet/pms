@@ -9,6 +9,7 @@ import { RouterProvider } from 'react-aria-components';
 import { RoleNav } from '../RoleNav/RoleNav.tsx';
 import { moduleCss } from '../testing/moduleCss.ts';
 import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
+import { BELL_BADGE_MAX, ShellBell, ShellBellStandIn } from './ShellParts.tsx';
 import { NAV_MENU, NAV_STORAGE_KEY, PANEL_CLOSE, SIDEBAR_BUTTON, useShell } from './shell.ts';
 
 /** The module's source, read from disk: Vitest turns a CSS import into an empty module. */
@@ -286,6 +287,66 @@ describe('AppShell (CMP-64)', () => {
     it('has no menu button on a wide screen', () => {
       render(signedIn());
       expect(screen.queryByRole('button', { name: NAV_MENU.button })).toBeNull();
+    });
+  });
+
+  describe("the top bar's actions slot and the bell (ui-standards 3.9)", () => {
+    const bell = (count: number | null) => h(ShellBell, { href: '/notifications', label: `Notifications, ${count ?? 0} unread`, tooltip: 'Notifications', count });
+
+    it('draws the bar on a wide screen when it is given actions, with the actions in it and the person still in the sidebar', () => {
+      render(signedIn({ actions: bell(2) }));
+      const header = screen.getByRole('banner');
+      expect(within(header).getByRole('link', { name: 'Notifications, 2 unread' }).getAttribute('href')).toBe('/notifications');
+      expect(within(header).queryByRole('button', { name: 'Person' })).toBeNull();
+      expect(property(HEADER_SIZE_PROPERTY)).toBe('56px');
+    });
+
+    it('puts the actions after Help and before the person at the narrow bar\'s end', () => {
+      viewport.set(false);
+      const help = (placement: 'sidebar' | 'bar') => h('button', { type: 'button', 'data-help': placement }, 'Help');
+      render(signedIn({ actions: bell(1), help }));
+      const header = screen.getByRole('banner');
+      const names = [...header.querySelectorAll('a, button')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
+      expect(names.slice(-3)).toEqual(['Help', 'Notifications, 1 unread', 'Person']);
+    });
+
+    it('holds the same bar while the session loads, so the bar is the same size before and after (the stand-in is hidden)', () => {
+      render(h(AppShell, { variant: 'pending', homeHref: '/tasks', actions: h(ShellBellStandIn) }));
+      const header = screen.getByRole('banner');
+      expect(header.querySelector('[data-component="shell-bell-standin"]')?.getAttribute('aria-hidden')).toBe('true');
+      expect(within(header).queryByRole('link')).toBeNull();
+    });
+
+    it('has no bar on a wide screen without actions, chip or search, as before', () => {
+      render(signedIn());
+      expect(screen.queryByRole('banner')).toBeNull();
+    });
+
+    it('shows the count in a badge hidden from assistive technology (the name carries it), "9+" above nine, and none for 0 or an unknown count', () => {
+      const badge = () => document.querySelector('[data-component="shell-bell-badge"]');
+      for (const [count, text] of [[1, '1'], [9, '9'], [10, `${BELL_BADGE_MAX}+`], [250, `${BELL_BADGE_MAX}+`]] as const) {
+        render(bell(count));
+        expect(badge()?.textContent, String(count)).toBe(text);
+        expect(badge()?.getAttribute('aria-hidden')).toBe('true');
+        expect(screen.getByRole('link', { name: `Notifications, ${count} unread` })).toBeTruthy();
+        cleanup();
+      }
+      for (const count of [0, null]) {
+        render(bell(count));
+        expect(badge(), String(count)).toBeNull();
+        cleanup();
+      }
+    });
+
+    it('keeps the badge out of flow in a box of one size, so a count that comes, goes or reads "9+" moves nothing; no hover state of its own', async () => {
+      const source = await css();
+      const badge = rule(source, '.bellBadge');
+      expect(badge).toMatch(/position:\s*absolute;/);
+      expect(badge).toMatch(/inline-size:\s*var\(--size-icon-md\);/);
+      expect(badge).toMatch(/block-size:\s*var\(--size-icon-sm\);/);
+      expect(badge).toMatch(/pointer-events:\s*none;/);
+      expect(rule(source, '.bell')).toMatch(/position:\s*relative;/);
+      expect(source).not.toMatch(/\.bell[^{]*(:hover|\[data-hovered\])/);
     });
   });
 

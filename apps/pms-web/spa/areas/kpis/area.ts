@@ -4,7 +4,6 @@ import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { KPIS } from './copy.ts';
 import { loadMyKpis } from '../../shared/pilotKpis.ts';
-import { loadMine } from '../self-feedback/queries.ts';
 import { kpisSearch } from './model.ts';
 import { KpisPending } from './skeleton.tsx';
 
@@ -18,14 +17,7 @@ const kpisRoute = createRoute({
   staticData: { title: KPIS.title },
   // the KPI, its edit form and the add form are in the address, so any of them can be shared and Back closes it
   validateSearch: kpisSearch,
-  // The self feedback banner's read comes with the page, so a request that is open is on the screen at the first paint and moves nothing.
-  loader: {
-    handler: async ({ context }) => {
-      const [kpis] = await Promise.all([loadMyKpis(context.queryClient, context.api), loadMine(context.queryClient, context.api)]);
-      return kpis;
-    },
-    staleReloadMode: 'blocking',
-  },
+  loader: { handler: ({ context }) => loadMyKpis(context.queryClient, context.api), staleReloadMode: 'blocking' },
   pendingComponent: KpisPending,
   component: KpisPage,
 });

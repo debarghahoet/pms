@@ -7,7 +7,6 @@ import { Page, PageEmpty, PageError } from '../../shared/layout.tsx';
 import { useSearchOverlay } from '../../shared/overlay.ts';
 import { useOverlayTarget } from '../../shared/useOverlayTarget.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
-import { SelfFeedbackBanner } from '../self-feedback/slots/SelfFeedbackBanner.tsx';
 import { KpiDrawer } from './components/KpiDrawer.tsx';
 import { KpiFormDrawer } from './components/KpiFormDrawer.tsx';
 import { KpiTableCard } from './components/KpiTableCard.tsx';
@@ -50,7 +49,6 @@ export function KpisPage(): ReactNode {
       }
     >
       {outOfDate ? <PageError variant="warning" /> : null}
-      <SelfFeedbackBanner />
       {kpis.length === 0 ? (
         <PageEmpty title={KPIS.empty.title} placeholder={{ kind: 'rows' }} />
       ) : (

@@ -13,9 +13,12 @@ import { TopBar } from './TopBar.tsx';
 
 type Variant =
   /** Sign-in and outcome pages: "PMS" and Help only (12 CMP-64). */
-  | { variant: 'minimal'; nav?: never; section?: never; status?: never; search?: never; person?: never }
-  /** The signed-in frame while the session loads: the sidebar's and the top bar's shape, with nothing in them yet. */
-  | { variant: 'pending'; nav?: never; section?: never; status?: never; search?: never; person?: never }
+  | { variant: 'minimal'; nav?: never; section?: never; status?: never; search?: never; actions?: never; person?: never }
+  /**
+   * The signed-in frame while the session loads: the sidebar's and the top bar's shape, with nothing in them yet. A product whose signed-in
+   * bar holds `actions` passes their stand-ins here too (a `ShellBellStandIn`), so the bar is the same size before and after the session.
+   */
+  | { variant: 'pending'; nav?: never; section?: never; status?: never; search?: never; actions?: ReactNode; person?: never }
   /** Every signed-in screen. */
   | {
       variant: 'signed-in';
@@ -27,6 +30,11 @@ type Variant =
       status?: ReactNode;
       /** TODO(AG-09 CMP-66): GlobalSearch, between the section's name and Help (11 §8.2). */
       search?: ReactNode;
+      /**
+       * The top bar's own controls at its end, after the state chip and Help and before the person (the pilot's bell). Given, the bar is
+       * drawn on a wide screen too, so the product passes it on every page and never comes and goes (ui-standards 3.9).
+       */
+      actions?: ReactNode;
       /**
        * The person menu, asked for once where it shows: `sidebar` (the foot of the pill and of the open sidebar, from 1024 px) or `bar`
        * (the avatar at the top bar's end below it). Only one of them is in the page at a time. It also holds the tour and Help,
@@ -91,7 +99,7 @@ function motionMs(token: '--motion-base' | '--motion-slow'): number {
  * already in its final shape. The print variant waits for CMP-70 (skipped in wave 2).
  */
 export function AppShell(props: AppShellProps): ReactElement {
-  const { variant, homeHref, nav, section, status, search, person, help, banners, notice, children } = props;
+  const { variant, homeHref, nav, section, status, search, actions, person, help, banners, notice, children } = props;
   const header = useRef<HTMLElement>(null);
   const main = useRef<HTMLElement>(null);
   const framed = variant !== 'minimal';
@@ -186,7 +194,7 @@ export function AppShell(props: AppShellProps): ReactElement {
   // `shown` is the part's own end state; while moving, its first frame is the other one
   const phase = (destination: boolean): 'shown' | 'hidden' => (motion === null ? 'shown' : (motion.step === 'start') === destination ? 'hidden' : 'shown');
 
-  const barless = framed && wide && !status && !search;
+  const barless = framed && wide && !status && !search && !actions;
   useBlockSizeProperty(HEADER_SIZE_PROPERTY, () => header.current, barless);
 
   const sidebarBody = (placement: 'sidebar' | 'panel'): ReactElement => (
@@ -247,7 +255,8 @@ export function AppShell(props: AppShellProps): ReactElement {
       <div ref={column} className={styles.column}>
         <BannerStack>{banners}</BannerStack>
         {/* on a wide screen the bar is only for what has nowhere else to go: the state chip (viewing as someone), and search; Help
-            is in the sidebar's foot and the section is the page's own header, so an empty bar costs no 56 px */}
+            is in the sidebar's foot and the section is the page's own header, so an empty bar costs no 56 px; a product that has `actions`
+            (the pilot's bell) always has the bar, so it is there from the first paint */}
         {barless ? null : (
         <TopBar
           ref={header}
@@ -259,6 +268,7 @@ export function AppShell(props: AppShellProps): ReactElement {
           section={section}
           search={search}
           status={status}
+          actions={actions}
           help={framed && wide ? null : help?.('bar')}
           person={person}
         />

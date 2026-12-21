@@ -1,6 +1,6 @@
 // The route tree's frame (08 §2.6, 12 CMP-64): the root, the public layout for SCR-01 and its outcome pages, and the
 // signed-in layout, whose session bootstrap resolves before its shell paints (11 §11.4 rule 1).
-import { AppShell, Banner, RoleNav, ToastRegion } from '@pms/ui';
+import { AppShell, Banner, RoleNav, ShellBellStandIn, ToastRegion } from '@pms/ui';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   Outlet,
@@ -22,6 +22,7 @@ import { systemNotice } from './notices.tsx';
 import { MaintenancePage, NotFoundPage, RouteErrorPage } from './outcomes.tsx';
 import { PageOutlet } from './pageTransition.tsx';
 import { PersonMenu } from './personMenu.tsx';
+import { PilotBell } from './pilotBell.tsx';
 import { PRODUCT, type Product } from './product.ts';
 import { NOT_FOUND_TITLE } from './routeOutcomes.ts';
 import { hintedSession, pageHint, roleKey } from './pageHint.ts';
@@ -154,11 +155,13 @@ function SignedInLayout(): ReactNode {
   }, []);
 
   const gone = useSessionEnd(state.session, system, queryClient);
+  // the pilot's top bar holds the notifications bell on every page, in the loading frame too (a stand-in), so the bar is the same size throughout (ui-standards 3.9)
+  const pilot = (context.product ?? PRODUCT) === 'pilot';
 
   // no session and no hint (a first visit, or after sign-out): the frame's shape, with a ghost navigation (its mark is not a control), and the page's skeleton
   if (capabilities === undefined) {
     return (
-      <AppShell key="pending" variant="pending" homeHref={SITE_HOME} banners={environmentBanner()}>
+      <AppShell key="pending" variant="pending" homeHref={SITE_HOME} banners={environmentBanner()} actions={pilot ? <ShellBellStandIn /> : undefined}>
         <PageOutlet>
           <PendingPage role={roleKey(undefined)} />
         </PageOutlet>
@@ -175,6 +178,8 @@ function SignedInLayout(): ReactNode {
         variant="signed-in"
         homeHref={SITE_HOME}
         nav={<RoleNav groups={groups} current={current} />}
+        // the bell is the signed-in pilot's alone; while the session loads it is the stand-in's box
+        actions={pilot ? session ? <PilotBell api={api} pathname={location.pathname} /> : <ShellBellStandIn /> : undefined}
         // while an admin views as someone the banner under the environment's says so, once (API-347); the tour and Help are in the person menu
         person={(placement) =>
           session ? <PersonMenu api={api} session={session} placement={placement} /> : <PersonMenu api={api} session={stand} placement={placement} placeholder />
