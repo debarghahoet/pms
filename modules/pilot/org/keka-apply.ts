@@ -23,9 +23,9 @@
 // person's page names that admin. Without another admin there is no one to act for the system: `needs_review`.
 import { normalEmail, provisionPerson, type ProvisionPersonInput } from '@pms/access';
 import type { PilotKekaEventKind, PilotKekaEventStatus, PilotOverrideField } from '@pms/contracts/api';
-import { isAppError } from '@pms/platform/errors';
+import { AppError, isAppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
-import { allowedDomains, audit, deactivate, prepare, type Stmt, wsAll, wsFirst, wsRead, wsWrite, type WsContext } from '@pms/workspace';
+import { allowedDomains, audit, deactivate, noLoopGuard, prepare, type Stmt, stillActiveGuard, wsAll, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard } from '@pms/workspace';
 import { managerUpdateStmts, unitAssignStmts } from './assign.ts';
 import { type DepartmentRow, type KekaEmployee, matchDepartment } from './keka-employee.ts';
 
@@ -33,6 +33,10 @@ export interface EventInfo {
   readonly eventType: string;
   /** Keka's employee id. */
   readonly hrSystemId: string;
+  /** Set when an admin re-processed an earlier event row: the row's id, kept in the new row's details. */
+  readonly replayOf?: string | undefined;
+  /** What we made of `eventType` (`added`, `updated`, `exited`), kept in the row's details as `kind`; absent when unmapped. */
+  readonly kind?: PilotKekaEventKind | undefined;
 }
 
 export interface Outcome {
@@ -63,7 +67,7 @@ export function eventStmt(ctx: WsContext, info: EventInfo, status: PilotKekaEven
       hid: info.hrSystemId.slice(0, 100),
       status,
       summary: summary.slice(0, 300),
-      details: JSON.stringify(details),
+      details: JSON.stringify({ ...details, ...(info.kind === undefined ? {} : { kind: info.kind }), ...(info.replayOf === undefined ? {} : { replayOf: info.replayOf }) }),
       now: ctx.now,
     },
   );
@@ -80,10 +84,13 @@ export async function record(
   status: PilotKekaEventStatus,
   summary: string,
   details: Details = {},
-  subject?: { readonly personId: string; readonly fields: readonly string[]; readonly changes?: readonly Stmt[] },
+  subject?: { readonly personId: string; readonly fields: readonly string[]; readonly changes?: readonly Stmt[]; readonly guards?: readonly WsGuard[] },
 ): Promise<Outcome> {
   const changes = [...(subject?.changes ?? []), eventStmt(ctx, info, status, summary, details)];
-  await wsWrite(ctx, changes, subject === undefined || subject.fields.length === 0 ? {} : { audit: ingestAudit(ctx, subject.personId, subject.fields) });
+  await wsWrite(ctx, changes, {
+    ...(subject === undefined || subject.fields.length === 0 ? {} : { audit: ingestAudit(ctx, subject.personId, subject.fields) }),
+    ...(subject?.guards === undefined || subject.guards.length === 0 ? {} : { guards: subject.guards }),
+  });
   return { status, summary };
 }
 
@@ -134,13 +141,41 @@ async function managerFor(ctx: WsContext, emp: KekaEmployee): Promise<{ id: stri
   return row ?? 'unmatched';
 }
 
-function kekaValueStmt(ctx: WsContext, personId: string, field: PilotOverrideField, value: string): Stmt {
+/** Keka's current value beside an override, or NULL when Keka agrees with it or has no usable value ("Reset to Keka" applies this, so it must never be stale). */
+function kekaValueStmt(ctx: WsContext, personId: string, field: PilotOverrideField, value: string | null): Stmt {
   return prepare(ctx.db, `UPDATE pilot_org_override SET keka_value = :val, updated_at = :now, version = version + 1 WHERE person_id = :p AND field = :field`, {
     p: personId,
     field,
-    val: value.slice(0, 200),
+    val: value === null ? null : value.slice(0, 200),
     now: ctx.now,
   });
+}
+
+const stale = (reason: string): AppError => new AppError('CONFLICT_STALE', { reason });
+
+/**
+ * The write's own check, in its transaction, that nobody pinned these fields since they were read: an admin's change
+ * (which stamps the override) between Keka's read and Keka's write must win, so Keka's write fails and is retried.
+ */
+function noOverrideGuard(tag: string, personId: string, fields: readonly PilotOverrideField[]): WsGuard {
+  const names = fields.map((_, i) => `:g${tag}F${i}`).join(', ');
+  return {
+    ok: `NOT EXISTS (SELECT 1 FROM pilot_org_override WHERE person_id = :g${tag}P AND field IN (${names}))`,
+    params: { [`g${tag}P`]: personId, ...Object.fromEntries(fields.map((f, i) => [`g${tag}F${i}`, f])) },
+    error: () => stale('override_set'),
+  };
+}
+
+/** A department move strands a pod, a position or a headship: none may be open when the write runs. */
+function noStrandedWorkGuard(personId: string, departmentId: string | null): WsGuard {
+  return {
+    ok: `NOT EXISTS (SELECT 1 FROM person_org_unit WHERE person_id = :gMvP AND kind = 'pod' AND valid_to IS NULL)
+         AND NOT EXISTS (SELECT 1 FROM pilot_position_assignment WHERE person_id = :gMvP)
+         AND NOT EXISTS (SELECT 1 FROM org_unit_head h JOIN org_unit u ON u.id = h.org_unit_id WHERE h.head_person_id = :gMvP AND h.valid_to IS NULL AND u.kind = 'department')
+         AND EXISTS (SELECT 1 FROM person WHERE id = :gMvP AND department_id IS :gMvD)`,
+    params: { gMvP: personId, gMvD: departmentId },
+    error: () => stale('department_move_blocked'),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -178,6 +213,7 @@ async function createPerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo):
   const flags: string[] = [];
   const dept = matchDepartment(rows, emp);
   if (dept.kind === 'unmatched') flags.push('department_unmatched');
+  if (dept.kind === 'unreadable') flags.push('department_unreadable');
   if (manager === 'unmatched') flags.push('manager_unmatched');
   const adminId = await nominalAdmin(ctx, null);
   if (adminId === null) return record(ctx, info, 'needs_review', 'No admin exists to act for the system, so no one was created.', { reason: 'no_admin' });
@@ -209,8 +245,8 @@ async function createPerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo):
 }
 
 async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, person: PersonRow): Promise<Outcome> {
-  const [overrideRows, podRows, positionRows, lineRows] = await wsRead(ctx, [
-    prepare(ctx.db, `SELECT field FROM pilot_org_override WHERE person_id = :p`, { p: person.id }),
+  const [overrideRows, podRows, positionRows, lineRows, headRows] = await wsRead(ctx, [
+    prepare(ctx.db, `SELECT field, keka_value FROM pilot_org_override WHERE person_id = :p`, { p: person.id }),
     prepare(ctx.db, `SELECT 1 AS hit FROM person_org_unit WHERE person_id = :p AND kind = 'pod' AND valid_to IS NULL LIMIT 1`, { p: person.id }),
     prepare(ctx.db, `SELECT 1 AS hit FROM pilot_position_assignment WHERE person_id = :p LIMIT 1`, { p: person.id }),
     prepare(
@@ -219,9 +255,17 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
           AND valid_from <= :today AND (valid_to IS NULL OR valid_to > :today) ORDER BY valid_from DESC LIMIT 1`,
       { p: person.id, today: ctx.today },
     ),
+    prepare(
+      ctx.db,
+      `SELECT 1 AS hit FROM org_unit_head h JOIN org_unit u ON u.id = h.org_unit_id WHERE h.head_person_id = :p AND h.valid_to IS NULL AND u.kind = 'department' LIMIT 1`,
+      { p: person.id },
+    ),
   ]);
   const overrides = new Set((overrideRows ?? []).map((r) => String(r.field)));
-  const hasPodOrPosition = (podRows?.length ?? 0) > 0 || (positionRows?.length ?? 0) > 0 || overrides.has('pod') || overrides.has('position');
+  const storedKeka = new Map((overrideRows ?? []).map((r) => [String(r.field), r.keka_value === null || r.keka_value === undefined ? null : String(r.keka_value)] as const));
+  // A department move would strand a pod, a position, or the headship of the department the person leaves.
+  const blocksDepartmentMove =
+    (podRows?.length ?? 0) > 0 || (positionRows?.length ?? 0) > 0 || (headRows?.length ?? 0) > 0 || overrides.has('pod') || overrides.has('position');
   const currentManager = lineRows?.[0]?.manager_person_id === undefined ? null : String(lineRows[0].manager_person_id);
 
   const changes: Stmt[] = [];
@@ -234,22 +278,33 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
     applied.push('link');
   }
 
+  const guards: WsGuard[] = [];
+  /** Keeps `keka_value` beside an override equal to what Keka says now, or NULL: written only when it differs from what is stored. */
+  const keepKekaValue = (field: PilotOverrideField, value: string | null): void => {
+    if ((storedKeka.get(field) ?? null) !== (value === null ? null : value.slice(0, 200))) changes.push(kekaValueStmt(ctx, person.id, field, value));
+  };
+
   // Department. No department in Keka's answer is no information, never "remove it".
   const deptRows = await departments(ctx);
   const dept = matchDepartment(deptRows, emp);
   if (dept.kind === 'unmatched') flags.push('department_unmatched');
-  else if (dept.kind === 'found' && dept.id !== person.department_id) {
-    if (overrides.has('department')) {
-      // The matched department's own name: it is what "Reset to Keka" resolves (by id, Keka id or name), whichever way it matched.
-      changes.push(kekaValueStmt(ctx, person.id, 'department', deptRows.find((r) => r.id === dept.id)?.name ?? ''));
-      skipped.push('department');
-    } else if (hasPodOrPosition) {
+  else if (dept.kind === 'unreadable') flags.push('department_unreadable');
+  const keka = dept.kind === 'found' ? dept.id : null;
+  if (overrides.has('department')) {
+    // The matched department's own name: it is what "Reset to Keka" resolves (by id, Keka id or name), whichever way it matched.
+    // Cleared when Keka agrees with the admin's pin or says nothing usable, so a reset never applies a value Keka no longer has.
+    const differs = keka !== null && keka !== person.department_id;
+    keepKekaValue('department', differs ? (deptRows.find((r) => r.id === keka)?.name ?? null) : null);
+    if (differs) skipped.push('department');
+  } else if (keka !== null && keka !== person.department_id) {
+    if (blocksDepartmentMove) {
       flags.push('department_move_blocked');
     } else {
       changes.push(
-        prepare(ctx.db, `UPDATE person SET department_id = :d, updated_at = :now, version = version + 1 WHERE id = :p`, { d: dept.id, now: ctx.now, p: person.id }),
-        ...unitAssignStmts(ctx, person.id, 'department', dept.id, 'load'),
+        prepare(ctx.db, `UPDATE person SET department_id = :d, updated_at = :now, version = version + 1 WHERE id = :p`, { d: keka, now: ctx.now, p: person.id }),
+        ...unitAssignStmts(ctx, person.id, 'department', keka, 'load'),
       );
+      guards.push(noOverrideGuard('Dept', person.id, ['department', 'pod', 'position']), noStrandedWorkGuard(person.id, person.department_id));
       applied.push('department');
     }
   }
@@ -257,14 +312,18 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   // Manager. Same: no `reportsTo` in Keka's answer changes nothing.
   const manager = await managerFor(ctx, emp);
   if (manager === 'unmatched') flags.push('manager_unmatched');
-  else if (manager !== null && manager.id !== currentManager) {
-    if (overrides.has('manager')) {
-      changes.push(kekaValueStmt(ctx, person.id, 'manager', emp.reportsToId ?? ''));
-      skipped.push('manager');
-    } else if (await wouldCycle(ctx, person.id, manager.id)) {
+  const kekaManager = manager === null || manager === 'unmatched' ? null : manager.id;
+  if (overrides.has('manager')) {
+    const differs = kekaManager !== null && kekaManager !== currentManager;
+    keepKekaValue('manager', differs ? emp.reportsToId : null);
+    if (differs) skipped.push('manager');
+  } else if (kekaManager !== null && kekaManager !== currentManager) {
+    if (await wouldCycle(ctx, person.id, kekaManager)) {
       flags.push('manager_cycle');
     } else {
-      changes.push(...managerUpdateStmts(ctx, person.id, manager.id));
+      changes.push(...managerUpdateStmts(ctx, person.id, kekaManager));
+      // In the write's own transaction: no pin since the read, the manager still here, and no loop made by a write that ran meanwhile.
+      guards.push(noOverrideGuard('Mgr', person.id, ['manager']), stillActiveGuard('Keka', kekaManager), noLoopGuard(ctx, 'Keka', kekaManager, [person.id]));
       applied.push('manager');
     }
   }
@@ -276,7 +335,7 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   const summary = parts.length === 0 ? 'Already up to date.' : `${parts.join('; ')}.`.replace(/^./, (c) => c.toUpperCase());
   const fields = [...applied.filter((f) => f !== 'link'), ...skipped];
   const audited = fields.length > 0 ? fields : applied.includes('link') ? ['link'] : [];
-  return record(ctx, info, status, summary, { applied, skippedOverrides: skipped, flags }, { personId: person.id, fields: audited, changes });
+  return record(ctx, info, status, summary, { applied, skippedOverrides: skipped, flags }, { personId: person.id, fields: audited, changes, guards });
 }
 
 /** Making `managerId` the manager of `personId` makes a cycle when `managerId` is already below them. */

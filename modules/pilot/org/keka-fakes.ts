@@ -67,7 +67,7 @@ export function fakeKeka(): FakeKeka {
   return state;
 }
 
-/** A Keka employee in the shape the reader expects (Keka's documented fields; department and status per the reader's assumptions). */
+/** A Keka employee in the shape the reader expects (Keka's documented fields; the status per the reader's assumption). */
 export function kekaEmployee(
   id: string,
   o: { email?: string; name?: string; department?: string; reportsTo?: string; relieved?: boolean; title?: string; joined?: string } = {},
@@ -77,7 +77,15 @@ export function kekaEmployee(
     email: o.email ?? `${id.toLowerCase()}@synthetic.example`,
     displayName: o.name ?? `Keka Person ${id}`,
     jobTitle: { identifier: 'jt', title: o.title ?? 'Engineer' },
-    ...(o.department === undefined ? {} : { department: { id: `kd-${o.department}`, name: o.department } }),
+    // Keka's EmployeeProfile has no department field: the department is one of `groups` ({id, title, groupType}, the type an
+    // unlabelled integer), among others such as a location.
+    groups:
+      o.department === undefined
+        ? []
+        : [
+            { id: 'kg-loc', title: 'Pune', groupType: 3 },
+            { id: `kd-${o.department}`, title: o.department, groupType: 1 },
+          ],
     ...(o.reportsTo === undefined ? {} : { reportsTo: { id: o.reportsTo, firstName: 'X', lastName: 'Y', email: `${o.reportsTo.toLowerCase()}@synthetic.example` } }),
     employmentStatus: o.relieved === true ? 1 : 0,
     joiningDate: o.joined ?? '2025-03-01T00:00:00',

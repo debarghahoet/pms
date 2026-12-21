@@ -97,6 +97,9 @@ describe('the body', () => {
       json({ ...good, employeeIndentifier: undefined }),
       json({ ...good, employeeIndentifier: '../../etc/passwd' }),
       json({ ...good, employeeIndentifier: 'a b' }),
+      json({ ...good, employeeIndentifier: '.' }),
+      json({ ...good, employeeIndentifier: '..' }),
+      json({ ...good, employeeIndentifier: '...' }),
       json({ ...good, employeeIndentifier: 'x'.repeat(101) }),
       json({ ...good, employeeIndentifier: 12 }),
       json({ ...good, eventType: '' }),
@@ -151,9 +154,21 @@ describe('what it answers', () => {
     expect(evs.map((e) => e.status)).toEqual(['failed', 'applied']);
   });
 
-  it('says it is not configured, without a body that names what is missing', async () => {
-    const err = await handleKekaWebhook(asKeka(json(good)), { env: { KEKA_WEBHOOK_KEY: KEY }, context: async () => asSystem(await org.ctx(org.admin)) }).catch((e: unknown) => e);
-    expect(err).toMatchObject({ code: 'INTERNAL' });
-    expect(String((err as Error).message)).toBe('INTERNAL');
+  it('says it is not configured with a bare 500, and records a failed event that says why', async () => {
+    const answer = await handleKekaWebhook(asKeka(json({ ...good, employeeIndentifier: 'K-NC' })), { env: { KEKA_WEBHOOK_KEY: KEY }, context: async () => asSystem(await org.ctx(org.admin)) });
+    expect(answer).toEqual({ httpStatus: 500, body: { ok: false, status: 'failed' } });
+    const [ev] = await rows<{ status: string; summary: string; details_json: string }>(`SELECT status, summary, details_json FROM pilot_keka_event WHERE hr_system_id = 'K-NC'`);
+    expect(ev).toMatchObject({ status: 'failed', summary: "Keka's API credentials are not set on this site." });
+    expect(JSON.parse(ev!.details_json)).toEqual({ code: 'keka_not_configured' });
+  });
+
+  it('records a 403 from Keka as a refusal about the API key scope and answers 500, so Keka retries', async () => {
+    const keka = fakeKeka();
+    keka.queue.push({ status: 403 });
+    const answer = await handle(asKeka(json({ ...good, employeeIndentifier: 'K-403' })), keka);
+    expect(answer).toEqual({ httpStatus: 500, body: { ok: false, status: 'failed' } });
+    const [ev] = await rows<{ summary: string; details_json: string }>(`SELECT summary, details_json FROM pilot_keka_event WHERE hr_system_id = 'K-403'`);
+    expect(ev!.summary).toBe('Keka refused access: the API key lacks the Employee And Org Information scope.');
+    expect(JSON.parse(ev!.details_json)).toMatchObject({ code: 'keka_forbidden', status: 403 });
   });
 });

@@ -15,12 +15,23 @@ export interface KekaEmployee {
   readonly designation: string | null;
   readonly departmentId: string | null;
   readonly departmentName: string | null;
+  /**
+   * Keka's `groups[]` ({id, title, groupType}) that were NOT recognisably a department by their type. Keka documents the
+   * employee's department only here, and `groupType` is an unlabelled integer (0-9), so which group is the department is
+   * found by matching against our departments (`matchDepartment`), never by the integer.
+   */
+  readonly groups: readonly KekaGroup[];
   /** The id of `reportsTo`, the primary manager. */
   readonly reportsToId: string | null;
   /** `YYYY-MM-DD`, when Keka gave a usable date. */
   readonly joinedOn: string | null;
   /** True when Keka says the person has been relieved (`employmentStatus` 1 or "Relieved"). ASSUMPTION: see parse. */
   readonly relieved: boolean;
+}
+
+export interface KekaGroup {
+  readonly id: string | null;
+  readonly title: string | null;
 }
 
 export interface KekaDepartment {
@@ -63,28 +74,36 @@ function dateOf(v: unknown): string | null {
 }
 
 /**
- * The department: ASSUMPTION (unverified) that it is any of `department` (a name or an object), `departmentName`,
- * `departmentId`, or an entry of `groups` whose type says "department". Keka's group types are listed at /hris/grouptypes.
+ * The department. Keka's EmployeeProfile has no department field: the documented place is `groups[]`, each
+ * {id, title, groupType}, where `groupType` is an unlabelled integer (0-9; /hris/grouptypes lists the types). So:
+ * - a group whose type NAMES a department (an object or a string saying "department", which the docs don't show but a
+ *   tenant may send) is the department;
+ * - every other group is kept in `groups`, and `matchDepartment` finds the department among them by id or title;
+ * - `department`, `departmentName` and `departmentId` are read too, in case a tenant sends them, but nothing relies on them.
  */
-function departmentOf(o: Obj): { id: string | null; name: string | null } {
+function departmentOf(o: Obj): { id: string | null; name: string | null; groups: KekaGroup[] } {
   let id = idOf(o.departmentId) ?? idOf(o.departmentIdentifier);
   let name = text(o.departmentName, 200);
   if (o.department !== undefined) {
     id ??= isObj(o.department) ? idOf(o.department) : null;
     name ??= nameOf(o.department);
   }
-  if (id === null && name === null && Array.isArray(o.groups)) {
-    for (const g of o.groups) {
+  const groups: KekaGroup[] = [];
+  if (Array.isArray(o.groups)) {
+    for (const g of o.groups.slice(0, 50)) {
       if (!isObj(g)) continue;
       const kind = isObj(g.groupType) ? nameOf(g.groupType) : typeof g.groupType === 'string' ? g.groupType : null;
-      if (kind !== null && /department/i.test(kind)) {
-        id = idOf(g.id);
-        name = nameOf(g.title) ?? nameOf(g.name);
-        break;
+      const gid = idOf(g.id);
+      const title = nameOf(g.title) ?? nameOf(g.name);
+      if (kind !== null && /department/i.test(kind) && id === null && name === null) {
+        id = gid;
+        name = title;
+      } else if (gid !== null || title !== null) {
+        groups.push({ id: gid, title });
       }
     }
   }
-  return { id, name };
+  return { id, name, groups };
 }
 
 /**
@@ -115,6 +134,7 @@ export function parseKekaEmployee(body: unknown): KekaEmployee | null {
     designation: nameOf(o.jobTitle) ?? text(o.designation, 120),
     departmentId: dept.id,
     departmentName: dept.name,
+    groups: dept.groups,
     reportsToId: isObj(o.reportsTo) ? idOf(o.reportsTo) : null,
     joinedOn: dateOf(o.joiningDate),
     relieved: isRelieved(o.employmentStatus),
@@ -160,7 +180,9 @@ export const KEKA_EVENT_KINDS: Readonly<Record<string, PilotKekaEventKind>> = {
 };
 
 export function classifyKekaEvent(eventType: string): PilotKekaEventKind | null {
-  return KEKA_EVENT_KINDS[eventType.toLowerCase().replace(/[^a-z0-9]/g, '')] ?? null;
+  const key = eventType.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // An own key only: 'constructor' and 'toString' are on every object and are not event names.
+  return Object.hasOwn(KEKA_EVENT_KINDS, key) ? (KEKA_EVENT_KINDS[key] ?? null) : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -172,22 +194,50 @@ export interface DepartmentRow {
   readonly hr_system_id: string | null;
 }
 
-export type DepartmentMatch = { readonly kind: 'none' } | { readonly kind: 'unmatched' } | { readonly kind: 'found'; readonly id: string };
+/**
+ * `none`: Keka gave no department and no groups. `unreadable`: it gave groups, but none (or more than one) is one of our
+ * departments, so which is the department can't be told. `unmatched`: Keka named a department we don't have.
+ */
+export type DepartmentMatch =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'unreadable' }
+  | { readonly kind: 'unmatched' }
+  | { readonly kind: 'found'; readonly id: string };
+
+function byIdOrName(rows: readonly DepartmentRow[], id: string | null, name: string | null): string | null {
+  if (id !== null) {
+    const byId = rows.find((r) => r.hr_system_id === id);
+    if (byId !== undefined) return byId.id;
+  }
+  if (name !== null) {
+    const wanted = name.toLowerCase();
+    const named = rows.filter((r) => r.name.toLowerCase() === wanted);
+    if (named.length === 1 && named[0] !== undefined) return named[0].id;
+  }
+  return null;
+}
 
 /**
- * Keka's department id first (`org_unit.hr_system_id`), then its name, case-insensitive; a name that fits two
- * departments is unmatched, not guessed. Nothing creates a department: an unmatched one is for a person to fix.
+ * A department Keka names outright (`departmentId`/`departmentName`): its id first (`org_unit.hr_system_id`), then its
+ * name, case-insensitive; a name that fits two departments is unmatched, not guessed. Otherwise the employee's `groups`:
+ * each is tried the same way, and exactly one distinct department among them is the answer (a location or cost-centre
+ * group matches nothing of ours); none or several is `unreadable`. Nothing creates a department.
  */
-export function matchDepartment(rows: readonly DepartmentRow[], emp: Pick<KekaEmployee, 'departmentId' | 'departmentName'>): DepartmentMatch {
-  if (emp.departmentId === null && emp.departmentName === null) return { kind: 'none' };
-  if (emp.departmentId !== null) {
-    const byId = rows.find((r) => r.hr_system_id === emp.departmentId);
-    if (byId !== undefined) return { kind: 'found', id: byId.id };
+export function matchDepartment(
+  rows: readonly DepartmentRow[],
+  emp: Pick<KekaEmployee, 'departmentId' | 'departmentName'> & { readonly groups?: readonly KekaGroup[] },
+): DepartmentMatch {
+  if (emp.departmentId !== null || emp.departmentName !== null) {
+    const hit = byIdOrName(rows, emp.departmentId, emp.departmentName);
+    return hit === null ? { kind: 'unmatched' } : { kind: 'found', id: hit };
   }
-  if (emp.departmentName !== null) {
-    const wanted = emp.departmentName.toLowerCase();
-    const named = rows.filter((r) => r.name.toLowerCase() === wanted);
-    if (named.length === 1 && named[0] !== undefined) return { kind: 'found', id: named[0].id };
+  const groups = emp.groups ?? [];
+  if (groups.length === 0) return { kind: 'none' };
+  const hits = new Set<string>();
+  for (const g of groups) {
+    const hit = byIdOrName(rows, g.id, g.title);
+    if (hit !== null) hits.add(hit);
   }
-  return { kind: 'unmatched' };
+  const [only] = [...hits];
+  return hits.size === 1 && only !== undefined ? { kind: 'found', id: only } : { kind: 'unreadable' };
 }
