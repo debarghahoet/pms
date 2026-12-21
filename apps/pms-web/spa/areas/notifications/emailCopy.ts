@@ -8,13 +8,19 @@ export const EMAIL_SETTINGS = {
   mode: {
     send: "Email is on. Reminders and requests go to people's work addresses.",
     allowlist: 'Test mode. Email goes only to the addresses on the allowed list; everyone else is held back.',
-    capture: 'Email is not being sent from here. Messages are kept below so you can see what would go out.',
+    capture: 'Email is not sent from this site. What would have gone out is kept, not sent, and counted below.',
     paused: 'Email is paused. Nothing is sent until you resume it.',
   } satisfies Record<PilotEmailMode | 'paused', string>,
   counts: { pending: 'Waiting', sent: 'Sent', failed: 'Failed', captured: 'Kept, not sent', suppressed: 'Held back' },
+  /** Sending is a setting saved the moment it is chosen: a choice of two (a radio group, ui-standards), "Switching…" while it is on its way, and the reason when it is view only. */
   pause: {
-    label: 'Pause all email',
-    description: 'While paused, nothing is sent. What would have gone out is held back, not sent later. Notifications in the app are not affected.',
+    label: 'Sending',
+    on: 'On',
+    paused: 'Paused',
+    /** The guidance line is one line in all three states (this, "Switching…" and "View only"), so choosing moves nothing; the longer reasons are the dialog's. */
+    description: 'What is held back is not sent later.',
+    switching: 'Switching…',
+    viewOnly: 'View only',
     notSaved: "That couldn't be saved. Try again.",
   },
   confirm: {

@@ -77,7 +77,7 @@ describe('My KPIs', () => {
     expect(drawer.textContent).toContain('Excellent delivery.');
   });
 
-  it('saves a check-in for this month, and asks for what is missing first', async () => {
+  it("saves the check-in that is owed (last month's, still open on 9 December), and asks for what is missing first", async () => {
     const saved: unknown[] = [];
     const worker = signedIn({}, { ...mineOf(), ...on(PILOT_KPI_ENDPOINTS['API-375'], ({ params, body }) => (saved.push({ params, body }), { id: params.id, version: 2 })) });
     const second = MINE.assigned[1]?.id ?? '';
@@ -88,7 +88,8 @@ describe('My KPIs', () => {
     expect(drawer.textContent).toContain(KPI_DRAWER.note.missing);
     await act(() => fireEvent.change(within(drawer).getByLabelText(KPI_DRAWER.note.comment), { target: { value: 'Reviews are quick.' } }));
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.note.save })));
-    await waitFor(() => expect(saved).toEqual([{ params: { id: second, month: '2026-12' }, body: { comment: 'Reviews are quick.' } }]));
+    // nothing written yet on 9 December: November's check-in is still owed (to 31 December), so the drawer opens on it
+    await waitFor(() => expect(saved).toEqual([{ params: { id: second, month: '2026-11' }, body: { comment: 'Reviews are quick.' } }]));
   });
 
   it("adds one's own KPI with a period and check-ins that start as the team's, in a drawer opened by `?add=1`", async () => {
@@ -139,5 +140,30 @@ describe('My KPIs', () => {
     expect(drawer.textContent).toContain(KPI_DRAWER.note.heading('Nov–Dec 2026'));
     expect(drawer.textContent).toContain(KPI_DRAWER.note.state.toWrite);
     expect(drawer.textContent).toContain(KPI_DRAWER.history.cadence('bimonthly')); // "Check-ins: Every 2 months", the head of History
+  });
+  it("opens on the block the check-in is owed for, not always on this month: last month's while it is open, the due block of a quarter, a written month of a block", async () => {
+    const note = (month: string) => ({ month, comment: `Written for ${month}.`, at: '2026-12-02T05:30:00.000Z' });
+    const heading = async (view: ReturnType<typeof viewOf>, title: string) => {
+      await open(`/kpis?kpi=${view.assigned[0]?.id}`, signedIn({}, mineOf(view)));
+      const drawer = await screen.findByRole('dialog', { name: title });
+      const text = drawer.textContent ?? '';
+      const field = within(drawer).getByLabelText(KPI_DRAWER.note.comment) as HTMLTextAreaElement;
+      cleanup();
+      return { text, value: field.value };
+    };
+    // monthly: December written, November not, on 9 December: November is owed (to 31 December), so the drawer opens on it, empty and "To write"
+    const monthly = await heading(viewOf({ assigned: [kpi(1, 'Monthly one', { notes: [note('2026-12')] })] }), 'Monthly one');
+    expect(monthly.text).toContain(KPI_DRAWER.note.heading('November 2026'));
+    expect(monthly.text).toContain(KPI_DRAWER.note.state.toWrite);
+    expect(monthly.value).toBe('');
+    // quarterly: on 20 January the Oct–Dec block is still owed; it must not open on Jan–Mar ("Not due yet")
+    const quarterly = await heading(viewOf({ today: '2027-01-20', window: { current: '2027-01', previous: '2026-12' }, assigned: [kpi(1, 'Quarterly one', { checkin: 'quarterly' })] }), 'Quarterly one');
+    expect(quarterly.text).toContain(KPI_DRAWER.note.heading('Oct–Dec 2026'));
+    expect(quarterly.text).toContain(KPI_DRAWER.note.state.toWrite);
+    expect(quarterly.text).not.toContain(KPI_DRAWER.note.state.notDue);
+    // bimonthly, written in November, opened in December: nothing is owed, so it opens on November, where the words are, not on an empty December
+    const bimonthly = await heading(viewOf({ assigned: [kpi(1, 'Bimonthly one', { checkin: 'bimonthly', notes: [note('2026-11')] })] }), 'Bimonthly one');
+    expect(bimonthly.text).toContain(KPI_DRAWER.note.state.written);
+    expect(bimonthly.value).toBe('Written for 2026-11.');
   });
 });

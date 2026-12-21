@@ -6,7 +6,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { KPI_DRAWER, monthName, periodName, periodWord } from '../copy.ts';
-import { blockState, lastMonthOf, noteOf, ratingOf, writableMonths } from '../model.ts';
+import { blockState, checkinForRating, noteOf, ratingOf, startMonth, writableMonths } from '../model.ts';
 import { useSaveNote, useSaveRating } from '../mutations.ts';
 import { History } from './History.tsx';
 import styles from './kpis.module.css';
@@ -37,7 +37,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
   const writes = view.isSelf ? 'note' : view.canRate ? 'rating' : null;
   const months = writableMonths(kpi, view.window);
   const rateable = view.canRate ? kpi.ratingOpen : [];
-  const [month, setMonth] = useState(view.window.current);
+  const [month, setMonth] = useState(() => startMonth(kpi, view, months));
   const [periodId, setPeriodId] = useState(rateable.at(-1) ?? '');
   const targetPeriod = rateable.includes(periodId) ? periodId : (rateable.at(-1) ?? '');
   const open = writes === 'note' ? months.includes(month) : writes === 'rating' && targetPeriod !== '';
@@ -83,7 +83,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
   const person = view.person.displayName;
   const origin = kpi.origin === 'assigned' ? words.assignedBy(kpi.createdBy.displayName) : view.isSelf ? words.own : words.ownOf(kpi.createdBy.displayName);
   const leaveOut = open && writes === 'note' ? [month] : [];
-  const theirNote = noteOf(kpi, lastMonthOf(targetPeriod)) ?? noteOf(kpi, view.window.current);
+  const { note: theirNote, label: theirBlock } = checkinForRating(kpi, targetPeriod);
 
   return (
     <Drawer
@@ -144,7 +144,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
         {open && writes === 'rating' ? (
           <Block title={words.rating.heading(targetPeriod)}>
             <div className={styles.entry}>
-              <Muted>{words.rating.theirNote(person, theirNote?.month ?? view.window.current)}</Muted>
+              <Muted>{words.rating.theirNote(person, theirBlock)}</Muted>
               {theirNote === undefined ? (
                 <Muted>{words.rating.noNote}</Muted>
               ) : (

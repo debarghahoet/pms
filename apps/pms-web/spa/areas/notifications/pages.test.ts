@@ -7,6 +7,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openApp } from '../../testing/app.ts';
 import { apiError, on, signedIn } from '../../testing/fakeWorker.ts';
+import { mineOf } from '../kpis/fixtures.ts';
 import { mineAnswer } from '../self-feedback/fixtures.ts';
 import { NOTIFICATIONS as COPY } from './copy.ts';
 import { RUN_REMINDERS as RUN } from './runCopy.ts';
@@ -60,6 +61,26 @@ describe('Notifications: the page', () => {
     expect(rows[3]?.textContent).not.toContain('Due');
     await click(screen.getByRole('radio', { name: COPY.switch.unread }));
     await waitFor(() => expect(within(list()).getAllByRole('listitem')).toHaveLength(2));
+  });
+
+  it("draws the loading frame with the view the address asks for selected, so it does not glide when the list lands (/notifications?show=all)", async () => {
+    let answer: () => void = () => undefined;
+    const ready = new Promise<void>((resolve) => (answer = resolve));
+    const answers = inboxAnswers(ITEMS);
+    const worker = signedIn(manager, { ...mineOf(), ...answers, ...on(PILOT_NOTIFY_ENDPOINTS['API-405'], () => ready.then(() => ({ items: ITEMS, unread: unreadOf(ITEMS) }))) });
+    const { router } = await openApp('/kpis', worker, 'pilot');
+    act(() => {
+      void router.navigate({ href: '/notifications?show=all' });
+    });
+    await act(() => vi.advanceTimersByTimeAsync(350));
+    const region = document.querySelector('main [aria-busy="true"]');
+    expect(region?.getAttribute('data-skeleton')).toBe('shown');
+    const views = within(region as HTMLElement);
+    expect(views.getByRole('radio', { name: COPY.switch.all, hidden: true }).getAttribute('aria-checked')).toBe('true');
+    expect(views.getByRole('radio', { name: COPY.switch.unread, hidden: true }).getAttribute('aria-checked')).toBe('false');
+    act(() => answer());
+    await waitFor(() => expect(document.querySelector('main [aria-busy]')).toBeNull());
+    expect(screen.getByRole('radio', { name: COPY.switch.all }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('reads the inbox once for both views: the switch asks the server for nothing', async () => {
