@@ -3,7 +3,8 @@
 // `eventType` and `subDomain`, form-encoded per its docs and JSON in its examples, so the webhook accepts both. All
 // exported names start with `Pilot` or `PILOT_` to avoid clashes in contracts' `export *`.
 import { z } from 'zod';
-import { Count, Instant } from './http.ts';
+import { Count, Id, Instant } from './http.ts';
+import { PilotKekaEventStatus } from './pilot-org.ts';
 import type { WsEndpoint } from './ws-org.ts';
 
 /** The webhook body is three short fields; anything above this is refused before authentication. */
@@ -71,6 +72,12 @@ export const PilotKekaSyncReport = z.strictObject({
 });
 export type PilotKekaSyncReport = z.infer<typeof PilotKekaSyncReport>;
 
+/** API-404: the new row's outcome, from re-processing one event row. */
+export const PilotKekaReplayResult = z.strictObject({ status: PilotKekaEventStatus, summary: z.string().max(300) });
+export type PilotKekaReplayResult = z.infer<typeof PilotKekaReplayResult>;
+
 export const PILOT_KEKA_ENDPOINTS = {
   'API-403': { id: 'API-403', method: 'POST', path: '/api/v1/pilot/org/keka/sync-preview', response: PilotKekaSyncReport },
+  /** An admin re-processes one `failed` or `needs_review` event: Keka's current state for that employee is applied again. */
+  'API-404': { id: 'API-404', method: 'POST', path: '/api/v1/pilot/org/keka/events/:id/replay', params: z.strictObject({ id: Id }), response: PilotKekaReplayResult },
 } as const satisfies Record<string, WsEndpoint>;

@@ -21,8 +21,15 @@ interface PersonRow {
   readonly hr_system_id: string | null;
   readonly work_email: string;
   readonly status: string;
+  readonly suspended: number;
+  readonly display_name: string;
   readonly department_id: string | null;
 }
+
+/** Who can be a manager here: the apply's rule (`managerFor`). */
+const canManage = (p: PersonRow): boolean => ['active', 'on_notice', 'pre_joining'].includes(p.status) && p.suspended === 0;
+/** People who are still part of the workspace, so a Keka list that lacks them is news. */
+const stillHere = (p: PersonRow): boolean => p.status === 'active' || p.status === 'on_notice';
 
 export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions = {}): Promise<PilotKekaSyncReport> {
   if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
@@ -47,7 +54,7 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
 
   const [unitRows, personRows, overrideRows, podRows, positionRows, lineRows] = await wsRead(ctx, [
     prepare(ctx.db, `SELECT id, name, hr_system_id FROM org_unit WHERE kind = 'department' AND archived = 0`),
-    prepare(ctx.db, `SELECT id, hr_system_id, work_email, status, department_id FROM person`),
+    prepare(ctx.db, `SELECT id, hr_system_id, work_email, status, suspended, display_name, department_id FROM person`),
     prepare(ctx.db, `SELECT person_id, field FROM pilot_org_override`),
     prepare(ctx.db, `SELECT DISTINCT person_id FROM person_org_unit WHERE kind = 'pod' AND valid_to IS NULL`),
     prepare(ctx.db, `SELECT DISTINCT person_id FROM pilot_position_assignment`),
@@ -70,6 +77,16 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
   }
   const hasPodOrPosition = new Set([...(podRows ?? []), ...(positionRows ?? [])].map((r) => String(r.person_id)));
   const managerOf = new Map((lineRows ?? []).map((r) => [String(r.person_id), String(r.manager_person_id)] as const));
+
+  /** The apply's cycle rule, from the lines read in this batch: making `managerId` the manager of `personId` loops when `personId` is already above them. */
+  const wouldLoop = (personId: string, managerId: string): boolean => {
+    let at: string | undefined = managerId;
+    for (let depth = 0; at !== undefined && depth < 100; depth += 1) {
+      if (at === personId) return true;
+      at = managerOf.get(at);
+    }
+    return false;
+  };
 
   // Departments.
   const kekaDepartments = rawDepartments.items.map(parseKekaDepartment).filter((d) => d !== null && !d.archived);
@@ -122,7 +139,9 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
     const changes: ('department' | 'manager')[] = [];
     if (dept.kind === 'unmatched') flags.push('department_unmatched');
     if (dept.kind === 'unreadable') flags.push('department_unreadable');
-    const managerKnown = e.reportsToId === null || byHr.has(e.reportsToId) || kekaIds.has(e.reportsToId);
+    // The apply's rule: a manager here who has left or is suspended is unmatched; one not here yet is fine while Keka lists them.
+    const hereManager = e.reportsToId === null ? null : (byHr.get(e.reportsToId) ?? null);
+    const managerKnown = e.reportsToId === null || (hereManager === null ? kekaIds.has(e.reportsToId) : canManage(hereManager));
     if (!managerKnown) flags.push('manager_unmatched');
 
     if (person === null) {
@@ -131,7 +150,7 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
         continue;
       }
       if (dept.kind === 'found') changes.push('department');
-      if (e.reportsToId !== null && managerKnown) changes.push('manager');
+      if (e.reportsToId !== null && managerKnown && hereManager !== null) changes.push('manager');
       add(e, flags.length > 0 ? 'review' : 'create', changes, flags);
       continue;
     }
@@ -142,15 +161,26 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
       else if (hasPodOrPosition.has(person.id) || set.has('pod') || set.has('position')) flags.push('department_move_blocked');
       else changes.push('department');
     }
-    const kekaManager = e.reportsToId === null ? null : (byHr.get(e.reportsToId) ?? null);
+    const kekaManager = hereManager !== null && canManage(hereManager) ? hereManager : null;
     if (kekaManager !== null && kekaManager.id !== managerOf.get(person.id)) {
       if (set.has('manager')) flags.push('override_manager');
+      else if (wouldLoop(person.id, kekaManager.id)) flags.push('manager_cycle');
       else changes.push('manager');
     }
     if (flags.length > 0) add(e, 'review', changes, flags);
     else if (changes.length > 0) add(e, 'update', changes, flags);
     else if (link) add(e, 'link', changes, flags);
     else add(e, 'unchanged', changes, flags);
+  }
+
+  // People who are still here and linked to Keka, but absent from Keka's Working list: relieved there (or never listed). Nothing
+  // else brings in an exit that arrived while Keka was refusing us, so the report names them. Only when the list was read whole.
+  if (!rawEmployees.truncated) {
+    for (const p of people) {
+      if (p.hr_system_id === null || !stillHere(p) || kekaIds.has(p.hr_system_id)) continue;
+      counts.review += 1;
+      if (items.length < MAX_ITEMS) items.push({ hrSystemId: p.hr_system_id.slice(0, 100), displayName: p.display_name.slice(0, 200), action: 'review', changes: [], flags: ['not_working_in_keka'] });
+    }
   }
 
   return {

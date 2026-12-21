@@ -106,8 +106,22 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
     skipped, Keka's value kept in `keka_value`); an unknown department or manager, a cycle, a move that would strand a pod
     or position, a rehire, an event that disagrees with Keka's state: `needs_review`. A relieved person goes through core
     `deactivate` (reports move up; the last admin's exit is `needs_review`). One `pilot.keka.ingest` audit per person, actor the system.
+  - **The department** is read from the employee's `groups[]` (Keka's EmployeeProfile has no department field; `groupType` is an
+    unlabelled integer). Each group is matched to our departments by Keka id (`org_unit.hr_system_id`) or name; exactly one hit
+    is the department. Groups but no single hit is `department_unreadable` (`needs_review`), never "no change".
+  - **Writes are guarded in their own transaction** (the admin paths' guards): no pin on that field since the read, the manager still
+    active (`stillActiveGuard`), no loop (`noLoopGuard`), and a department move only while no pod, position or department
+    headship is open. A failed guard is `CONFLICT_STALE`, recorded `failed` (500), and Keka's retry sees the new state.
+    `pilot_org_override.keka_value` follows Keka on every event for a pinned field and is NULL when Keka agrees or says nothing.
   - **API-403** `POST /api/v1/pilot/org/keka/sync-preview` (admin): a dry-run report of what a full sync would do. Applies nothing.
+    It judges a manager as the apply does (left or suspended is `manager_unmatched`, a loop is `manager_cycle`) and lists people
+    who are active here and linked to Keka but absent from its Working list (`not_working_in_keka`), unless the list was truncated.
     (API-401 and API-402 are the org tree's dry runs.)
+  - **API-404** `POST /api/v1/pilot/org/keka/events/:id/replay` (admin): re-processes one `failed` or `needs_review` event row.
+    Keka's CURRENT state for that employee is fetched by Keka id and applied (an unmapped event type is replayed as an update, or
+    an exit when Keka shows them relieved); the result is a new row whose `details.replayOf` names the old one.
+  - **The event log** keeps Keka's raw name in `eventType`, in the "Ignored" summary and in `details.eventType`, and our reading of
+    it in `details.kind` (`added`, `updated`, `exited`; absent when unmapped).
   - **Keka setup (owner):** Settings > Communications > Event Triggers > +Add Action > Webhook: the URL is the pilot's origin plus
     `/api/v1/webhooks/keka`, with the custom header `X-PMS-Webhook-Key` set to the value of `KEKA_WEBHOOK_KEY`; one trigger each for
     employee added, updated and exited. `GET /hris/webhooks/retrylogs` shows Keka's delivery attempts.

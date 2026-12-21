@@ -169,6 +169,6 @@ describe('what it answers', () => {
     expect(answer).toEqual({ httpStatus: 500, body: { ok: false, status: 'failed' } });
     const [ev] = await rows<{ summary: string; details_json: string }>(`SELECT summary, details_json FROM pilot_keka_event WHERE hr_system_id = 'K-403'`);
     expect(ev!.summary).toBe('Keka refused access: the API key lacks the Employee And Org Information scope.');
-    expect(JSON.parse(ev!.details_json)).toEqual({ code: 'keka_forbidden', status: 403 });
+    expect(JSON.parse(ev!.details_json)).toMatchObject({ code: 'keka_forbidden', status: 403 });
   });
 });
