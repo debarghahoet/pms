@@ -239,6 +239,20 @@ describe('applying an employee', () => {
     expect((await personBy('K-100'))!.department_id).toBe(deptB);
   });
 
+  it('keeps a skipped department in a form "Reset to Keka" can apply', async () => {
+    const keka = fakeKeka();
+    const ctx = await org.ctx(org.admin);
+    await env.DB.prepare(`UPDATE person SET hr_system_id = 'K-RA2', version = version + 1 WHERE id = ?1`).bind(org.reportA2.id).run();
+    await call(pilotOrgEndpoints, 'API-397', ctx, { params: { personId: org.reportA2.id }, body: { departmentId: deptA } }); // the admin's own choice
+    keka.employees.set('K-RA2', kekaEmployee('K-RA2', { email: org.reportA2.email, department: 'Sales' }));
+    expect((await deliver(keka, 'employee.updated', 'K-RA2')).status).toBe('skipped_override');
+    const [o] = await rows<{ keka_value: string }>(`SELECT keka_value FROM pilot_org_override WHERE person_id = ?1 AND field = 'department'`, org.reportA2.id);
+    expect(o?.keka_value).toBe('Sales');
+    const reset = await call<{ appliedKeka: boolean }>(pilotOrgEndpoints, 'API-398', ctx, { params: { personId: org.reportA2.id }, body: { field: 'department', applyKeka: true } });
+    expect(reset.appliedKeka).toBe(true);
+    expect((await personBy('K-RA2'))!.department_id).toBe(deptB);
+  });
+
   it('records an event type it does not know as ignored, without asking Keka', async () => {
     const keka = fakeKeka();
     const out = await deliver(keka, 'Employee Birthday', 'K-100');

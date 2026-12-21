@@ -49,6 +49,12 @@ describe('the route table', () => {
     for (const id of ['API-007', 'API-200', 'API-220', 'API-240', 'API-260', 'API-280', 'API-330', 'API-350', 'API-360']) expect(pilot, id).not.toContain(id);
   });
 
+  it('serves the Keka dry-run report (API-401) in the pilot only', () => {
+    expect(ids('pilot')).toContain('API-401');
+    expect(ids(undefined)).not.toContain('API-401');
+    expect(PILOT_IDS).not.toContain('API-401'); // PILOT_ENDPOINTS is the KPI and self-feedback tables; the org and Keka tables are served beside it
+  });
+
   it('keeps the persona sign-in under its own guards in pilot mode', () => {
     const staging = { ENVIRONMENT: 'staging', PERSONA_ACCESS_CODE: randomSecret() };
     expect(personaEnabled(testEnv(db, staging))).toBe(true);

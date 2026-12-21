@@ -47,6 +47,13 @@ describe('the key', () => {
     expect(keka.calls).toEqual([]);
   });
 
+  it('treats a key saved with a trailing newline as the key', async () => {
+    const out = await handle(asKeka(json({ ...good, eventType: 'Employee Birthday' })), fakeKeka(), { KEKA_WEBHOOK_KEY: `${KEY}\n` });
+    expect(out.httpStatus).toBe(200);
+    expect(kekaWebhookEnabled({ KEKA_WEBHOOK_KEY: `${KEY}\n` })).toBe(true);
+    expect(kekaWebhookEnabled({ KEKA_WEBHOOK_KEY: `${'x'.repeat(31)}\n` })).toBe(false);
+  });
+
   it('accepts the right key', async () => {
     const out = await handle(asKeka(json({ ...good, eventType: 'Employee Birthday' })));
     expect(out).toEqual({ httpStatus: 200, body: { ok: true, status: 'ignored' } });

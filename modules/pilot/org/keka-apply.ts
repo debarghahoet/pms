@@ -12,8 +12,9 @@
 //   `needs_review`, nothing guessed, nothing created.
 // - A relieved person is deactivated by the core path (`deactivate`), with its last-admin guard and slash-and-reparent:
 //   reports move up. The last admin's exit goes to `needs_review`.
-// - Every event is recorded in `pilot_keka_event`, written in the SAME batch as its change, with one `pilot.keka.ingest`
-//   audit per person (the actor is the system).
+// - Every event is recorded in `pilot_keka_event`, written in the SAME batch as its change (an exit is the exception:
+//   `deactivate` is its own batch, then the event row and audit follow in a second one, and a retry finds the person already
+//   deactivated), with one `pilot.keka.ingest` audit per person (the actor is the system).
 //
 // WHO ACTS. The system has no person row, but two core writes need one: `provisionPerson` records who requested the joiner
 // (`team_change.requested_by_person_id`) and `deactivate` writes the change-log line (`ws_activity.actor_person_id`); both
@@ -234,11 +235,13 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   }
 
   // Department. No department in Keka's answer is no information, never "remove it".
-  const dept = matchDepartment(await departments(ctx), emp);
+  const deptRows = await departments(ctx);
+  const dept = matchDepartment(deptRows, emp);
   if (dept.kind === 'unmatched') flags.push('department_unmatched');
   else if (dept.kind === 'found' && dept.id !== person.department_id) {
     if (overrides.has('department')) {
-      changes.push(kekaValueStmt(ctx, person.id, 'department', emp.departmentId ?? emp.departmentName ?? ''));
+      // The matched department's own name: it is what "Reset to Keka" resolves (by id, Keka id or name), whichever way it matched.
+      changes.push(kekaValueStmt(ctx, person.id, 'department', deptRows.find((r) => r.id === dept.id)?.name ?? ''));
       skipped.push('department');
     } else if (hasPodOrPosition) {
       flags.push('department_move_blocked');

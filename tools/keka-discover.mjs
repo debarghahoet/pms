@@ -10,13 +10,26 @@
 // Keka's API: POST https://login.keka.com/connect/token (form-encoded grant_type=kekaapi, scope=kekaapi, client_id,
 // client_secret, api_key), then Bearer on https://<company>.keka.com/api/v1/... at 50 requests a minute.
 /* global fetch, setTimeout, URLSearchParams */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argIdx = process.argv.indexOf('--secrets');
-const dir = argIdx >= 0 ? process.argv[argIdx + 1] : join(here, '..', '..', 'pms-progress', '.pilot-secrets');
+// Without --secrets: walk up from this script until a `pms-progress/.pilot-secrets` folder exists (the script may sit in the
+// main checkout or in any worktree under it).
+function findSecretsDir() {
+  let at = here;
+  for (let i = 0; i < 8; i++) {
+    const candidate = join(at, 'pms-progress', '.pilot-secrets');
+    if (existsSync(candidate)) return candidate;
+    const up = dirname(at);
+    if (up === at) break;
+    at = up;
+  }
+  return join(here, 'pms-progress', '.pilot-secrets');
+}
+const dir = argIdx >= 0 ? process.argv[argIdx + 1] : findSecretsDir();
 
 function secret(name) {
   try {

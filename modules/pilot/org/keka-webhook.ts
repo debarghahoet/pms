@@ -17,7 +17,8 @@ export const KEKA_WEBHOOK_KEY_MIN = 32;
 /** Whether the route is served: the key is set, not blank and not a placeholder, and long enough. */
 export function kekaWebhookEnabled(env: Readonly<Record<string, unknown>>): boolean {
   const key = env.KEKA_WEBHOOK_KEY;
-  return typeof key === 'string' && key.trim().length > 0 && !key.startsWith('<') && key.length >= KEKA_WEBHOOK_KEY_MIN;
+  // Trimmed, as the platform trims a header's value: a secret saved with a trailing newline must still match.
+  return typeof key === 'string' && !key.trim().startsWith('<') && key.trim().length >= KEKA_WEBHOOK_KEY_MIN;
 }
 
 const enc = new TextEncoder();
@@ -101,7 +102,7 @@ export async function handleKekaWebhook(request: Request, deps: KekaWebhookDeps)
 
   const bytes = await readCapped(request, PILOT_KEKA_WEBHOOK_MAX_BYTES);
   const given = request.headers.get(KEKA_WEBHOOK_KEY_HEADER);
-  if (given === null || !(await sameSecret(given, expected))) throw new AppError('UNAUTHENTICATED', { reason: 'keka_bad_key' });
+  if (given === null || !(await sameSecret(given.trim(), expected.trim()))) throw new AppError('UNAUTHENTICATED', { reason: 'keka_bad_key' });
 
   let text: string;
   try {
