@@ -2,10 +2,13 @@
 // bookmarked and shared, Back returns to it, and a link to `?person=<id>` opens that person over the list. Eager
 // (area.ts imports it), so it holds no component.
 import { WS_PEOPLE_STATE, type WsPeopleState } from '@pms/contracts/api';
+import { PRODUCT } from '../../routing/product.ts';
 import type { ListFilters } from './queries.ts';
 
-export const PEOPLE_VIEWS = ['directory', 'admin', 'departments', 'tree'] as const;
-export type PeopleView = (typeof PEOPLE_VIEWS)[number];
+const ALL_VIEWS = ['directory', 'admin', 'departments', 'tree'] as const;
+export type PeopleView = (typeof ALL_VIEWS)[number];
+/** The views this build has: the org tree is the pilot's, so the full product accepts only the first three (`?view=tree` falls back to the directory). */
+export const PEOPLE_VIEWS: readonly PeopleView[] = PRODUCT === 'pilot' ? ALL_VIEWS : ALL_VIEWS.filter((view) => view !== 'tree');
 
 /** A choice in a select: its id and the words it shows. */
 export type Choice = { readonly id: string; readonly name: string };
@@ -27,8 +30,14 @@ export interface PeopleSearch {
   edit?: string | undefined;
   /** The add drawer: one person, or several from a file. */
   add?: 'one' | 'many' | undefined;
-  /** The department dialog: `new`, or a department's id. */
+  /** The department dialog: `new`, or a department's id. On the pilot's org tree it is the department shown (no key: the first). */
   dept?: string | undefined;
+  /** The pilot's pod drawer: `new`, or a pod's id. */
+  pod?: string | undefined;
+  /** The pilot's position drawer: `new`, or a position's id. */
+  position?: string | undefined;
+  /** The pilot's reporting-line drawer: a person's id. */
+  assign?: string | undefined;
 }
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
@@ -48,6 +57,7 @@ export function peopleSearch(search: Record<string, unknown>): PeopleSearch {
     edit: text(search.edit),
     add: search.add === 'one' || search.add === 'many' ? search.add : undefined,
     dept: text(search.dept),
+    ...(PRODUCT === 'pilot' ? { pod: text(search.pod), position: text(search.position), assign: text(search.assign) } : {}),
   };
 }
 
