@@ -1,42 +1,37 @@
-import type { PilotKekaEventStatus } from '@pms/contracts/api';
-import { Card, type StateFamily, StatusChip } from '@pms/ui';
+// The latest updates Keka sent about people, and what happened to each: applied, or kept as it was because someone set it by hand.
+import type { PilotKekaEventItem } from '@pms/contracts/api';
+import { Card, DataTable, type DataTableColumn, EmptyCard } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { formatDateTime } from '../../../format.ts';
+import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { useWorkspace } from '../../../shared/workspace.ts';
+import { DashRow } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
 import { pilotKekaEventsQuery } from '../queries.ts';
-import styles from './orgTree.module.css';
 
-const FAMILY: Readonly<Record<PilotKekaEventStatus, StateFamily>> = {
-  applied: 'good',
-  skipped_override: 'attention',
-  needs_review: 'waiting',
-  failed: 'problem',
-};
+const W = PEOPLE.tree.keka;
+
+const COLUMNS: readonly DataTableColumn<PilotKekaEventItem>[] = [
+  { id: 'event', header: W.columns.event, width: '50%', cell: (item) => `${W.events[item.eventType] ?? W.other}${item.summary === '' ? '' : `: ${item.summary}`}` },
+  { id: 'result', header: W.columns.result, width: '25%', cell: (item) => <StateChip kind="kekaEvent" state={item.status}>{W.statuses[item.status]}</StateChip> },
+  { id: 'when', header: W.columns.when, cell: (item) => formatDateTime(item.receivedAt) },
+];
 
 export function KekaEventsCard(): ReactNode {
   const { api } = useWorkspace();
-  const words = PEOPLE.tree;
   const query = useQuery(pilotKekaEventsQuery(api));
-  const items = query.data?.items ?? [];
-
+  const items = query.data?.items;
+  const empty = items?.length === 0 ? { message: W.empty } : query.isError && items === undefined ? { message: W.failed, action: { label: PEOPLE.tryAgain, onPress: () => void query.refetch() } } : undefined;
   return (
-    <Card heading={words.kekaHeading}>
-      {items.length === 0 ? (
-        <p className={styles.nodeSub}>{words.kekaEmpty}</p>
+    <DashRow height="panel" columns="1">
+      {empty === undefined ? (
+        <Card as="section" fixed padding="sm" icon="cycle" heading={W.heading} info={W.info}>
+          <DataTable flush truncate caption={W.caption} columns={COLUMNS} rows={items ?? []} rowKey={(item) => item.id} loading={items === undefined} />
+        </Card>
       ) : (
-        <div className={styles.itemList}>
-          {items.map((ev) => (
-            <div key={ev.id} className={styles.itemRow}>
-              <div className={styles.nodeInfo}>
-                <span className={styles.nodeName}>{ev.eventType}</span>
-                <span className={styles.nodeSub}>{ev.summary}</span>
-              </div>
-              <StatusChip family={FAMILY[ev.status]}>{words.kekaStatuses[ev.status]}</StatusChip>
-            </div>
-          ))}
-        </div>
+        <EmptyCard kind="table" columns={COLUMNS} heading={W.heading} info={W.info} icon="cycle" {...empty} />
       )}
-    </Card>
+    </DashRow>
   );
 }

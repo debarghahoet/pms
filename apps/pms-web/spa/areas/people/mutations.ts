@@ -98,12 +98,32 @@ export const useSaveDepartment = (id: string | null, onDone?: Done<unknown, WsPe
   );
 
 // ---------------------------------------------------------------------------------------------------------------
-// Pilot org tree: pods, department positions, member overrides, slash-and-reparent
+// Pilot org tree: pods, department positions, member overrides, deactivate-and-move-reports
 
-export const useCreatePod = (onDone?: Done<unknown, { departmentId: string; name: string; headPersonId?: string | null }>) =>
+export interface PodCreateVars {
+  departmentId: string;
+  name: string;
+  parentUnitId?: string;
+  headPersonId?: string | null;
+}
+
+export const useCreatePod = (onDone?: Done<unknown, PodCreateVars>) =>
   useWrite(
-    (api, body: { departmentId: string; name: string; headPersonId?: string | null }, idempotencyKey) =>
-      api.request(PILOT_ORG_ENDPOINTS['API-391'], { body, idempotencyKey }).then((answer) => answer.data),
+    (api, body: PodCreateVars, idempotencyKey) => api.request(PILOT_ORG_ENDPOINTS['API-391'], { body, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
+/** Only the fields that changed (API-392). */
+export interface PodUpdateVars {
+  id: string;
+  name?: string;
+  parentUnitId?: string;
+  headPersonId?: string | null;
+}
+
+export const useUpdatePod = (onDone?: Done<unknown, PodUpdateVars>) =>
+  useWrite(
+    (api, { id, ...body }: PodUpdateVars, idempotencyKey) => api.request(PILOT_ORG_ENDPOINTS['API-392'], { params: { id }, body, idempotencyKey }).then((answer) => answer.data),
     options(onDone),
   );
 
@@ -114,13 +134,36 @@ export const useDeletePod = (onDone?: Done<PilotOrgPodDeleteResult, { id: string
     options(onDone),
   );
 
-export const useCreatePosition = (onDone?: Done<unknown, { departmentId: string; name: string; tier: number; description?: string | null }>) =>
+export interface PositionCreateVars {
+  departmentId: string;
+  name: string;
+  tier: number;
+  description?: string | null;
+}
+
+export const useCreatePosition = (onDone?: Done<unknown, PositionCreateVars>) =>
   useWrite(
-    (api, body: { departmentId: string; name: string; tier: number; description?: string | null }, idempotencyKey) =>
-      api.request(PILOT_ORG_ENDPOINTS['API-395'], { body, idempotencyKey }).then((answer) => answer.data),
+    (api, body: PositionCreateVars, idempotencyKey) => api.request(PILOT_ORG_ENDPOINTS['API-395'], { body, idempotencyKey }).then((answer) => answer.data),
     options(onDone),
   );
 
+/** Only the fields that changed, and the version read (API-396). */
+export interface PositionUpdateVars {
+  id: string;
+  version: number;
+  name?: string;
+  tier?: number;
+  description?: string | null;
+  archived?: boolean;
+}
+
+export const useUpdatePosition = (onDone?: Done<unknown, PositionUpdateVars>) =>
+  useWrite(
+    (api, { id, ...body }: PositionUpdateVars, idempotencyKey) => api.request(PILOT_ORG_ENDPOINTS['API-396'], { params: { id }, body, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
+/** Only the fields that changed: the server marks each one it receives as set by hand (API-397). */
 export interface AssignOrgMemberVars {
   personId: string;
   podId?: string | null;
@@ -144,7 +187,8 @@ export const useResetOrgOverride = (onDone?: Done<{ ok: true; appliedKeka: boole
     options(onDone),
   );
 
-export const useSlashOrgMember = (onDone?: Done<PilotOrgSlashResult, { personId: string }>) =>
+/** Deactivates a person, signs them out and moves their reports (API-399). */
+export const useDeactivateAndMove = (onDone?: Done<PilotOrgSlashResult, { personId: string }>) =>
   useWrite(
     (api, { personId }: { personId: string }, idempotencyKey) =>
       api.request(PILOT_ORG_ENDPOINTS['API-399'], { params: { personId }, idempotencyKey }).then((answer) => answer.data),

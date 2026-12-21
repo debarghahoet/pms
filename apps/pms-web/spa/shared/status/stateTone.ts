@@ -3,6 +3,7 @@
 // fails typecheck. A few kinds add keys for states the screens work out (an entry that is due, an action item that is late): they
 // are listed here too, so a screen never chooses a colour. The families are the kit's; its `FAMILY_GLYPH` gives each its shape.
 import type {
+  PILOT_KEKA_EVENT_STATUS,
   WS_FEEDBACK_REQUEST_STATE,
   WS_FEEDBACK_REVIEWER_STATE,
   WS_INVITATION_SEND_STATE,
@@ -59,6 +60,10 @@ export const STATE_TONE = {
   bulkLine: { waiting: 'idle', working: 'progress', skipped: 'attention', added: 'good', exists: 'idle', failed: 'problem', ready: 'good', problem: 'problem', flagged: 'attention' } satisfies Tones<'waiting' | 'working' | 'skipped' | 'added' | 'exists' | 'failed' | 'ready' | 'problem' | 'flagged'>,
   person: { invited: 'waiting', active: 'good', deactivated: 'idle' } satisfies Tones<Of<typeof WS_PEOPLE_STATE>>,
   invitation: { not_configured: 'idle', sent: 'good', failed: 'problem' } satisfies Tones<Of<typeof WS_INVITATION_SEND_STATE>>,
+  /** The pilot's org tree: a line set by hand (Keka will not overwrite it), and a pod whose people do not all report to its head. */
+  orgTree: { by_hand: 'attention', head_mismatch: 'attention' } satisfies Tones<'by_hand' | 'head_mismatch'>,
+  /** What happened to a Keka update (the pilot's org tree log). */
+  kekaEvent: { applied: 'good', skipped_override: 'attention', needs_review: 'waiting', failed: 'problem' } satisfies Tones<Of<typeof PILOT_KEKA_EVENT_STATUS>>,
 } as const;
 
 export type StateKind = keyof typeof STATE_TONE;

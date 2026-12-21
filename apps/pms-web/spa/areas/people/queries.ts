@@ -2,7 +2,7 @@
 // once (`invalidates: PEOPLE_READS`). The page's loader reads the departments (every screen needs their names); the
 // directory, the admin table and a person are read where they are shown, with the filters in their keys.
 import { PILOT_ORG_ENDPOINTS, WS_PEOPLE_ENDPOINTS, type WsPeopleState } from '@pms/contracts/api';
-import { type QueryClient, queryOptions } from '@tanstack/react-query';
+import { keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
 import { loadQuery } from '../../shared/load.ts';
 
@@ -71,6 +71,8 @@ export const pilotOrgTreeQuery = (api: ApiClient, departmentId: string) =>
   queryOptions({
     queryKey: ['people', 'pilot-tree', departmentId] as const,
     queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-390'], { query: { departmentId }, signal })).data,
+    // a switch of department keeps the last tree on screen until the next arrives, so the page never empties and refills
+    placeholderData: keepPreviousData,
   });
 
 /** Recent Keka webhook ingestion events (API-400). */
@@ -78,4 +80,20 @@ export const pilotKekaEventsQuery = (api: ApiClient) =>
   queryOptions({
     queryKey: ['people', 'keka-events'] as const,
     queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-400'], { query: { limit: '25' }, signal })).data,
+  });
+
+/** What deactivating a person would move, from the server's own plan (API-401): read as the confirmation opens, never kept. */
+export const pilotSlashPlanQuery = (api: ApiClient, personId: string) =>
+  queryOptions({
+    queryKey: ['people', 'pilot-slash-plan', personId] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-401'], { params: { personId }, signal })).data,
+    gcTime: 0,
+  });
+
+/** What removing a pod would move, from the server's own plan (API-402). */
+export const pilotPodPlanQuery = (api: ApiClient, id: string) =>
+  queryOptions({
+    queryKey: ['people', 'pilot-pod-plan', id] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-402'], { params: { id }, signal })).data,
+    gcTime: 0,
   });

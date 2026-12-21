@@ -1,4 +1,4 @@
-// The page's views: for an admin, three tabs in the address (Directory, People admin, Departments); for everyone else, the
+// The page's views: for an admin, three tabs in the address (Directory, People admin, Departments; the pilot adds Org tree); for everyone else, the
 // directory alone. The admin's views are lazy, each behind a skeleton in its own boxes.
 import type { WsPeopleDepartment } from '@pms/contracts/api';
 import { Tabs } from '@pms/ui';
@@ -11,6 +11,7 @@ import { VIEW_TABS } from '../components/viewTabs.ts';
 import { PEOPLE } from '../copy.ts';
 import { AdminView, DepartmentsView, OrgTreeView } from '../lazy.ts';
 import { filtersOf, hrefWith, type PeopleSearch, type PeopleView } from '../model.ts';
+import { OrgTreeSkeleton } from '../tree/OrgTreeSkeleton.tsx';
 import { DirectoryView } from './DirectoryView.tsx';
 
 export interface PeopleViewsProps {
@@ -43,8 +44,8 @@ function ViewBody({ admin, view, search, departments, setSearch, personHref, act
   }
   if (PRODUCT === 'pilot' && admin && view === 'tree') {
     return (
-      <Suspense fallback={<ListSkeleton view="departments" filters={filtersOf({}, false)} />}>
-        <OrgTreeView departments={departments} />
+      <Suspense fallback={<OrgTreeSkeleton departments={departments} />}>
+        <OrgTreeView departments={departments} search={search} setSearch={setSearch} />
       </Suspense>
     );
   }
@@ -62,7 +63,7 @@ export function PeopleViews(props: PeopleViewsProps): ReactNode {
       onSelectionChange={(key) =>
         void router.navigate({
           to: '.',
-          search: (prev: Record<string, unknown>): Record<string, unknown> => ({ ...prev, view: key === 'directory' ? undefined : key, q: undefined, department: undefined, state: undefined, page: undefined }),
+          search: (prev: Record<string, unknown>): Record<string, unknown> => ({ ...prev, view: key === 'directory' ? undefined : key, q: undefined, department: undefined, state: undefined, page: undefined, dept: undefined }),
         })
       }
       tabs={VIEW_TABS}
