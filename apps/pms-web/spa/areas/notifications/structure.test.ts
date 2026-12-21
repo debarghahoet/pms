@@ -64,3 +64,16 @@ describe('the shared list keeps its boxes (ui-standards 3.1a, 3.8a)', () => {
     expect(read('components/NotificationsPanel.tsx')).toContain("from './NotificationsList.tsx'");
   });
 });
+
+describe('a notification\'s sentence is never cut', () => {
+  const css = read('notifications.module.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (selector: string): string => new RegExp(`(?:^|[\\s}])${selector.replace(/[.[\]="]/g, '\\$&')}\\s*{([^}]*)}`).exec(css)?.[1] ?? '';
+
+  it('lets the sentence and the line under it wrap: no nowrap, no clipping, no fade, and the glyph, dot and chevron level with the first line', () => {
+    const shared = /\.title,\s*\.meta\s*{([^}]*)}/.exec(css)?.[1] ?? '';
+    expect(shared).toMatch(/overflow-wrap:\s*anywhere;/);
+    for (const body of [shared, rule('.title'), rule('.meta')]) expect(body).not.toMatch(/white-space:\s*nowrap|overflow:\s*hidden|mask-image|text-overflow|line-clamp/);
+    expect(css).not.toMatch(/mask-image/);
+    expect(css).toMatch(/\.row \.rowLink,\s*\.row \.rowLink\[data-variant="standalone"\]\s*{[^}]*align-items:\s*start;/);
+  });
+});

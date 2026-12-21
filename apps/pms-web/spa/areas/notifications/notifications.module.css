@@ -1,6 +1,6 @@
 /* The Notifications page's rows (ui-standards 4: list row): 56 high for two lines (--size-row-list), a bare 16 glyph in muted ink (amber for an open last
-   call, the one place urgency shows), a 14 title over a 12 muted line, neither wrapping (a long one fades out at its edge), then a fixed 8 box for the
-   unread dot and a chevron. The dot's box is always there, so an item read or unread is the same boxes. No lines between rows and no hover state: the
+   call, the one place urgency shows), a 14 sentence over a 12 muted line, both wrapping (a sentence is never cut: a long one takes more lines and the row
+   grows; the list's box does not, it scrolls), then a fixed 8 box for the unread dot and a chevron, level with the first line. The dot's box is always there, so an item read or unread is the same boxes. No lines between rows and no hover state: the
    whole row is the one link. The skeleton uses the same boxes. Tokens only. */
 @layer components {
   .rows {
@@ -26,7 +26,7 @@
     display: grid;
     grid-template-columns: var(--size-icon-sm) minmax(0, 1fr) var(--space-2) var(--size-icon-md);
     align-content: center;
-    align-items: center;
+    align-items: start;                                       /* glyph, dot and chevron stay level with the sentence's first line */
     gap: var(--space-3);
     min-inline-size: 0;
     padding-block: var(--space-2);                            /* a one-line title and its muted line fill exactly 56 */
@@ -70,14 +70,12 @@
     min-inline-size: 0;
   }
 
+  /* the sentence and the line under it wrap to as many lines as they need; nothing is clipped or faded (a word longer than the row breaks) */
   .title,
   .meta {
     display: block;
     min-inline-size: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    /* a line that is too long fades out at its end; the link's name carries the whole text */
-    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
+    overflow-wrap: anywhere;
   }
 
   .title {
@@ -95,6 +93,7 @@
 
   /* unread: an 8 dot in the accent, in a box that is there for every row; a screen reader hears "Unread" in the link's name */
   .dot {
+    margin-block-start: calc((var(--text-ui-lh) - var(--space-2)) / 2);   /* centred on the first 20 line */
     inline-size: var(--space-2);
     aspect-ratio: 1;
     border-radius: var(--radius-full);
@@ -104,6 +103,7 @@
   }
 
   .go {
+    min-block-size: var(--size-icon-md);                      /* the chevron's box is the first line's height */
     color: var(--color-text-muted);
   }
 
