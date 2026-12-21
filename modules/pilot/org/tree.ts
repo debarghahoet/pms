@@ -3,7 +3,7 @@
 // department-level configurable positions, active members with manager/pod/position/overrides, and unassignedIds.
 import type { PilotOrgMemberNode, PilotOrgTreeResponse, PilotOrgUnitNode, PilotOverrideEntry, PilotPosition, PilotPositionMetadata } from '@pms/contracts/api';
 import { primaryLine } from '@pms/policy';
-import { activePerson, notFound, prepare, wsAll, wsFirst, wsRead, type WsContext, type WsRow } from '@pms/workspace';
+import { activePerson, forbidden, notFound, prepare, wsAll, wsFirst, wsRead, type WsContext, type WsRow } from '@pms/workspace';
 
 const LINE = primaryLine('rl');
 const HEAD_IN_FORCE = `h.valid_from <= :today AND (h.valid_to IS NULL OR h.valid_to > :today)`;
@@ -47,6 +47,8 @@ function mapUnitNode(row: WsRow): PilotOrgUnitNode {
 }
 
 export async function readOrgTree(ctx: WsContext, departmentId: string): Promise<PilotOrgTreeResponse> {
+  // Admin only, like every other org endpoint: the tree shows heads, pods, tiers and Keka links that the directory hides.
+  if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
   const deptRow = await wsFirst<WsRow>(
     ctx,
     `SELECT u.id, u.kind, u.name, u.parent_id, hp.id AS head_id, hp.display_name AS head_name,

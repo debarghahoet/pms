@@ -18,12 +18,16 @@ import {
   isActivePerson,
   leaveDepartmentStmts,
   noLoopGuard,
+  noPinnedManagerGuard,
   notFound,
+  podLineOverrideStmts,
+  POD_LINE_REASON,
   prepare,
   buildSlashPlan,
   type Stmt,
   stillActiveGuard,
   upsertOrgOverrideStmt,
+  withdrawStaleSelfFeedbackStmt,
   wsAll,
   wsFirst,
   wsRead,
@@ -69,6 +73,8 @@ export function managerUpdateStmts(ctx: WsContext, personId: string, managerId: 
       ),
     );
   }
+  // an open self-feedback request from anyone but the new manager would block the new manager's own ask (R5)
+  stmts.push(withdrawStaleSelfFeedbackStmt(ctx, [personId], managerId));
   stmts.push(
     prepare(ctx.db, 'INSERT OR IGNORE INTO org_ancestor (ancestor_id, descendant_id, depth) VALUES (:p, :p, 0)', { p: personId }),
     prepare(
@@ -151,6 +157,8 @@ interface Current {
   readonly positionId: string | null;
   readonly status: string;
   readonly overrides: ReadonlySet<string>;
+  /** A manager pinned by hand: a 'manager' override the tree did not write itself for a pod. */
+  readonly managerPinned: boolean;
 }
 
 async function readCurrent(ctx: WsContext, personId: string): Promise<Current | null> {
@@ -166,7 +174,7 @@ async function readCurrent(ctx: WsContext, personId: string): Promise<Current | 
       `SELECT pa.position_id AS pos FROM pilot_position_assignment pa JOIN person p ON p.id = pa.person_id AND p.department_id = pa.department_id WHERE pa.person_id = :p LIMIT 1`,
       { p: personId },
     ),
-    prepare(ctx.db, `SELECT field FROM pilot_org_override WHERE person_id = :p`, { p: personId }),
+    prepare(ctx.db, `SELECT field, reason FROM pilot_org_override WHERE person_id = :p`, { p: personId }),
   ]);
   const person = personRows?.[0];
   if (person === undefined) return null;
@@ -179,6 +187,7 @@ async function readCurrent(ctx: WsContext, personId: string): Promise<Current | 
     podId: str(podRows?.[0]?.u),
     positionId: str(posRows?.[0]?.pos),
     overrides: new Set((overrideRows ?? []).map((r) => String(r.field))),
+    managerPinned: (overrideRows ?? []).some((r) => String(r.field) === 'manager' && r.reason !== POD_LINE_REASON),
   };
 }
 
@@ -244,6 +253,7 @@ export async function assignMember(
 
   // ---- manager: the one asked for, else the new pod's head (unless a manager was pinned by hand)
   let newManagerId: string | null | undefined;
+  let followsPodHead = false;
   const managerAsked = body.managerId !== undefined && body.managerId !== cur.managerId;
   if (managerAsked) {
     newManagerId = body.managerId ?? null;
@@ -251,10 +261,18 @@ export async function assignMember(
       if (!(await isActivePerson(ctx, newManagerId))) throw invalid(['managerId'], 'manager_not_found');
       if (await wouldCycle(ctx, personId, newManagerId)) throw invalid(['managerId'], 'manager_cycle');
     }
-  } else if (podChanged && wantedPodId !== null && !cur.overrides.has('manager')) {
+  } else if (podChanged && wantedPodId !== null && !cur.managerPinned) {
     // (the dialog sends every field on every save, so "manager not changed" is the test, not "manager not sent")
     const head = await podHeadOf(ctx, wantedPodId);
-    if (head !== null && head !== personId && head !== cur.managerId && (await isActivePerson(ctx, head)) && !(await wouldCycle(ctx, personId, head))) newManagerId = head;
+    if (head !== null && head !== personId && (await isActivePerson(ctx, head)) && !(await wouldCycle(ctx, personId, head))) {
+      followsPodHead = true;
+      if (head !== cur.managerId) newManagerId = head;
+    }
+  }
+  if (followsPodHead) {
+    // K1/R1: a line that follows the pod's head is the admin's doing, so Keka's manager no longer wins; the next pod move still moves them
+    stmts.push(...podLineOverrideStmts(ctx, [personId]));
+    guards.push(noPinnedManagerGuard('Pod', [personId]));
   }
   if (newManagerId !== undefined) {
     stmts.push(...managerUpdateStmts(ctx, personId, newManagerId));
@@ -375,10 +393,13 @@ export async function resetOverride(
     } else if (body.field === 'department') {
       const dept = await wsFirst<{ id: string }>(ctx, `SELECT id FROM org_unit WHERE kind = 'department' AND archived = 0 AND (hr_system_id = :k OR id = :k OR lower(name) = lower(:k)) LIMIT 1`, { k: existing.keka_value });
       if (dept !== null) {
+        const person = await wsFirst<{ department_id: string | null }>(ctx, `SELECT department_id FROM person WHERE id = :p`, { p: personId });
         stmts.push(
           prepare(ctx.db, `UPDATE person SET department_id = :dept, updated_at = :now, version = version + 1 WHERE id = :p`, { dept: dept.id, now: ctx.now, p: personId }),
           ...unitAssignStmts(ctx, personId, 'department', dept.id, 'load'),
         );
+        // ORG-2: leaving the department ends its pod membership and drops its position, as People edit and Assign do
+        if (person !== null && person.department_id !== dept.id) stmts.push(...leaveDepartmentStmts(ctx, personId, person.department_id));
         appliedKeka = true;
       }
     }

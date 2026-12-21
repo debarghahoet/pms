@@ -28,6 +28,7 @@ function posReadStmt(ctx: WsContext, id: string): Stmt {
 }
 
 export async function listPositions(ctx: WsContext, departmentId: string, includeArchived: boolean): Promise<{ items: PilotPosition[] }> {
+  requireAdmin(ctx);
   const rows = await wsAll<WsRow>(
     ctx,
     `SELECT pp.id, pp.department_id, pp.name, pp.tier, pp.description, pp.metadata_json, pp.archived, pp.version,

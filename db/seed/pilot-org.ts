@@ -4,6 +4,11 @@
 // Marketing's three pods are the base seed's, and get their heads here. Members are the head's own reports in the base seed, so every
 // line already matches its pod's head except the one flagged; nothing here moves a reporting line. Fixed ids and a fixed date (not the
 // as-of day), so a second run, at any as-of, writes nothing. Synthetic people only, by role label.
+//
+// On a database the app has changed, a reload without [wipe pilot] is only partly safe: the inserts are guarded by key, so a row the app
+// deleted would come back. The two rows a deploy used to bring back wrongly carry a further condition (the manager override only while the
+// person is still off their Keka manager; a position only while the person has none in that department and is still in it). Anything else
+// the app deleted (a pod's membership removed the same day, say) comes back: reload demo data with [wipe pilot] too.
 import { seedId } from './ids.ts';
 import type { Org } from './org.ts';
 import { emailOf, type DeptKey } from './roster.ts';
@@ -57,6 +62,8 @@ export const ORG_POSITIONS: readonly { dept: DeptKey; name: string; tier: number
   { dept: 'marketing', name: 'Ad Creator', tier: 2, holders: ['pod.a.member.02', 'pod.b.member.02'] },
 ];
 
+const literalOf = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+
 const podIdOf = (org: Org, plan: PodPlan): string => ('base' in plan.pod ? org.podId[plan.pod.base] : seedId('org_unit', 'pod', plan.pod.key));
 
 export function writeOrgTree(w: SeedWriter, org: Org): void {
@@ -96,7 +103,15 @@ export function writeOrgTree(w: SeedWriter, org: Org): void {
       { id: seedId('person_org_unit', 'pilot', m.person, 'pod'), person_id: org.id(m.person), org_unit_id: unit, kind: 'pod', valid_from: ORG_TREE_ON, valid_to: null, source: 'app', import_batch_id: null, team_change_id: null, set_by_person_id: hr, created_at: made },
       'content',
     );
-    w.insert('pilot_org_override', { person_id: org.id(m.person), field: 'manager', set_by: hr, set_at: made, reason: m.reason, keka_value: emailOf(m.kekaManager), created_at: made, updated_at: made }, 'content');
+    // R6: on a database the app has changed, only while the person is still off their Keka manager (Reset to Keka deletes the row for good)
+    w.insert(
+      'pilot_org_override',
+      { person_id: org.id(m.person), field: 'manager', set_by: hr, set_at: made, reason: m.reason, keka_value: emailOf(m.kekaManager), created_at: made, updated_at: made },
+      'content',
+      `NOT EXISTS (SELECT 1 FROM reporting_line rl JOIN person km ON km.id = rl.manager_person_id
+                   WHERE rl.person_id = ${literalOf(org.id(m.person))} AND rl.kind = 'primary' AND rl.voided_at IS NULL AND rl.valid_to IS NULL
+                     AND km.work_email = ${literalOf(emailOf(m.kekaManager))})`,
+    );
   }
 
   for (const p of ORG_POSITIONS) {
@@ -119,6 +134,9 @@ export function writeOrgTree(w: SeedWriter, org: Org): void {
           updated_at: made,
         },
         'content',
+        // R6: not when the person already holds a position in the department (an admin changed it), or has left the department
+        `NOT EXISTS (SELECT 1 FROM pilot_position_assignment x WHERE x.person_id = ${literalOf(org.id(key))} AND x.department_id = ${literalOf(org.deptId[p.dept])})
+         AND EXISTS (SELECT 1 FROM person y WHERE y.id = ${literalOf(org.id(key))} AND y.department_id = ${literalOf(org.deptId[p.dept])})`,
       );
     }
   }

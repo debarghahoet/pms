@@ -8,8 +8,12 @@ import {
   forbidden,
   invalid,
   isActivePerson,
+  managerChain,
   noLoopGuard,
+  noPinnedManagerGuard,
   notFound,
+  pinnedManagerSql,
+  podLineOverrideStmts,
   prepare,
   type Stmt,
   stillActiveGuard,
@@ -94,18 +98,19 @@ const podNoLoopGuard = (parentId: string, podId: string): WsGuard => ({
  * M8: the people of a pod report to the pod's head. Who moves when `headId` becomes the head: the pod's active members other than
  * the head, whose manager is somebody else, who have no manager pinned by hand, and who are not above the head (a loop).
  */
-async function membersToHead(ctx: WsContext, podId: string, headId: string): Promise<string[]> {
-  const rows = await wsAll<{ person_id: string }>(
+async function membersToHead(ctx: WsContext, podId: string, headId: string): Promise<{ move: string[]; follow: string[] }> {
+  const rows = await wsAll<{ person_id: string; follows: number }>(
     ctx,
-    `SELECT po.person_id FROM person_org_unit po JOIN person p ON p.id = po.person_id
+    `SELECT po.person_id,
+            EXISTS (SELECT 1 FROM reporting_line rl WHERE rl.person_id = p.id AND rl.manager_person_id = :head AND ${primaryLine('rl')}) AS follows
+       FROM person_org_unit po JOIN person p ON p.id = po.person_id
       WHERE po.org_unit_id = :pod AND po.kind = 'pod' AND po.valid_to IS NULL AND ${activePerson('p')} AND p.id <> :head
-        AND NOT EXISTS (SELECT 1 FROM pilot_org_override o WHERE o.person_id = p.id AND o.field = 'manager')
-        AND NOT EXISTS (SELECT 1 FROM reporting_line rl WHERE rl.person_id = p.id AND rl.manager_person_id = :head AND ${primaryLine('rl')})
+        AND NOT ${pinnedManagerSql('p.id')}
         AND p.id NOT IN (SELECT ancestor_id FROM org_ancestor WHERE descendant_id = :head)
       ORDER BY po.person_id`,
     { pod: podId, head: headId, today: ctx.today },
   );
-  return rows.map((r) => r.person_id);
+  return { move: rows.filter((r) => Number(r.follows) === 0).map((r) => r.person_id), follow: rows.filter((r) => Number(r.follows) === 1).map((r) => r.person_id) };
 }
 
 function podReadStmt(ctx: WsContext, podId: string): Stmt {
@@ -216,13 +221,18 @@ export async function updatePod(
   }
   const headChanged = body.headPersonId !== undefined && body.headPersonId !== existing.head_id;
   let movedToHead: string[] = [];
+  let followHead: string[] = [];
   if (headChanged) {
     const newHead = body.headPersonId ?? null;
     if (newHead !== null) {
       if (!(await isActivePerson(ctx, newHead))) throw invalid(['headPersonId'], 'head_not_found');
-      movedToHead = await membersToHead(ctx, id, newHead);
+      const members = await membersToHead(ctx, id, newHead);
+      movedToHead = members.move;
+      followHead = members.follow;
       guards.push(stillActiveGuard('Head', newHead));
       if (movedToHead.length > 0) guards.push(noLoopGuard(ctx, 'Head', newHead, movedToHead));
+      // ORG-4: nobody to be moved has had a manager pinned by hand since the read
+      if (movedToHead.length + followHead.length > 0) guards.push(noPinnedManagerGuard('Head', [...movedToHead, ...followHead]));
     }
     fields.push('head');
   }
@@ -247,7 +257,11 @@ export async function updatePod(
     stmts.push(...unitHeadStmts(ctx, id, body.headPersonId ?? null));
     // M8: the pod's members now report to its head (manager pinned by hand excepted)
     const newHead = body.headPersonId ?? null;
-    if (newHead !== null) for (const personId of movedToHead) stmts.push(...managerUpdateStmts(ctx, personId, newHead));
+    if (newHead !== null) {
+      for (const personId of movedToHead) stmts.push(...managerUpdateStmts(ctx, personId, newHead));
+      // K1/R1: a line that follows the pod head is the tree's doing, so Keka's manager no longer wins for these people
+      stmts.push(...podLineOverrideStmts(ctx, [...movedToHead, ...followHead]));
+    }
   }
 
   const [read] = await wsWrite(ctx, stmts, {
@@ -282,7 +296,7 @@ async function planPodRemoval(ctx: WsContext, id: string): Promise<PodRemovalPla
   );
   if (existing === null || existing.parent_id === null) throw notFound('pod_unknown');
   const parentId = existing.parent_id;
-  const [childUnits, members, headRows, parentHeadRows, headManagerRows] = await wsRead(ctx, [
+  const [childUnits, members, headRows, parentHeadRows] = await wsRead(ctx, [
     prepare(ctx.db, `SELECT id FROM org_unit WHERE parent_id = :id AND archived = 0`, { id }),
     prepare(
       ctx.db,
@@ -292,33 +306,34 @@ async function planPodRemoval(ctx: WsContext, id: string): Promise<PodRemovalPla
     ),
     prepare(ctx.db, `SELECT h.head_person_id FROM org_unit_head h WHERE h.org_unit_id = :u AND ${HEAD_IN_FORCE} LIMIT 1`, { u: id, today: ctx.today }),
     prepare(ctx.db, `SELECT h.head_person_id FROM org_unit_head h WHERE h.org_unit_id = :u AND ${HEAD_IN_FORCE} LIMIT 1`, { u: parentId, today: ctx.today }),
-    prepare(
-      ctx.db,
-      `SELECT rl.manager_person_id AS m FROM reporting_line rl
-        WHERE rl.person_id = (SELECT h.head_person_id FROM org_unit_head h WHERE h.org_unit_id = :u AND ${HEAD_IN_FORCE} LIMIT 1) AND ${primaryLine('rl')}
-        ORDER BY rl.valid_from DESC LIMIT 1`,
-      { u: id, today: ctx.today },
-    ),
   ]);
   const headId = headRows?.[0] === undefined ? null : String(headRows[0].head_person_id);
   const memberIds = (members ?? []).map((m) => String(m.person_id));
   let newManagerId: string | null = null;
   let moveIds: string[] = [];
   if (headId !== null) {
-    // the members shift up with the pod: to the head of the unit above, else to the pod head's own manager, else nobody (unassigned)
+    // the members shift up with the pod: to the head of the unit above, else to the first active person above the pod head, else
+    // nobody (unassigned). If the unit above has the pod's own head, they already report to the right person: nobody moves.
     const above = parentHeadRows?.[0] === undefined ? null : String(parentHeadRows[0].head_person_id);
-    const headManager = headManagerRows?.[0] === undefined ? null : String(headManagerRows[0].m);
-    const candidate = above ?? headManager;
-    newManagerId = candidate !== null && candidate !== headId && (await isActivePerson(ctx, candidate)) ? candidate : null;
-    const reporting = await wsAll<{ person_id: string }>(
-      ctx,
-      `SELECT rl.person_id FROM reporting_line rl
-        WHERE rl.manager_person_id = :h AND ${primaryLine('rl')} AND rl.person_id IN (SELECT value FROM json_each(:ids))
-          AND NOT EXISTS (SELECT 1 FROM pilot_org_override o WHERE o.person_id = rl.person_id AND o.field = 'manager')
-        ORDER BY rl.person_id`,
-      { h: headId, ids: JSON.stringify(memberIds), today: ctx.today },
-    );
-    moveIds = reporting.map((r) => r.person_id).filter((p) => p !== newManagerId);
+    if (above === headId) {
+      newManagerId = headId;
+    } else {
+      for (const candidate of [...(above === null ? [] : [above]), ...(await managerChain(ctx, headId))]) {
+        if (candidate !== headId && (await isActivePerson(ctx, candidate))) {
+          newManagerId = candidate;
+          break;
+        }
+      }
+      const reporting = await wsAll<{ person_id: string }>(
+        ctx,
+        `SELECT rl.person_id FROM reporting_line rl
+          WHERE rl.manager_person_id = :h AND ${primaryLine('rl')} AND rl.person_id IN (SELECT value FROM json_each(:ids))
+            AND NOT ${pinnedManagerSql('rl.person_id')}
+          ORDER BY rl.person_id`,
+        { h: headId, ids: JSON.stringify(memberIds), today: ctx.today },
+      );
+      moveIds = reporting.map((r) => r.person_id).filter((p) => p !== newManagerId);
+    }
   }
   return { parentId, parentKind: existing.parent_kind, childUnitCount: (childUnits ?? []).length, memberIds, headId, moveIds, newManagerId };
 }
@@ -391,6 +406,9 @@ export async function deletePod(ctx: WsContext, id: string): Promise<PilotOrgPod
   // The reporting lines of those who reported to the pod's head.
   if (plan.moveIds.length > 0) {
     for (const personId of plan.moveIds) stmts.push(...managerUpdateStmts(ctx, personId, plan.newManagerId));
+    // K1/R1: the tree moved these lines, so Keka's manager no longer wins for them; and none was pinned by hand since the read (ORG-4)
+    stmts.push(...podLineOverrideStmts(ctx, plan.moveIds));
+    guards.push(noPinnedManagerGuard('Del', plan.moveIds));
     if (plan.newManagerId !== null) guards.push(stillActiveGuard('Mgr', plan.newManagerId), noLoopGuard(ctx, 'Mgr', plan.newManagerId, plan.moveIds));
   }
   guards.push({ ok: `EXISTS (SELECT 1 FROM org_unit gu WHERE gu.id = :gPodId AND gu.archived = 0)`, params: { gPodId: id }, error: () => stale('pod_gone') });
