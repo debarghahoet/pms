@@ -29,14 +29,22 @@ export interface StatusChipProps {
    * chip is a plain neutral label with no shape: a kind of thing ("Admin", "Carried over"), not a state.
    */
   family?: StateFamily;
+  /**
+   * The family's strong shade: a solid fill with white words, for a state that is the family's best case (the pilot's "Beyond
+   * expectations", a stronger green than "On track"). The family stays the same, so it is still one of the six; only for a family
+   * that has a strong shade (good).
+   */
+  strong?: boolean;
+  /** A shape of its own in place of the family's, for a strong state ("Beyond expectations" has a star). */
+  glyph?: IconName;
   className?: string;
 }
 
 /** A small status label: DESIGN.md's chip, 24 px high, a pill, with the family's shape before its word. */
-export function StatusChip({ children, family, className }: StatusChipProps): ReactElement {
+export function StatusChip({ children, family, strong = false, glyph, className }: StatusChipProps): ReactElement {
   return (
-    <span className={cx(styles.root, className)} data-component="status-chip" data-family={family ?? 'plain'}>
-      {family ? <Icon name={FAMILY_GLYPH[family]} size="sm" /> : null}
+    <span className={cx(styles.root, className)} data-component="status-chip" data-family={family ?? 'plain'} data-strong={strong && family ? '' : undefined}>
+      {family ? <Icon name={glyph ?? FAMILY_GLYPH[family]} size="sm" /> : null}
       <span className={styles.text}>{children}</span>
     </span>
   );

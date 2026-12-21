@@ -48,4 +48,10 @@
     background-color: var(--color-danger-bg);
     color: var(--color-danger-text);
   }
+  /* the strong shade: solid, with white words (Beyond expectations). Only the good family has one. */
+  .root[data-family="good"][data-strong] {
+    border-color: var(--color-success-solid);
+    background-color: var(--color-success-solid);
+    color: var(--color-on-accent);
+  }
 }

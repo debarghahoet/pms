@@ -34,7 +34,8 @@ describe('My KPIs', () => {
     expect(rows[1]?.textContent).toContain('Quarterly');
     expect(rows[1]?.textContent).toContain(KPIS.table.note.toWrite);
     expect(rows[1]?.textContent).toContain(KPIS.table.rating.none);
-    expect(expectOneLineRows(assigned)).toHaveLength(2);
+    expect(rows[0]?.querySelector('[data-component="status-chip"][data-strong]')?.textContent).toBe('Beyond expectations'); // the rating is a read-only chip, the strong green for the top one
+    expect(expectOneLineRows(assigned, { inline: ['Latest rating'] })).toHaveLength(2); // the chip's word, then the period, on one line
     const own = within(main()).getByRole('table', { name: KPIS.table.own });
     expect(within(own).getByText('Write the migration guide')).toBeTruthy();
     expect(main().textContent).toContain(KPIS.sections.own.note);

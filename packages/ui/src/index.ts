@@ -91,6 +91,8 @@ export { StatTile } from './StatTile/StatTile.tsx';
 export type { StatTileProps, StatTone } from './StatTile/StatTile.tsx';
 export { FAMILY_GLYPH, STATE_FAMILIES, StatusChip } from './StatusChip/StatusChip.tsx';
 export type { StateFamily, StatusChipProps } from './StatusChip/StatusChip.tsx';
+export { StatusChoice } from './StatusChoice/StatusChoice.tsx';
+export type { StatusChoiceOption, StatusChoiceProps } from './StatusChoice/StatusChoice.tsx';
 export { Timeline } from './Timeline/Timeline.tsx';
 export type { TimelineEntry, TimelineProps } from './Timeline/Timeline.tsx';
 export { Tree } from './Tree/Tree.tsx';
