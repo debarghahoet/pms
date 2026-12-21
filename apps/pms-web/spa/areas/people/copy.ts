@@ -212,7 +212,7 @@ export const PEOPLE = {
       title: (name: string): string => `Deactivate ${name}?`,
       body:
         PRODUCT === 'pilot'
-          ? "They're signed out now and can't sign in until you reactivate them. Their goals, feedback and reviews stay. Their reports move up to their manager, or have no manager if they have none."
+          ? "They're signed out now and can't sign in until you reactivate them. Their KPIs and feedback stay. Reactivating them does not move their reports back."
           : "They're signed out now and can't sign in until you reactivate them. Their goals, feedback and reviews stay. People who report to them keep them as their manager until you change it.",
       keep: 'Keep active',
       confirm: 'Deactivate',
@@ -220,7 +220,10 @@ export const PEOPLE = {
     },
     reactivateConfirm: {
       title: (name: string): string => `Reactivate ${name}?`,
-      body: 'They can sign in again with their work Google account straight away.',
+      body:
+        PRODUCT === 'pilot'
+          ? 'They can sign in again with their work Google account straight away. They come back with no manager and their old reports stay where they moved, so set their manager afterwards.'
+          : 'They can sign in again with their work Google account straight away.',
       keep: 'Cancel',
       confirm: 'Reactivate',
       working: 'Reactivating…',
@@ -471,16 +474,21 @@ export const PEOPLE = {
         moved === 0 ? `${name} deactivated` : unassigned ? `${name} deactivated and ${moved === 1 ? '1 report is' : `${formatCount(moved)} reports are`} now unassigned` : `${name} deactivated and ${moved === 1 ? '1 report' : `${formatCount(moved)} reports`} moved up`,
     },
     deactivateConfirm: {
-      title: (name: string, reports: number): string => (reports === 0 ? `Deactivate ${name}?` : `Deactivate ${name} and move their reports?`),
-      /** Every case says it: the person is deactivated and signed out. */
-      body: (name: string): string => `${name} is deactivated and signed out now. Their goals, feedback and reviews stay.`,
+      /** The title and the button do not change when the plan arrives; the lead says who moves. */
+      title: (name: string): string => `Deactivate ${name}?`,
+      /** Every case says it: the person is deactivated and signed out, and reactivating does not undo the move. */
+      body: (name: string): string => `${name} is deactivated and signed out now. Their KPIs and feedback stay. Reactivating them does not move their reports back.`,
       movesUp: (reports: number, parent: string): string => `${reports === 1 ? 'Their 1 report moves' : `Their ${formatCount(reports)} reports move`} up to ${parent}:`,
       moves: (reports: number): string => (reports === 1 ? 'Their 1 report moves:' : `Their ${formatCount(reports)} reports move:`),
       becomeUnassigned: (reports: number, head: boolean): string =>
-        `${head ? 'They head this department, so ' : 'They have no manager, so '}${reports === 1 ? 'their 1 report has' : `their ${formatCount(reports)} reports have`} no manager afterwards:`,
+        `${head ? 'They head a department, so ' : 'No one above them can take them on, so '}${reports === 1 ? 'their 1 report has' : `their ${formatCount(reports)} reports have`} no manager afterwards:`,
+      /** When the plan could not be read: the rule, not a list. */
+      planFailed: "We couldn't check who reports to them. Their reports move up to the first active person above them, or have no manager if they head a department.",
       keep: 'Keep active',
-      confirm: (reports: number): string => (reports === 0 ? 'Deactivate' : 'Deactivate and move reports'),
+      confirm: 'Deactivate',
       working: 'Deactivating…',
+      /** The button's name while the plan loads. */
+      checking: 'Checking who reports to them…',
     },
     removePodConfirm: {
       title: (name: string): string => `Remove ${name}?`,

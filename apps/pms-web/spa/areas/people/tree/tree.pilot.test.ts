@@ -7,7 +7,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, fakeId, on, signedIn, wsPerson } from '../../../testing/fakeWorker.ts';
 import { PEOPLE, refusalText } from '../copy.ts';
-import { ADMIN, departmentsOf, DEPARTMENTS, main, open, posts, usePeopleTestSetup } from '../fixtures.ts';
+import { adminRow, ADMIN, departmentsOf, DEPARTMENTS, main, open, posts, rosterOf, usePeopleTestSetup } from '../fixtures.ts';
 
 vi.hoisted(() => {
   vi.stubEnv('MODE', 'staging');
@@ -71,12 +71,12 @@ describe('the pilot org tree', () => {
     await open('/people?view=tree', worker, 'Tech Head');
     act(() => fireEvent.click(menuOf('Platform')));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivateHead('Tech Manager A') }))); // a pod's head is on the pod's row
-    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Manager A', 1) });
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Manager A') });
     expect(within(dialog).getByText(W.deactivateConfirm.body('Tech Manager A'))).toBeTruthy(); // deactivated and signed out, said first
     expect(await within(dialog).findByText(W.deactivateConfirm.movesUp(1, 'Tech Head'))).toBeTruthy();
     expect(within(dialog).getByText(W.move('Tech Engineer A', 'Tech Head'))).toBeTruthy();
     expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(2)}/slash`)).toHaveLength(0);
-    act(() => fireEvent.click(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm(1) })));
+    act(() => fireEvent.click(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm })));
     await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(2)}/slash`)).toHaveLength(1));
     expect((await screen.findAllByText(W.toasts.deactivated('Tech Manager A', 1, false))).length).toBeGreaterThan(0);
   });
@@ -85,7 +85,7 @@ describe('the pilot org tree', () => {
     await open('/people?view=tree', workerOf(), 'Tech Head');
     act(() => fireEvent.click(menuOf('Tech Head')));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
-    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head', 2) });
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head') });
     expect(await within(dialog).findByText(W.deactivateConfirm.becomeUnassigned(2, true))).toBeTruthy();
     expect(within(dialog).getByText(W.move('Tech Manager A', null))).toBeTruthy();
   });
@@ -95,10 +95,10 @@ describe('the pilot org tree', () => {
     await open('/people?view=tree', worker, 'Tech Head');
     act(() => fireEvent.click(menuOf('Tech Engineer B')));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
-    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Engineer B', 0) });
-    act(() => fireEvent.click(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm(0) })));
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Engineer B') });
+    act(() => fireEvent.click(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm })));
     expect(await within(dialog).findByText(refusalText('last_admin') ?? '')).toBeTruthy();
-    expect(screen.getByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Engineer B', 0) })).toBeTruthy();
+    expect(screen.getByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Engineer B') })).toBeTruthy();
   });
 
   it('saves a reporting-line change with only the field that changed', async () => {
@@ -127,7 +127,7 @@ describe('the pilot org tree', () => {
     expect(posts(worker, `/api/v1/pilot/org/pods/${POD.id}/delete`)).toHaveLength(0);
   });
 
-  it('holds the list as bars until the server\'s plan is in, then shows the plan\'s lines in the same boxes, even where the tree differs', async () => {
+  it('holds the lead and the list as bars with the button waiting until the server\'s plan is in, then words the plan alone', async () => {
     let answer: (value: ReturnType<typeof planOf>) => void = () => undefined;
     const held = new Promise<ReturnType<typeof planOf>>((resolve) => {
       answer = resolve;
@@ -135,19 +135,42 @@ describe('the pilot org tree', () => {
     await open('/people?view=tree', workerOf(on(PILOT_ORG_ENDPOINTS['API-401'], () => held)), 'Tech Head');
     act(() => fireEvent.click(menuOf('Tech Head')));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
-    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head', 2) });
-    // two reports in the tree: the lead says so in words, two bars, and no names yet (the bars wait 300 ms unseen, keeping their boxes)
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head') });
+    // two reports in the tree size two bars; no words yet, and the danger button waits
     const list = dialog.querySelector(`ul[aria-label="${W.moveListLabel}"]`);
-    expect(list?.querySelectorAll('li')).toHaveLength(2);
     expect(list?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(2);
-    expect(within(dialog).getByText(W.deactivateConfirm.becomeUnassigned(2, true))).toBeTruthy();
-    expect(within(dialog).queryByText(W.move('Tech Manager A', null))).toBeNull();
+    expect(within(dialog).queryByText(W.deactivateConfirm.becomeUnassigned(2, true))).toBeNull();
+    expect(within(dialog).getByRole('button', { name: W.deactivateConfirm.checking })).toBeTruthy(); // the danger button waits, named for why
+    expect(within(dialog).queryByRole('button', { name: W.deactivateConfirm.confirm })).toBeNull();
     // the server knows one more report (in another department): its plan is what shows
     const plan = planOf({ params: { personId: fakeId(1) } });
     await act(async () => answer({ ...plan, items: [...plan.items, { personId: fakeId(9), displayName: 'Product Engineer C', newManagerId: null, newManagerName: null }], unassignedCount: 3 }));
     expect(await within(dialog).findByText(W.move('Product Engineer C', null))).toBeTruthy();
     expect(within(dialog).getByText(W.deactivateConfirm.becomeUnassigned(3, true))).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm })).toBeTruthy();
     expect(within(dialog).getByRole('list', { name: W.moveListLabel }).querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(0);
+  });
+
+  it('says the rule in words, and lets the admin go on, when the plan cannot be read', async () => {
+    await open('/people?view=tree', workerOf(on(PILOT_ORG_ENDPOINTS['API-401'], () => apiError('INTERNAL', 500))), 'Tech Head');
+    act(() => fireEvent.click(menuOf('Tech Head')));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head') });
+    expect(await within(dialog).findByText(W.deactivateConfirm.planFailed)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm })).toBeTruthy();
+  });
+
+  it('asks the same question from People admin: who moves where for a department head, from the server\'s plan', async () => {
+    const worker = workerOf({ ...rosterOf([adminRow(1, 'Tech Head'), adminRow(2, 'Tech Manager A')]) });
+    await open('/people?view=admin', worker, 'Tech Head');
+    const menus = screen.getAllByRole('button', { name: new RegExp(`^${PEOPLE.actions.menuLabel}: `) });
+    act(() => fireEvent.click(menus[0] as HTMLElement));
+    const item = await screen.findByRole('menuitem', { name: PEOPLE.actions.deactivate });
+    act(() => fireEvent.click(item));
+    const dialog = await screen.findByRole('alertdialog', { name: PEOPLE.actions.deactivateConfirm.title('Tech Head') });
+    expect(await within(dialog).findByText(W.move('Tech Manager A', null))).toBeTruthy();
+    expect(within(dialog).getByText(PEOPLE.actions.deactivateConfirm.body)).toBeTruthy();
+    expect(posts(worker, `/api/v1/people/person/${fakeId(1)}/deactivate`)).toHaveLength(0);
   });
 
   it('keeps a manager from another department when only another field is saved', async () => {
