@@ -7,13 +7,15 @@
 // - `flushOutbox(env, now)`, called by every scheduled run and by API-411, leases the due pending rows, and sends them over SMTP
 //   (`smtpConfigFrom`, never the older mail API) or CAPTURES them: with no SMTP configuration, or where ENVIRONMENT is neither staging nor
 //   production, nothing is ever sent. A failed send waits longer each time; the fifth failure is `dead`.
+//   The lease is the run's token: it outlasts the run's worst case (every row of the batch taking the longest a send can), a row is sent
+//   only while its lease is still this run's, and the row is finished only where it still is; a row another run has taken is left to it.
 // - `emailModeOf(env)` is the one place that decides send / allowlist / capture, for the flush and for API-409.
 // The `notification` table is shared with the full product: every query here names the pilot's template keys.
 import { type PilotEmailMode, PILOT_NOTIFICATION_KINDS } from '@pms/contracts/api';
 import { log } from '@pms/platform/log';
 import { Budget, TICK_LIMITS } from '@pms/platform/quota';
 import { addMs, type IsoInstant, istDate } from '@pms/platform/time';
-import { activePerson, type MailMessage, type MailResult, prepare, smtpConfigFrom, smtpMailSender } from '@pms/workspace';
+import { activePerson, type MailMessage, type MailResult, prepare, SMTP_WORST_CASE_MS, smtpConfigFrom, smtpMailSender } from '@pms/workspace';
 import { uuid } from '@pms/platform/ids';
 import { type PilotEmail, PilotReminderParams, reminderEmail, selfFeedbackEmail } from './emailTemplate.ts';
 import type { NotifyItem, PilotNotifyEnv } from './item.ts';
@@ -23,10 +25,15 @@ export const PILOT_TEMPLATE = { reminders: 'PLT-01', selfFeedback: 'PLT-02' } as
 /** The same, as an SQL list: every query on the outbox names them, because the table is shared. */
 export const PILOT_TEMPLATES_SQL = `('${PILOT_TEMPLATE.reminders}','${PILOT_TEMPLATE.selfFeedback}')`;
 
-/** How many rows one flush takes (each send is a socket, of up to 30 seconds, and a subrequest). */
-const FLUSH_BATCH = 20;
-/** A leased row is left alone this long, so a flush that stops half way is picked up again. */
-const LEASE_MS = 5 * 60_000;
+/** How many rows one flush takes (each send is a socket, of up to SMTP_WORST_CASE_MS, and a subrequest). */
+export const FLUSH_BATCH = 20;
+/** Time on top of the sends for the flush's own reads and writes, and a late start. */
+const LEASE_MARGIN_MS = 2 * 60_000;
+/**
+ * A leased row is left alone this long, so a flush that stops half way is picked up again. It outlasts the worst batch (every row taking
+ * the longest a send can), so no second run (the next cron, or API-411) re-leases a row while the first may still be sending it.
+ */
+export const LEASE_MS = FLUSH_BATCH * SMTP_WORST_CASE_MS + LEASE_MARGIN_MS;
 /** The waits after the first, second, third and fourth failed send; the fifth failure is final. */
 const RETRY_WAITS_MS = [5, 15, 60, 240].map((minutes) => minutes * 60_000);
 export const MAX_ATTEMPTS = RETRY_WAITS_MS.length + 1;
@@ -80,12 +87,13 @@ export async function queueEmailFor(db: D1Database, item: NotifyItem, now: IsoIn
       ...(item.params.month === undefined ? {} : { month: item.params.month }),
       ...(item.dueOn === null ? {} : { dueOn: item.dueOn }),
     };
-    // The day's one email: a second reminder joins it while it waits; once it is sent, captured or suppressed it stays as it was.
+    // The day's one email: a second reminder joins it while it waits. Once a flush has leased it (even a lease that has run out: that
+    // flush may have read it and still be sending), or it is sent, captured or suppressed, it stays as it was.
     await prepare(
       db,
       `${INSERT_HEAD}
      ON CONFLICT (natural_key) DO UPDATE SET params_json = json_insert(notification.params_json, '$.items[#]', json(:entry))
-       WHERE notification.status = 'pending' AND (notification.lease_until IS NULL OR notification.lease_until <= :now)`,
+       WHERE notification.status = 'pending' AND notification.lease_until IS NULL`,
       {
         ...common,
         key: `pilot-reminders:${item.personId}:${date}`,
@@ -122,7 +130,9 @@ interface DueRow {
 
 type Outcome =
   | { readonly status: 'sent' | 'captured' | 'suppressed' | 'dead'; readonly code?: string }
-  | { readonly status: 'retry'; readonly code: string };
+  | { readonly status: 'retry'; readonly code: string }
+  /** Another run has taken the row's lease: this run leaves the row alone. */
+  | { readonly status: 'lost' };
 
 /** The message a row says, from its template and params; null for params that no longer parse (the row is given up on). */
 function render(row: DueRow, appOrigin: string): PilotEmail | null {
@@ -138,11 +148,13 @@ function render(row: DueRow, appOrigin: string): PilotEmail | null {
 const failureCode = (result: Extract<MailResult, { ok: false }>): string => `smtp_${result.step.replace(/[^a-z0-9]/gi, '_').slice(0, 20)}${result.code === null ? '' : `_${result.code}`}`;
 
 /**
- * Sends or captures the pilot's due email; how many rows it finished (sent, captured, suppressed or given up; one waiting for a retry is
- * not finished). Rows are leased first, so two runs at once never send the same one twice.
+ * Sends or captures the pilot's due email; how many rows it finished (sent, captured, suppressed or given up; one waiting for a retry, or
+ * one whose lease another run took, is not finished). Rows are leased first, so two runs at once never send the same one twice: the lease
+ * outlasts the batch, a row is sent only while the lease is still this run's, and it is finished only where it still is.
  */
 export async function flushOutbox(env: PilotNotifyEnv, now: IsoInstant, deps: FlushDeps = {}): Promise<number> {
   const db = env.DB;
+  const lease = addMs(now, LEASE_MS);
   const leased = await prepare(
     db,
     `UPDATE notification SET lease_until = :lease
@@ -151,7 +163,7 @@ export async function flushOutbox(env: PilotNotifyEnv, now: IsoInstant, deps: Fl
                       AND (lease_until IS NULL OR lease_until <= :now)
                     ORDER BY next_attempt_at, id LIMIT ${FLUSH_BATCH})
       RETURNING id, template_key, recipient_person_id, params_json, attempts`,
-    { lease: addMs(now, LEASE_MS), now },
+    { lease, now },
   ).all<DueRow>();
   const rows = leased.results;
   if (rows.length === 0) return 0;
@@ -168,17 +180,27 @@ export async function flushOutbox(env: PilotNotifyEnv, now: IsoInstant, deps: Fl
       ? null
       : (sender.deliver ?? (async (message: MailMessage): Promise<MailResult> => ((await sender.send(message)) ? { ok: true } : { ok: false, step: 'send', code: null }))));
 
-  const done: Record<string, number> = { sent: 0, captured: 0, suppressed: 0, dead: 0, retry: 0 };
+  const done = { sent: 0, captured: 0, suppressed: 0, dead: 0, retry: 0, lost: 0 };
+  /** Another run holds the row now: it is left to that run, and not counted as this run's. */
+  const lost = (row: DueRow): void => {
+    done.lost += 1;
+    log.warn('pilot.notify.lease_lost', { id: row.id });
+  };
   for (const row of rows) {
     const outcome = await decide(row);
-    done[outcome.status] = (done[outcome.status] ?? 0) + 1;
+    if (outcome.status === 'lost') {
+      lost(row);
+      continue;
+    }
     const attempts = row.attempts + (outcome.status === 'sent' || outcome.status === 'retry' || outcome.status === 'dead' ? 1 : 0);
-    await prepare(
+    const written = await prepare(
       db,
       `UPDATE notification SET status = :status, attempts = :attempts, lease_until = NULL, last_error_code = :code,
-              sent_at = CASE WHEN :status = 'sent' THEN :now ELSE sent_at END, next_attempt_at = :next WHERE id = :id`,
+              sent_at = CASE WHEN :status = 'sent' THEN :now ELSE sent_at END, next_attempt_at = :next
+        WHERE id = :id AND lease_until = :lease`,
       {
         id: row.id,
+        lease,
         status: outcome.status === 'retry' ? 'pending' : outcome.status,
         attempts,
         code: outcome.code ?? null,
@@ -186,9 +208,11 @@ export async function flushOutbox(env: PilotNotifyEnv, now: IsoInstant, deps: Fl
         next: outcome.status === 'retry' ? addMs(now, RETRY_WAITS_MS[attempts - 1] ?? RETRY_WAITS_MS[RETRY_WAITS_MS.length - 1] ?? 0) : now,
       },
     ).run();
+    if ((written.meta.changes ?? 0) === 0) lost(row);
+    else done[outcome.status] += 1;
   }
   log.info('pilot.notify.email_flushed', { ...done });
-  return rows.length - (done['retry'] ?? 0);
+  return done.sent + done.captured + done.suppressed + done.dead;
 
   async function decide(row: DueRow): Promise<Outcome> {
     const message = render(row, appOrigin);
@@ -201,6 +225,11 @@ export async function flushOutbox(env: PilotNotifyEnv, now: IsoInstant, deps: Fl
     if (person === null || person.active !== 1) return { status: 'suppressed' };
     if (mode === 'capture' || deliver === null) return { status: 'captured' };
     if (mode === 'allowlist' && !allowed.has(person.address.toLowerCase())) return { status: 'suppressed' };
+    // The one step that cannot be undone: only while the row is still this run's.
+    const ours = await prepare(db, `SELECT 1 AS ours FROM notification WHERE id = :id AND status = 'pending' AND lease_until = :lease`, { id: row.id, lease }).first<{
+      ours: number;
+    }>();
+    if (ours === null) return { status: 'lost' };
     const result = await deliver({ to: person.address, subject: message.subject, text: message.text, html: message.html, date: now });
     if (result.ok) return { status: 'sent' };
     return row.attempts + 1 >= MAX_ATTEMPTS ? { status: 'dead', code: failureCode(result) } : { status: 'retry', code: failureCode(result) };

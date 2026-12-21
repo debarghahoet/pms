@@ -1,14 +1,15 @@
 // The pilot's email outbox (P12, builder D) on a database as production starts: reminders of one person on one day share one row, a
 // self feedback request has its own, the status at queue time (paused, inactive), the flush in its three modes (capture, allowlist, send),
-// retries and the fifth failure, the pause stopping mail already queued, rows of the full product left alone, and the admin's settings
-// (API-409, API-410). Synthetic people only; nothing is sent: the send is a fake.
+// retries and the fifth failure, the pause stopping mail already queued, rows of the full product left alone, the lease (it outlasts the
+// worst batch, and a row another run has taken is neither sent nor overwritten), and the admin's settings (API-409, API-410). Synthetic
+// people only; nothing is sent: the send is a fake.
 import { env } from 'cloudflare:test';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { MailMessage, MailResult } from '@pms/workspace';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type MailMessage, type MailResult, SMTP_WORST_CASE_MS } from '@pms/workspace';
 import { PILOT_NOTIFY_ENDPOINTS, type PilotNotifySettings } from '@pms/contracts/api';
-import type { IsoInstant } from '@pms/platform/time';
+import { addMs, type IsoInstant } from '@pms/platform/time';
 import { call, createTestOrg, NOW, rows, type TestOrg } from '../../workspace/core/testkit.ts';
-import { allowlistOf, emailModeOf, flushOutbox, MAX_ATTEMPTS, PILOT_TEMPLATE } from './email.ts';
+import { allowlistOf, emailModeOf, FLUSH_BATCH, flushOutbox, LEASE_MS, MAX_ATTEMPTS, PILOT_TEMPLATE } from './email.ts';
 import { notify } from './notify.ts';
 import { settingsRoutes } from './settings.ts';
 
@@ -103,6 +104,13 @@ describe('queueing', () => {
   it('does not add to a row that a flush has leased', async () => {
     await reminder(org.managerA.id, 'k:first');
     await env.DB.prepare(`UPDATE notification SET lease_until = '2026-12-09T05:35:00.000Z'`).run();
+    await reminder(org.managerA.id, 'k:second');
+    expect((JSON.parse((await outbox())[0]?.params_json ?? '{}') as { items: unknown[] }).items).toHaveLength(1);
+  });
+
+  it('does not add to a row whose lease has run out either: that flush may still be sending what it read', async () => {
+    await reminder(org.managerA.id, 'k:first');
+    await env.DB.prepare(`UPDATE notification SET lease_until = '2026-12-09T05:00:00.000Z'`).run(); // before NOW
     await reminder(org.managerA.id, 'k:second');
     expect((JSON.parse((await outbox())[0]?.params_json ?? '{}') as { items: unknown[] }).items).toHaveLength(1);
   });
@@ -246,6 +254,60 @@ describe('flushing', () => {
     await flushOutbox(production, NOW, { deliver });
     expect(sent).toEqual([]);
     expect((await outbox())[0]).toMatchObject({ status: 'dead', last_error_code: 'params_unreadable' });
+  });
+});
+
+describe('the lease', () => {
+  /** A later run's lease: not this run's (NOW + LEASE_MS). */
+  const THEIRS = '2026-12-09T09:00:00.000Z';
+  let warned: string[];
+  beforeEach(() => {
+    warned = [];
+    vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => void warned.push(args.map(String).join(' ')));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const leaseOf = async (person: string) => (await rows<{ lease_until: string | null }>(`SELECT lease_until FROM notification WHERE recipient_person_id = ?1`, person))[0]?.lease_until;
+  /** Another run takes the lease of the rows of `where` (an SQL condition on the recipient's address, given `?1`). */
+  const steal = (where: string, to: string) =>
+    env.DB.prepare(`UPDATE notification SET lease_until = ?2 WHERE template_key IN ('PLT-01','PLT-02') AND recipient_person_id IN (SELECT id FROM person WHERE ${where})`)
+      .bind(to, THEIRS)
+      .run();
+
+  it('outlasts the worst batch: every row taking the longest a send can', async () => {
+    expect(LEASE_MS).toBeGreaterThan(FLUSH_BATCH * SMTP_WORST_CASE_MS);
+    await reminder(org.managerA.id, 'k:1');
+    const during: (string | null | undefined)[] = [];
+    await flushOutbox(production, NOW, { deliver: async () => (during.push(await leaseOf(org.managerA.id)), { ok: true }) });
+    expect(during).toEqual([addMs(NOW, LEASE_MS)]);
+    expect(await leaseOf(org.managerA.id)).toBeNull();
+  });
+
+  it('does not send, nor overwrite, a row whose lease another run took while this run was sending another', async () => {
+    await reminder(org.managerA.id, 'k:1');
+    await reminder(org.managerB.id, 'k:2');
+    const sent: string[] = [];
+    // the first send (whichever row it is) is slow: meanwhile another run takes the other row
+    const deliver = async (message: MailMessage): Promise<MailResult> => {
+      if (sent.length === 0) await steal('work_email <> ?1', message.to);
+      sent.push(message.to);
+      return { ok: true };
+    };
+    expect(await flushOutbox(production, NOW, { deliver })).toBe(1);
+    expect(sent).toHaveLength(1);
+    const other = sent[0] === org.managerA.email ? org.managerB.id : org.managerA.id;
+    const [theirs] = await rows<Row>(`SELECT * FROM notification WHERE recipient_person_id = ?1`, other);
+    expect(theirs).toMatchObject({ status: 'pending', attempts: 0, lease_until: THEIRS, sent_at: null, last_error_code: null });
+    expect(warned.filter((line) => line.includes('pilot.notify.lease_lost'))).toHaveLength(1);
+  });
+
+  it('does not overwrite, nor count, a row whose lease another run took during its own send', async () => {
+    await reminder(org.managerA.id, 'k:1');
+    const deliver = async (message: MailMessage): Promise<MailResult> => (await steal('work_email = ?1', message.to), { ok: true });
+    expect(await flushOutbox(production, NOW, { deliver })).toBe(0);
+    expect((await outbox())[0]).toMatchObject({ status: 'pending', attempts: 0, lease_until: THEIRS, sent_at: null });
+    expect(warned.filter((line) => line.includes('pilot.notify.lease_lost'))).toHaveLength(1);
   });
 });
 

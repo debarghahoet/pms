@@ -22,7 +22,7 @@ export type { WsActor, WsContext, WsRoute } from './core/index.ts';
 export { deactivate, deactivateWithPlan } from './people/person.ts';
 export { allowedDomains } from './people/rules.ts';
 // The pilot's email outbox (P12) sends with the invitations' own SMTP client, and names its messages by the same types.
-export { type SmtpConfig, smtpConfigFrom, smtpMailSender } from './people/smtp.ts';
+export { type SmtpConfig, SMTP_WORST_CASE_MS, smtpConfigFrom, smtpMailSender } from './people/smtp.ts';
 export type { MailMessage, MailResult } from './people/mailTypes.ts';
 export {
   isPilot,
