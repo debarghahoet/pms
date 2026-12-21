@@ -21,8 +21,8 @@ const TEAM: PilotTeam = {
   today: '2026-12-09',
   month: '2026-12',
   people: [
-    { person: ENGINEER, activeKpis: 3, notesWritten: 2, rateable: 3, rated: 1, toRate: 2, selfFeedbackOpen: 0 },
-    { person: wsPerson(3, 'Tech Engineer B'), activeKpis: 0, notesWritten: 0, rateable: 0, rated: 0, toRate: 0, selfFeedbackOpen: 0 },
+    { person: ENGINEER, activeKpis: 3, checkinsDue: 3, checkinsWritten: 2, rateable: 3, rated: 1, toRate: 2, selfFeedbackOpen: 0 },
+    { person: wsPerson(3, 'Tech Engineer B'), activeKpis: 0, checkinsDue: 0, checkinsWritten: 0, rateable: 0, rated: 0, toRate: 0, selfFeedbackOpen: 0 },
   ],
 };
 
@@ -31,13 +31,13 @@ const REPORT = viewOf({
   canAssign: true,
   canRate: true,
   assigned: [
-    kpi(1, 'Ship the payments retry service', { canEdit: true, period: 'quarterly', ratingOpen: ['2026-Q4'], notes: [{ month: '2026-12', comment: 'Shipped, with the runbook.', at: '2026-12-02T05:30:00.000Z' }] }),
+    kpi(1, 'Ship the payments retry service', { canEdit: true, createdAt: '2026-12-01T05:30:00.000Z', period: 'quarterly', ratingOpen: ['2026-Q4'], notes: [{ month: '2026-12', comment: 'Shipped, with the runbook.', at: '2026-12-02T05:30:00.000Z' }] }),
   ],
   own: [kpi(3, 'Write the migration guide', { origin: 'own', createdBy: { id: ENGINEER.id, displayName: ENGINEER.displayName } })],
 });
 
 describe('My team (pilot)', () => {
-  it('lists the direct reports with notes written and ratings as counts in words, each a link to their page', async () => {
+  it('lists the direct reports with check-ins written and ratings as counts in words, each a link to their page', async () => {
     await open('/team', on(PILOT_KPI_ENDPOINTS['API-377'], () => TEAM));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(PILOT_TEAM.title);
     expect(main().textContent).toContain(PILOT_TEAM.purpose);
@@ -46,7 +46,7 @@ describe('My team (pilot)', () => {
     expect(rows[0]?.textContent).toContain('Tech Engineer A');
     expect(rows[0]?.textContent).toContain('2 of 3');
     expect(rows[0]?.textContent).toContain('1 of 3');
-    expect(rows[1]?.textContent).toContain('—'); // no KPIs: a dash, never "0 of 0"
+    expect(rows[1]?.textContent).toContain('—'); // no check-in due, no KPIs: a dash, never "0 of 0"
     expect(rows[1]?.textContent).not.toContain('0 of 0');
     expect(within(rows[0] as HTMLElement).getByRole('link').getAttribute('href')).toBe(`/team/${ENGINEER.id}`);
     expect(expectOneLineRows(table)).toHaveLength(2);
@@ -68,10 +68,10 @@ describe("A report's page (pilot)", () => {
     const assigned = within(main()).getByRole('table', { name: PILOT_TEAM.person.assigned.table });
     expect(assigned.textContent).toContain('Ship the payments retry service');
     expect(assigned.textContent).toContain('Quarterly');
-    expect(assigned.textContent).toContain('Written'); // a note written: the person gives a comment only, so no level beside it
+    expect(assigned.textContent).toContain('Written'); // a check-in written: the person gives a comment only, so no level beside it
     expect(assigned.textContent).not.toMatch(/Written\s*·/);
     expect(assigned.textContent).toContain('To rate · Q4 2026');
-    expect(within(assigned).getByRole('columnheader', { name: 'This month' })).toBeTruthy();
+    expect(within(assigned).getByRole('columnheader', { name: 'Check-in' })).toBeTruthy();
     expect(within(main()).getByRole('table', { name: PILOT_TEAM.person.own.table }).textContent).toContain('Write the migration guide');
     expect(within(main()).getByRole('button', { name: PILOT_TEAM.person.assign })).toBeTruthy();
     expect(main().textContent).toContain(PILOT_TEAM.person.assigned.you);
@@ -102,16 +102,30 @@ describe("A report's page (pilot)", () => {
     await waitFor(() => expect(saved).toEqual([{ params: { id: REPORT.assigned[0]?.id, periodId: '2026-Q4' }, body: { level: 3, comment: 'A good quarter.' } }]));
   });
 
-  it("assigns a KPI to the report from the header action, with the person's team period to start with", async () => {
+  it("rates against the check-in written in any month of its block: a quarterly one written in November counts for Oct–Dec, and the block is named", async () => {
+    const quarterly = viewOf({
+      isSelf: false,
+      canRate: true,
+      assigned: [kpi(1, 'Keep review turnaround under a day', { period: 'quarterly', checkin: 'quarterly', ratingOpen: ['2026-Q4'], notes: [{ month: '2026-11', comment: 'Reviews are quick.', at: '2026-11-20T05:30:00.000Z' }] })],
+    });
+    await open(`/team/${ENGINEER.id}?kpi=${quarterly.assigned[0]?.id}`, answers(quarterly));
+    const drawer = await screen.findByRole('dialog', { name: 'Keep review turnaround under a day' });
+    expect(drawer.textContent).toContain(KPI_DRAWER.rating.theirNote('Tech Engineer A', 'Oct–Dec 2026'));
+    expect(drawer.textContent).toContain('Reviews are quick.');
+    expect(drawer.textContent).not.toContain(KPI_DRAWER.rating.noNote);
+  });
+
+  it("assigns a KPI to the report from the header action, with the person's team period and check-ins to start with", async () => {
     const made: unknown[] = [];
     const create = on(PILOT_KPI_ENDPOINTS['API-372'], ({ body }) => (made.push(body), { id: fakeId(300), version: 1 }));
-    await open(`/team/${ENGINEER.id}?add=1`, { ...answers({ ...REPORT, defaultPeriod: 'half_yearly' }), ...create });
+    await open(`/team/${ENGINEER.id}?add=1`, { ...answers({ ...REPORT, defaultPeriod: 'half_yearly', defaultCheckin: 'quarterly' }), ...create });
     const drawer = await screen.findByRole('dialog', { name: KPI_FORM.assignTitle('Tech Engineer A') });
     expect(within(drawer).getByRole('button', { name: /Half-yearly/ })).toBeTruthy();
+    expect(within(drawer).getByRole('button', { name: /Quarterly/ })).toBeTruthy(); // the Check-ins select, beside Period
     await act(() => fireEvent.change(within(drawer).getByLabelText(new RegExp(KPI_FORM.title)), { target: { value: 'Mentor the new joiners' } }));
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_FORM.assign })));
     await waitFor(() => expect(made.length).toBe(1));
-    expect(made).toEqual([{ personId: ENGINEER.id, title: 'Mentor the new joiners', period: 'half_yearly' }]);
+    expect(made).toEqual([{ personId: ENGINEER.id, title: 'Mentor the new joiners', period: 'half_yearly', checkin: 'quarterly' }]);
   });
 
   it('is "Page not found" for a person nobody may see, as for one that does not exist', async () => {

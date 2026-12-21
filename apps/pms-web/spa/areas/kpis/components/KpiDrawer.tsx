@@ -1,12 +1,12 @@
-// A KPI opened: its description, the form for what the viewer writes, and its history. The person writes their monthly note (this month,
-// or last while its window is open); their direct manager rates the period whose window is open; anyone else who may see it reads.
-import type { PilotKpi, PilotKpiView } from '@pms/contracts/api';
+// A KPI opened: its description, the form for what the viewer writes, and its history. The person writes their check-in (this month,
+// or last while its window is open; it counts for the block its month is in, P12); their direct manager rates the period whose window is open; anyone else who may see it reads.
+import { checkinBlockLabel, type PilotKpi, type PilotKpiView } from '@pms/contracts/api';
 import { Button, Drawer, InlineMessage, SegmentedControl, StatusChip, TextArea, toast } from '@pms/ui';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { KPI_DRAWER, monthName, periodName, periodWord } from '../copy.ts';
-import { lastMonthOf, noteOf, ratingOf, writableMonths } from '../model.ts';
+import { blockState, checkinForRating, noteOf, ratingOf, startMonth, writableMonths } from '../model.ts';
 import { useSaveNote, useSaveRating } from '../mutations.ts';
 import { History } from './History.tsx';
 import styles from './kpis.module.css';
@@ -37,7 +37,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
   const writes = view.isSelf ? 'note' : view.canRate ? 'rating' : null;
   const months = writableMonths(kpi, view.window);
   const rateable = view.canRate ? kpi.ratingOpen : [];
-  const [month, setMonth] = useState(view.window.current);
+  const [month, setMonth] = useState(() => startMonth(kpi, view, months));
   const [periodId, setPeriodId] = useState(rateable.at(-1) ?? '');
   const targetPeriod = rateable.includes(periodId) ? periodId : (rateable.at(-1) ?? '');
   const open = writes === 'note' ? months.includes(month) : writes === 'rating' && targetPeriod !== '';
@@ -83,7 +83,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
   const person = view.person.displayName;
   const origin = kpi.origin === 'assigned' ? words.assignedBy(kpi.createdBy.displayName) : view.isSelf ? words.own : words.ownOf(kpi.createdBy.displayName);
   const leaveOut = open && writes === 'note' ? [month] : [];
-  const theirNote = noteOf(kpi, lastMonthOf(targetPeriod)) ?? noteOf(kpi, view.window.current);
+  const { note: theirNote, label: theirBlock } = checkinForRating(kpi, targetPeriod);
 
   return (
     <Drawer
@@ -127,7 +127,9 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
         ) : null}
 
         {open && writes === 'note' ? (
-          <Block title={words.note.heading(month)}>
+          <Block title={words.note.heading(checkinBlockLabel(kpi.checkin, month))}>
+            {/* one line whichever it says, so saving moves nothing */}
+            <Muted>{words.note.state[blockState(kpi, month, view.today)]}</Muted>
             <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
               <TextArea label={words.note.comment} description={words.note.commentHelp} value={comment} onChange={setComment} isRequired {...(commentBad || fields.includes('comment') ? { errorMessage: words.note.missing } : {})} />
               {failed === null ? null : (
@@ -142,7 +144,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
         {open && writes === 'rating' ? (
           <Block title={words.rating.heading(targetPeriod)}>
             <div className={styles.entry}>
-              <Muted>{words.rating.theirNote(person, theirNote?.month ?? view.window.current)}</Muted>
+              <Muted>{words.rating.theirNote(person, theirBlock)}</Muted>
               {theirNote === undefined ? (
                 <Muted>{words.rating.noNote}</Muted>
               ) : (

@@ -2,15 +2,17 @@
 // months and periods in their shapes, every KPI's person reporting to whoever assigned it, a second run writing nothing, the layer sealed, and
 // the pilot's own endpoints reading it back as the personas see it.
 import { env } from 'cloudflare:test';
-import { PILOT_LEVELS, PILOT_SF_LEGACY_QUESTIONS, type PilotKpiView, type PilotOrgTreeResponse, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
+import { PILOT_LEVELS, PILOT_SF_LEGACY_QUESTIONS, type PilotKpiView, type PilotNotificationCount, type PilotNotificationList, type PilotOrgTreeResponse, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
 import { periodOf } from '../../packages/contracts/api/pilot-periods.ts';
 import { kpisEndpoints } from '../../modules/pilot/kpis/endpoints.ts';
+import { notifyEndpoints } from '../../modules/pilot/notify/endpoints.ts';
+import { runReminders, settleAll } from '../../modules/pilot/notify/reminders.ts';
 import { pilotOrgEndpoints } from '../../modules/pilot/org/endpoints.ts';
 import { selfFeedbackEndpoints } from '../../modules/pilot/self-feedback/endpoints.ts';
 import { call, ctxFor } from '../../modules/workspace/core/testkit.ts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Seed } from './build.ts';
-import { DEPARTMENT_PERIODS, KPI_PLANS, SELF_FEEDBACK_PLANS, writePilot } from './pilot.ts';
+import { DEPARTMENT_PERIODS, KPI_PLANS, NOTIFICATION_PLANS, SELF_FEEDBACK_PLANS, writePilot } from './pilot.ts';
 import { ORG_MISMATCHES, ORG_PODS, ORG_POSITIONS } from './pilot-org.ts';
 import { pilotStatements } from './pilot-sql.ts';
 import { NOTES, PRODUCT_QUESTIONS, RATING_BY_LEVEL } from './pilot-text.ts';
@@ -104,9 +106,48 @@ describe('the pilot layer', () => {
     expect(current[0]?.n).toBe(0);
   });
 
-  it('gives Tech and Product their default periods', async () => {
-    const found = await rows<{ name: string; period: string }>(`SELECT u.name, d.period FROM pilot_department_period d JOIN org_unit u ON u.id = d.org_unit_id ORDER BY u.name`);
-    expect(found).toEqual(DEPARTMENT_PERIODS.map((d) => ({ name: d.dept === 'tech' ? 'Tech' : 'Product', period: d.period })).sort((a, b) => (a.name < b.name ? -1 : 1)));
+  it('gives Tech and Product their default periods and check-in cadences', async () => {
+    const found = await rows<{ name: string; period: string; checkin: string }>(
+      `SELECT u.name, d.period, d.checkin FROM pilot_department_period d JOIN org_unit u ON u.id = d.org_unit_id ORDER BY u.name`,
+    );
+    expect(found).toEqual(DEPARTMENT_PERIODS.map((d) => ({ name: d.dept === 'tech' ? 'Tech' : 'Product', period: d.period, checkin: d.checkin })).sort((a, b) => (a.name < b.name ? -1 : 1)));
+    expect(found.find((d) => d.name === 'Product')?.checkin).toBe('quarterly');
+  });
+
+  it('varies the check-in cadences: the department default unless a KPI names another, with some bimonthly and some quarterly', async () => {
+    const all = await rows<{ person: string; checkin: string }>(`SELECT p.work_email AS person, k.checkin FROM pilot_kpi k JOIN person p ON p.id = k.person_id`);
+    const counts = (kind: string) => all.filter((k) => k.checkin === kind).length;
+    expect(counts('bimonthly')).toBeGreaterThanOrEqual(2);
+    expect(counts('quarterly')).toBeGreaterThanOrEqual(3);
+    expect(counts('monthly')).toBeGreaterThanOrEqual(3);
+    // a Product KPI without its own cadence starts with Product's (quarterly); Tech's start monthly
+    const defaults = KPI_PLANS.filter((p) => p.checkin === undefined);
+    expect(defaults.some((p) => p.person.startsWith('product.'))).toBe(true);
+    expect(defaults.some((p) => p.person.startsWith('tech.'))).toBe(true);
+  });
+
+  it("fills the inboxes: a handful for each of the managers and members, read, unread and done, never after the as-of day, with ids and counts only", async () => {
+    const all = await rows<{ person_id: string; kind: string; dedupe_key: string; params_json: string; due_on: string | null; read_at: string | null; done_at: string | null; created_at: string; subject_id: string | null }>(
+      `SELECT person_id, kind, dedupe_key, params_json, due_on, read_at, done_at, created_at, subject_id FROM pilot_notification`,
+    );
+    expect(all).toHaveLength(NOTIFICATION_PLANS.length);
+    const unread = all.filter((n) => n.read_at === null && n.done_at === null);
+    expect(unread.length).toBeGreaterThanOrEqual(4);
+    expect(all.filter((n) => n.read_at !== null && n.done_at === null).length).toBeGreaterThanOrEqual(2);
+    expect(all.filter((n) => n.done_at !== null).length).toBeGreaterThanOrEqual(3);
+    for (const managerKey of ['tech.manager.a', 'product.manager.a']) expect(all.filter((n) => n.person_id === seed.org.id(managerKey)).length, managerKey).toBeGreaterThanOrEqual(2);
+    for (const n of all) {
+      for (const at of [n.created_at, n.read_at, n.done_at]) if (at !== null) expect(at <= `${seed.asOf}T23:59:59.999Z`, `${n.dedupe_key} ${at}`).toBe(true);
+      expect(JSON.parse(n.params_json), n.dedupe_key).toEqual(expect.not.objectContaining({ note: expect.anything() }));
+      for (const value of Object.values(JSON.parse(n.params_json) as Record<string, unknown>)) expect(['number', 'string'], n.dedupe_key).toContain(typeof value);
+      expect(n.dedupe_key.startsWith(n.kind === 'self_feedback_asked' ? 'sf_asked:' : n.kind.startsWith('rating') ? 'rating_' : 'checkin_'), n.dedupe_key).toBe(true);
+      expect(n.due_on === null, n.dedupe_key).toBe(n.kind === 'self_feedback_asked');
+    }
+    // the self feedback items point at the demo's own self feedback rows
+    const asked = all.filter((n) => n.kind === 'self_feedback_asked');
+    expect(asked).toHaveLength(2);
+    for (const n of asked) expect(await rows('SELECT 1 FROM pilot_self_feedback WHERE id = ?1 AND person_id = ?2', n.subject_id, n.person_id)).toHaveLength(1);
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
   });
 
   it('has the self feedback the demo shows: an open request, one replied to, one waiting for a reply', async () => {
@@ -140,12 +181,23 @@ describe('the pilot layer', () => {
   });
 
   it('writes nothing on a second run, and its rows are all in the content tier', async () => {
-    const tables = ['pilot_kpi', 'pilot_kpi_month', 'pilot_kpi_rating', 'pilot_self_feedback', 'org_unit', 'org_unit_head', 'person_org_unit', 'pilot_position', 'pilot_position_assignment', 'pilot_org_override'];
+    const tables = ['pilot_kpi', 'pilot_kpi_month', 'pilot_kpi_rating', 'pilot_self_feedback', 'pilot_notification', 'org_unit', 'org_unit_head', 'person_org_unit', 'pilot_position', 'pilot_position_assignment', 'pilot_org_override'];
     const counts = async () => Promise.all(tables.map(count));
     const before = await counts();
     await applyStatements(env.DB, pilot);
     expect(await counts()).toEqual(before);
     expect(writePilot(seed.org).ops.every((op) => op.tier === 'content')).toBe(true);
+  });
+
+  it('clears the inbox when it reseeds: a stale item goes, the demo\'s own come back', async () => {
+    await env.DB.prepare(
+      `INSERT INTO pilot_notification (id, person_id, kind, dedupe_key, created_at, updated_at) VALUES ('stale-item', ?1, 'self_feedback_asked', 'sf_asked:stale', ?2, ?2)`,
+    )
+      .bind(seed.org.id('tech.engineer.01'), `${seed.asOf}T04:00:00.000Z`)
+      .run();
+    await applyStatements(env.DB, pilot);
+    expect(await rows(`SELECT 1 FROM pilot_notification WHERE id = 'stale-item'`)).toEqual([]);
+    expect(await count('pilot_notification')).toBe(NOTIFICATION_PLANS.length);
   });
 
   it('keeps the base seed as it was: nothing of the pilot in it', () => {
@@ -222,6 +274,18 @@ describe('what the pilot reads back', () => {
     expect(team.people.length).toBeGreaterThanOrEqual(5);
   });
 
+  it("shows each persona the demo inbox through API-405 and the bell's count through API-406, and nobody another's items", async () => {
+    for (const key of [...new Set(NOTIFICATION_PLANS.map((p) => p.person))]) {
+      const ctx = await ctxFor(seed.org.id(key), { now: now() });
+      const list = await call<PilotNotificationList>(notifyEndpoints, 'API-405', ctx, { query: { show: 'all' } });
+      expect(list.items, key).toHaveLength(NOTIFICATION_PLANS.filter((p) => p.person === key).length);
+      expect((await call<PilotNotificationCount>(notifyEndpoints, 'API-406', ctx)).unread, key).toBe(list.unread);
+      expect(list.unread, key).toBe(list.items.filter((i) => i.readAt === null && !i.done).length);
+    }
+    const manager = await call<PilotNotificationList>(notifyEndpoints, 'API-405', await ctxFor(seed.org.id('tech.manager.a'), { now: now() }));
+    expect(manager.items.map((i) => [i.kind, i.href])).toEqual([['rating_due', '/team']]); // the unread view: the rating still to do
+  });
+
   it('shows the engineer their open request and Product Member 01 their replied one', async () => {
     const engineer = await call<PilotSelfFeedbackMine>(selfFeedbackEndpoints, 'API-380', await ctxFor(seed.org.id('tech.engineer.07'), { now: now(), content: true }));
     expect(engineer.open?.requestedBy?.displayName).toBe('Tech Manager A');
@@ -243,6 +307,68 @@ describe('what the pilot reads back', () => {
     expect(other.items[0]?.answers?.map((a) => a.questionId)).toEqual(PILOT_SF_LEGACY_QUESTIONS.map((q) => q.id));
     const own = await rows<{ department_id: string; position: number }>(`SELECT department_id, position FROM pilot_sf_question WHERE department_id IS NOT NULL AND archived = 0 ORDER BY position`);
     expect(own).toEqual([1, 2, 3, 4].map((position) => ({ department_id: seed.org.deptId.product, position })));
+  });
+});
+
+describe('the demo reminders are true of the demo data (F1)', () => {
+  const day = () => seed.asOf;
+  const now = () => `${seed.asOf}T04:30:00.000Z` as never;
+  const open = async () =>
+    rows<{ person_id: string; kind: string; dedupe_key: string; params_json: string }>(
+      `SELECT person_id, kind, dedupe_key, params_json FROM pilot_notification WHERE done_at IS NULL AND kind != 'self_feedback_asked' ORDER BY dedupe_key`,
+    );
+
+  it('settles none of the open seeded reminders and makes none, on the seed day', async () => {
+    const before = await open();
+    expect(before.length).toBeGreaterThanOrEqual(4);
+    expect(await settleAll(env.DB, day() as never, now())).toBe(0);
+    expect(await runReminders(env.DB, day() as never, now())).toBe(0);
+    expect(await open()).toEqual(before);
+    expect(await count('pilot_notification')).toBe(NOTIFICATION_PLANS.length);
+  });
+
+  it("also holds on a later working day, as in the owner's check on 21 December: a run settles none of them and makes none", async () => {
+    const before = await open();
+    expect(await settleAll(env.DB, '2026-12-21' as never, '2026-12-21T04:30:00.000Z' as never)).toBe(0);
+    expect(await runReminders(env.DB, '2026-12-21' as never, '2026-12-21T04:30:00.000Z' as never)).toBe(0);
+    expect(await open()).toEqual(before);
+  });
+
+  it('gives each open rating reminder exactly as many unrated KPIs as it says, for its period', async () => {
+    const items = (await open()).filter((n) => n.kind.startsWith('rating'));
+    expect(items.length).toBeGreaterThanOrEqual(2);
+    for (const item of items) {
+      const params = JSON.parse(item.params_json) as { count: number; periodId: string };
+      const unrated = await one<{ n: number }>(
+        `SELECT count(*) AS n FROM pilot_kpi k
+           JOIN reporting_line rl ON rl.person_id = k.person_id AND rl.kind = 'primary' AND rl.valid_to IS NULL AND rl.manager_person_id = ?1
+          WHERE k.state = 'active' AND k.period = 'monthly'
+            AND NOT EXISTS (SELECT 1 FROM pilot_kpi_rating r WHERE r.kpi_id = k.id AND r.period_id = ?2)`,
+        item.person_id,
+        params.periodId,
+      );
+      expect(unrated.n, item.dedupe_key).toBe(params.count);
+    }
+  });
+
+  it("agrees with My team: each person's unwritten check-ins are the count of their open check-in reminder, and nobody else has any", async () => {
+    const items = (await open()).filter((n) => n.kind.startsWith('checkin'));
+    expect(items.length).toBeGreaterThanOrEqual(3);
+    const said = new Map(items.map((n) => [n.person_id, (JSON.parse(n.params_json) as { count: number }).count]));
+    for (const managerKey of ['tech.manager.a', 'product.manager.a']) {
+      const team = await call<PilotTeam>(kpisEndpoints, 'API-377', await ctxFor(seed.org.id(managerKey), { now: now(), content: true }));
+      expect(team.people.length, managerKey).toBeGreaterThan(0);
+      for (const row of team.people) expect(row.checkinsDue - row.checkinsWritten, `${managerKey} ${row.person.displayName}`).toBe(said.get(row.person.id) ?? 0);
+    }
+  });
+
+  it("leaves Tech Engineer 07's assigned KPIs with their whole history, and Product Member 01 with no reminder to answer to", async () => {
+    const months = await rows<{ n: number }>(
+      `SELECT count(*) AS n FROM pilot_kpi_month m JOIN pilot_kpi k ON k.id = m.kpi_id WHERE k.person_id = ?1 AND k.origin = 'assigned' GROUP BY k.id`,
+      seed.org.id('tech.engineer.07'),
+    );
+    expect(months.map((m) => m.n).sort()).toEqual([2, 3, 3]);
+    expect((await open()).some((n) => n.person_id === seed.org.id('product.member.01'))).toBe(false);
   });
 });
 

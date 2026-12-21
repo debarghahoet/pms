@@ -1,5 +1,5 @@
 // The pilot's KPI reads, in shared/ because the people area's person page and the KPI areas both use them. Every key starts with `pilot`, so a write invalidates them all at once (`invalidates: PILOT_READS`).
-import { PILOT_KPI_ENDPOINTS, type PilotPeriod } from '@pms/contracts/api';
+import { PILOT_KPI_ENDPOINTS, type PilotCheckin, type PilotPeriod } from '@pms/contracts/api';
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../apiClient.ts';
 import { loadQuery } from './load.ts';
@@ -35,13 +35,13 @@ export const loadTeam = (queryClient: QueryClient, api: ApiClient) => loadQuery(
 /** A report's page: a refusal or an unknown person is "Page not found", never a hint that the person exists. */
 export const loadPersonKpis = (queryClient: QueryClient, api: ApiClient, personId: string) => loadQuery(queryClient, personKpisQuery(api, personId), { missing: 'page' });
 
-/** Every department's default period (API-378): an admin's read. */
+/** Every department's default period and check-in cadence (API-378): an admin's read. */
 export const departmentPeriodsQuery = (api: ApiClient) =>
   queryOptions({
     queryKey: ['pilot', 'departments', 'periods'] as const,
     queryFn: async ({ signal }) => (await api.request(PILOT_KPI_ENDPOINTS['API-378'], { signal })).data,
   });
 
-/** Sets a department's default period (API-379): an admin's write. */
-export const setDepartmentPeriod = (api: ApiClient, id: string, period: PilotPeriod, idempotencyKey: string) =>
-  api.request(PILOT_KPI_ENDPOINTS['API-379'], { params: { id }, body: { period }, idempotencyKey }).then((answer) => answer.data);
+/** Sets a department's default period, its default check-in cadence, or both (API-379): an admin's write. */
+export const setDepartmentDefaults = (api: ApiClient, id: string, body: { period?: PilotPeriod; checkin?: PilotCheckin }, idempotencyKey: string) =>
+  api.request(PILOT_KPI_ENDPOINTS['API-379'], { params: { id }, body, idempotencyKey }).then((answer) => answer.data);

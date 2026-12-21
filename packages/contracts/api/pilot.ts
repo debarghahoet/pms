@@ -15,9 +15,13 @@
 //   Its answers are an array of { questionId, question, answer } that keeps the question's text (see PilotSelfFeedbackAnswers).
 // - Periods (decision P9): a KPI has a period, the person writes a note every month, and the manager rates once for each period
 //   (pilot-periods.ts holds the arithmetic and the rating window). A department has a default period an admin sets (API-378, API-379).
+// - Check-in cadence (P12): a KPI also has a `checkin` cadence, how often the person writes a check-in (monthly, every 2 months or
+//   quarterly; pilot-periods.ts says which months are due). A department has a default cadence beside its default period, and a new KPI
+//   starts with its department's unless its creator chose one. Any cadence goes with any period. A cadence applies from the month it is
+//   set (`PilotKpi.checkinFrom`): a block that began before it is never asked for.
 import { z } from 'zod';
 import { BusinessDate, Count, Id, Instant } from './http.ts';
-import { PILOT_PERIOD, PILOT_PERIOD_ID_PATTERN } from './pilot-periods.ts';
+import { PILOT_CHECKIN, PILOT_PERIOD, PILOT_PERIOD_ID_PATTERN } from './pilot-periods.ts';
 import { PersonRef } from './refs.ts';
 import { type WsEndpoint, WsPerson } from './ws-org.ts';
 
@@ -46,6 +50,9 @@ export type PilotPeriod = z.infer<typeof PilotPeriod>;
 /** A period's id: `YYYY-MM`, `YYYY-Qn`, `YYYY-Hn` or `YYYY` (whether it is a real period is for `periodOf`). */
 export const PilotPeriodId = z.string().regex(PILOT_PERIOD_ID_PATTERN);
 export type PilotPeriodId = z.infer<typeof PilotPeriodId>;
+/** How often the person writes a check-in on a KPI (P12): monthly, every 2 months or quarterly. */
+export const PilotCheckin = z.enum(PILOT_CHECKIN);
+export type PilotCheckin = z.infer<typeof PilotCheckin>;
 
 export const PILOT_KPI_ORIGIN = ['assigned', 'own'] as const;
 export const PilotKpiOrigin = z.enum(PILOT_KPI_ORIGIN);
@@ -119,6 +126,14 @@ export const PilotKpi = z.strictObject({
   state: PilotKpiState,
   /** How often the manager rates it. */
   period: PilotPeriod,
+  /** How often the person writes a check-in on it (P12). */
+  checkin: PilotCheckin,
+  /**
+   * The month that cadence applies from (review R3): the month the KPI was made, or the month its cadence was last changed if later
+   * (`checkinSince`). Pass it as `since` to `checkinsOwed`: a block that began before it is never asked for. The server always sends it;
+   * it may be missing only from an older payload, which reads as the month the KPI was made.
+   */
+  checkinFrom: PilotMonth.nullable().optional(),
   /** Who made it: the manager for an assigned KPI, the person for an own one. */
   createdBy: PersonRef,
   createdAt: Instant,
@@ -148,6 +163,8 @@ export const PilotKpiView = z.strictObject({
   today: BusinessDate,
   /** The period of the person's department, which a new KPI of theirs starts with ('monthly' when none is set). */
   defaultPeriod: PilotPeriod,
+  /** The check-in cadence of the person's department, which a new KPI of theirs starts with ('monthly' when none is set). */
+  defaultCheckin: PilotCheckin,
   /** The viewer is the person. They write the notes. */
   isSelf: z.boolean(),
   /** The viewer is the person's direct manager: they assign KPIs and rate. */
@@ -171,14 +188,21 @@ export type PilotDepartmentParams = z.infer<typeof PilotDepartmentParams>;
 export const PilotPersonParams = z.strictObject({ personId: Id });
 export type PilotPersonParams = z.infer<typeof PilotPersonParams>;
 
-/** API-372: for oneself (an own KPI) or for a direct report (an assigned one). The period is the person's department's unless given. */
-export const PilotKpiCreateBody = z.strictObject({ personId: Id, title: Title, description: OptionalText.optional(), period: PilotPeriod.optional() });
+/** API-372: for oneself (an own KPI) or for a direct report (an assigned one). The period and the check-in cadence are the person's department's unless given. */
+export const PilotKpiCreateBody = z.strictObject({ personId: Id, title: Title, description: OptionalText.optional(), period: PilotPeriod.optional(), checkin: PilotCheckin.optional() });
 export type PilotKpiCreateBody = z.infer<typeof PilotKpiCreateBody>;
 
 /** API-373: what changes, with the version it was based on. `state` closes or reopens. */
 export const PilotKpiUpdateBody = z
-  .strictObject({ version: z.int().min(1), title: Title.optional(), description: OptionalText.optional(), state: PilotKpiState.optional(), period: PilotPeriod.optional() })
-  .refine((b) => b.title !== undefined || b.description !== undefined || b.state !== undefined || b.period !== undefined, 'nothing to change');
+  .strictObject({
+    version: z.int().min(1),
+    title: Title.optional(),
+    description: OptionalText.optional(),
+    state: PilotKpiState.optional(),
+    period: PilotPeriod.optional(),
+    checkin: PilotCheckin.optional(),
+  })
+  .refine((b) => b.title !== undefined || b.description !== undefined || b.state !== undefined || b.period !== undefined || b.checkin !== undefined, 'nothing to change');
 export type PilotKpiUpdateBody = z.infer<typeof PilotKpiUpdateBody>;
 
 /** API-375: the person's note for a month: a comment. `level` is from older tabs and ignored. */
@@ -200,8 +224,10 @@ export type PilotDeleted = z.infer<typeof PilotDeleted>;
 export const PilotTeamRow = z.strictObject({
   person: WsPerson,
   activeKpis: Count,
-  /** Active KPIs they have written a note on this month. */
-  notesWritten: Count,
+  /** Active KPIs whose check-in is due now: a block whose write window is open (`checkinsOwed`, P12). Between due months a KPI is not in it. */
+  checkinsDue: Count,
+  /** Of those, the KPIs whose due check-in is written: the rest are the person's to write. */
+  checkinsWritten: Count,
   /** Active KPIs with a rating window open today (the ones the manager may rate now). */
   rateable: Count,
   /** Of those, the KPIs rated for every period open. */
@@ -222,15 +248,17 @@ export const PilotTeam = z.strictObject({
 export type PilotTeam = z.infer<typeof PilotTeam>;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Departments' default periods (API-378, API-379): admins only
+// Departments' default periods and check-in cadences (API-378, API-379): admins only
 
-export const PilotDepartmentPeriod = z.strictObject({ department: z.strictObject({ id: Id, name: z.string().min(1).max(120) }), period: PilotPeriod });
+export const PilotDepartmentPeriod = z.strictObject({ department: z.strictObject({ id: Id, name: z.string().min(1).max(120) }), period: PilotPeriod, checkin: PilotCheckin });
 export type PilotDepartmentPeriod = z.infer<typeof PilotDepartmentPeriod>;
-/** API-378: every department with its default period ('monthly' where none is set), by name. */
+/** API-378: every department with its default period and check-in cadence ('monthly' where none is set), by name. */
 export const PilotDepartmentPeriods = z.strictObject({ items: z.array(PilotDepartmentPeriod).max(500) });
 export type PilotDepartmentPeriods = z.infer<typeof PilotDepartmentPeriods>;
-/** API-379's body. */
-export const PilotDepartmentPeriodBody = z.strictObject({ period: PilotPeriod });
+/** API-379's body: the default period, the default check-in cadence, or both; what is left out keeps its value. */
+export const PilotDepartmentPeriodBody = z
+  .strictObject({ period: PilotPeriod.optional(), checkin: PilotCheckin.optional() })
+  .refine((b) => b.period !== undefined || b.checkin !== undefined, 'nothing to change');
 export type PilotDepartmentPeriodBody = z.infer<typeof PilotDepartmentPeriodBody>;
 
 // ---------------------------------------------------------------------------------------------------------------

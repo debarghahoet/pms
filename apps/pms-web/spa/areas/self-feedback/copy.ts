@@ -1,4 +1,4 @@
-// Self feedback's words (docs/design/voice-and-tone.md): the page, its drawers, the banner on My KPIs and the section on a report's page.
+// Self feedback's words (docs/design/voice-and-tone.md): the page, its drawers and the section on a report's page (a request for it is an inbox item, P12).
 // Every sentence is here. The questions are an admin's (decision P10): they come from the API and are stored with each answer. The person gives no level.
 import { PILOT_REQUEST_NOTE_MAX, PILOT_TEXT_MAX } from '@pms/contracts/api';
 import { formatEventDate } from '../../format.ts';
@@ -69,10 +69,6 @@ export const SELF_FEEDBACK = {
     noReply: 'No reply yet.',
     missing: 'This self feedback could not be found.',
     close: 'Close',
-  },
-  banner: {
-    asked: (name: string): string => `${name} asked for your self feedback.`,
-    answer: 'Answer',
   },
   section: {
     title: 'Self feedback',

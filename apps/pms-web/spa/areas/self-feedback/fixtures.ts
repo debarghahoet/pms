@@ -1,4 +1,4 @@
-// Test only: the fake Worker's answers for self feedback, and the helpers the page, banner and section tests share. People are roles.
+// Test only: the fake Worker's answers for self feedback, and the helpers the page and section tests share. People are roles.
 import {
   PILOT_KPI_ENDPOINTS,
   PILOT_LEVELS,
@@ -86,6 +86,7 @@ function emptyKpiView(forManager: boolean): PilotKpiView {
     levels: PILOT_LEVELS.map((l) => ({ level: l.level, label: l.label })),
     today: '2026-12-09',
     defaultPeriod: 'monthly',
+    defaultCheckin: 'monthly',
     isSelf: !forManager,
     canAssign: forManager,
     canRate: forManager,

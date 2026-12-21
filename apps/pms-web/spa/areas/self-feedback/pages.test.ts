@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Self feedback on the fake Worker, in the pilot's app: the page (an open request, the list, the drawer of one, the form that answers or gives),
-// the team tab, the banner on My KPIs and the section on a report's page (ask, withdraw, reply).
+// the team tab and the section on a report's page (ask, withdraw, reply).
 import { PILOT_SELF_FEEDBACK_ENDPOINTS, WS_ORG_ENDPOINTS } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -214,22 +214,6 @@ describe('Self feedback: From my team', () => {
     expect(within(b).getByText(COPY.team.askedOn(OPEN.requestedAt!))).toBeTruthy();
     expect(within(a).getByRole('link').getAttribute('href')).toBe(`/team/${REPORT.id}`);
     expect(app.router.state.location.search).toMatchObject({ tab: 'team' });
-  });
-});
-
-describe('Self feedback: the banner on My KPIs', () => {
-  it('says who asked, with a link that opens the answer form, when a request is open', async () => {
-    await openPilot(signedIn({}, { ...kpiAnswers(), ...mineAnswer({ open: OPEN }) }), '/kpis');
-    expect(await screen.findByText(COPY.banner.asked('Tech Manager A'))).toBeTruthy();
-    expect(screen.getByRole('link', { name: COPY.banner.answer }).getAttribute('href')).toBe('/self-feedback?form=answer');
-  });
-
-  it('is nothing, and takes no space, when none is open', async () => {
-    const worker = signedIn({}, { ...kpiAnswers(), ...mineAnswer() });
-    await openPilot(worker, '/kpis');
-    await waitFor(() => expect(worker.calls).toContain('GET /api/v1/pilot/self-feedback/mine'));
-    expect(screen.queryByText(/asked for your self feedback/)).toBeNull();
-    expect(screen.queryByRole('link', { name: COPY.banner.answer })).toBeNull();
   });
 });
 

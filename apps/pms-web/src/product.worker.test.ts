@@ -4,7 +4,7 @@
 // Synthetic people and made-up secrets only.
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { ApiErrorBody, PILOT_ENDPOINTS, PILOT_KEKA_ENDPOINTS, PILOT_ORG_ENDPOINTS } from '@pms/contracts/api';
+import { ApiErrorBody, PILOT_ENDPOINTS, PILOT_KEKA_ENDPOINTS, PILOT_NOTIFY_ENDPOINTS, PILOT_ORG_ENDPOINTS } from '@pms/contracts/api';
 import { personaDirectory } from '@pms/access';
 import { createApp } from './app';
 import { type AppDeps, VIEW_AS_ROUTES } from './http';
@@ -72,13 +72,20 @@ describe('the route table', () => {
     for (const id of org) expect(ids(undefined), id).not.toContain(id);
   });
 
+  it('serves the notifications (API-405 to API-411, P12) in the pilot only', () => {
+    const notify = Object.keys(PILOT_NOTIFY_ENDPOINTS);
+    expect(notify).toEqual(['API-405', 'API-406', 'API-407', 'API-408', 'API-409', 'API-410', 'API-411']);
+    expect(ids('pilot')).toEqual(expect.arrayContaining(notify));
+    for (const id of notify) expect(ids(undefined), id).not.toContain(id);
+  });
+
   it('lets a viewing admin reach every pilot id, API-370 to the last one, and nothing past it', () => {
-    const pilot = [...Object.keys(PILOT_ENDPOINTS), ...Object.keys(PILOT_ORG_ENDPOINTS), ...Object.keys(PILOT_KEKA_ENDPOINTS)];
+    const pilot = [...Object.keys(PILOT_ENDPOINTS), ...Object.keys(PILOT_ORG_ENDPOINTS), ...Object.keys(PILOT_KEKA_ENDPOINTS), ...Object.keys(PILOT_NOTIFY_ENDPOINTS)];
     const last = Math.max(...pilot.map((id) => Number(id.slice(4))));
-    expect(last).toBe(404);
+    expect(last).toBe(411);
     for (let n = 370; n <= last; n += 1) expect(VIEW_AS_ROUTES.test(`API-${n}`), `API-${n}`).toBe(true);
     for (const id of pilot) expect(VIEW_AS_ROUTES.test(id), id).toBe(true);
-    for (const id of [`API-${last + 1}`, 'API-410', 'API-500', 'API-007', 'API-010']) expect(VIEW_AS_ROUTES.test(id), id).toBe(false);
+    for (const id of [`API-${last + 1}`, 'API-412', 'API-420', 'API-499', 'API-500', 'API-007', 'API-010']) expect(VIEW_AS_ROUTES.test(id), id).toBe(false);
   });
 
   it('keeps the persona sign-in under its own guards in pilot mode', () => {
@@ -103,6 +110,7 @@ describe('requests, signed out', () => {
   it('pilot: an endpoint of the pilot answers 401 and a goals, reviews or check-in endpoint answers 404 like an unknown path', async () => {
     expect((await call('pilot', '/api/v1/pilot/kpis/mine')).status).toBe(401);
     expect((await call('pilot', '/api/v1/pilot/self-feedback/questions')).status).toBe(401);
+    expect((await call('pilot', '/api/v1/pilot/notifications/count')).status).toBe(401);
     expect((await call('pilot', '/api/v1/org/me')).status).toBe(401);
     const unknown = await call('pilot', '/api/v1/zzz');
     expect(unknown.status).toBe(404);
@@ -120,7 +128,7 @@ describe('requests, signed out', () => {
       for (const path of ['/api/v1/goals/objectives', '/api/v1/reviews/mine', '/api/v1/me/tasks']) expect((await call(product, path)).status, path).toBe(401);
       const checkin = await call(product, '/api/v1/assignments/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10/start', { method: 'POST', headers: { ...spa(), 'Content-Type': 'application/json' }, body: '{}' });
       expect(checkin.status).toBe(401);
-      for (const path of ['/api/v1/pilot/kpis/mine', '/api/v1/pilot/team', '/api/v1/pilot/self-feedback/mine', '/api/v1/pilot/self-feedback/questions']) expect((await call(product, path)).status, path).toBe(404);
+      for (const path of ['/api/v1/pilot/kpis/mine', '/api/v1/pilot/team', '/api/v1/pilot/self-feedback/mine', '/api/v1/pilot/self-feedback/questions', '/api/v1/pilot/notifications/count']) expect((await call(product, path)).status, path).toBe(404);
     }
   });
 

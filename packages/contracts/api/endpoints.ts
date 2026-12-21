@@ -5,6 +5,7 @@ import { CYCLE_ENDPOINTS } from './cycles.ts';
 import { HEALTH_ENDPOINTS } from './health.ts';
 import { PILOT_ENDPOINTS } from './pilot.ts';
 import { PILOT_KEKA_ENDPOINTS } from './pilot-keka.ts';
+import { PILOT_NOTIFY_ENDPOINTS } from './pilot-notify.ts';
 import { PILOT_ORG_ENDPOINTS } from './pilot-org.ts';
 import { RECORD_ENDPOINTS } from './records.ts';
 import { SESSION_ENDPOINTS } from './session.ts';
@@ -46,9 +47,10 @@ export const API_ENDPOINTS = {
   ...WS_VIEWAS_ENDPOINTS,
   ...WS_INSIGHTS_ENDPOINTS,
   ...WS_TEAM_ENDPOINTS,
-  // The KPI-and-feedback pilot, API-370 to API-404 (pilot.ts, pilot-org.ts, pilot-keka.ts): served only where PRODUCT is "pilot".
+  // The KPI-and-feedback pilot, API-370 to API-411 (pilot.ts, pilot-org.ts, pilot-keka.ts, pilot-notify.ts): served only where PRODUCT is "pilot".
   ...PILOT_ENDPOINTS,
   ...PILOT_ORG_ENDPOINTS,
   ...PILOT_KEKA_ENDPOINTS, // API-403 and API-404: the dry-run Keka sync report, and the replay of one event
+  ...PILOT_NOTIFY_ENDPOINTS, // API-405 to API-411: the inbox, the email settings and the reminders run (P12)
 } as const;
 export type ApiEndpointId = keyof typeof API_ENDPOINTS;

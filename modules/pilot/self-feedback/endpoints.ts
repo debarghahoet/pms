@@ -5,6 +5,7 @@
 import { PILOT_SELF_FEEDBACK_ENDPOINTS, type PilotSelfFeedbackAnswers } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import { AppError } from '@pms/platform/errors';
+import { log } from '@pms/platform/log';
 import {
   audit,
   CHANGED,
@@ -31,8 +32,21 @@ import {
   submissionsOf,
   TABLE,
 } from './model.ts';
+import { notify, settle } from '../notify/notify.ts';
 import { questionsEndpoints } from './questions.ts';
 
+
+/** The inbox item (#8) that asks for this request: made when it is asked, done when it is answered or withdrawn. */
+const askedKey = (requestId: string): string => `sf_asked:${requestId}`;
+
+/** Runs an inbox change after the write it follows, and never as its failure: a failure is logged, and the item is left as it was. */
+async function inboxQuietly(what: 'asked' | 'answered' | 'withdrawn', change: () => Promise<unknown>): Promise<void> {
+  try {
+    await change();
+  } catch (e) {
+    log.failure('pilot.notify.self_feedback_failed', e, { what });
+  }
+}
 
 /** A request is already open for this person: the sentence the screen shows is its own (details.reason). */
 const requestOpen = () => new AppError('CONFLICT_STATE', { details: { reason: 'request_open' }, reason: 'pilot_self_feedback_request_open' });
@@ -112,6 +126,7 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
           guards: [{ ok: `EXISTS (SELECT 1 FROM ${TABLE} WHERE id = :gid AND person_id = :gme AND state = 'requested')`, params: { gid: row.id, gme: me }, error: requestClosed }],
         },
       );
+      await inboxQuietly('answered', () => settle(ctx.db, askedKey(row.id), ctx.now));
       return { id: row.id, version: await versionOf(ctx, row.id) };
     },
     { content: true },
@@ -166,6 +181,9 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
           guards: [{ ok: `NOT EXISTS (SELECT 1 FROM ${TABLE} WHERE person_id = :gp AND state = 'requested')`, params: { gp: body.personId }, error: requestOpen }],
         },
       );
+      await inboxQuietly('asked', () =>
+        notify(ctx.db, { personId: body.personId, kind: 'self_feedback_asked', dedupeKey: askedKey(id), subjectId: id }, ctx.now),
+      );
       return { id, version: 1 };
     },
     { content: true },
@@ -189,6 +207,7 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
         guards: [{ ok: `EXISTS (SELECT 1 FROM ${TABLE} WHERE id = :gid AND state = 'requested')`, params: { gid: row.id }, error: requestClosed }],
       },
     );
+    await inboxQuietly('withdrawn', () => settle(ctx.db, askedKey(row.id), ctx.now));
     return { id: row.id, version: await versionOf(ctx, row.id) };
   }),
 

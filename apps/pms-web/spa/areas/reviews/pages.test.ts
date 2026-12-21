@@ -808,7 +808,7 @@ describe('One review', () => {
     expect(await read('self_review', { self: true, manager: false, recordedManager: false, admin: false }, { self: draft })).toContain(R.self.draftNote);
     const note = { comments: 'Steady.', submittedAt: null };
     expect(await read('published', { self: false, manager: true, recordedManager: true, admin: false }, { assessment: note })).toContain(R.manager.draftClosed);
-  });
+  }, 20_000); // it opens the app fifteen times: about 3.5 s alone, past the default 5 s when the whole suite shares the machine
 
   it("is 'Page not found' for a review the API says is not there", async () => {
     await openApp(`/reviews/${fakeId(999)}`, signedIn({}, on(WS_REVIEWS_ENDPOINTS['API-282'], () => apiError('NOT_FOUND', 404))));

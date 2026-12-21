@@ -1,4 +1,4 @@
-// My team (`/team`): the viewer's direct reports, with this month's notes written and the ratings to give; and a report's page
+// My team (`/team`): the viewer's direct reports, with the check-ins written and the ratings to give; and a report's page
 // (`/team/$personId`): who they are, the KPIs assigned by their manager and their own, with the drawer to read, rate and edit each.
 import type { PilotKpiView, PilotTeam } from '@pms/contracts/api';
 import { Button, SummaryRow } from '@pms/ui';
@@ -100,9 +100,9 @@ export function PilotTeamPersonPage(): ReactNode {
       <TeamPersonSelfFeedback personId={personId} />
       <KpiDrawer kpi={opened.shown} view={data} isOpen={opened.open} onOpenChange={kpi.onOpenChange} onEdit={goEdit} />
       {data.canAssign ? (
-        <KpiFormDrawer mode={{ kind: 'assign', personId: data.person.id, personName: data.person.displayName }} defaultPeriod={data.defaultPeriod} isOpen={search.add === '1'} onClose={add.close} />
+        <KpiFormDrawer mode={{ kind: 'assign', personId: data.person.id, personName: data.person.displayName }} defaultPeriod={data.defaultPeriod} defaultCheckin={data.defaultCheckin} isOpen={search.add === '1'} onClose={add.close} />
       ) : null}
-      {editing.shown === undefined ? null : <KpiFormDrawer key={editing.key} mode={{ kind: 'edit', kpi: editing.shown }} defaultPeriod={data.defaultPeriod} isOpen={editing.open} onClose={edit.close} />}
+      {editing.shown === undefined ? null : <KpiFormDrawer key={editing.key} mode={{ kind: 'edit', kpi: editing.shown }} defaultPeriod={data.defaultPeriod} defaultCheckin={data.defaultCheckin} isOpen={editing.open} onClose={edit.close} />}
     </Page>
   );
 }

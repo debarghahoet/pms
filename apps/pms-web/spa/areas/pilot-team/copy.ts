@@ -4,13 +4,13 @@ import { plural } from '../../shared/counts.ts';
 export const PILOT_TEAM = {
   title: 'My team',
   /** What the screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
-  purpose: "Your direct reports' KPIs this month: notes written and ratings to give.",
+  purpose: "Your direct reports' KPIs this month: check-ins written and ratings to give.",
   card: {
     heading: 'Direct reports',
-    info: 'Notes written this month, and the KPIs whose rating is open now: rated, and still to rate.',
+    info: 'KPIs with a check-in due now, and how many are written; and the KPIs whose rating is open now: rated, and still to rate.',
     caption: 'Your direct reports and their KPIs',
     empty: 'You have no direct reports yet.',
-    columns: { person: 'Person', notes: 'Notes written', rated: 'Rated', toRate: 'To rate' },
+    columns: { person: 'Person', checkins: 'Check-ins written', rated: 'Rated', toRate: 'To rate' },
     /** "2 of 3": a count out of a total; with no total, a dash. */
     of: (count: number, total: number): string => (total === 0 ? '—' : `${count} of ${total}`),
     toRate: (count: number): string => (count === 0 ? '—' : String(count)),
@@ -19,7 +19,7 @@ export const PILOT_TEAM = {
   failed: "Your team couldn't be loaded.",
   person: {
     title: 'Team member',
-    purpose: "A report's KPIs: this month's note, and the rating to give.",
+    purpose: "A report's KPIs: the check-in, and the rating to give.",
     back: { href: '/team', label: 'My team' },
     summary: 'Person summary',
     role: 'Role',

@@ -3,8 +3,10 @@
 // races two admins can run. Each describe makes its own department so the tests do not share a head. Synthetic people only.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PilotOrgPodDeleteResult, PilotOrgSlashPlan, PilotOrgSlashResult, PilotOrgTreeResponse, PilotOrgUnitNode, PilotPosition, WsPeopleAdded, WsPeopleDepartmentWritten } from '@pms/contracts/api';
-import { call, createTestOrg, rows, type TestOrg, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
+import { env } from 'cloudflare:test';
+import { call, createTestOrg, NOW, rows, type TestOrg, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
 import { POD_LINE_REASON, WORKSPACE_ENDPOINTS } from '@pms/workspace';
+import { notify } from '../notify/notify.ts';
 import { pilotOrgEndpoints } from './endpoints.ts';
 
 let org: TestOrg;
@@ -566,6 +568,23 @@ describe('R5: a line that moves withdraws the previous manager’s open self-fee
     await askSelfFeedback(e1, b);
     await assign(e1, { managerId: c });
     expect(await openRequest(e1)).toBeNull();
+  });
+
+  it('P12-ACC-1: the withdrawn request’s inbox item is settled and its unsent email suppressed, in the same write', async () => {
+    const dept = await addDept('ACC1');
+    const a = await add('ACC1 Manager A', { departmentId: dept });
+    const c = await add('ACC1 Manager C', { departmentId: dept });
+    const e = await add('ACC1 Report', { departmentId: dept, managerId: a });
+    await askSelfFeedback(e, a);
+    const request = (await openRequest(e))?.id ?? '';
+    // as API-383 makes them: the person's item, and the email waiting in the outbox
+    await notify(env.DB, { personId: e, kind: 'self_feedback_asked', dedupeKey: `sf_asked:${request}`, subjectId: request }, NOW);
+    expect(await rows(`SELECT status FROM notification WHERE natural_key = ?1`, `pilot-sf-asked:${request}`)).toEqual([{ status: 'pending' }]);
+    await assign(e, { managerId: c });
+    expect(await openRequest(e)).toBeNull();
+    expect(await rows(`SELECT done_at IS NOT NULL AS done FROM pilot_notification WHERE dedupe_key = ?1`, `sf_asked:${request}`)).toEqual([{ done: 1 }]);
+    expect(await rows(`SELECT COUNT(*) AS n FROM pilot_notification WHERE person_id = ?1 AND done_at IS NULL`, e)).toEqual([{ n: 0 }]);
+    expect(await rows(`SELECT status FROM notification WHERE natural_key = ?1`, `pilot-sf-asked:${request}`)).toEqual([{ status: 'suppressed' }]);
   });
 
   it('on a slash, the reports’ requests from the person who left are withdrawn', async () => {

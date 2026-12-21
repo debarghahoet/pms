@@ -1,10 +1,12 @@
 // What a person's KPIs look like to the viewer: the rows, their monthly notes and per-period ratings, the sealed text opened, and what the
-// viewer may do. Periods are decision P9 (packages/contracts/api/pilot-periods.ts).
+// viewer may do. Periods are decision P9, check-in cadences P12 (packages/contracts/api/pilot-periods.ts).
 import {
+  checkinSince,
   openRatingPeriods,
   PILOT_HISTORY_MONTHS,
   PILOT_HISTORY_RATINGS,
   PILOT_LEVELS,
+  type PilotCheckin,
   type PilotKpi,
   type PilotKpiMonthNote,
   type PilotKpiRating,
@@ -42,6 +44,8 @@ interface KpiRow {
   readonly origin: 'assigned' | 'own';
   readonly state: 'active' | 'closed';
   readonly period: PilotPeriod;
+  readonly checkin: PilotCheckin;
+  readonly checkin_from: string | null;
   readonly created_by: string;
   readonly created_by_name: string;
   readonly created_at: IsoInstant;
@@ -70,8 +74,9 @@ interface RatingRow {
 
 export const LEVELS = PILOT_LEVELS.map((l) => ({ level: l.level, label: l.label }));
 
-/** The default period of a person's department: `monthly` where none is set (or they have no department). */
-export const DEFAULT_PERIOD_SQL = `SELECT COALESCE(dp.period, 'monthly') AS period FROM person p LEFT JOIN pilot_department_period dp ON dp.org_unit_id = p.department_id WHERE p.id = :p`;
+/** The default period and check-in cadence of a person's department: `monthly` where none is set (or they have no department). */
+export const DEPARTMENT_DEFAULTS_SQL = `SELECT COALESCE(dp.period, 'monthly') AS period, COALESCE(dp.checkin, 'monthly') AS checkin
+  FROM person p LEFT JOIN pilot_department_period dp ON dp.org_unit_id = p.department_id WHERE p.id = :p`;
 
 /**
  * A person's KPIs as `access` lets the viewer see them. Five SELECTs as one query, then the sealed text opened: the description of each KPI,
@@ -82,10 +87,10 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
   const since = monthsBefore(window.current, PILOT_HISTORY_MONTHS - 1);
   const [people, defaults, kpis, notes, ratings] = await wsRead(ctx, [
     peopleStmt(ctx, [personId]),
-    prepare(ctx.db, DEFAULT_PERIOD_SQL, { p: personId }),
+    prepare(ctx.db, DEPARTMENT_DEFAULTS_SQL, { p: personId }),
     prepare(
       ctx.db,
-      `SELECT k.id, k.title, k.description_ct, k.origin, k.state, k.period, k.created_by, c.display_name AS created_by_name, k.created_at, k.closed_at, k.version,
+      `SELECT k.id, k.title, k.description_ct, k.origin, k.state, k.period, k.checkin, k.checkin_from, k.created_by, c.display_name AS created_by_name, k.created_at, k.closed_at, k.version,
               (EXISTS (SELECT 1 FROM pilot_kpi_month e WHERE e.kpi_id = k.id) OR EXISTS (SELECT 1 FROM pilot_kpi_rating r WHERE r.kpi_id = k.id)) AS has_entries
          FROM pilot_kpi k JOIN person c ON c.id = k.created_by
         WHERE k.person_id = :p ORDER BY k.state, k.created_at, k.id LIMIT 200`,
@@ -110,6 +115,7 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
   if (personRow === undefined) throw notFound('kpi_person_unknown');
   const person: WsPerson = toPerson(personRow);
   const defaultPeriod = (defaults?.[0]?.period as PilotPeriod | undefined) ?? 'monthly';
+  const defaultCheckin = (defaults?.[0]?.checkin as PilotCheckin | undefined) ?? 'monthly';
 
   const group = <T extends { kpi_id: string }>(rows: readonly unknown[]): Map<string, T[]> => {
     const by = new Map<string, T[]>();
@@ -146,6 +152,8 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
       origin: row.origin,
       state: row.state,
       period: row.period,
+      checkin: row.checkin,
+      checkinFrom: checkinSince(monthMadeIn(row.created_at), row.checkin_from),
       createdBy: { id: row.created_by, displayName: row.created_by_name },
       createdAt: row.created_at,
       closedAt: row.closed_at,
@@ -165,6 +173,7 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
     levels: LEVELS,
     today: ctx.today,
     defaultPeriod,
+    defaultCheckin,
     isSelf: access.self,
     canAssign: access.direct,
     canRate: access.direct,
@@ -180,6 +189,7 @@ export interface KpiHead {
   readonly origin: 'assigned' | 'own';
   readonly state: 'active' | 'closed';
   readonly period: PilotPeriod;
+  readonly checkin: PilotCheckin;
   readonly title: string;
   readonly description_ct: string | null;
   readonly created_at: IsoInstant;

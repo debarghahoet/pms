@@ -28,12 +28,6 @@ export const reportsQuery = (api: ApiClient) =>
 
 export const loadMine = (queryClient: QueryClient, api: ApiClient) => loadQuery(queryClient, mineQuery(api));
 
-/** My own self feedback for a component outside the page (the banner on My KPIs). */
-export function useMine() {
-  const { api } = useWorkspace();
-  return useQuery(mineQuery(api));
-}
-
 /** A person's self feedback for the section on their page. */
 export function usePersonSelfFeedback(personId: string) {
   const { api } = useWorkspace();

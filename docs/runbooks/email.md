@@ -113,3 +113,39 @@ icon is 96 by 96 and under 8 KB (`apps/pms-web/spa/emailImages.test.ts` checks b
 The tests drive the SMTP client against a scripted fake server. They show the conversation follows RFC 5321 and that
 failures carry the right code, not that a given provider accepts it. The test email in step 4 is the real check, and
 Gmail's own dark mode and the Outlook desktop button can only be seen in a real inbox.
+
+## 7. The pilot's reminders and requests (pilot branch only)
+
+The pilot site (`PRODUCT = "pilot"`, `apps/pms-web/wrangler.pilot.toml`) emails two things: a person's reminders (KPIs to rate, check-ins
+to write, and their last calls) and a request for self feedback. A person's reminders for one day share one email; a request has an email
+of its own. An email holds counts, the period, a deadline and a link, never a name, a KPI title, a rating or a comment. No values go in
+this file: every name below is a placeholder.
+
+**It sends with the same SMTP secrets as section 1** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`), set with
+`npx wrangler secret put <NAME> --config apps/pms-web/wrangler.pilot.toml`. The older mail API settings are not used by the pilot.
+`APP_ORIGIN` (already a variable of the pilot's config) is the address the links open.
+
+| Setting | What it does |
+|---|---|
+| `MAIL_SEND` | A variable, `on` to allow sending at all. Only the deploy sets it (`deploy-pilot.yml` passes `--var MAIL_SEND:on`); never put it in a wrangler file or a local secrets file. Without it every email is **captured**, whatever else is set, so the local site (which runs with `ENVIRONMENT = "staging"` from the pilot's config) never sends |
+| `ENVIRONMENT` | With `MAIL_SEND` on and SMTP set: `production` sends every email; `staging` sends only to addresses on `MAIL_ALLOWLIST` (the rest are held back). Anything else: captured |
+| `MAIL_ALLOWLIST` | A variable, a comma list of work addresses, for `staging`. Empty or not set means nobody is emailed |
+| the five SMTP settings | Without all five, every email is **captured**: kept in the outbox as `captured` and never sent |
+
+**Safe mode.** With no SMTP secrets, or without `MAIL_SEND` (the local site), emails are captured, so the demo shows what would go out without sending any.
+Admins see the mode in words, and the outbox's counts (waiting, sent, failed, kept not sent, held back), in the Email panel at the foot of
+the Notifications page.
+
+**Pause.** The Email panel's "Pause all email" switch holds back everything: mail made while it is on is `suppressed`, and mail already
+waiting is `suppressed` at its next send, not sent later. Notifications in the app are not affected.
+
+**Before it goes.** Each email is checked again just before it is sent. A request for self feedback that has since been answered or
+withdrawn, and reminders whose KPIs have since been rated or written (or whose deadline has passed), are `suppressed`, not sent; a
+reminders email keeps only the reminders that are still open.
+
+**Timing.** The scheduled run (every 15 minutes) sends what is due, requests for self feedback first, then the day's reminders, batch after
+batch until nothing is due or the run's budget (5 minutes, 400 database queries, 100 connections) is used; what is left goes in the next run. A failed send is tried again after 5 minutes, then 15, 60 and 240; the
+fifth failure is final (`failed`). An admin can run it now from a staging or local site (API-411), which also sends or captures.
+
+**Checking it.** Run the reminders now, open the Email panel and read the counts. On staging, put your own address in `MAIL_ALLOWLIST`, run
+it, and read the email in your inbox. The tests drive the client against a fake send, so a real inbox is the only proof of delivery.

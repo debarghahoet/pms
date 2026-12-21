@@ -336,6 +336,18 @@
     outline-offset: var(--size-focus-ring-offset);
   }
 
+  /* the phone's bell (ui-standards 3.9): an icon button; its unread dot is out of flow over the icon (BellPanel.module.css), ringed in the surface the
+     button is on, which changes with the button's own fill */
+  .bell {
+    position: relative;
+  }
+  .bell[data-hovered] {
+    --bell-ring: var(--color-bg-hover);
+  }
+  .bell[data-pressed] {
+    --bell-ring: var(--color-bg-pressed);
+  }
+
   /* ---- the content column ---- */
   .column {
     display: flex;

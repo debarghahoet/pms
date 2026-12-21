@@ -9,6 +9,7 @@ import { RouterProvider } from 'react-aria-components';
 import { RoleNav } from '../RoleNav/RoleNav.tsx';
 import { moduleCss } from '../testing/moduleCss.ts';
 import { AppShell, type AppShellProps, HEADER_SIZE_PROPERTY, MAIN_ID, SKIP_LINK_TEXT } from './AppShell.tsx';
+import { ShellBell, ShellBellStandIn } from './ShellParts.tsx';
 import { NAV_MENU, NAV_STORAGE_KEY, PANEL_CLOSE, SIDEBAR_BUTTON, useShell } from './shell.ts';
 
 /** The module's source, read from disk: Vitest turns a CSS import into an empty module. */
@@ -286,6 +287,118 @@ describe('AppShell (CMP-64)', () => {
     it('has no menu button on a wide screen', () => {
       render(signedIn());
       expect(screen.queryByRole('button', { name: NAV_MENU.button })).toBeNull();
+    });
+  });
+
+  describe("the top bar's actions slot and the bell (ui-standards 3.9)", () => {
+    const bell = (unread: boolean) =>
+      h(ShellBell, { label: `Notifications${unread ? ', 2 unread' : ''}`, tooltip: 'Notifications', unread, panelLabel: 'Notifications', children: () => h('p', null, 'Panel words') });
+    const dot = () => document.querySelector('[data-component="bell-dot"]');
+    const dotCss = async (): Promise<string> => readCss(new URL('./BellPanel.module.css', import.meta.url));
+
+    it('draws no bar on a wide screen for the actions: the bell is the sidebar\'s item there, so the bar costs no height', () => {
+      render(signedIn({ actions: bell(true) }));
+      expect(screen.queryByRole('banner')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Notifications, 2 unread' })).toBeNull();
+      expect(property(HEADER_SIZE_PROPERTY)).toBe('0px');
+    });
+
+    it('draws the bar for a state chip or search on a wide screen, but still not the actions', () => {
+      render(signedIn({ actions: bell(true), status: h('span', null, 'Viewing as someone') }));
+      const header = screen.getByRole('banner');
+      expect(within(header).getByText('Viewing as someone')).toBeTruthy();
+      expect(within(header).queryByRole('button', { name: /Notifications/ })).toBeNull();
+    });
+
+    it("puts the actions after Help and before the person at the narrow bar's end", () => {
+      viewport.set(false);
+      const help = (placement: 'sidebar' | 'bar') => h('button', { type: 'button', 'data-help': placement }, 'Help');
+      render(signedIn({ actions: bell(true), help }));
+      const header = screen.getByRole('banner');
+      const names = [...header.querySelectorAll('a, button')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
+      expect(names.slice(-3)).toEqual(['Help', 'Notifications, 2 unread', 'Person']);
+    });
+
+    it('holds the same bar while the session loads on a narrow screen, so the bar is the same size before and after (the stand-in is hidden)', () => {
+      viewport.set(false);
+      render(h(AppShell, { variant: 'pending', homeHref: '/tasks', actions: h(ShellBellStandIn) }));
+      const header = screen.getByRole('banner');
+      expect(header.querySelector('[data-component="shell-bell-standin"]')?.getAttribute('aria-hidden')).toBe('true');
+      expect(within(header).queryByRole('link')).toBeNull();
+    });
+
+    it('has no bar on a wide screen without a chip or search, as before', () => {
+      render(signedIn());
+      expect(screen.queryByRole('banner')).toBeNull();
+    });
+
+    it('shows unread as a dot hidden from assistive technology (the name carries the count), and no dot when nothing is unread', () => {
+      render(bell(true));
+      expect(dot()?.getAttribute('aria-hidden')).toBe('true');
+      expect(screen.getByRole('button', { name: 'Notifications, 2 unread' }).querySelector('[data-component="bell-dot"]')).not.toBeNull();
+      expect(dot()?.textContent).toBe('');
+      cleanup();
+      render(bell(false));
+      expect(dot()).toBeNull();
+      expect(screen.getByRole('button', { name: 'Notifications' })).toBeTruthy();
+    });
+
+    it("sizes the dot from the icon (well under half of it), out of flow, ringed in the surface; the bell has no hover state of its own", async () => {
+      const source = await dotCss();
+      const dotRule = rule(source, '.dot');
+      expect(dotRule).toMatch(/position:\s*absolute;/);
+      expect(dotRule).toMatch(/inline-size:\s*calc\(var\(--size-icon-md\) \* 0\.3\);/);
+      expect(dotRule).toMatch(/box-shadow:\s*0 0 0 var\(--space-0-5\) var\(--bell-ring, var\(--color-bg-canvas\)\);/);
+      expect(dotRule).toMatch(/pointer-events:\s*none;/);
+      expect(rule(source, '.glyph')).toMatch(/position:\s*relative;/);
+      const shell = await css();
+      expect(rule(shell, '.bell')).toMatch(/position:\s*relative;/);
+      expect(shell).not.toMatch(/\.bell[^{]*(:hover)/);
+      expect(shell).not.toMatch(/bellBadge/);
+    });
+
+    it('opens the popover from the bell on a press, as a named dialog, and Esc closes it and returns focus to the bell', async () => {
+      render(bell(true));
+      const button = screen.getByRole('button', { name: 'Notifications, 2 unread' });
+      expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      act(() => button.focus());
+      fireEvent.keyDown(button, { key: 'Enter' });
+      fireEvent.keyUp(button, { key: 'Enter' });
+      const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
+      expect(within(dialog).getByText('Panel words')).toBeTruthy();
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      act(() => fireEvent.keyDown(dialog, { key: 'Escape' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('gives its content a way to close the popover', async () => {
+      const closing = h(ShellBell, {
+        label: 'Notifications',
+        tooltip: 'Notifications',
+        unread: false,
+        panelLabel: 'Notifications',
+        children: (close: () => void) => h('button', { type: 'button', onClick: close }, 'Go'),
+      });
+      render(closing);
+      const button = screen.getByRole('button', { name: 'Notifications' });
+      act(() => button.focus());
+      fireEvent.keyDown(button, { key: 'Enter' });
+      fireEvent.keyUp(button, { key: 'Enter' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Go' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('grows out of the bell: the popover is hung from the bar, as wide as it, and its motion is a scale and a fade from the bell\'s corner', async () => {
+      const source = await dotCss();
+      expect(rule(source, '.onBar')).toMatch(/inline-size:\s*var\(--trigger-width\);/);
+      expect(rule(source, '.onSidebar')).toMatch(/transform-origin:\s*left top;/);
+      const grow = rule(source, '.popover[data-component="popover"][data-entering][data-placement]');
+      expect(grow).toMatch(/opacity:\s*0;/);
+      expect(grow).toMatch(/transform:\s*scale\(0\.96\);/);
+      expect(rule(source, '.onBar .panel')).toMatch(/max-block-size:\s*80svh;/);
+      expect(source).not.toMatch(/transition/);
     });
   });
 

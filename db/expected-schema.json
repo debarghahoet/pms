@@ -1,12 +1,12 @@
 {
   "counts": {
-    "tables": 109,
+    "tables": 111,
     "withoutRowid": 29,
-    "indexes": 180,
-    "namedIndexes": 149,
+    "indexes": 183,
+    "namedIndexes": 152,
     "uniqueConstraintIndexes": 31,
-    "triggers": 85,
-    "versionTriggers": 55,
+    "triggers": 87,
+    "versionTriggers": 57,
     "ruleTriggers": 30
   },
   "tables": [
@@ -337,7 +337,7 @@
     {
       "name": "pilot_department_period",
       "table": "pilot_department_period",
-      "sql": "CREATE TABLE `pilot_department_period` (\n\t`org_unit_id` text PRIMARY KEY NOT NULL,\n\t`period` text NOT NULL,\n\t`updated_by` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`updated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_department_period_period\" CHECK(\"pilot_department_period\".\"period\" IN ('monthly','quarterly','half_yearly','yearly')),\n\tCONSTRAINT \"pilot_department_period_created_at\" CHECK(\"pilot_department_period\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_department_period_updated_at\" CHECK(\"pilot_department_period\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_department_period_version\" CHECK(\"pilot_department_period\".\"version\" >= 1)\n)",
+      "sql": "CREATE TABLE `pilot_department_period` (\n\t`org_unit_id` text PRIMARY KEY NOT NULL,\n\t`period` text NOT NULL,\n\t`updated_by` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL, `checkin` text DEFAULT 'monthly' NOT NULL CONSTRAINT \"pilot_department_period_checkin\" CHECK(`checkin` IN ('monthly','bimonthly','quarterly')),\n\tFOREIGN KEY (`org_unit_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`updated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_department_period_period\" CHECK(\"pilot_department_period\".\"period\" IN ('monthly','quarterly','half_yearly','yearly')),\n\tCONSTRAINT \"pilot_department_period_created_at\" CHECK(\"pilot_department_period\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_department_period_updated_at\" CHECK(\"pilot_department_period\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_department_period_version\" CHECK(\"pilot_department_period\".\"version\" >= 1)\n)",
       "withoutRowid": false
     },
     {
@@ -349,7 +349,7 @@
     {
       "name": "pilot_kpi",
       "table": "pilot_kpi",
-      "sql": "CREATE TABLE `pilot_kpi` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`origin` text NOT NULL,\n\t`created_by` text NOT NULL,\n\t`title` text NOT NULL,\n\t`description_ct` text,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`closed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL, `period` text DEFAULT 'monthly' NOT NULL CONSTRAINT \"pilot_kpi_period\" CHECK(`period` IN ('monthly','quarterly','half_yearly','yearly')),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_origin\" CHECK(\"pilot_kpi\".\"origin\" IN ('assigned','own')),\n\tCONSTRAINT \"pilot_kpi_description_ct\" CHECK(\"pilot_kpi\".\"description_ct\" IS NULL OR \"pilot_kpi\".\"description_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_state\" CHECK(\"pilot_kpi\".\"state\" IN ('active','closed')),\n\tCONSTRAINT \"pilot_kpi_created_at\" CHECK(\"pilot_kpi\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_updated_at\" CHECK(\"pilot_kpi\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_version\" CHECK(\"pilot_kpi\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_closed_at\" CHECK(\"pilot_kpi\".\"closed_at\" IS NULL OR \"pilot_kpi\".\"closed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_title\" CHECK(length(\"pilot_kpi\".\"title\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"pilot_kpi_origin_creator\" CHECK((\"pilot_kpi\".\"origin\" = 'own') = (\"pilot_kpi\".\"created_by\" = \"pilot_kpi\".\"person_id\")),\n\tCONSTRAINT \"pilot_kpi_closed\" CHECK((\"pilot_kpi\".\"state\" = 'closed') = (\"pilot_kpi\".\"closed_at\" IS NOT NULL))\n)",
+      "sql": "CREATE TABLE `pilot_kpi` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`origin` text NOT NULL,\n\t`created_by` text NOT NULL,\n\t`title` text NOT NULL,\n\t`description_ct` text,\n\t`state` text DEFAULT 'active' NOT NULL,\n\t`closed_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL, `period` text DEFAULT 'monthly' NOT NULL CONSTRAINT \"pilot_kpi_period\" CHECK(`period` IN ('monthly','quarterly','half_yearly','yearly')), `checkin` text DEFAULT 'monthly' NOT NULL CONSTRAINT \"pilot_kpi_checkin\" CHECK(`checkin` IN ('monthly','bimonthly','quarterly')), `checkin_from` text CONSTRAINT \"pilot_kpi_checkin_from\" CHECK(`checkin_from` IS NULL OR (`checkin_from` GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(`checkin_from`, 6, 2) BETWEEN '01' AND '12')),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_origin\" CHECK(\"pilot_kpi\".\"origin\" IN ('assigned','own')),\n\tCONSTRAINT \"pilot_kpi_description_ct\" CHECK(\"pilot_kpi\".\"description_ct\" IS NULL OR \"pilot_kpi\".\"description_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_state\" CHECK(\"pilot_kpi\".\"state\" IN ('active','closed')),\n\tCONSTRAINT \"pilot_kpi_created_at\" CHECK(\"pilot_kpi\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_updated_at\" CHECK(\"pilot_kpi\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_version\" CHECK(\"pilot_kpi\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_closed_at\" CHECK(\"pilot_kpi\".\"closed_at\" IS NULL OR \"pilot_kpi\".\"closed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_title\" CHECK(length(\"pilot_kpi\".\"title\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"pilot_kpi_origin_creator\" CHECK((\"pilot_kpi\".\"origin\" = 'own') = (\"pilot_kpi\".\"created_by\" = \"pilot_kpi\".\"person_id\")),\n\tCONSTRAINT \"pilot_kpi_closed\" CHECK((\"pilot_kpi\".\"state\" = 'closed') = (\"pilot_kpi\".\"closed_at\" IS NOT NULL))\n)",
       "withoutRowid": false
     },
     {
@@ -362,6 +362,12 @@
       "name": "pilot_kpi_rating",
       "table": "pilot_kpi_rating",
       "sql": "CREATE TABLE `pilot_kpi_rating` (\n\t`kpi_id` text NOT NULL,\n\t`period_id` text NOT NULL,\n\t`level` integer NOT NULL,\n\t`comment_ct` text,\n\t`rated_by` text NOT NULL,\n\t`rated_at` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tPRIMARY KEY(`kpi_id`, `period_id`),\n\tFOREIGN KEY (`kpi_id`) REFERENCES `pilot_kpi`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`rated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_kpi_rating_comment_ct\" CHECK(\"pilot_kpi_rating\".\"comment_ct\" IS NULL OR \"pilot_kpi_rating\".\"comment_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_kpi_rating_created_at\" CHECK(\"pilot_kpi_rating\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_updated_at\" CHECK(\"pilot_kpi_rating\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_version\" CHECK(\"pilot_kpi_rating\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_kpi_rating_rated_at\" CHECK(\"pilot_kpi_rating\".\"rated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_kpi_rating_period_id\" CHECK(\"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-Q[1-4]' OR \"pilot_kpi_rating\".\"period_id\" GLOB '[0-9][0-9][0-9][0-9]-H[1-2]'),\n\tCONSTRAINT \"pilot_kpi_rating_level\" CHECK(\"pilot_kpi_rating\".\"level\" BETWEEN 1 AND 4)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_notification",
+      "table": "pilot_notification",
+      "sql": "CREATE TABLE `pilot_notification` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`dedupe_key` text NOT NULL,\n\t`subject_id` text,\n\t`params_json` text DEFAULT '{}' NOT NULL,\n\t`due_on` text,\n\t`read_at` text,\n\t`done_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_notification_kind\" CHECK(\"pilot_notification\".\"kind\" IN ('rating_due','rating_last_call','checkin_due','checkin_last_call','self_feedback_asked')),\n\tCONSTRAINT \"pilot_notification_params_json\" CHECK(json_valid(\"pilot_notification\".\"params_json\")),\n\tCONSTRAINT \"pilot_notification_created_at\" CHECK(\"pilot_notification\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_notification_updated_at\" CHECK(\"pilot_notification\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_notification_version\" CHECK(\"pilot_notification\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_notification_read_at\" CHECK(\"pilot_notification\".\"read_at\" IS NULL OR \"pilot_notification\".\"read_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_notification_done_at\" CHECK(\"pilot_notification\".\"done_at\" IS NULL OR \"pilot_notification\".\"done_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_notification_due_on\" CHECK(\"pilot_notification\".\"due_on\" IS NULL OR date(\"pilot_notification\".\"due_on\") IS \"pilot_notification\".\"due_on\"),\n\tCONSTRAINT \"pilot_notification_dedupe_key\" CHECK(length(\"pilot_notification\".\"dedupe_key\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"pilot_notification_subject_id\" CHECK(\"pilot_notification\".\"subject_id\" IS NULL OR length(\"pilot_notification\".\"subject_id\") BETWEEN 1 AND 64)\n)",
       "withoutRowid": false
     },
     {
@@ -386,6 +392,12 @@
       "name": "pilot_self_feedback",
       "table": "pilot_self_feedback",
       "sql": "CREATE TABLE \"pilot_self_feedback\" (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`requested_by` text,\n\t`request_note_ct` text,\n\t`requested_at` text,\n\t`state` text NOT NULL,\n\t`answers_ct` text,\n\t`self_level` integer,\n\t`submitted_at` text,\n\t`reply_ct` text,\n\t`replied_by` text,\n\t`replied_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`requested_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`replied_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_self_feedback_request_note_ct\" CHECK(\"pilot_self_feedback\".\"request_note_ct\" IS NULL OR \"pilot_self_feedback\".\"request_note_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_self_feedback_state\" CHECK(\"pilot_self_feedback\".\"state\" IN ('requested','submitted','cancelled')),\n\tCONSTRAINT \"pilot_self_feedback_answers_ct\" CHECK(\"pilot_self_feedback\".\"answers_ct\" IS NULL OR \"pilot_self_feedback\".\"answers_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_self_feedback_reply_ct\" CHECK(\"pilot_self_feedback\".\"reply_ct\" IS NULL OR \"pilot_self_feedback\".\"reply_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_self_feedback_created_at\" CHECK(\"pilot_self_feedback\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_updated_at\" CHECK(\"pilot_self_feedback\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_version\" CHECK(\"pilot_self_feedback\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_self_feedback_requested_at\" CHECK(\"pilot_self_feedback\".\"requested_at\" IS NULL OR \"pilot_self_feedback\".\"requested_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_submitted_at\" CHECK(\"pilot_self_feedback\".\"submitted_at\" IS NULL OR \"pilot_self_feedback\".\"submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_replied_at\" CHECK(\"pilot_self_feedback\".\"replied_at\" IS NULL OR \"pilot_self_feedback\".\"replied_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_level\" CHECK(\"pilot_self_feedback\".\"self_level\" IS NULL OR \"pilot_self_feedback\".\"self_level\" BETWEEN 1 AND 4),\n\tCONSTRAINT \"pilot_self_feedback_submitted\" CHECK(\"pilot_self_feedback\".\"state\" <> 'submitted' OR (\"pilot_self_feedback\".\"answers_ct\" IS NOT NULL AND \"pilot_self_feedback\".\"submitted_at\" IS NOT NULL)),\n\tCONSTRAINT \"pilot_self_feedback_requested\" CHECK(\"pilot_self_feedback\".\"state\" <> 'requested' OR (\"pilot_self_feedback\".\"requested_by\" IS NOT NULL AND \"pilot_self_feedback\".\"requested_at\" IS NOT NULL)),\n\tCONSTRAINT \"pilot_self_feedback_reply_whole\" CHECK((\"pilot_self_feedback\".\"reply_ct\" IS NULL) = (\"pilot_self_feedback\".\"replied_by\" IS NULL) AND (\"pilot_self_feedback\".\"reply_ct\" IS NULL) = (\"pilot_self_feedback\".\"replied_at\" IS NULL))\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_setting",
+      "table": "pilot_setting",
+      "sql": "CREATE TABLE `pilot_setting` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`value_json` text NOT NULL,\n\t`updated_by` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`updated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_setting_key\" CHECK(\"pilot_setting\".\"key\" IN ('email_paused')),\n\tCONSTRAINT \"pilot_setting_value_json\" CHECK(json_valid(\"pilot_setting\".\"value_json\")),\n\tCONSTRAINT \"pilot_setting_created_at\" CHECK(\"pilot_setting\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_setting_updated_at\" CHECK(\"pilot_setting\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_setting_version\" CHECK(\"pilot_setting\".\"version\" >= 1)\n)",
       "withoutRowid": false
     },
     {
@@ -962,6 +974,16 @@
       "sql": "CREATE INDEX `ix_pilot_kpi_person` ON `pilot_kpi` (`person_id`,`state`)"
     },
     {
+      "name": "ix_pilot_notification_inbox",
+      "table": "pilot_notification",
+      "sql": "CREATE INDEX `ix_pilot_notification_inbox` ON `pilot_notification` (`person_id`,`done_at`,`read_at`)"
+    },
+    {
+      "name": "ix_pilot_notification_recent",
+      "table": "pilot_notification",
+      "sql": "CREATE INDEX `ix_pilot_notification_recent` ON `pilot_notification` (`person_id`,`created_at`)"
+    },
+    {
       "name": "ix_pilot_pos_assign_position",
       "table": "pilot_position_assignment",
       "sql": "CREATE INDEX `ix_pilot_pos_assign_position` ON `pilot_position_assignment` (`position_id`)"
@@ -1502,6 +1524,11 @@
       "sql": "CREATE UNIQUE INDEX `ux_person_email` ON `person` (`work_email`)"
     },
     {
+      "name": "ux_pilot_notification_dedupe",
+      "table": "pilot_notification",
+      "sql": "CREATE UNIQUE INDEX `ux_pilot_notification_dedupe` ON `pilot_notification` (`dedupe_key`)"
+    },
+    {
       "name": "ux_pilot_pos_assign_person_dept",
       "table": "pilot_position_assignment",
       "sql": "CREATE UNIQUE INDEX `ux_pilot_pos_assign_person_dept` ON `pilot_position_assignment` (`person_id`,`department_id`)"
@@ -1844,6 +1871,11 @@
       "sql": "CREATE TRIGGER trg_pilot_kpi_version BEFORE UPDATE ON pilot_kpi\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
+      "name": "trg_pilot_notification_version",
+      "table": "pilot_notification",
+      "sql": "CREATE TRIGGER trg_pilot_notification_version BEFORE UPDATE ON pilot_notification\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
       "name": "trg_pilot_org_override_version",
       "table": "pilot_org_override",
       "sql": "CREATE TRIGGER trg_pilot_org_override_version BEFORE UPDATE ON pilot_org_override\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
@@ -1862,6 +1894,11 @@
       "name": "trg_pilot_self_feedback_version",
       "table": "pilot_self_feedback",
       "sql": "CREATE TRIGGER trg_pilot_self_feedback_version BEFORE UPDATE ON pilot_self_feedback\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_pilot_setting_version",
+      "table": "pilot_setting",
+      "sql": "CREATE TRIGGER trg_pilot_setting_version BEFORE UPDATE ON pilot_setting\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
       "name": "trg_pilot_sf_question_version",

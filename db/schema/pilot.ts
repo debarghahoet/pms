@@ -8,9 +8,10 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { PILOT_KPI_ORIGIN, PILOT_KPI_STATE, PILOT_SELF_FEEDBACK_STATE, PILOT_SF_QUESTION_MAX } from '../../packages/contracts/api/pilot.ts';
+import { PILOT_NOTIFICATION_KIND, PILOT_SETTING_KEY } from '../../packages/contracts/api/pilot-notify.ts';
 import { PILOT_KEKA_EVENT_STATUS, PILOT_OVERRIDE_FIELDS, PILOT_POSITION_SOURCES } from '../../packages/contracts/api/pilot-org.ts';
-import { PILOT_PERIOD } from '../../packages/contracts/api/pilot-periods.ts';
-import { checks, flag, id, instant, isInstant, ref, std } from './_table.ts';
+import { PILOT_CHECKIN, PILOT_PERIOD } from '../../packages/contracts/api/pilot-periods.ts';
+import { bizDate, checks, flag, id, instant, isDate, isInstant, ref, std } from './_table.ts';
 
 /**
  * One KPI of one person. `origin` says who made it: 'assigned' by their direct manager (`created_by` is not the person),
@@ -28,6 +29,13 @@ export const pilotKpi = sqliteTable(
     state: text('state', { enum: PILOT_KPI_STATE }).notNull().default('active'),
     /** How often the manager rates it (decision P9); the department's default unless the creator chose another. */
     period: text('period', { enum: PILOT_PERIOD }).notNull().default('monthly'),
+    /** How often the person writes a check-in (P12); the department's default unless the creator chose another. Added by migration 0016. */
+    checkin: text('checkin', { enum: PILOT_CHECKIN }).notNull().default('monthly'),
+    /**
+     * The month (`YYYY-MM`, IST) the check-in cadence applies from: set when the KPI is made and whenever its cadence changes. NULL (a KPI
+     * made before migration 0018) is the month it was made. A block that began before it is never asked for (review R3).
+     */
+    checkinFrom: text('checkin_from'),
     closedAt: instant('closed_at'),
     ...std(),
   },
@@ -37,6 +45,7 @@ export const pilotKpi = sqliteTable(
     check('pilot_kpi_title', sql`length(${t.title}) BETWEEN 1 AND 120`),
     check('pilot_kpi_origin_creator', sql`(${t.origin} = 'own') = (${t.createdBy} = ${t.personId})`),
     check('pilot_kpi_closed', sql`(${t.state} = 'closed') = (${t.closedAt} IS NOT NULL)`),
+    check('pilot_kpi_checkin_from', sql`${t.checkinFrom} IS NULL OR (${t.checkinFrom} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.checkinFrom}, 6, 2) BETWEEN '01' AND '12')`),
     index('ix_pilot_kpi_person').on(t.personId, t.state),
     index('ix_pilot_kpi_created_by').on(t.createdBy),
   ],
@@ -90,12 +99,16 @@ export const pilotKpiRating = sqliteTable(
   ],
 );
 
-/** A department's default KPI period, set by an admin; a department with no row is monthly. Keyed on the department's `org_unit` id. */
+/**
+ * A department's default KPI period and check-in cadence (P12), set by an admin; a department with no row is monthly for both. Keyed on
+ * the department's `org_unit` id. `checkin` was added by migration 0016.
+ */
 export const pilotDepartmentPeriod = sqliteTable(
   'pilot_department_period',
   {
     orgUnitId: ref('org_unit_id', 'org_unit').primaryKey(),
     period: text('period', { enum: PILOT_PERIOD }).notNull(),
+    checkin: text('checkin', { enum: PILOT_CHECKIN }).notNull().default('monthly'),
     updatedBy: ref('updated_by', 'person').notNull(),
     ...std(),
   },
@@ -267,4 +280,49 @@ export const pilotKekaEvent = sqliteTable(
     check('pilot_keka_event_summary', sql`length(${t.summary}) <= 300`),
     index('ix_pilot_keka_event_status').on(t.status, t.receivedAt),
   ],
+);
+
+/**
+ * One inbox item (P12; packages/contracts/api/pilot-notify.ts): for `person_id`, of a kind, made once (`dedupe_key` is unique, and
+ * `notify` inserts with ON CONFLICT DO NOTHING). `subject_id` is the KPI or self feedback it is about (no foreign key: either table).
+ * `params_json` holds ids, period ids, months and counts only, never text. `due_on` is a reminder's deadline (IST). `done_at` is set when
+ * its condition clears; a reminder past `due_on` reads as done without it. Items older than 90 days are deleted.
+ */
+export const pilotNotification = sqliteTable(
+  'pilot_notification',
+  {
+    id: id(),
+    personId: ref('person_id', 'person').notNull(),
+    kind: text('kind', { enum: PILOT_NOTIFICATION_KIND }).notNull(),
+    dedupeKey: text('dedupe_key').notNull(),
+    subjectId: text('subject_id'),
+    paramsJson: text('params_json').notNull().default('{}'),
+    dueOn: bizDate('due_on'),
+    readAt: instant('read_at'),
+    doneAt: instant('done_at'),
+    ...std(),
+  },
+  (t) => [
+    ...checks(t),
+    isInstant(t.readAt),
+    isInstant(t.doneAt),
+    isDate(t.dueOn),
+    check('pilot_notification_dedupe_key', sql`length(${t.dedupeKey}) BETWEEN 1 AND 200`),
+    check('pilot_notification_subject_id', sql`${t.subjectId} IS NULL OR length(${t.subjectId}) BETWEEN 1 AND 64`),
+    uniqueIndex('ux_pilot_notification_dedupe').on(t.dedupeKey),
+    index('ix_pilot_notification_inbox').on(t.personId, t.doneAt, t.readAt),
+    index('ix_pilot_notification_recent').on(t.personId, t.createdAt),
+  ],
+);
+
+/** The pilot's own settings (P12): one row per key, the value as JSON. `email_paused` (a boolean) pauses all of the pilot's email; no row is false. */
+export const pilotSetting = sqliteTable(
+  'pilot_setting',
+  {
+    key: text('key', { enum: PILOT_SETTING_KEY }).primaryKey(),
+    valueJson: text('value_json').notNull(),
+    updatedBy: ref('updated_by', 'person').notNull(),
+    ...std(),
+  },
+  (t) => [...checks(t)],
 );

@@ -82,6 +82,12 @@ export interface SmtpOptions {
 export const SMTP_STEP_TIMEOUT_MS = 10_000;
 /** The whole conversation, however many steps it takes: a stalled server fails the send, it never hangs the request. */
 export const SMTP_TOTAL_TIMEOUT_MS = 30_000;
+/**
+ * The longest one `deliverOverSmtp` with these defaults can take: the whole conversation, then the close (the channel's reader, writer and
+ * socket, and the connection and its upgrade on 587: five steps at most). A caller that leases work around a send (the pilot's outbox) sizes
+ * its lease from this.
+ */
+export const SMTP_WORST_CASE_MS = SMTP_TOTAL_TIMEOUT_MS + 5 * SMTP_STEP_TIMEOUT_MS;
 
 /** The promise's value, or a timeout error for `step` after `ms`. The timer never outlives the promise. */
 function within<T>(promise: Promise<T>, ms: number, step: string): Promise<T> {
