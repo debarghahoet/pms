@@ -15,6 +15,7 @@ import { activePerson, activity, audit, CHAIN_UP_SQL, CHANGED, isActivePerson, l
 import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvitation } from './invitation.ts';
 import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
+import { isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt } from './overrides.ts';
 import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
 import { buildSlashPlan } from './slash.ts';
 
@@ -263,6 +264,15 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
     changes.push(prepare(ctx.db, 'UPDATE employment_period SET joined_on = :joinedOn WHERE person_id = :id AND exited_on IS NULL', { id, joinedOn: body.joinedOn ?? null }));
   }
   if (managerChanged) changes.push(...managerStmts(ctx, id, managerId ?? null));
+  if (isPilot(ctx)) {
+    // The pilot pins what an admin sets by hand against the Keka feed (D-P5), here as in the org tree; and a department change
+    // leaves the old department's pod and position behind.
+    const designationChanged = fields.includes('designation');
+    if (departmentChanged) changes.push(...leaveDepartmentStmts(ctx, id, current.row.department?.id ?? null));
+    if (managerChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'manager', null));
+    if (departmentChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'department', null));
+    if (designationChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'designation', null));
+  }
   if (sets.length > 0) changes.push(activity(ctx, { entityKind: 'person', entityId: id, action: 'updated', summary: 'Details were updated' }));
   if (managerChanged) changes.push(activity(ctx, { entityKind: 'person', entityId: id, action: 'manager_changed', summary: 'Manager was changed' }));
 
@@ -345,9 +355,8 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
   // the person's own UPDATE comes first, then its line (made only if the UPDATE matched, so a person another request has just
   // deactivated is not deactivated twice); the audit event waits on the line
   const lineId = uuid();
-  const [read] = await guardedWrite(
+  const [read] = await wsWrite(
     ctx,
-    current.row.isAdmin ? anotherAdminGuard(ctx, id) : undefined,
     [
       prepare(ctx.db, `UPDATE person SET status = 'exited', exited_on = :today, updated_at = :now, version = version + 1 WHERE id = :id AND status <> 'exited'`, {
         id,
@@ -371,6 +380,8 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
         lineMade(lineId),
       ),
       reads: [adminRowStmt(ctx, id)],
+      // the last admin cannot be deactivated, and the slash plan holds only while what it was read from still stands
+      guards: [...(current.row.isAdmin ? [anotherAdminOk(ctx, id)] : []), ...(slash === null ? [] : slash.guards)],
     },
   );
   return { person: written(read) };
