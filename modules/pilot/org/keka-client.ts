@@ -20,6 +20,10 @@ export type KekaErrorCode =
   | 'not_configured'
   | 'token_refused'
   | 'unauthorized'
+  /** 403: the token is good but the API key lacks the scope (`Employee And Org Information`). Never worth retrying. */
+  | 'forbidden'
+  /** A 3xx: the bearer token is never sent on to wherever Keka pointed. */
+  | 'redirected'
   | 'rate_limited'
   | 'not_found'
   | 'upstream_error'
@@ -42,11 +46,18 @@ export class KekaError extends Error {
   }
 }
 
+/** The only hosts Keka's API lives on (the sandbox included): the bearer token is sent to no other. */
+const KEKA_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.(keka|kekademo)\.com$/;
+
+/** How long one request to Keka may take before it counts as a network failure. */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 const present = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && !v.startsWith('<');
 
 /**
  * The credentials from the Worker's secrets, or null while any is missing or the company address is not an https
- * address. The address is cut to its origin: whatever path was pasted is dropped.
+ * address on `<company>.keka.com` or `<company>.kekademo.com` (a typo such as `.keka.co` would otherwise receive the
+ * bearer token). The address is cut to its origin: whatever path was pasted is dropped.
  */
 export function kekaConfig(env: Readonly<Record<string, unknown>>): KekaConfig | null {
   const { KEKA_CLIENT_ID: id, KEKA_CLIENT_SECRET: secret, KEKA_API_KEY: key, KEKA_COMPANY_URL: company } = env;
@@ -57,7 +68,8 @@ export function kekaConfig(env: Readonly<Record<string, unknown>>): KekaConfig |
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return null;
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '') return null;
+  if (!KEKA_HOST.test(url.hostname)) return null;
   const sandbox = url.hostname.endsWith('.kekademo.com');
   return {
     clientId: id.trim(),
@@ -104,10 +116,15 @@ export interface KekaClient {
   list(path: string, maxPages: number): Promise<{ readonly items: unknown[]; readonly truncated: boolean }>;
 }
 
+/** A 3xx, or the opaque answer a `redirect: 'manual'` fetch gives in a browser. */
+const isRedirect = (res: Response): boolean => (res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect';
+
 const sleepFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function createKekaClient(config: KekaConfig, options: KekaClientOptions = {}): KekaClient {
-  const doFetch = (input: string, init: RequestInit): Promise<Response> => (options.fetch ?? globalThis.fetch)(input, init);
+  // Never follows a redirect (the token would go with it), and gives up after REQUEST_TIMEOUT_MS.
+  const doFetch = (input: string, init: RequestInit): Promise<Response> =>
+    (options.fetch ?? globalThis.fetch)(input, { ...init, redirect: 'manual', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   const now = options.nowMs ?? Date.now;
   const sleep = options.sleep ?? sleepFor;
   const cacheKey = `${config.tokenUrl}|${config.clientId}`;
@@ -129,6 +146,7 @@ export function createKekaClient(config: KekaConfig, options: KekaClientOptions 
     } catch {
       throw new KekaError('network');
     }
+    if (isRedirect(res)) throw new KekaError('redirected', res.status);
     if (res.status === 429) throw new KekaError('rate_limited', 429);
     if (res.status >= 500) throw new KekaError('upstream_error', res.status);
     if (!res.ok) throw new KekaError('token_refused', res.status);
@@ -163,6 +181,7 @@ export function createKekaClient(config: KekaConfig, options: KekaClientOptions 
       } catch {
         throw new KekaError('network');
       }
+      if (isRedirect(res)) throw new KekaError('redirected', res.status);
       if (res.status === 401) {
         if (renewed) throw new KekaError('unauthorized', 401);
         renewed = true;
@@ -184,6 +203,7 @@ export function createKekaClient(config: KekaConfig, options: KekaClientOptions 
   async function get(path: string): Promise<unknown> {
     const res = await send(`${config.companyOrigin}/api/v1${path}`);
     if (res.status === 404) throw new KekaError('not_found', 404);
+    if (res.status === 403) throw new KekaError('forbidden', 403);
     if (res.status >= 500) throw new KekaError('upstream_error', res.status);
     if (!res.ok) throw new KekaError('upstream_error', res.status);
     try {

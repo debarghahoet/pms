@@ -6,6 +6,7 @@
 // The database is read once, in one batch, and mapped in memory, so the count of employees never costs queries.
 import type { PilotKekaSyncItem, PilotKekaSyncReport } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
+import { log } from '@pms/platform/log';
 import { conflict, forbidden, prepare, wsRead, type WsContext } from '@pms/workspace';
 import { createKekaClient, type KekaClientOptions, kekaConfig, KekaError } from './keka-client.ts';
 import { type DepartmentRow, type KekaEmployee, matchDepartment, parseKekaDepartment, parseKekaEmployee } from './keka-employee.ts';
@@ -35,7 +36,12 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
     rawDepartments = await client.list('/hris/departments', MAX_DEPARTMENT_PAGES);
     rawEmployees = await client.list('/hris/employees?employmentStatus=Working', MAX_EMPLOYEE_PAGES);
   } catch (e) {
-    if (e instanceof KekaError) throw new AppError('UPSTREAM_UNAVAILABLE', { reason: `keka_${e.code}` });
+    if (e instanceof KekaError) {
+      log.warn('keka.sync_preview_failed', { code: `keka_${e.code}`, ...(e.status === undefined ? {} : { status: e.status }) });
+      // A refusal that retrying cannot fix is a 409 the screen can read; everything else is the usual 502.
+      if (e.code === 'forbidden') throw new AppError('CONFLICT_STATE', { details: { refusal: 'keka_forbidden', keka: { status: e.status ?? 403 } }, reason: 'keka_forbidden' });
+      throw new AppError('UPSTREAM_UNAVAILABLE', { reason: `keka_${e.code}`, details: { keka: e.code } });
+    }
     throw e;
   }
 

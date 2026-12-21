@@ -25,21 +25,27 @@ export interface KekaIngestResult {
 }
 
 /** The words an admin reads for a failure. Never the error's own message: that may carry what Keka said. */
-function failureSummary(e: unknown): { summary: string; code: string } {
+export function failureSummary(e: unknown): { summary: string; code: string; status?: number } {
   if (e instanceof KekaError) {
     const code = `keka_${e.code}`;
+    const status = e.status === undefined ? {} : { status: e.status };
     switch (e.code) {
+      case 'forbidden':
+        // Keka answers 403 when the API key lacks the "Employee And Org Information" scope. Retrying does not help until it is granted.
+        return { summary: 'Keka refused access: the API key lacks the Employee And Org Information scope.', code, ...status };
+      case 'redirected':
+        return { summary: 'Keka answered with a redirect, which is not followed; check the company address.', code, ...status };
       case 'not_configured':
-        return { summary: "Keka's API credentials are not set on this site.", code };
+        return { summary: "Keka's API credentials are not set on this site.", code, ...status };
       case 'token_refused':
       case 'unauthorized':
-        return { summary: "Keka did not accept this site's API credentials.", code };
+        return { summary: "Keka did not accept this site's API credentials.", code, ...status };
       case 'rate_limited':
-        return { summary: 'Keka asked us to slow down; it will be tried again.', code };
+        return { summary: 'Keka asked us to slow down; it will be tried again.', code, ...status };
       case 'bad_response':
-        return { summary: 'Keka answered in a form we could not read.', code };
+        return { summary: 'Keka answered in a form we could not read.', code, ...status };
       default:
-        return { summary: 'Keka could not be reached; it will be tried again.', code };
+        return { summary: 'Keka could not be reached; it will be tried again.', code, ...status };
     }
   }
   return { summary: 'This event could not be applied; it will be tried again.', code: isAppError(e) ? e.code.toLowerCase() : 'error' };
@@ -75,9 +81,9 @@ export async function ingestKekaEvent(ctx: WsContext, client: KekaClient, input:
     const out = await applyKekaEmployee(ctx, kind, emp, info);
     return { status: out.status, ignored: false, summary: out.summary };
   } catch (e) {
-    const { summary, code } = failureSummary(e);
-    log.warn('keka.ingest_failed', { code, reason: isAppError(e) ? e.reason : undefined });
-    await wsWrite(ctx, [eventStmt(ctx, info, 'failed', summary, { code })]);
+    const { summary, code, status } = failureSummary(e);
+    log.warn('keka.ingest_failed', { code, ...(status === undefined ? {} : { status }), reason: isAppError(e) ? e.reason : undefined });
+    await wsWrite(ctx, [eventStmt(ctx, info, 'failed', summary, { code, ...(status === undefined ? {} : { status }) })]);
     return { status: 'failed', ignored: false, summary };
   }
 }

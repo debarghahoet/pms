@@ -104,12 +104,41 @@ describe('the token client', () => {
     expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'http://acme.keka.com' })).toBeNull();
     expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'not a url' })).toBeNull();
     expect(kekaConfig({ ...KEKA_ENV, KEKA_API_KEY: '  ' })).toBeNull();
+    for (const host of ['https://acme.keka.co', 'https://keka.com', 'https://acme.keka.com.evil.test', 'https://evil.test/acme.keka.com', 'https://acme.keka.com:8443', 'https://acme.notkeka.com', 'https://127.0.0.1']) {
+      expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: host }), host).toBeNull();
+    }
+    expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'https://Acme.Keka.com' })?.companyHost).toBe('acme.keka.com');
     expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'https://acme.keka.com/some/path?x=1' })?.companyOrigin).toBe('https://acme.keka.com');
     expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'https://acme.kekademo.com' })?.tokenUrl).toBe('https://login.kekademo.com/connect/token');
     const refused = createKekaClient(config(), { fetch: (async () => new Response('{"error":"invalid_client","client_secret":"client-secret-test"}', { status: 400 })) as typeof fetch });
     const err = await refused.get('/hris/employees/E1').catch((e: unknown) => e);
     expect(err).toMatchObject({ code: 'token_refused' });
     expect(JSON.stringify([String((err as Error).message), (err as Error).stack])).not.toContain('client-secret-test');
+  });
+});
+
+describe('where the token goes', () => {
+  it('never follows a redirect, and treats a 3xx as an error that does not retry', async () => {
+    const seen: RequestInit[] = [];
+    const redirecting = (async (url: string | URL | Request, init?: RequestInit) => {
+      seen.push(init ?? {});
+      if (String(url).includes('/connect/token')) return Response.json({ access_token: 't', expires_in: 3600 });
+      return new Response(null, { status: 302, headers: { location: 'https://evil.test/' } });
+    }) as typeof fetch;
+    const client = createKekaClient(config(), { fetch: redirecting });
+    const err = await client.get('/hris/employees/E1').catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'redirected', status: 302 });
+    expect((err as KekaError).retryable).toBe(false);
+    expect(seen.every((i) => i.redirect === 'manual' && i.signal instanceof AbortSignal)).toBe(true);
+    expect(seen).toHaveLength(2); // the token, then one call: nothing was sent on
+  });
+
+  it('keeps a 403 as its own, not retryable, error', async () => {
+    const keka = fakeKeka();
+    keka.queue.push({ status: 403 });
+    const err = await createKekaClient(config(), { fetch: keka.fetch }).get('/hris/employees/E1').catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'forbidden', status: 403 });
+    expect((err as KekaError).retryable).toBe(false);
   });
 });
 
@@ -327,6 +356,14 @@ describe('exits', () => {
 });
 
 describe('failures', () => {
+  it('says a 403 from Keka is a missing API key scope, and keeps the status in the event', async () => {
+    const keka = fakeKeka();
+    keka.queue.push({ status: 403 });
+    expect(await deliver(keka, 'Employee Updated', 'K-403')).toMatchObject({ status: 'failed', summary: 'Keka refused access: the API key lacks the Employee And Org Information scope.' });
+    const [ev] = await eventsFor('K-403');
+    expect(JSON.parse(ev!.details_json)).toEqual({ code: 'keka_forbidden', status: 403 });
+  });
+
   it('records a Keka failure as failed with a generic summary, and the retry applies it', async () => {
     const keka = fakeKeka();
     keka.employees.set('K-500', kekaEmployee('K-500', { department: 'Sales', reportsTo: 'K-MGR-B' }));
@@ -417,5 +454,15 @@ describe('the dry-run sync report (API-403)', () => {
     const keka = fakeKeka();
     keka.queue.push({ status: 500 });
     await expect(previewKekaSync(asSystem(await org.ctx(org.admin)), { fetch: keka.fetch })).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+  });
+
+  it('answers a 403 from Keka with a 409 the screen can read, not a retry-later 502', async () => {
+    const keka = fakeKeka();
+    keka.queue.push({ status: 403 });
+    await expect(previewKekaSync(asSystem(await org.ctx(org.admin)), { fetch: keka.fetch })).rejects.toMatchObject({
+      code: 'CONFLICT_STATE',
+      status: 409,
+      details: { refusal: 'keka_forbidden', keka: { status: 403 } },
+    });
   });
 });
