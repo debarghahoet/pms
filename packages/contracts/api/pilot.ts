@@ -217,8 +217,10 @@ export type PilotDeleted = z.infer<typeof PilotDeleted>;
 export const PilotTeamRow = z.strictObject({
   person: WsPerson,
   activeKpis: Count,
-  /** Active KPIs they have written a note on this month. */
-  notesWritten: Count,
+  /** Active KPIs whose check-in is due now: a block whose write window is open (`checkinsOwed`, P12). Between due months a KPI is not in it. */
+  checkinsDue: Count,
+  /** Of those, the KPIs whose due check-in is written: the rest are the person's to write. */
+  checkinsWritten: Count,
   /** Active KPIs with a rating window open today (the ones the manager may rate now). */
   rateable: Count,
   /** Of those, the KPIs rated for every period open. */

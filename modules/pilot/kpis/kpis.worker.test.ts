@@ -365,14 +365,14 @@ describe('check-in cadences (P12)', () => {
 });
 
 describe('the team table (API-377)', () => {
-  it("lists the viewer's direct reports with this month's notes and the ratings to give", async () => {
+  it("lists the viewer's direct reports with the check-ins due and written and the ratings to give", async () => {
     const before = await call<PilotTeam>(kpisEndpoints, 'API-377', await as(MGR()));
     expect(before.month).toBe(THIS);
     expect(before.people.map((p) => p.person.displayName)).toEqual(['Mover A', 'Report A1', 'Report A2']);
     const a1 = before.people.find((p) => p.person.id === A1().id);
-    expect(a1 !== undefined && a1.activeKpis >= 6 && a1.notesWritten > 0 && a1.rateable > 0 && a1.rated > 0 && a1.toRate > 0).toBe(true);
+    expect(a1 !== undefined && a1.activeKpis >= 6 && a1.checkinsDue > 0 && a1.checkinsWritten > 0 && a1.rateable > 0 && a1.rated > 0 && a1.toRate > 0).toBe(true);
     expect(a1 !== undefined && a1.rated + a1.toRate === a1.rateable).toBe(true);
-    expect(before.people.find((p) => p.person.id === org.reportA2.id)).toMatchObject({ activeKpis: 0, notesWritten: 0, rateable: 0, rated: 0, toRate: 0, selfFeedbackOpen: 0 });
+    expect(before.people.find((p) => p.person.id === org.reportA2.id)).toMatchObject({ activeKpis: 0, checkinsDue: 0, checkinsWritten: 0, rateable: 0, rated: 0, toRate: 0, selfFeedbackOpen: 0 });
   });
 
   it('counts exactly: a rating clears a KPI to rate, a quarterly KPI counts from December, a closed KPI leaves the counts, and a request shows as open self feedback', async () => {
@@ -381,10 +381,10 @@ describe('the team table (API-377)', () => {
     const two = await create(MGR(), a2.id, 'Second', undefined, 'monthly');
     const quarter = await create(MGR(), a2.id, 'Third', undefined, 'quarterly');
     const row = async () => (await call<PilotTeam>(kpisEndpoints, 'API-377', await as(MGR()))).people.find((p) => p.person.id === a2.id);
-    expect(await row()).toMatchObject({ activeKpis: 3, notesWritten: 0, rateable: 3, rated: 0, toRate: 3 });
+    expect(await row()).toMatchObject({ activeKpis: 3, checkinsDue: 3, checkinsWritten: 0, rateable: 3, rated: 0, toRate: 3 });
     await note(a2, one.id, THIS, { comment: 'Done.' });
     await rate(MGR(), one.id, THIS, { level: 3 }); // made this month: only this month's window applies
-    expect(await row()).toMatchObject({ notesWritten: 1, rateable: 3, rated: 1, toRate: 2 });
+    expect(await row()).toMatchObject({ checkinsDue: 3, checkinsWritten: 1, rateable: 3, rated: 1, toRate: 2 });
     await backdate(two.id, '2026-10-01T05:30:00.000Z'); // a monthly KPI with last month's window open too: rated only when both are
     await rate(MGR(), two.id, THIS, { level: 1 });
     expect(await row()).toMatchObject({ rateable: 3, rated: 1, toRate: 2 });
@@ -399,6 +399,39 @@ describe('the team table (API-377)', () => {
       `INSERT INTO pilot_self_feedback (id, person_id, requested_by, request_note_ct, requested_at, state, created_at, updated_at) VALUES (?1, ?2, ?3, NULL, '2026-12-08T05:30:00.000Z', 'requested', '2026-12-08T05:30:00.000Z', '2026-12-08T05:30:00.000Z')`,
     ).bind(id, a2.id, MGR().id).run();
     expect(await row()).toMatchObject({ selfFeedbackOpen: 1 });
+  });
+
+  it("counts a check-in only for a KPI that has one due: a quarterly KPI has none between its due months, and a note in any month of the block counts for the block", async () => {
+    const a2 = org.reportA2;
+    const DEC = '2026-12-09T05:30:00.000Z';
+    const JAN = '2027-01-05T05:30:00.000Z'; // the blocks due in December are open to 31 January
+    const FEB = '2027-02-05T05:30:00.000Z'; // the bimonthly Jan-Feb block is due; the quarterly one is not due until March
+    const counts = async (now: string) => {
+      const r = (await call<PilotTeam>(kpisEndpoints, 'API-377', await org.ctx(MGR(), { now: now as never }))).people.find((p) => p.person.id === a2.id);
+      return { due: r?.checkinsDue ?? 0, written: r?.checkinsWritten ?? 0 };
+    };
+    const base = { dec: await counts(DEC), jan: await counts(JAN), feb: await counts(FEB) };
+    const made = async (title: string, checkin: string) => {
+      const kpi = await call<PilotWritten>(kpisEndpoints, 'API-372', await as(MGR()), { body: { personId: a2.id, title, period: 'monthly', checkin } });
+      await backdate(kpi.id, '2026-07-01T05:30:00.000Z');
+      return kpi.id;
+    };
+    const quarterly = await made('Quarterly check-ins', 'quarterly');
+    const bimonthly = await made('Bimonthly check-ins', 'bimonthly');
+    const write = (kpiId: string, month: string) =>
+      env.DB.prepare(`INSERT INTO pilot_kpi_month (kpi_id, month, self_ct, self_at, created_at, updated_at) VALUES (?1, ?2, 'v1.sealed', '2026-12-01T05:30:00.000Z', '2026-12-01T05:30:00.000Z', '2026-12-01T05:30:00.000Z')`).bind(kpiId, month).run();
+    const delta = async (now: string, from: { due: number; written: number }) => {
+      const c = await counts(now);
+      return { due: c.due - from.due, written: c.written - from.written };
+    };
+    expect(await delta(DEC, base.dec)).toEqual({ due: 2, written: 0 }); // Oct-Dec and Nov-Dec
+    expect(await delta(JAN, base.jan)).toEqual({ due: 2, written: 0 });
+    expect(await delta(FEB, base.feb)).toEqual({ due: 1, written: 0 }); // the quarterly KPI is in neither count
+    await write(bimonthly, '2026-12'); // the block's last month
+    await write(quarterly, '2026-10'); // the block's first month
+    expect(await delta(DEC, base.dec)).toEqual({ due: 2, written: 2 });
+    expect(await delta(JAN, base.jan)).toEqual({ due: 2, written: 2 });
+    expect(await delta(FEB, base.feb)).toEqual({ due: 1, written: 0 }); // December's note does not cover January-February
   });
 
   it('is empty for someone with no reports, and counts only direct reports, not those further down', async () => {

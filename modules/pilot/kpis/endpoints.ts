@@ -12,7 +12,7 @@
 //   reminders.ts). That runs after the write and never fails it: a failure is logged, and the next scheduled run settles it.
 // - The person sees the rating at once (decision P6). Nothing is a number on screen: the contracts give labels.
 // Every update sets `version = version + 1` (db/schema/pilot.ts), and an update names the version it was based on.
-import { isRatingOpen, openRatingPeriods, PILOT_KPI_ENDPOINTS, PILOT_PERIOD, type PilotCheckin, type PilotKpiUpdateBody, type PilotPeriod, periodOf } from '@pms/contracts/api';
+import { checkinsOwed, isRatingOpen, openRatingPeriods, PILOT_KPI_ENDPOINTS, PILOT_PERIOD, type PilotCheckin, type PilotKpiUpdateBody, type PilotPeriod, periodOf } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { log } from '@pms/platform/log';
@@ -39,7 +39,7 @@ import {
 import { accessTo, type KpiAccess, requireAccess } from './access.ts';
 import { settleAfterCheckin, settleAfterRating } from '../notify/reminders.ts';
 import { buildView, DEPARTMENT_DEFAULTS_SQL, descriptionAt, type KpiHead, KPIS_PER_PERSON, noteAt, ratingAt, ratingOpenFor } from './model.ts';
-import { monthMadeIn, windowOn } from './months.ts';
+import { monthMadeIn, monthsBefore, windowOn } from './months.ts';
 
 const stale = (reason: string): AppError => new AppError('CONFLICT_STALE', { reason });
 
@@ -250,7 +250,8 @@ export const kpisEndpoints: readonly WsRoute[] = [
     { content: true },
   ),
 
-  // API-377: my direct reports, with this month's notes and the ratings that can be given now, over their active KPIs.
+  // API-377: my direct reports, with the check-ins due and written and the ratings that can be given now, over their active KPIs. A check-in
+  // counts only for a KPI whose cadence has one due (the one rule, `checkinsOwed`): a KPI between due months is in neither count.
   endpoint(PILOT_KPI_ENDPOINTS['API-377'], async (ctx) => {
     const { current } = windowOn(ctx.today);
     const ids = await directReports(ctx, ctx.actor.personId);
@@ -258,13 +259,15 @@ export const kpisEndpoints: readonly WsRoute[] = [
     const bound = JSON.stringify(ids);
     // every period that could be open today, for the ratings of every kind
     const possible = [...new Set(PILOT_PERIOD.flatMap((kind) => openRatingPeriods(kind, ctx.today)))];
-    const [people, kpis, ratings, open] = await wsRead(ctx, [
+    // the months a check-in may have been written in for a block still owed: the block due last month starts at most three months back
+    const writtenSince = monthsBefore(current, 3);
+    const [people, kpis, ratings, open, checkins] = await wsRead(ctx, [
       peopleStmt(ctx, ids),
       prepare(
         ctx.db,
-        `SELECT k.id, k.person_id, k.period, k.state, k.created_at, EXISTS (SELECT 1 FROM pilot_kpi_month m WHERE m.kpi_id = k.id AND m.month = :month AND m.self_ct IS NOT NULL) AS noted
+        `SELECT k.id, k.person_id, k.period, k.checkin, k.state, k.created_at
            FROM pilot_kpi k WHERE k.state = 'active' AND k.person_id IN (SELECT value FROM json_each(:ids))`,
-        { month: current, ids: bound },
+        { ids: bound },
       ),
       prepare(
         ctx.db,
@@ -277,16 +280,29 @@ export const kpisEndpoints: readonly WsRoute[] = [
         `SELECT person_id, COUNT(*) AS open FROM pilot_self_feedback WHERE state = 'requested' AND person_id IN (SELECT value FROM json_each(:ids)) GROUP BY person_id`,
         { ids: bound },
       ),
+      prepare(
+        ctx.db,
+        `SELECT m.kpi_id, m.month FROM pilot_kpi_month m JOIN pilot_kpi k ON k.id = m.kpi_id
+          WHERE k.state = 'active' AND m.self_ct IS NOT NULL AND m.month >= :since AND k.person_id IN (SELECT value FROM json_each(:ids))`,
+        { since: writtenSince, ids: bound },
+      ),
     ]);
     const cardOf = new Map((people ?? []).map((r) => [String(r.id), toPerson(r)]));
     const given = new Set((ratings ?? []).map((r) => `${String(r.kpi_id)}|${String(r.period_id)}`));
     const openOf = new Map((open ?? []).map((r) => [String(r.person_id), Number(r.open)]));
-    const tally = new Map<string, { active: number; noted: number; rateable: number; rated: number }>();
+    const writtenOf = new Map<string, string[]>();
+    for (const r of checkins ?? []) writtenOf.set(String(r.kpi_id), [...(writtenOf.get(String(r.kpi_id)) ?? []), String(r.month)]);
+    const tally = new Map<string, { active: number; due: number; written: number; rateable: number; rated: number }>();
     for (const k of kpis ?? []) {
-      const t = tally.get(String(k.person_id)) ?? { active: 0, noted: 0, rateable: 0, rated: 0 };
+      const t = tally.get(String(k.person_id)) ?? { active: 0, due: 0, written: 0, rateable: 0, rated: 0 };
+      const cadence = k.checkin as PilotCheckin;
+      const since = monthMadeIn(String(k.created_at));
+      if (checkinsOwed(cadence, ctx.today, [], since).length > 0) {
+        t.due += 1;
+        if (checkinsOwed(cadence, ctx.today, writtenOf.get(String(k.id)) ?? [], since).length === 0) t.written += 1;
+      }
       const windows = ratingOpenFor({ state: String(k.state), period: k.period as PilotPeriod, created_at: String(k.created_at) }, ctx.today);
       t.active += 1;
-      t.noted += Number(k.noted);
       if (windows.length > 0) {
         t.rateable += 1;
         if (windows.every((w) => given.has(`${String(k.id)}|${w}`))) t.rated += 1;
@@ -296,8 +312,8 @@ export const kpisEndpoints: readonly WsRoute[] = [
     const rows = ids.flatMap((id) => {
       const person = cardOf.get(id);
       if (person === undefined) return [];
-      const t = tally.get(id) ?? { active: 0, noted: 0, rateable: 0, rated: 0 };
-      return [{ person, activeKpis: t.active, notesWritten: t.noted, rateable: t.rateable, rated: t.rated, toRate: t.rateable - t.rated, selfFeedbackOpen: openOf.get(id) ?? 0 }];
+      const t = tally.get(id) ?? { active: 0, due: 0, written: 0, rateable: 0, rated: 0 };
+      return [{ person, activeKpis: t.active, checkinsDue: t.due, checkinsWritten: t.written, rateable: t.rateable, rated: t.rated, toRate: t.rateable - t.rated, selfFeedbackOpen: openOf.get(id) ?? 0 }];
     });
     return { today: ctx.today, month: current, people: rows };
   }),
