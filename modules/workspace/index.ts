@@ -21,6 +21,9 @@ export type { WsActor, WsContext, WsRoute } from './core/index.ts';
 // The pilot's Keka sync deactivates a person who left, and admits an address, by the people admin's own rules.
 export { deactivate, deactivateWithPlan } from './people/person.ts';
 export { allowedDomains } from './people/rules.ts';
+// The pilot's email outbox (P12) sends with the invitations' own SMTP client, and names its messages by the same types.
+export { type SmtpConfig, smtpConfigFrom, smtpMailSender } from './people/smtp.ts';
+export type { MailMessage, MailResult } from './people/mailTypes.ts';
 export {
   isPilot,
   leaveDepartmentStmts,
