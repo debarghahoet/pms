@@ -61,6 +61,8 @@ export type { TextFieldProps } from './TextField/TextField.tsx';
 export { AppShell } from './AppShell/AppShell.tsx';
 export type { AppShellProps } from './AppShell/AppShell.tsx';
 export { useShell } from './AppShell/shell.ts';
+export { BELL_BADGE_MAX, ShellBell, ShellBellStandIn } from './AppShell/ShellParts.tsx';
+export type { ShellBellProps } from './AppShell/ShellParts.tsx';
 export type { ShellPlacement, ShellState } from './AppShell/shell.ts';
 export { OutcomePage } from './OutcomePage/OutcomePage.tsx';
 export type { OutcomePageProps } from './OutcomePage/OutcomePage.tsx';

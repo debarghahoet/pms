@@ -82,3 +82,43 @@ export function NavScroll({ watch, pill = false, children }: { watch: unknown; p
     </div>
   );
 }
+
+/** The most the bell's badge counts to: above it the badge reads "9+" (ui-standards 3.9). */
+export const BELL_BADGE_MAX = 9;
+
+export interface ShellBellProps {
+  /** Where it opens: the page of notifications. */
+  href: string;
+  /** The accessible name, which carries the count ("Notifications, 3 unread"): the badge's digits are not read twice. */
+  label: string;
+  /** The tooltip: the control's short name. */
+  tooltip: string;
+  /** How many are unread; null while it is not known (no badge), 0 for none (no badge). */
+  count: number | null;
+}
+
+/**
+ * The top bar's bell (ui-standards 3.9): an icon link at the bar's end, as big as the other icon buttons (36, 44 below 600 px), with a count badge
+ * over its top corner. The badge is out of flow in a box of one size (20 by 16), so a count that comes, goes or reads "9+" moves nothing and
+ * changes no size. It opens the notifications page on a press; nothing opens or changes on hover beyond the control's one-step darker fill.
+ */
+export function ShellBell({ href, label, tooltip, count }: ShellBellProps): ReactElement {
+  const shown = count !== null && count > 0;
+  return (
+    <Tooltip content={tooltip} placement="bottom">
+      <Link href={href} className={cx(styles.iconButton, styles.bell)} aria-label={label} data-component="shell-bell">
+        <Icon name="bell" />
+        {shown ? (
+          <span className={styles.bellBadge} aria-hidden="true" data-component="shell-bell-badge">
+            {count > BELL_BADGE_MAX ? `${BELL_BADGE_MAX}+` : count}
+          </span>
+        ) : null}
+      </Link>
+    </Tooltip>
+  );
+}
+
+/** The bell's stand-in while the session loads: the bell's box, with nothing in it. Hidden from assistive technology. */
+export function ShellBellStandIn(): ReactElement {
+  return <span className={styles.pendingButton} aria-hidden="true" data-component="shell-bell-standin" />;
+}

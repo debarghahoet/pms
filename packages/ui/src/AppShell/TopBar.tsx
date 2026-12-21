@@ -21,6 +21,8 @@ export interface TopBarProps {
   section: string | undefined;
   search: ReactNode;
   status: ReactNode;
+  /** The product's own controls, after the state chip and Help and before the person. */
+  actions: ReactNode;
   help: ReactNode;
   person: ((placement: ShellPlacement) => ReactNode) | undefined;
 }
@@ -29,7 +31,7 @@ export interface TopBarProps {
  * The slim sticky bar above the page. On a narrow screen: Menu, the section's name, search, and the state chip, Help and person at the
  * end. On a wide one it is drawn only when it has a state chip or search to hold (the shell leaves it out otherwise): Help is in the sidebar.
  */
-export function TopBar({ ref, variant, wide, menuOpen, onOpenMenu, homeHref, section, search, status, help, person }: TopBarProps): ReactElement {
+export function TopBar({ ref, variant, wide, menuOpen, onOpenMenu, homeHref, section, search, status, actions, help, person }: TopBarProps): ReactElement {
   const framed = variant !== 'minimal';
   return (
     <header ref={ref} className={styles.topbar}>
@@ -55,10 +57,11 @@ export function TopBar({ ref, variant, wide, menuOpen, onOpenMenu, homeHref, sec
         ) : null}
         {framed && !wide ? <p className={styles.section}>{section}</p> : null}
         {search}
-        {help || status || person ? (
+        {help || status || actions || person ? (
           <div className={styles.end}>
             {status}
             {help}
+            {actions}
             {!wide ? person?.('bar') : null}
           </div>
         ) : null}
