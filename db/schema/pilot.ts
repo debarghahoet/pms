@@ -42,7 +42,7 @@ export const pilotKpi = sqliteTable(
 );
 
 /**
- * One month of one KPI: the person's note and level. `month` is `YYYY-MM`. The sealed column is bound to this row by `kpi_id` and `month`.
+ * One month of one KPI: the person's note. (`self_level` is left over from before 21 Dec, when the person also said how they thought they did; old rows keep it, new writes leave it NULL, and no screen shows it.) `month` is `YYYY-MM`. The sealed column is bound to this row by `kpi_id` and `month`.
  * (Migration 0008 dropped the manager's columns: the manager rates once for each period, in `pilot_kpi_rating`.)
  */
 export const pilotKpiMonth = sqliteTable(
@@ -51,7 +51,7 @@ export const pilotKpiMonth = sqliteTable(
     kpiId: ref('kpi_id', 'pilot_kpi').notNull(),
     month: text('month').notNull(),
     selfCt: text('self_ct'), // sealed
-    selfLevel: integer('self_level'),
+    selfLevel: integer('self_level'), // legacy: new writes leave it NULL
     selfAt: instant('self_at'),
     ...std(),
   },
@@ -61,7 +61,7 @@ export const pilotKpiMonth = sqliteTable(
     primaryKey({ columns: [t.kpiId, t.month] }),
     check('pilot_kpi_month_month', sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.month}, 6, 2) BETWEEN '01' AND '12'`),
     check('pilot_kpi_month_self_level', sql`${t.selfLevel} IS NULL OR ${t.selfLevel} BETWEEN 1 AND 4`),
-    check('pilot_kpi_month_self_whole', sql`(${t.selfCt} IS NULL) = (${t.selfLevel} IS NULL) AND (${t.selfLevel} IS NULL) = (${t.selfAt} IS NULL)`),
+    check('pilot_kpi_month_self_whole', sql`(${t.selfCt} IS NULL) = (${t.selfAt} IS NULL)`),
   ],
 );
 
@@ -116,7 +116,7 @@ export const pilotSelfFeedback = sqliteTable(
     requestedAt: instant('requested_at'),
     state: text('state', { enum: PILOT_SELF_FEEDBACK_STATE }).notNull(),
     answersCt: text('answers_ct'), // sealed JSON
-    selfLevel: integer('self_level'),
+    selfLevel: integer('self_level'), // legacy: new writes leave it NULL
     submittedAt: instant('submitted_at'),
     replyCt: text('reply_ct'), // sealed
     repliedBy: ref('replied_by', 'person'),
@@ -131,7 +131,7 @@ export const pilotSelfFeedback = sqliteTable(
     check('pilot_self_feedback_level', sql`${t.selfLevel} IS NULL OR ${t.selfLevel} BETWEEN 1 AND 4`),
     check(
       'pilot_self_feedback_submitted',
-      sql`${t.state} <> 'submitted' OR (${t.answersCt} IS NOT NULL AND ${t.selfLevel} IS NOT NULL AND ${t.submittedAt} IS NOT NULL)`,
+      sql`${t.state} <> 'submitted' OR (${t.answersCt} IS NOT NULL AND ${t.submittedAt} IS NOT NULL)`,
     ),
     check('pilot_self_feedback_requested', sql`${t.state} <> 'requested' OR (${t.requestedBy} IS NOT NULL AND ${t.requestedAt} IS NOT NULL)`),
     check('pilot_self_feedback_reply_whole', sql`(${t.replyCt} IS NULL) = (${t.repliedBy} IS NULL) AND (${t.replyCt} IS NULL) = (${t.repliedAt} IS NULL)`),

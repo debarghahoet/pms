@@ -9,6 +9,8 @@
 //   column and so a trigger: each UPDATE must set `version = version + 1`.
 // - Every exported name starts with `Pilot` or `PILOT_`, so `export *` in the contracts index never clashes.
 // - Levels are stored 1 to 4; the labels live in PILOT_LEVELS only (decision P2). No number is ever shown.
+//   Only the manager gives a level (a KPI's rating). Since 21 Dec the person gives none: a note is a comment, and self feedback is the three answers.
+//   A body from an older tab may still carry a `level`: it is accepted and ignored.
 // - Self feedback (API-380 to API-385) is built by the second builder; its shapes are final here.
 // - Periods (decision P9): a KPI has a period, the person writes a note every month, and the manager rates once for each period
 //   (pilot-periods.ts holds the arithmetic and the rating window). A department has a default period an admin sets (API-378, API-379).
@@ -21,12 +23,12 @@ import { type WsEndpoint, WsPerson } from './ws-org.ts';
 // ---------------------------------------------------------------------------------------------------------------
 // The scale and the enumerations
 
-/** Decision P2: the labels of the four levels, in one place. The database stores 1 to 4 and no more. */
+/** Decision P2 (labels changed 21 Dec): the labels of the manager's four levels, in one place. The database stores 1 to 4 and no more. */
 export const PILOT_LEVELS = [
-  { level: 1, label: 'Good' },
-  { level: 2, label: 'Better' },
-  { level: 3, label: 'Best' },
-  { level: 4, label: 'Outstanding' },
+  { level: 1, label: 'Not started' },
+  { level: 2, label: 'Off track' },
+  { level: 3, label: 'On track' },
+  { level: 4, label: 'Beyond expectations' },
 ] as const;
 export const PilotLevel = z.int().min(1).max(4);
 export type PilotLevel = z.infer<typeof PilotLevel>;
@@ -87,8 +89,8 @@ export type PilotSelfFeedbackAnswers = z.infer<typeof PilotSelfFeedbackAnswers>;
 // ---------------------------------------------------------------------------------------------------------------
 // KPIs (API-370 to API-377)
 
-/** The person's note for one month, with the month. */
-export const PilotKpiMonthNote = z.strictObject({ month: PilotMonth, comment: Text, level: PilotLevel, at: Instant });
+/** The person's note for one month, with the month. It is a comment only. */
+export const PilotKpiMonthNote = z.strictObject({ month: PilotMonth, comment: Text, at: Instant });
 export type PilotKpiMonthNote = z.infer<typeof PilotKpiMonthNote>;
 
 /** The manager's rating of a KPI for one period (its id says which). The comment is empty when they wrote none. */
@@ -165,8 +167,8 @@ export const PilotKpiUpdateBody = z
   .refine((b) => b.title !== undefined || b.description !== undefined || b.state !== undefined || b.period !== undefined, 'nothing to change');
 export type PilotKpiUpdateBody = z.infer<typeof PilotKpiUpdateBody>;
 
-/** API-375: the person's note for a month. */
-export const PilotKpiNoteBody = z.strictObject({ comment: Text, level: PilotLevel });
+/** API-375: the person's note for a month: a comment. `level` is from older tabs and ignored. */
+export const PilotKpiNoteBody = z.strictObject({ comment: Text, level: PilotLevel.optional() });
 export type PilotKpiNoteBody = z.infer<typeof PilotKpiNoteBody>;
 
 /** API-376: the manager's rating for a period; the comment may be empty. */
@@ -231,7 +233,6 @@ export const PilotSelfFeedback = z.strictObject({
   requestedAt: Instant.nullable(),
   /** Null until it is submitted. */
   answers: PilotSelfFeedbackAnswers.nullable(),
-  level: PilotLevel.nullable(),
   submittedAt: Instant.nullable(),
   reply: z.strictObject({ comment: Text, by: PersonRef, at: Instant }).nullable(),
   version: z.int().min(1),
@@ -242,7 +243,6 @@ export type PilotSelfFeedback = z.infer<typeof PilotSelfFeedback>;
 export const PilotSelfFeedbackMine = z.strictObject({
   open: PilotSelfFeedback.nullable(),
   items: z.array(PilotSelfFeedback).max(100),
-  levels: z.array(PilotLevelEntry).length(4),
 });
 export type PilotSelfFeedbackMine = z.infer<typeof PilotSelfFeedbackMine>;
 
@@ -251,14 +251,13 @@ export const PilotSelfFeedbackPerson = z.strictObject({
   person: WsPerson,
   open: PilotSelfFeedback.nullable(),
   items: z.array(PilotSelfFeedback).max(100),
-  levels: z.array(PilotLevelEntry).length(4),
   canAsk: z.boolean(),
   canReply: z.boolean(),
 });
 export type PilotSelfFeedbackPerson = z.infer<typeof PilotSelfFeedbackPerson>;
 
-/** API-381: answers an open request (`requestId`) or gives self feedback unasked. */
-export const PilotSelfFeedbackSubmitBody = z.strictObject({ requestId: Id.optional(), answers: PilotSelfFeedbackAnswers, level: PilotLevel });
+/** API-381: answers an open request (`requestId`) or gives self feedback unasked. `level` is from older tabs and ignored. */
+export const PilotSelfFeedbackSubmitBody = z.strictObject({ requestId: Id.optional(), answers: PilotSelfFeedbackAnswers, level: PilotLevel.optional() });
 export type PilotSelfFeedbackSubmitBody = z.infer<typeof PilotSelfFeedbackSubmitBody>;
 /** API-383: the direct manager asks, with an optional note. */
 export const PilotSelfFeedbackRequestBody = z.strictObject({ personId: Id, note: z.string().trim().max(PILOT_REQUEST_NOTE_MAX).optional() });

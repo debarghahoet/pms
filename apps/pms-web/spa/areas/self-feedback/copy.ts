@@ -1,5 +1,5 @@
 // Self feedback's words (docs/design/voice-and-tone.md): the page, its drawers, the banner on My KPIs and the section on a report's page.
-// Every sentence is here. The three questions and the level labels are the contracts' (PILOT_SELF_FEEDBACK_QUESTIONS, PILOT_LEVELS).
+// Every sentence is here. The three questions are the contracts' (PILOT_SELF_FEEDBACK_QUESTIONS). The person gives no level.
 import { PILOT_REQUEST_NOTE_MAX, PILOT_TEXT_MAX } from '@pms/contracts/api';
 import { formatEventDate } from '../../format.ts';
 
@@ -23,7 +23,6 @@ export const SELF_FEEDBACK = {
     caption: 'Your self feedback, newest first',
     when: 'Given',
     askedBy: 'Asked by',
-    rating: 'Your rating',
     reply: 'Reply',
     unasked: 'You offered it',
     replied: 'Replied',
@@ -35,7 +34,6 @@ export const SELF_FEEDBACK = {
     caption: 'Self feedback from your direct reports',
     person: 'Person',
     latest: 'Latest',
-    rating: 'Their view',
     reply: 'Reply',
     asked: 'Asked',
     none: 'None yet',
@@ -52,7 +50,6 @@ export const SELF_FEEDBACK = {
     giveDescription: 'Your manager and the people above them can read this.',
     answerDescription: (name: string, at: string): string => `${name} asked on ${formatEventDate(at)}. They and the people above them can read your answer.`,
     answerHelp: `Up to ${limit(PILOT_TEXT_MAX)} characters.`,
-    level: 'How do you think you performed?',
     send: 'Send self feedback',
     sending: 'Sending…',
     cancel: 'Cancel',
@@ -60,7 +57,6 @@ export const SELF_FEEDBACK = {
     sentNext: 'Your manager can now reply.',
     required: 'Write an answer to continue.',
     tooLong: `Keep this to ${limit(PILOT_TEXT_MAX)} characters or fewer.`,
-    levelRequired: 'Choose how you think you performed.',
     closed: 'This request was withdrawn or answered already. Reload to see where it stands.',
   },
   detail: {
@@ -68,8 +64,6 @@ export const SELF_FEEDBACK = {
     askedBy: 'Asked by',
     note: 'Their note',
     unasked: 'You offered it',
-    rating: 'How you rated yourself',
-    ratingTheirs: 'How they rated themselves',
     replyFrom: (name: string, at: string): string => `Reply from ${name}, ${formatEventDate(at)}`,
     noReply: 'No reply yet.',
     missing: 'This self feedback could not be found.',

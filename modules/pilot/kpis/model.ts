@@ -123,11 +123,10 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
     const canEdit = row.origin === 'assigned' ? access.direct : access.self;
     const monthly: PilotKpiMonthNote[] = await Promise.all(
       (notesOf.get(row.id) ?? [])
-        .filter((m) => m.self_ct !== null && m.self_level !== null && m.self_at !== null)
+        .filter((m) => m.self_ct !== null && m.self_at !== null)
         .map(async (m) => ({
           month: m.month,
           comment: (await openOrNull(ctx, m.self_ct, noteAt(m.kpi_id, m.month))) ?? '',
-          level: m.self_level as PilotLevel,
           at: m.self_at as IsoInstant,
         })),
     );

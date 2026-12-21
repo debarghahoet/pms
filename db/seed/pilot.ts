@@ -6,7 +6,7 @@
 import { addMonths, periodIdOf, periodOf, type PilotPeriodKind } from '../../packages/contracts/api/pilot-periods.ts';
 import { rng, seedId } from './ids.ts';
 import type { Org } from './org.ts';
-import { NOTE_BY_LEVEL, OTHER_PRODUCT, OTHER_TECH, PRODUCT_ASSIGNED, PRODUCT_OWN, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT, TECH_ASSIGNED, TECH_OWN, type KpiText } from './pilot-text.ts';
+import { NOTES, OTHER_PRODUCT, OTHER_TECH, PRODUCT_ASSIGNED, PRODUCT_OWN, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT, TECH_ASSIGNED, TECH_OWN, type KpiText } from './pilot-text.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
 import { sealedRow, SeedWriter } from './writer.ts';
 
@@ -33,8 +33,8 @@ export const at = (day: DayNumber, hh = 10, mm = 0): string => ist(day, hh, mm);
 /** A text of `pool` chosen by `n`, so the same plan gives the same words. */
 export const choose = <T>(pool: readonly T[], n: number): T => pool[((n % pool.length) + pool.length) % pool.length] as T;
 
-export function noteText(level: Level, n: number): string {
-  return choose(NOTE_BY_LEVEL[level], n);
+export function noteText(n: number): string {
+  return choose(NOTES, n);
 }
 export function ratingText(level: Level, n: number): string {
   return choose(RATING_BY_LEVEL[level], n);
@@ -45,7 +45,6 @@ type Kind = keyof Pick<typeof SELF_FEEDBACK_TEXT, 'tech' | 'product' | 'other'>;
 interface SelfFeedbackPlan {
   readonly person: string;
   readonly kind: Kind;
-  readonly level: Level;
   /** Open: a request from the manager, not yet answered. Otherwise submitted this many days before the as-of day. */
   readonly open?: true;
   readonly submittedDaysAgo?: number;
@@ -57,9 +56,9 @@ interface SelfFeedbackPlan {
 
 /** The demo's self feedback: an open request, one answered and replied to, and one answered and waiting for a reply. */
 export const SELF_FEEDBACK_PLANS: readonly SelfFeedbackPlan[] = [
-  { person: 'tech.engineer.07', kind: 'tech', level: 3, open: true, asked: { by: 'tech.manager.a', daysBeforeSubmit: 0 } },
-  { person: 'product.member.01', kind: 'product', level: 3, submittedPrevMonthDay: 18, asked: { by: 'product.manager.a', daysBeforeSubmit: 4 }, replied: { by: 'product.manager.a', daysAfter: 2 } },
-  { person: 'tech.engineer.03', kind: 'other', level: 2, submittedDaysAgo: 9 },
+  { person: 'tech.engineer.07', kind: 'tech', open: true, asked: { by: 'tech.manager.a', daysBeforeSubmit: 0 } },
+  { person: 'product.member.01', kind: 'product', submittedPrevMonthDay: 18, asked: { by: 'product.manager.a', daysBeforeSubmit: 4 }, replied: { by: 'product.manager.a', daysAfter: 2 } },
+  { person: 'tech.engineer.03', kind: 'other', submittedDaysAgo: 9 },
 ];
 
 function writeSelfFeedback(w: SeedWriter, org: Org): void {
@@ -80,7 +79,6 @@ function writeSelfFeedback(w: SeedWriter, org: Org): void {
       requested_at: requested ? at(askedOn, 9, 30) : null,
       state: open ? 'requested' : 'submitted',
       answers_ct: open ? null : sealedRow('pilot_self_feedback', 'answers_ct', id, 1, JSON.stringify({ wentWell: text.wentWell, hard: text.hard, grow: text.grow }), sealedOn),
-      self_level: open ? null : plan.level,
       submitted_at: open ? null : at(submittedOn, 15, 0),
       reply_ct: null,
       replied_by: null,
@@ -157,9 +155,9 @@ export const DEPARTMENT_PERIODS = [
   { dept: 'product', period: 'quarterly' },
 ] as const;
 
-/** A level for the nth rating of a KPI: mostly Better and Best, now and then Good or Outstanding. */
+/** A level for a manager's rating of a KPI: mostly On track, some Off track, now and then Not started or Beyond expectations. */
 function levelOf(key: string): Level {
-  return ([1, 2, 2, 3, 3, 4] as const)[rng(`pilot|level|${key}`).int(0, 5)] as Level;
+  return ([1, 2, 2, 3, 3, 3, 4, 4] as const)[rng(`pilot|level|${key}`).int(0, 7)] as Level;
 }
 
 const clamp = (day: DayNumber, A: DayNumber): DayNumber => Math.min(day, A);
@@ -206,14 +204,12 @@ function writeKpis(w: SeedWriter, org: Org): void {
     for (const back of plan.notes) {
       const m = month(back);
       const day = clamp(monthStart(A, back) + (back === 0 ? 11 : 24), A);
-      const level = levelOf(`${id}|note|${m}`);
       w.insert(
         'pilot_kpi_month',
         {
           kpi_id: id,
           month: m,
-          self_ct: sealedRow('pilot_kpi_month', 'self_ct', `${id}:${m}`, 1, noteText(level, n + back), sealedOn),
-          self_level: level,
+          self_ct: sealedRow('pilot_kpi_month', 'self_ct', `${id}:${m}`, 1, noteText(n + back), sealedOn),
           self_at: at(day, 17, 0),
           created_at: at(day, 17, 0),
           updated_at: at(day, 17, 0),

@@ -1,4 +1,4 @@
-// The four levels as one choice, in the labels of PILOT_LEVELS (Good, Better, Best, Outstanding). The number is never shown.
+// The four levels as one choice, in the labels of PILOT_LEVELS (Not started, Off track, On track, Beyond expectations): the manager's rating only, since the person gives no level. The number is never shown.
 import { PILOT_LEVELS } from '@pms/contracts/api';
 import { Radio, RadioGroup } from '@pms/ui';
 import type { ReactNode } from 'react';
