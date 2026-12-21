@@ -1,0 +1,66 @@
+/* The self feedback questions drawer: its blocks 20 apart, the questions a row each (number, text, menu), the add field under them. Tokens only. */
+@layer components {
+  .body {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
+  .list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    min-inline-size: 0;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .number {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    padding-block-start: var(--space-1);
+  }
+
+  .text {
+    overflow-wrap: anywhere;
+    padding-block-start: var(--space-1);
+  }
+
+  /* an edit in place: the field and its two buttons take the text's and the menu's columns */
+  .edit {
+    grid-column: 2 / -1;
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .add {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .skeleton {
+    display: grid;
+    gap: var(--space-3);
+  }
+}

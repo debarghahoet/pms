@@ -1,7 +1,7 @@
 // The departments, for an admin: a table of them with their parent, head and people, in a card that pages. Adding one is the page header's action. Adding and editing are in the dialog (./DepartmentDialog.tsx), opened by the address (`?dept=new`, `?dept=<id>`). The
 // whole list is read at once, so the pages are cut here.
 import type { PilotPeriod, WsPeopleDepartment } from '@pms/contracts/api';
-import { Pager, toast } from '@pms/ui';
+import { Button, Pager, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { PRODUCT } from '../../../routing/product.ts';
@@ -12,8 +12,9 @@ import { useWrite } from '../../../shared/write.ts';
 import { Dash } from '../../_kit/dash.tsx';
 import { TableCard } from '../components/TableCard.tsx';
 import { PEOPLE } from '../copy.ts';
-import { PAGE_SIZE } from '../queries.ts';
+import { PAGE_SIZE, sfQuestionsQuery } from '../queries.ts';
 import { departmentColumns } from './columns.tsx';
+import { type SfTarget, SfQuestionsDrawer } from './SfQuestionsDrawer.tsx';
 
 export interface DepartmentsViewProps {
   departments: readonly WsPeopleDepartment[];
@@ -43,6 +44,11 @@ export function DepartmentsView({ departments, peopleHref, editHref }: Departmen
     invalidates: PILOT_READS,
     onDone: (_data, variables) => void toast.success(words.period.saved(variables.name)),
   });
+  // the pilot's self feedback questions (decision P10): each department's set, and the drawer that edits one (a department's, or the company's with `id` null)
+  const sfq = useQuery({ ...sfQuestionsQuery(api), enabled: PRODUCT === 'pilot' });
+  const setOf = new Map((sfq.data?.departments ?? []).map((item) => [item.department.id, item]));
+  const [drawer, setDrawer] = useState<{ target: SfTarget; isOpen: boolean }>({ target: { id: null, name: '' }, isOpen: false });
+  const openDrawer = (target: SfTarget): void => setDrawer({ target, isOpen: true });
   // a department removed since leaves the page it was on empty: step back to the first
   const from = start >= departments.length ? 0 : start;
   return (
@@ -56,13 +62,24 @@ export function DepartmentsView({ departments, peopleHref, editHref }: Departmen
           ...(PRODUCT === 'pilot'
             ? { period: { of: (id: string) => byId.get(id), set: (id: string, period: PilotPeriod) => setPeriod.mutate({ id, period, name: departments.find((d) => d.id === id)?.name ?? '' }), viewOnly } }
             : {}),
+          ...(PRODUCT === 'pilot' ? { selfFeedback: { of: (id: string) => setOf.get(id), open: (id: string) => openDrawer({ id, name: departments.find((d) => d.id === id)?.name ?? '' }) } } : {}),
         })}
+        {...(PRODUCT === 'pilot'
+          ? {
+              actions: (
+                <Button size="sm" onPress={() => openDrawer({ id: null, name: '' })}>
+                  {words.sfq.companyButton}
+                </Button>
+              ),
+            }
+          : {})}
         rowHref={(d) => editHref(d.id)}
         rows={departments.slice(from, from + PAGE_SIZE)}
         rowKey={(d) => d.id}
         empty={departments.length === 0 ? { message: words.empty } : undefined}
         footer={<Pager start={from} pageSize={PAGE_SIZE} total={departments.length} labels={PAGER} onChange={setStart} />}
       />
+      {PRODUCT === 'pilot' ? <SfQuestionsDrawer isOpen={drawer.isOpen} target={drawer.target} sets={sfq.data} failed={sfq.isError} onClose={() => setDrawer((d) => ({ ...d, isOpen: false }))} /> : null}
     </Dash>
   );
 }

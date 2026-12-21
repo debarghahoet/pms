@@ -22,19 +22,21 @@ export interface TableCardProps<T> {
   empty?: { message: string; action?: { label: string; onPress: () => void } | undefined } | undefined;
   /** Instead of the table: a read that failed, in the card's own height. */
   failed?: ReactNode;
+  /** The card header's buttons, before its overflow menu. */
+  actions?: ReactNode;
   /** The card's overflow menu: real actions only. */
   more?: { label: string; items: readonly MenuAction[] };
   /** The card's foot: the pager. */
   footer?: ReactNode;
 }
 
-export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, rowHref, loading = false, empty, failed, more, footer }: TableCardProps<T>): ReactNode {
+export function TableCard<T>({ heading, info, caption, columns, rows, rowKey, rowHref, loading = false, empty, failed, actions, more, footer }: TableCardProps<T>): ReactNode {
   return (
     <DashRow height="chart" columns="1" tour="people.list">
       {empty !== undefined && failed === undefined && !loading ? (
         <EmptyCard kind="table" columns={columns} heading={heading} info={info} icon="users" message={empty.message} {...(empty.action === undefined ? {} : { action: empty.action })} />
       ) : (
-        <Card as="section" fixed padding="sm" icon="users" heading={heading} info={info} {...(more === undefined ? {} : { more })} {...(footer === undefined ? {} : { footer })}>
+        <Card as="section" fixed padding="sm" icon="users" heading={heading} info={info} {...(actions === undefined ? {} : { actions })} {...(more === undefined ? {} : { more })} {...(footer === undefined ? {} : { footer })}>
           {failed ?? <DataTable flush truncate caption={caption} columns={columns} rows={rows} rowKey={rowKey} loading={loading} {...(rowHref === undefined ? {} : { rowHref })} />}
         </Card>
       )}
