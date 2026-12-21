@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement as h, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { moduleCss } from '../testing/moduleCss.ts';
 import { StatusChoice, type StatusChoiceOption } from './StatusChoice.tsx';
 
 afterEach(cleanup);
@@ -64,5 +65,30 @@ describe('StatusChoice', () => {
     render(h(Harness, { errorMessage: 'Choose a rating.' }));
     expect(screen.getByRole('radiogroup').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Choose a rating.')).toBeTruthy();
+  });
+
+  // the layout cannot be measured in happy-dom: the stylesheet's rules for it are read
+  describe('its stylesheet', () => {
+    const css = () => moduleCss(new URL('./StatusChoice.module.css', import.meta.url));
+
+    it('goes four across only where the longest word fits in every chip (four chips of 160 and three gaps of 8 is 664)', async () => {
+      const source = await css();
+      const widths = [...source.matchAll(/@container \(inline-size >= (\d+)px\)/g)].map((m) => Number(m[1]));
+      expect(widths).toHaveLength(1);
+      expect(widths[0]).toBeGreaterThanOrEqual(4 * 160 + 3 * 8);
+    });
+
+    it('fades a word that does not fit instead of cutting it', async () => {
+      const source = await css();
+      expect(source).toMatch(/\.text\s*{[^}]*mask-image: linear-gradient/);
+      expect(source).not.toMatch(/text-overflow:\s*clip/);
+    });
+
+    it('marks the chosen chip with the system highlight in forced colours, the strong chip too', async () => {
+      const source = await css();
+      const forced = source.slice(source.indexOf('@media (forced-colors: active)'));
+      expect(forced).toMatch(/\.chip\[data-selected\],\s*\.chip\[data-selected\]\[data-strong\]\s*{[^}]*background-color: Highlight/);
+      expect(forced).toMatch(/color: HighlightText/);
+    });
   });
 });

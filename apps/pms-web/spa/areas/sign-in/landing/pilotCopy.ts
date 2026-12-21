@@ -22,14 +22,15 @@ export const PILOT_AUDIENCES: readonly { title: string; points: readonly string[
   { title: 'Admins', points: ['Add people and set up teams', 'Set how often each team is rated', 'Keep the reporting lines right'] },
 ];
 
-/** The preview's KPI table: invented KPIs, with the period and the latest rating's label and period. */
+/** The preview's KPI table: invented KPIs, with the period and the latest rating (a level, drawn as the product's chip) and the period it is for. */
 export const PILOT_PREVIEW = {
   title: 'Your KPIs',
   caption: 'A sample of your KPIs',
   columns: { kpi: 'KPI', period: 'Period', rating: 'Latest rating' },
+  ratedAfter: (period: string): string => ` · ${period}`,
   rows: [
-    { kpi: 'Ship the payments retry service', period: 'Monthly', rating: 'Beyond expectations · Nov 2026' },
-    { kpi: 'Keep code review turnaround under a day', period: 'Quarterly', rating: 'On track · Q3 2026' },
-    { kpi: 'Mentor the two new joiners', period: 'Half-yearly', rating: 'Off track · H1 2026' },
+    { kpi: 'Ship the payments retry service', period: 'Monthly', level: 4, ratedFor: 'Nov 2026' },
+    { kpi: 'Keep code review turnaround under a day', period: 'Quarterly', level: 3, ratedFor: 'Q3 2026' },
+    { kpi: 'Mentor the two new joiners', period: 'Half-yearly', level: 2, ratedFor: 'H1 2026' },
   ],
 } as const;

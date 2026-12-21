@@ -334,6 +334,7 @@ describe('DataTable', () => {
     expect(reach?.[1]).toMatch(/white-space:\s*normal;/);
     expect(reach?.[1]).toMatch(/overflow-wrap:\s*anywhere;/);
     expect(stacked).toMatch(/:where\(\*:not\([^)]*status-chip/); // a chip stays one line
+    expect(stacked).toMatch(/:where\(\*:not\([^)]*\[data-component="status-chip"\] \*/); // and so do the words inside it
     // a link or button wider than its line wraps its own words, and nothing is clipped
     expect(stacked).toMatch(/\.content :is\(a, button:not\(\[data-shape="icon"\]\)\) {[^}]*overflow:\s*visible;/);
   });
