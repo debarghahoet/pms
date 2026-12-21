@@ -5,6 +5,7 @@ import {
   checkinBlockOf,
   checkinDeadline,
   checkinOwed,
+  checkinsOwed,
   isCheckinDueMonth,
   isRatingOpen,
   openRatingPeriods,
@@ -141,6 +142,14 @@ describe('the check-in cadence', () => {
       expect(checkinOwed('monthly', '2026-12-21', ['2026-11'])).toEqual({ block: { first: '2026-12', last: '2026-12' }, dueMonth: '2026-12', deadline: '2027-01-31' });
       expect(checkinOwed('monthly', '2026-12-21', ['2026-11', '2026-12'])).toBeNull();
       expect(checkinOwed('monthly', '2026-12-01', ['2026-10'])?.dueMonth).toBe('2026-11'); // October's is past its deadline and never comes back
+    });
+
+    it('lists every block owed, oldest first: monthly can owe two at once', () => {
+      expect(checkinsOwed('monthly', '2026-12-28', []).map((o) => o.dueMonth)).toEqual(['2026-11', '2026-12']);
+      expect(checkinsOwed('monthly', '2026-12-28', ['2026-11']).map((o) => o.dueMonth)).toEqual(['2026-12']);
+      expect(checkinsOwed('monthly', '2026-12-28', ['2026-11', '2026-12'])).toEqual([]);
+      expect(checkinsOwed('quarterly', '2026-12-28', [])).toEqual([checkinOwed('quarterly', '2026-12-28', [])]);
+      expect(checkinsOwed('bimonthly', '2026-11-20', ['2026-09'])).toEqual([]);
     });
 
     it('every 2 months: owed in the due month and the month after, written in either month of the block', () => {

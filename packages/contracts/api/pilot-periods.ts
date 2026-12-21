@@ -167,15 +167,16 @@ export interface CheckinOwed {
 }
 
 /**
- * THE one "owed" rule for check-ins (P12): the block whose due month is this month or last month (the write window), with no check-in
- * written in any of its months, and its deadline not passed; null when there is none. With a monthly cadence both months can be owed:
- * the older comes first (as `openRatingPeriods` orders), so the one closing soonest is asked for. `writtenMonths` are the months the KPI
- * has a check-in for; `since` (the month the KPI was made) leaves out a block that ended before it.
- * The reminders, My team and the KPI drawer all call this; nobody re-implements it.
+ * THE one "owed" rule for check-ins (P12): a block whose due month is this month or last month (the write window), with no check-in
+ * written in any of its months, and its deadline not passed. `writtenMonths` are the months the KPI has a check-in for; `since` (the
+ * month the KPI was made) leaves out a block that ended before it. Oldest first, as `openRatingPeriods` orders: only a monthly cadence
+ * can owe two at once (last month's and this month's). The reminders, My team and the KPI drawer all call this or `checkinOwed`;
+ * nobody re-implements it.
  */
-export function checkinOwed(cadence: PilotCheckinKind, today: string, writtenMonths: readonly string[], since?: string): CheckinOwed | null {
+export function checkinsOwed(cadence: PilotCheckinKind, today: string, writtenMonths: readonly string[], since?: string): CheckinOwed[] {
   const month = monthOfDate(today);
   const written = new Set(writtenMonths);
+  const owed: CheckinOwed[] = [];
   for (const dueMonth of [addMonths(month, -1), month]) {
     if (!isCheckinDueMonth(cadence, dueMonth)) continue;
     const block = checkinBlockOf(cadence, dueMonth);
@@ -183,7 +184,12 @@ export function checkinOwed(cadence: PilotCheckinKind, today: string, writtenMon
     if (today > deadline || (since !== undefined && block.last < since)) continue;
     let covered = false;
     for (let m = block.first; m <= block.last; m = addMonths(m, 1)) covered ||= written.has(m);
-    if (!covered) return { block, dueMonth, deadline };
+    if (!covered) owed.push({ block, dueMonth, deadline });
   }
-  return null;
+  return owed;
+}
+
+/** The oldest check-in owed (`checkinsOwed`'s first), or null when none is: the one closing soonest. */
+export function checkinOwed(cadence: PilotCheckinKind, today: string, writtenMonths: readonly string[], since?: string): CheckinOwed | null {
+  return checkinsOwed(cadence, today, writtenMonths, since)[0] ?? null;
 }
