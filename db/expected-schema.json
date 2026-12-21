@@ -1,12 +1,12 @@
 {
   "counts": {
-    "tables": 108,
+    "tables": 109,
     "withoutRowid": 29,
-    "indexes": 179,
-    "namedIndexes": 148,
+    "indexes": 180,
+    "namedIndexes": 149,
     "uniqueConstraintIndexes": 31,
-    "triggers": 84,
-    "versionTriggers": 54,
+    "triggers": 85,
+    "versionTriggers": 55,
     "ruleTriggers": 30
   },
   "tables": [
@@ -386,6 +386,12 @@
       "name": "pilot_self_feedback",
       "table": "pilot_self_feedback",
       "sql": "CREATE TABLE \"pilot_self_feedback\" (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`person_id` text NOT NULL,\n\t`requested_by` text,\n\t`request_note_ct` text,\n\t`requested_at` text,\n\t`state` text NOT NULL,\n\t`answers_ct` text,\n\t`self_level` integer,\n\t`submitted_at` text,\n\t`reply_ct` text,\n\t`replied_by` text,\n\t`replied_at` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`requested_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`replied_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_self_feedback_request_note_ct\" CHECK(\"pilot_self_feedback\".\"request_note_ct\" IS NULL OR \"pilot_self_feedback\".\"request_note_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_self_feedback_state\" CHECK(\"pilot_self_feedback\".\"state\" IN ('requested','submitted','cancelled')),\n\tCONSTRAINT \"pilot_self_feedback_answers_ct\" CHECK(\"pilot_self_feedback\".\"answers_ct\" IS NULL OR \"pilot_self_feedback\".\"answers_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_self_feedback_reply_ct\" CHECK(\"pilot_self_feedback\".\"reply_ct\" IS NULL OR \"pilot_self_feedback\".\"reply_ct\" LIKE 'v1.%'),\n\tCONSTRAINT \"pilot_self_feedback_created_at\" CHECK(\"pilot_self_feedback\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_updated_at\" CHECK(\"pilot_self_feedback\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_version\" CHECK(\"pilot_self_feedback\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_self_feedback_requested_at\" CHECK(\"pilot_self_feedback\".\"requested_at\" IS NULL OR \"pilot_self_feedback\".\"requested_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_submitted_at\" CHECK(\"pilot_self_feedback\".\"submitted_at\" IS NULL OR \"pilot_self_feedback\".\"submitted_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_replied_at\" CHECK(\"pilot_self_feedback\".\"replied_at\" IS NULL OR \"pilot_self_feedback\".\"replied_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_self_feedback_level\" CHECK(\"pilot_self_feedback\".\"self_level\" IS NULL OR \"pilot_self_feedback\".\"self_level\" BETWEEN 1 AND 4),\n\tCONSTRAINT \"pilot_self_feedback_submitted\" CHECK(\"pilot_self_feedback\".\"state\" <> 'submitted' OR (\"pilot_self_feedback\".\"answers_ct\" IS NOT NULL AND \"pilot_self_feedback\".\"submitted_at\" IS NOT NULL)),\n\tCONSTRAINT \"pilot_self_feedback_requested\" CHECK(\"pilot_self_feedback\".\"state\" <> 'requested' OR (\"pilot_self_feedback\".\"requested_by\" IS NOT NULL AND \"pilot_self_feedback\".\"requested_at\" IS NOT NULL)),\n\tCONSTRAINT \"pilot_self_feedback_reply_whole\" CHECK((\"pilot_self_feedback\".\"reply_ct\" IS NULL) = (\"pilot_self_feedback\".\"replied_by\" IS NULL) AND (\"pilot_self_feedback\".\"reply_ct\" IS NULL) = (\"pilot_self_feedback\".\"replied_at\" IS NULL))\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_sf_question",
+      "table": "pilot_sf_question",
+      "sql": "CREATE TABLE `pilot_sf_question` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`department_id` text,\n\t`text` text NOT NULL,\n\t`position` integer NOT NULL,\n\t`archived` integer DEFAULT false NOT NULL,\n\t`created_by` text,\n\t`updated_by` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`updated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_sf_question_archived\" CHECK(\"pilot_sf_question\".\"archived\" IN (0,1)),\n\tCONSTRAINT \"pilot_sf_question_created_at\" CHECK(\"pilot_sf_question\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_sf_question_updated_at\" CHECK(\"pilot_sf_question\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_sf_question_version\" CHECK(\"pilot_sf_question\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_sf_question_text\" CHECK(length(\"pilot_sf_question\".\"text\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"pilot_sf_question_position\" CHECK(\"pilot_sf_question\".\"position\" >= 1)\n)",
       "withoutRowid": false
     },
     {
@@ -979,6 +985,11 @@
       "name": "ix_pilot_self_feedback_requested_by",
       "table": "pilot_self_feedback",
       "sql": "CREATE INDEX `ix_pilot_self_feedback_requested_by` ON `pilot_self_feedback` (`requested_by`,`state`)"
+    },
+    {
+      "name": "ix_pilot_sf_question_dept",
+      "table": "pilot_sf_question",
+      "sql": "CREATE INDEX `ix_pilot_sf_question_dept` ON `pilot_sf_question` (`department_id`,`archived`,`position`)"
     },
     {
       "name": "ix_pop_override_subject",
@@ -1851,6 +1862,11 @@
       "name": "trg_pilot_self_feedback_version",
       "table": "pilot_self_feedback",
       "sql": "CREATE TRIGGER trg_pilot_self_feedback_version BEFORE UPDATE ON pilot_self_feedback\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_pilot_sf_question_version",
+      "table": "pilot_sf_question",
+      "sql": "CREATE TRIGGER trg_pilot_sf_question_version BEFORE UPDATE ON pilot_sf_question\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
     },
     {
       "name": "trg_population_override_version",

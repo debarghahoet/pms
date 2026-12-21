@@ -7,7 +7,7 @@
 // DO UPDATE branch is an UPDATE too.
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { PILOT_KPI_ORIGIN, PILOT_KPI_STATE, PILOT_SELF_FEEDBACK_STATE } from '../../packages/contracts/api/pilot.ts';
+import { PILOT_KPI_ORIGIN, PILOT_KPI_STATE, PILOT_SELF_FEEDBACK_STATE, PILOT_SF_QUESTION_MAX } from '../../packages/contracts/api/pilot.ts';
 import { PILOT_KEKA_EVENT_STATUS, PILOT_OVERRIDE_FIELDS, PILOT_POSITION_SOURCES } from '../../packages/contracts/api/pilot-org.ts';
 import { PILOT_PERIOD } from '../../packages/contracts/api/pilot-periods.ts';
 import { checks, flag, id, instant, isInstant, ref, std } from './_table.ts';
@@ -138,6 +138,32 @@ export const pilotSelfFeedback = sqliteTable(
     check('pilot_self_feedback_reply_whole', sql`(${t.replyCt} IS NULL) = (${t.repliedBy} IS NULL) AND (${t.replyCt} IS NULL) = (${t.repliedAt} IS NULL)`),
     index('ix_pilot_self_feedback_person').on(t.personId, t.state),
     index('ix_pilot_self_feedback_requested_by').on(t.requestedBy, t.state),
+  ],
+);
+
+/**
+ * One self feedback question (decision P10). `department_id` NULL is the company set; a department that has at least one active
+ * question of its own uses those, otherwise the company set. A question is never deleted: an admin archives it (`archived`), and
+ * what a person answered keeps the text they saw (the answers are sealed with it). `position` orders a set, from 1.
+ * The company set is inserted by migration 0014.
+ */
+export const pilotSfQuestion = sqliteTable(
+  'pilot_sf_question',
+  {
+    id: id(),
+    departmentId: ref('department_id', 'org_unit'),
+    text: text('text').notNull(), // plain
+    position: integer('position').notNull(),
+    archived: flag('archived').notNull().default(false),
+    createdBy: ref('created_by', 'person'),
+    updatedBy: ref('updated_by', 'person'),
+    ...std(),
+  },
+  (t) => [
+    ...checks(t),
+    check('pilot_sf_question_text', sql`length(${t.text}) BETWEEN 1 AND ${sql.raw(String(PILOT_SF_QUESTION_MAX))}`),
+    check('pilot_sf_question_position', sql`${t.position} >= 1`),
+    index('ix_pilot_sf_question_dept').on(t.departmentId, t.archived, t.position),
   ],
 );
 

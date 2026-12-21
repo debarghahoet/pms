@@ -60,6 +60,9 @@ export type PilotSelfFeedbackState = z.infer<typeof PilotSelfFeedbackState>;
 export const PILOT_TITLE_MAX = 120;
 export const PILOT_TEXT_MAX = 2000;
 export const PILOT_REQUEST_NOTE_MAX = 500;
+/** A self feedback question's text, and how many active questions one set holds (decision P10). */
+export const PILOT_SF_QUESTION_MAX = 200;
+export const PILOT_SF_QUESTIONS_MAX = 10;
 /** How many months of entries a KPI's answer holds, newest first. */
 export const PILOT_HISTORY_MONTHS = 12;
 /** How many ratings a KPI's answer holds, newest first. */
