@@ -2,9 +2,10 @@
 // months and periods in their shapes, every KPI's person reporting to whoever assigned it, a second run writing nothing, the layer sealed, and
 // the pilot's own endpoints reading it back as the personas see it.
 import { env } from 'cloudflare:test';
-import { PILOT_LEVELS, PILOT_SF_LEGACY_QUESTIONS, type PilotKpiView, type PilotOrgTreeResponse, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
+import { PILOT_LEVELS, PILOT_SF_LEGACY_QUESTIONS, type PilotKpiView, type PilotNotificationCount, type PilotNotificationList, type PilotOrgTreeResponse, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
 import { periodOf } from '../../packages/contracts/api/pilot-periods.ts';
 import { kpisEndpoints } from '../../modules/pilot/kpis/endpoints.ts';
+import { notifyEndpoints } from '../../modules/pilot/notify/endpoints.ts';
 import { pilotOrgEndpoints } from '../../modules/pilot/org/endpoints.ts';
 import { selfFeedbackEndpoints } from '../../modules/pilot/self-feedback/endpoints.ts';
 import { call, ctxFor } from '../../modules/workspace/core/testkit.ts';
@@ -270,6 +271,18 @@ describe('what the pilot reads back', () => {
     expect(engineer?.toRate).toBeGreaterThan(0);
     expect(engineer?.selfFeedbackOpen).toBe(1);
     expect(team.people.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("shows each persona the demo inbox through API-405 and the bell's count through API-406, and nobody another's items", async () => {
+    for (const key of [...new Set(NOTIFICATION_PLANS.map((p) => p.person))]) {
+      const ctx = await ctxFor(seed.org.id(key), { now: now() });
+      const list = await call<PilotNotificationList>(notifyEndpoints, 'API-405', ctx, { query: { show: 'all' } });
+      expect(list.items, key).toHaveLength(NOTIFICATION_PLANS.filter((p) => p.person === key).length);
+      expect((await call<PilotNotificationCount>(notifyEndpoints, 'API-406', ctx)).unread, key).toBe(list.unread);
+      expect(list.unread, key).toBe(list.items.filter((i) => i.readAt === null && !i.done).length);
+    }
+    const manager = await call<PilotNotificationList>(notifyEndpoints, 'API-405', await ctxFor(seed.org.id('tech.manager.a'), { now: now() }));
+    expect(manager.items.map((i) => [i.kind, i.href])).toEqual([['rating_due', '/team']]); // the unread view: the rating still to do
   });
 
   it('shows the engineer their open request and Product Member 01 their replied one', async () => {
