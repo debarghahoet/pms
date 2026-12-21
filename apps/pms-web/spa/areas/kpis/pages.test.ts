@@ -29,7 +29,7 @@ describe('My KPIs', () => {
     ]);
     expect(rows[0]?.textContent).toContain('Monthly');
     expect(rows[0]?.textContent).toContain(KPIS.table.note.written);
-    expect(rows[0]?.textContent).toContain('Outstanding · Nov 2026'); // the latest rating, by its label and the period it is for
+    expect(rows[0]?.textContent).toContain('Beyond expectations · Nov 2026'); // the latest rating, by its label and the period it is for
     expect(within(assigned).getByRole('columnheader', { name: 'Latest rating' })).toBeTruthy();
     expect(rows[1]?.textContent).toContain('Quarterly');
     expect(rows[1]?.textContent).toContain(KPIS.table.note.toWrite);
@@ -69,10 +69,10 @@ describe('My KPIs', () => {
     expect(drawer.textContent).toContain(KPI_DRAWER.period('monthly'));
     expect(within(drawer).getByLabelText(KPI_DRAWER.note.comment)).toBeTruthy();
     expect((within(drawer).getByLabelText(KPI_DRAWER.note.comment) as HTMLTextAreaElement).value).toBe('Shipped, with the runbook.');
-    expect(within(drawer).getByRole('radio', { name: 'Best' })).toBeTruthy();
-    expect(within(within(drawer).getByRole('radiogroup', { name: KPI_DRAWER.note.level })).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['1', '2', '3', '4']);
+    expect(within(drawer).queryAllByRole('radio').map((r) => r.textContent)).toEqual(['December', 'November']); // only the month switch: the person gives a comment, no level
+    expect(drawer.textContent).not.toMatch(/How do you think|Your view|Their view/);
     expect(drawer.textContent).toContain(KPI_DRAWER.history.heading);
-    expect(drawer.textContent).toContain('Your view: Better'); // a past note's own level on its own line (an earlier month in the history)
+    expect(drawer.textContent).toContain('Went well.'); // a past note, as words only, in the history
     expect(drawer.textContent).toContain('Excellent delivery.');
   });
 
@@ -86,9 +86,8 @@ describe('My KPIs', () => {
     expect(saved).toEqual([]);
     expect(drawer.textContent).toContain(KPI_DRAWER.note.missing);
     await act(() => fireEvent.change(within(drawer).getByLabelText(KPI_DRAWER.note.comment), { target: { value: 'Reviews are quick.' } }));
-    await act(() => fireEvent.click(within(drawer).getByRole('radio', { name: 'Better' })));
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.note.save })));
-    await waitFor(() => expect(saved).toEqual([{ params: { id: second, month: '2026-12' }, body: { comment: 'Reviews are quick.', level: 2 } }]));
+    await waitFor(() => expect(saved).toEqual([{ params: { id: second, month: '2026-12' }, body: { comment: 'Reviews are quick.' } }]));
   });
 
   it("adds one's own KPI with a period that starts as the team's, in a drawer opened by `?add=1`", async () => {

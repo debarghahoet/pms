@@ -31,7 +31,7 @@ const REPORT = viewOf({
   canAssign: true,
   canRate: true,
   assigned: [
-    kpi(1, 'Ship the payments retry service', { canEdit: true, period: 'quarterly', ratingOpen: ['2026-Q4'], notes: [{ month: '2026-12', comment: 'Shipped, with the runbook.', level: 3, at: '2026-12-02T05:30:00.000Z' }] }),
+    kpi(1, 'Ship the payments retry service', { canEdit: true, period: 'quarterly', ratingOpen: ['2026-Q4'], notes: [{ month: '2026-12', comment: 'Shipped, with the runbook.', at: '2026-12-02T05:30:00.000Z' }] }),
   ],
   own: [kpi(3, 'Write the migration guide', { origin: 'own', createdBy: { id: ENGINEER.id, displayName: ENGINEER.displayName } })],
 });
@@ -68,7 +68,8 @@ describe("A report's page (pilot)", () => {
     const assigned = within(main()).getByRole('table', { name: PILOT_TEAM.person.assigned.table });
     expect(assigned.textContent).toContain('Ship the payments retry service');
     expect(assigned.textContent).toContain('Quarterly');
-    expect(assigned.textContent).toContain('Written · Best'); // a note written, with their own view of it: never a bare level
+    expect(assigned.textContent).toContain('Written'); // a note written: the person gives a comment only, so no level beside it
+    expect(assigned.textContent).not.toMatch(/Written\s*·/);
     expect(assigned.textContent).toContain('To rate · Q4 2026');
     expect(within(assigned).getByRole('columnheader', { name: 'This month' })).toBeTruthy();
     expect(within(main()).getByRole('table', { name: PILOT_TEAM.person.own.table }).textContent).toContain('Write the migration guide');
@@ -88,12 +89,12 @@ describe("A report's page (pilot)", () => {
     await open(`/team/${ENGINEER.id}?kpi=${REPORT.assigned[0]?.id}`, { ...answers(), ...rate });
     const drawer = await screen.findByRole('dialog', { name: 'Ship the payments retry service' });
     expect(drawer.textContent).toContain(KPI_DRAWER.rating.heading('2026-Q4')); // "Rate Q4 2026"
-    expect(drawer.textContent).toContain('Their view: Best');
+    expect(drawer.textContent).not.toContain('Their view');
     expect(drawer.textContent).toContain('Shipped, with the runbook.');
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.rating.save })));
     expect(saved).toEqual([]);
     expect(drawer.textContent).toContain(KPI_DRAWER.rating.missingLevel);
-    await act(() => fireEvent.click(within(drawer).getByRole('radio', { name: 'Best' })));
+    await act(() => fireEvent.click(within(drawer).getByRole('radio', { name: 'On track' })));
     await act(() => fireEvent.change(within(drawer).getByLabelText(new RegExp(KPI_DRAWER.rating.comment)), { target: { value: 'A good quarter.' } }));
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.rating.save })));
     await waitFor(() => expect(saved).toEqual([{ params: { id: REPORT.assigned[0]?.id, periodId: '2026-Q4' }, body: { level: 3, comment: 'A good quarter.' } }]));

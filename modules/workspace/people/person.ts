@@ -15,8 +15,9 @@ import { activePerson, activity, audit, CHAIN_UP_SQL, CHANGED, isActivePerson, l
 import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvitation } from './invitation.ts';
 import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
+import { isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt } from './overrides.ts';
 import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
-import { buildSlashPlan } from './slash.ts';
+import { buildSlashPlan, type SlashPlan } from './slash.ts';
 
 type AddBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-305']>['body'];
 type UpdateBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-306']>['body'];
@@ -102,7 +103,7 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
 // Edit
 
 /** SQL for a manager change: end the old primary line, open the new, and rebuild the moved subtree's chain. */
-function managerStmts(ctx: WsContext, personId: string, managerId: string | null): Stmt[] {
+export function managerStmts(ctx: WsContext, personId: string, managerId: string | null): Stmt[] {
   const p = { p: personId };
   const stmts: Stmt[] = [
     // A line that began before today ends today; one in force that began today (or is yet to begin) is voided.
@@ -263,6 +264,15 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
     changes.push(prepare(ctx.db, 'UPDATE employment_period SET joined_on = :joinedOn WHERE person_id = :id AND exited_on IS NULL', { id, joinedOn: body.joinedOn ?? null }));
   }
   if (managerChanged) changes.push(...managerStmts(ctx, id, managerId ?? null));
+  if (isPilot(ctx)) {
+    // The pilot pins what an admin sets by hand against the Keka feed (D-P5), here as in the org tree; and a department change
+    // leaves the old department's pod and position behind.
+    const designationChanged = fields.includes('designation');
+    if (departmentChanged) changes.push(...leaveDepartmentStmts(ctx, id, current.row.department?.id ?? null));
+    if (managerChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'manager', null));
+    if (departmentChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'department', null));
+    if (designationChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'designation', null));
+  }
   if (sets.length > 0) changes.push(activity(ctx, { entityKind: 'person', entityId: id, action: 'updated', summary: 'Details were updated' }));
   if (managerChanged) changes.push(activity(ctx, { entityKind: 'person', entityId: id, action: 'manager_changed', summary: 'Manager was changed' }));
 
@@ -335,18 +345,23 @@ export async function setRole(ctx: WsContext, id: string, admin: boolean): Promi
 // Deactivate and reactivate
 
 export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWritten> {
+  return (await deactivateWithPlan(ctx, id)).written;
+}
+
+/** `deactivate`, and the slash plan it carried out (null outside the pilot): the org tree's slash answers with what moved. */
+export async function deactivateWithPlan(ctx: WsContext, id: string): Promise<{ readonly written: WsPeopleWritten; readonly slash: SlashPlan | null }> {
   requireAdmin(ctx);
   if (id === ctx.actor.personId) throw refusal('deactivate_self');
   const current = await loadFacts(ctx, id);
   if (current.status === 'exited') throw refusal('person_deactivated');
-  // D-P3: slash-and-reparent direct reports (unassigned if Department Head / root, else shift up to previous parent).
-  const slash = await buildSlashPlan(ctx, id);
+  // D-P3, the pilot only: slash-and-reparent direct reports (unassigned if Department Head / root, else shift up to the previous
+  // parent). The full product leaves lines as they were: reactivating restores nothing, so it must not move anyone.
+  const slash = ctx.env.PRODUCT === 'pilot' ? await buildSlashPlan(ctx, id) : null;
   // the person's own UPDATE comes first, then its line (made only if the UPDATE matched, so a person another request has just
   // deactivated is not deactivated twice); the audit event waits on the line
   const lineId = uuid();
-  const [read] = await guardedWrite(
+  const [read] = await wsWrite(
     ctx,
-    current.row.isAdmin ? anotherAdminGuard(ctx, id) : undefined,
     [
       prepare(ctx.db, `UPDATE person SET status = 'exited', exited_on = :today, updated_at = :now, version = version + 1 WHERE id = :id AND status <> 'exited'`, {
         id,
@@ -360,19 +375,21 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
         `UPDATE employment_period SET exited_on = CASE WHEN joined_on > :today THEN joined_on ELSE :today END WHERE person_id = :id AND exited_on IS NULL`,
         { id, today: ctx.today },
       ),
-      ...slash.stmts,
+      ...(slash === null ? [] : slash.stmts),
       endSessionsStmt(ctx.db, id),
     ],
     {
       audit: audit(
         ctx,
-        { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status', ...(slash.reportIds.length > 0 ? ['manager'] : [])] },
+        { action: 'people.update', resource: 'person', ids: [id, ...(slash === null ? [] : slash.reportIds)].slice(0, 100), subjectPersonId: id, basis: 'admin', fields: ['status', ...(slash !== null && slash.reportIds.length > 0 ? ['manager'] : [])] },
         lineMade(lineId),
       ),
       reads: [adminRowStmt(ctx, id)],
+      // the last admin cannot be deactivated, and the slash plan holds only while what it was read from still stands
+      guards: [...(current.row.isAdmin ? [anotherAdminOk(ctx, id)] : []), ...(slash === null ? [] : slash.guards)],
     },
   );
-  return { person: written(read) };
+  return { written: { person: written(read) }, slash };
 }
 
 export async function reactivate(ctx: WsContext, id: string): Promise<WsPeopleWritten> {

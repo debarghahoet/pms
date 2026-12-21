@@ -30,7 +30,6 @@ export interface SelfFeedbackRow {
   requested_at: string | null;
   state: 'requested' | 'submitted' | 'cancelled';
   answers_ct: string | null;
-  self_level: number | null;
   submitted_at: string | null;
   reply_ct: string | null;
   replied_by: string | null;
@@ -38,7 +37,7 @@ export interface SelfFeedbackRow {
   version: number;
 }
 
-export const COLUMNS = `id, person_id, requested_by, request_note_ct, requested_at, state, answers_ct, self_level, submitted_at, reply_ct, replied_by, replied_at, version`;
+export const COLUMNS = `id, person_id, requested_by, request_note_ct, requested_at, state, answers_ct, submitted_at, reply_ct, replied_by, replied_at, version`;
 
 const at = (column: string, rowId: string): WsSealedAt => ({ table: TABLE, column, rowId });
 export const noteAt = (rowId: string) => at('request_note_ct', rowId);
@@ -93,7 +92,6 @@ export async function present(ctx: WsContext, rows: readonly SelfFeedbackRow[]):
       requestNote: note,
       requestedAt: r.requested_at,
       answers,
-      level: r.self_level,
       submittedAt: r.submitted_at,
       reply,
       version: r.version,

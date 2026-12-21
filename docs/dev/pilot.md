@@ -1,7 +1,7 @@
 # The KPI-and-feedback pilot (pilot branch only; never merged into main)
 
 A separate, simple site on the same codebase: managers assign written KPIs, people add their own, each month the person
-writes a note and the manager rates each KPI on four labels; self feedback runs beside it. Decisions P1 to P8 are in the
+writes a note (a comment, no level) and the manager rates each KPI on four labels; self feedback runs beside it. Decisions P1 to P8 are in the
 owner's pilot plan; this page is for people changing the code.
 
 ## The scope flag
@@ -26,7 +26,7 @@ owner's pilot plan; this page is for people changing the code.
 | Contracts | `packages/contracts/api/pilot.ts`: API-370 to API-377 (KPIs), API-380 to API-385 (self feedback), paths under `/api/v1/pilot` |
 | Server | `modules/pilot/` (not a package: `apps/pms-web` imports `modules/pilot/index.ts` by path); `kpis/` and `self-feedback/` |
 | Screens | `spa/areas/kpis` (My KPIs), `spa/areas/pilot-team` (My team, `/team/$personId`), `spa/areas/self-feedback`, and People (the full product's) |
-| Levels | `PILOT_LEVELS` in the contracts: Good, Better, Best, Outstanding. The database stores 1 to 4; no number is shown |
+| Levels | `PILOT_LEVELS` in the contracts: Not started, Off track, On track, Beyond expectations (changed 21 Dec from Good, Better, Best, Outstanding). Only the manager gives one; the person gives none, so `self_level` (migrations 0010 and 0011 relaxed its checks) is legacy and new writes leave it NULL. The database stores 1 to 4; no number is shown |
 
 Writes are POSTs to sub-paths (`/update`, `/delete`, `/note`, `/rating`), as in the workspace: the registry serves GET and POST only. The
 optimistic version is a `version` in an update's body.
@@ -60,13 +60,21 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   `.github/workflows/deploy-pilot-prod.yml` (triggered on `pilot-prod` branch or manual dispatch) build with
   `VITE_PRODUCT=pilot npm run build -- --mode production`, verify no `PERSONA_ACCESS_CODE`, apply forward-only migrations
   with **zero seed data**, and attach a dedicated custom hostname via `APP_HOST`.
-- **Org tree, pods, configurable department-level positions, manual overrides, and slash-and-reparent (`API-390`–`API-400`):**
-  - Migrations `0010_pilot_org_tree.sql` and `0011_version_triggers.sql` add `pilot_position`, `pilot_position_assignment`,
+- **Org tree, pods, configurable department-level positions, manual overrides, and slash-and-reparent (`API-390`–`API-402`):**
+  - Migrations `0012_pilot_org_tree.sql` and `0013_version_triggers.sql` add `pilot_position`, `pilot_position_assignment`,
     `pilot_org_override`, and `pilot_keka_event`.
-  - `modules/workspace/people/slash.ts` (`buildSlashPlan`) is the single source of truth: slashing a mid-level employee shifts
-    direct reports up to their previous manager and decrements `org_ancestor` depth; slashing a Department Head (or root)
-    sets direct reports to **unassigned** and clears open `org_unit_head` rows. Wired into `deactivate()`, `API-399`, and
-    Keka exit/delete webhook events.
+  - `modules/workspace/people/slash.ts` (`buildSlashPlan`) is the single source of truth, read once and written in one batch with its
+    in-transaction guards (CONFLICT_STALE when a rival write changed what it was read from): slashing someone shifts their reports (anyone
+    not exited) up to the first **active** person above them and rebuilds `org_ancestor` set-wise; slashing a Department Head (or someone
+    with nobody above) makes the reports **unassigned**; open `org_unit_head` rows are cleared. It runs on the pilot only
+    (`PRODUCT = "pilot"`): the full product's Deactivate leaves lines as they were. Wired into `deactivate()` (API-308), `API-399`
+    (which calls `deactivate()`'s statements: last-admin guard, audit, sessions ended) and the Keka exit event. `API-401` and `API-402`
+    are the dry runs (slash of a person, removal of a pod) from the same plans.
+  - Pod head = the pod's manager (M8): setting a head moves the members' reporting lines to the head (a manager pinned by hand and anyone
+    above the head excepted); joining a pod sets the manager to its head; removing a pod moves members who reported to its head to the head
+    above. The tree flags `podHeadMismatch` for what is left. Naming a department head attaches the department's unassigned people.
+  - Manual changes beat Keka: Assign writes and stamps only fields that changed; People edits (API-306) stamp manager, department and
+    designation too, on the pilot.
   - UI: **People → Org tree** (`?view=tree`, pilot builds only) renders each department tree, pods, positions, `Manual override`
     badges with **Reset to Keka**, Assign/Slash dialogs, and recent Keka webhook activity.
 - **Keka integration (D10 pilot exception):**

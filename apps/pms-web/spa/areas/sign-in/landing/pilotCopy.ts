@@ -28,8 +28,8 @@ export const PILOT_PREVIEW = {
   caption: 'A sample of your KPIs',
   columns: { kpi: 'KPI', period: 'Period', rating: 'Latest rating' },
   rows: [
-    { kpi: 'Ship the payments retry service', period: 'Monthly', rating: 'Best · Nov 2026' },
-    { kpi: 'Keep code review turnaround under a day', period: 'Quarterly', rating: 'Better · Q3 2026' },
-    { kpi: 'Mentor the two new joiners', period: 'Half-yearly', rating: 'Good · H1 2026' },
+    { kpi: 'Ship the payments retry service', period: 'Monthly', rating: 'Beyond expectations · Nov 2026' },
+    { kpi: 'Keep code review turnaround under a day', period: 'Quarterly', rating: 'On track · Q3 2026' },
+    { kpi: 'Mentor the two new joiners', period: 'Half-yearly', rating: 'Off track · H1 2026' },
   ],
 } as const;
