@@ -80,6 +80,15 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 - **Keka integration (D10 pilot exception).** Built on Keka's real API (developers.keka.com); code in `modules/pilot/org/keka*.ts`.
   - **Secrets** (Worker secrets, never in files): `KEKA_CLIENT_ID`, `KEKA_CLIENT_SECRET`, `KEKA_API_KEY`, `KEKA_COMPANY_URL`
     (`https://company.keka.com`, https only) and `KEKA_WEBHOOK_KEY` (our own random value, 32+ characters).
+  - **Keka stays off beside persona sign-in.** On a build with persona sign-in (`ENVIRONMENT = "staging"` and a
+    `PERSONA_ACCESS_CODE`, which is `pms-pilot`) the webhook is not mounted and API-403 answers 409 `keka_not_configured`
+    (`details.refusal`), whatever Keka secrets are set: anyone with the shared code would otherwise read or create real people.
+    The one exception is a `*.kekademo.com` sandbox `KEKA_COMPANY_URL`. Real Keka credentials belong on production only.
+    `KEKA_COMPANY_URL` must be `https://<company>.keka.com` or `.kekademo.com` (the bearer token goes nowhere else, and
+    redirects are never followed).
+  - **A 403 from Keka** (the API key lacks the "Employee And Org Information" scope) is its own error: the event is `failed`
+    with that summary (the webhook still answers 500 so Keka retries once it is granted), and API-403 answers 409 with
+    `details.refusal = "keka_forbidden"`.
   - **Token.** `POST https://login.keka.com/connect/token` (sandbox: `login.kekademo.com`), form-encoded `grant_type=kekaapi`,
     `scope=kekaapi`, `client_id`, `client_secret`, `api_key`. Kept in memory until two minutes before `expires_in`; a 401 gets a
     new one once; a 429 with a short `Retry-After` is waited out once, otherwise it fails as retryable (Keka allows 50 requests a minute).

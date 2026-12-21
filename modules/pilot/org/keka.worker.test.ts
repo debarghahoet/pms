@@ -117,6 +117,17 @@ describe('the token client', () => {
   });
 });
 
+describe('beside persona sign-in', () => {
+  it('has no configuration on a build with persona sign-in, unless the company is a kekademo.com sandbox', () => {
+    const persona = { ENVIRONMENT: 'staging', PERSONA_ACCESS_CODE: 'a-code' };
+    expect(kekaConfig({ ...KEKA_ENV, ...persona })).toBeNull();
+    expect(kekaConfig({ ...KEKA_ENV, ...persona, KEKA_COMPANY_URL: 'https://acme.kekademo.com' })?.tokenUrl).toBe('https://login.kekademo.com/connect/token');
+    expect(kekaConfig({ ...KEKA_ENV, ENVIRONMENT: 'production' })).not.toBeNull();
+    expect(kekaConfig({ ...KEKA_ENV, ENVIRONMENT: 'staging' })).not.toBeNull(); // no access code: no persona sign-in
+    expect(kekaConfig({ ...KEKA_ENV, ...persona, PERSONA_ACCESS_CODE: '  ' })).not.toBeNull();
+  });
+});
+
 describe('where the token goes', () => {
   it('never follows a redirect, and treats a 3xx as an error that does not retry', async () => {
     const seen: RequestInit[] = [];

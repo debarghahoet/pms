@@ -10,15 +10,19 @@ import { log } from '@pms/platform/log';
 import { wsWrite, type WsContext } from '@pms/workspace';
 import { failureSummary, ingestKekaEvent } from './keka.ts';
 import { eventStmt } from './keka-apply.ts';
-import { createKekaClient, kekaConfig, KekaError } from './keka-client.ts';
+import { createKekaClient, kekaConfig, KekaError, kekaOffForPersona } from './keka-client.ts';
 
 export const KEKA_WEBHOOK_KEY_HEADER = 'x-pms-webhook-key';
 /** The key must be a long random value; a shorter one leaves the route unmounted. */
 export const KEKA_WEBHOOK_KEY_MIN = 32;
 
-/** Whether the route is served: the key is set, not blank and not a placeholder, and long enough. */
+/**
+ * Whether the route is served: the key is set, not blank and not a placeholder, and long enough, and Keka is not held off
+ * by persona sign-in (the demo's shared access code; only a kekademo.com sandbox may run beside it).
+ */
 export function kekaWebhookEnabled(env: Readonly<Record<string, unknown>>): boolean {
   const key = env.KEKA_WEBHOOK_KEY;
+  if (kekaOffForPersona(env)) return false;
   // Trimmed, as the platform trims a header's value: a secret saved with a trailing newline must still match.
   return typeof key === 'string' && !key.trim().startsWith('<') && key.trim().length >= KEKA_WEBHOOK_KEY_MIN;
 }

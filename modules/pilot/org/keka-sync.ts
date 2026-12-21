@@ -7,7 +7,7 @@
 import type { PilotKekaSyncItem, PilotKekaSyncReport } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { log } from '@pms/platform/log';
-import { conflict, forbidden, prepare, wsRead, type WsContext } from '@pms/workspace';
+import { forbidden, prepare, wsRead, type WsContext } from '@pms/workspace';
 import { createKekaClient, type KekaClientOptions, kekaConfig, KekaError } from './keka-client.ts';
 import { type DepartmentRow, type KekaEmployee, matchDepartment, parseKekaDepartment, parseKekaEmployee } from './keka-employee.ts';
 
@@ -27,7 +27,7 @@ interface PersonRow {
 export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions = {}): Promise<PilotKekaSyncReport> {
   if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
   const config = kekaConfig(ctx.env);
-  if (config === null) throw conflict('keka_not_configured');
+  if (config === null) throw new AppError('CONFLICT_STATE', { details: { refusal: 'keka_not_configured' }, reason: 'keka_not_configured' });
   const client = createKekaClient(config, options);
 
   let rawDepartments: { items: unknown[]; truncated: boolean };

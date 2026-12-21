@@ -55,12 +55,42 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const present = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && !v.startsWith('<');
 
 /**
+ * Whether this build signs people in with a persona access code (the demo): the same two conditions as `personaEnabled` in
+ * apps/pms-web/src/routes.ts (`ENVIRONMENT` is "staging" and `PERSONA_ACCESS_CODE` holds something).
+ */
+function personaSignInOn(env: Readonly<Record<string, unknown>>): boolean {
+  const code = env.PERSONA_ACCESS_CODE;
+  return env.ENVIRONMENT === 'staging' && typeof code === 'string' && code.trim().length > 0;
+}
+
+/** True when KEKA_COMPANY_URL is a `*.kekademo.com` sandbox address. */
+function sandboxCompany(company: unknown): boolean {
+  if (typeof company !== 'string') return false;
+  try {
+    const url = new URL(company.trim());
+    return url.protocol === 'https:' && url.hostname.endsWith('.kekademo.com');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keka is OFF in a build with persona sign-in (the shared access-code demo): anyone holding the code would otherwise
+ * read, or cause the creation of, real employees there. Only a `*.kekademo.com` sandbox is allowed beside it. Both the
+ * webhook mount and the API calls honour this.
+ */
+export function kekaOffForPersona(env: Readonly<Record<string, unknown>>): boolean {
+  return personaSignInOn(env) && !sandboxCompany(env.KEKA_COMPANY_URL);
+}
+
+/**
  * The credentials from the Worker's secrets, or null while any is missing or the company address is not an https
  * address on `<company>.keka.com` or `<company>.kekademo.com` (a typo such as `.keka.co` would otherwise receive the
- * bearer token). The address is cut to its origin: whatever path was pasted is dropped.
+ * bearer token), or while persona sign-in is on (`kekaOffForPersona`). The address is cut to its origin: whatever path was pasted is dropped.
  */
 export function kekaConfig(env: Readonly<Record<string, unknown>>): KekaConfig | null {
   const { KEKA_CLIENT_ID: id, KEKA_CLIENT_SECRET: secret, KEKA_API_KEY: key, KEKA_COMPANY_URL: company } = env;
+  if (kekaOffForPersona(env)) return null;
   if (!present(id) || !present(secret) || !present(key) || !present(company)) return null;
   let url: URL;
   try {

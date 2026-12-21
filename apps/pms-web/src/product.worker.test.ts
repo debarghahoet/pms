@@ -240,6 +240,44 @@ describe('the Keka webhook', () => {
     expect(JSON.stringify(await bad.json())).not.toMatch(/Unexpected|JSON\.parse|SyntaxError/);
   });
 
+  // F2: persona sign-in (the demo's shared access code) keeps Keka fully off, unless the company is a kekademo.com sandbox.
+  describe('beside persona sign-in', () => {
+    const persona = { ENVIRONMENT: 'staging', PERSONA_ACCESS_CODE: randomSecret() };
+    const more = { KEKA_WEBHOOK_KEY: KEY, ...keka, ...persona };
+
+    it('is not mounted with real-host Keka secrets, even with the right key', async () => {
+      const { res } = await post('pilot', more, { 'x-pms-webhook-key': KEY });
+      expect(res.status).toBe(404);
+    });
+
+    it('refuses an admin\'s sync preview as not configured (409), and sends nothing to Keka', async () => {
+      const pepper = randomSecret();
+      const e = testEnv(db, { PRODUCT: 'pilot', SESSION_PEPPER: pepper, ...more });
+      const admin = await addPerson(db);
+      await addRole(db, admin.id, 'hr_admin');
+      const sid = await addSession(db, pepper, admin.id);
+      const fetched = vi.spyOn(globalThis, 'fetch');
+      try {
+        const res = await Promise.resolve(createApp(e, deps).request('https://pms.test/api/v1/pilot/org/keka/sync-preview', { method: 'POST', headers: { ...spa(sid), 'Content-Type': 'application/json' }, body: '{}' }, e));
+        expect(res.status).toBe(409);
+        expect(await errorOf(res)).toMatchObject({ code: 'CONFLICT_STATE', details: { refusal: 'keka_not_configured' } });
+        expect(fetched).not.toHaveBeenCalled();
+      } finally {
+        fetched.mockRestore();
+      }
+    });
+
+    it('is mounted for a kekademo.com sandbox, which holds no real people', async () => {
+      const sandbox = { ...more, KEKA_COMPANY_URL: 'https://acme.kekademo.com' };
+      expect((await post('pilot', sandbox)).res.status).toBe(401);
+      expect((await post('pilot', sandbox, { 'x-pms-webhook-key': KEY })).res.status).not.toBe(404);
+    });
+
+    it('is mounted again once persona sign-in is off (production)', async () => {
+      expect((await post('pilot', { KEKA_WEBHOOK_KEY: KEY, ...keka })).res.status).toBe(401);
+    });
+  });
+
   it('names the route in its log line', async () => {
     const lines: string[] = [];
     const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
