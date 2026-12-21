@@ -1,21 +1,13 @@
 // A write from a workspace page (docs/dev/workspace-ui.md): one POST with a new Idempotency-Key per press, then every
 // read the write changed is read again before the button stops being busy, so the page never shows the old data as new.
-import { type QueryKey, useMutation, type UseMutationResult } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import type { UseMutationResult } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ApiError, type ApiClient, newIdempotencyKey } from '../apiClient.ts';
+import { ApiError, type ApiClient } from '../apiClient.ts';
 import { PAGE_STATES } from './copy.ts';
 import { useWorkspace } from './workspace.ts';
+import { type WriteOptions, useWriteWith } from './writeWith.ts';
 
-export interface WriteOptions<TData, TVariables> {
-  /**
-   * Query keys other pages read that this write changed, by prefix: `[['goals'], ['home']]`. The page the person is on
-   * needs none: its loaders run again whatever is listed.
-   */
-  invalidates?: readonly QueryKey[];
-  /** After the reads have come back: close the dialog, navigate, announce. */
-  onDone?: (data: TData, variables: TVariables) => void | Promise<void>;
-}
+export type { WriteOptions };
 
 /**
  * A mutation for one write. `send` calls the API with the key it is given; the result is React Query's, so a button
@@ -27,19 +19,10 @@ export interface WriteOptions<TData, TVariables> {
  */
 export function useWrite<TVariables = void, TData = unknown>(
   send: (api: ApiClient, variables: TVariables, idempotencyKey: string) => Promise<TData>,
-  { invalidates = [], onDone }: WriteOptions<TData, TVariables> = {},
+  options: WriteOptions<TData, TVariables> = {},
 ): UseMutationResult<TData, Error, TVariables> {
   const { api, queryClient } = useWorkspace();
-  const router = useRouter();
-  return useMutation<TData, Error, TVariables>({
-    mutationFn: async (variables) => {
-      const data = await send(api, variables, newIdempotencyKey());
-      await Promise.all(invalidates.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-      await router.invalidate(); // this page's loaders, which read afresh
-      await onDone?.(data, variables);
-      return data;
-    },
-  });
+  return useWriteWith({ api, queryClient }, send, options);
 }
 
 /**

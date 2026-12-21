@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { RouterProvider } from 'react-aria-components';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ShellContext, type ShellState } from '../AppShell/shell.ts';
+import { NavBellItem } from './NavBellItem.tsx';
 import { NAV_MENU, RoleNav, type RoleNavGroup } from './RoleNav.tsx';
 import { SidebarItem } from './SidebarItem.tsx';
 
@@ -389,5 +390,73 @@ describe('SidebarItem', () => {
       button.focus();
     });
     expect(within(await screen.findByRole('tooltip')).getByText('Collapse menu')).toBeTruthy();
+  });
+});
+
+describe('the notifications item (ui-standards 3.9): a custom item that opens the popover', () => {
+  const bellItem = (unread: boolean, view: { rail: boolean; panel: boolean; current: 'page' | 'true' | undefined }) =>
+    h(NavBellItem, {
+      label: 'Notifications',
+      name: unread ? 'Notifications, 3 unread' : 'Notifications',
+      unread,
+      panelLabel: 'Notifications',
+      current: view.current,
+      children: (close: () => void) => h('button', { type: 'button', onClick: close }, 'Close it'),
+    });
+  const groups: RoleNavGroup[] = [{ id: 'work', label: 'Work', items: [...GROUPS[0]!.items, { id: 'notifications', label: 'Notifications', href: '/notifications', icon: 'bell' }] }];
+  const nav = (props: { panel?: boolean; current?: { id: string; at: 'page' | 'section' } } = {}) =>
+    h(RoleNav, { groups, ...(props.current ? { current: props.current } : {}), renderItem: (item, view) => (item.id === 'notifications' && !view.panel ? bellItem(true, view) : null) });
+
+  it('stands in the list as a button with the count in its name and the label drawn, where the other items are links', () => {
+    render(inShell({}, nav()));
+    const item = screen.getByRole('button', { name: 'Notifications, 3 unread' });
+    expect(item.textContent).toBe('Notifications');
+    expect(item.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(item.querySelector('[data-component="bell-dot"]')).not.toBeNull();
+    expect(screen.queryByRole('link', { name: 'Notifications' })).toBeNull();
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Tasks', 'Me']);
+  });
+
+  it('is the 40 round icon button in the pill, named and with a tooltip, and the same box as the links', async () => {
+    render(inShell({ collapsed: true }, nav()));
+    const item = screen.getByRole('button', { name: 'Notifications, 3 unread' });
+    expect(item.dataset['collapsed']).toBe('true');
+    expect(item.textContent).toBe('');
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      item.focus();
+    });
+    expect(within(await screen.findByRole('tooltip')).getByText('Notifications')).toBeTruthy();
+  });
+
+  it('stays an ordinary link in the narrow screen\'s panel (the renderer answers null there)', () => {
+    render(inShell({ panel: true }, nav()));
+    expect(screen.getByRole('link', { name: 'Notifications' }).getAttribute('href')).toBe('/notifications');
+    expect(screen.queryByRole('button', { name: /Notifications/ })).toBeNull();
+  });
+
+  it('is marked as the current page when the Notifications page is open', () => {
+    render(inShell({}, nav({ current: { id: 'notifications', at: 'page' } })));
+    expect(screen.getByRole('button', { name: 'Notifications, 3 unread' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens the popover on a press beside the item, and its content can close it; focus returns to the item', async () => {
+    render(inShell({}, nav()));
+    const item = screen.getByRole('button', { name: 'Notifications, 3 unread' });
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: 'Enter' });
+    fireEvent.keyUp(item, { key: 'Enter' });
+    const dialog = await screen.findByRole('dialog', { name: 'Notifications' });
+    expect(dialog.dataset['placement']).toBe('sidebar');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(item));
+  });
+
+  it('rings its dot in the surface each state of the item draws (hover, pressed, current), which only change a custom property', async () => {
+    const source = await css();
+    for (const state of ['\\[data-hovered\\]', '\\[data-pressed\\]', '\\[aria-current\\]']) {
+      expect(source).toMatch(new RegExp(`\\.link${state}\\s*{[^}]*--bell-ring:`));
+    }
   });
 });

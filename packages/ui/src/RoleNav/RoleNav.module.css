@@ -77,13 +77,16 @@
     white-space: nowrap;
     cursor: default;
   }
+  /* the notifications item's unread dot is ringed in the item's own surface: each state sets --bell-ring (BellPanel.module.css reads it) */
   .link[data-hovered] {
     background-color: var(--color-bg-hover);
     color: var(--color-text);
+    --bell-ring: var(--color-bg-hover);
   }
   .link[data-pressed] {
     background-color: var(--color-bg-pressed);
     color: var(--color-text);
+    --bell-ring: var(--color-bg-pressed);
   }
 
   .label {
@@ -146,6 +149,7 @@
   .link[aria-current] {
     background-color: var(--color-accent-subtle-bg);
     color: var(--color-text-link);
+    --bell-ring: var(--color-accent-subtle-bg);
   }
   .link::before {
     content: "";

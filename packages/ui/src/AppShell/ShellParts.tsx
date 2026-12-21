@@ -1,9 +1,10 @@
 import { type ReactElement, type ReactNode, type Ref, useLayoutEffect, useRef } from 'react';
-import { Button as AriaButton, Link } from 'react-aria-components';
+import { Button as AriaButton, DialogTrigger, Link } from 'react-aria-components';
 import { cx } from '../cx.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { ScrollArea } from '../ScrollArea/ScrollArea.tsx';
 import { Tooltip } from '../Tooltip/Tooltip.tsx';
+import { BellGlyph, BellPanel } from './BellPanel.tsx';
 import styles from './AppShell.module.css';
 import { MARK_TEXT, SIDEBAR_BUTTON } from './shell.ts';
 
@@ -83,38 +84,47 @@ export function NavScroll({ watch, pill = false, children }: { watch: unknown; p
   );
 }
 
-/** The most the bell's badge counts to: above it the badge reads "9+" (ui-standards 3.9). */
-export const BELL_BADGE_MAX = 9;
-
 export interface ShellBellProps {
-  /** Where it opens: the page of notifications. */
-  href: string;
-  /** The accessible name, which carries the count ("Notifications, 3 unread"): the badge's digits are not read twice. */
+  /** The accessible name, which carries the count ("Notifications, 3 unread"): the dot is not read. */
   label: string;
   /** The tooltip: the control's short name. */
   tooltip: string;
-  /** How many are unread; null while it is not known (no badge), 0 for none (no badge). */
-  count: number | null;
+  /** Something is unread: the dot is drawn. False for none and while the count is not known. */
+  unread: boolean;
+  /** The panel's name. */
+  panelLabel: string;
+  /** The panel's content (ui-standards 3.8a); `close` closes it. */
+  children: (close: () => void) => ReactNode;
 }
 
 /**
- * The top bar's bell (ui-standards 3.9): an icon link at the bar's end, as big as the other icon buttons (36, 44 below 600 px), with a count badge
- * over its top corner. The badge is out of flow in a box of one size (20 by 16), so a count that comes, goes or reads "9+" moves nothing and
- * changes no size. It opens the notifications page on a press; nothing opens or changes on hover beyond the control's one-step darker fill.
+ * The phone's bell (ui-standards 3.9): an icon button at the top bar's end, as big as the other icon buttons (44 below 600 px), with the unread dot over
+ * the icon's top corner. A press opens the notifications popover down from the bar (BellPanel), as wide as the bar; Esc or a press outside closes it and
+ * focus returns here. Nothing opens or changes on hover beyond the control's one-step darker fill. From 1024 px the bell is the sidebar's item
+ * (RoleNav's NavBellItem) and there is no bar for it.
  */
-export function ShellBell({ href, label, tooltip, count }: ShellBellProps): ReactElement {
-  const shown = count !== null && count > 0;
+export function ShellBell({ label, tooltip, unread, panelLabel, children }: ShellBellProps): ReactElement {
+  const button = useRef<HTMLButtonElement>(null);
+  const bar = useRef<HTMLElement | null>(null);
   return (
-    <Tooltip content={tooltip} placement="bottom">
-      <Link href={href} className={cx(styles.iconButton, styles.bell)} aria-label={label} data-component="shell-bell">
-        <Icon name="bell" />
-        {shown ? (
-          <span className={styles.bellBadge} aria-hidden="true" data-component="shell-bell-badge">
-            {count > BELL_BADGE_MAX ? `${BELL_BADGE_MAX}+` : count}
-          </span>
-        ) : null}
-      </Link>
-    </Tooltip>
+    <DialogTrigger
+      onOpenChange={(open) => {
+        if (!open) return;
+        // the panel hangs from the bar the bell is in: its width and start are the bar's
+        bar.current = button.current?.closest('header') ?? null;
+        // a press does not focus a button in every browser (Safari's): focus is on the bell as the panel opens, so it is the bell focus returns to
+        button.current?.focus({ preventScroll: true });
+      }}
+    >
+      <Tooltip content={tooltip} placement="bottom">
+        <AriaButton ref={button} className={cx(styles.iconButton, styles.bell)} aria-label={label} aria-haspopup="dialog" data-component="shell-bell">
+          <BellGlyph unread={unread} />
+        </AriaButton>
+      </Tooltip>
+      <BellPanel placement="bar" label={panelLabel} bell={button} bar={bar}>
+        {children}
+      </BellPanel>
+    </DialogTrigger>
   );
 }
 
