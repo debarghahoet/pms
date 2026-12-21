@@ -12,10 +12,9 @@ import { useWrite } from '../../../shared/write.ts';
 import { Dash } from '../../_kit/dash.tsx';
 import { TableCard } from '../components/TableCard.tsx';
 import { PEOPLE } from '../copy.ts';
-import { PAGE_SIZE } from '../queries.ts';
+import { PAGE_SIZE, sfQuestionsQuery } from '../queries.ts';
 import { departmentColumns } from './columns.tsx';
 import { type SfTarget, SfQuestionsDrawer } from './SfQuestionsDrawer.tsx';
-import { sfQuestionsQuery } from './sfQuestions.ts';
 
 export interface DepartmentsViewProps {
   departments: readonly WsPeopleDepartment[];
