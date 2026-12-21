@@ -12,6 +12,6 @@ export { handleKekaWebhook, KEKA_WEBHOOK_KEY_MIN, kekaWebhookEnabled } from './o
 /** Every pilot endpoint, each folder's table in turn. */
 export const PILOT_ENDPOINTS_SERVED: readonly WsRoute[] = [
   ...kpisEndpoints, // modules/pilot/kpis: API-370 to API-379
-  ...selfFeedbackEndpoints, // modules/pilot/self-feedback: API-380 to API-385
+  ...selfFeedbackEndpoints, // modules/pilot/self-feedback: API-380 to API-389
   ...pilotOrgEndpoints, // modules/pilot/org: API-390 to API-402, and the Keka dry run API-403
 ];

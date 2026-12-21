@@ -1,7 +1,7 @@
-// The four levels as one choice, in the labels of PILOT_LEVELS (Not started, Off track, On track, Beyond expectations): the manager's rating only, since the person gives no level. The number is never shown.
-import { PILOT_LEVELS } from '@pms/contracts/api';
-import { Radio, RadioGroup } from '@pms/ui';
+// The four levels as one choice, in the labels of PILOT_LEVELS (Not started, Off track, On track, Beyond expectations): the manager's rating only, since the person gives no level. A row of colour-coded status chips, never radio buttons (ui-standards). The number is never shown.
+import { StatusChoice } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { ratingOptions } from '../../../shared/status/RatingChip.tsx';
 
 export interface LevelFieldProps {
   label: string;
@@ -13,12 +13,6 @@ export interface LevelFieldProps {
 
 export function LevelField({ label, value, onChange, errorMessage }: LevelFieldProps): ReactNode {
   return (
-    <RadioGroup label={label} value={value === null ? '' : String(value)} onChange={(next) => onChange(Number(next))} {...(errorMessage === undefined ? {} : { errorMessage })}>
-      {PILOT_LEVELS.map((entry) => (
-        <Radio key={entry.level} value={String(entry.level)}>
-          {entry.label}
-        </Radio>
-      ))}
-    </RadioGroup>
+    <StatusChoice label={label} options={ratingOptions} value={value === null ? null : String(value)} onChange={(next) => onChange(Number(next))} {...(errorMessage === undefined ? {} : { errorMessage })} />
   );
 }

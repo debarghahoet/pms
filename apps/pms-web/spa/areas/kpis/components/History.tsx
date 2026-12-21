@@ -2,6 +2,7 @@
 // for that period sits with its last month, with its comment.
 import type { PilotKpi } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
+import { RatingChip } from '../../../shared/status/RatingChip.tsx';
 import { KPI_DRAWER, monthLabel } from '../copy.ts';
 import { lastMonthOf } from '../model.ts';
 import styles from './kpis.module.css';
@@ -38,7 +39,10 @@ export function History({ kpi, personName, isSelf, leaveOut = [] }: HistoryProps
             {ratings.map((rating) => (
               <div key={rating.periodId} className={styles.entry}>
                 <Muted>{words.rating(rating.periodId, rating.by.displayName)}</Muted>
-                <Written>{rating.comment === '' ? words.level(rating.level) : `${words.level(rating.level)}. ${rating.comment}`}</Written>
+                <div className={styles.ratingEntry}>
+                  <RatingChip level={rating.level} />
+                  {rating.comment === '' ? null : <Written>{rating.comment}</Written>}
+                </div>
               </div>
             ))}
           </li>

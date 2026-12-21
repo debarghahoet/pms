@@ -292,7 +292,7 @@
        which keeps the kit's control size (24 at least, 44 on a phone) whatever the cell has room for (O-31). */
     .row > .cell,
     .row > .cell > .content,
-    .root .row > .cell > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"], [data-shape="icon"])) {
+    .root .row > .cell > .content :where(*:not(svg, svg *, [data-component="status-chip"], [data-component="status-chip"] *, [data-component="avatar"], [data-component="icon"], [data-component="progress-bar"], [data-shape="icon"])) {
       min-inline-size: 0;
       white-space: normal;
       overflow-wrap: anywhere;

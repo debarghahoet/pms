@@ -73,6 +73,7 @@
   --color-success-text: var(--green-700);
   --color-success-bg: var(--green-50);
   --color-success-border: var(--green-200);
+  --color-success-solid: var(--green-700);
   --color-warning-text: var(--amber-700);
   --color-warning-bg: var(--amber-50);
   --color-warning-border: var(--amber-200);

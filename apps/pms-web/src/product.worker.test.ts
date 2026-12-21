@@ -49,6 +49,16 @@ describe('the route table', () => {
     for (const id of ['API-007', 'API-200', 'API-220', 'API-240', 'API-260', 'API-280', 'API-330', 'API-350', 'API-360']) expect(pilot, id).not.toContain(id);
   });
 
+  it('serves the self feedback questions (API-386 to API-389, decision P10) in the pilot only, and to a viewing admin only as a read', () => {
+    const questions = ['API-386', 'API-387', 'API-388', 'API-389'];
+    expect(PILOT_IDS).toEqual(expect.arrayContaining(questions));
+    expect(ids('pilot')).toEqual(expect.arrayContaining(questions));
+    for (const id of questions) {
+      expect(ids(undefined), id).not.toContain(id);
+      expect(VIEW_AS_ROUTES.test(id), id).toBe(true); // the write routes are refused while viewing by the view-only rule, not this list
+    }
+  });
+
   it('serves the Keka dry-run report (API-403) in the pilot only', () => {
     expect(ids('pilot')).toContain('API-403');
     expect(ids(undefined)).not.toContain('API-403');
@@ -92,6 +102,7 @@ const errorOf = async (res: Response) => ApiErrorBody.parse(await res.json()).er
 describe('requests, signed out', () => {
   it('pilot: an endpoint of the pilot answers 401 and a goals, reviews or check-in endpoint answers 404 like an unknown path', async () => {
     expect((await call('pilot', '/api/v1/pilot/kpis/mine')).status).toBe(401);
+    expect((await call('pilot', '/api/v1/pilot/self-feedback/questions')).status).toBe(401);
     expect((await call('pilot', '/api/v1/org/me')).status).toBe(401);
     const unknown = await call('pilot', '/api/v1/zzz');
     expect(unknown.status).toBe(404);
@@ -109,7 +120,7 @@ describe('requests, signed out', () => {
       for (const path of ['/api/v1/goals/objectives', '/api/v1/reviews/mine', '/api/v1/me/tasks']) expect((await call(product, path)).status, path).toBe(401);
       const checkin = await call(product, '/api/v1/assignments/2f1c6a3e-8b7d-4c1e-9a55-0d6f3b2a7c10/start', { method: 'POST', headers: { ...spa(), 'Content-Type': 'application/json' }, body: '{}' });
       expect(checkin.status).toBe(401);
-      for (const path of ['/api/v1/pilot/kpis/mine', '/api/v1/pilot/team', '/api/v1/pilot/self-feedback/mine']) expect((await call(product, path)).status, path).toBe(404);
+      for (const path of ['/api/v1/pilot/kpis/mine', '/api/v1/pilot/team', '/api/v1/pilot/self-feedback/mine', '/api/v1/pilot/self-feedback/questions']) expect((await call(product, path)).status, path).toBe(404);
     }
   });
 

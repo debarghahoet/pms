@@ -89,6 +89,8 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
     <Drawer
       title={kpi.title}
       description={`${origin} · ${words.period(kpi.period)}`}
+      // rating: wide enough for the four levels in a row (the picker needs 668), as the manager's rating form asks
+      size={open && writes === 'rating' ? 'lg' : 'md'}
       isOpen={isOpen}
       onOpenChange={(next) => !pending && onOpenChange(next)}
       isDismissable={!pending}

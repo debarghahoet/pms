@@ -1,7 +1,7 @@
 // The people area's reads. Every key starts with `people`, so a write that changes a person invalidates them all at
 // once (`invalidates: PEOPLE_READS`). The page's loader reads the departments (every screen needs their names); the
 // directory, the admin table and a person are read where they are shown, with the filters in their keys.
-import { PILOT_ORG_ENDPOINTS, WS_PEOPLE_ENDPOINTS, type WsPeopleState } from '@pms/contracts/api';
+import { PILOT_ORG_ENDPOINTS, PILOT_SELF_FEEDBACK_ENDPOINTS, WS_PEOPLE_ENDPOINTS, type WsPeopleState } from '@pms/contracts/api';
 import { keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
 import { loadQuery } from '../../shared/load.ts';
@@ -103,4 +103,12 @@ export const pilotPodPlanQuery = (api: ApiClient, id: string) =>
     queryKey: ['people', 'pilot-pod-plan', id] as const,
     queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-402'], { params: { id }, signal })).data,
     gcTime: 0,
+  });
+
+/** The pilot's self feedback questions (decision P10): the company set and each department's own (API-386). The key starts with 'pilot', so every pilot write reads it again. */
+export const SF_QUESTIONS_KEY = ['pilot', 'self-feedback', 'questions'] as const;
+export const sfQuestionsQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: SF_QUESTIONS_KEY,
+    queryFn: async ({ signal }) => (await api.request(PILOT_SELF_FEEDBACK_ENDPOINTS['API-386'], { signal })).data,
   });

@@ -1,0 +1,108 @@
+/* StatusChoice: a row of colour-coded status chips as one choice. Each chip is a fixed 32 high (the small control), all the same
+   width, one line, with the family's shape before its word. Unselected: an outline with the shape in the family's ink. Selected: the
+   family's tint with a family-ink edge (a 1 px border plus a 1 px inset ring, so the box never changes) and its ink for the words; the
+   strong chip fills solid with white words. The group is 4 across when there is room for the longest word, 2 by 2 when not. A word that
+   still does not fit fades out at the chip's edge, as StatusChip's does (ui-standards 1.7). */
+@layer components {
+  .root {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    container-type: inline-size;
+  }
+  .options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  /* 4 across needs four chips of 160 (42 of padding, border, glyph and gap, 118 for 'Beyond expectations' at 12 px) and three gaps of 8: 664 */
+  @container (inline-size >= 668px) {
+    .options {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .chip {
+    --chip-ink: var(--color-neutral-text);
+    --chip-tint: var(--color-neutral-bg);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    inline-size: 100%;
+    block-size: var(--size-control-sm);
+    padding-inline: var(--space-2) 0;                         /* the end padding lives in .text, so the fade covers empty room when the word fits */
+    border: var(--size-border) solid var(--color-border-control);
+    border-radius: var(--radius-chip);
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text);
+    font-family: var(--text-ui-family);
+    font-size: var(--text-chip);
+    line-height: var(--text-chip-lh);
+    font-weight: var(--text-chip-weight);
+    cursor: default;
+    min-inline-size: 0;
+  }
+  .chip[data-family="progress"] { --chip-ink: var(--color-progress-text); --chip-tint: var(--color-progress-bg); }
+  .chip[data-family="waiting"] { --chip-ink: var(--color-waiting-text); --chip-tint: var(--color-waiting-bg); }
+  .chip[data-family="good"] { --chip-ink: var(--color-success-text); --chip-tint: var(--color-success-bg); }
+  .chip[data-family="attention"] { --chip-ink: var(--color-warning-text); --chip-tint: var(--color-warning-bg); }
+  .chip[data-family="problem"] { --chip-ink: var(--color-danger-text); --chip-tint: var(--color-danger-bg); }
+  .chip svg {
+    flex: none;
+    color: var(--chip-ink);
+  }
+  .text {
+    --fade: var(--space-2);
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    padding-inline-end: var(--fade);
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--fade)), transparent);
+  }
+  /* a phone's chips are narrower: the padding gives way, so 'Beyond expectations' still fits at 360 */
+  @media (width < 600px) {
+    .chip {
+      padding-inline-start: var(--space-1);
+    }
+    .text {
+      --fade: var(--space-1);
+    }
+  }
+  .chip[data-selected] {
+    border-color: var(--chip-ink);
+    box-shadow: inset 0 0 0 var(--size-border) var(--chip-ink);
+    background-color: var(--chip-tint);
+    color: var(--chip-ink);
+  }
+  .chip[data-selected][data-strong] {
+    background-color: var(--color-success-solid);
+    border-color: var(--color-success-solid);
+    color: var(--color-on-accent);
+  }
+  .chip[data-selected][data-strong] svg {
+    color: var(--color-on-accent);
+  }
+  .chip[data-invalid]:not([data-selected]) {
+    border-color: var(--color-danger-text);
+  }
+  /* forced colours replace backgrounds, border colours and shadows: the chosen chip is the one filled with the system's highlight */
+  @media (forced-colors: active) {
+    .chip[data-selected],
+    .chip[data-selected][data-strong] {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background-color: Highlight;
+      color: HighlightText;
+      box-shadow: none;
+    }
+    .chip[data-selected] svg,
+    .chip[data-selected][data-strong] svg {
+      color: HighlightText;
+    }
+  }
+  .chip[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+}

@@ -1,18 +1,34 @@
 // Self feedback's writes, one hook each. A write reads again every pilot read before its button stops being busy; what happens after
 // (a toast, closing the drawer) is the caller's `onDone`.
-import { PILOT_SELF_FEEDBACK_ENDPOINTS, type PilotSelfFeedbackAnswers } from '@pms/contracts/api';
+import { PILOT_SELF_FEEDBACK_ENDPOINTS, type PilotSelfFeedbackAnswerInput } from '@pms/contracts/api';
+import { useRouter } from '@tanstack/react-router';
 import { ApiError } from '../../apiClient.ts';
 import { PILOT_READS } from '../../shared/pilotKpis.ts';
+import { useWorkspace } from '../../shared/workspace.ts';
 import { useWrite, writeMessage } from '../../shared/write.ts';
 
 const E = PILOT_SELF_FEEDBACK_ENDPOINTS;
 
 /** Answers an open request (`requestId`) or gives self feedback unasked (API-381). */
-export const useSubmit = (onDone: () => void) =>
-  useWrite((api, body: { requestId?: string; answers: PilotSelfFeedbackAnswers }, key) => api.request(E['API-381'], { body, idempotencyKey: key }).then((answer) => answer.data), {
-    invalidates: PILOT_READS,
-    onDone,
-  });
+export function useSubmit(onDone: () => void) {
+  const { queryClient } = useWorkspace();
+  const router = useRouter();
+  return useWrite(
+    (api, body: { requestId?: string; answers: PilotSelfFeedbackAnswerInput[] }, key) =>
+      api
+        .request(E['API-381'], { body, idempotencyKey: key })
+        .then((answer) => answer.data)
+        .catch(async (error: unknown) => {
+          // the questions changed under the form: read them again, so the form shows the new ones (the form moves what was typed to the questions that read the same)
+          if (refusalReason(error) === 'questions_changed') {
+            await queryClient.invalidateQueries({ queryKey: ['pilot', 'self-feedback', 'mine'] });
+            await router.invalidate();
+          }
+          throw error;
+        }),
+    { invalidates: PILOT_READS, onDone },
+  );
+}
 
 /** The direct manager asks (API-383). */
 export const useAsk = (onDone: () => void) =>

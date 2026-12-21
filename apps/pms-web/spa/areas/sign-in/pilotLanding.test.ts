@@ -66,8 +66,10 @@ describe('the pilot sign-in page', () => {
     expect(table.querySelectorAll('tbody tr')).toHaveLength(3);
     expect(preview.textContent).toContain('Beyond expectations · Nov 2026')
     expect(preview.textContent).toMatch(/Not started|Off track|On track/);
+    // the ratings are the product's chips (a word with its shape), not plain text
+    expect(preview.querySelectorAll('[data-component="status-chip"]')).toHaveLength(3);
     expect(preview.textContent).not.toMatch(/%|\bW\d|\b\d+ of \d+/);
     // the only digits are the periods' years and quarters, which are dates, not figures
-    expect(PILOT_PREVIEW.rows.map((row) => row.rating).join(' ').replace(/(Q\d|H\d|20\d\d)/g, '')).not.toMatch(/\d/);
+    expect(PILOT_PREVIEW.rows.map((row) => row.ratedFor).join(' ').replace(/(Q\d|H\d|20\d\d)/g, '')).not.toMatch(/\d/);
   });
 });

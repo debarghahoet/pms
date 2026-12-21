@@ -2,7 +2,7 @@
 // months and periods in their shapes, every KPI's person reporting to whoever assigned it, a second run writing nothing, the layer sealed, and
 // the pilot's own endpoints reading it back as the personas see it.
 import { env } from 'cloudflare:test';
-import { PILOT_LEVELS, type PilotKpiView, type PilotOrgTreeResponse, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
+import { PILOT_LEVELS, PILOT_SF_LEGACY_QUESTIONS, type PilotKpiView, type PilotOrgTreeResponse, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
 import { periodOf } from '../../packages/contracts/api/pilot-periods.ts';
 import { kpisEndpoints } from '../../modules/pilot/kpis/endpoints.ts';
 import { pilotOrgEndpoints } from '../../modules/pilot/org/endpoints.ts';
@@ -13,7 +13,7 @@ import type { Seed } from './build.ts';
 import { DEPARTMENT_PERIODS, KPI_PLANS, SELF_FEEDBACK_PLANS, writePilot } from './pilot.ts';
 import { ORG_MISMATCHES, ORG_PODS, ORG_POSITIONS } from './pilot-org.ts';
 import { pilotStatements } from './pilot-sql.ts';
-import { NOTES, RATING_BY_LEVEL } from './pilot-text.ts';
+import { NOTES, PRODUCT_QUESTIONS, RATING_BY_LEVEL } from './pilot-text.ts';
 import { currentKek } from './seal.ts';
 import { applyStatements, seedTestDatabase, TEST_KEK } from './testkit.ts';
 
@@ -230,6 +230,20 @@ describe('what the pilot reads back', () => {
     expect(member.items).toHaveLength(1);
     expect(member.items[0]?.reply?.by.displayName).toBe('Product Manager A');
   });
+
+  it('gives Product its own four questions and Tech the company set, and the stored answers keep the questions they were given to (decision P10)', async () => {
+    const asked = async (key: string) => (await call<PilotSelfFeedbackMine>(selfFeedbackEndpoints, 'API-380', await ctxFor(seed.org.id(key), { now: now(), content: true })));
+    const member = await asked('product.member.01');
+    expect(member.questions.map((q) => q.text)).toEqual(PRODUCT_QUESTIONS);
+    expect(member.items[0]?.answers?.map((a) => a.question)).toEqual(PRODUCT_QUESTIONS);
+    expect(member.items[0]?.answers?.every((a) => a.answer.length > 10)).toBe(true);
+    const engineer = await asked('tech.engineer.07');
+    expect(engineer.questions.map((q) => q.text)).toEqual(PILOT_SF_LEGACY_QUESTIONS.map((q) => q.text));
+    const other = await asked('tech.engineer.03');
+    expect(other.items[0]?.answers?.map((a) => a.questionId)).toEqual(PILOT_SF_LEGACY_QUESTIONS.map((q) => q.id));
+    const own = await rows<{ department_id: string; position: number }>(`SELECT department_id, position FROM pilot_sf_question WHERE department_id IS NOT NULL AND archived = 0 ORDER BY position`);
+    expect(own).toEqual([1, 2, 3, 4].map((position) => ({ department_id: seed.org.deptId.product, position })));
+  });
 });
 
 describe('R6: a reload on a database the app has changed', () => {
@@ -265,5 +279,27 @@ describe('R6: a reload on a database the app has changed', () => {
     await applyStatements(env.DB, pilot); // the deploy tagged [seed pilot] alone
     expect(await overrideRow()).toEqual([]);
     expect(await rows(`SELECT position_id FROM pilot_position_assignment WHERE person_id = ? AND department_id = ?`, holderId, dept)).toEqual([{ position_id: other.id }]);
+  });
+
+  it("does not add Product's seeded questions next to a set an admin gave it (API-389 own), nor after a switch back", async () => {
+    const product = seed.org.deptId.product;
+    const active = async () => (await rows<{ n: number }>(`SELECT count(*) AS n FROM pilot_sf_question WHERE department_id = ? AND archived = 0`, product))[0]?.n;
+    // a database the seed never ran on for Product, where an admin copied the company set (random ids, positions 1 to 3)
+    await env.DB.prepare(`DELETE FROM pilot_sf_question WHERE department_id = ?`).bind(product).run();
+    const at = `${seed.asOf}T04:30:00.000Z`;
+    for (const n of [1, 2, 3]) {
+      await env.DB.prepare(
+        `INSERT INTO pilot_sf_question (id, department_id, text, position, archived, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+      )
+        .bind(`by-hand-${n}`, product, `Own question ${n}?`, n, seed.org.id('people.hr.admin.a'), seed.org.id('people.hr.admin.a'), at, at)
+        .run();
+    }
+    expect(await active()).toBe(3);
+    await applyStatements(env.DB, pilot);
+    expect(await active()).toBe(3);
+    // the admin switches back to the company set: still none of the seeded rows
+    await env.DB.prepare(`UPDATE pilot_sf_question SET archived = 1, version = version + 1 WHERE department_id = ?`).bind(product).run();
+    await applyStatements(env.DB, pilot);
+    expect(await active()).toBe(0);
   });
 });

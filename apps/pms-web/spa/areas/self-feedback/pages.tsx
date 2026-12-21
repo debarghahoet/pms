@@ -49,7 +49,7 @@ export function SelfFeedbackPage(): ReactNode {
       ) : (
         <MineTab open={data.open} items={data.items} />
       )}
-      <FormDrawer open={data.open} />
+      <FormDrawer open={data.open} questions={data.questions} />
       <DetailDrawer items={data.items} />
     </Page>
   );

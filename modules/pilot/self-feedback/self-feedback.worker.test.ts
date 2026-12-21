@@ -1,7 +1,8 @@
 // Self feedback at handler level, on a migrations-only database (docs/dev/pilot.md): who may ask, withdraw, answer and
 // reply, the one-open-request rule, what is read-only once submitted, who may read it, and that no text is stored plain.
 import { env } from 'cloudflare:test';
-import type { PilotSelfFeedbackMine, PilotSelfFeedbackPerson, PilotSelfFeedbackWritten } from '@pms/contracts/api';
+import { PILOT_SF_LEGACY_QUESTIONS, type PilotSelfFeedbackMine, type PilotSelfFeedbackPerson, type PilotSelfFeedbackWritten, type PilotSfQuestionSets } from '@pms/contracts/api';
+import { sealJson } from '@pms/workspace';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addPerson, call, createTestOrg, rows, type TestOrg, type TestPerson, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
 import { selfFeedbackEndpoints as table } from './endpoints.ts';
@@ -22,7 +23,10 @@ const ask = (who: TestPerson, person: TestPerson, note?: string) =>
   run<PilotSelfFeedbackWritten>(who, 'API-383', { body: { personId: person.id, ...(note === undefined ? {} : { note }) } });
 const withdraw = (who: TestPerson, id: string) => run<PilotSelfFeedbackWritten>(who, 'API-384', { params: { id } });
 const reply = (who: TestPerson, id: string, comment: string) => run<PilotSelfFeedbackWritten>(who, 'API-385', { params: { id }, body: { comment } });
-const answers = { wentWell: 'Shipped the retry service', hard: 'Unclear ownership of the alerts', grow: 'Writing design notes earlier' };
+const TEXTS = ['Shipped the retry service', 'Unclear ownership of the alerts', 'Writing design notes earlier'];
+/** What the form sends for the company set (the three questions every test department uses), and what is stored and shown for it. */
+const answers = PILOT_SF_LEGACY_QUESTIONS.map((q, i) => ({ questionId: q.id, answer: TEXTS[i] as string }));
+const stored = PILOT_SF_LEGACY_QUESTIONS.map((q, i) => ({ questionId: q.id, question: q.text, answer: TEXTS[i] as string }));
 const submit = (who: TestPerson, extra: { requestId?: string } = {}) =>
   run<PilotSelfFeedbackWritten>(who, 'API-381', { body: { answers, ...(extra.requestId === undefined ? {} : { requestId: extra.requestId }) } });
 
@@ -113,7 +117,7 @@ describe('answering', () => {
     const after = await mine(org.reportA1);
     expect(after.open).toBeNull();
     expect(after.items).toHaveLength(1);
-    expect(after.items[0]).toMatchObject({ id: open.id, state: 'submitted', answers, requestedBy: { displayName: 'Manager A' }, requestNote: 'Before our next one to one, please', reply: null });
+    expect(after.items[0]).toMatchObject({ id: open.id, state: 'submitted', answers: stored, requestedBy: { displayName: 'Manager A' }, requestNote: 'Before our next one to one, please', reply: null });
     // read-only: answering again, or answering a withdrawn request, is refused and changes nothing
     await expect(submit(org.reportA1, { requestId: open.id })).rejects.toMatchObject({ code: 'CONFLICT_STATE', details: { reason: 'request_closed' } });
   });
@@ -146,17 +150,86 @@ describe('answering', () => {
     expect(items[0]?.id).toBe(second.id);
   });
 
-  it("wants three answers of 1 to 2000 characters, and keeps no level of the person's", async () => {
+  it("wants an answer of 1 to 2000 characters to each question, and keeps no level of the person's", async () => {
     const body = (patch: object) => ({ body: { answers, ...patch } });
-    await expect(run(org.reportA1, 'API-381', body({ answers: { ...answers, hard: '  ' } }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(run(org.reportA1, 'API-381', body({ answers: { ...answers, grow: 'y'.repeat(2001) } }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(run(org.reportA1, 'API-381', body({ answers: { wentWell: 'a', hard: 'b' } }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    const withLast = (answer: string) => answers.map((a, i) => (i === 2 ? { ...a, answer } : a));
+    await expect(run(org.reportA1, 'API-381', body({ answers: answers.map((a, i) => (i === 1 ? { ...a, answer: '  ' } : a)) }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(run(org.reportA1, 'API-381', body({ answers: withLast('y'.repeat(2001)) }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(run(org.reportA1, 'API-381', body({ answers: [] }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     for (const level of [0, 5]) await expect(run(org.reportA1, 'API-381', body({ level }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(run(org.reportA1, 'API-381', body({ answers: { ...answers, grow: 'y'.repeat(2000) } }))).resolves.toMatchObject({ version: 1 });
+    await expect(run(org.reportA1, 'API-381', body({ answers: withLast('y'.repeat(2000)) }))).resolves.toMatchObject({ version: 1 });
     // an older tab's level is accepted and ignored
     const old = await run<PilotSelfFeedbackWritten>(org.reportA1, 'API-381', body({ level: 3 }));
     expect((await env.DB.prepare('SELECT self_level FROM pilot_self_feedback WHERE id = ?1').bind(old.id).first<{ self_level: number | null }>())?.self_level).toBeNull();
     await env.DB.prepare('DELETE FROM pilot_self_feedback WHERE id = ?1').bind(old.id).run(); // so the later counts stay as they were
+  });
+});
+
+describe('the questions (decision P10)', () => {
+  const sets = () => run<PilotSfQuestionSets>(org.admin, 'API-386');
+  const updateQuestion = (id: string, body: object) => run<{ id: string; version: number }>(org.admin, 'API-388', { params: { id }, body });
+  const switchTo = (departmentId: string, mode: 'own' | 'company') => run(org.admin, 'API-389', { params: { id: departmentId }, body: { mode } });
+
+  it("gives each person their department's questions: the company set until the department has a set of its own", async () => {
+    expect((await mine(org.reportA1)).questions).toEqual(PILOT_SF_LEGACY_QUESTIONS.map((q) => ({ id: q.id, text: q.text })));
+    expect((await mine(org.admin)).questions).toHaveLength(3); // no department: the company set
+    await switchTo(org.departments.b, 'own');
+    const own = (await sets()).departments.find((d) => d.department.id === org.departments.b)!.questions;
+    await updateQuestion(own[0]!.id, { version: own[0]!.version, text: 'What did you move forward?' });
+    expect((await mine(org.reportB1)).questions.map((q) => q.text)).toEqual(['What did you move forward?', 'What was hard?', 'What do you want to get better at?']);
+    expect((await mine(org.reportA1)).questions).toHaveLength(3);
+    expect((await mine(org.reportA1)).questions[0]?.text).toBe('What went well?');
+  });
+
+  it('refuses answers that are not exactly the current questions, with 409 questions_changed, and stores nothing', async () => {
+    const before = await rows(`SELECT id FROM pilot_self_feedback WHERE person_id = ?1`, org.reportB1.id);
+    const own = (await mine(org.reportB1)).questions;
+    const everyone = own.map((q) => ({ questionId: q.id, answer: 'An answer' }));
+    const refused = { code: 'CONFLICT_STATE', status: 409, details: { reason: 'questions_changed' } };
+    // the old company set's ids (what a tab opened before the switch still sends), a missing one, a repeated one, and a stranger
+    await expect(run(org.reportB1, 'API-381', { body: { answers } })).rejects.toMatchObject(refused);
+    await expect(run(org.reportB1, 'API-381', { body: { answers: everyone.slice(1) } })).rejects.toMatchObject(refused);
+    await expect(run(org.reportB1, 'API-381', { body: { answers: [everyone[0], everyone[0], everyone[1]] } })).rejects.toMatchObject(refused);
+    await expect(run(org.reportB1, 'API-381', { body: { answers: [...everyone, { questionId: answers[0]!.questionId, answer: 'More' }] } })).rejects.toMatchObject(refused);
+    expect(await rows(`SELECT id FROM pilot_self_feedback WHERE person_id = ?1`, org.reportB1.id)).toEqual(before);
+    // an open request answered with stale ids stays open
+    const made = await ask(org.managerB, org.reportB1);
+    await expect(run(org.reportB1, 'API-381', { body: { requestId: made.id, answers } })).rejects.toMatchObject(refused);
+    expect((await mine(org.reportB1)).open?.id).toBe(made.id);
+    await withdraw(org.managerB, made.id);
+  });
+
+  it('keeps the question text with the answer: editing or deleting a question later changes nothing already given', async () => {
+    const own = (await mine(org.reportB1)).questions;
+    const given = await run<PilotSelfFeedbackWritten>(org.reportB1, 'API-381', { body: { answers: own.map((q, i) => ({ questionId: q.id, answer: `Answer ${i + 1}` })) } });
+    const shown = () => mine(org.reportB1).then((m) => m.items.find((i) => i.id === given.id)?.answers);
+    const expected = own.map((q, i) => ({ questionId: q.id, question: q.text, answer: `Answer ${i + 1}` }));
+    expect(await shown()).toEqual(expected);
+    const row = (await sets()).departments.find((d) => d.department.id === org.departments.b)!.questions;
+    await updateQuestion(row[0]!.id, { version: row[0]!.version, text: 'Something else entirely?' });
+    const again = (await sets()).departments.find((d) => d.department.id === org.departments.b)!.questions;
+    await updateQuestion(again[2]!.id, { version: again[2]!.version, archived: true });
+    expect(await shown()).toEqual(expected);
+    expect((await about(org.managerB, org.reportB1)).items.find((i) => i.id === given.id)?.answers).toEqual(expected);
+    // put the department back on the company set for the tests after
+    await switchTo(org.departments.b, 'company');
+    expect(await shown()).toEqual(expected);
+    await env.DB.prepare('DELETE FROM pilot_self_feedback WHERE id = ?1').bind(given.id).run();
+  });
+
+  it('reads answers sealed before P10 (the object of three) as the array with the company set’s texts, and the array as it is', async () => {
+    const id = '5f0c0002-0000-4000-8000-0000000000aa';
+    const ct = await sealJson(await org.ctx(org.reportA2), { wentWell: 'Old one', hard: 'Old two', grow: 'Old three' }, { table: 'pilot_self_feedback', column: 'answers_ct', rowId: id });
+    await rows(
+      `INSERT INTO pilot_self_feedback (id, person_id, state, answers_ct, submitted_at, created_at, updated_at) VALUES (?1, ?2, 'submitted', ?3, '2026-11-01T05:30:00.000Z', '2026-11-01T05:30:00.000Z', '2026-11-01T05:30:00.000Z')`,
+      id,
+      org.reportA2.id,
+      ct,
+    );
+    const old = (await mine(org.reportA2)).items.find((i) => i.id === id);
+    expect(old?.answers).toEqual(PILOT_SF_LEGACY_QUESTIONS.map((q, i) => ({ questionId: q.id, question: q.text, answer: ['Old one', 'Old two', 'Old three'][i] })));
+    expect((await about(org.managerA, org.reportA2)).items.find((i) => i.id === id)?.answers).toEqual(old?.answers);
+    await rows(`DELETE FROM pilot_self_feedback WHERE id = ?1`, id);
   });
 });
 

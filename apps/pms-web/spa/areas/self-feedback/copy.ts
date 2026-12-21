@@ -1,5 +1,5 @@
 // Self feedback's words (docs/design/voice-and-tone.md): the page, its drawers, the banner on My KPIs and the section on a report's page.
-// Every sentence is here. The three questions are the contracts' (PILOT_SELF_FEEDBACK_QUESTIONS). The person gives no level.
+// Every sentence is here. The questions are an admin's (decision P10): they come from the API and are stored with each answer. The person gives no level.
 import { PILOT_REQUEST_NOTE_MAX, PILOT_TEXT_MAX } from '@pms/contracts/api';
 import { formatEventDate } from '../../format.ts';
 
@@ -58,6 +58,7 @@ export const SELF_FEEDBACK = {
     required: 'Write an answer to continue.',
     tooLong: `Keep this to ${limit(PILOT_TEXT_MAX)} characters or fewer.`,
     closed: 'This request was withdrawn or answered already. Reload to see where it stands.',
+    questionsChanged: 'The questions changed. Check them and send again.',
   },
   detail: {
     title: (at: string): string => `Self feedback, ${formatEventDate(at)}`,

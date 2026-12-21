@@ -9,9 +9,10 @@
 //   column and so a trigger: each UPDATE must set `version = version + 1`.
 // - Every exported name starts with `Pilot` or `PILOT_`, so `export *` in the contracts index never clashes.
 // - Levels are stored 1 to 4; the labels live in PILOT_LEVELS only (decision P2). No number is ever shown.
-//   Only the manager gives a level (a KPI's rating). Since 21 Dec the person gives none: a note is a comment, and self feedback is the three answers.
+//   Only the manager gives a level (a KPI's rating). Since 21 Dec the person gives none: a note is a comment, and self feedback is a set of answers to the questions an admin sets (decision P10).
 //   A body from an older tab may still carry a `level`: it is accepted and ignored.
-// - Self feedback (API-380 to API-385) is built by the second builder; its shapes are final here.
+// - Self feedback (API-380 to API-385) and its admin-set questions (API-386 to API-389, decision P10); its shapes are final here.
+//   Its answers are an array of { questionId, question, answer } that keeps the question's text (see PilotSelfFeedbackAnswers).
 // - Periods (decision P9): a KPI has a period, the person writes a note every month, and the manager rates once for each period
 //   (pilot-periods.ts holds the arithmetic and the rating window). A department has a default period an admin sets (API-378, API-379).
 import { z } from 'zod';
@@ -60,6 +61,9 @@ export type PilotSelfFeedbackState = z.infer<typeof PilotSelfFeedbackState>;
 export const PILOT_TITLE_MAX = 120;
 export const PILOT_TEXT_MAX = 2000;
 export const PILOT_REQUEST_NOTE_MAX = 500;
+/** A self feedback question's text, and how many active questions one set holds (decision P10). */
+export const PILOT_SF_QUESTION_MAX = 200;
+export const PILOT_SF_QUESTIONS_MAX = 10;
 /** How many months of entries a KPI's answer holds, newest first. */
 export const PILOT_HISTORY_MONTHS = 12;
 /** How many ratings a KPI's answer holds, newest first. */
@@ -77,13 +81,23 @@ const Text = z.string().trim().min(1).max(PILOT_TEXT_MAX);
 /** A comment that may be left empty. */
 const OptionalText = z.string().trim().max(PILOT_TEXT_MAX);
 
-/** The three questions of self feedback, as constants next to the levels (the answers' keys are the ids). */
-export const PILOT_SELF_FEEDBACK_QUESTIONS = [
-  { id: 'wentWell', text: 'What went well?' },
-  { id: 'hard', text: 'What was hard?' },
-  { id: 'grow', text: 'What do you want to get better at?' },
+/**
+ * Self feedback's answers (decision P10): one entry for each question, in the order they were asked. `question` is the question's text at
+ * the moment of submitting, so editing or deleting a question later never changes past feedback. Answers sealed before P10 (three fixed
+ * questions) read as this array too (modules/pilot/self-feedback/model.ts).
+ */
+export const PilotSelfFeedbackAnswer = z.strictObject({ questionId: Id, question: z.string().min(1).max(PILOT_SF_QUESTION_MAX), answer: Text });
+export type PilotSelfFeedbackAnswer = z.infer<typeof PilotSelfFeedbackAnswer>;
+export const PilotSelfFeedbackAnswers = z.array(PilotSelfFeedbackAnswer).min(1).max(PILOT_SF_QUESTIONS_MAX);
+/**
+ * Answers sealed before P10 were an object keyed by these three keys. They read as the array above with the company set's fixed ids
+ * (migration 0014 inserts the same ids and texts), so old feedback keeps showing what was asked.
+ */
+export const PILOT_SF_LEGACY_QUESTIONS = [
+  { key: 'wentWell', id: '5f0c0001-0000-4000-8000-000000000001', text: 'What went well?' },
+  { key: 'hard', id: '5f0c0001-0000-4000-8000-000000000002', text: 'What was hard?' },
+  { key: 'grow', id: '5f0c0001-0000-4000-8000-000000000003', text: 'What do you want to get better at?' },
 ] as const;
-export const PilotSelfFeedbackAnswers = z.strictObject({ wentWell: Text, hard: Text, grow: Text });
 export type PilotSelfFeedbackAnswers = z.infer<typeof PilotSelfFeedbackAnswers>;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -222,6 +236,10 @@ export type PilotDepartmentPeriodBody = z.infer<typeof PilotDepartmentPeriodBody
 // ---------------------------------------------------------------------------------------------------------------
 // Self feedback (API-380 to API-385; built by the second builder)
 
+/** A question as the person sees it. */
+export const PilotSfQuestionRef = z.strictObject({ id: Id, text: z.string().min(1).max(PILOT_SF_QUESTION_MAX) });
+export type PilotSfQuestionRef = z.infer<typeof PilotSfQuestionRef>;
+
 /** One self feedback: an open request (`requested`), or a submission (`submitted`), with the manager's reply if any. */
 export const PilotSelfFeedback = z.strictObject({
   id: Id,
@@ -243,6 +261,8 @@ export type PilotSelfFeedback = z.infer<typeof PilotSelfFeedback>;
 export const PilotSelfFeedbackMine = z.strictObject({
   open: PilotSelfFeedback.nullable(),
   items: z.array(PilotSelfFeedback).max(100),
+  /** The questions the viewer answers now (decision P10): their department's own set, else the company's; in order. */
+  questions: z.array(PilotSfQuestionRef).min(1).max(PILOT_SF_QUESTIONS_MAX),
 });
 export type PilotSelfFeedbackMine = z.infer<typeof PilotSelfFeedbackMine>;
 
@@ -256,8 +276,18 @@ export const PilotSelfFeedbackPerson = z.strictObject({
 });
 export type PilotSelfFeedbackPerson = z.infer<typeof PilotSelfFeedbackPerson>;
 
-/** API-381: answers an open request (`requestId`) or gives self feedback unasked. `level` is from older tabs and ignored. */
-export const PilotSelfFeedbackSubmitBody = z.strictObject({ requestId: Id.optional(), answers: PilotSelfFeedbackAnswers, level: PilotLevel.optional() });
+/**
+ * API-381: answers an open request (`requestId`) or gives self feedback unasked. `answers` has one entry for each of the viewer's current
+ * questions (API-380's `questions`), each once; otherwise the answer is 409 CONFLICT_STATE with `details.reason` `questions_changed`.
+ * `level` is from older tabs and ignored.
+ */
+export const PilotSelfFeedbackAnswerInput = z.strictObject({ questionId: Id, answer: Text });
+export type PilotSelfFeedbackAnswerInput = z.infer<typeof PilotSelfFeedbackAnswerInput>;
+export const PilotSelfFeedbackSubmitBody = z.strictObject({
+  requestId: Id.optional(),
+  answers: z.array(PilotSelfFeedbackAnswerInput).min(1).max(PILOT_SF_QUESTIONS_MAX),
+  level: PilotLevel.optional(),
+});
 export type PilotSelfFeedbackSubmitBody = z.infer<typeof PilotSelfFeedbackSubmitBody>;
 /** API-383: the direct manager asks, with an optional note. */
 export const PilotSelfFeedbackRequestBody = z.strictObject({ personId: Id, note: z.string().trim().max(PILOT_REQUEST_NOTE_MAX).optional() });
@@ -268,6 +298,40 @@ export type PilotSelfFeedbackReplyBody = z.infer<typeof PilotSelfFeedbackReplyBo
 
 export const PilotSelfFeedbackWritten = z.strictObject({ id: Id, version: z.int().min(1) });
 export type PilotSelfFeedbackWritten = z.infer<typeof PilotSelfFeedbackWritten>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Self feedback questions (decision P10; API-386 to API-389): admins only
+
+/** One active question of a set, with the version an update is based on. `position` is from 1, in order. */
+export const PilotSfQuestion = z.strictObject({ id: Id, text: z.string().min(1).max(PILOT_SF_QUESTION_MAX), position: z.int().min(1), version: z.int().min(1) });
+export type PilotSfQuestion = z.infer<typeof PilotSfQuestion>;
+/** A department with the questions of its own set: `own` is false (and `questions` empty) while it uses the company's. */
+export const PilotSfDepartmentSet = z.strictObject({
+  department: z.strictObject({ id: Id, name: z.string().min(1).max(120) }),
+  own: z.boolean(),
+  questions: z.array(PilotSfQuestion).max(PILOT_SF_QUESTIONS_MAX),
+});
+export type PilotSfDepartmentSet = z.infer<typeof PilotSfDepartmentSet>;
+/** API-386: the company set, and every department (as API-378 lists them) with its own set if it has one. Active questions only. */
+export const PilotSfQuestionSets = z.strictObject({
+  company: z.array(PilotSfQuestion).max(PILOT_SF_QUESTIONS_MAX),
+  departments: z.array(PilotSfDepartmentSet).max(500),
+});
+export type PilotSfQuestionSets = z.infer<typeof PilotSfQuestionSets>;
+/** API-387: adds a question at the end of a set (`departmentId` null is the company set). 409 `uses_company_questions`, 409 `too_many_questions`. */
+export const PilotSfQuestionCreateBody = z.strictObject({ departmentId: Id.nullable(), text: z.string().trim().min(1).max(PILOT_SF_QUESTION_MAX) });
+export type PilotSfQuestionCreateBody = z.infer<typeof PilotSfQuestionCreateBody>;
+/**
+ * API-388: one change to a question, with the version it was based on: new text, one place up or down, or delete (`archived: true`).
+ * 409 `last_question` when it is the last active question of its set; CONFLICT_STALE when the version is not the row's.
+ */
+export const PilotSfQuestionUpdateBody = z
+  .strictObject({ version: z.int().min(1), text: z.string().trim().min(1).max(PILOT_SF_QUESTION_MAX).optional(), move: z.enum(['up', 'down']).optional(), archived: z.literal(true).optional() })
+  .refine((b) => [b.text, b.move, b.archived].filter((v) => v !== undefined).length === 1, 'exactly one change');
+export type PilotSfQuestionUpdateBody = z.infer<typeof PilotSfQuestionUpdateBody>;
+/** API-389: `own` copies the company's active questions into the department (409 `has_own_questions` if it has its own); `company` deletes its own set. */
+export const PilotSfDepartmentModeBody = z.strictObject({ mode: z.enum(['own', 'company']) });
+export type PilotSfDepartmentModeBody = z.infer<typeof PilotSfDepartmentModeBody>;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The catalogue
@@ -292,6 +356,10 @@ export const PILOT_SELF_FEEDBACK_ENDPOINTS = {
   'API-383': { id: 'API-383', method: 'POST', path: '/api/v1/pilot/self-feedback/requests', body: PilotSelfFeedbackRequestBody, response: PilotSelfFeedbackWritten },
   'API-384': { id: 'API-384', method: 'POST', path: '/api/v1/pilot/self-feedback/requests/:id/withdraw', params: PilotKpiParams, response: PilotSelfFeedbackWritten },
   'API-385': { id: 'API-385', method: 'POST', path: '/api/v1/pilot/self-feedback/:id/reply', params: PilotKpiParams, body: PilotSelfFeedbackReplyBody, response: PilotSelfFeedbackWritten },
+  'API-386': { id: 'API-386', method: 'GET', path: '/api/v1/pilot/self-feedback/questions', response: PilotSfQuestionSets },
+  'API-387': { id: 'API-387', method: 'POST', path: '/api/v1/pilot/self-feedback/questions', body: PilotSfQuestionCreateBody, response: PilotWritten },
+  'API-388': { id: 'API-388', method: 'POST', path: '/api/v1/pilot/self-feedback/questions/:id/update', params: PilotKpiParams, body: PilotSfQuestionUpdateBody, response: PilotWritten },
+  'API-389': { id: 'API-389', method: 'POST', path: '/api/v1/pilot/departments/:id/self-feedback-questions', params: PilotDepartmentParams, body: PilotSfDepartmentModeBody, response: PilotSfDepartmentSet },
 } as const satisfies Record<string, WsEndpoint>;
 
 /** Everything the pilot serves beyond the workspace modules it keeps. */

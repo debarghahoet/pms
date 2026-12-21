@@ -57,6 +57,19 @@
     gap: var(--space-4);                                      /* header to body */
   }
 
+  /* a rating in the preview's table: the chip, then the period it is for (as in My KPIs) */
+  .rating {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .ratedFor {
+    flex: none;
+    white-space: pre;
+  }
+
   .cardTitle {
     margin: 0;
     font-family: var(--text-card-title-family);

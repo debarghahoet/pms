@@ -5,8 +5,10 @@ import {
   PILOT_SELF_FEEDBACK_ENDPOINTS,
   type PilotKpiView,
   type PilotSelfFeedback,
+  type PilotSelfFeedbackAnswers,
   type PilotSelfFeedbackMine,
   type PilotSelfFeedbackPerson,
+  type PilotSfQuestionRef,
   type PilotTeam,
 } from '@pms/contracts/api';
 import { toast } from '@pms/ui';
@@ -19,7 +21,17 @@ export const REPORT = wsPerson(2, 'Tech Engineer A', { designation: 'Engineer' }
 export const MANAGER = wsPerson(3, 'Tech Manager A');
 const ref = (p: { id: string; displayName: string }) => ({ id: p.id, displayName: p.displayName });
 
-export const ANSWERS = { wentWell: 'Shipped the retry service.', hard: 'Alert ownership was unclear.', grow: 'Writing design notes earlier.' };
+/** The company's three questions, as API-380 gives them, and the answers to them as the person types them (by question id). */
+export const QUESTIONS: PilotSfQuestionRef[] = [
+  { id: fakeId(301), text: 'What went well?' },
+  { id: fakeId(302), text: 'What was hard?' },
+  { id: fakeId(303), text: 'What do you want to get better at?' },
+];
+export const ANSWER_TEXTS = ['Shipped the retry service.', 'Alert ownership was unclear.', 'Writing design notes earlier.'];
+/** The same, as stored: one entry for each question, with its text at the time. */
+export const ANSWERS: PilotSelfFeedbackAnswers = QUESTIONS.map((q, i) => ({ questionId: q.id, question: q.text, answer: ANSWER_TEXTS[i]! }));
+/** What the form sends for them. */
+export const ANSWER_INPUTS = QUESTIONS.map((q, i) => ({ questionId: q.id, answer: ANSWER_TEXTS[i]! }));
 
 /** A submission by the report; `reply` makes it replied to. */
 export function submitted(n: number, patch: Partial<PilotSelfFeedback> = {}): PilotSelfFeedback {
@@ -55,7 +67,7 @@ export const OPEN: PilotSelfFeedback = {
 export const REPLY = { comment: 'Thank you. Alert ownership is yours from Monday.', by: ref(MANAGER), at: '2026-12-04T05:30:00.000Z' };
 
 export const mineAnswer = (mine: Partial<PilotSelfFeedbackMine> = {}) =>
-  on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-380'], (): PilotSelfFeedbackMine => ({ open: null, items: [], ...mine }));
+  on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-380'], (): PilotSelfFeedbackMine => ({ open: null, items: [], questions: QUESTIONS, ...mine }));
 
 export const personAnswer = (view: Partial<PilotSelfFeedbackPerson> | (() => Partial<PilotSelfFeedbackPerson>)) =>
   on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-382'], (): PilotSelfFeedbackPerson => ({ person: REPORT, open: null, items: [], canAsk: true, canReply: true, ...(typeof view === 'function' ? view() : view) }));

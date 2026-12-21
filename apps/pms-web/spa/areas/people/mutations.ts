@@ -3,6 +3,9 @@
 // A write that changes a person invalidates every read of the area (`PEOPLE_READS`).
 import {
   PILOT_ORG_ENDPOINTS,
+  PILOT_SELF_FEEDBACK_ENDPOINTS,
+  type PilotSfQuestion,
+  type PilotSfQuestionUpdateBody,
   type PilotOrgPodDeleteResult,
   type PilotOrgSlashResult,
   type PilotOverrideField,
@@ -18,8 +21,10 @@ import {
 } from '@pms/contracts/api';
 import type { UseMutationResult } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
+import { PILOT_READS } from '../../shared/pilotKpis.ts';
+import { useWorkspace } from '../../shared/workspace.ts';
 import { useWrite } from '../../shared/write.ts';
-import { PEOPLE_READS } from './queries.ts';
+import { PEOPLE_READS, SF_QUESTIONS_KEY } from './queries.ts';
 
 type Done<TData, TVariables> = (data: TData, variables: TVariables) => void | Promise<void>;
 type Person = { readonly id: string };
@@ -193,4 +198,45 @@ export const useDeactivateAndMove = (onDone?: Done<PilotOrgSlashResult, { person
     (api, { personId }: { personId: string }, idempotencyKey) =>
       api.request(PILOT_ORG_ENDPOINTS['API-399'], { params: { personId }, idempotencyKey }).then((answer) => answer.data),
     options(onDone),
+  );
+
+// ---------------------------------------------------------------------------------------------------------------
+// The pilot's self feedback questions (decision P10; API-387 to API-389), an admin's writes. A refused one also reads the sets again:
+// they may have changed under the drawer.
+
+function useSfWrite<V, D>(send: (api: ApiClient, variables: V, key: string) => Promise<D>, onDone: Done<D, V>) {
+  const { queryClient } = useWorkspace();
+  return useWrite<V, D>(
+    (api, variables, key) =>
+      send(api, variables, key).catch(async (error: unknown) => {
+        await queryClient.invalidateQueries({ queryKey: SF_QUESTIONS_KEY });
+        throw error;
+      }),
+    { invalidates: PILOT_READS, onDone },
+  );
+}
+
+/** Adds a question at the end of a set; `departmentId` null is the company's (API-387). */
+export const useAddQuestion = (onDone: () => void) =>
+  useSfWrite((api, body: { departmentId: string | null; text: string }, key) => api.request(PILOT_SELF_FEEDBACK_ENDPOINTS['API-387'], { body, idempotencyKey: key }).then((answer) => answer.data), onDone);
+
+/** One change to a question: new text, one place up or down, or delete. */
+export type QuestionChange = { question: PilotSfQuestion } & ({ text: string } | { move: 'up' | 'down' } | { archived: true });
+
+/** Edits, moves or deletes one question, with the version it read (API-388). */
+export const useChangeQuestion = (onDone: (variables: QuestionChange) => void) =>
+  useSfWrite(
+    (api, { question, ...change }: QuestionChange, key) => {
+      const body: PilotSfQuestionUpdateBody = { version: question.version, ...change };
+      return api.request(PILOT_SELF_FEEDBACK_ENDPOINTS['API-388'], { params: { id: question.id }, body, idempotencyKey: key }).then((answer) => answer.data);
+    },
+    (_data, variables) => onDone(variables),
+  );
+
+/** A department takes a copy of the company's questions as its own, or goes back to the company's (API-389). */
+export const useSetMode = (onDone: (variables: { departmentId: string; mode: 'own' | 'company' }) => void) =>
+  useSfWrite(
+    (api, variables: { departmentId: string; mode: 'own' | 'company' }, key) =>
+      api.request(PILOT_SELF_FEEDBACK_ENDPOINTS['API-389'], { params: { id: variables.departmentId }, body: { mode: variables.mode }, idempotencyKey: key }).then((answer) => answer.data),
+    (_data, variables) => onDone(variables),
   );

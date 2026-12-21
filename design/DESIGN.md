@@ -85,6 +85,7 @@ colors:
   success-text: "{colors.green-700}"
   success-bg: "{colors.green-50}"
   success-border: "{colors.green-200}"
+  success-solid: "{colors.green-700}"
   warning-text: "{colors.amber-700}"
   warning-bg: "{colors.amber-50}"
   warning-border: "{colors.amber-200}"
