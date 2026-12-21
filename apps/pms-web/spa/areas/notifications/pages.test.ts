@@ -9,6 +9,7 @@ import { openApp } from '../../testing/app.ts';
 import { apiError, on, signedIn } from '../../testing/fakeWorker.ts';
 import { mineAnswer } from '../self-feedback/fixtures.ts';
 import { NOTIFICATIONS as COPY } from './copy.ts';
+import { RUN_REMINDERS as RUN } from './runCopy.ts';
 import { inboxAnswers, item, openPilot, posts, unreadOf, useNotificationsTestSetup } from './fixtures.ts';
 
 useNotificationsTestSetup();
@@ -290,7 +291,7 @@ describe('Notifications: the popover the bell opens', () => {
     await openPilot(signedIn(manager, inboxAnswers(ITEMS)), '/self-feedback');
     const dialog = await open();
     expect(within(dialog).getByRole('link', { name: COPY.panel.seeAll }).getAttribute('href')).toBe('/notifications');
-    expect(within(dialog).queryByRole('button', { name: COPY.run.button })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: RUN.button })).toBeNull();
     expect(within(dialog).queryByRole('link', { name: COPY.panel.emailSettings })).toBeNull();
   });
 
@@ -302,7 +303,7 @@ describe('Notifications: the popover the bell opens', () => {
     await openPilot(worker, '/self-feedback');
     const dialog = await open();
     expect(within(dialog).getByRole('link', { name: COPY.panel.emailSettings }).getAttribute('href')).toBe('/notifications#email-settings');
-    await click(within(dialog).getByRole('button', { name: COPY.run.button }));
+    await click(within(dialog).getByRole('button', { name: RUN.button }));
     expect(await within(dialog).findByText('2 reminders made, 6 cleared, 1 email handled')).toBeTruthy();
     expect(posts(worker, '/api/v1/pilot/notify/run')).toHaveLength(1);
   });

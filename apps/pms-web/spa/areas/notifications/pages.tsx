@@ -12,6 +12,7 @@ import { Dash } from '../_kit/dash.tsx';
 import { NotificationsList } from './components/NotificationsList.tsx';
 import { RunReminders } from './components/RunReminders.tsx';
 import { NOTIFICATIONS as COPY } from './copy.ts';
+import { RUN_REMINDERS as RUN } from './runCopy.ts';
 import { EmailSettingsPanel } from './EmailSettingsPanel.tsx';
 import { isUnread, notificationsHref } from './model.ts';
 import { useMarkRead, useReadAll } from './mutations.ts';
@@ -55,7 +56,7 @@ export function NotificationsPage(): ReactNode {
           viewOnly={viewOnly}
         />
         {admin && import.meta.env.MODE !== 'production' ? (
-          <Card as="section" padding="sm" icon="bell" heading={COPY.run.heading}>
+          <Card as="section" padding="sm" icon="bell" heading={RUN.heading}>
             <RunReminders env={env} />
           </Card>
         ) : null}

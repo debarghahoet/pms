@@ -33,15 +33,6 @@ export const NOTIFICATIONS = {
     seeAll: 'See all',
     emailSettings: 'Email settings',
   },
-  /** "Run reminders now" (admins, never in production): the button, and the one line it says after a run. */
-  run: {
-    heading: 'Reminders',
-    button: 'Run reminders now',
-    running: 'Running…',
-    result: (made: number, settled: number, emailed: number): string =>
-      `${plural(made, 'reminder', 'reminders')} made, ${settled} cleared, ${plural(emailed, 'email', 'emails')} handled`,
-    failed: "Reminders couldn't be run.",
-  },
   /** The row's words: a state, said once. */
   unread: 'Unread',
   done: 'Done',

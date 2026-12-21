@@ -48,7 +48,8 @@ export function BellPanel({ placement, label, bell, bar, children }: BellPanelPr
     <Popover
       placement={onBar ? 'bottom start' : 'end top'}
       offset={onBar ? BAR_OFFSET : SIDEBAR_OFFSET}
-      {...(onBar && bar ? { triggerRef: bar } : {})}
+      // under the bar it is the bar's own width, edge to edge: React Aria's 12 of room at the window's edges would push it off the screen
+      {...(onBar && bar ? { triggerRef: bar, containerPadding: 0 } : {})}
       className={cx(styles.popover, onBar ? styles.onBar : styles.onSidebar)}
     >
       <Dialog aria-label={label} className={cx(styles.panel)} data-component="bell-panel" data-placement={placement}>

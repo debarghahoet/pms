@@ -106,10 +106,8 @@
   .go {
     color: var(--color-text-muted);
   }
-}
 
-/* The list's shared parts (components/NotificationsList.tsx; ui-standards 3.1a, 3.8a). */
-@layer components {
+  /* The list's shared parts (components/NotificationsList.tsx; ui-standards 3.1a, 3.8a). */
   /* the switch row: the Unread/All switch at the start, "Mark all read" at the end, one line at every width (it never wraps, the button never takes a row) */
   .switchRow {
     display: flex;
@@ -145,11 +143,9 @@
   .fill {
     block-size: 100%;
   }
-}
 
-/* The bell's popover (components/NotificationsPanel.tsx; ui-standards 3.8a): a header line, the shared list, a foot. It sits 8 inside the popover's own
+  /* The bell's popover (components/NotificationsPanel.tsx; ui-standards 3.8a): a header line, the shared list, a foot. It sits 8 inside the popover's own
    4, so its content is 12 from the edge; sections are 12 apart (items). */
-@layer components {
   .panel {
     display: flex;
     flex: 1 1 auto;
