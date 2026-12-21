@@ -29,7 +29,8 @@ describe('the reminders, the inbox and the writes that settle them', () => {
     expect(await bell(A1())).toBe(0);
     expect(await bell(MGR())).toBe(0);
 
-    expect(await runNow()).toEqual({ today: '2026-12-09', made: 2, settled: 0, emailed: 0 });
+    // one email each for the person and the manager, captured: nothing sends where no SMTP is set (email.ts)
+    expect(await runNow()).toEqual({ today: '2026-12-09', made: 2, settled: 0, emailed: 2 });
     expect(await bell(A1())).toBe(1);
     expect(await bell(MGR())).toBe(1);
     expect((await inbox(A1())).items).toEqual([

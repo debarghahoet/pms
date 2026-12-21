@@ -1,9 +1,9 @@
 // The notify seam (P12) on a database as production starts: an item is made once for its dedupe key, settled once (the version trigger
-// holds), purged after 90 days; "done" read in SQL and in code agree; the stub routes answer NOT_FOUND `not_built` until they are built.
+// holds), purged after 90 days; "done" read in SQL and in code agree; every notify route is built (none is a stub any more).
 // Synthetic people only.
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { PilotNotificationKind } from '@pms/contracts/api';
+import { PILOT_NOTIFY_ENDPOINTS, type PilotNotificationKind } from '@pms/contracts/api';
 import type { IsoDate, IsoInstant } from '@pms/platform/time';
 import { prepare } from '@pms/workspace';
 import { call, createTestOrg, NOW, rows, type TestOrg } from '../../workspace/core/testkit.ts';
@@ -75,11 +75,12 @@ describe('done, read on the fly', () => {
   });
 });
 
-describe('the stub routes', () => {
-  it('answer NOT_FOUND not_built until their builder writes them (the inbox and the run are built: see inbox.worker.test.ts and reminders.worker.test.ts)', async () => {
+describe('the routes', () => {
+  it('are all built: every notify endpoint has its route, and none answers NOT_FOUND not_built (each is tested in its own file)', async () => {
+    expect(notifyEndpoints.map((r) => r.contract.id).sort()).toEqual(Object.keys(PILOT_NOTIFY_ENDPOINTS).sort());
     const ctx = await org.ctx(org.admin);
-    for (const id of ['API-409']) {
-      await expect(call(notifyEndpoints, id, ctx), id).rejects.toMatchObject({ code: 'NOT_FOUND', reason: 'not_built' });
+    for (const id of ['API-405', 'API-406', 'API-409']) {
+      await expect(call(notifyEndpoints, id, ctx), id).resolves.toBeDefined();
     }
   });
 });

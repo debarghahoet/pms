@@ -75,6 +75,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM pilot_kpi_month'),
     env.DB.prepare('DELETE FROM pilot_kpi_rating'),
     env.DB.prepare('DELETE FROM pilot_kpi'),
+    env.DB.prepare(`DELETE FROM notification WHERE template_key IN ('PLT-01','PLT-02')`), // the pilot's email outbox (email.ts)
   ]);
 });
 
@@ -303,7 +304,8 @@ describe('API-411, run reminders now', () => {
   it('settles, makes today\'s reminders and flushes the outbox, and answers what it did (Wednesday 9 December)', async () => {
     await kpi(A1());
     await kpi(A2());
-    expect(await runNow(org.admin)).toEqual({ today: '2026-12-09', made: 3, settled: 0, emailed: 0 });
+    // three people owe something (A1 and A2 a check-in, their manager the ratings): one email each, captured here (no SMTP set)
+    expect(await runNow(org.admin)).toEqual({ today: '2026-12-09', made: 3, settled: 0, emailed: 3 });
     expect(await runNow(org.admin)).toEqual({ today: '2026-12-09', made: 0, settled: 0, emailed: 0 });
   });
 

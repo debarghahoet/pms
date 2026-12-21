@@ -1,0 +1,20 @@
+/* the Email panel: the sentence, the counts, the switch, 20 apart (the card level) */
+@layer components {
+  .panel {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  /* the sentence (or the failure) is one or two lines in every state, so the panel's height never depends on which one shows */
+  .slot {
+    min-block-size: calc(2 * var(--text-ui-lh));
+  }
+
+  .mode {
+    margin: 0;
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+    color: var(--color-text-muted);
+  }
+}
