@@ -2,7 +2,7 @@
 // department's positions are its own words for its roles. An edit sends only what changed, with the version it read.
 import { PILOT_POSITION_DESC_MAX, PILOT_POSITION_NAME_MAX, type PilotOrgTreeResponse, type PilotPosition } from '@pms/contracts/api';
 import { Button, Drawer, InlineMessage, NumberField, TextField, toast } from '@pms/ui';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { writeMessage } from '../../../shared/write.ts';
 import { FormStack } from '../components/frames.tsx';
@@ -18,19 +18,26 @@ export interface PositionDrawerProps {
   /** `new`, or the id of the position being edited. */
   value: string | undefined;
   tree: PilotOrgTreeResponse;
+  /** The department's positions, archived ones too; undefined while they load (the drawer waits). */
+  positions: readonly PilotPosition[] | undefined;
   onClose: () => void;
 }
 
-export function PositionDrawer({ isOpen, value, tree, onClose }: PositionDrawerProps): ReactNode {
+export function PositionDrawer({ isOpen, value, tree, positions, onClose }: PositionDrawerProps): ReactNode {
   const [pending, report] = usePendingFlag();
   const viewOnly = useViewOnly();
-  const position = value === undefined || value === 'new' ? null : (tree.positions.find((candidate) => candidate.id === value) ?? null);
+  const position = value === undefined || value === 'new' ? null : ((positions ?? []).find((candidate) => candidate.id === value) ?? null);
   const editing = position !== null;
+  // an id that is no position here (it was removed, or is another department's) is a closed drawer, never the Add form
+  const unknown = value !== undefined && value !== 'new' && positions !== undefined && position === null;
+  useEffect(() => {
+    if (isOpen && unknown) onClose();
+  }, [isOpen, unknown, onClose]);
   return (
     <Drawer
       title={editing ? W.editTitle : W.addTitle}
       description={W.help}
-      isOpen={isOpen}
+      isOpen={isOpen && !unknown && (value === 'new' || positions !== undefined)}
       onOpenChange={(open) => !open && onClose()}
       isDismissable={!pending}
       isKeyboardDismissDisabled={pending}
@@ -43,7 +50,7 @@ export function PositionDrawer({ isOpen, value, tree, onClose }: PositionDrawerP
         </>
       }
     >
-      {isOpen ? <PositionForm key={value} position={position} departmentId={tree.department.id} onClose={onClose} onPending={report} /> : null}
+      {isOpen && !unknown ? <PositionForm key={value} position={position} departmentId={tree.department.id} onClose={onClose} onPending={report} /> : null}
     </Drawer>
   );
 }

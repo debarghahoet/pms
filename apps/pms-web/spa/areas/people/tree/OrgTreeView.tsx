@@ -13,7 +13,7 @@ import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
 import { defaultDepartment, hrefWith, type PeopleSearch } from '../model.ts';
 import { useResetOrgOverride } from '../mutations.ts';
-import { pilotOrgTreeQuery } from '../queries.ts';
+import { pilotOrgTreeQuery, pilotPositionsQuery } from '../queries.ts';
 import { AssignDrawer } from './AssignDrawer.tsx';
 import { KekaEventsCard } from './KekaEventsCard.tsx';
 import { treeRows } from './orgRows.tsx';
@@ -24,7 +24,7 @@ import { PositionDrawer } from './PositionDrawer.tsx';
 import { PositionsCard } from './PositionsCard.tsx';
 import { RemovePodConfirm } from './RemovePodConfirm.tsx';
 import { DeactivateConfirm } from './TreeConfirms.tsx';
-import { buildOrgTree, parentKeys } from './treeModel.ts';
+import { buildOrgTree, namesOf, parentKeys } from './treeModel.ts';
 
 const W = PEOPLE.tree;
 
@@ -44,6 +44,11 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
 
   const query = useQuery({ ...pilotOrgTreeQuery(api, departmentId), enabled: departmentId !== '' });
   const tree = query.data;
+  // the last department's tree stays on screen while the next loads (keepPreviousData): nothing is written to it, so a drawer waits for the right one
+  const fresh = tree !== undefined && tree.department.id === departmentId;
+  const positionsQuery = useQuery({ ...pilotPositionsQuery(api, departmentId), enabled: departmentId !== '' && fresh });
+  // the list with archived positions, so one can be restored; if it cannot be read, the tree's own (active ones)
+  const positions = positionsQuery.data?.items.filter((item) => item.departmentId === departmentId) ?? (positionsQuery.isError && fresh ? tree.positions : undefined);
   const pod = useSearchOverlay('pod');
   const position = useSearchOverlay('position');
   const assign = useSearchOverlay('assign');
@@ -56,11 +61,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
   const nodes = useMemo(() => (tree === undefined ? [] : buildOrgTree(tree)), [tree]);
   const expanded = useMemo(() => new Set(parentKeys(nodes).filter((key) => !collapsed.has(key))), [nodes, collapsed]);
   const members = useMemo(() => new Map((tree?.members ?? []).map((m) => [m.personId, m])), [tree]);
-  const names = useMemo(() => {
-    const byId = new Map<string, string>((tree?.members ?? []).map((m) => [m.personId, m.displayName]));
-    for (const head of [tree?.department.head, ...(tree?.pods.map((p) => p.head) ?? [])]) if (head !== null && head !== undefined) byId.set(head.id, head.displayName);
-    return byId;
-  }, [tree]);
+  const names = useMemo(() => namesOf(tree), [tree]);
   const personHref = (id: string): string => hrefWith(search, { person: id, edit: undefined, add: undefined, pod: undefined, position: undefined, assign: undefined });
   const rows =
     tree === undefined
@@ -130,7 +131,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
           />
         </Card>
         <PositionsCard
-          positions={tree.positions}
+          positions={fresh ? positions : undefined}
           canManage={tree.canManage}
           viewOnly={viewOnly}
           onEdit={(target: PilotPosition) => position.open(target.id)}
@@ -138,9 +139,9 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
         />
       </DashRow>
       <KekaEventsCard />
-      <PodDrawer isOpen={pod.value !== undefined} value={pod.value} tree={tree} onClose={pod.close} />
-      <PositionDrawer isOpen={position.value !== undefined} value={position.value} tree={tree} onClose={position.close} />
-      <AssignDrawer isOpen={assign.value !== undefined} value={assign.value} tree={tree} onClose={assign.close} />
+      <PodDrawer isOpen={fresh && pod.value !== undefined} value={pod.value} tree={tree} onClose={pod.close} />
+      <PositionDrawer isOpen={fresh && position.value !== undefined} value={position.value} tree={tree} positions={positions} onClose={position.close} />
+      <AssignDrawer isOpen={fresh && assign.value !== undefined} value={assign.value} tree={tree} onClose={assign.close} />
       <DeactivateConfirm member={deactivating} tree={tree} onClose={() => setDeactivating(null)} />
       <RemovePodConfirm pod={removing} tree={tree} onClose={() => setRemoving(null)} />
     </Dash>

@@ -149,3 +149,10 @@ export function podParents(tree: PilotOrgTreeResponse, podId: string | null): Pi
   }
   return tree.pods.filter((pod) => !below.has(pod.id));
 }
+
+/** Names by id: the department's people, its head and its pods' heads (a head may work in another department, so is not a member). */
+export function namesOf(tree: PilotOrgTreeResponse | undefined): Map<string, string> {
+  const byId = new Map<string, string>((tree?.members ?? []).map((m) => [m.personId, m.displayName]));
+  for (const head of [tree?.department.head, ...(tree?.pods.map((p) => p.head) ?? [])]) if (head !== null && head !== undefined) byId.set(head.id, head.displayName);
+  return byId;
+}

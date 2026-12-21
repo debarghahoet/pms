@@ -108,6 +108,12 @@
   .skeletonRow[data-level="3"] {
     --level: 3;
   }
+  /* below 600 px the loaded rows step 16 a level with an 8 gap after the toggle: the bars start where the names do */
+  @media (width < 600px) {
+    .skeletonRow {
+      padding-inline-start: calc(var(--space-2) + var(--size-target-min) + var(--space-2) + (var(--level) - 1) * var(--space-4));
+    }
+  }
   .skeletonRow > :last-child {
     font-size: var(--text-xs);
     line-height: var(--text-xs-lh);

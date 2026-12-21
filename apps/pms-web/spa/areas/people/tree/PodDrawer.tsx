@@ -2,7 +2,7 @@
 // sits under. An edit sends only what changed. The footer holds the one primary button, which submits the form by its id.
 import { PILOT_POD_NAME_MAX, type PilotOrgTreeResponse, type PilotOrgUnitNode } from '@pms/contracts/api';
 import { Button, ComboBox, type ComboBoxItem, Drawer, InlineMessage, TextField, toast } from '@pms/ui';
-import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { writeMessage } from '../../../shared/write.ts';
@@ -28,11 +28,16 @@ export function PodDrawer({ isOpen, value, tree, onClose }: PodDrawerProps): Rea
   const viewOnly = useViewOnly();
   const pod = value === undefined || value === 'new' ? null : (tree.pods.find((candidate) => candidate.id === value) ?? null);
   const editing = pod !== null;
+  // an id that is no pod here (it was removed) is a closed drawer, never the Add form
+  const unknown = value !== undefined && value !== 'new' && pod === null;
+  useEffect(() => {
+    if (isOpen && unknown) onClose();
+  }, [isOpen, unknown, onClose]);
   return (
     <Drawer
       title={editing ? W.editTitle : W.addTitle}
       description={W.help}
-      isOpen={isOpen}
+      isOpen={isOpen && !unknown}
       onOpenChange={(open) => !open && onClose()}
       isDismissable={!pending}
       isKeyboardDismissDisabled={pending}
@@ -45,7 +50,7 @@ export function PodDrawer({ isOpen, value, tree, onClose }: PodDrawerProps): Rea
         </>
       }
     >
-      {isOpen ? <PodForm key={value} pod={pod} tree={tree} onClose={onClose} onPending={report} /> : null}
+      {isOpen && !unknown ? <PodForm key={value} pod={pod} tree={tree} onClose={onClose} onPending={report} /> : null}
     </Drawer>
   );
 }

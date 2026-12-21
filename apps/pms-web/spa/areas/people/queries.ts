@@ -75,6 +75,13 @@ export const pilotOrgTreeQuery = (api: ApiClient, departmentId: string) =>
     placeholderData: keepPreviousData,
   });
 
+/** A department's positions with the archived ones (API-394), so an archived position can be restored. Admin only, like the tree. */
+export const pilotPositionsQuery = (api: ApiClient, departmentId: string) =>
+  queryOptions({
+    queryKey: ['people', 'pilot-positions', departmentId] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-394'], { query: { departmentId, includeArchived: 'true' }, signal })).data,
+  });
+
 /** Recent Keka webhook ingestion events (API-400). */
 export const pilotKekaEventsQuery = (api: ApiClient) =>
   queryOptions({

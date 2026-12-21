@@ -23,6 +23,8 @@ const POSITIONS: readonly DataTableColumn<never>[] = [
   { id: 'name', header: W.positions.columns.name, width: '50%', cell: () => null },
   { id: 'level', header: W.positions.columns.level, align: 'end', cell: () => null },
   { id: 'people', header: W.positions.columns.people, align: 'end', cell: () => null },
+  // the loaded card's last column (the tree is for admins, who always have it): without it the Level and People headings would move on arrival
+  { id: 'actions', header: W.positions.columns.actions, hideHeader: true, align: 'end', width: '48px', cell: () => null },
 ];
 const KEKA: readonly DataTableColumn<never>[] = [
   { id: 'event', header: W.keka.columns.event, width: '50%', cell: () => null },

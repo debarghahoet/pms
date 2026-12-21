@@ -558,6 +558,16 @@ export const PEOPLE = {
       edit: 'Edit position',
       archive: 'Archive position',
       restore: 'Restore position',
+      archiveConfirm: {
+        title: (name: string): string => `Archive ${name}?`,
+        body: (people: number): string =>
+          people === 0
+            ? 'Nobody holds it. It leaves the list, and you can restore it from here.'
+            : `${people === 1 ? '1 person holds' : `${formatCount(people)} people hold`} it. They keep it, but it stops showing on their rows until you restore it.`,
+        keep: 'Keep position',
+        confirm: 'Archive position',
+        working: 'Archiving…',
+      },
     },
     keka: {
       heading: 'Keka updates',
