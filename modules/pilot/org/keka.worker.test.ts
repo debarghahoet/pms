@@ -255,6 +255,14 @@ describe('applying an employee', () => {
     expect((await personBy('K-RA2'))!.department_id).toBe(deptB);
   });
 
+  it('does not treat names on every object as event types', async () => {
+    const keka = fakeKeka();
+    for (const t of ['constructor', 'Constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(await deliver(keka, t, 'K-100'), t).toMatchObject({ status: 'needs_review', ignored: true });
+    }
+    expect(keka.calls).toEqual([]);
+  });
+
   it('records an event type it does not know as ignored, without asking Keka', async () => {
     const keka = fakeKeka();
     const out = await deliver(keka, 'Employee Birthday', 'K-100');

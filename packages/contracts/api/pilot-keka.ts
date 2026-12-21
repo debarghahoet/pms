@@ -23,8 +23,9 @@ function spelledRight(raw: unknown): unknown {
 export const PilotKekaWebhookBody = z.preprocess(
   spelledRight,
   z.strictObject({
-    // The id goes into a request path, so it is held to the characters an id has.
-    employeeIdentifier: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9._:-]+$/),
+    // The id goes into a request path, so it is held to the characters an id has, and never to dots alone (`.` and `..`
+    // are path segments that URL normalisation resolves away, so they would fetch the employee list or the API root).
+    employeeIdentifier: z.string().trim().min(1).max(100).regex(/^(?!\.+$)[A-Za-z0-9._:-]+$/),
     eventType: z.string().trim().min(1).max(80),
     subDomain: z.string().trim().min(1).max(255),
   }),

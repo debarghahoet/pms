@@ -160,7 +160,9 @@ export const KEKA_EVENT_KINDS: Readonly<Record<string, PilotKekaEventKind>> = {
 };
 
 export function classifyKekaEvent(eventType: string): PilotKekaEventKind | null {
-  return KEKA_EVENT_KINDS[eventType.toLowerCase().replace(/[^a-z0-9]/g, '')] ?? null;
+  const key = eventType.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // An own key only: 'constructor' and 'toString' are on every object and are not event names.
+  return Object.hasOwn(KEKA_EVENT_KINDS, key) ? (KEKA_EVENT_KINDS[key] ?? null) : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
