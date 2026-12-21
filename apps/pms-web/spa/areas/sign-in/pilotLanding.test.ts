@@ -26,6 +26,15 @@ describe('the pilot sign-in page', () => {
     expect(screen.getByText(SIGN_IN_PAGE.note)).toBeTruthy();
   });
 
+  it('calls the monthly entry a check-in, never a note, and promises no fixed month: a KPI may be checked in every 2 months or quarterly (P12)', async () => {
+    const words = JSON.stringify([PILOT_SIGN_IN_PAGE, PILOT_MODULES, PILOT_STEPS, PILOT_AUDIENCES]);
+    expect(words).not.toMatch(/\bnotes?\b/i);
+    expect(JSON.stringify([PILOT_SIGN_IN_PAGE.lead, PILOT_MODULES, PILOT_STEPS, PILOT_AUDIENCES])).not.toMatch(/each month|every month/i); // the headline's "how each month is going" is about progress, not a cadence
+    await openApp('/sign-in', signedOut(), 'pilot');
+    expect(page()).not.toMatch(/\bnotes?\b/i);
+    expect(page()).toMatch(/check-ins?/);
+  });
+
   it('has no goals, OKRs or 1:1s anywhere on it; the full product has them', async () => {
     await openApp('/sign-in', signedOut(), 'pilot');
     expect(page()).not.toMatch(/goals?|okr|1:1/i);

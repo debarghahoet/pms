@@ -84,7 +84,7 @@ export const KPI_DRAWER = {
   /** The manager's rating for a period. */
   rating: {
     heading: (period: string): string => `Rate ${periodName(period)}`,
-    theirNote: (name: string, month: string): string => `${name}'s check-in for ${monthLabel(month)}`,
+    theirNote: (name: string, block: string): string => `${name}'s check-in for ${block}`,
     noNote: 'No check-in written yet.',
     comment: 'Your comment',
     commentHelp: 'Optional. They see it as soon as you save.',

@@ -1,11 +1,12 @@
 // The admin's "Email" panel at the foot of the Notifications page (P12; API-409 and API-410): what the site does with email in one sentence,
-// the outbox's counts of the pilot's emails, and the pause switch (pausing asks first; resuming does not). The page renders it for admins
+// the outbox's counts of the pilot's emails, and the sending choice, "On" or "Paused" (pausing asks first; resuming does not). The page renders it for admins
 // without props, so it reads for itself. Its boxes are the same loading, loaded and failed: the sentence holds two lines, the counts always
 // show five figures, and the switch is always there.
-import { Button, Card, Checkbox, Dialog, InlineMessage, SkeletonBar, SummaryList, type SummaryItem, useSkeleton } from '@pms/ui';
+import { Button, Card, Dialog, InlineMessage, Radio, RadioGroup, SkeletonBar, SummaryList, type SummaryItem, useSkeleton } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { formatCount } from '../../format.ts';
+import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
 import { writeMessage } from '../../shared/write.ts';
 import { EMAIL_SETTINGS as COPY } from './emailCopy.ts';
 import { useEmailSettings, usePauseEmail } from './emailSettings.ts';
@@ -18,9 +19,11 @@ export function EmailSettingsPanel(): ReactNode {
   const [confirming, setConfirming] = useState(false);
   const pause = usePauseEmail(() => setConfirming(false));
   const resume = usePauseEmail();
+  const viewOnly = useViewOnly();
   const loading = settings.isPending;
   const skeleton = useSkeleton(loading);
   const data = settings.data;
+  const busy = pause.isPending || resume.isPending;
 
   const sentence = settings.isError ? null : data === undefined ? <SkeletonBar width="70%" /> : data.emailPaused ? COPY.mode.paused : COPY.mode[data.mode];
   const items: SummaryItem[] = ORDER.map((status) => ({
@@ -35,20 +38,26 @@ export function EmailSettingsPanel(): ReactNode {
           {settings.isError ? <InlineMessage variant="error">{COPY.failed}</InlineMessage> : <p className={styles.mode}>{sentence}</p>}
         </div>
         <SummaryList variant="tiles" items={items} />
-        <Checkbox
+        <RadioGroup
           label={COPY.pause.label}
-          description={COPY.pause.description}
-          isSelected={data?.emailPaused ?? false}
-          onChange={(selected) => {
-            if (data === undefined) return;
-            if (selected) {
+          description={viewOnly ? COPY.pause.viewOnly : resume.isPending ? COPY.pause.switching : COPY.pause.description}
+          // unknown while the settings load or failed: nothing is chosen; while resuming the choice shows where it is going
+          value={data === undefined ? '' : resume.isPending ? 'on' : data.emailPaused ? 'paused' : 'on'}
+          onChange={(choice) => {
+            if (data === undefined || viewOnly || busy) return;
+            if (choice === 'paused' && !data.emailPaused) {
               pause.reset();
               setConfirming(true);
+            } else if (choice === 'on' && data.emailPaused) {
+              resume.reset();
+              resume.mutate(false);
             }
-            else resume.mutate(false);
           }}
           {...(resume.isError ? { errorMessage: writeMessage(resume.error, COPY.pause.notSaved) ?? COPY.pause.notSaved } : {})}
-        />
+        >
+          <Radio value="on">{COPY.pause.on}</Radio>
+          <Radio value="paused">{COPY.pause.paused}</Radio>
+        </RadioGroup>
       </div>
       <Dialog
         variant="confirm"
@@ -64,7 +73,7 @@ export function EmailSettingsPanel(): ReactNode {
             <Button slot="close" autoFocus>
               {COPY.confirm.keep}
             </Button>
-            <Button variant="primary" isPending={pause.isPending} pendingLabel={COPY.confirm.going} onPress={() => pause.mutate(true)}>
+            <Button variant="primary" isPending={pause.isPending} pendingLabel={COPY.confirm.going} {...viewOnlyProps(viewOnly)} onPress={() => !viewOnly && pause.mutate(true)}>
               {COPY.confirm.go}
             </Button>
           </>

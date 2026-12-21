@@ -4,20 +4,20 @@ import type { IconName } from '@pms/ui';
 
 export const PILOT_SIGN_IN_PAGE = {
   headline: 'Your KPIs, and how each month is going.',
-  lead: 'Your manager agrees KPIs with you. Each month you write a short note, and they rate each period.',
+  lead: 'Your manager agrees KPIs with you. You write short check-ins on them, and they rate each period.',
 } as const;
 
 export const PILOT_MODULES: readonly { icon: IconName; title: string; text: string }[] = [
-  { icon: 'target', title: 'My KPIs', text: 'Your KPIs, a note each month and your ratings.' },
+  { icon: 'target', title: 'My KPIs', text: 'Your KPIs, your check-ins and your ratings.' },
   { icon: 'user', title: 'My team', text: 'Your reports’ KPIs, and the ratings to give.' },
   { icon: 'message', title: 'Self feedback', text: 'Tell your manager how things are going.' },
 ];
 
 export const PILOT_STEPS_SECTION = { title: 'How it runs' } as const;
-export const PILOT_STEPS = ['Agree KPIs', 'Write a note each month', 'Your manager rates each period', 'Share self feedback'] as const;
+export const PILOT_STEPS = ['Agree KPIs', 'Write your check-ins', 'Your manager rates each period', 'Share self feedback'] as const;
 
 export const PILOT_AUDIENCES: readonly { title: string; points: readonly string[] }[] = [
-  { title: 'Employees', points: ['See the KPIs you work on', 'Write a short note each month', 'Add KPIs of your own'] },
+  { title: 'Employees', points: ['See the KPIs you work on', 'Write a short check-in when it is due', 'Add KPIs of your own'] },
   { title: 'Managers', points: ['Agree KPIs with each report', 'Rate each KPI at the end of its period', 'Ask for self feedback'] },
   { title: 'Admins', points: ['Add people and set up teams', 'Set how often each team is rated', 'Keep the reporting lines right'] },
 ];

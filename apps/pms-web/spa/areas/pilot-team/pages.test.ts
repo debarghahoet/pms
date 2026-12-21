@@ -102,6 +102,19 @@ describe("A report's page (pilot)", () => {
     await waitFor(() => expect(saved).toEqual([{ params: { id: REPORT.assigned[0]?.id, periodId: '2026-Q4' }, body: { level: 3, comment: 'A good quarter.' } }]));
   });
 
+  it("rates against the check-in written in any month of its block: a quarterly one written in November counts for Oct–Dec, and the block is named", async () => {
+    const quarterly = viewOf({
+      isSelf: false,
+      canRate: true,
+      assigned: [kpi(1, 'Keep review turnaround under a day', { period: 'quarterly', checkin: 'quarterly', ratingOpen: ['2026-Q4'], notes: [{ month: '2026-11', comment: 'Reviews are quick.', at: '2026-11-20T05:30:00.000Z' }] })],
+    });
+    await open(`/team/${ENGINEER.id}?kpi=${quarterly.assigned[0]?.id}`, answers(quarterly));
+    const drawer = await screen.findByRole('dialog', { name: 'Keep review turnaround under a day' });
+    expect(drawer.textContent).toContain(KPI_DRAWER.rating.theirNote('Tech Engineer A', 'Oct–Dec 2026'));
+    expect(drawer.textContent).toContain('Reviews are quick.');
+    expect(drawer.textContent).not.toContain(KPI_DRAWER.rating.noNote);
+  });
+
   it("assigns a KPI to the report from the header action, with the person's team period and check-ins to start with", async () => {
     const made: unknown[] = [];
     const create = on(PILOT_KPI_ENDPOINTS['API-372'], ({ body }) => (made.push(body), { id: fakeId(300), version: 1 }));
