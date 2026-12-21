@@ -1,8 +1,8 @@
-// Self feedback (API-380 to API-385; paths under /api/v1/pilot). A person's direct manager may ask for it (one open request at a
+// Self feedback (API-380 to API-385; its admin-set questions are questions.ts; paths under /api/v1/pilot). A person's direct manager may ask for it (one open request at a
 // time, with an optional note) and withdraw the request; the person answers it, or gives self feedback unasked at any time; once
 // submitted it is read-only, and the direct manager replies once and may edit the reply. The person, their manager chain and
 // admins read it. Anyone else gets NOT_FOUND, as for an id that does not exist; FORBIDDEN is for someone who may see it but not do this.
-import { PILOT_SELF_FEEDBACK_ENDPOINTS } from '@pms/contracts/api';
+import { PILOT_SELF_FEEDBACK_ENDPOINTS, type PilotSelfFeedbackAnswers } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import { AppError } from '@pms/platform/errors';
 import {
@@ -24,6 +24,7 @@ import {
   loadRow,
   openRequestOf,
   present,
+  questionsOf,
   sealAnswers,
   sealNote,
   sealReply,
@@ -37,6 +38,20 @@ const requestOpen = () => new AppError('CONFLICT_STATE', { details: { reason: 'r
 /** The request was answered or withdrawn while the person had it open. */
 const requestClosed = () => new AppError('CONFLICT_STATE', { details: { reason: 'request_closed' }, reason: 'pilot_self_feedback_request_closed' });
 
+/** The questions the person was answering are not the ones they have now (an admin changed them): they reload to see the new ones. */
+const questionsChanged = () => new AppError('CONFLICT_STATE', { details: { reason: 'questions_changed' }, reason: 'pilot_self_feedback_questions_changed' });
+
+/**
+ * The answers to store (decision P10): the body must answer exactly the person's current questions, each once; the stored entries keep
+ * each question's text as it is now, in the set's order.
+ */
+async function snapshotOf(ctx: WsContext, personId: string, given: readonly { questionId: string; answer: string }[]): Promise<PilotSelfFeedbackAnswers> {
+  const questions = await questionsOf(ctx, personId);
+  const byId = new Map(given.map((a) => [a.questionId, a.answer]));
+  if (byId.size !== given.length || given.length !== questions.length || questions.some((q) => !byId.has(q.id))) throw questionsChanged();
+  return questions.map((q) => ({ questionId: q.id, question: q.text, answer: byId.get(q.id) as string }));
+}
+
 /** The version a write left on a row. */
 const versionOf = async (ctx: WsContext, id: string): Promise<number> => (await loadRow(ctx, id))?.version ?? 1;
 
@@ -48,7 +63,7 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
       const me = ctx.actor.personId;
       const [open, items] = await Promise.all([openRequestOf(ctx, me), submissionsOf(ctx, me)]);
       const [openOut] = await present(ctx, open === null ? [] : [open]);
-      return { open: openOut ?? null, items: await present(ctx, items) };
+      return { open: openOut ?? null, items: await present(ctx, items), questions: await questionsOf(ctx, me) };
     },
     { content: true },
   ),
@@ -59,9 +74,10 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
     async (ctx, { body }) => {
       const me = ctx.actor.personId;
       const audited = (id: string, when?: typeof CHANGED) => audit(ctx, { action: 'pilot.self_feedback.write', resource: TABLE, ids: [id], subjectPersonId: me, basis: 'self', fields: ['answers'] }, when);
+      const answers = await snapshotOf(ctx, me, body.answers);
       if (body.requestId === undefined) {
         const id = uuid();
-        const ct = await sealAnswers(ctx, id, body.answers);
+        const ct = await sealAnswers(ctx, id, answers);
         await wsWrite(
           ctx,
           [
@@ -79,7 +95,7 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
       const row = await loadRow(ctx, body.requestId);
       if (row === null || row.person_id !== me) throw notFound('pilot_self_feedback_unknown');
       if (row.state !== 'requested') throw requestClosed();
-      const ct = await sealAnswers(ctx, row.id, body.answers);
+      const ct = await sealAnswers(ctx, row.id, answers);
       await wsWrite(
         ctx,
         [

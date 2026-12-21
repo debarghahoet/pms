@@ -6,6 +6,7 @@ import type { WsRoute } from '@pms/workspace';
 import { kpisEndpoints } from './kpis/endpoints.ts';
 import { pilotOrgEndpoints } from './org/endpoints.ts';
 import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
+import { questionsEndpoints } from './self-feedback/questions.ts';
 
 export { handleKekaWebhook, KEKA_WEBHOOK_KEY_MIN, kekaWebhookEnabled } from './org/keka-webhook.ts';
 
@@ -13,5 +14,6 @@ export { handleKekaWebhook, KEKA_WEBHOOK_KEY_MIN, kekaWebhookEnabled } from './o
 export const PILOT_ENDPOINTS_SERVED: readonly WsRoute[] = [
   ...kpisEndpoints, // modules/pilot/kpis: API-370 to API-379
   ...selfFeedbackEndpoints, // modules/pilot/self-feedback: API-380 to API-385
+  ...questionsEndpoints, // modules/pilot/self-feedback/questions.ts: API-386 to API-389
   ...pilotOrgEndpoints, // modules/pilot/org: API-390 to API-402, and the Keka dry run API-403
 ];

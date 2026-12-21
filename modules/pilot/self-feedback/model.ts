@@ -2,9 +2,12 @@
 // (`requested`), a submission (`submitted`), or a request its asker withdrew (`cancelled`, never shown). Every free text is
 // sealed and bound to its row and column, so a value copied to another row fails to open.
 import {
+  PILOT_SF_LEGACY_QUESTIONS,
   type PilotSelfFeedback,
   PilotSelfFeedbackAnswers,
   type PilotSelfFeedbackAnswers as Answers,
+  type PilotSfQuestion,
+  type PilotSfQuestionRef,
 } from '@pms/contracts/api';
 import {
   type WsContext,
@@ -21,6 +24,7 @@ import {
 } from '@pms/workspace';
 
 export const TABLE = 'pilot_self_feedback';
+export const QUESTION_TABLE = 'pilot_sf_question';
 
 export interface SelfFeedbackRow {
   id: string;
@@ -59,6 +63,36 @@ export const openRequestOf = (ctx: WsContext, personId: string): Promise<SelfFee
 export const submissionsOf = (ctx: WsContext, personId: string): Promise<SelfFeedbackRow[]> =>
   wsAll<SelfFeedbackRow>(ctx, `SELECT ${COLUMNS} FROM ${TABLE} WHERE person_id = :p AND state = 'submitted' ORDER BY submitted_at DESC, id LIMIT 100`, { p: personId });
 
+/** Answers as sealed: the array (decision P10), or the object of the three fixed questions sealed before it, read as the array. */
+export function readAnswers(sealed: unknown): Answers {
+  if (Array.isArray(sealed)) return PilotSelfFeedbackAnswers.parse(sealed);
+  const old = (sealed ?? {}) as Record<string, unknown>;
+  return PilotSelfFeedbackAnswers.parse(PILOT_SF_LEGACY_QUESTIONS.map((q) => ({ questionId: q.id, question: q.text, answer: old[q.key] })));
+}
+
+interface QuestionRow {
+  id: string;
+  text: string;
+  position: number;
+  version: number;
+}
+const QUESTION_COLUMNS = 'id, text, position, version';
+
+/** The active questions of one set (`departmentId` null is the company's), in order. */
+export const questionRowsOf = (ctx: WsContext, departmentId: string | null): Promise<QuestionRow[]> =>
+  wsAll<QuestionRow>(ctx, `SELECT ${QUESTION_COLUMNS} FROM ${QUESTION_TABLE} WHERE department_id IS :d AND archived = 0 ORDER BY position, id`, { d: departmentId });
+
+/** Rows as the contract's questions: `position` is the place in the set, from 1 (the stored one only orders). */
+export const asQuestions = (rows: readonly QuestionRow[]): PilotSfQuestion[] => rows.map((r, i) => ({ id: r.id, text: r.text, position: i + 1, version: r.version }));
+
+/** The questions a person answers: their department's own set if it has an active question, else the company's. */
+export async function questionsOf(ctx: WsContext, personId: string): Promise<PilotSfQuestionRef[]> {
+  const dept = await wsFirst<{ department_id: string | null }>(ctx, 'SELECT department_id FROM person WHERE id = :p', { p: personId });
+  const own = dept?.department_id == null ? [] : await questionRowsOf(ctx, dept.department_id);
+  const set = own.length > 0 ? own : await questionRowsOf(ctx, null);
+  return set.map((q) => ({ id: q.id, text: q.text }));
+}
+
 /** Whether the signed-in person is `personId`'s direct manager today (the reporting line, not the chain above it). */
 export async function isDirectManagerOf(ctx: WsContext, personId: string): Promise<boolean> {
   return (await managerOf(ctx, personId)) === ctx.actor.personId;
@@ -79,7 +113,7 @@ export async function present(ctx: WsContext, rows: readonly SelfFeedbackRow[]):
   const out: PilotSelfFeedback[] = [];
   for (const r of rows) {
     const note = await openOrNull(ctx, r.request_note_ct, noteAt(r.id));
-    const answers = r.answers_ct === null ? null : PilotSelfFeedbackAnswers.parse(await openJson(ctx, r.answers_ct, answersAt(r.id)));
+    const answers = r.answers_ct === null ? null : readAnswers(await openJson(ctx, r.answers_ct, answersAt(r.id)));
     const reply =
       r.reply_ct === null || r.replied_by === null || r.replied_at === null
         ? null
