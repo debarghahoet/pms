@@ -146,8 +146,8 @@ export interface KekaClient {
   list(path: string, maxPages: number): Promise<{ readonly items: unknown[]; readonly truncated: boolean }>;
 }
 
-/** A 3xx, or the opaque answer a `redirect: 'manual'` fetch gives in a browser. */
-const isRedirect = (res: Response): boolean => (res.status >= 300 && res.status < 400) || res.type === 'opaqueredirect';
+/** A 3xx: with `redirect: 'manual'` a Worker hands the redirect back as it is. */
+const isRedirect = (res: Response): boolean => res.status >= 300 && res.status < 400;
 
 const sleepFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
