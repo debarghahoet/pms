@@ -3,14 +3,16 @@
 // cadences, dedupe, and settling (after a write, in the run, past the deadline). Who owes what is the contracts' rule; these tests check that
 // the reminders use it.
 import { env } from 'cloudflare:test';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PilotCheckinKind, PilotPeriodKind } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import type { IsoDate, IsoInstant } from '@pms/platform/time';
-import type { PilotNotifyRunResult } from '@pms/contracts/api';
+import type { PilotNotificationList, PilotNotifyRunResult } from '@pms/contracts/api';
 import { addLine, addPerson, call, createTestOrg, rows, type TestOrg, type TestPerson } from '../../workspace/core/testkit.ts';
 import { notifyEndpoints } from './endpoints.ts';
-import { runReminders, settleAfterCheckin, settleAfterRating, settleAll } from './reminders.ts';
+import { MIGRATIONS } from '../../../db/test-migrations.ts';
+import { inboxRoutes } from './inbox.ts';
+import { ASK_ITEMS_REPAIR_SQL, REMINDER_ITEMS_PER_BATCH, runReminders, settleAfterCheckin, settleAfterRating, settleAll } from './reminders.ts';
 
 let org: TestOrg;
 beforeAll(async () => {
@@ -28,6 +30,8 @@ interface KpiSpec {
   readonly checkin?: PilotCheckinKind;
   readonly madeOn?: string;
   readonly state?: 'active' | 'closed';
+  /** The month its cadence applies from (`checkin_from`); none stored unless said. */
+  readonly checkinFrom?: string;
 }
 
 /** An own KPI of `person`, made on `madeOn` (2026-10-01 unless said): monthly for both ratings and check-ins unless said. */
@@ -36,10 +40,10 @@ async function kpi(person: TestPerson, spec: KpiSpec = {}): Promise<string> {
   const at = `${spec.madeOn ?? '2026-10-01'}T04:30:00.000Z`;
   const closed = spec.state === 'closed';
   await env.DB.prepare(
-    `INSERT INTO pilot_kpi (id, person_id, origin, created_by, title, state, period, checkin, closed_at, created_at, updated_at)
-     VALUES (?1, ?2, 'own', ?2, 'A KPI', ?3, ?4, ?5, ?6, ?7, ?7)`,
+    `INSERT INTO pilot_kpi (id, person_id, origin, created_by, title, state, period, checkin, checkin_from, closed_at, created_at, updated_at)
+     VALUES (?1, ?2, 'own', ?2, 'A KPI', ?3, ?4, ?5, ?6, ?7, ?8, ?8)`,
   )
-    .bind(id, person.id, spec.state ?? 'active', spec.period ?? 'monthly', spec.checkin ?? 'monthly', closed ? at : null, at)
+    .bind(id, person.id, spec.state ?? 'active', spec.period ?? 'monthly', spec.checkin ?? 'monthly', spec.checkinFrom ?? null, closed ? at : null, at)
     .run();
   return id;
 }
@@ -60,7 +64,7 @@ interface Item {
   readonly params_json: string;
   readonly done_at: string | null;
 }
-const items = () => rows<Item>('SELECT kind, person_id, dedupe_key, due_on, params_json, done_at FROM pilot_notification ORDER BY dedupe_key');
+const items = () => rows<Item>(`SELECT kind, person_id, dedupe_key, due_on, params_json, done_at FROM pilot_notification WHERE kind <> 'self_feedback_asked' ORDER BY dedupe_key`);
 const byKey = (a: Pick<Item, 'dedupe_key'>, b: Pick<Item, 'dedupe_key'>): number => (a.dedupe_key < b.dedupe_key ? -1 : a.dedupe_key > b.dedupe_key ? 1 : 0);
 const keys = async () => (await items()).map((i) => i.dedupe_key);
 
@@ -76,6 +80,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM pilot_kpi_rating'),
     env.DB.prepare('DELETE FROM pilot_kpi'),
     env.DB.prepare(`DELETE FROM notification WHERE template_key IN ('PLT-01','PLT-02')`), // the pilot's email outbox (email.ts)
+    env.DB.prepare('DELETE FROM pilot_self_feedback'),
   ]);
 });
 
@@ -94,14 +99,55 @@ describe('#1 rating due and #3 check-in due', () => {
     );
   });
 
-  it('makes each once: a second run makes nothing, and a settled item is not made again', async () => {
-    await kpi(A1());
+  it('makes each once: a second run makes nothing, and an item settled while its condition is met is not made again', async () => {
+    const k = await kpi(A1());
     expect(await run('2026-12-21')).toBe(2);
     expect(await run('2026-12-21')).toBe(0);
     expect(await run('2026-12-22')).toBe(0);
-    await env.DB.prepare(`UPDATE pilot_notification SET done_at = ?1, version = version + 1`).bind(tenAm('2026-12-22')).run();
+    await rate(k, '2026-11', MGR());
+    await write(k, '2026-11');
+    expect(await settleOn('2026-12-22')).toBe(2);
     expect(await run('2026-12-23')).toBe(0);
     expect(await items()).toHaveLength(2);
+  });
+
+  it('R1: opens a settled item again, unread and emailed again, when its condition is unmet again before the deadline', async () => {
+    const k = await kpi(A1());
+    expect(await run('2026-12-21')).toBe(2);
+    await rate(k, '2026-11', MGR());
+    await settleAfterRating(env.DB, k, '2026-11', day('2026-12-21'), tenAm('2026-12-21'));
+    await env.DB.prepare(`UPDATE pilot_notification SET read_at = ?1, version = version + 1 WHERE kind = 'rating_due'`).bind(tenAm('2026-12-21')).run();
+    const key = `rating_due:${MGR().id}:2026-11`;
+    const itemRow = () => rows<{ done_at: string | null; read_at: string | null; params_json: string }>('SELECT done_at, read_at, params_json FROM pilot_notification WHERE dedupe_key = ?1', key);
+    expect((await itemRow())[0]?.done_at).toBe(tenAm('2026-12-21'));
+    await kpi(A2()); // a report's KPI that owes November too (a KPI reopened, or a report moved in, is the same to the rule)
+    expect(await run('2026-12-22')).toBe(2); // the manager's item opened again, and the new KPI's person's check-in made
+    expect(await itemRow()).toEqual([{ done_at: null, read_at: null, params_json: '{"count":1,"periodId":"2026-11"}' }]);
+    const email = await rows<{ params_json: string }>(`SELECT params_json FROM notification WHERE natural_key = ?1`, `pilot-reminders:${MGR().id}:2026-12-22`);
+    expect(email.map((e) => (JSON.parse(e.params_json) as { items: { kind: string }[] }).items.map((i) => i.kind))).toEqual([['rating_due']]);
+    expect(await run('2026-12-22')).toBe(0); // open now: nothing more, and no second email
+    expect(await rows(`SELECT 1 FROM notification WHERE natural_key = ?1`, `pilot-reminders:${MGR().id}:2026-12-22`)).toHaveLength(1);
+  });
+
+  it('R2: keeps the count to the data while the item is open: a rating lowers it, a newly owed KPI raises it, and the last call agrees', async () => {
+    const k1 = await kpi(A1());
+    await kpi(A2());
+    await run('2026-12-21');
+    const countOf = async (key: string) => (await rows<{ params_json: string }>('SELECT params_json FROM pilot_notification WHERE dedupe_key = ?1', key))[0]?.params_json;
+    const due = `rating_due:${MGR().id}:2026-11`;
+    expect(await countOf(due)).toBe('{"count":2,"periodId":"2026-11"}');
+    await rate(k1, '2026-11', MGR());
+    await settleAfterRating(env.DB, k1, '2026-11', day('2026-12-21'), tenAm('2026-12-21'));
+    expect(await countOf(due)).toBe('{"count":1,"periodId":"2026-11"}'); // still owed, one KPI fewer
+    await kpi(A1());
+    await kpi(A1());
+    expect(await run('2026-12-22')).toBe(0); // nothing new is made: the open item is given the new count
+    expect(await countOf(due)).toBe('{"count":3,"periodId":"2026-11"}');
+    await rate(k1, '2026-12', MGR()); // another period changes nothing here
+    expect(await settleOn('2026-12-23')).toBe(0);
+    expect(await countOf(due)).toBe('{"count":3,"periodId":"2026-11"}');
+    await run('2026-12-25');
+    expect(await countOf(`rating_last:${MGR().id}:2026-11`)).toBe(await countOf(due));
   });
 
   it('counts only the KPIs still owed: one rated and one written leave the other', async () => {
@@ -259,7 +305,7 @@ describe('settling', () => {
     await settleAfterCheckin(env.DB, k2, '2026-11', day('2026-12-21'), tenAm('2026-12-21'));
     expect(await settledOf()).toEqual([`checkin_due:${A1().id}:2026-11`]); // not A2's, not the manager's rating
     const done = await rows<{ done_at: string; version: number }>('SELECT done_at, version FROM pilot_notification WHERE dedupe_key = ?1', `checkin_due:${A1().id}:2026-11`);
-    expect(done).toEqual([{ done_at: tenAm('2026-12-21'), version: 2 }]);
+    expect(done).toEqual([{ done_at: tenAm('2026-12-21'), version: 3 }]); // the first check-in took its count to 1 (review R2), the second settled it
   });
 
   it('settles the manager\'s rating reminder when the last KPI of the period is rated', async () => {
@@ -295,6 +341,95 @@ describe('settling', () => {
     expect(await keys()).toContain(`rating_due:${MGR().id}:2026-11`);
     expect(await settleOn('2026-12-22')).toBe(1);
     expect(await settledOf()).toEqual([`rating_due:${MGR().id}:2026-11`]);
+  });
+});
+
+describe('R3: a cadence applies from the month it is set (`checkin_from`)', () => {
+  it('asks nothing for a month that was never due under the new cadence: quarterly with October written, monthly from December', async () => {
+    const k = await kpi(A1(), { madeOn: '2026-07-01', checkin: 'monthly', checkinFrom: '2026-12' });
+    await write(k, '2026-10');
+    await run('2026-12-28'); // Monday after the 25th: December is due
+    expect((await items()).filter((i) => i.kind.startsWith('checkin')).map((i) => i.dedupe_key)).toEqual([`checkin_due:${A1().id}:2026-12`]);
+  });
+
+  it("settles the old cadence's open item and asks nothing for a block that began before the change: monthly to every 2 months in December", async () => {
+    const k = await kpi(A1(), { madeOn: '2026-07-01' });
+    await run('2026-12-15');
+    expect(await keys()).toContain(`checkin_due:${A1().id}:2026-11`);
+    await env.DB.prepare(`UPDATE pilot_kpi SET checkin = 'bimonthly', checkin_from = '2026-12', version = version + 1 WHERE id = ?1`).bind(k).run();
+    expect(await settleOn('2026-12-16')).toBe(1);
+    await run('2026-12-28');
+    expect((await items()).filter((i) => i.kind.startsWith('checkin') && i.done_at === null)).toEqual([]);
+    await run('2027-02-25'); // the next whole block, Jan–Feb
+    expect(await keys()).toContain(`checkin_due:${A1().id}:2027-02`);
+  });
+});
+
+describe('the self feedback items: repaired and settled by the run', () => {
+  const ask = async (person: TestPerson, by: TestPerson, state = 'requested') => {
+    const id = uuid();
+    await env.DB.prepare(
+      `INSERT INTO pilot_self_feedback (id, person_id, requested_by, requested_at, state, answers_ct, submitted_at, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?4, ?4)`,
+    )
+      .bind(id, person.id, by.id, '2026-12-01T05:30:00.000Z', state, state === 'submitted' ? 'v1.x' : null, state === 'submitted' ? '2026-12-02T05:30:00.000Z' : null)
+      .run();
+    return id;
+  };
+  const asked = () => rows<{ dedupe_key: string; person_id: string; subject_id: string; created_at: string; done_at: string | null }>(
+    `SELECT dedupe_key, person_id, subject_id, created_at, done_at FROM pilot_notification WHERE kind = 'self_feedback_asked' ORDER BY dedupe_key`,
+  );
+
+  it('S3: makes the item of an open request that has none, dated when it was asked, with no email, once; the inbox shows it', async () => {
+    const open = await ask(A1(), MGR());
+    await ask(A2(), MGR(), 'submitted');
+    expect(await settleOn('2026-12-21')).toBe(0); // made, not settled
+    expect(await asked()).toEqual([{ dedupe_key: `sf_asked:${open}`, person_id: A1().id, subject_id: open, created_at: '2026-12-01T05:30:00.000Z', done_at: null }]);
+    expect(await rows(`SELECT 1 FROM notification WHERE template_key = 'PLT-02'`)).toEqual([]);
+    expect(await settleOn('2026-12-21')).toBe(0);
+    expect(await asked()).toHaveLength(1);
+    const inbox = await call<PilotNotificationList>(inboxRoutes, 'API-405', await org.ctx(A1()));
+    expect(inbox.items.map((i) => [i.kind, i.href, i.done])).toEqual([['self_feedback_asked', '/self-feedback', false]]);
+  });
+
+  it('S3: migration 0018 backfills with the same statement as the run', async () => {
+    const step = MIGRATIONS.find((m) => m.name.startsWith('0018_'))?.queries.find((q) => q.includes("'sf_asked:'"));
+    const squash = (sql: string) => sql.replace(/--[^\n]*\n/g, '').replace(/\s+/g, ' ').replace(/;\s*$/, '').trim();
+    expect(step === undefined ? '' : squash(step)).toBe(squash(ASK_ITEMS_REPAIR_SQL));
+    const open = await ask(B1(), org.managerB);
+    await env.DB.prepare(step ?? '').run();
+    expect((await asked()).map((i) => i.dedupe_key)).toEqual([`sf_asked:${open}`]);
+    const [row] = await rows<{ id: string }>(`SELECT id FROM pilot_notification WHERE dedupe_key = ?1`, `sf_asked:${open}`);
+    expect(row?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it('P12-ACC-1: settles the item of a request that is no longer open (cancelled when a line moved), and keeps an open one', async () => {
+    const gone = await ask(A1(), MGR());
+    const open = await ask(A2(), MGR());
+    await settleOn('2026-12-21'); // both items made
+    await env.DB.prepare(`UPDATE pilot_self_feedback SET state = 'cancelled', version = version + 1 WHERE id = ?1`).bind(gone).run();
+    expect(await settleOn('2026-12-22')).toBe(1);
+    const done = new Map((await asked()).map((i) => [i.subject_id, i.done_at !== null]));
+    expect([done.get(gone), done.get(open)]).toEqual([true, false]);
+    expect(await settleOn('2026-12-22')).toBe(0);
+  });
+});
+
+describe('D2: the run writes in batches', () => {
+  it('makes many items in a handful of round trips, each item with its email, and all of them', async () => {
+    const people: TestPerson[] = [];
+    for (let i = 0; i < 45; i += 1) people.push(await addPerson(`Batch Report ${String(i).padStart(2, '0')}`, { managerId: org.managerB.id }));
+    for (const p of people) await kpi(p);
+    const proto = Object.getPrototypeOf(env.DB.prepare('SELECT 1')) as Record<'run' | 'all' | 'first' | 'raw', (...a: unknown[]) => unknown>;
+    const spies = [vi.spyOn(env.DB, 'batch'), ...(['run', 'all', 'first', 'raw'] as const).map((m) => vi.spyOn(proto, m))];
+    try {
+      expect(await run('2026-12-21')).toBe(46); // 45 check-in items and the manager's one rating item
+    } finally {
+      const trips = spies.reduce((n, s) => n + s.mock.calls.length, 0);
+      for (const s of spies) s.mockRestore();
+      expect(trips).toBe(4 + Math.ceil(46 / REMINDER_ITEMS_PER_BATCH)); // three reads of what is owed, one of what exists, then the batches
+    }
+    expect(await rows(`SELECT 1 FROM notification WHERE template_key = 'PLT-01'`)).toHaveLength(46); // one email for each person
   });
 });
 

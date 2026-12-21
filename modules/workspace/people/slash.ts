@@ -15,7 +15,7 @@ import { uuid } from '@pms/platform/ids';
 import { AppError } from '@pms/platform/errors';
 import { primaryLine } from '@pms/policy';
 import { activePerson, CHAIN_UP_SQL, prepare, type Stmt, wsAll, wsRead, type WsContext, type WsGuard } from '../core/index.ts';
-import { withdrawStaleSelfFeedbackStmt } from './overrides.ts';
+import { withdrawStaleSelfFeedbackStmts } from './overrides.ts';
 
 const LINE = primaryLine('rl');
 const HEAD_IN_FORCE = `valid_from <= :today AND (valid_to IS NULL OR valid_to > :today)`;
@@ -184,7 +184,7 @@ export async function buildSlashPlan(ctx: WsContext, personId: string): Promise<
   }
 
   // 3a. Their open self-feedback requests from the person who left (or anyone but the new manager) no longer block the new manager.
-  if (reportIds.length > 0) stmts.push(withdrawStaleSelfFeedbackStmt(ctx, reportIds, newManagerId));
+  if (reportIds.length > 0) stmts.push(...withdrawStaleSelfFeedbackStmts(ctx, reportIds, newManagerId));
 
   // 3b. A manager pinned by hand to the person who left no longer pins anything (the pilot's override table; absent elsewhere is harmless).
   if (reportIds.length > 0) {

@@ -69,17 +69,33 @@ export function noPinnedManagerGuard(tag: string, personIds: readonly string[]):
   };
 }
 
+/** SQL: the open self-feedback requests of `:ids` asked by anyone but `:m`, the ones a moved reporting line withdraws. */
+const STALE_REQUESTS = `SELECT id FROM pilot_self_feedback WHERE state = 'requested' AND requested_by IS NOT :m AND person_id IN (SELECT value FROM json_each(:ids))`;
+
 /**
  * A reporting line moved: an open self-feedback request asked by anyone but the new manager is withdrawn in the same batch, so it
  * cannot block the new manager's own ask (only the asker could withdraw it, and the asker has often lost sight of the person).
+ * Before the request is cancelled (both select it while it is still open), its inbox item is settled and its email, if not sent yet, is
+ * suppressed (P12 review P12-ACC-1): the person is no longer asked. The item's dedupe key and the outbox's natural key and template are
+ * modules/pilot/notify's (`sf_asked:<id>`, `pilot-sf-asked:<id>`, PLT-02), written out here because this module never imports the pilot's.
  */
-export function withdrawStaleSelfFeedbackStmt(ctx: WsContext, personIds: readonly string[], newManagerId: string | null): Stmt {
-  return prepare(
-    ctx.db,
-    `UPDATE pilot_self_feedback SET state = 'cancelled', updated_at = :now, version = version + 1
-      WHERE state = 'requested' AND requested_by IS NOT :m AND person_id IN (SELECT value FROM json_each(:ids))`,
-    { now: ctx.now, m: newManagerId, ids: JSON.stringify(personIds) },
-  );
+export function withdrawStaleSelfFeedbackStmts(ctx: WsContext, personIds: readonly string[], newManagerId: string | null): Stmt[] {
+  const params = { now: ctx.now, m: newManagerId, ids: JSON.stringify(personIds) };
+  return [
+    prepare(
+      ctx.db,
+      `UPDATE pilot_notification SET done_at = :now, updated_at = :now, version = version + 1
+        WHERE kind = 'self_feedback_asked' AND done_at IS NULL AND dedupe_key IN (SELECT 'sf_asked:' || id FROM (${STALE_REQUESTS}))`,
+      params,
+    ),
+    prepare(
+      ctx.db,
+      `UPDATE notification SET status = 'suppressed'
+        WHERE template_key = 'PLT-02' AND status = 'pending' AND natural_key IN (SELECT 'pilot-sf-asked:' || id FROM (${STALE_REQUESTS}))`,
+      { m: newManagerId, ids: params.ids },
+    ),
+    prepare(ctx.db, `UPDATE pilot_self_feedback SET state = 'cancelled', updated_at = :now, version = version + 1 WHERE id IN (${STALE_REQUESTS})`, params),
+  ];
 }
 
 /**

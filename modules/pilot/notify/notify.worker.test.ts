@@ -47,12 +47,50 @@ describe('notify', () => {
     expect(await itemOf(key)).toMatchObject([{ done_at: '2026-12-09T06:00:00.000Z', version: 2 }]);
   });
 
-  it('purges what was made more than 90 days ago, and keeps the rest', async () => {
-    await notify(env.DB, { personId: org.reportA2.id, kind: 'self_feedback_asked', dedupeKey: 'sf_asked:test:old', subjectId: org.reportA2.id }, at('2026-09-10T05:29:59.999Z'));
-    await notify(env.DB, { personId: org.reportA2.id, kind: 'self_feedback_asked', dedupeKey: 'sf_asked:test:edge' }, at('2026-09-10T05:30:00.000Z'));
-    expect(await purgeOld(env.DB, NOW)).toBe(1); // NOW is 9 December 2026, 05:30 UTC: 90 days before is 10 September, 05:30 UTC
-    expect(await itemOf('sf_asked:test:old')).toEqual([]);
-    expect(await itemOf('sf_asked:test:edge')).toHaveLength(1);
+  it('D6: purges what was made more than 90 days ago once it is done or read, and keeps what is open and an open request\'s item', async () => {
+    const old = at('2026-09-10T05:29:59.999Z'); // NOW is 9 December 2026, 05:30 UTC: 90 days before is 10 September, 05:30 UTC
+    const who = org.reportA2.id;
+    const request = async (state: 'requested' | 'submitted') => {
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO pilot_self_feedback (id, person_id, requested_by, requested_at, state, answers_ct, submitted_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?4, ?4)`,
+      )
+        .bind(id, who, org.managerA.id, old, state, state === 'submitted' ? 'v1.x' : null, state === 'submitted' ? old : null)
+        .run();
+      return id;
+    };
+    const asked = async (key: string, subjectId: string | undefined, made: IsoInstant) =>
+      notify(env.DB, { personId: who, kind: 'self_feedback_asked', dedupeKey: key, ...(subjectId === undefined ? {} : { subjectId }) }, made);
+    const openRequest = await request('requested');
+    const answered = await request('submitted');
+    await asked('purge:open-unread', undefined, old); // open and unread: stays
+    await asked('purge:open-read', openRequest, old); // read, but its request is still open: stays
+    await asked('purge:answered-read', answered, old); // read, and its request is answered: goes
+    await asked('purge:done', undefined, old); // done: goes
+    await notify(env.DB, { personId: who, kind: 'checkin_due', dedupeKey: 'purge:past-deadline', dueOn: day('2026-09-30') }, old); // done by its deadline: goes
+    await asked('purge:edge', undefined, at('2026-09-10T05:30:00.000Z')); // not older than 90 days: stays
+    await env.DB.prepare(`UPDATE pilot_notification SET read_at = ?1, version = version + 1 WHERE dedupe_key IN ('purge:open-read','purge:answered-read')`).bind(old).run();
+    await settle(env.DB, 'purge:done', old);
+    expect(await purgeOld(env.DB, NOW)).toBe(3);
+    const left = await rows<{ dedupe_key: string }>(`SELECT dedupe_key FROM pilot_notification WHERE dedupe_key LIKE 'purge:%' ORDER BY dedupe_key`);
+    expect(left.map((r) => r.dedupe_key)).toEqual(['purge:edge', 'purge:open-read', 'purge:open-unread']);
+  });
+
+  it('D3: makes the item and queues its email together, or neither: a failed queue leaves no item, and the next try makes both', async () => {
+    const key = 'sf_asked:test:atomic';
+    const input = { personId: org.reportA1.id, kind: 'self_feedback_asked' as const, dedupeKey: key, subjectId: 'test-atomic' };
+    await env.DB.prepare(`CREATE TRIGGER test_outbox_down BEFORE INSERT ON notification BEGIN SELECT RAISE(ABORT, 'outbox down'); END`).run();
+    try {
+      await expect(notify(env.DB, input, NOW)).rejects.toThrow();
+    } finally {
+      await env.DB.prepare('DROP TRIGGER test_outbox_down').run();
+    }
+    expect(await itemOf(key)).toEqual([]);
+    expect(await notify(env.DB, input, NOW)).toBe(true);
+    expect(await itemOf(key)).toHaveLength(1);
+    expect(await rows(`SELECT status FROM notification WHERE natural_key = 'pilot-sf-asked:test:atomic'`)).toHaveLength(1);
+    expect(await notify(env.DB, input, NOW)).toBe(false); // a repeat queues no second email
+    expect(await rows(`SELECT 1 FROM notification WHERE natural_key = 'pilot-sf-asked:test:atomic'`)).toHaveLength(1);
   });
 });
 

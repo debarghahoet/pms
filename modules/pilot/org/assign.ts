@@ -27,7 +27,7 @@ import {
   type Stmt,
   stillActiveGuard,
   upsertOrgOverrideStmt,
-  withdrawStaleSelfFeedbackStmt,
+  withdrawStaleSelfFeedbackStmts,
   wsAll,
   wsFirst,
   wsRead,
@@ -74,7 +74,7 @@ export function managerUpdateStmts(ctx: WsContext, personId: string, managerId: 
     );
   }
   // an open self-feedback request from anyone but the new manager would block the new manager's own ask (R5)
-  stmts.push(withdrawStaleSelfFeedbackStmt(ctx, [personId], managerId));
+  stmts.push(...withdrawStaleSelfFeedbackStmts(ctx, [personId], managerId));
   stmts.push(
     prepare(ctx.db, 'INSERT OR IGNORE INTO org_ancestor (ancestor_id, descendant_id, depth) VALUES (:p, :p, 0)', { p: personId }),
     prepare(

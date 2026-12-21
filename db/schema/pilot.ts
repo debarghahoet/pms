@@ -31,6 +31,11 @@ export const pilotKpi = sqliteTable(
     period: text('period', { enum: PILOT_PERIOD }).notNull().default('monthly'),
     /** How often the person writes a check-in (P12); the department's default unless the creator chose another. Added by migration 0016. */
     checkin: text('checkin', { enum: PILOT_CHECKIN }).notNull().default('monthly'),
+    /**
+     * The month (`YYYY-MM`, IST) the check-in cadence applies from: set when the KPI is made and whenever its cadence changes. NULL (a KPI
+     * made before migration 0018) is the month it was made. A block that began before it is never asked for (review R3).
+     */
+    checkinFrom: text('checkin_from'),
     closedAt: instant('closed_at'),
     ...std(),
   },
@@ -40,6 +45,7 @@ export const pilotKpi = sqliteTable(
     check('pilot_kpi_title', sql`length(${t.title}) BETWEEN 1 AND 120`),
     check('pilot_kpi_origin_creator', sql`(${t.origin} = 'own') = (${t.createdBy} = ${t.personId})`),
     check('pilot_kpi_closed', sql`(${t.state} = 'closed') = (${t.closedAt} IS NOT NULL)`),
+    check('pilot_kpi_checkin_from', sql`${t.checkinFrom} IS NULL OR (${t.checkinFrom} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.checkinFrom}, 6, 2) BETWEEN '01' AND '12')`),
     index('ix_pilot_kpi_person').on(t.personId, t.state),
     index('ix_pilot_kpi_created_by').on(t.createdBy),
   ],

@@ -127,6 +127,13 @@
       "when": 1797855811742,
       "tag": "0017_version_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797862249601,
+      "tag": "0018_pilot_checkin_from",
+      "breakpoints": true
     }
   ]
 }

@@ -76,8 +76,18 @@ const INSERT_HEAD = `INSERT INTO notification (id, natural_key, template_key, ki
 
 /** Queues the email for a new item; nothing for a kind that does not email. */
 export async function queueEmailFor(db: D1Database, item: NotifyItem, now: IsoInstant): Promise<void> {
-  if (!PILOT_NOTIFICATION_KINDS[item.kind].email) return;
-  const common = { id: uuid(), person: item.personId, now };
+  await emailStmtFor(db, item, now)?.run();
+}
+
+/**
+ * The one statement `queueEmailFor` runs, for a caller that sends it in a batch with the item's own write (notify.ts: an item and its email
+ * are made together or not at all). With `ifItemWritten`, it queues nothing unless the item is open and was written at `now` in the same
+ * batch (made, or reopened), so an item INSERT that met its dedupe key queues no second email. Null for a kind that does not email.
+ */
+export function emailStmtFor(db: D1Database, item: NotifyItem, now: IsoInstant, options: { readonly ifItemWritten?: boolean } = {}): D1PreparedStatement | null {
+  if (!PILOT_NOTIFICATION_KINDS[item.kind].email) return null;
+  const guard = options.ifItemWritten === true ? ' AND EXISTS (SELECT 1 FROM pilot_notification WHERE id = :item AND done_at IS NULL AND updated_at = :now)' : '';
+  const common = { id: uuid(), person: item.personId, now, ...(guard === '' ? {} : { item: item.id }) };
   if (PILOT_NOTIFICATION_KINDS[item.kind].reminder) {
     const date = istDate(now);
     const entry = {
@@ -89,9 +99,9 @@ export async function queueEmailFor(db: D1Database, item: NotifyItem, now: IsoIn
     };
     // The day's one email: a second reminder joins it while it waits. Once a flush has leased it (even a lease that has run out: that
     // flush may have read it and still be sending), or it is sent, captured or suppressed, it stays as it was.
-    await prepare(
+    return prepare(
       db,
-      `${INSERT_HEAD}
+      `${INSERT_HEAD}${guard}
      ON CONFLICT (natural_key) DO UPDATE SET params_json = json_insert(notification.params_json, '$.items[#]', json(:entry))
        WHERE notification.status = 'pending' AND notification.lease_until IS NULL`,
       {
@@ -102,17 +112,16 @@ export async function queueEmailFor(db: D1Database, item: NotifyItem, now: IsoIn
         params: JSON.stringify({ date, items: [entry] }),
         entry: JSON.stringify(entry),
       },
-    ).run();
-    return;
+    );
   }
   const request = item.dedupeKey.replace(/^sf_asked:/, '');
-  await prepare(db, `${INSERT_HEAD}\n     ON CONFLICT (natural_key) DO NOTHING`, {
+  return prepare(db, `${INSERT_HEAD}${guard}\n     ON CONFLICT (natural_key) DO NOTHING`, {
     ...common,
     key: `pilot-sf-asked:${request}`,
     template: PILOT_TEMPLATE.selfFeedback,
     kind: 'event',
     params: '{}',
-  }).run();
+  });
 }
 
 /** Parts of the flush a test replaces: the one send. */

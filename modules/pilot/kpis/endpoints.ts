@@ -7,12 +7,25 @@
 // - Ratings are once for each period of the KPI (decision P9: monthly, quarterly, half-yearly or yearly): the direct manager rates with
 //   a comment (decision P4: assigned and own KPIs alike), from the first day of the period's last month to the end of the next.
 // - A KPI's period is its person's department's default (an admin sets it, API-378 and API-379) unless its creator chose one; so is its
-//   check-in cadence (P12: monthly, every 2 months or quarterly), which the creator side may change as it changes the period.
-// - After a check-in (API-375) or a rating (API-376) is saved, the reminders it may have cleared are settled (modules/pilot/notify/
-//   reminders.ts). That runs after the write and never fails it: a failure is logged, and the next scheduled run settles it.
+//   check-in cadence (P12: monthly, every 2 months or quarterly), which the creator side may change as it changes the period. A cadence
+//   applies from the IST month it is set in (`checkin_from`, review R3): a block that began before it is never asked for.
+// - After a check-in (API-375), a rating (API-376), or a close, reopen, period or cadence change (API-373) or a delete (API-374), the
+//   reminders it may have cleared are settled (modules/pilot/notify/reminders.ts; review R5). That runs after the write and never fails
+//   it: a failure is logged, and the next scheduled run settles it.
 // - The person sees the rating at once (decision P6). Nothing is a number on screen: the contracts give labels.
 // Every update sets `version = version + 1` (db/schema/pilot.ts), and an update names the version it was based on.
-import { checkinsOwed, isRatingOpen, openRatingPeriods, PILOT_KPI_ENDPOINTS, PILOT_PERIOD, type PilotCheckin, type PilotKpiUpdateBody, type PilotPeriod, periodOf } from '@pms/contracts/api';
+import {
+  checkinSince,
+  checkinsOwed,
+  isRatingOpen,
+  openRatingPeriods,
+  PILOT_KPI_ENDPOINTS,
+  PILOT_PERIOD,
+  type PilotCheckin,
+  type PilotKpiUpdateBody,
+  type PilotPeriod,
+  periodOf,
+} from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { log } from '@pms/platform/log';
@@ -37,9 +50,9 @@ import {
   wsWrite,
 } from '@pms/workspace';
 import { accessTo, type KpiAccess, requireAccess } from './access.ts';
-import { settleAfterCheckin, settleAfterRating } from '../notify/reminders.ts';
+import { settleAfterCheckin, settleAfterKpiChange, settleAfterRating } from '../notify/reminders.ts';
 import { buildView, DEPARTMENT_DEFAULTS_SQL, descriptionAt, type KpiHead, KPIS_PER_PERSON, noteAt, ratingAt, ratingOpenFor } from './model.ts';
-import { monthMadeIn, monthsBefore, windowOn } from './months.ts';
+import { monthMadeIn, monthOf, monthsBefore, windowOn } from './months.ts';
 
 const stale = (reason: string): AppError => new AppError('CONFLICT_STALE', { reason });
 
@@ -68,8 +81,8 @@ async function defaultsOf(ctx: WsContext, personId: string): Promise<{ period: P
   return { period: row?.period ?? 'monthly', checkin: row?.checkin ?? 'monthly' };
 }
 
-/** Settles the reminders a saved check-in or rating may have cleared. After the write, and never its failure: logged instead. */
-async function settleQuietly(what: 'checkin' | 'rating', settle: () => Promise<void>): Promise<void> {
+/** Settles the reminders a saved check-in, rating or KPI change may have cleared. After the write, and never its failure: logged instead. */
+async function settleQuietly(what: 'checkin' | 'rating' | 'kpi', settle: () => Promise<void>): Promise<void> {
   try {
     await settle();
   } catch (e) {
@@ -111,9 +124,9 @@ export const kpisEndpoints: readonly WsRoute[] = [
         [
           prepare(
             ctx.db,
-            `INSERT INTO pilot_kpi (id, person_id, origin, created_by, title, description_ct, state, period, checkin, closed_at, created_at, updated_at)
-             VALUES (:id, :person, :origin, :me, :title, :description, 'active', :period, :checkin, NULL, :at, :at)`,
-            { id, person: body.personId, origin, me: ctx.actor.personId, title: body.title, description, period, checkin, at: ctx.now },
+            `INSERT INTO pilot_kpi (id, person_id, origin, created_by, title, description_ct, state, period, checkin, checkin_from, closed_at, created_at, updated_at)
+             VALUES (:id, :person, :origin, :me, :title, :description, 'active', :period, :checkin, :from, NULL, :at, :at)`,
+            { id, person: body.personId, origin, me: ctx.actor.personId, title: body.title, description, period, checkin, from: monthOf(ctx.today), at: ctx.now },
           ),
         ],
         {
@@ -139,6 +152,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
       const state = change.state ?? kpi.state;
       const period = change.period ?? kpi.period;
       const checkin = change.checkin ?? kpi.checkin;
+      const checkinFrom = checkin === kpi.checkin ? null : monthOf(ctx.today); // a new cadence applies from this month (R3); the same one keeps its month
       const closedAt = state === 'closed' ? (kpi.state === 'closed' ? 'keep' : ctx.now) : null;
       const fields = [...(change.title === undefined ? [] : ['title']), ...(change.description === undefined ? [] : ['description']), ...(change.state === undefined ? [] : ['state']), ...(change.period === undefined ? [] : ['period']), ...(change.checkin === undefined ? [] : ['checkin'])];
       const [read] = await wsWrite(
@@ -147,9 +161,10 @@ export const kpisEndpoints: readonly WsRoute[] = [
           prepare(
             ctx.db,
             `UPDATE pilot_kpi SET title = :title, description_ct = :description, state = :state, period = :period, checkin = :checkin,
+                    checkin_from = COALESCE(:from, checkin_from),
                     closed_at = CASE WHEN :closed = 'keep' THEN closed_at ELSE :closed END, updated_at = :at, version = version + 1
               WHERE id = :id AND version = :v`,
-            { id: kpi.id, v: kpi.version, title, description, state, period, checkin, closed: closedAt, at: ctx.now },
+            { id: kpi.id, v: kpi.version, title, description, state, period, checkin, from: checkinFrom, closed: closedAt, at: ctx.now },
           ),
         ],
         {
@@ -158,6 +173,9 @@ export const kpisEndpoints: readonly WsRoute[] = [
           guards: [{ ok: 'EXISTS (SELECT 1 FROM pilot_kpi WHERE id = :gk AND version = :gv)', params: { gk: kpi.id, gv: kpi.version }, error: () => stale('kpi_version') }],
         },
       );
+      if (state !== kpi.state || period !== kpi.period || checkin !== kpi.checkin) {
+        await settleQuietly('kpi', () => settleAfterKpiChange(ctx.db, kpi.person_id, ctx.today, ctx.now));
+      }
       return { id: kpi.id, version: Number(read?.[0]?.version ?? kpi.version + 1) };
     },
     { content: true },
@@ -177,6 +195,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
         },
       ],
     });
+    await settleQuietly('kpi', () => settleAfterKpiChange(ctx.db, kpi.person_id, ctx.today, ctx.now)); // the person, read before the row went
     return { id: kpi.id };
   }),
 
@@ -265,7 +284,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
       peopleStmt(ctx, ids),
       prepare(
         ctx.db,
-        `SELECT k.id, k.person_id, k.period, k.checkin, k.state, k.created_at
+        `SELECT k.id, k.person_id, k.period, k.checkin, k.checkin_from, k.state, k.created_at
            FROM pilot_kpi k WHERE k.state = 'active' AND k.person_id IN (SELECT value FROM json_each(:ids))`,
         { ids: bound },
       ),
@@ -296,7 +315,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
     for (const k of kpis ?? []) {
       const t = tally.get(String(k.person_id)) ?? { active: 0, due: 0, written: 0, rateable: 0, rated: 0 };
       const cadence = k.checkin as PilotCheckin;
-      const since = monthMadeIn(String(k.created_at));
+      const since = checkinSince(monthMadeIn(String(k.created_at)), k.checkin_from === null ? null : String(k.checkin_from));
       if (checkinsOwed(cadence, ctx.today, [], since).length > 0) {
         t.due += 1;
         if (checkinsOwed(cadence, ctx.today, writtenOf.get(String(k.id)) ?? [], since).length === 0) t.written += 1;
