@@ -167,7 +167,6 @@ describe('answering', () => {
 
 describe('the questions (decision P10)', () => {
   const sets = () => run<PilotSfQuestionSets>(org.admin, 'API-386');
-  const addQuestion = (departmentId: string | null, text: string) => run<{ id: string }>(org.admin, 'API-387', { body: { departmentId, text } });
   const updateQuestion = (id: string, body: object) => run<{ id: string; version: number }>(org.admin, 'API-388', { params: { id }, body });
   const switchTo = (departmentId: string, mode: 'own' | 'company') => run(org.admin, 'API-389', { params: { id: departmentId }, body: { mode } });
 

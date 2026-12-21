@@ -355,7 +355,7 @@ export const PEOPLE = {
       addHelp: (max: number): string => `Up to ${max} characters.`,
       add: 'Add question',
       adding: 'Adding…',
-      full: (max: number): string => `A set holds up to ${max} questions. Delete one to add another.`,
+      full: (max: number): string => `A set holds at most ${String(max)} questions. Delete one to add another.`,
       empty: 'Enter a question.',
       long: (max: number): string => `Keep this to ${max} characters or fewer.`,
       close: 'Close',
