@@ -5,6 +5,8 @@
 #   the top level (apps/pms-web/wrangler.pilot.toml), so no command here can reach production.
 # - The SPA is built with VITE_PRODUCT=pilot (the pilot's screens) in staging mode (the persona picker and banner,
 #   for the demo phase).
+# - Email is sent only from a deploy: this workflow passes --var MAIL_SEND:on (and no wrangler file sets it), so a local run never sends.
+#   Staging stays in allowlist mode: with MAIL_ALLOWLIST empty it emails no one.
 name: deploy-pilot
 run-name: deploy-pilot ${{ github.sha }}
 
@@ -64,6 +66,7 @@ jobs:
         run: >-
           npx wrangler deploy --config apps/pms-web/wrangler.pilot.toml
           --var "APP_ORIGIN:$APP_ORIGIN" --var "ALLOWED_HD:$ALLOWED_HD" --var "OIDC_CLIENT_ID:$OIDC_CLIENT_ID"
+          --var "MAIL_SEND:on"
           --message "$DEPLOY_SHA"
       - name: The pilot answers its health check
         env:
