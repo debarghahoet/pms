@@ -6,7 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest';
 import { apiError, fakeId, on, ORG_ME, SESSION, signedIn } from '../../testing/fakeWorker.ts';
 import { SELF_FEEDBACK as COPY } from './copy.ts';
-import { ANSWERS, kpiAnswers, mineAnswer, OPEN, openPilot, personAnswer, posts, REPLY, REPORT, submitted, useSelfFeedbackTestSetup } from './fixtures.ts';
+import { ANSWER_INPUTS, QUESTIONS as mineQuestions, ANSWER_TEXTS, ANSWERS, kpiAnswers, mineAnswer, OPEN, openPilot, personAnswer, posts, REPLY, REPORT, submitted, useSelfFeedbackTestSetup } from './fixtures.ts';
 
 useSelfFeedbackTestSetup();
 
@@ -52,7 +52,7 @@ describe('Self feedback: the page', () => {
     const item = submitted(1, { reply: REPLY });
     await openPilot(signedIn({}, { ...mineAnswer({ items: [item] }) }), `/self-feedback?feedback=${item.id}`);
     const drawer = await screen.findByRole('dialog', { name: COPY.detail.title('2026-12-03T05:30:00.000Z') });
-    for (const text of [ANSWERS.wentWell, ANSWERS.hard, ANSWERS.grow, 'Tech Manager A', 'Before our next one to one.', REPLY.comment]) expect(within(drawer).getByText(text)).toBeTruthy();
+    for (const text of [...ANSWER_TEXTS, ...ANSWERS.map((a) => a.question), 'Tech Manager A', 'Before our next one to one.', REPLY.comment]) expect(within(drawer).getByText(text)).toBeTruthy();
     expect(within(drawer).getByText(COPY.detail.replyFrom('Tech Manager A', REPLY.at))).toBeTruthy();
     expect(drawer.textContent).not.toMatch(/rated yourself|rating/i);
   });
@@ -81,15 +81,15 @@ describe('Self feedback: the form', () => {
     expect(within(drawer).queryAllByRole('radio')).toEqual([]);
     expect(posts(worker, '/api/v1/pilot/self-feedback')).toHaveLength(0);
     const boxes = within(drawer).getAllByRole('textbox');
-    await type(boxes[0]!, ` ${ANSWERS.wentWell} `);
-    await type(boxes[1]!, ANSWERS.hard);
+    await type(boxes[0]!, ` ${ANSWER_TEXTS[0]} `);
+    await type(boxes[1]!, ANSWER_TEXTS[1]!);
     await type(boxes[2]!, 'x'.repeat(2001));
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     expect(within(drawer).getByText(COPY.form.tooLong)).toBeTruthy();
-    await type(boxes[2]!, ANSWERS.grow);
+    await type(boxes[2]!, ANSWER_TEXTS[2]!);
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     await waitFor(() => expect(posts(worker, '/api/v1/pilot/self-feedback')).toHaveLength(1));
-    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ requestId: OPEN.id, answers: ANSWERS });
+    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ requestId: OPEN.id, answers: ANSWER_INPUTS });
     expect((await screen.findAllByText(COPY.form.sent)).length).toBeGreaterThan(0);
   });
 
@@ -99,12 +99,12 @@ describe('Self feedback: the form', () => {
     await click(screen.getByRole('button', { name: COPY.actions.give }));
     const drawer = await screen.findByRole('dialog', { name: COPY.form.giveTitle });
     const boxes = within(drawer).getAllByRole('textbox');
-    await type(boxes[0]!, ANSWERS.wentWell);
-    await type(boxes[1]!, ANSWERS.hard);
-    await type(boxes[2]!, ANSWERS.grow);
+    await type(boxes[0]!, ANSWER_TEXTS[0]!);
+    await type(boxes[1]!, ANSWER_TEXTS[1]!);
+    await type(boxes[2]!, ANSWER_TEXTS[2]!);
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     await waitFor(() => expect(posts(worker, '/api/v1/pilot/self-feedback')).toHaveLength(1));
-    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ answers: ANSWERS });
+    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ answers: ANSWER_INPUTS });
   });
 
   it('keeps what was typed and says so beside the button when the request was withdrawn meanwhile', async () => {
@@ -112,10 +112,59 @@ describe('Self feedback: the form', () => {
     await openPilot(worker, '/self-feedback?form=answer');
     const drawer = await screen.findByRole('dialog', { name: COPY.form.answerTitle });
     const boxes = within(drawer).getAllByRole('textbox');
-    for (const [index, value] of [ANSWERS.wentWell, ANSWERS.hard, ANSWERS.grow].entries()) await type(boxes[index]!, value);
+    for (const [index, value] of ANSWER_TEXTS.entries()) await type(boxes[index]!, value);
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     expect(await within(drawer).findByText(COPY.form.closed)).toBeTruthy();
-    expect((within(drawer).getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe(ANSWERS.wentWell);
+    expect((within(drawer).getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe(ANSWER_TEXTS[0]!);
+  });
+});
+
+describe('Self feedback: the questions an admin sets', () => {
+  const FOUR = ['What did you ship?', 'Where did you get stuck?', 'What did you learn?', 'What is next?'].map((text, i) => ({ id: fakeId(400 + i), text }));
+
+  it('renders the questions from the data, in order, and sends their ids with the answers', async () => {
+    const worker = signedIn({}, { ...mineAnswer({ questions: FOUR }), ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-381'], () => ({ id: OPEN.id, version: 1 })) });
+    await openPilot(worker, '/self-feedback');
+    await click(screen.getByRole('button', { name: COPY.actions.give }));
+    const drawer = await screen.findByRole('dialog', { name: COPY.form.giveTitle });
+    const boxes = within(drawer).getAllByRole('textbox');
+    expect(boxes).toHaveLength(4);
+    expect(within(drawer).getAllByText(/^(What|Where)/).map((e) => e.textContent)).toEqual(FOUR.map((q) => q.text));
+    for (const [index, box] of boxes.entries()) await type(box, `Answer ${index + 1}`);
+    await click(within(drawer).getByRole('button', { name: COPY.form.send }));
+    await waitFor(() => expect(posts(worker, '/api/v1/pilot/self-feedback')).toHaveLength(1));
+    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ answers: FOUR.map((q, i) => ({ questionId: q.id, answer: `Answer ${i + 1}` })) });
+  });
+
+  it('says the questions changed on a 409, keeps what was typed and reads the questions again', async () => {
+    let fresh = false;
+    const worker = signedIn(
+      {},
+      {
+        ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-380'], () => ({ open: null, items: [], questions: fresh ? FOUR : mineQuestions })),
+        ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-381'], () => {
+          fresh = true;
+          return apiError('CONFLICT_STATE', 409, { reason: 'questions_changed' });
+        }),
+      },
+    );
+    await openPilot(worker, '/self-feedback?form=give');
+    const drawer = await screen.findByRole('dialog', { name: COPY.form.giveTitle });
+    for (const [index, box] of within(drawer).getAllByRole('textbox').entries()) await type(box, `Answer ${index + 1}`);
+    await click(within(drawer).getByRole('button', { name: COPY.form.send }));
+    expect(await within(drawer).findByText(COPY.form.questionsChanged)).toBeTruthy();
+    await waitFor(() => expect(within(drawer).getAllByRole('textbox')).toHaveLength(4));
+    expect(within(drawer).getByText(FOUR[3]!.text)).toBeTruthy();
+    expect((within(drawer).getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('shows an answer under the question as it was asked, not under the question as it reads now', async () => {
+    const item = submitted(1, { answers: [{ questionId: FOUR[0]!.id, question: 'What did you ship last quarter?', answer: 'The importer.' }] });
+    await openPilot(signedIn({}, { ...mineAnswer({ items: [item], questions: FOUR }) }), `/self-feedback?feedback=${item.id}`);
+    const drawer = await screen.findByRole('dialog', { name: COPY.detail.title('2026-12-03T05:30:00.000Z') });
+    expect(within(drawer).getByText('What did you ship last quarter?')).toBeTruthy();
+    expect(within(drawer).getByText('The importer.')).toBeTruthy();
+    expect(within(drawer).queryByText(FOUR[0]!.text)).toBeNull();
   });
 });
 
@@ -239,7 +288,7 @@ describe("Self feedback: a report's page", () => {
   it('is read-only for someone who may see but not reply: no Ask, no Reply', async () => {
     const worker = signedIn(manager, { ...kpiAnswers(), ...personAnswer({ items: [submitted(1)], canAsk: false, canReply: false }) });
     await openPilot(worker, page);
-    expect(await screen.findByText(ANSWERS.wentWell)).toBeTruthy();
+    expect(await screen.findByText(ANSWER_TEXTS[0]!)).toBeTruthy();
     for (const name of [COPY.section.ask, COPY.section.reply, COPY.section.editReply, COPY.section.withdraw]) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 

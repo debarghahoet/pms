@@ -1,5 +1,5 @@
 // One submission of mine: the answers and my manager's reply. Read from the page's data, so it opens with nothing to wait for.
-import { PILOT_SELF_FEEDBACK_QUESTIONS, type PilotSelfFeedback } from '@pms/contracts/api';
+import type { PilotSelfFeedback } from '@pms/contracts/api';
 import { Drawer, PlainText, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
@@ -17,7 +17,8 @@ export function submissionRows(item: PilotSelfFeedback, whose: 'mine' | 'theirs'
           { term: COPY.detail.askedBy, value: item.requestedBy?.displayName ?? COPY.detail.unasked },
           ...(item.requestNote === null ? [] : [{ term: COPY.detail.note, value: item.requestNote }]),
         ]),
-    ...PILOT_SELF_FEEDBACK_QUESTIONS.map((q) => ({ term: q.text, value: answers === null ? '' : <PlainText text={answers[q.id]} /> })),
+    // each answer under the question as it was asked (the stored text, never today's)
+    ...(answers ?? []).map((a) => ({ term: a.question, value: <PlainText text={a.answer} /> })),
   ];
 }
 
