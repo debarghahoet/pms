@@ -28,6 +28,7 @@ export function usePeopleOverlays(search: PeopleSearch, admin: boolean): PeopleO
   const addOpen = admin && (search.add === 'one' || search.add === 'many');
   const editId = admin && !addOpen ? edit.value : undefined;
   const detailsOpen = !addOpen && editId === undefined && person.value !== undefined;
-  const deptValue = admin && !addOpen && editId === undefined && !detailsOpen ? dept.value : undefined;
+  // on the pilot's org tree `?dept=` is the department shown, not the dialog's key
+  const deptValue = admin && !addOpen && editId === undefined && !detailsOpen && search.view !== 'tree' ? dept.value : undefined;
   return { person, edit, add, dept, addOpen, editId, detailsOpen, deptValue };
 }

@@ -6,10 +6,11 @@
 // trigger: EVERY UPDATE on a pilot table must set `version = version + 1`, or it fails as CONFLICT_STALE. An upsert's
 // DO UPDATE branch is an UPDATE too.
 import { sql } from 'drizzle-orm';
-import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { PILOT_KPI_ORIGIN, PILOT_KPI_STATE, PILOT_SELF_FEEDBACK_STATE } from '../../packages/contracts/api/pilot.ts';
+import { PILOT_KEKA_EVENT_STATUS, PILOT_OVERRIDE_FIELDS, PILOT_POSITION_SOURCES } from '../../packages/contracts/api/pilot-org.ts';
 import { PILOT_PERIOD } from '../../packages/contracts/api/pilot-periods.ts';
-import { checks, id, instant, isInstant, ref, std } from './_table.ts';
+import { checks, flag, id, instant, isInstant, ref, std } from './_table.ts';
 
 /**
  * One KPI of one person. `origin` says who made it: 'assigned' by their direct manager (`created_by` is not the person),
@@ -137,5 +138,107 @@ export const pilotSelfFeedback = sqliteTable(
     check('pilot_self_feedback_reply_whole', sql`(${t.replyCt} IS NULL) = (${t.repliedBy} IS NULL) AND (${t.replyCt} IS NULL) = (${t.repliedAt} IS NULL)`),
     index('ix_pilot_self_feedback_person').on(t.personId, t.state),
     index('ix_pilot_self_feedback_requested_by').on(t.requestedBy, t.state),
+  ],
+);
+
+/**
+ * Department-level configurable position definitions (D-P4). Each department owns its own reusable set of
+ * position labels (e.g. Department Head, Pod Lead, Engineering Manager) with a configurable tier (1 = top) and
+ * free-form JSON metadata for future rules.
+ */
+export const pilotPosition = sqliteTable(
+  'pilot_position',
+  {
+    id: id(),
+    departmentId: ref('department_id', 'org_unit').notNull(),
+    name: text('name').notNull(),
+    tier: integer('tier').notNull().default(2),
+    description: text('description'),
+    metadataJson: text('metadata_json').notNull().default('{}'),
+    archived: flag('archived').notNull().default(false),
+    ...std(),
+  },
+  (t) => [
+    ...checks(t),
+    check('pilot_position_name', sql`length(${t.name}) BETWEEN 1 AND 80`),
+    check('pilot_position_tier', sql`${t.tier} BETWEEN 1 AND 20`),
+    check('pilot_position_desc', sql`${t.description} IS NULL OR length(${t.description}) <= 300`),
+    index('ix_pilot_position_dept').on(t.departmentId, t.archived, t.tier),
+  ],
+);
+
+/**
+ * Attaches a department-level `pilot_position` to a person (optionally scoped to a pod inside that department).
+ * Tracks whether the assignment came from Keka or was manually overridden by an admin.
+ */
+export const pilotPositionAssignment = sqliteTable(
+  'pilot_position_assignment',
+  {
+    id: id(),
+    personId: ref('person_id', 'person').notNull(),
+    departmentId: ref('department_id', 'org_unit').notNull(),
+    orgUnitId: ref('org_unit_id', 'org_unit'),
+    positionId: ref('position_id', 'pilot_position').notNull(),
+    source: text('source', { enum: PILOT_POSITION_SOURCES }).notNull().default('app'),
+    isOverride: flag('is_override').notNull().default(false),
+    overrideBy: ref('override_by', 'person'),
+    overrideAt: instant('override_at'),
+    ...std(),
+  },
+  (t) => [
+    ...checks(t),
+    isInstant(t.overrideAt),
+    uniqueIndex('ux_pilot_pos_assign_person_dept').on(t.personId, t.departmentId),
+    index('ix_pilot_pos_assign_position').on(t.positionId),
+    index('ix_pilot_pos_assign_unit').on(t.orgUnitId),
+  ],
+);
+
+/**
+ * Records manual admin overrides per person per field (D-P5). Incoming Keka webhooks skip any field present here,
+ * storing the latest Keka value in `keka_value` so the admin UI can show the divergence and offer "Reset to Keka".
+ */
+export const pilotOrgOverride = sqliteTable(
+  'pilot_org_override',
+  {
+    personId: ref('person_id', 'person').notNull(),
+    field: text('field', { enum: PILOT_OVERRIDE_FIELDS }).notNull(),
+    setBy: ref('set_by', 'person').notNull(),
+    setAt: instant('set_at').notNull(),
+    reason: text('reason'),
+    kekaValue: text('keka_value'),
+    ...std(),
+  },
+  (t) => [
+    ...checks(t),
+    isInstant(t.setAt),
+    primaryKey({ columns: [t.personId, t.field] }),
+    check('pilot_org_override_reason', sql`${t.reason} IS NULL OR length(${t.reason}) <= 200`),
+  ],
+);
+
+/**
+ * Idempotent log & review queue for incoming Keka employee ingestion webhooks (D10 pilot exception).
+ * Never stores secrets or full PII dumps — only non-PII summary, field keys, and status.
+ */
+export const pilotKekaEvent = sqliteTable(
+  'pilot_keka_event',
+  {
+    id: id(),
+    eventId: text('event_id').notNull().unique('uq_pilot_keka_event_id'),
+    eventType: text('event_type').notNull(),
+    hrSystemId: text('hr_system_id'),
+    status: text('status', { enum: PILOT_KEKA_EVENT_STATUS }).notNull(),
+    summary: text('summary').notNull(),
+    detailsJson: text('details_json').notNull().default('{}'),
+    receivedAt: instant('received_at').notNull(),
+    processedAt: instant('processed_at'),
+  },
+  (t) => [
+    ...checks(t),
+    isInstant(t.receivedAt),
+    isInstant(t.processedAt),
+    check('pilot_keka_event_summary', sql`length(${t.summary}) <= 300`),
+    index('ix_pilot_keka_event_status').on(t.status, t.receivedAt),
   ],
 );

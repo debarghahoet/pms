@@ -6,8 +6,13 @@
 // A head is a row of `org_unit_head`: the open one ends when the head changes (the day before is not representable, so a
 // head named today and replaced today is removed, as a same-day assignment is in person.ts).
 import type { WS_PEOPLE_ENDPOINTS, WsPeopleDepartmentWritten } from '@pms/contracts/api';
+import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
-import { audit, isActivePerson, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard, type WsInput } from '../core/index.ts';
+import { primaryLine } from '@pms/policy';
+import { activePerson, audit, isActivePerson, notFound, prepare, type Stmt, wsAll, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard, type WsInput } from '../core/index.ts';
+import { isPilot, noPinnedManagerGuard, pinnedManagerSql, podLineOverrideStmts } from './overrides.ts';
+import { managerStmts } from './person.ts';
+import { noLoopGuard as managerLoopGuard, stillActiveGuard } from './slash.ts';
 import { departmentsStmt, toDepartment } from './read.ts';
 import { refusal, requireAdmin } from './rules.ts';
 
@@ -169,8 +174,45 @@ export async function updateDepartment(ctx: WsContext, id: string, body: UpdateB
 
   if (sets.length > 0) changes.push(prepare(ctx.db, `UPDATE org_unit SET ${sets.join(', ')}, updated_at = :now, version = version + 1 WHERE id = :id`, binds));
   if (headChanged) changes.push(...headStmts(ctx, id, body.headPersonId ?? null));
+  // The pilot: a new head picks up the department's unassigned people (those a slashed head left without a manager), unless an
+  // admin pinned their manager by hand, and never someone above the head (a loop).
+  const attached: string[] = [];
+  const newHead = body.headPersonId ?? null;
+  if (headChanged && newHead !== null && isPilot(ctx)) {
+    const rows = await wsAll<{ id: string }>(
+      ctx,
+      `SELECT p.id FROM person p
+        WHERE p.department_id = :dept AND ${activePerson('p')} AND p.id <> :head
+          AND NOT EXISTS (SELECT 1 FROM reporting_line rl JOIN person m ON m.id = rl.manager_person_id
+                           WHERE rl.person_id = p.id AND ${primaryLine('rl')} AND ${activePerson('m')})
+          AND NOT ${pinnedManagerSql('p.id')}
+          AND p.id NOT IN (SELECT ancestor_id FROM org_ancestor WHERE descendant_id = :head)
+        ORDER BY p.id`,
+      { dept: id, head: newHead, today: ctx.today },
+    );
+    for (const r of rows) {
+      attached.push(r.id);
+      changes.push(...managerStmts(ctx, r.id, newHead));
+    }
+    if (attached.length > 0) {
+      // K1: the tree placed them, so Keka's manager no longer wins for them
+      changes.push(...podLineOverrideStmts(ctx, attached));
+      guards.push(
+        stillActiveGuard('Head', newHead),
+        managerLoopGuard(ctx, 'Head', newHead, attached),
+        // ORG-4: tested again in the write: nobody was pinned by hand, or given an active manager, since the read
+        noPinnedManagerGuard('Att', attached),
+        {
+          ok: `NOT EXISTS (SELECT 1 FROM json_each(:gAttIds) j JOIN reporting_line rl ON rl.person_id = j.value AND ${primaryLine('rl')}
+                            JOIN person m ON m.id = rl.manager_person_id WHERE ${activePerson('m')})`,
+          params: { gAttIds: JSON.stringify(attached), today: ctx.today },
+          error: () => new AppError('CONFLICT_STALE', { reason: 'manager_changed' }),
+        },
+      );
+    }
+  }
   const [read] = await wsWrite(ctx, changes, {
-    audit: audit(ctx, { action: 'workspace.setting', resource: 'org_unit', ids: [id], basis: 'admin', fields }),
+    audit: audit(ctx, { action: 'workspace.setting', resource: 'org_unit', ids: [id, ...attached].slice(0, 100), basis: 'admin', fields: [...fields, ...(attached.length > 0 ? ['reports'] : [])] }),
     reads: [departmentsStmt(ctx, id)],
     guards,
   });

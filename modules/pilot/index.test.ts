@@ -1,15 +1,18 @@
 // The pilot's endpoint tables as a whole: what is served is exactly what the contracts declare, inside the pilot's id
 // range and path root, with GET and POST only; and the workspace allowlist names no module the pilot leaves out.
-import { API_ENDPOINTS, PILOT_ENDPOINTS, PILOT_KPI_ENDPOINTS, PILOT_SELF_FEEDBACK_ENDPOINTS, type WsEndpoint } from '@pms/contracts/api';
+import { API_ENDPOINTS, PILOT_ENDPOINTS, PILOT_KEKA_ENDPOINTS, PILOT_KPI_ENDPOINTS, PILOT_ORG_ENDPOINTS, PILOT_SELF_FEEDBACK_ENDPOINTS, type WsEndpoint } from '@pms/contracts/api';
 import { PILOT_WORKSPACE_ENDPOINTS, WORKSPACE_ENDPOINTS } from '@pms/workspace';
 import { describe, expect, it } from 'vitest';
 import { PILOT_ENDPOINTS_SERVED } from './index.ts';
 import { kpisEndpoints } from './kpis/endpoints.ts';
+import { pilotOrgEndpoints } from './org/endpoints.ts';
 import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
 
 const FOLDERS = [
   { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379 },
   { name: 'self-feedback', contracts: PILOT_SELF_FEEDBACK_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: selfFeedbackEndpoints, from: 380, to: 389 },
+  // the org folder serves the org tree (API-390 to API-402) and the Keka dry run and replay (API-403, API-404, pilot-keka.ts)
+  { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 404 },
 ] as const;
 
 describe.each(FOLDERS)('the pilot $name folder', ({ contracts, served, from, to }) => {
@@ -32,7 +35,7 @@ describe.each(FOLDERS)('the pilot $name folder', ({ contracts, served, from, to 
 
 describe('the pilot as a whole', () => {
   it('serves every pilot contract entry, once', () => {
-    expect(PILOT_ENDPOINTS_SERVED.map((r) => r.contract.id).sort()).toEqual(Object.keys(PILOT_ENDPOINTS).sort());
+    expect(PILOT_ENDPOINTS_SERVED.map((r) => r.contract.id).sort()).toEqual([...Object.keys(PILOT_ENDPOINTS), ...Object.keys(PILOT_ORG_ENDPOINTS), ...Object.keys(PILOT_KEKA_ENDPOINTS)].sort());
   });
 
   it('keeps ids and routes unique across the pilot and the workspace', () => {

@@ -14,8 +14,11 @@ describe('AUDIT_ACTIONS', () => {
     for (const other of ['checkin.Submit', 'checkin.submit ', 'keka.sync', '', 3, null]) expect(isAuditAction(other)).toBe(false);
   });
 
-  it("drops the sync's names and has no approval step for team changes (D10, §A1.2)", () => {
-    for (const action of AUDIT_ACTIONS) expect(action).not.toMatch(/keka|sync|^team\..*approve/);
+  it("drops the sync's names and has no approval step for team changes (D10, §A1.2; pilot.keka.ingest is the approved pilot exception)", () => {
+    for (const action of AUDIT_ACTIONS) {
+      if (action === 'pilot.keka.ingest') continue;
+      expect(action).not.toMatch(/keka|sync|^team\..*approve/);
+    }
   });
 
   it('marks content reads by their `.view` suffix (§6.7)', () => {

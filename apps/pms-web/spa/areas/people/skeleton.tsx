@@ -11,6 +11,7 @@ import { Tiles } from './components/Tiles.tsx';
 import { VIEW_TABS } from './components/viewTabs.ts';
 import { PEOPLE } from './copy.ts';
 import { filtersOf } from './model.ts';
+import { OrgTreeSkeleton } from './tree/OrgTreeSkeleton.tsx';
 import { PersonBodySkeleton } from './person/PersonBodySkeleton.tsx';
 import { summaryColumns } from './person/summaryColumns.tsx';
 
@@ -22,7 +23,7 @@ export function PeoplePending(): ReactNode {
   const admin = session.capabilities.includes('workspace.admin');
   const view = admin ? (search.view ?? 'directory') : 'directory';
   const tiles = admin ? <Tiles roster={undefined} departments={undefined} search={search} /> : undefined;
-  const body = <ListSkeleton view={view} filters={filtersOf(search, view === 'admin')} tiles={tiles} />;
+  const body = view === 'tree' ? <OrgTreeSkeleton selected={search.dept} /> : <ListSkeleton view={view} filters={filtersOf(search, view === 'admin')} tiles={tiles} />;
   return (
     <Page
       title={PEOPLE.title}
@@ -31,7 +32,7 @@ export function PeoplePending(): ReactNode {
       actions={
         admin ? (
           <>
-            <SkeletonAction>{view === 'departments' ? PEOPLE.departments.add : PEOPLE.admin.add}</SkeletonAction>
+            <SkeletonAction>{view === 'tree' ? PEOPLE.tree.addPod : view === 'departments' ? PEOPLE.departments.add : PEOPLE.admin.add}</SkeletonAction>
             {view === 'departments' ? null : <SkeletonMore />}
           </>
         ) : undefined

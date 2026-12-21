@@ -53,3 +53,83 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 - The demo data loads after a deploy only when the pushed commit's message contains `[seed pilot]`, and the database is wiped
   first only when it also contains `[wipe pilot]` (with a Time Travel restore point in the run's summary). A workflow can be
   started by hand only from the default branch, and nothing of the pilot goes there, so the commit message is the switch.
+- `[seed pilot]` alone is safe only on a database nobody has changed. Its inserts are guarded by key, so a row the app deleted would
+  come back. The two rows that used to (the demo's manager override, and a position assignment) carry a further condition, but reloading
+  the demo on a database that people have used means `[wipe pilot]` as well.
+- Org tree: a reporting line the tree moves (joining a pod, a new pod head, a pod removed, a new department head picking up the
+  unassigned) stamps a `manager` override with the reason `Placed by the org tree`, so Keka's manager no longer wins for that person. It
+  is not a pin: the next pod change still moves them. A manager set by hand (any other reason) is a pin the tree leaves alone.
+
+## Production pilot (`pms-pilot-prod`), Org tree, and Keka webhook (20 Dec 2026)
+
+- **`pms-pilot` = staging/demo; `pms-pilot-prod` = clean production.** `apps/pms-web/wrangler.pilot-prod.toml` and
+  `.github/workflows/deploy-pilot-prod.yml` live only on branch `pilot-prod` (not on `pilot`) (triggered on `pilot-prod` branch or manual dispatch) build with
+  `VITE_PRODUCT=pilot npm run build -- --mode production`, verify no `PERSONA_ACCESS_CODE`, apply forward-only migrations
+  with **zero seed data**, and attach a dedicated custom hostname via `APP_HOST`.
+- **Org tree, pods, configurable department-level positions, manual overrides, and slash-and-reparent (`API-390`–`API-402`):**
+  - Migrations `0012_pilot_org_tree.sql` and `0013_version_triggers.sql` add `pilot_position`, `pilot_position_assignment`,
+    `pilot_org_override`, and `pilot_keka_event`.
+  - `modules/workspace/people/slash.ts` (`buildSlashPlan`) is the single source of truth, read once and written in one batch with its
+    in-transaction guards (CONFLICT_STALE when a rival write changed what it was read from): slashing someone shifts their reports (anyone
+    not exited) up to the first **active** person above them and rebuilds `org_ancestor` set-wise; slashing a Department Head (or someone
+    with nobody above) makes the reports **unassigned**; open `org_unit_head` rows are cleared. It runs on the pilot only
+    (`PRODUCT = "pilot"`): the full product's Deactivate leaves lines as they were. Wired into `deactivate()` (API-308), `API-399`
+    (which calls `deactivate()`'s statements: last-admin guard, audit, sessions ended) and the Keka exit event. `API-401` and `API-402`
+    are the dry runs (slash of a person, removal of a pod) from the same plans.
+  - Pod head = the pod's manager (M8): setting a head moves the members' reporting lines to the head (a manager pinned by hand and anyone
+    above the head excepted); joining a pod sets the manager to its head; removing a pod moves members who reported to its head to the head
+    above. The tree flags `podHeadMismatch` for what is left. Naming a department head attaches the department's unassigned people.
+  - Manual changes beat Keka: Assign writes and stamps only fields that changed; People edits (API-306) stamp manager, department and
+    designation too, on the pilot.
+  - UI: **People → Org tree** (`?view=tree`, pilot builds only) renders each department tree, pods, positions, `Manual override`
+    badges with **Reset to Keka**, Assign/Slash dialogs, and recent Keka webhook activity.
+- **Keka integration (D10 pilot exception).** Built on Keka's real API (developers.keka.com); code in `modules/pilot/org/keka*.ts`.
+  - **Secrets** (Worker secrets, never in files): `KEKA_CLIENT_ID`, `KEKA_CLIENT_SECRET`, `KEKA_API_KEY`, `KEKA_COMPANY_URL`
+    (`https://company.keka.com`, https only) and `KEKA_WEBHOOK_KEY` (our own random value, 32+ characters).
+  - **Keka stays off beside persona sign-in.** On a build with persona sign-in (`ENVIRONMENT = "staging"` and a
+    `PERSONA_ACCESS_CODE`, which is `pms-pilot`) the webhook is not mounted and API-403 answers 409 `keka_not_configured`
+    (`details.refusal`), whatever Keka secrets are set: anyone with the shared code would otherwise read or create real people.
+    The one exception is a `*.kekademo.com` sandbox `KEKA_COMPANY_URL`. Real Keka credentials belong on production only.
+    `KEKA_COMPANY_URL` must be `https://<company>.keka.com` or `.kekademo.com` (the bearer token goes nowhere else, and
+    redirects are never followed).
+  - **A 403 from Keka** (the API key lacks the "Employee And Org Information" scope) is its own error: the event is `failed`
+    with that summary (the webhook still answers 500 so Keka retries once it is granted), and API-403 answers 409 with
+    `details.refusal = "keka_forbidden"`.
+  - **Token.** `POST https://login.keka.com/connect/token` (sandbox: `login.kekademo.com`), form-encoded `grant_type=kekaapi`,
+    `scope=kekaapi`, `client_id`, `client_secret`, `api_key`. Kept in memory until two minutes before `expires_in`; a 401 gets a
+    new one once; a 429 with a short `Retry-After` is waited out once, otherwise it fails as retryable (Keka allows 50 requests a minute).
+  - **Webhook** `POST /api/v1/webhooks/keka`: mounted only when `PRODUCT = "pilot"` and `KEKA_WEBHOOK_KEY` is set (32+).
+    Keka does not sign webhooks, so the only authentication is the custom header `X-PMS-Webhook-Key` (SHA-256 digests,
+    `crypto.subtle.timingSafeEqual`). The body is read with a 16 KB cap before the key is checked; JSON or form-encoded
+    `{employeeIndentifier (sic), eventType, subDomain}`; `subDomain` must be the company's host. Its own limiter, `RL_WEBHOOK`
+    (120 a minute; namespace 2004 staging, 3004 production). The route is named `WEBHOOK-KEKA` in the logs.
+  - **An event is a nudge.** `eventType` is looked up in `KEKA_EVENT_KINDS` (keka-employee.ts; Keka's docs don't list the
+    names, so the table is a guess to be corrected from the event log). An unmapped type is recorded as `needs_review` with
+    `details.ignored = true` (the status CHECK has no `ignored`). A mapped one fetches `GET /hris/employees/{id}` and applies
+    that CURRENT state, so processing an event twice is harmless; there is no deduplication, and a failed event is retried by Keka.
+  - **Applying:** new people through `provisionPerson` (they can sign in); matched on `hr_system_id`, by work address only when
+    the person has no Keka id yet; department and manager follow Keka unless `pilot_org_override` says otherwise (then
+    skipped, Keka's value kept in `keka_value`); an unknown department or manager, a cycle, a move that would strand a pod
+    or position, a rehire, an event that disagrees with Keka's state: `needs_review`. A relieved person goes through core
+    `deactivate` (reports move up; the last admin's exit is `needs_review`). One `pilot.keka.ingest` audit per person, actor the system.
+  - **The department** is read from the employee's `groups[]` (Keka's EmployeeProfile has no department field; `groupType` is an
+    unlabelled integer). Each group is matched to our departments by Keka id (`org_unit.hr_system_id`) or name; exactly one hit
+    is the department. Groups but no single hit is `department_unreadable` (`needs_review`), never "no change".
+  - **Writes are guarded in their own transaction** (the admin paths' guards): no pin on that field since the read, the manager still
+    active (`stillActiveGuard`), no loop (`noLoopGuard`), and a department move only while no pod, position or department
+    headship is open. A failed guard is `CONFLICT_STALE`, recorded `failed` (500), and Keka's retry sees the new state.
+    `pilot_org_override.keka_value` follows Keka on every event for a pinned field and is NULL when Keka agrees or says nothing.
+  - **API-403** `POST /api/v1/pilot/org/keka/sync-preview` (admin): a dry-run report of what a full sync would do. Applies nothing.
+    It judges a manager as the apply does (left or suspended is `manager_unmatched`, a loop is `manager_cycle`) and lists people
+    who are active here and linked to Keka but absent from its Working list (`not_working_in_keka`), unless the list was truncated.
+    (API-401 and API-402 are the org tree's dry runs.)
+  - **API-404** `POST /api/v1/pilot/org/keka/events/:id/replay` (admin): re-processes one `failed` or `needs_review` event row.
+    Keka's CURRENT state for that employee is fetched by Keka id and applied (an unmapped event type is replayed as an update, or
+    an exit when Keka shows them relieved); the result is a new row whose `details.replayOf` names the old one.
+  - **The event log** keeps Keka's raw name in `eventType`, in the "Ignored" summary and in `details.eventType`, and our reading of
+    it in `details.kind` (`added`, `updated`, `exited`; absent when unmapped).
+  - **Keka setup (owner):** Settings > Communications > Event Triggers > +Add Action > Webhook: the URL is the pilot's origin plus
+    `/api/v1/webhooks/keka`, with the custom header `X-PMS-Webhook-Key` set to the value of `KEKA_WEBHOOK_KEY`; one trigger each for
+    employee added, updated and exited. `GET /hris/webhooks/retrylogs` shows Keka's delivery attempts.
+  - `tools/keka-discover.mjs` prints counts and structure only (never names or emails), reading the four credentials from files in
+    `pms-progress/.pilot-secrets/`.

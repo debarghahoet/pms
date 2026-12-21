@@ -1,6 +1,7 @@
 // Every word the people area shows. Plain words, sentence case. Numbers and dates are formatted by the screens with
 // the shared helpers (en-IN, IST), never written here.
 import { formatCount } from '../../format.ts';
+import { PRODUCT } from '../../routing/product.ts';
 import { plural } from '../../shared/counts.ts';
 
 /** What a refusal's `details.refusal` (the people module's reasons) says to the person. */
@@ -76,6 +77,7 @@ export const PEOPLE = {
     directory: 'Find anyone in the organisation and see who they work with.',
     admin: 'Keep the people list right: add people, change their details and manage who is active.',
     departments: 'The departments, who heads each one and how many people are in it.',
+    tree: 'Who reports to whom in each department, with its pods and positions.',
   },
   failed: "People couldn't be loaded.",
   tryAgain: 'Try again',
@@ -89,7 +91,7 @@ export const PEOPLE = {
   role: (designation: string | null, department: string | null): string => dotted([designation, department]),
   count: (n: number): string => (n === 1 ? '1 person' : `${formatCount(n)} people`),
 
-  tabs: { label: 'People views', directory: 'Directory', admin: 'People admin', departments: 'Departments' },
+  tabs: { label: 'People views', directory: 'Directory', admin: 'People admin', departments: 'Departments', tree: 'Org tree' },
 
   viewOnly: "You're viewing as this person, so you can't change people here.",
   /** The page header's quiet menu, beside its one filled action. */
@@ -208,14 +210,20 @@ export const PEOPLE = {
     deactivateSelf: 'You cannot deactivate yourself.',
     deactivateConfirm: {
       title: (name: string): string => `Deactivate ${name}?`,
-      body: "They're signed out now and can't sign in until you reactivate them. Their goals, feedback and reviews stay. People who report to them keep them as their manager until you change it.",
+      body:
+        PRODUCT === 'pilot'
+          ? "They're signed out now and can't sign in until you reactivate them. Their KPIs and feedback stay. Reactivating them does not move their reports back."
+          : "They're signed out now and can't sign in until you reactivate them. Their goals, feedback and reviews stay. People who report to them keep them as their manager until you change it.",
       keep: 'Keep active',
       confirm: 'Deactivate',
       working: 'Deactivating…',
     },
     reactivateConfirm: {
       title: (name: string): string => `Reactivate ${name}?`,
-      body: 'They can sign in again with their work Google account straight away.',
+      body:
+        PRODUCT === 'pilot'
+          ? 'They can sign in again with their work Google account straight away. They come back with no manager and their old reports stay where they moved, so set their manager afterwards.'
+          : 'They can sign in again with their work Google account straight away.',
       keep: 'Cancel',
       confirm: 'Reactivate',
       working: 'Reactivating…',
@@ -409,6 +417,194 @@ export const PEOPLE = {
         `${added} added${exists === 0 ? '' : `, ${exists} already existed`}${failed === 0 ? '' : `, ${failed} not added`}`,
     },
     finishedToast: (added: number): string => (added === 1 ? '1 person was added' : `${added} people were added`),
+  },
+
+  /** The pilot's org tree (the pilot build only). */
+  tree: {
+    label: 'Reporting lines',
+    treeLabel: 'Reporting lines in the department',
+    treeInfo: 'The department head at the top, then its pods with their heads, then everyone else. A line you change here is kept, even when Keka says otherwise.',
+    department: 'Department',
+    searchDepartments: 'Search departments',
+    noDepartmentMatch: 'No departments match',
+    noDepartments: 'Add a department first, then build its tree here.',
+    addPod: 'Add pod',
+    addPosition: 'Add position',
+    vacantName: 'No department head',
+    vacantLine: 'Set a head under Departments. Until then pods and people sit here.',
+    headRole: 'Department head',
+    unassignedName: 'Unassigned',
+    unassignedLine: (n: number): string => (n === 1 ? '1 person with no manager in this department' : `${formatCount(n)} people with no manager in this department`),
+    podLine: (head: string | null, people: number): string => [head === null ? 'No head yet' : `Head: ${head}`, people === 1 ? '1 person' : `${formatCount(people)} people`].join(' · '),
+    reports: (n: number): string => (n === 1 ? '1 report' : `${formatCount(n)} reports`),
+    byHand: (fields: readonly string[]): string => (fields.length === 1 ? `${fields[0]} set by hand` : `${fields.length} fields set by hand`),
+    headMismatch: (n: number): string => (n === 1 ? '1 person reports elsewhere' : `${formatCount(n)} people report elsewhere`),
+    /** A person in a pod who reports to someone other than the pod's head. */
+    reportsTo: (manager: string | null): string => (manager === null ? 'Reports elsewhere' : `Reports to ${manager}`),
+    headByHand: (fields: readonly string[]): string => (fields.length === 1 ? `Head's ${(fields[0] ?? '').toLowerCase()} set by hand` : `Head: ${fields.length} fields set by hand`),
+    headNoManager: 'Head has no manager',
+    fields: { manager: 'Manager', department: 'Department', pod: 'Pod', position: 'Position', designation: 'Designation' },
+    /** One menu on every row, named for the row. */
+    actions: 'Actions',
+    actionsFor: (name: string): string => `Actions for ${name}`,
+    changeLine: 'Change reporting line',
+    headLine: (name: string): string => `Change ${name}'s reporting line`,
+    deactivateHead: (name: string): string => `Deactivate ${name}`,
+    useKeka: (field: string): string => `Use Keka's ${field.toLowerCase()}`,
+    clearOverride: (field: string): string => `Let Keka set the ${field.toLowerCase()}`,
+    /** The same, in a pod's menu, where the person is the pod's head. */
+    headUseKeka: (name: string, field: string): string => `Use Keka's ${field.toLowerCase()} for ${name}`,
+    headClearOverride: (name: string, field: string): string => `Let Keka set ${name}'s ${field.toLowerCase()}`,
+    deactivate: 'Deactivate',
+    editPod: 'Edit pod',
+    removePod: 'Remove pod',
+    failed: "The tree couldn't be loaded.",
+    loading: 'Loading the tree',
+    toasts: {
+      overrideReset: (applied: boolean): string => (applied ? "Keka's value is back" : 'Back to Keka'),
+      assigned: 'Changes saved',
+      podAdded: (name: string): string => `${name} added`,
+      podSaved: (name: string): string => `${name} saved`,
+      podRemoved: (name: string): string => `${name} removed`,
+      positionAdded: (name: string): string => `${name} added`,
+      positionSaved: (name: string): string => `${name} saved`,
+      positionArchived: (name: string): string => `${name} archived`,
+      positionRestored: (name: string): string => `${name} restored`,
+      deactivated: (name: string, moved: number, unassigned: boolean): string =>
+        moved === 0 ? `${name} deactivated` : unassigned ? `${name} deactivated and ${moved === 1 ? '1 report is' : `${formatCount(moved)} reports are`} now unassigned` : `${name} deactivated and ${moved === 1 ? '1 report' : `${formatCount(moved)} reports`} moved up`,
+    },
+    deactivateConfirm: {
+      /** The title and the button do not change when the plan arrives; the lead says who moves. */
+      title: (name: string): string => `Deactivate ${name}?`,
+      /** Every case says it: the person is deactivated and signed out, and reactivating does not undo the move. */
+      body: (name: string): string => `${name} is deactivated and signed out now. Their KPIs and feedback stay. Reactivating them does not move their reports back.`,
+      movesUp: (reports: number, parent: string): string => `${reports === 1 ? 'Their 1 report moves' : `Their ${formatCount(reports)} reports move`} up to ${parent}:`,
+      moves: (reports: number): string => (reports === 1 ? 'Their 1 report moves:' : `Their ${formatCount(reports)} reports move:`),
+      becomeUnassigned: (reports: number, head: boolean): string =>
+        `${head ? 'They head a department, so ' : 'No one above them can take them on, so '}${reports === 1 ? 'their 1 report has' : `their ${formatCount(reports)} reports have`} no manager afterwards:`,
+      /** When the plan could not be read: the rule, not a list. */
+      planFailed: "We couldn't check who reports to them. Their reports move up to the first active person above them, or have no manager if they head a department.",
+      keep: 'Keep active',
+      confirm: 'Deactivate',
+      working: 'Deactivating…',
+      /** The button's name while the plan loads. */
+      checking: 'Checking who reports to them…',
+    },
+    removePodConfirm: {
+      title: (name: string): string => `Remove ${name}?`,
+      body: (parent: string): string => `The pod goes away. Its people and the pods under it move up to ${parent}.`,
+      keep: 'Keep pod',
+      confirm: 'Remove pod',
+      working: 'Removing…',
+    },
+    podsMove: (n: number): string => (n === 1 ? '1 pod under it moves up too' : `${formatCount(n)} pods under it move up too`),
+    /** One line of a move preview: who, and where they go. */
+    move: (name: string, to: string | null): string => `${name} → ${to ?? 'Unassigned'}`,
+    moreMoves: (n: number): string => `and ${formatCount(n)} more`,
+    moveListLabel: 'Who moves where',
+    podDrawer: {
+      addTitle: 'Add a pod',
+      editTitle: 'Edit pod',
+      help: 'A pod is a manager and the people who report to them.',
+      name: 'Pod name',
+      head: 'Pod head',
+      headHelp: 'Everyone in the pod will report to the head.',
+      parent: 'Sits under',
+      topLevel: (department: string): string => `${department} (top level)`,
+      noMatch: 'No pods match',
+      add: 'Add pod',
+      adding: 'Adding…',
+      save: 'Save changes',
+      saving: 'Saving…',
+      errors: { name: 'Enter a name for the pod.', nameLong: (max: number): string => `Use ${max} characters or fewer.`, nothing: 'Change something first.', parent: "A pod can't sit there. Choose another.", head: "That person can't be the head. Choose someone else." },
+    },
+    assignDrawer: {
+      title: (name: string): string => `Reporting line for ${name}`,
+      help: 'What you change here stays, even when Keka sends something different.',
+      manager: 'Manager',
+      pod: 'Pod',
+      position: 'Position',
+      designation: 'Designation',
+      reason: 'Reason',
+      reasonHelp: 'Optional. Shown to other admins.',
+      none: 'None',
+      noMatch: 'No match',
+      save: 'Save changes',
+      saving: 'Saving…',
+      /** Who set a field by hand, when, and why: what the reason's help promises other admins. */
+      heldNote: (field: string, by: string, at: string, reason: string | null): string => `${field} set by ${by} on ${at}${reason === null ? '.' : `: ${reason}`}`,
+      errors: {
+        long: (max: number): string => `Use ${max} characters or fewer.`,
+        nothing: 'Change something first.',
+        manager: "That person can't be their manager. Choose someone who doesn't report to them.",
+        pod: "That pod isn't available for this person.",
+        position: "That position isn't available for this person's department.",
+      },
+    },
+    positionDrawer: {
+      addTitle: 'Add a position',
+      editTitle: 'Edit position',
+      help: 'The names this department uses for its roles. Other departments have their own.',
+      name: 'Position name',
+      level: 'Level',
+      levelHelp: 'A number from 1 to 20. 1 is the most senior.',
+      description: 'What it covers',
+      add: 'Add position',
+      adding: 'Adding…',
+      save: 'Save changes',
+      saving: 'Saving…',
+      errors: { nameTaken: 'Another position in this department has that name.', name: 'Enter a name for the position.', long: (max: number): string => `Use ${max} characters or fewer.`, level: 'Enter a level from 1 to 20.', nothing: 'Change something first.' },
+    },
+    positions: {
+      heading: 'Positions',
+      info: "The role names this department uses. Each person's position shows on their row.",
+      caption: 'Positions in this department',
+      columns: { name: 'Position', level: 'Level', people: 'People', actions: 'Actions' },
+      empty: 'No positions yet.',
+      archived: 'Archived',
+      actionsFor: (name: string): string => `Actions for ${name}`,
+      edit: 'Edit position',
+      archive: 'Archive position',
+      restore: 'Restore position',
+      archiveConfirm: {
+        title: (name: string): string => `Archive ${name}?`,
+        body: (people: number): string =>
+          people === 0
+            ? 'Nobody holds it. It leaves the list, and you can restore it from here.'
+            : `${people === 1 ? '1 person holds' : `${formatCount(people)} people hold`} it. They keep it, but it stops showing on their rows until you restore it.`,
+        keep: 'Keep position',
+        confirm: 'Archive position',
+        working: 'Archiving…',
+      },
+    },
+    keka: {
+      heading: 'Keka updates',
+      info: 'The latest changes Keka sent about people. Anything you set by hand is kept.',
+      caption: 'Recent Keka updates',
+      columns: { event: 'Update', result: 'Result', when: 'When' },
+      empty: 'No Keka updates yet.',
+      failed: "Keka updates couldn't be loaded.",
+      /** What an update was about, by what Keka's event means (the server's own reading of it). */
+      kinds: { added: 'Person added', updated: 'Person changed', exited: 'Person left' } as Readonly<Record<string, string>>,
+      /** An update the site does not act on: its Keka type, said as it is. */
+      ignored: (type: string): string => `Ignored: ${type === '' ? 'unknown update' : type}`,
+      other: 'Other update',
+      /** The sentence for a row, by what happened and what Keka's update was about; never the server's own summary. */
+      applied: { added: 'Added from Keka.', updated: 'Updated from Keka.', exited: 'Marked as left, as Keka says.' } as Readonly<Record<string, string>>,
+      appliedOther: 'Applied.',
+      skipped: 'Keka sent a change, but this site keeps what you set by hand.',
+      notApplied: "This update couldn't be applied.",
+      review: 'Check their reporting line.',
+      /** What needs a look, in plain words, by the server's flag. */
+      flags: {
+        department_unmatched: "Keka's department isn't in this site.",
+        department_unreadable: "Keka's department couldn't be read.",
+        department_move_blocked: 'The department move was held back.',
+        manager_unmatched: "Keka's manager isn't in this site.",
+        manager_cycle: "Keka's manager would make a loop.",
+      } as Readonly<Record<string, string>>,
+      statuses: { applied: 'Applied', skipped_override: 'Kept your change', needs_review: 'Needs review', failed: 'Failed' },
+    },
   },
 } as const;
 

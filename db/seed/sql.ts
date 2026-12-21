@@ -96,7 +96,7 @@ export async function tierStatements(ops: readonly Op[], tier: Tier, seal?: Seal
     for (const c of columns) values.push(await cellLiteral(op.row[c] ?? null, seal, `${op.table}.${c}`));
     out.push(
       `INSERT INTO ${op.table} (${columns.join(', ')}) SELECT ${values.join(', ')} ` +
-        `WHERE NOT EXISTS (SELECT 1 FROM ${op.table} WHERE ${key.join(' AND ')});`,
+        `WHERE NOT EXISTS (SELECT 1 FROM ${op.table} WHERE ${key.join(' AND ')})${op.when === undefined ? '' : ` AND (${op.when})`};`,
     );
   }
   return out;

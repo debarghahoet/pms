@@ -25,6 +25,12 @@ export type WsAuditAction = Extract<
   | 'pilot.kpi.write'
   | 'pilot.kpi_month.write'
   | 'pilot.self_feedback.write'
+  | 'pilot.org.pod.write'
+  | 'pilot.org.position.write'
+  | 'pilot.org.member.assign'
+  | 'pilot.org.override.reset'
+  | 'pilot.org.slash'
+  | 'pilot.keka.ingest'
 >;
 
 export interface WsAuditEvent {

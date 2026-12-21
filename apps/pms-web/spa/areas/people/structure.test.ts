@@ -80,6 +80,7 @@ describe('People: its own chunk', () => {
       'person/summaryColumns.tsx',
       'queries.ts',
       'skeleton.tsx',
+      'tree/OrgTreeSkeleton.tsx',
     ]);
   });
 

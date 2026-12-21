@@ -6,6 +6,7 @@ import { Button, Menu, type MenuAction } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useEffect } from 'react';
+import { PRODUCT } from '../../../routing/product.ts';
 import { Page, PageError } from '../../../shared/layout.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
@@ -58,13 +59,20 @@ export function PeoplePage(): ReactNode {
 
   // the header holds the one filled action of the view; the other ways to add are in the quiet menu beside it (never in the toolbar)
   const onDepartments = admin && view === 'departments';
+  const onTree = PRODUCT === 'pilot' && admin && view === 'tree';
   const write = viewOnlyProps(viewOnly);
   const reason = viewOnly ? { disabledReason: PEOPLE.viewOnly } : {};
-  const moreItems: MenuAction[] = onDepartments ? [] : [{ id: 'add-many', label: PEOPLE.admin.addMany, onAction: () => overlays.add.open('many'), ...reason }];
-  const headerActions = !admin ? null : (
+  /** The pilot's drawers on the tree have keys of their own: a new entry, so Back closes them. */
+  const openTreeDrawer = (key: 'pod' | 'position'): void => void router.navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, [key]: 'new' }) });
+  const moreItems: MenuAction[] = onTree
+    ? [{ id: 'add-position', label: PEOPLE.tree.addPosition, onAction: () => openTreeDrawer('position'), ...reason }]
+    : onDepartments
+      ? []
+      : [{ id: 'add-many', label: PEOPLE.admin.addMany, onAction: () => overlays.add.open('many'), ...reason }];
+  const headerActions = !admin || (onTree && departments.length === 0) ? null : (
     <>
-      <Button variant="primary" data-tour="people.primary" {...write} onPress={() => (onDepartments ? overlays.dept.open('new') : overlays.add.open('one'))}>
-        {onDepartments ? PEOPLE.departments.add : PEOPLE.admin.add}
+      <Button variant="primary" data-tour="people.primary" {...write} onPress={() => (onTree ? openTreeDrawer('pod') : onDepartments ? overlays.dept.open('new') : overlays.add.open('one'))}>
+        {onTree ? PEOPLE.tree.addPod : onDepartments ? PEOPLE.departments.add : PEOPLE.admin.add}
       </Button>
       {moreItems.length === 0 ? null : <Menu kind="more" label={PEOPLE.moreActions} items={moreItems} align="end" />}
     </>
