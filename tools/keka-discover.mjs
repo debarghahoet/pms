@@ -1,76 +1,152 @@
 #!/usr/bin/env node
-// Read-only Keka org structure discovery script (AI-4 Phase A; D10 pilot exception).
-// Usage:
-//   KEKA_BASE_URL="https://<company>.keka.com/api/v1" KEKA_ACCESS_TOKEN="<token>" node tools/keka-discover.mjs [--out keka-map.json]
-// Never logs or writes KEKA_ACCESS_TOKEN. Prints a summary of departments, teams/groups (pods),
-// manager depth, and active headcount so the admin can review field mapping before enabling ingestion.
-import { writeFileSync } from 'node:fs';
+// Read-only Keka structure discovery (AI-4 Phase A; D10 pilot exception). Prints COUNTS AND STRUCTURE ONLY: how many
+// departments, groups and group types, employees by department (department names are structure, not people), how deep
+// the reporting chain goes, and which field names an employee record has. It never prints a name, an email or an id of a
+// person, and never a credential.
+//
+// Credentials are read from four files, never from the command line or the environment (so no process list or shell
+// history holds them): pms-progress/.pilot-secrets/KEKA_CLIENT_ID, KEKA_CLIENT_SECRET, KEKA_API_KEY, KEKA_COMPANY_URL
+// (https://company.keka.com). Run:  node tools/keka-discover.mjs [--secrets <dir>]
+// Keka's API: POST https://login.keka.com/connect/token (form-encoded grant_type=kekaapi, scope=kekaapi, client_id,
+// client_secret, api_key), then Bearer on https://<company>.keka.com/api/v1/... at 50 requests a minute.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const baseUrl = (process.env.KEKA_BASE_URL ?? '').replace(/\/+$/, '');
-const token = process.env.KEKA_ACCESS_TOKEN ?? '';
-const outIdx = process.argv.indexOf('--out');
-const outPath = outIdx >= 0 ? process.argv[outIdx + 1] : null;
+const here = dirname(fileURLToPath(import.meta.url));
+const argIdx = process.argv.indexOf('--secrets');
+const dir = argIdx >= 0 ? process.argv[argIdx + 1] : join(here, '..', '..', 'pms-progress', '.pilot-secrets');
 
-if (!baseUrl || !token) {
-  console.error('Missing KEKA_BASE_URL or KEKA_ACCESS_TOKEN environment variables.');
-  console.error('Provide them via environment only — never paste tokens into files or commits.');
-  process.exit(2);
+function secret(name) {
+  try {
+    return readFileSync(join(dir, name), 'utf8').trim();
+  } catch {
+    return '';
+  }
 }
 
-async function fetchPaged(path) {
+const clientId = secret('KEKA_CLIENT_ID');
+const clientSecret = secret('KEKA_CLIENT_SECRET');
+const apiKey = secret('KEKA_API_KEY');
+const companyUrl = secret('KEKA_COMPANY_URL');
+if (!clientId || !clientSecret || !apiKey || !companyUrl) {
+  console.error('Keka credentials are not all set: KEKA_CLIENT_ID, KEKA_CLIENT_SECRET, KEKA_API_KEY and KEKA_COMPANY_URL must be non-empty files in the secrets folder (looked in ' + dir + '; use --secrets <dir> to point elsewhere). Nothing was called.');
+  process.exit(2);
+}
+let company;
+try {
+  company = new URL(companyUrl);
+} catch {
+  console.error('KEKA_COMPANY_URL is not a web address.');
+  process.exit(2);
+}
+if (company.protocol !== 'https:') {
+  console.error('KEKA_COMPANY_URL must be an https address.');
+  process.exit(2);
+}
+const sandbox = company.hostname.endsWith('.kekademo.com');
+const tokenUrl = sandbox ? 'https://login.kekademo.com/connect/token' : 'https://login.keka.com/connect/token';
+const base = `${company.origin}/api/v1`;
+
+// Keka allows 50 requests a minute; this script makes a few dozen at most and paces itself.
+const GAP_MS = 1300;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function token() {
+  const res = await fetch(tokenUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'pms-pilot-discover' },
+    body: new URLSearchParams({ grant_type: 'kekaapi', scope: 'kekaapi', client_id: clientId, client_secret: clientSecret, api_key: apiKey }).toString(),
+  });
+  if (!res.ok) throw new Error(`Keka refused the credentials (HTTP ${res.status}).`);
+  const body = await res.json();
+  if (typeof body.access_token !== 'string') throw new Error('Keka answered the token request without a token.');
+  return body.access_token;
+}
+
+const accessToken = await token();
+
+/** A page-by-page read. A non-200 stops the run with its status: a 401 is never swallowed into an empty list. */
+async function paged(path) {
   const items = [];
-  let page = 1;
-  while (page <= 50) {
-    const url = `${baseUrl}${path}${path.includes('?') ? '&' : '?'}pageNumber=${page}&pageSize=100`;
-    const res = await globalThis.fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    });
-    if (!res.ok) throw new Error(`Keka ${path} returned HTTP ${res.status}`);
+  for (let page = 1; page <= 50; page++) {
+    await sleep(GAP_MS);
+    const url = `${base}${path}${path.includes('?') ? '&' : '?'}pageNumber=${page}&pageSize=200`;
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'User-Agent': 'pms-pilot-discover' } });
+    if (!res.ok) throw new Error(`Keka ${path} answered HTTP ${res.status}.`);
     const json = await res.json();
-    const batch = Array.isArray(json.data) ? json.data : [];
+    const batch = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
     items.push(...batch);
-    if (batch.length < 100 || (json.totalPages && page >= json.totalPages)) break;
-    page += 1;
+    if (batch.length === 0 || page >= (json.totalPages ?? page)) break;
   }
   return items;
 }
 
-const [departments, groups, employees] = await Promise.all([
-  fetchPaged('/hris/departments').catch(() => []),
-  fetchPaged('/hris/groups').catch(() => []),
-  fetchPaged('/hris/employees?inProbation=false'),
-]);
+const departments = await paged('/hris/departments');
+const groups = await paged('/hris/groups');
+const groupTypes = await paged('/hris/grouptypes');
+// Working people only (employmentStatus=Working). No `inProbation` filter: it would drop people on probation.
+const employees = await paged('/hris/employees?employmentStatus=Working');
 
-const active = employees.filter((e) => (e.employmentStatus ?? 0) === 0 && !e.exitDate);
-const deptCounts = new Map();
-for (const e of active) {
-  const name = e.department?.name ?? e.departmentName ?? 'Unassigned';
-  deptCounts.set(name, (deptCounts.get(name) ?? 0) + 1);
-}
-
-const report = {
-  generatedAt: new Date().toISOString(),
-  totals: {
-    departments: departments.length,
-    groupsOrPods: groups.length,
-    employeesTotal: employees.length,
-    employeesActive: active.length,
-  },
-  departmentsByHeadcount: [...deptCounts.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
-  sampleGroupTypes: [...new Set(groups.map((g) => g.groupType?.name ?? g.type ?? 'unknown'))],
-  webhookFieldHints: {
-    id: 'employee.id',
-    employeeNumber: 'employee.employeeNumber',
-    email: 'employee.email',
-    displayName: 'employee.displayName',
-    designation: 'employee.jobTitle.title',
-    department: 'employee.department.name',
-    managerId: 'employee.reportsTo.id',
-  },
+const deptName = (e) => {
+  if (typeof e.department === 'string') return e.department;
+  if (e.department && typeof e.department === 'object') return e.department.name ?? e.department.title ?? null;
+  if (typeof e.departmentName === 'string') return e.departmentName;
+  if (Array.isArray(e.groups)) {
+    const g = e.groups.find((x) => /department/i.test(typeof x?.groupType === 'string' ? x.groupType : (x?.groupType?.name ?? '')));
+    if (g) return g.title ?? g.name ?? null;
+  }
+  return null;
 };
 
-console.log(JSON.stringify(report, null, 2));
-if (outPath) {
-  writeFileSync(outPath, JSON.stringify(report, null, 2));
-  console.error(`Wrote non-PII discovery report to ${outPath}`);
+const byDept = new Map();
+for (const e of employees) {
+  const n = deptName(e) ?? '(none found on the employee record)';
+  byDept.set(n, (byDept.get(n) ?? 0) + 1);
 }
+
+// Manager depth from reportsTo ids (ids stay in memory, never printed).
+const reportsTo = new Map(employees.map((e) => [e.id, e.reportsTo?.id ?? null]));
+function depth(id) {
+  let d = 0;
+  const seen = new Set();
+  let cur = reportsTo.get(id) ?? null;
+  while (cur !== null && !seen.has(cur) && d < 100) {
+    seen.add(cur);
+    d += 1;
+    cur = reportsTo.get(cur) ?? null;
+  }
+  return d;
+}
+const depths = employees.map((e) => depth(e.id));
+const maxDepth = depths.reduce((a, b) => Math.max(a, b), 0);
+const noManager = employees.filter((e) => !e.reportsTo?.id).length;
+const managerOutsideSet = employees.filter((e) => e.reportsTo?.id && !reportsTo.has(e.reportsTo.id)).length;
+
+const fieldNames = new Set();
+for (const e of employees) for (const k of Object.keys(e)) fieldNames.add(k);
+
+const typeName = (g) => String(g?.groupTypeId ?? g?.groupType?.id ?? 'unknown');
+const groupsByType = new Map();
+for (const g of groups) groupsByType.set(typeName(g), (groupsByType.get(typeName(g)) ?? 0) + 1);
+
+console.log(
+  JSON.stringify(
+    {
+      sandbox,
+      departments: { total: departments.length, archived: departments.filter((d) => d.isArchived === true).length, withParent: departments.filter((d) => d.parentId).length },
+      groupTypes: { total: groupTypes.length, names: groupTypes.map((t) => t.name ?? t.title ?? '(unnamed)') },
+      groups: { total: groups.length, byGroupTypeId: Object.fromEntries(groupsByType) },
+      employees: {
+        working: employees.length,
+        byDepartment: Object.fromEntries([...byDept.entries()].sort((a, b) => b[1] - a[1])),
+        withoutManager: noManager,
+        managerNotInWorkingSet: managerOutsideSet,
+        managerChainDepth: { max: maxDepth, histogram: Object.fromEntries([...new Set(depths)].sort((a, b) => a - b).map((d) => [d, depths.filter((x) => x === d).length])) },
+        recordFieldNames: [...fieldNames].sort(),
+      },
+    },
+    null,
+    2,
+  ),
+);
