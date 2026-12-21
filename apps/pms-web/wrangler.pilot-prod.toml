@@ -37,6 +37,11 @@ name = "RL_SIGNIN"
 namespace_id = "3003"
 simple = { limit = 60, period = 60 }
 
+[[ratelimits]]
+name = "RL_WEBHOOK"                          # the Keka webhook: 120 a minute per client address
+namespace_id = "3004"
+simple = { limit = 120, period = 60 }
+
 [observability]
 enabled = true
 head_sampling_rate = 1
@@ -50,6 +55,6 @@ OIDC_CLIENT_ID = "<set by deploy-pilot-prod from OIDC_CLIENT_ID>"
 PRODUCT = "pilot"
 # Secrets (wrangler secret put --config apps/pms-web/wrangler.pilot-prod.toml; never in files):
 #   CONTENT_KEK_V1, COOKIE_KEY, SESSION_PEPPER, OIDC_CLIENT_SECRET, BOOTSTRAP_ADMIN_EMAIL
-#   Optional Keka integration secrets: KEKA_ACCESS_TOKEN, KEKA_WEBHOOK_SECRET, KEKA_BASE_URL
+#   Optional Keka integration secrets: KEKA_CLIENT_ID, KEKA_CLIENT_SECRET, KEKA_API_KEY, KEKA_COMPANY_URL, KEKA_WEBHOOK_KEY
 #   Optional SMTP invitation secrets: SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, MAIL_FROM, ORG_NAME
 #   NEVER set PERSONA_ACCESS_CODE on pms-pilot-prod (CI refuses to deploy if present).

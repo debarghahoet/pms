@@ -34,6 +34,8 @@ export interface Bindings {
   RL_SENSITIVE: RateLimit;
   /** §A4.1 (T-046): 60 a minute per client address on the sign-in routes. A route that needs it refuses without it. */
   RL_SIGNIN?: RateLimit;
+  /** The pilot's Keka webhook (pilot configs only): 120 a minute per client address, apart from the sensitive-route limiter's 10. */
+  RL_WEBHOOK?: RateLimit;
   APP_ORIGIN: string;
   ALLOWED_HD: string;
   ENVIRONMENT: string;
@@ -75,13 +77,15 @@ export interface Bindings {
   MAIL_FROM?: string;
   ORG_NAME?: string;
   /**
-   * Keka pilot integration (D10 pilot exception; docs/dev/pilot.md), all secrets set via `wrangler secret put`:
-   * KEKA_ACCESS_TOKEN for read-only structure discovery, KEKA_WEBHOOK_SECRET to verify incoming ingestion webhooks,
-   * and KEKA_BASE_URL (e.g. https://<subdomain>.keka.com/api/v1).
+   * Keka pilot integration (D10 pilot exception; docs/dev/pilot.md), all secrets set with `wrangler secret put`:
+   * KEKA_CLIENT_ID, KEKA_CLIENT_SECRET and KEKA_API_KEY (Keka's API credentials), KEKA_COMPANY_URL (https://company.keka.com),
+   * and KEKA_WEBHOOK_KEY, our own random value (32+ characters) that Keka sends back as the custom header X-PMS-Webhook-Key.
    */
-  KEKA_ACCESS_TOKEN?: string;
-  KEKA_WEBHOOK_SECRET?: string;
-  KEKA_BASE_URL?: string;
+  KEKA_CLIENT_ID?: string;
+  KEKA_CLIENT_SECRET?: string;
+  KEKA_API_KEY?: string;
+  KEKA_COMPANY_URL?: string;
+  KEKA_WEBHOOK_KEY?: string;
 }
 
 export interface Vars {
@@ -215,7 +219,7 @@ export function clientIp(c: AppContext): string | null {
   return c.req.header('cf-connecting-ip') ?? null;
 }
 
-type Limiter = 'RL_API' | 'RL_SENSITIVE' | 'RL_SIGNIN';
+type Limiter = 'RL_API' | 'RL_SENSITIVE' | 'RL_SIGNIN' | 'RL_WEBHOOK';
 
 /** A rate limit (§7.1, §A4.1): over it, 429 RATE_LIMITED with Retry-After, before anything reaches D1. */
 export function rateLimit(binding: Limiter, keyOf: (c: AppContext) => string | Promise<string>): Step {

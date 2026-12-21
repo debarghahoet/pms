@@ -10,6 +10,7 @@ import { AppError } from '@pms/platform/errors';
 import { log } from '@pms/platform/log';
 import { checkinRoutes } from '@pms/record';
 import {
+  addressKey,
   type AppDeps,
   type AppEnv,
   type Bindings,
@@ -25,7 +26,7 @@ import {
   sessionKey,
 } from './http';
 import { PERSONAS } from '../../../db/seed/personas.ts';
-import { ingestKekaWebhook, type KekaWebhookPayload, verifyKekaSignature } from '../../../modules/pilot/index.ts';
+import { handleKekaWebhook, kekaWebhookEnabled } from '../../../modules/pilot/index.ts';
 import { istDate } from '@pms/platform/time';
 import { productOf, registerRoutes, routeKey, routeTable } from './routes';
 import { googleConfigured, googleFaults, signInOptionsRoute } from './routes/google';
@@ -103,36 +104,26 @@ export function createApp(env: Partial<Bindings>, deps: AppDeps = defaultDeps(en
   // API-167, in every build: whether this one serves Google's sign-in, which SCR-01 asks before it offers the button.
   const googleServed = ['API-001', 'API-002'].every((id) => table.some((r) => r.id === id)) && googleConfigured(env);
   registerRoutes(app, [signInOptionsRoute(googleServed)]);
-  // Keka employee ingestion webhook (D10 pilot exception; D-P5): registered ONLY in pilot builds with KEKA_WEBHOOK_SECRET set.
-  // Sits outside session/CSRF middleware; authenticated via constant-time HMAC-SHA256 / secret header and rate-limited.
-  if (product === 'pilot' && typeof env.KEKA_WEBHOOK_SECRET === 'string' && env.KEKA_WEBHOOK_SECRET.length >= 16) {
-    app.post('/api/v1/webhooks/keka', bodyLimit, rateLimit('RL_SENSITIVE', (c) => c.req.header('cf-connecting-ip') ?? 'keka'), async (c) => {
-      const secret = c.env.KEKA_WEBHOOK_SECRET ?? '';
-      const rawBody = await c.req.text();
-      if (!(await verifyKekaSignature(secret, rawBody, c.req.raw.headers))) {
-        throw new AppError('UNAUTHENTICATED', { reason: 'keka_bad_signature' });
-      }
-      let payload: KekaWebhookPayload;
-      try {
-        payload = JSON.parse(rawBody) as KekaWebhookPayload;
-      } catch {
-        throw new AppError('VALIDATION_FAILED', { reason: 'keka_bad_json' });
-      }
-      const result = await ingestKekaWebhook(
-        {
+  // Keka employee webhook (D10 pilot exception; D-P5): registered ONLY in pilot builds with KEKA_WEBHOOK_KEY set (32+
+  // characters). Outside the session and CSRF steps: Keka sends a custom header, X-PMS-Webhook-Key, checked in constant
+  // time by handleKekaWebhook after the body is read with a 16 KB cap. Its own limiter, 120 a minute per address.
+  if (product === 'pilot' && kekaWebhookEnabled(env)) {
+    app.post('/api/v1/webhooks/keka', named('WEBHOOK-KEKA', 'POST', '/api/v1/webhooks/keka'), rateLimit('RL_WEBHOOK', addressKey), async (c) => {
+      const answer = await handleKekaWebhook(c.req.raw, {
+        env: c.env as unknown as Readonly<Record<string, unknown>>,
+        // The system acts: an admin context with no person ref (the audit actor is the system) and no session.
+        context: async () => ({
           db: c.env.DB,
           now: c.var.now,
           today: istDate(c.var.now),
           budget: c.var.budget,
-          actor: { personId: 'system-keka', isAdmin: true, personRef: 'system-keka' },
+          actor: { personId: 'system-keka', isAdmin: true, personRef: null },
           env: c.env as unknown as Readonly<Record<string, unknown>>,
           appOrigin: typeof c.env.APP_ORIGIN === 'string' ? c.env.APP_ORIGIN.replace(/\/+$/, '') : '',
-          request: { ...(await origin(c)), sessionIdHash: 'keka-webhook' },
-        },
-        rawBody,
-        payload,
-      );
-      return c.json(result, result.status === 'failed' ? 500 : 200);
+          request: await origin(c),
+        }),
+      });
+      return c.json(answer.body, answer.httpStatus);
     });
   }
   // The check-in routes (WI-LL-15: API-010, API-012, API-014 to API-020) in every build, as a sub-app because
