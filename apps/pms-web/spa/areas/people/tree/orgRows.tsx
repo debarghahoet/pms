@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './orgTree.module.css';
+import { heldByHand } from './treeModel.ts';
 import { memberItems, podItems, type RowActions } from './rowItems.ts';
 import type { OrgNode } from './treeModel.ts';
 
@@ -61,7 +62,8 @@ function trailingOf({ chip, name, items }: { chip?: ReactNode; name: string; ite
 }
 
 function heldWords(member: PilotOrgMemberNode): string | undefined {
-  return member.overrides.length === 0 ? undefined : W.byHand(member.overrides.map((entry) => W.fields[entry.field]));
+  const held = heldByHand(member);
+  return held.length === 0 ? undefined : W.byHand(held.map((entry) => W.fields[entry.field]));
 }
 
 function memberSignals(member: PilotOrgMemberNode, a: RowActions): Signal[] {
@@ -95,7 +97,8 @@ export function treeRows(nodes: readonly OrgNode[], a: RowActions): TreeNode[] {
       case 'pod': {
         const { pod } = node;
         const head = pod.head === null ? undefined : a.members.get(pod.head.id);
-        const heldHead = head === undefined || head.overrides.length === 0 ? undefined : W.headByHand(head.overrides.map((entry) => W.fields[entry.field]));
+        const heldOfHead = head === undefined ? [] : heldByHand(head);
+        const heldHead = heldOfHead.length === 0 ? undefined : W.headByHand(heldOfHead.map((entry) => W.fields[entry.field]));
         const signals: Signal[] = [
           ...(heldHead === undefined ? [] : [{ state: 'by_hand', words: heldHead } satisfies Signal]),
           ...(node.headNoManager ? [{ state: 'no_manager', words: W.headNoManager } satisfies Signal] : []),

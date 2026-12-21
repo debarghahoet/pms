@@ -98,11 +98,19 @@ export function movesOnLeaving(tree: PilotOrgTreeResponse, member: PilotOrgMembe
   return { moves, toName: parent?.displayName ?? null };
 }
 
+/** The reason the server gives a manager row it writes when a pod places someone (modules/workspace/people/overrides.ts, POD_LINE_REASON). It is not a pin. */
+export const POD_LINE_REASON = 'Placed by the org tree';
+
+/** The fields a person's line holds by hand: every override except the pod's own placement of their manager, which Keka may still change. */
+export function heldByHand(member: Pick<PilotOrgMemberNode, 'overrides'>): PilotOrgMemberNode['overrides'] {
+  return member.overrides.filter((entry) => !(entry.field === 'manager' && entry.reason === POD_LINE_REASON));
+}
+
 /**
- * What removing a pod moves, by the server's own rule (API-402, pods.ts): the pod's people who report to its head (a manager set by hand
- * excepted) go to the head of the unit above, else to the head's own manager; a pod with no head moves nobody's line. Its child pods move up
- * to the pod's parent. While the server's plan loads this sizes the list, so the plan lands in the same boxes; it is the list itself only
- * if the plan cannot be read.
+ * What removing a pod moves, by the server's own rule (API-402, pods.ts): nobody moves when the unit above has the pod's own head as head;
+ * otherwise the pod's people who report to its head (a manager pinned by hand excepted) go to the first active person of the unit above's
+ * head and then the pod head's manager chain, other than the head, or become unassigned when there is none. A pod with no head moves nobody's
+ * line. While the server's plan loads this sizes the list, so the plan lands in the same boxes; the chain stops where this tree does.
  */
 export function movesOnRemoving(tree: PilotOrgTreeResponse, pod: PilotOrgUnitNode): { moves: { name: string; to: string | null }[]; pods: number; toName: string } {
   const parent = tree.pods.find((other) => other.id === pod.parentId);
@@ -111,12 +119,15 @@ export function movesOnRemoving(tree: PilotOrgTreeResponse, pod: PilotOrgUnitNod
   const headId = pod.head?.id ?? null;
   if (headId === null) return { moves: [], pods, toName };
   const above = (parent ?? tree.department).head;
-  const nameOf = (id: string): string | null => (above?.id === id ? above.displayName : (tree.members.find((other) => other.personId === id)?.displayName ?? null));
-  const candidate = above?.id ?? tree.members.find((other) => other.personId === headId)?.managerId ?? null;
-  const newId = candidate === headId ? null : candidate;
+  if (above?.id === headId) return { moves: [], pods, toName };
+  const byId = new Map(tree.members.map((other) => [other.personId, other]));
+  const nameOf = (id: string): string | null => (above?.id === id ? above.displayName : (byId.get(id)?.displayName ?? null));
+  const chain: string[] = [];
+  for (let at = byId.get(headId)?.managerId ?? null; at !== null && !chain.includes(at); at = byId.get(at)?.managerId ?? null) chain.push(at);
+  const newId = [...(above === null || above === undefined ? [] : [above.id]), ...chain].find((candidate) => candidate !== headId) ?? null;
   const to = newId === null ? null : nameOf(newId);
   const moves = tree.members
-    .filter((other) => other.podId === pod.id && other.managerId === headId && other.personId !== newId && !other.overrides.some((o) => o.field === 'manager'))
+    .filter((other) => other.podId === pod.id && other.managerId === headId && other.personId !== newId && !heldByHand(other).some((o) => o.field === 'manager'))
     .sort(byName)
     .map((other) => ({ name: other.displayName, to }));
   return { moves, pods, toName };

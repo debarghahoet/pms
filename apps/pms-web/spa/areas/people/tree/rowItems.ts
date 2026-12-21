@@ -2,6 +2,7 @@
 import type { PilotOrgMemberNode, PilotOrgUnitNode, PilotOverrideField } from '@pms/contracts/api';
 import type { MenuAction } from '@pms/ui';
 import { PEOPLE } from '../copy.ts';
+import { heldByHand } from './treeModel.ts';
 
 const W = PEOPLE.tree;
 
@@ -24,7 +25,7 @@ export interface RowActions {
 
 /** The items that hand one held field back to Keka. `whose` names the person when the menu is a pod's, where it is not obvious. */
 function resetItems(member: PilotOrgMemberNode, a: RowActions, reason: Partial<MenuAction>, whose: boolean): MenuAction[] {
-  return member.overrides.map((held): MenuAction => {
+  return heldByHand(member).map((held): MenuAction => {
     const field = W.fields[held.field];
     const fromKeka = held.kekaValue !== null;
     const label = whose ? (fromKeka ? W.headUseKeka(member.displayName, field) : W.headClearOverride(member.displayName, field)) : fromKeka ? W.useKeka(field) : W.clearOverride(field);
