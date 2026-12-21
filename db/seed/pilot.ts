@@ -125,8 +125,11 @@ interface KpiPlan {
   readonly period: PilotPeriodKind;
   /** Months with the person's note. */
   readonly notes: readonly number[];
-  /** Rate the periods that have ended: the last one that ended, and (monthly only) the one before it. 'last' rates only the last. */
-  readonly rated: 'none' | 'last' | 'two';
+  /**
+   * Rate the periods that have ended: the last one that ended, and (monthly only) the one before it. 'last' rates only the last. 'earlier'
+   * (monthly only) rates the one before the last that ended and leaves the last unrated: the manager's rating for it is still to do (P12, F1).
+   */
+  readonly rated: 'none' | 'last' | 'two' | 'earlier';
   /** How often the person writes a check-in (P12); the department's default unless the plan names one. */
   readonly checkin?: PilotCheckinKind;
 }
@@ -149,7 +152,7 @@ export const KPI_PLANS: readonly KpiPlan[] = [
   tech(asg(TECH_ASSIGNED, 0), 'monthly', [2, 1, 0], 'two'),
   tech(asg(TECH_ASSIGNED, 1), 'quarterly', [2, 1, 0], 'last', 'tech.engineer.07', 'bimonthly'),
   tech(asg(TECH_ASSIGNED, 2), 'half_yearly', [2, 1], 'last', 'tech.engineer.07', 'quarterly'),
-  own('tech.engineer.07', asg(TECH_OWN, 0), 'monthly', [2, 1], 'last'),
+  own('tech.engineer.07', asg(TECH_OWN, 0), 'monthly', [2], 'last'), // no check-in for November (or December yet): one of the engineer's to write
   own('tech.engineer.07', asg(TECH_OWN, 1), 'quarterly', [1], 'none', 'quarterly'),
   product(asg(PRODUCT_ASSIGNED, 0), 'quarterly', [2, 1, 0], 'last'),
   product(asg(PRODUCT_ASSIGNED, 1), 'quarterly', [2, 1], 'last'),
@@ -157,17 +160,17 @@ export const KPI_PLANS: readonly KpiPlan[] = [
   own('product.member.01', asg(PRODUCT_OWN, 0), 'quarterly', [1], 'none'),
   own('product.member.01', asg(PRODUCT_OWN, 1), 'quarterly', [2, 1], 'last'),
   // the other reports of the same two managers
-  tech(asg(OTHER_TECH, 0), 'monthly', [1, 0], 'last', 'tech.engineer.01'),
-  tech(asg(OTHER_TECH, 1), 'quarterly', [1], 'last', 'tech.engineer.01'),
-  tech(asg(OTHER_TECH, 1), 'monthly', [1], 'last', 'tech.engineer.02'),
+  tech(asg(OTHER_TECH, 0), 'monthly', [1, 0], 'earlier', 'tech.engineer.01'),
+  tech(asg(OTHER_TECH, 1), 'quarterly', [], 'last', 'tech.engineer.01'),
+  tech(asg(OTHER_TECH, 1), 'monthly', [1, 0], 'earlier', 'tech.engineer.02'),
   tech(asg(OTHER_TECH, 2), 'quarterly', [1, 0], 'last', 'tech.engineer.02'),
   tech(asg(OTHER_TECH, 0), 'monthly', [1, 0], 'last', 'tech.engineer.03'),
-  tech(asg(OTHER_TECH, 2), 'half_yearly', [1], 'last', 'tech.engineer.03'),
-  tech(asg(OTHER_TECH, 1), 'quarterly', [1], 'none', 'tech.engineer.03'),
-  tech(asg(OTHER_TECH, 2), 'monthly', [1], 'last', 'tech.engineer.04'),
+  tech(asg(OTHER_TECH, 2), 'half_yearly', [], 'last', 'tech.engineer.03'),
+  tech(asg(OTHER_TECH, 1), 'quarterly', [], 'none', 'tech.engineer.03'),
+  tech(asg(OTHER_TECH, 2), 'monthly', [1, 0], 'earlier', 'tech.engineer.04'),
   tech(asg(OTHER_TECH, 0), 'quarterly', [1, 0], 'last', 'tech.engineer.04', 'bimonthly'),
   product(asg(OTHER_PRODUCT, 0), 'quarterly', [1, 0], 'last', 'product.member.02'),
-  product(asg(OTHER_PRODUCT, 1), 'monthly', [1], 'last', 'product.member.02'),
+  product(asg(OTHER_PRODUCT, 1), 'monthly', [], 'earlier', 'product.member.02', 'monthly'), // checks in monthly, and November is neither written nor rated
   product(asg(OTHER_PRODUCT, 2), 'quarterly', [1], 'last', 'product.member.03'),
   product(asg(OTHER_PRODUCT, 1), 'quarterly', [1, 0], 'none', 'product.member.03'),
 ];
@@ -245,7 +248,9 @@ function writeKpis(w: SeedWriter, org: Org): void {
       );
     }
     if (plan.rated === 'none') continue;
-    const periods = plan.rated === 'two' && plan.period === 'monthly' ? [periodBefore('monthly', lastEnded), lastEnded] : [lastEnded];
+    if (plan.rated === 'earlier' && plan.period !== 'monthly') throw new Error(`seed: 'earlier' is for monthly KPIs (${plan.text.title})`);
+    const periods =
+      plan.period !== 'monthly' ? [lastEnded] : plan.rated === 'earlier' ? [periodBefore('monthly', lastEnded)] : plan.rated === 'two' ? [periodBefore('monthly', lastEnded), lastEnded] : [lastEnded];
     for (const periodId of periods) {
       const parts = periodOf(periodId) as NonNullable<ReturnType<typeof periodOf>>;
       const ratedOn = clamp(monthStart(parseIsoDate(`${addMonths(parts.last, 1)}-01`)) + 5, A);
@@ -293,14 +298,14 @@ interface NotificationPlan {
 export const NOTIFICATION_PLANS: readonly NotificationPlan[] = [
   { person: 'tech.manager.a', kind: 'rating_due', back: 1, count: 3, madeBack: 0, madeDay: 1, read: false },
   { person: 'tech.manager.a', kind: 'rating_last_call', back: 2, count: 2, madeBack: 1, madeDay: 26, read: true, doneAfterDays: 3 },
-  { person: 'product.manager.a', kind: 'rating_due', back: 1, count: 2, madeBack: 0, madeDay: 1, read: true },
+  { person: 'product.manager.a', kind: 'rating_due', back: 1, count: 1, madeBack: 0, madeDay: 1, read: true },
   { person: 'product.manager.a', kind: 'rating_last_call', back: 2, count: 1, madeBack: 1, madeDay: 26, read: true, doneAfterDays: 2 },
-  { person: 'tech.engineer.07', kind: 'checkin_due', back: 1, count: 3, madeBack: 1, madeDay: 25, read: false },
+  { person: 'tech.engineer.07', kind: 'checkin_due', back: 1, count: 1, madeBack: 1, madeDay: 25, read: false },
   { person: 'tech.engineer.07', kind: 'checkin_last_call', back: 2, count: 1, madeBack: 1, madeDay: 25, read: true, doneAfterDays: 2 },
   { person: 'tech.engineer.07', kind: 'self_feedback_asked', read: false },
-  { person: 'product.member.01', kind: 'checkin_due', back: 1, count: 1, madeBack: 1, madeDay: 25, read: true },
+  { person: 'product.member.02', kind: 'checkin_due', back: 1, count: 1, madeBack: 1, madeDay: 25, read: true },
   { person: 'product.member.01', kind: 'self_feedback_asked', read: true, doneAfterDays: 4 },
-  { person: 'tech.engineer.01', kind: 'checkin_due', back: 1, count: 2, madeBack: 1, madeDay: 25, read: false },
+  { person: 'tech.engineer.01', kind: 'checkin_due', back: 1, count: 1, madeBack: 1, madeDay: 25, read: false },
   { person: 'tech.engineer.03', kind: 'checkin_due', back: 1, count: 2, madeBack: 1, madeDay: 25, read: true },
 ];
 

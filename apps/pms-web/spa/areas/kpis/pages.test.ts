@@ -115,8 +115,8 @@ describe('My KPIs', () => {
     const view = viewOf({
       today: '2026-12-09',
       assigned: [
-        kpi(1, 'Bimonthly one', { checkin: 'bimonthly' }), // Nov-Dec, due now, nothing written
-        kpi(2, 'Quarterly one', { checkin: 'quarterly', notes: [{ month: '2026-10', comment: 'Early.', at: '2026-10-20T05:30:00.000Z' }] }), // Oct-Dec, written in October
+        kpi(1, 'Bimonthly one', { checkin: 'bimonthly' }), // Nov–Dec, due now, nothing written
+        kpi(2, 'Quarterly one', { checkin: 'quarterly', notes: [{ month: '2026-10', comment: 'Early.', at: '2026-10-20T05:30:00.000Z' }] }), // Oct–Dec, written in October
       ],
     });
     await open('/kpis', signedIn({}, mineOf(view)));

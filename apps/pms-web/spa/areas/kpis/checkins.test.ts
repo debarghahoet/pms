@@ -33,7 +33,7 @@ describe('the table cell', () => {
 
   it('asks nothing for a block that ended before the KPI was made', () => {
     expect(checkinState(kpi('monthly', [], '2026-12-02T05:30:00.000Z'), view('2026-12-09'))).toBe('toWrite'); // December's own block
-    expect(checkinState(kpi('quarterly', [], '2027-01-02T05:30:00.000Z'), view('2027-01-09'))).toBe('notDue'); // made after the Oct-Dec block ended
+    expect(checkinState(kpi('quarterly', [], '2027-01-02T05:30:00.000Z'), view('2027-01-09'))).toBe('notDue'); // made after the Oct–Dec block ended
   });
 });
 
