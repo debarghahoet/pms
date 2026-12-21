@@ -121,6 +121,7 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
     const flags: string[] = [];
     const changes: ('department' | 'manager')[] = [];
     if (dept.kind === 'unmatched') flags.push('department_unmatched');
+    if (dept.kind === 'unreadable') flags.push('department_unreadable');
     const managerKnown = e.reportsToId === null || byHr.has(e.reportsToId) || kekaIds.has(e.reportsToId);
     if (!managerKnown) flags.push('manager_unmatched');
 

@@ -178,6 +178,7 @@ async function createPerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo):
   const flags: string[] = [];
   const dept = matchDepartment(rows, emp);
   if (dept.kind === 'unmatched') flags.push('department_unmatched');
+  if (dept.kind === 'unreadable') flags.push('department_unreadable');
   if (manager === 'unmatched') flags.push('manager_unmatched');
   const adminId = await nominalAdmin(ctx, null);
   if (adminId === null) return record(ctx, info, 'needs_review', 'No admin exists to act for the system, so no one was created.', { reason: 'no_admin' });
@@ -238,6 +239,7 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   const deptRows = await departments(ctx);
   const dept = matchDepartment(deptRows, emp);
   if (dept.kind === 'unmatched') flags.push('department_unmatched');
+  else if (dept.kind === 'unreadable') flags.push('department_unreadable');
   else if (dept.kind === 'found' && dept.id !== person.department_id) {
     if (overrides.has('department')) {
       // The matched department's own name: it is what "Reset to Keka" resolves (by id, Keka id or name), whichever way it matched.

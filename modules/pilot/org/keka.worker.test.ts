@@ -226,7 +226,7 @@ describe('applying an employee', () => {
     expect((await personBy('K-111'))!.department_id).toBeNull();
     expect((await rows(`SELECT 1 FROM org_unit WHERE kind = 'department'`)).length).toBe(depts);
     expect(JSON.parse((await eventsFor('K-110'))[0]!.details_json).flags).toEqual(['manager_unmatched']);
-    expect(JSON.parse((await eventsFor('K-111'))[0]!.details_json).flags).toEqual(['department_unmatched']);
+    expect(JSON.parse((await eventsFor('K-111'))[0]!.details_json).flags).toEqual(['department_unreadable']);
     // an update that names an unknown manager changes nothing and flags it
     keka.employees.set('K-110', kekaEmployee('K-110', { department: 'Engineering', reportsTo: 'K-STILL-NOBODY' }));
     expect((await deliver(keka, 'employee.updated', 'K-110')).status).toBe('needs_review');
@@ -311,6 +311,52 @@ describe('applying an employee', () => {
     const [ev] = (await eventsFor('K-100')).slice(-1);
     expect(JSON.parse(ev!.details_json)).toMatchObject({ ignored: true });
     expect(ev!.summary.startsWith('Ignored:')).toBe(true);
+  });
+});
+
+describe('the department, read where Keka documents it (groups[])', () => {
+  it('finds it among groups of other kinds by title or by Keka id, and ignores the integer type', async () => {
+    const keka = fakeKeka();
+    await env.DB.prepare(`UPDATE org_unit SET hr_system_id = 'KD-9', version = version + 1 WHERE id = ?1`).bind(deptB).run();
+    keka.employees.set('K-G1', {
+      ...kekaEmployee('K-G1'),
+      groups: [
+        { id: 'g-1', title: 'Pune', groupType: 3 },
+        { id: 'KD-9', title: 'Whatever Keka calls it', groupType: 7 },
+      ],
+    });
+    keka.employees.set('K-G2', { ...kekaEmployee('K-G2'), groups: [{ id: 'x', title: 'engineering', groupType: 0 }] });
+    expect(await deliver(keka, 'Employee Added', 'K-G1')).toMatchObject({ status: 'applied' });
+    expect(await deliver(keka, 'Employee Added', 'K-G2')).toMatchObject({ status: 'applied' });
+    expect((await personBy('K-G1'))!.department_id).toBe(deptB);
+    expect((await personBy('K-G2'))!.department_id).toBe(deptA);
+    await env.DB.prepare(`UPDATE org_unit SET hr_system_id = NULL, version = version + 1 WHERE id = ?1`).bind(deptB).run();
+  });
+
+  it('flags department_unreadable, instead of "up to date", when it has groups but none is a department of ours, or two are', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-G3', { ...kekaEmployee('K-G3'), groups: [{ id: 'g-1', title: 'Pune', groupType: 3 }] });
+    keka.employees.set('K-G4', { ...kekaEmployee('K-G4'), groups: [{ id: 'a', title: 'Engineering', groupType: 1 }, { id: 'b', title: 'Sales', groupType: 1 }] });
+    for (const id of ['K-G3', 'K-G4']) {
+      expect(await deliver(keka, 'Employee Added', id), id).toMatchObject({ status: 'needs_review' });
+      expect(JSON.parse((await eventsFor(id))[0]!.details_json).flags, id).toEqual(['department_unreadable']);
+      expect((await personBy(id))!.department_id, id).toBeNull();
+    }
+    // a person with no groups at all is no information, not a flag
+    keka.employees.set('K-G5', kekaEmployee('K-G5'));
+    expect(await deliver(keka, 'Employee Added', 'K-G5')).toMatchObject({ status: 'applied' });
+  });
+
+  it('moves a person whose department changed in Keka (the real shape), and a type that names a department wins', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-G6', { ...kekaEmployee('K-G6'), groups: [{ id: 'k', title: 'Engineering', groupType: 1 }] });
+    await deliver(keka, 'Employee Added', 'K-G6');
+    keka.employees.set('K-G6', { ...kekaEmployee('K-G6'), groups: [{ id: 'k2', title: 'Sales', groupType: 1 }] });
+    expect(await deliver(keka, 'Employee Updated', 'K-G6')).toMatchObject({ status: 'applied', summary: 'Applied department.' });
+    expect((await personBy('K-G6'))!.department_id).toBe(deptB);
+    keka.employees.set('K-G6', { ...kekaEmployee('K-G6'), groups: [{ id: 'k3', title: 'Engineering', groupType: { name: 'Department' } }, { id: 'k4', title: 'Sales', groupType: 1 }] });
+    await deliver(keka, 'Employee Updated', 'K-G6');
+    expect((await personBy('K-G6'))!.department_id).toBe(deptA);
   });
 });
 
@@ -451,7 +497,7 @@ describe('the dry-run sync report (API-403)', () => {
     expect(report.departments).toEqual({ inKeka: 2, matched: 1, missing: ['Marketing'] });
     expect(report.people.inKeka).toBe(210);
     expect(report.people).toMatchObject({ create: 206, unchanged: 1, review: 3 });
-    expect(report.items.find((i) => i.hrSystemId === 'K-601')).toMatchObject({ action: 'review', flags: ['department_unmatched'] });
+    expect(report.items.find((i) => i.hrSystemId === 'K-601')).toMatchObject({ action: 'review', flags: ['department_unreadable'] });
     expect(report.items.find((i) => i.hrSystemId === 'K-602')).toMatchObject({ action: 'review', flags: ['manager_unmatched'] });
     expect(keka.calls.filter((c) => c.includes('/hris/employees?')).length).toBe(2); // 210 people: two pages of 200
     expect((await rows(`SELECT 1 FROM person`)).length).toBe(before);
