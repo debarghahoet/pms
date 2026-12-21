@@ -46,9 +46,9 @@ export const API_ENDPOINTS = {
   ...WS_VIEWAS_ENDPOINTS,
   ...WS_INSIGHTS_ENDPOINTS,
   ...WS_TEAM_ENDPOINTS,
-  // The KPI-and-feedback pilot, API-370 to API-403 (pilot.ts, pilot-org.ts, pilot-keka.ts): served only where PRODUCT is "pilot".
+  // The KPI-and-feedback pilot, API-370 to API-404 (pilot.ts, pilot-org.ts, pilot-keka.ts): served only where PRODUCT is "pilot".
   ...PILOT_ENDPOINTS,
   ...PILOT_ORG_ENDPOINTS,
-  ...PILOT_KEKA_ENDPOINTS, // API-403: the dry-run Keka sync report
+  ...PILOT_KEKA_ENDPOINTS, // API-403 and API-404: the dry-run Keka sync report, and the replay of one event
 } as const;
 export type ApiEndpointId = keyof typeof API_ENDPOINTS;

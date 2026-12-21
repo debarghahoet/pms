@@ -65,7 +65,7 @@ describe('the route table', () => {
   it('lets a viewing admin reach every pilot id, API-370 to the last one, and nothing past it', () => {
     const pilot = [...Object.keys(PILOT_ENDPOINTS), ...Object.keys(PILOT_ORG_ENDPOINTS), ...Object.keys(PILOT_KEKA_ENDPOINTS)];
     const last = Math.max(...pilot.map((id) => Number(id.slice(4))));
-    expect(last).toBe(403);
+    expect(last).toBe(404);
     for (let n = 370; n <= last; n += 1) expect(VIEW_AS_ROUTES.test(`API-${n}`), `API-${n}`).toBe(true);
     for (const id of pilot) expect(VIEW_AS_ROUTES.test(id), id).toBe(true);
     for (const id of [`API-${last + 1}`, 'API-410', 'API-500', 'API-007', 'API-010']) expect(VIEW_AS_ROUTES.test(id), id).toBe(false);
@@ -238,6 +238,44 @@ describe('the Keka webhook', () => {
     const bad = await send('{"eventType":');
     expect(bad.status).toBe(400);
     expect(JSON.stringify(await bad.json())).not.toMatch(/Unexpected|JSON\.parse|SyntaxError/);
+  });
+
+  // F2: persona sign-in (the demo's shared access code) keeps Keka fully off, unless the company is a kekademo.com sandbox.
+  describe('beside persona sign-in', () => {
+    const persona = { ENVIRONMENT: 'staging', PERSONA_ACCESS_CODE: randomSecret() };
+    const more = { KEKA_WEBHOOK_KEY: KEY, ...keka, ...persona };
+
+    it('is not mounted with real-host Keka secrets, even with the right key', async () => {
+      const { res } = await post('pilot', more, { 'x-pms-webhook-key': KEY });
+      expect(res.status).toBe(404);
+    });
+
+    it('refuses an admin\'s sync preview as not configured (409), and sends nothing to Keka', async () => {
+      const pepper = randomSecret();
+      const e = testEnv(db, { PRODUCT: 'pilot', SESSION_PEPPER: pepper, ...more });
+      const admin = await addPerson(db);
+      await addRole(db, admin.id, 'hr_admin');
+      const sid = await addSession(db, pepper, admin.id);
+      const fetched = vi.spyOn(globalThis, 'fetch');
+      try {
+        const res = await Promise.resolve(createApp(e, deps).request('https://pms.test/api/v1/pilot/org/keka/sync-preview', { method: 'POST', headers: { ...spa(sid), 'Content-Type': 'application/json' }, body: '{}' }, e));
+        expect(res.status).toBe(409);
+        expect(await errorOf(res)).toMatchObject({ code: 'CONFLICT_STATE', details: { refusal: 'keka_not_configured' } });
+        expect(fetched).not.toHaveBeenCalled();
+      } finally {
+        fetched.mockRestore();
+      }
+    });
+
+    it('is mounted for a kekademo.com sandbox, which holds no real people', async () => {
+      const sandbox = { ...more, KEKA_COMPANY_URL: 'https://acme.kekademo.com' };
+      expect((await post('pilot', sandbox)).res.status).toBe(401);
+      expect((await post('pilot', sandbox, { 'x-pms-webhook-key': KEY })).res.status).not.toBe(404);
+    });
+
+    it('is mounted again once persona sign-in is off (production)', async () => {
+      expect((await post('pilot', { KEKA_WEBHOOK_KEY: KEY, ...keka })).res.status).toBe(401);
+    });
   });
 
   it('names the route in its log line', async () => {

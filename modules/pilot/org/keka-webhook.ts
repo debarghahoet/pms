@@ -6,17 +6,23 @@
 // Every refusal is a plain AppError (generic message to the caller, reason in the log), never an error's own text.
 import { PILOT_KEKA_WEBHOOK_MAX_BYTES, PilotKekaWebhookBody } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
-import type { WsContext } from '@pms/workspace';
-import { ingestKekaEvent } from './keka.ts';
-import { createKekaClient, kekaConfig } from './keka-client.ts';
+import { log } from '@pms/platform/log';
+import { wsWrite, type WsContext } from '@pms/workspace';
+import { failureSummary, ingestKekaEvent } from './keka.ts';
+import { eventStmt } from './keka-apply.ts';
+import { createKekaClient, kekaConfig, KekaError, kekaOffForPersona } from './keka-client.ts';
 
 export const KEKA_WEBHOOK_KEY_HEADER = 'x-pms-webhook-key';
 /** The key must be a long random value; a shorter one leaves the route unmounted. */
 export const KEKA_WEBHOOK_KEY_MIN = 32;
 
-/** Whether the route is served: the key is set, not blank and not a placeholder, and long enough. */
+/**
+ * Whether the route is served: the key is set, not blank and not a placeholder, and long enough, and Keka is not held off
+ * by persona sign-in (the demo's shared access code; only a kekademo.com sandbox may run beside it).
+ */
 export function kekaWebhookEnabled(env: Readonly<Record<string, unknown>>): boolean {
   const key = env.KEKA_WEBHOOK_KEY;
+  if (kekaOffForPersona(env)) return false;
   // Trimmed, as the platform trims a header's value: a secret saved with a trailing newline must still match.
   return typeof key === 'string' && !key.trim().startsWith('<') && key.trim().length >= KEKA_WEBHOOK_KEY_MIN;
 }
@@ -118,7 +124,15 @@ export async function handleKekaWebhook(request: Request, deps: KekaWebhookDeps)
   const body = parsed.data;
 
   const config = kekaConfig(deps.env);
-  if (config === null) throw new AppError('INTERNAL', { reason: 'keka_not_configured' });
+  if (config === null) {
+    // The key is right but the API credentials or the company address are missing or not Keka's: record it, so the log
+    // says why (the answer stays a bare 500, which Keka retries once the site is set up).
+    const ctx = await deps.context();
+    const { summary, code } = failureSummary(new KekaError('not_configured'));
+    log.warn('keka.ingest_failed', { code });
+    await wsWrite(ctx, [eventStmt(ctx, { eventType: body.eventType, hrSystemId: body.employeeIdentifier }, 'failed', summary, { code })]);
+    return { httpStatus: 500, body: { ok: false, status: 'failed' } };
+  }
   if (!companyMatches(body.subDomain, config.companyHost)) throw new AppError('FORBIDDEN', { reason: 'keka_wrong_company' });
 
   const client = createKekaClient(config, {

@@ -11,8 +11,8 @@ import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
 const FOLDERS = [
   { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379 },
   { name: 'self-feedback', contracts: PILOT_SELF_FEEDBACK_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: selfFeedbackEndpoints, from: 380, to: 389 },
-  // the org folder serves the org tree (API-390 to API-402) and the Keka dry run (API-403, pilot-keka.ts)
-  { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 403 },
+  // the org folder serves the org tree (API-390 to API-402) and the Keka dry run and replay (API-403, API-404, pilot-keka.ts)
+  { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 404 },
 ] as const;
 
 describe.each(FOLDERS)('the pilot $name folder', ({ contracts, served, from, to }) => {
