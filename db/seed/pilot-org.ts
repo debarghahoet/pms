@@ -18,7 +18,7 @@ interface PodPlan {
   /** A new pod's key, or a base seed pod (Marketing's `a`, `b`, `c`). */
   readonly pod: { readonly key: string; readonly name: string } | { readonly base: 'a' | 'b' | 'c' };
   readonly head: string;
-  /** The head's own reports in the base seed (the head is a member too); for a base pod they are in it already. */
+  /** The head and all of the head's own reports in the base seed (the tree shows a head's reports in their pod); a base pod has them already. */
   readonly members: readonly string[];
 }
 
@@ -26,9 +26,9 @@ const range = (prefix: string, from: number, to: number): string[] => Array.from
 
 export const ORG_PODS: readonly PodPlan[] = [
   { dept: 'tech', pod: { key: 'tech-platform', name: 'Platform' }, head: 'tech.manager.a', members: ['tech.manager.a', ...range('tech.engineer.', 1, 7), 'tech.sysadmin'] },
-  { dept: 'tech', pod: { key: 'tech-payments', name: 'Payments' }, head: 'tech.manager.b', members: ['tech.manager.b', ...range('tech.engineer.', 8, 11)] },
+  { dept: 'tech', pod: { key: 'tech-payments', name: 'Payments' }, head: 'tech.manager.b', members: ['tech.manager.b', ...range('tech.engineer.', 8, 12), 'tech.intern.01'] },
   { dept: 'product', pod: { key: 'product-growth', name: 'Growth' }, head: 'product.manager.a', members: ['product.manager.a', ...range('product.member.', 1, 4), 'product.intern.01'] },
-  { dept: 'product', pod: { key: 'product-core', name: 'Core Experience' }, head: 'product.manager.b', members: ['product.manager.b', ...range('product.member.', 5, 7)] },
+  { dept: 'product', pod: { key: 'product-core', name: 'Core Experience' }, head: 'product.manager.b', members: ['product.manager.b', ...range('product.member.', 5, 7), 'product.support.02'] },
   { dept: 'marketing', pod: { base: 'a' }, head: 'pod.manager.a', members: [] },
   { dept: 'marketing', pod: { base: 'b' }, head: 'pod.manager.b', members: [] },
   { dept: 'marketing', pod: { base: 'c' }, head: 'pod.manager.c', members: [] },
