@@ -7,6 +7,12 @@ import { plural } from '../../shared/counts.ts';
 /** The KPIs an item covers, as words: "3 KPIs" (an item that kept no count says "your KPIs"). */
 const kpis = (count: number, none: string): string => (count > 0 ? plural(count, 'KPI', 'KPIs') : none);
 
+/**
+ * The check-in's due month, said so it reads right for a block of one, two or three months (an item keeps the due month, which is the block's last):
+ * ", up to December 2026". Nothing when the item kept none.
+ */
+const upTo = (item: PilotNotification): string => (item.month === null ? '' : `, up to ${periodLabel(item.month)}`);
+
 export const NOTIFICATIONS = {
   title: 'Notifications',
   /** What the screen is for (ui-standards 5.8): the line under the title, the same in the page and its skeleton. */
@@ -28,8 +34,8 @@ export const NOTIFICATIONS = {
     rating_due: (item: PilotNotification): string => `Rate ${kpis(item.count, "your team's KPIs")} for ${item.periodId === null ? 'this period' : periodLabel(item.periodId)}`,
     rating_last_call: (item: PilotNotification): string =>
       `Last call to rate ${kpis(item.count, "your team's KPIs")} for ${item.periodId === null ? 'this period' : periodLabel(item.periodId)}`,
-    checkin_due: (item: PilotNotification): string => `Write your check-in for ${kpis(item.count, 'your KPIs')}`,
-    checkin_last_call: (item: PilotNotification): string => `Last call to write your check-in for ${kpis(item.count, 'your KPIs')}`,
+    checkin_due: (item: PilotNotification): string => `Write your check-in for ${kpis(item.count, 'your KPIs')}${upTo(item)}`,
+    checkin_last_call: (item: PilotNotification): string => `Last call to write your check-in for ${kpis(item.count, 'your KPIs')}${upTo(item)}`,
     self_feedback_asked: (): string => 'Your manager asked for your self feedback',
   } as const satisfies Record<PilotNotificationKind, (item: PilotNotification) => string>,
   /** When an item was made, as a person says it: the first word of the row's second line. */

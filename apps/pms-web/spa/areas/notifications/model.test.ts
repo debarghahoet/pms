@@ -1,13 +1,12 @@
 // The inbox's pure parts: the views, each kind's sentence (from numbers only), the line under it, and how long ago is said.
 import type { PilotNotification } from '@pms/contracts/api';
-import { addMs, type IsoInstant } from '@pms/platform/time';
 import { describe, expect, it } from 'vitest';
 import { NOTIFICATIONS as COPY } from './copy.ts';
-import { item, NOW_ISO } from './fixtures.ts';
+import { item, minutesAgo, NOW_ISO } from './fixtures.ts';
 import { glyphOf, isUnread, metaOf, notificationsHref, notificationsSearch, relativeTime, urgencyOf, viewOf } from './model.ts';
 
 const NOW = Date.parse(NOW_ISO);
-const ago = (minutes: number): string => addMs(NOW_ISO as IsoInstant, -minutes * 60_000);
+const ago = minutesAgo;
 
 describe('the views', () => {
   const unread = item(1, 'rating_due', 5);
@@ -36,14 +35,16 @@ describe('what an item says', () => {
   it('draws each kind\'s sentence from its numbers: the count, the period and no name, title or text', () => {
     expect(COPY.sentence.rating_due(item(1, 'rating_due', 1))).toBe('Rate 3 KPIs for November 2026');
     expect(COPY.sentence.rating_last_call(item(1, 'rating_last_call', 1, { count: 1 }))).toBe('Last call to rate 1 KPI for November 2026');
-    expect(COPY.sentence.checkin_due(item(1, 'checkin_due', 1))).toBe('Write your check-in for 3 KPIs');
-    expect(COPY.sentence.checkin_last_call(item(1, 'checkin_last_call', 1, { count: 2 }))).toBe('Last call to write your check-in for 2 KPIs');
+    expect(COPY.sentence.checkin_due(item(1, 'checkin_due', 1))).toBe('Write your check-in for 3 KPIs, up to November 2026');
+    expect(COPY.sentence.checkin_last_call(item(1, 'checkin_last_call', 1, { count: 2, month: '2026-12' }))).toBe('Last call to write your check-in for 2 KPIs, up to December 2026');
+    // two reminders for different due months never read the same
+    expect(COPY.sentence.checkin_due(item(1, 'checkin_due', 1, { month: '2026-10' }))).not.toBe(COPY.sentence.checkin_due(item(1, 'checkin_due', 1, { month: '2026-11' })));
     expect(COPY.sentence.self_feedback_asked()).toBe('Your manager asked for your self feedback');
   });
 
   it('still reads when an item kept no count or period', () => {
     expect(COPY.sentence.rating_due(item(1, 'rating_due', 1, { count: 0, periodId: null }))).toBe("Rate your team's KPIs for this period");
-    expect(COPY.sentence.checkin_due(item(1, 'checkin_due', 1, { count: 0 }))).toBe('Write your check-in for your KPIs');
+    expect(COPY.sentence.checkin_due(item(1, 'checkin_due', 1, { count: 0, month: null }))).toBe('Write your check-in for your KPIs');
   });
 
   it('gives a kind its glyph, a done item the ticked circle, and an open last call the amber', () => {
@@ -55,6 +56,15 @@ describe('what an item says', () => {
     expect(urgencyOf(item(1, 'checkin_last_call', 1))).toBe('soon');
     expect(urgencyOf(item(1, 'checkin_last_call', 1, { done: true }))).toBeNull();
     expect(urgencyOf(item(1, 'checkin_due', 1))).toBeNull();
+  });
+});
+
+describe('the test clock', () => {
+  it('works out an instant from minutes before now, by hand', () => {
+    expect(minutesAgo(0)).toBe(NOW_ISO);
+    expect(minutesAgo(90)).toBe('2026-12-09T04:00:00.000Z');
+    expect(minutesAgo(20 * 24 * 60)).toBe('2026-11-19T05:30:00.000Z');
+    expect(minutesAgo(5 * 60 + 30 + 9 * 24 * 60)).toBe('2026-11-30T00:00:00.000Z');
   });
 });
 

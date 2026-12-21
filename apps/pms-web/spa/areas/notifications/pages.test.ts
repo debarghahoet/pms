@@ -52,7 +52,7 @@ describe('Notifications: the page', () => {
     await waitFor(() => expect(within(list()).getAllByRole('listitem')).toHaveLength(4));
     expect(app.router.state.location.search).toMatchObject({ show: 'all' });
     const rows = within(list()).getAllByRole('listitem');
-    expect(rows[2]?.textContent).toContain('Write your check-in for 3 KPIs');
+    expect(rows[2]?.textContent).toContain('Write your check-in for 3 KPIs, up to November 2026');
     expect(rows[2]?.textContent).not.toContain(COPY.unread);
     expect(rows[3]?.textContent).toContain(`${COPY.done} · `);
     expect(rows[3]?.textContent).not.toContain('Due');
