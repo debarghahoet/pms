@@ -6,6 +6,7 @@ import { PILOT_LEVELS, PILOT_SF_LEGACY_QUESTIONS, type PilotKpiView, type PilotN
 import { periodOf } from '../../packages/contracts/api/pilot-periods.ts';
 import { kpisEndpoints } from '../../modules/pilot/kpis/endpoints.ts';
 import { notifyEndpoints } from '../../modules/pilot/notify/endpoints.ts';
+import { runReminders, settleAll } from '../../modules/pilot/notify/reminders.ts';
 import { pilotOrgEndpoints } from '../../modules/pilot/org/endpoints.ts';
 import { selfFeedbackEndpoints } from '../../modules/pilot/self-feedback/endpoints.ts';
 import { call, ctxFor } from '../../modules/workspace/core/testkit.ts';
@@ -306,6 +307,68 @@ describe('what the pilot reads back', () => {
     expect(other.items[0]?.answers?.map((a) => a.questionId)).toEqual(PILOT_SF_LEGACY_QUESTIONS.map((q) => q.id));
     const own = await rows<{ department_id: string; position: number }>(`SELECT department_id, position FROM pilot_sf_question WHERE department_id IS NOT NULL AND archived = 0 ORDER BY position`);
     expect(own).toEqual([1, 2, 3, 4].map((position) => ({ department_id: seed.org.deptId.product, position })));
+  });
+});
+
+describe('the demo reminders are true of the demo data (F1)', () => {
+  const day = () => seed.asOf;
+  const now = () => `${seed.asOf}T04:30:00.000Z` as never;
+  const open = async () =>
+    rows<{ person_id: string; kind: string; dedupe_key: string; params_json: string }>(
+      `SELECT person_id, kind, dedupe_key, params_json FROM pilot_notification WHERE done_at IS NULL AND kind != 'self_feedback_asked' ORDER BY dedupe_key`,
+    );
+
+  it('settles none of the open seeded reminders and makes none, on the seed day', async () => {
+    const before = await open();
+    expect(before.length).toBeGreaterThanOrEqual(4);
+    expect(await settleAll(env.DB, day() as never, now())).toBe(0);
+    expect(await runReminders(env.DB, day() as never, now())).toBe(0);
+    expect(await open()).toEqual(before);
+    expect(await count('pilot_notification')).toBe(NOTIFICATION_PLANS.length);
+  });
+
+  it("also holds on a later working day, as in the owner's check on 21 December: a run settles none of them and makes none", async () => {
+    const before = await open();
+    expect(await settleAll(env.DB, '2026-12-21' as never, '2026-12-21T04:30:00.000Z' as never)).toBe(0);
+    expect(await runReminders(env.DB, '2026-12-21' as never, '2026-12-21T04:30:00.000Z' as never)).toBe(0);
+    expect(await open()).toEqual(before);
+  });
+
+  it('gives each open rating reminder exactly as many unrated KPIs as it says, for its period', async () => {
+    const items = (await open()).filter((n) => n.kind.startsWith('rating'));
+    expect(items.length).toBeGreaterThanOrEqual(2);
+    for (const item of items) {
+      const params = JSON.parse(item.params_json) as { count: number; periodId: string };
+      const unrated = await one<{ n: number }>(
+        `SELECT count(*) AS n FROM pilot_kpi k
+           JOIN reporting_line rl ON rl.person_id = k.person_id AND rl.kind = 'primary' AND rl.valid_to IS NULL AND rl.manager_person_id = ?1
+          WHERE k.state = 'active' AND k.period = 'monthly'
+            AND NOT EXISTS (SELECT 1 FROM pilot_kpi_rating r WHERE r.kpi_id = k.id AND r.period_id = ?2)`,
+        item.person_id,
+        params.periodId,
+      );
+      expect(unrated.n, item.dedupe_key).toBe(params.count);
+    }
+  });
+
+  it("agrees with My team: each person's unwritten check-ins are the count of their open check-in reminder, and nobody else has any", async () => {
+    const items = (await open()).filter((n) => n.kind.startsWith('checkin'));
+    expect(items.length).toBeGreaterThanOrEqual(3);
+    const said = new Map(items.map((n) => [n.person_id, (JSON.parse(n.params_json) as { count: number }).count]));
+    for (const managerKey of ['tech.manager.a', 'product.manager.a']) {
+      const team = await call<PilotTeam>(kpisEndpoints, 'API-377', await ctxFor(seed.org.id(managerKey), { now: now(), content: true }));
+      expect(team.people.length, managerKey).toBeGreaterThan(0);
+      for (const row of team.people) expect(row.checkinsDue - row.checkinsWritten, `${managerKey} ${row.person.displayName}`).toBe(said.get(row.person.id) ?? 0);
+    }
+  });
+
+  it("leaves Tech Engineer 07's assigned KPIs with their whole history, and Product Member 01 with no reminder to answer to", async () => {
+    const months = await rows<{ n: number }>(
+      `SELECT count(*) AS n FROM pilot_kpi_month m JOIN pilot_kpi k ON k.id = m.kpi_id WHERE k.person_id = ?1 AND k.origin = 'assigned' GROUP BY k.id`,
+      seed.org.id('tech.engineer.07'),
+    );
+    expect(months.map((m) => m.n).sort()).toEqual([2, 3, 3]);
+    expect((await open()).some((n) => n.person_id === seed.org.id('product.member.01'))).toBe(false);
   });
 });
 

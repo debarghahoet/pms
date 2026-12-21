@@ -405,7 +405,7 @@ describe('the team table (API-377)', () => {
     const a2 = org.reportA2;
     const DEC = '2026-12-09T05:30:00.000Z';
     const JAN = '2027-01-05T05:30:00.000Z'; // the blocks due in December are open to 31 January
-    const FEB = '2027-02-05T05:30:00.000Z'; // the bimonthly Jan-Feb block is due; the quarterly one is not due until March
+    const FEB = '2027-02-05T05:30:00.000Z'; // the bimonthly Jan–Feb block is due; the quarterly one is not due until March
     const counts = async (now: string) => {
       const r = (await call<PilotTeam>(kpisEndpoints, 'API-377', await org.ctx(MGR(), { now: now as never }))).people.find((p) => p.person.id === a2.id);
       return { due: r?.checkinsDue ?? 0, written: r?.checkinsWritten ?? 0 };
@@ -424,7 +424,7 @@ describe('the team table (API-377)', () => {
       const c = await counts(now);
       return { due: c.due - from.due, written: c.written - from.written };
     };
-    expect(await delta(DEC, base.dec)).toEqual({ due: 2, written: 0 }); // Oct-Dec and Nov-Dec
+    expect(await delta(DEC, base.dec)).toEqual({ due: 2, written: 0 }); // Oct–Dec and Nov–Dec
     expect(await delta(JAN, base.jan)).toEqual({ due: 2, written: 0 });
     expect(await delta(FEB, base.feb)).toEqual({ due: 1, written: 0 }); // the quarterly KPI is in neither count
     await write(bimonthly, '2026-12'); // the block's last month

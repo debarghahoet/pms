@@ -136,6 +136,16 @@ describe('the check-in cadence', () => {
     expect(checkinBlockLabel('quarterly', '2027-02')).toBe('Jan–Mar 2027');
   });
 
+  it('writes a block with an en dash and never a hyphen, for every cadence and month, across a year end too (F5)', () => {
+    for (const cadence of PILOT_CHECKIN) {
+      for (let m = 1; m <= 12; m += 1) {
+        const label = checkinBlockLabel(cadence, `2026-${String(m).padStart(2, '0')}`);
+        expect(label, `${cadence} ${m}`).not.toMatch(/-/);
+        expect(label.includes('–'), `${cadence} ${m}`).toBe(cadence !== 'monthly');
+      }
+    }
+  });
+
   describe('what is owed (the one rule)', () => {
     it('monthly: last month and this month while unwritten, the older first', () => {
       expect(checkinOwed('monthly', '2026-12-21', [])).toEqual({ block: { first: '2026-11', last: '2026-11' }, dueMonth: '2026-11', deadline: '2026-12-31' });
