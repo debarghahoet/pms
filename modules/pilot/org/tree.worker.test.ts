@@ -414,13 +414,15 @@ describe('races: a rival writes between the read and the write', () => {
 });
 
 describe('only an admin writes or plans', () => {
-  it('refuses everyone else, on every write and both dry runs', async () => {
+  it('refuses everyone else, on every read, write and both dry runs', async () => {
     const dept = await addDept('Forbidden');
     const pod = await mkPod(dept, 'FB Pod');
     const pos = (await api<{ position: PilotPosition }>('API-395', { body: { departmentId: dept, name: 'FB Role', tier: 2 } })).position;
     const x = await add('FB Person', { departmentId: dept });
     const asManager = async () => org.ctx(org.managerA, { env: PILOT });
     const cases: [string, { params?: Record<string, string>; body?: unknown; query?: Record<string, string> }][] = [
+      ['API-390', { query: { departmentId: dept } }],
+      ['API-394', { query: { departmentId: dept, includeArchived: 'true' } }],
       ['API-391', { body: { departmentId: dept, name: 'Nope' } }],
       ['API-392', { params: { id: pod.id }, body: { name: 'Nope' } }],
       ['API-393', { params: { id: pod.id } }],
