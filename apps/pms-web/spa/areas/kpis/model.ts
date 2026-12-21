@@ -1,6 +1,6 @@
 // The KPI pages' addresses and the small readings of a KPI the tables and the drawers share. Eager (area.ts imports it): no component.
 import { istDateOf } from '../../format.ts';
-import { type PilotKpi, type PilotKpiMonthNote, type PilotKpiRating, type PilotKpiView, periodOf } from '@pms/contracts/api';
+import { checkinBlockOf, checkinsOwed, type PilotKpi, type PilotKpiMonthNote, type PilotKpiRating, type PilotKpiView, periodOf } from '@pms/contracts/api';
 
 /** What a KPI page's query string may hold: the KPI open in its drawer, the KPI being edited, and the add (or assign) drawer. */
 export interface KpisSearch {
@@ -45,3 +45,29 @@ export function latestRating(kpi: Pick<PilotKpi, 'ratings' | 'ratingOpen'>): { r
 
 /** The last month of a period id: where its rating sits in a month-by-month history. */
 export const lastMonthOf = (periodId: string): string => periodOf(periodId)?.last ?? periodId;
+
+/** The month a KPI was made in, by the IST date of its making: no check-in is owed for a block that ended before it. */
+const madeMonth = (kpi: Pick<PilotKpi, 'createdAt'>): string => istDateOf(kpi.createdAt).slice(0, 7);
+
+/** Where a check-in stands: `toWrite` (a block is due and unwritten), `written` (every due block, or this block, has one), `notDue` (nothing is asked for now). */
+export type CheckinState = 'toWrite' | 'written' | 'notDue';
+
+/**
+ * The state of the block that holds `month` for a KPI, on `today`. "To write" only when the one owed rule (`checkinsOwed`) says that block is owed;
+ * a check-in written in any month of the block, even before its due month, makes it written.
+ */
+export function blockState(kpi: Pick<PilotKpi, 'checkin' | 'notes' | 'createdAt'>, month: string, today: string): CheckinState {
+  const block = checkinBlockOf(kpi.checkin, month);
+  const written = kpi.notes.map((n) => n.month);
+  if (checkinsOwed(kpi.checkin, today, written, madeMonth(kpi)).some((owed) => owed.block.first === block.first)) return 'toWrite';
+  return written.some((m) => m >= block.first && m <= block.last) ? 'written' : 'notDue';
+}
+
+/** The table's check-in cell for an active KPI: to write when any block is owed; written when one was due and none is owed, or this month's block has one. */
+export function checkinState(kpi: Pick<PilotKpi, 'checkin' | 'notes' | 'createdAt'>, view: Pick<PilotKpiView, 'window' | 'today'>): CheckinState {
+  const written = kpi.notes.map((n) => n.month);
+  const since = madeMonth(kpi);
+  if (checkinsOwed(kpi.checkin, view.today, written, since).length > 0) return 'toWrite';
+  if (checkinsOwed(kpi.checkin, view.today, [], since).length > 0) return 'written';
+  return blockState(kpi, view.window.current, view.today);
+}

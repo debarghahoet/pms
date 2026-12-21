@@ -1,12 +1,12 @@
-// A KPI opened: its description, the form for what the viewer writes, and its history. The person writes their monthly note (this month,
-// or last while its window is open); their direct manager rates the period whose window is open; anyone else who may see it reads.
-import type { PilotKpi, PilotKpiView } from '@pms/contracts/api';
+// A KPI opened: its description, the form for what the viewer writes, and its history. The person writes their check-in (this month,
+// or last while its window is open; it counts for the block its month is in, P12); their direct manager rates the period whose window is open; anyone else who may see it reads.
+import { checkinBlockLabel, type PilotKpi, type PilotKpiView } from '@pms/contracts/api';
 import { Button, Drawer, InlineMessage, SegmentedControl, StatusChip, TextArea, toast } from '@pms/ui';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { KPI_DRAWER, monthName, periodName, periodWord } from '../copy.ts';
-import { lastMonthOf, noteOf, ratingOf, writableMonths } from '../model.ts';
+import { blockState, lastMonthOf, noteOf, ratingOf, writableMonths } from '../model.ts';
 import { useSaveNote, useSaveRating } from '../mutations.ts';
 import { History } from './History.tsx';
 import styles from './kpis.module.css';
@@ -127,7 +127,9 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
         ) : null}
 
         {open && writes === 'note' ? (
-          <Block title={words.note.heading(month)}>
+          <Block title={words.note.heading(checkinBlockLabel(kpi.checkin, month))}>
+            {/* one line whichever it says, so saving moves nothing */}
+            <Muted>{words.note.state[blockState(kpi, month, view.today)]}</Muted>
             <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
               <TextArea label={words.note.comment} description={words.note.commentHelp} value={comment} onChange={setComment} isRequired {...(commentBad || fields.includes('comment') ? { errorMessage: words.note.missing } : {})} />
               {failed === null ? null : (

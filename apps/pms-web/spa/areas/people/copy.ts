@@ -1,5 +1,6 @@
 // Every word the people area shows. Plain words, sentence case. Numbers and dates are formatted by the screens with
 // the shared helpers (en-IN, IST), never written here.
+import { PILOT_CHECKIN_LABELS } from '@pms/contracts/api';
 import { formatCount } from '../../format.ts';
 import { PRODUCT } from '../../routing/product.ts';
 import { plural } from '../../shared/counts.ts';
@@ -311,13 +312,20 @@ export const PEOPLE = {
   departments: {
     caption: 'Departments',
     add: 'Add department',
-    columns: { name: 'Department', parent: 'Sits under', head: 'Head', period: 'KPI period', people: 'People', actions: 'Actions' },
+    columns: { name: 'Department', parent: 'Sits under', head: 'Head', period: 'KPI period', checkin: 'Check-ins', people: 'People', actions: 'Actions' },
     /** The pilot's default KPI period of a department, set by an admin: new KPIs of its people start with it. */
     period: {
       of: { monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Half-yearly', yearly: 'Yearly' } as const,
       menuFor: (name: string): string => `default KPI period of ${name}`,
       viewOnly: 'View only',
       saved: (name: string): string => `Period saved for ${name}`,
+    },
+    /** The pilot's default check-in cadence of a department (P12), set by an admin beside the period: new KPIs of its people start with it. */
+    checkin: {
+      of: PILOT_CHECKIN_LABELS,
+      menuFor: (name: string): string => `default check-ins of ${name}`,
+      viewOnly: 'View only',
+      saved: (name: string): string => `Check-ins saved for ${name}`,
     },
     /** The pilot's self feedback questions (decision P10): each department uses the company's set or its own, set by an admin. */
     sfq: {

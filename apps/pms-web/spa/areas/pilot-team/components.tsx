@@ -9,7 +9,7 @@ export const teamColumns = (): DataTableColumn<PilotTeamRow>[] => {
   const words = PILOT_TEAM.card;
   return [
     { id: 'person', header: words.columns.person, width: '46%', cell: (row) => <span>{row.person.displayName}</span>, title: (row) => row.person.displayName },
-    { id: 'notes', header: words.columns.notes, align: 'end', cell: (row) => words.of(row.notesWritten, row.activeKpis) },
+    { id: 'checkins', header: words.columns.checkins, align: 'end', cell: (row) => words.of(row.checkinsWritten, row.checkinsDue) },
     { id: 'rated', header: words.columns.rated, align: 'end', cell: (row) => words.of(row.rated, row.rateable) },
     { id: 'toRate', header: words.columns.toRate, align: 'end', cell: (row) => words.toRate(row.toRate) },
   ];

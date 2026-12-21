@@ -44,6 +44,10 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   `PILOT_YEAR_START_MONTH = 1`.
 - A department's default period is `pilot_department_period` (an admin sets it in People, Departments: API-378 and API-379); a new KPI starts with its
   person's department's, or monthly, unless its creator chooses another. Existing KPIs keep their period.
+- Check-in cadence (P12): a KPI also has a check-in cadence, `monthly`, `bimonthly` (every 2 months) or `quarterly` (`pilot_kpi.checkin`; a department's default is
+  `pilot_department_period.checkin`, set beside the period). Blocks count from the year start like quarters; the due month is a block's last, and a check-in written in
+  any month of the block counts for it, until the end of the month after the due month. The one rule for what is owed is `checkinsOwed` in `pilot-periods.ts`: My team
+  (API-377: `checkinsDue`, `checkinsWritten`), the KPI table and drawer, and the reminders all call it. A check-in outside a due month is allowed and never asked for.
 - Migrations 0006 and 0007 are applied to the remote pilot database: never edit them. 0008 and 0009 are the periods.
 
 ## Self feedback questions (decision P10)

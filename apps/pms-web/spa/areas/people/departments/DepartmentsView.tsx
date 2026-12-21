@@ -1,11 +1,11 @@
 // The departments, for an admin: a table of them with their parent, head and people, in a card that pages. Adding one is the page header's action. Adding and editing are in the dialog (./DepartmentDialog.tsx), opened by the address (`?dept=new`, `?dept=<id>`). The
 // whole list is read at once, so the pages are cut here.
-import type { PilotPeriod, WsPeopleDepartment } from '@pms/contracts/api';
+import type { PilotCheckin, PilotPeriod, WsPeopleDepartment } from '@pms/contracts/api';
 import { Button, Pager, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { PRODUCT } from '../../../routing/product.ts';
-import { departmentPeriodsQuery, PILOT_READS, setDepartmentPeriod } from '../../../shared/pilotKpis.ts';
+import { departmentPeriodsQuery, PILOT_READS, setDepartmentDefaults } from '../../../shared/pilotKpis.ts';
 import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { useWrite } from '../../../shared/write.ts';
@@ -40,9 +40,14 @@ export function DepartmentsView({ departments, peopleHref, editHref }: Departmen
   const viewOnly = useViewOnly();
   const periods = useQuery({ ...departmentPeriodsQuery(api), enabled: PRODUCT === 'pilot' });
   const byId = new Map((periods.data?.items ?? []).map((item) => [item.department.id, item.period]));
-  const setPeriod = useWrite((client, variables: { id: string; period: PilotPeriod; name: string }, idempotencyKey) => setDepartmentPeriod(client, variables.id, variables.period, idempotencyKey), {
+  const checkinById = new Map((periods.data?.items ?? []).map((item) => [item.department.id, item.checkin]));
+  const setPeriod = useWrite((client, variables: { id: string; period: PilotPeriod; name: string }, idempotencyKey) => setDepartmentDefaults(client, variables.id, { period: variables.period }, idempotencyKey), {
     invalidates: PILOT_READS,
     onDone: (_data, variables) => void toast.success(words.period.saved(variables.name)),
+  });
+  const setCheckin = useWrite((client, variables: { id: string; checkin: PilotCheckin; name: string }, idempotencyKey) => setDepartmentDefaults(client, variables.id, { checkin: variables.checkin }, idempotencyKey), {
+    invalidates: PILOT_READS,
+    onDone: (_data, variables) => void toast.success(words.checkin.saved(variables.name)),
   });
   // the pilot's self feedback questions (decision P10): each department's set, and the drawer that edits one (a department's, or the company's with `id` null)
   const sfq = useQuery({ ...sfQuestionsQuery(api), enabled: PRODUCT === 'pilot' });
@@ -61,6 +66,9 @@ export function DepartmentsView({ departments, peopleHref, editHref }: Departmen
           peopleHref,
           ...(PRODUCT === 'pilot'
             ? { period: { of: (id: string) => byId.get(id), set: (id: string, period: PilotPeriod) => setPeriod.mutate({ id, period, name: departments.find((d) => d.id === id)?.name ?? '' }), viewOnly } }
+            : {}),
+          ...(PRODUCT === 'pilot'
+            ? { checkin: { of: (id: string) => checkinById.get(id), set: (id: string, checkin: PilotCheckin) => setCheckin.mutate({ id, checkin, name: departments.find((d) => d.id === id)?.name ?? '' }), viewOnly } }
             : {}),
           ...(PRODUCT === 'pilot' ? { selfFeedback: { of: (id: string) => setOf.get(id), open: (id: string) => openDrawer({ id, name: departments.find((d) => d.id === id)?.name ?? '' }) } } : {}),
         })}

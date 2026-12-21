@@ -1,12 +1,12 @@
 // Adding a KPI (my own, or one assigned to a report) and editing one: a drawer with a title and a description. Editing also closes
 // and reopens a KPI, and deletes one while it has no entries. An address key opens it (`?add=1`, `?edit=<id>`), so Back closes it.
-import { PILOT_PERIOD, type PilotKpi, type PilotPeriod } from '@pms/contracts/api';
+import { PILOT_CHECKIN, PILOT_PERIOD, type PilotCheckin, type PilotKpi, type PilotPeriod } from '@pms/contracts/api';
 import { Button, Dialog, Drawer, InlineMessage, Select, SelectItem, TextArea, TextField, toast } from '@pms/ui';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { ApiError } from '../../../apiClient.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { invalidFields, writeMessage } from '../../../shared/write.ts';
-import { KPI_FORM, periodWord } from '../copy.ts';
+import { checkinWord, KPI_FORM, periodWord } from '../copy.ts';
 import { useCreateKpi, useDeleteKpi, useUpdateKpi } from '../mutations.ts';
 import styles from './kpis.module.css';
 
@@ -21,6 +21,8 @@ export interface KpiFormDrawerProps {
   mode: KpiFormMode;
   /** The period a new KPI starts with: the person's department's. */
   defaultPeriod: PilotPeriod;
+  /** The check-in cadence a new KPI starts with: the person's department's. */
+  defaultCheckin: PilotCheckin;
   isOpen: boolean;
   /** Closes the drawer: the address does it. */
   onClose: () => void;
@@ -35,12 +37,13 @@ function failureOf(error: unknown): string | null {
   return writeMessage(error);
 }
 
-export function KpiFormDrawer({ mode, defaultPeriod, isOpen, onClose }: KpiFormDrawerProps): ReactNode {
+export function KpiFormDrawer({ mode, defaultPeriod, defaultCheckin, isOpen, onClose }: KpiFormDrawerProps): ReactNode {
   const viewOnly = useViewOnly();
   const kpi = mode.kind === 'edit' ? mode.kpi : null;
   const [title, setTitle] = useState(kpi?.title ?? '');
   const [description, setDescription] = useState(kpi?.description ?? '');
   const [period, setPeriod] = useState<PilotPeriod>(kpi?.period ?? defaultPeriod);
+  const [checkin, setCheckin] = useState<PilotCheckin>(kpi?.checkin ?? defaultCheckin);
   const [shown, setShown] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
@@ -52,10 +55,11 @@ export function KpiFormDrawer({ mode, defaultPeriod, isOpen, onClose }: KpiFormD
       setTitle(kpi?.title ?? '');
       setDescription(kpi?.description ?? '');
       setPeriod(kpi?.period ?? defaultPeriod);
+      setCheckin(kpi?.checkin ?? defaultCheckin);
       setShown(false);
       setConfirming(false);
     }
-  }, [isOpen, id, version, defaultPeriod]);
+  }, [isOpen, id, version, defaultPeriod, defaultCheckin]);
 
   const create = useCreateKpi(() => {
     toast.success(mode.kind === 'assign' ? KPI_FORM.assigned(mode.personName) : KPI_FORM.added);
@@ -81,9 +85,9 @@ export function KpiFormDrawer({ mode, defaultPeriod, isOpen, onClose }: KpiFormD
     if (title.trim() === '' || title.trim().length > 120) return;
     const text = description.trim();
     if (mode.kind !== 'edit') {
-      create.mutate({ personId: mode.personId, title: title.trim(), period, ...(text === '' ? {} : { description: text }) });
+      create.mutate({ personId: mode.personId, title: title.trim(), period, checkin, ...(text === '' ? {} : { description: text }) });
     } else {
-      update.mutate({ id: mode.kpi.id, body: { version: mode.kpi.version, title: title.trim(), description: text, period } });
+      update.mutate({ id: mode.kpi.id, body: { version: mode.kpi.version, title: title.trim(), description: text, period, checkin } });
     }
   };
 
@@ -136,6 +140,15 @@ export function KpiFormDrawer({ mode, defaultPeriod, isOpen, onClose }: KpiFormD
               items={PILOT_PERIOD.map((id) => ({ id, name: periodWord(id) }))}
               value={period}
               onChange={(key) => key !== null && setPeriod(PILOT_PERIOD.find((candidate) => candidate === key) ?? period)}
+            >
+              {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
+            </Select>
+            <Select<{ id: string; name: string }>
+              label={KPI_FORM.checkin}
+              description={KPI_FORM.checkinHelp}
+              items={PILOT_CHECKIN.map((id) => ({ id, name: checkinWord(id) }))}
+              value={checkin}
+              onChange={(key) => key !== null && setCheckin(PILOT_CHECKIN.find((candidate) => candidate === key) ?? checkin)}
             >
               {(item) => <SelectItem id={item.id}>{item.name}</SelectItem>}
             </Select>
