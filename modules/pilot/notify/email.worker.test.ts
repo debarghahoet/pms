@@ -9,8 +9,8 @@ import { type MailMessage, type MailResult, SMTP_WORST_CASE_MS } from '@pms/work
 import { PILOT_NOTIFY_ENDPOINTS, type PilotNotifySettings } from '@pms/contracts/api';
 import { addMs, type IsoInstant } from '@pms/platform/time';
 import { call, createTestOrg, NOW, rows, type TestOrg } from '../../workspace/core/testkit.ts';
-import { allowlistOf, emailModeOf, FLUSH_BATCH, flushOutbox, LEASE_MS, MAX_ATTEMPTS, PILOT_TEMPLATE } from './email.ts';
-import { notify } from './notify.ts';
+import { allowlistOf, emailModeOf, FLUSH_BATCH, FLUSH_RUN_MS, flushOutbox, LEASE_MS, MAX_ATTEMPTS, PILOT_TEMPLATE } from './email.ts';
+import { notify, settle } from './notify.ts';
 import { settingsRoutes } from './settings.ts';
 
 let org: TestOrg;
@@ -31,9 +31,11 @@ const SMTP = {
   MAIL_FROM: 'Performance <noreply@synthetic.example>',
   APP_ORIGIN: 'https://app.synthetic.example',
 };
-const production = { DB: env.DB, ENVIRONMENT: 'production', ...SMTP };
-const staging = (allow: string) => ({ DB: env.DB, ENVIRONMENT: 'staging', MAIL_ALLOWLIST: allow, ...SMTP });
-const local = { DB: env.DB, ENVIRONMENT: 'development', ...SMTP };
+// Sending is opt-in from the deploy (MAIL_SEND "on"), as deploy-pilot.yml passes it.
+const production = { DB: env.DB, ENVIRONMENT: 'production', MAIL_SEND: 'on', ...SMTP };
+const staging = (allow: string) => ({ DB: env.DB, ENVIRONMENT: 'staging', MAIL_SEND: 'on', MAIL_ALLOWLIST: allow, ...SMTP });
+// The local site as docs/dev/pilot.md runs it: the pilot's config says ENVIRONMENT = "staging", SMTP secrets may be set, nothing opts in to sending.
+const local = { DB: env.DB, ENVIRONMENT: 'staging', MAIL_ALLOWLIST: 'someone@synthetic.example', ...SMTP, APP_ORIGIN: 'http://localhost:8787' };
 
 interface Row {
   natural_key: string;
@@ -71,12 +73,12 @@ describe('queueing', () => {
     const made = await outbox();
     expect(made).toHaveLength(1);
     expect(made[0]).toMatchObject({ natural_key: `pilot-reminders:${org.managerA.id}:2026-12-09`, template_key: PILOT_TEMPLATE.reminders, kind: 'digest', status: 'pending', attempts: 0, next_attempt_at: NOW });
-    const params = JSON.parse(made[0]?.params_json ?? '{}') as { date: string; items: { kind: string; count: number; periodId?: string; month?: string; dueOn?: string }[] };
+    const params = JSON.parse(made[0]?.params_json ?? '{}') as { date: string; items: { key: string; kind: string; count: number; periodId?: string; month?: string; dueOn?: string }[] };
     expect(params.date).toBe('2026-12-09');
     expect(params.items).toEqual([
-      { kind: 'rating_due', count: 3, periodId: '2026-11', dueOn: '2026-12-31' },
-      { kind: 'rating_last_call', count: 3, periodId: '2026-11', dueOn: '2026-12-31' },
-      { kind: 'checkin_due', count: 1, month: '2026-11', dueOn: '2026-12-31' },
+      { key: 'rating_due:a:2026-11', kind: 'rating_due', count: 3, periodId: '2026-11', dueOn: '2026-12-31' },
+      { key: 'rating_last:a:2026-11', kind: 'rating_last_call', count: 3, periodId: '2026-11', dueOn: '2026-12-31' },
+      { key: 'checkin_due:a:2026-11', kind: 'checkin_due', count: 1, month: '2026-11', dueOn: '2026-12-31' },
     ]);
   });
 
@@ -139,7 +141,7 @@ describe('queueing', () => {
 });
 
 describe('flushing', () => {
-  it('captures every email where no SMTP is set or the site is local, and sends none', async () => {
+  it('captures every email where no SMTP is set or the site is local (no MAIL_SEND), and sends none', async () => {
     const { sent, deliver } = recorder();
     await reminder(org.managerA.id, 'k:1');
     expect(await flushOutbox({ DB: env.DB, ENVIRONMENT: 'production' }, NOW, { deliver })).toBe(1); // production without SMTP secrets
@@ -186,7 +188,11 @@ describe('flushing', () => {
   it('is one decision for the flush and for the settings: send, allowlist or capture', () => {
     expect(emailModeOf(production)).toBe('send');
     expect(emailModeOf(staging('a@x.example'))).toBe('allowlist');
-    expect(emailModeOf(local)).toBe('capture');
+    expect(emailModeOf(local)).toBe('capture'); // ENVIRONMENT "staging" with SMTP and an allowlist, as run locally: still capture
+    expect(emailModeOf({ ...local, MAIL_SEND: 'ON' })).toBe('capture'); // exactly "on"
+    expect(emailModeOf({ ...local, MAIL_SEND: 'true' })).toBe('capture');
+    expect(emailModeOf({ ...production, MAIL_SEND: undefined })).toBe('capture');
+    expect(emailModeOf({ ...staging('a@x.example'), MAIL_SEND: '' })).toBe('capture');
     expect(emailModeOf({ ENVIRONMENT: 'production' })).toBe('capture');
     expect(emailModeOf({ ENVIRONMENT: 'production', ...SMTP, SMTP_PORT: '25' })).toBe('capture');
   });
@@ -254,6 +260,120 @@ describe('flushing', () => {
     await flushOutbox(production, NOW, { deliver });
     expect(sent).toEqual([]);
     expect((await outbox())[0]).toMatchObject({ status: 'dead', last_error_code: 'params_unreadable' });
+  });
+});
+
+describe('what the email asks about is still open when it goes (D5, P12-ACC-2)', () => {
+  const ask = (request: string, now: IsoInstant = NOW) => notify(env.DB, { personId: org.reportA1.id, kind: 'self_feedback_asked', dedupeKey: `sf_asked:${request}`, subjectId: request }, now);
+  const statusOf = async () => (await outbox()).map((r) => [r.status, r.last_error_code]);
+
+  it('does not send a request for self feedback that was withdrawn or answered before the flush', async () => {
+    const { sent, deliver } = recorder();
+    await ask('req-withdrawn');
+    await ask('req-open');
+    await settle(env.DB, 'sf_asked:req-withdrawn', NOW);
+    expect(await flushOutbox(production, NOW, { deliver })).toBe(2);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.subject).toBe("You've been asked for self feedback");
+    expect(await outbox()).toMatchObject([
+      { natural_key: 'pilot-sf-asked:req-open', status: 'sent' },
+      { natural_key: 'pilot-sf-asked:req-withdrawn', status: 'suppressed', last_error_code: 'no_longer_open', sent_at: null },
+    ]);
+  });
+
+  it('does not send a request whose inbox item is gone, and does not capture it either', async () => {
+    const { sent, deliver } = recorder();
+    await ask('req-gone');
+    await env.DB.prepare(`DELETE FROM pilot_notification WHERE dedupe_key = 'sf_asked:req-gone'`).run();
+    await flushOutbox(production, NOW, { deliver });
+    expect(sent).toEqual([]);
+    await ask('req-settled');
+    await settle(env.DB, 'sf_asked:req-settled', NOW);
+    await flushOutbox({ DB: env.DB }, NOW); // capture mode: a settled row is not "what would go out"
+    expect(await statusOf()).toEqual([['suppressed', 'no_longer_open'], ['suppressed', 'no_longer_open']]);
+  });
+
+  it("drops the reminders that were settled since the day's email was queued, and sends the rest", async () => {
+    const { sent, deliver } = recorder();
+    await reminder(org.managerA.id, 'rating_due:a:2026-11');
+    await reminder(org.managerA.id, 'checkin_due:a:2026-11', { kind: 'checkin_due', params: { count: 1, month: '2026-11' } });
+    await settle(env.DB, 'rating_due:a:2026-11', NOW); // the manager rated everything at 09:05
+    expect(await flushOutbox(production, NOW, { deliver })).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toContain('Check in on 1 KPI for November 2026');
+    expect(sent[0]?.text).not.toContain('Rate 3 KPIs');
+    expect(sent[0]?.subject).toBe('You have 1 KPI to check in on for November 2026');
+  });
+
+  it('suppresses the whole digest when every reminder in it is settled or past its deadline', async () => {
+    const { sent, deliver } = recorder();
+    await reminder(org.managerA.id, 'k:done');
+    await reminder(org.managerB.id, 'k:late', { dueOn: '2026-12-09' as never });
+    await settle(env.DB, 'k:done', NOW);
+    const nextDay = at('2026-12-10T05:00:00.000Z'); // the deadline of k:late was yesterday
+    expect(await flushOutbox(production, nextDay, { deliver })).toBe(2);
+    expect(sent).toEqual([]);
+    expect(await outbox()).toMatchObject([{ status: 'suppressed', last_error_code: 'no_longer_open' }, { status: 'suppressed', last_error_code: 'no_longer_open' }]);
+  });
+
+  it('keeps sending a reminder that is open, and an entry queued before keys were kept', async () => {
+    const { sent, deliver } = recorder();
+    await reminder(org.managerA.id, 'k:open');
+    await env.DB.prepare(`UPDATE notification SET params_json = ?1`)
+      .bind(JSON.stringify({ date: '2026-12-09', items: [{ kind: 'rating_due', count: 2, periodId: '2026-11', dueOn: '2026-12-31' }, { key: 'k:open', kind: 'checkin_due', count: 1, month: '2026-11' }] }))
+      .run();
+    await flushOutbox(production, NOW, { deliver });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.text).toContain('Rate 2 KPIs for November 2026');
+    expect(sent[0]?.text).toContain('Check in on 1 KPI for November 2026');
+  });
+});
+
+describe('events first, and a run that drains the queue (D4)', () => {
+  const day = (i: number): IsoInstant => new Date(Date.parse(NOW) - i * 86_400_000).toISOString() as IsoInstant;
+  /** `n` reminder emails of one person, each on an earlier IST day than NOW: all older than anything queued at NOW. */
+  const backlog = async (n: number) => {
+    for (let i = 1; i <= n; i += 1) await reminder(org.managerA.id, `k:${i}`, { dueOn: '2027-12-31' as never }, day(i));
+  };
+  const pending = async () => (await outbox()).filter((r) => r.status === 'pending').length;
+
+  it('sends a request for self feedback before a backlog of reminders that is older and longer than a batch', async () => {
+    const { sent, deliver } = recorder();
+    await backlog(FLUSH_BATCH + 5);
+    await notify(env.DB, { personId: org.reportA1.id, kind: 'self_feedback_asked', dedupeKey: 'sf_asked:late', subjectId: 'late' }, NOW);
+    await flushOutbox(production, NOW, { deliver });
+    expect(sent[0]).toMatchObject({ to: org.reportA1.email, subject: "You've been asked for self feedback" });
+  });
+
+  it('takes batch after batch in one run until nothing is due, not one batch of 20', async () => {
+    const { sent, deliver } = recorder();
+    await backlog(FLUSH_BATCH * 2 + 5);
+    expect(await flushOutbox(production, NOW, { deliver })).toBe(FLUSH_BATCH * 2 + 5);
+    expect(sent).toHaveLength(FLUSH_BATCH * 2 + 5);
+    expect(await pending()).toBe(0);
+  });
+
+  it("stops when the run's time is used, and the next run takes the rest", async () => {
+    const { sent, deliver } = recorder();
+    await backlog(FLUSH_BATCH + 5);
+    let ticks = 0;
+    const clock = () => (ticks++ === 0 ? 0 : FLUSH_RUN_MS); // the first batch uses the whole run
+    expect(await flushOutbox(production, NOW, { deliver, clock })).toBe(FLUSH_BATCH);
+    expect(await pending()).toBe(5);
+    expect(await flushOutbox(production, NOW, { deliver })).toBe(5);
+    expect(sent).toHaveLength(FLUSH_BATCH + 5);
+  });
+
+  it("holds a later batch's rows from when that batch took them, so the lease outlasts its own sends", async () => {
+    await backlog(FLUSH_BATCH + 1);
+    const leases = new Set<string | null | undefined>();
+    let ticks = 0;
+    const clock = () => (ticks++ === 0 ? 0 : 60_000);
+    await flushOutbox(production, NOW, {
+      clock,
+      deliver: async () => (leases.add((await rows<{ lease_until: string | null }>(`SELECT lease_until FROM notification WHERE lease_until IS NOT NULL LIMIT 1`))[0]?.lease_until), { ok: true }),
+    });
+    expect([...leases].sort()).toEqual([addMs(NOW, LEASE_MS), addMs(NOW, 60_000 + LEASE_MS)].sort());
   });
 });
 
@@ -330,6 +450,7 @@ describe('the settings (API-409, API-410)', () => {
     });
     expect((await settings('API-409', await org.ctx(org.admin, { env: {} }))).mode).toBe('capture');
     expect((await settings('API-409', await org.ctx(org.admin, { env: production }))).mode).toBe('send');
+    expect((await settings('API-409', await org.ctx(org.admin, { env: local }))).mode).toBe('capture'); // the local run: SMTP set, ENVIRONMENT staging, no MAIL_SEND
   });
 
   it('pauses and resumes, audited, and a second change is an update the version trigger accepts', async () => {

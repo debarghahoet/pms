@@ -7,6 +7,8 @@ import { z } from 'zod';
 
 /** One reminder in a day's email: the kind, how many KPIs it covers, the period or month it is about and its deadline. */
 export const PilotReminderEntry = z.strictObject({
+  /** The inbox item's dedupe key (ids only), so the flush can tell whether the reminder is still open; absent in entries queued before it. */
+  key: z.string().min(1).max(200).optional(),
   kind: z.enum(['rating_due', 'rating_last_call', 'checkin_due', 'checkin_last_call']),
   count: z.number().int().min(0).max(100_000),
   periodId: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]|Q[1-4]|H[12]))?$/).optional(),
