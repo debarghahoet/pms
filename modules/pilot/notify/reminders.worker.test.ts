@@ -427,7 +427,7 @@ describe('D2: the run writes in batches', () => {
     } finally {
       const trips = spies.reduce((n, s) => n + s.mock.calls.length, 0);
       for (const s of spies) s.mockRestore();
-      expect(trips).toBeLessThanOrEqual(4 + Math.ceil(46 / REMINDER_ITEMS_PER_BATCH));
+      expect(trips).toBe(4 + Math.ceil(46 / REMINDER_ITEMS_PER_BATCH)); // three reads of what is owed, one of what exists, then the batches
     }
     expect(await rows(`SELECT 1 FROM notification WHERE template_key = 'PLT-01'`)).toHaveLength(46); // one email for each person
   });
