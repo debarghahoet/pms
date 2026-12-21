@@ -314,7 +314,7 @@ describe('periods: the department default and the KPI choice', () => {
     await expect(setPeriod(org.admin, org.departments.a, 'weekly')).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(setPeriod(org.admin, crypto.randomUUID(), 'quarterly')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const old = await create(MGR(), A1().id, 'Made before');
-    expect(await setPeriod(org.admin, org.departments.a, 'quarterly')).toEqual({ department: { id: org.departments.a, name: 'Department A' }, period: 'quarterly' });
+    expect(await setPeriod(org.admin, org.departments.a, 'quarterly')).toEqual({ department: { id: org.departments.a, name: 'Department A' }, period: 'quarterly', checkin: 'monthly' });
     expect((await periods(org.admin)).items.map((i) => i.period)).toEqual(['quarterly', 'monthly']);
     const assigned = await create(MGR(), A1().id, 'Made after');
     const chosen = await create(A1(), A1().id, 'Chosen', undefined, 'half_yearly');
@@ -336,6 +336,31 @@ describe('periods: the department default and the KPI choice', () => {
     expect([seen?.period, seen?.ratingOpen, seen?.ratings.map((r) => r.periodId)]).toEqual(['quarterly', ['2026-Q4'], [THIS]]);
     await rate(MGR(), made.id, '2026-Q4', { level: 3 });
     await expect(rate(MGR(), made.id, '2026-12', { level: 3 })).rejects.toMatchObject({ code: 'WINDOW_CLOSED' });
+  });
+});
+
+describe('check-in cadences (P12)', () => {
+  const setDefaults = async (body: Record<string, unknown>) => call(kpisEndpoints, 'API-379', await as(org.admin), { params: { id: org.departments.b }, body });
+
+  it("start a KPI with its department's cadence unless its creator chose one, and change with the creator side's update", async () => {
+    await expect(setDefaults({})).rejects.toMatchObject({ code: 'VALIDATION_FAILED' }); // nothing to change
+    await expect(setDefaults({ checkin: 'weekly' })).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(await setDefaults({ checkin: 'quarterly' })).toEqual({ department: { id: org.departments.b, name: 'Department B' }, period: 'monthly', checkin: 'quarterly' });
+    expect(await setDefaults({ period: 'yearly' })).toEqual({ department: { id: org.departments.b, name: 'Department B' }, period: 'yearly', checkin: 'quarterly' }); // the cadence stays
+    expect((await periods(org.admin)).items.find((i) => i.department.id === org.departments.b)).toMatchObject({ period: 'yearly', checkin: 'quarterly' });
+    expect(await view(org.reportB1)).toMatchObject({ defaultPeriod: 'yearly', defaultCheckin: 'quarterly' });
+    const inB = await create(org.reportB1, org.reportB1.id, 'Made in Department B');
+    expect((await view(org.reportB1)).own.find((k) => k.id === inB.id)).toMatchObject({ period: 'yearly', checkin: 'quarterly' });
+    const seenA = await view(A1());
+    expect(seenA.defaultCheckin).toBe('monthly'); // Department A has none set
+    expect(seenA.assigned.every((k) => k.checkin === 'monthly')).toBe(true); // made with no cadence given, in a department with none set
+    const own = await create(A1(), A1().id, 'Cadence of my own');
+    const chosen = await call<PilotWritten>(kpisEndpoints, 'API-372', await as(A1()), { body: { personId: A1().id, title: 'Chosen cadence', checkin: 'bimonthly' } });
+    const checkinOf = async (id: string) => (await rows<{ checkin: string }>('SELECT checkin FROM pilot_kpi WHERE id = ?1', id))[0]?.checkin;
+    expect([await checkinOf(own.id), await checkinOf(chosen.id)]).toEqual(['monthly', 'bimonthly']);
+    await update(A1(), own.id, { version: 1, checkin: 'quarterly' });
+    expect((await view(A1())).own.find((k) => k.id === own.id)).toMatchObject({ checkin: 'quarterly', period: 'monthly', version: 2 });
+    await setDefaults({ period: 'monthly', checkin: 'monthly' });
   });
 });
 

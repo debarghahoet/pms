@@ -6,12 +6,16 @@
 // - Notes are monthly for every KPI: the current and the previous month (IST) may be written (decision P5), by the person alone.
 // - Ratings are once for each period of the KPI (decision P9: monthly, quarterly, half-yearly or yearly): the direct manager rates with
 //   a comment (decision P4: assigned and own KPIs alike), from the first day of the period's last month to the end of the next.
-// - A KPI's period is its person's department's default (an admin sets it, API-378 and API-379) unless its creator chose one.
+// - A KPI's period is its person's department's default (an admin sets it, API-378 and API-379) unless its creator chose one; so is its
+//   check-in cadence (P12: monthly, every 2 months or quarterly), which the creator side may change as it changes the period.
+// - After a check-in (API-375) or a rating (API-376) is saved, the reminders it may have cleared are settled (modules/pilot/notify/
+//   reminders.ts). That runs after the write and never fails it: a failure is logged, and the next scheduled run settles it.
 // - The person sees the rating at once (decision P6). Nothing is a number on screen: the contracts give labels.
 // Every update sets `version = version + 1` (db/schema/pilot.ts), and an update names the version it was based on.
-import { isRatingOpen, openRatingPeriods, PILOT_KPI_ENDPOINTS, PILOT_PERIOD, type PilotKpiUpdateBody, type PilotPeriod, periodOf } from '@pms/contracts/api';
+import { isRatingOpen, openRatingPeriods, PILOT_KPI_ENDPOINTS, PILOT_PERIOD, type PilotCheckin, type PilotKpiUpdateBody, type PilotPeriod, periodOf } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
+import { log } from '@pms/platform/log';
 import {
   audit,
   CHANGED,
@@ -33,14 +37,15 @@ import {
   wsWrite,
 } from '@pms/workspace';
 import { accessTo, type KpiAccess, requireAccess } from './access.ts';
-import { buildView, DEFAULT_PERIOD_SQL, descriptionAt, type KpiHead, KPIS_PER_PERSON, noteAt, ratingAt, ratingOpenFor } from './model.ts';
+import { settleAfterCheckin, settleAfterRating } from '../notify/reminders.ts';
+import { buildView, DEPARTMENT_DEFAULTS_SQL, descriptionAt, type KpiHead, KPIS_PER_PERSON, noteAt, ratingAt, ratingOpenFor } from './model.ts';
 import { monthMadeIn, windowOn } from './months.ts';
 
 const stale = (reason: string): AppError => new AppError('CONFLICT_STALE', { reason });
 
 /** A KPI the signed-in person may know of, with what they are to its person; NOT_FOUND for an unknown KPI and for no basis alike. */
 async function loadKpi(ctx: WsContext, id: string): Promise<{ kpi: KpiHead; access: KpiAccess }> {
-  const kpi = await wsFirst<KpiHead>(ctx, 'SELECT id, person_id, origin, state, period, title, description_ct, created_at, version FROM pilot_kpi WHERE id = :id', { id });
+  const kpi = await wsFirst<KpiHead>(ctx, 'SELECT id, person_id, origin, state, period, checkin, title, description_ct, created_at, version FROM pilot_kpi WHERE id = :id', { id });
   if (kpi === null) throw notFound('kpi_unknown');
   const access = await accessTo(ctx, kpi.person_id);
   if (access === null) throw notFound('kpi_unknown');
@@ -57,9 +62,19 @@ function checkMonth(ctx: WsContext, kpi: KpiHead, month: string): void {
   if (month < monthMadeIn(kpi.created_at)) throw new AppError('WINDOW_CLOSED', { reason: 'kpi_month_before_kpi' });
 }
 
-/** The default period of a person's department. */
-async function defaultPeriodOf(ctx: WsContext, personId: string): Promise<PilotPeriod> {
-  return (await wsFirst<{ period: PilotPeriod }>(ctx, DEFAULT_PERIOD_SQL, { p: personId }))?.period ?? 'monthly';
+/** The default period and check-in cadence of a person's department. */
+async function defaultsOf(ctx: WsContext, personId: string): Promise<{ period: PilotPeriod; checkin: PilotCheckin }> {
+  const row = await wsFirst<{ period: PilotPeriod; checkin: PilotCheckin }>(ctx, DEPARTMENT_DEFAULTS_SQL, { p: personId });
+  return { period: row?.period ?? 'monthly', checkin: row?.checkin ?? 'monthly' };
+}
+
+/** Settles the reminders a saved check-in or rating may have cleared. After the write, and never its failure: logged instead. */
+async function settleQuietly(what: 'checkin' | 'rating', settle: () => Promise<void>): Promise<void> {
+  try {
+    await settle();
+  } catch (e) {
+    log.failure('pilot.notify.settle_failed', e, { what });
+  }
 }
 
 const KPI_STILL_ACTIVE = { ok: `EXISTS (SELECT 1 FROM pilot_kpi WHERE id = :gk AND state = 'active')`, error: () => conflict('kpi_closed') } as const;
@@ -87,16 +102,18 @@ export const kpisEndpoints: readonly WsRoute[] = [
       if (!access.self && !(await isActivePerson(ctx, body.personId))) throw notFound('kpi_person_inactive');
       const id = uuid();
       const origin = access.self ? 'own' : 'assigned';
-      const period = body.period ?? (await defaultPeriodOf(ctx, body.personId));
+      const defaults = body.period === undefined || body.checkin === undefined ? await defaultsOf(ctx, body.personId) : null;
+      const period = body.period ?? defaults?.period ?? 'monthly';
+      const checkin = body.checkin ?? defaults?.checkin ?? 'monthly';
       const description = body.description === undefined || body.description === '' ? null : await seal(ctx, body.description, descriptionAt(id));
       await wsWrite(
         ctx,
         [
           prepare(
             ctx.db,
-            `INSERT INTO pilot_kpi (id, person_id, origin, created_by, title, description_ct, state, period, closed_at, created_at, updated_at)
-             VALUES (:id, :person, :origin, :me, :title, :description, 'active', :period, NULL, :at, :at)`,
-            { id, person: body.personId, origin, me: ctx.actor.personId, title: body.title, description, period, at: ctx.now },
+            `INSERT INTO pilot_kpi (id, person_id, origin, created_by, title, description_ct, state, period, checkin, closed_at, created_at, updated_at)
+             VALUES (:id, :person, :origin, :me, :title, :description, 'active', :period, :checkin, NULL, :at, :at)`,
+            { id, person: body.personId, origin, me: ctx.actor.personId, title: body.title, description, period, checkin, at: ctx.now },
           ),
         ],
         {
@@ -121,17 +138,18 @@ export const kpisEndpoints: readonly WsRoute[] = [
       const description = change.description === undefined ? kpi.description_ct : change.description === '' ? null : await seal(ctx, change.description, descriptionAt(kpi.id));
       const state = change.state ?? kpi.state;
       const period = change.period ?? kpi.period;
+      const checkin = change.checkin ?? kpi.checkin;
       const closedAt = state === 'closed' ? (kpi.state === 'closed' ? 'keep' : ctx.now) : null;
-      const fields = [...(change.title === undefined ? [] : ['title']), ...(change.description === undefined ? [] : ['description']), ...(change.state === undefined ? [] : ['state']), ...(change.period === undefined ? [] : ['period'])];
+      const fields = [...(change.title === undefined ? [] : ['title']), ...(change.description === undefined ? [] : ['description']), ...(change.state === undefined ? [] : ['state']), ...(change.period === undefined ? [] : ['period']), ...(change.checkin === undefined ? [] : ['checkin'])];
       const [read] = await wsWrite(
         ctx,
         [
           prepare(
             ctx.db,
-            `UPDATE pilot_kpi SET title = :title, description_ct = :description, state = :state, period = :period,
+            `UPDATE pilot_kpi SET title = :title, description_ct = :description, state = :state, period = :period, checkin = :checkin,
                     closed_at = CASE WHEN :closed = 'keep' THEN closed_at ELSE :closed END, updated_at = :at, version = version + 1
               WHERE id = :id AND version = :v`,
-            { id: kpi.id, v: kpi.version, title, description, state, period, closed: closedAt, at: ctx.now },
+            { id: kpi.id, v: kpi.version, title, description, state, period, checkin, closed: closedAt, at: ctx.now },
           ),
         ],
         {
@@ -188,6 +206,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
           guards: [{ ...KPI_STILL_ACTIVE, params: { gk: kpi.id } }],
         },
       );
+      await settleQuietly('checkin', () => settleAfterCheckin(ctx.db, kpi.id, params.month, ctx.today, ctx.now));
       return { id: kpi.id, version: Number(read?.[0]?.version ?? 1) };
     },
     { content: true },
@@ -225,6 +244,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
           guards: [{ ...KPI_STILL_ACTIVE, params: { gk: kpi.id } }],
         },
       );
+      await settleQuietly('rating', () => settleAfterRating(ctx.db, kpi.id, period.id, ctx.today, ctx.now));
       return { id: kpi.id, version: Number(read?.[0]?.version ?? 1) };
     },
     { content: true },
@@ -282,35 +302,47 @@ export const kpisEndpoints: readonly WsRoute[] = [
     return { today: ctx.today, month: current, people: rows };
   }),
 
-  // API-378: every department with its default period, for an admin to see and change.
+  // API-378: every department with its default period and check-in cadence, for an admin to see and change.
   endpoint(PILOT_KPI_ENDPOINTS['API-378'], async (ctx) => {
     if (!ctx.actor.isAdmin) throw notFound('pilot_departments_admin_only');
-    const rows = await wsAll<{ id: string; name: string; period: PilotPeriod }>(
+    const rows = await wsAll<{ id: string; name: string; period: PilotPeriod; checkin: PilotCheckin }>(
       ctx,
-      `SELECT u.id, u.name, COALESCE(dp.period, 'monthly') AS period FROM org_unit u LEFT JOIN pilot_department_period dp ON dp.org_unit_id = u.id
+      `SELECT u.id, u.name, COALESCE(dp.period, 'monthly') AS period, COALESCE(dp.checkin, 'monthly') AS checkin
+         FROM org_unit u LEFT JOIN pilot_department_period dp ON dp.org_unit_id = u.id
         WHERE u.kind = 'department' ORDER BY u.name, u.id LIMIT 500`,
     );
-    return { items: rows.map((r) => ({ department: { id: r.id, name: r.name }, period: r.period })) };
+    return { items: rows.map((r) => ({ department: { id: r.id, name: r.name }, period: r.period, checkin: r.checkin })) };
   }),
 
-  // API-379: set a department's default period. It starts the KPIs made from now on; the KPIs that exist keep theirs.
+  // API-379: set a department's default period, its default check-in cadence, or both (what is left out keeps its value; 'monthly' for a
+  // department with none set). They start the KPIs made from now on; the KPIs that exist keep theirs.
   endpoint(PILOT_KPI_ENDPOINTS['API-379'], async (ctx, { params, body }) => {
     if (!ctx.actor.isAdmin) throw notFound('pilot_departments_admin_only');
     const unit = await wsFirst<{ id: string; name: string }>(ctx, `SELECT id, name FROM org_unit WHERE id = :id AND kind = 'department'`, { id: params.id });
     if (unit === null) throw notFound('pilot_department_unknown');
-    await wsWrite(
+    const fields = [...(body.period === undefined ? [] : ['period']), ...(body.checkin === undefined ? [] : ['checkin'])];
+    const [read] = await wsWrite(
       ctx,
       [
         prepare(
           ctx.db,
-          `INSERT INTO pilot_department_period (org_unit_id, period, updated_by, created_at, updated_at) VALUES (:id, :period, :me, :at, :at)
-           ON CONFLICT (org_unit_id) DO UPDATE SET period = excluded.period, updated_by = excluded.updated_by, updated_at = excluded.updated_at,
-                  version = pilot_department_period.version + 1`,
-          { id: unit.id, period: body.period, me: ctx.actor.personId, at: ctx.now },
+          `INSERT INTO pilot_department_period (org_unit_id, period, checkin, updated_by, created_at, updated_at)
+           VALUES (:id, COALESCE(:period, 'monthly'), COALESCE(:checkin, 'monthly'), :me, :at, :at)
+           ON CONFLICT (org_unit_id) DO UPDATE SET period = COALESCE(:period, pilot_department_period.period), checkin = COALESCE(:checkin, pilot_department_period.checkin),
+                  updated_by = excluded.updated_by, updated_at = excluded.updated_at, version = pilot_department_period.version + 1`,
+          { id: unit.id, period: body.period ?? null, checkin: body.checkin ?? null, me: ctx.actor.personId, at: ctx.now },
         ),
       ],
-      { audit: audit(ctx, { action: 'workspace.setting', resource: 'pilot_department_period', ids: [unit.id], basis: 'admin', fields: ['period'] }) },
+      {
+        audit: audit(ctx, { action: 'workspace.setting', resource: 'pilot_department_period', ids: [unit.id], basis: 'admin', fields }),
+        reads: [prepare(ctx.db, 'SELECT period, checkin FROM pilot_department_period WHERE org_unit_id = :id', { id: unit.id })],
+      },
     );
-    return { department: { id: unit.id, name: unit.name }, period: body.period };
+    const row = read?.[0];
+    return {
+      department: { id: unit.id, name: unit.name },
+      period: (row?.period as PilotPeriod | undefined) ?? body.period ?? 'monthly',
+      checkin: (row?.checkin as PilotCheckin | undefined) ?? body.checkin ?? 'monthly',
+    };
   }),
 ];

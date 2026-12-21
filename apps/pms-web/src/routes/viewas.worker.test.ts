@@ -59,10 +59,10 @@ beforeAll(async () => {
 // tests do the same). It must never run while viewing.
 let reached = 0;
 const WRITE: WsEndpoint = { id: 'API-290', method: 'POST', path: '/api/v1/test/things/update', body: EmptyBody, response: z.strictObject({ ok: z.boolean() }) };
-// Two reads at the edge of the allow-list: API-360 (My team's dashboard) is served while viewing, API-405 (past the pilot's last id,
-// API-404; no module yet) is not.
+// Two reads at the edge of the allow-list: API-360 (My team's dashboard) is served while viewing, API-499 (past the pilot's last id,
+// API-411; no module yet) is not.
 const TEAM_READ: WsEndpoint = { id: 'API-360', method: 'GET', path: '/api/v1/test/team', response: z.strictObject({ ok: z.boolean() }) };
-const LATER_READ: WsEndpoint = { id: 'API-405', method: 'GET', path: '/api/v1/test/later', response: z.strictObject({ ok: z.boolean() }) };
+const LATER_READ: WsEndpoint = { id: 'API-499', method: 'GET', path: '/api/v1/test/later', response: z.strictObject({ ok: z.boolean() }) };
 const TABLE: WsRoute[] = [
   { contract: WRITE, content: false, handle: async () => ((reached += 1), { ok: true }) },
   { contract: TEAM_READ, content: false, handle: async () => ({ ok: true }) },

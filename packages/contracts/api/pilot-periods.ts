@@ -102,3 +102,88 @@ export function periodLabel(id: string): string {
   if (period.kind === 'yearly') return id;
   return `${id.slice(5)} ${id.slice(0, 4)}`;
 }
+
+/** The ids of the periods of `kind` open today that are not rated yet, oldest first: what a manager still owes on one KPI (P12).
+ *  `ratedPeriodIds` are the periods the KPI has a rating for; `since` (the month the KPI was made) leaves out a period that ended before it. */
+export function ratingOwed(kind: PilotPeriodKind, today: string, ratedPeriodIds: readonly string[], since?: string): string[] {
+  const rated = new Set(ratedPeriodIds);
+  return openRatingPeriods(kind, today).filter((id) => !rated.has(id) && (since === undefined || (periodOf(id)?.last ?? '') >= since));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Check-in cadence (P12, decisions 3 to 6): how often the person writes a check-in on a KPI. The rating period is apart from it, and any
+// cadence goes with any period. Blocks count from PILOT_YEAR_START_MONTH as quarters do: every 2 months is Jan–Feb, Mar–Apr, …; quarterly is
+// Jan–Mar, …. A block's DUE month is its last month. A check-in written in any month of a block counts for the block, and the block's
+// check-in may be written until the last day of the month after the due month (the write window, decision P5). A check-in outside a due
+// month is allowed and is never asked for.
+
+export const PILOT_CHECKIN = ['monthly', 'bimonthly', 'quarterly'] as const;
+export type PilotCheckinKind = (typeof PILOT_CHECKIN)[number];
+
+/** The screens' words for a cadence ("Check-ins: Every 2 months"). */
+export const PILOT_CHECKIN_LABELS: Readonly<Record<PilotCheckinKind, string>> = { monthly: 'Monthly', bimonthly: 'Every 2 months', quarterly: 'Quarterly' };
+
+const CHECKIN_LENGTH: Readonly<Record<PilotCheckinKind, number>> = { monthly: 1, bimonthly: 2, quarterly: 3 };
+const SHORT_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** The months one check-in covers, `YYYY-MM`. */
+export interface CheckinBlock {
+  readonly first: string;
+  readonly last: string;
+}
+
+/** The block of `cadence` that holds `month`. */
+export function checkinBlockOf(cadence: PilotCheckinKind, month: string): CheckinBlock {
+  const length = CHECKIN_LENGTH[cadence];
+  const shifted = (Number(month.slice(5, 7)) - PILOT_YEAR_START_MONTH + 12) % 12;
+  const first = addMonths(month, -(shifted % length));
+  return { first, last: addMonths(first, length - 1) };
+}
+
+/** Whether a check-in is asked for in `month`: the last month of its block. Every month for a monthly cadence. */
+export function isCheckinDueMonth(cadence: PilotCheckinKind, month: string): boolean {
+  return checkinBlockOf(cadence, month).last === month;
+}
+
+/** The last day a block's check-in may be written: the last day of the month after its due month. */
+export function checkinDeadline(block: CheckinBlock): string {
+  return lastDayOf(addMonths(block.last, 1));
+}
+
+/** The block of `month` in words: "December 2026", "Nov–Dec 2026", "Oct–Dec 2026" (and "Dec 2026–Jan 2027" across a year). */
+export function checkinBlockLabel(cadence: PilotCheckinKind, month: string): string {
+  const { first, last } = checkinBlockOf(cadence, month);
+  const short = (m: string): string => SHORT_MONTH_NAMES[Number(m.slice(5, 7)) - 1] ?? m;
+  if (first === last) return periodLabel(first);
+  if (first.slice(0, 4) === last.slice(0, 4)) return `${short(first)}–${short(last)} ${last.slice(0, 4)}`;
+  return `${short(first)} ${first.slice(0, 4)}–${short(last)} ${last.slice(0, 4)}`;
+}
+
+/** A check-in the person owes on one KPI: its block, the block's due month and the last day it may be written. */
+export interface CheckinOwed {
+  readonly block: CheckinBlock;
+  readonly dueMonth: string;
+  readonly deadline: string;
+}
+
+/**
+ * THE one "owed" rule for check-ins (P12): the block whose due month is this month or last month (the write window), with no check-in
+ * written in any of its months, and its deadline not passed; null when there is none. With a monthly cadence both months can be owed:
+ * the older comes first (as `openRatingPeriods` orders), so the one closing soonest is asked for. `writtenMonths` are the months the KPI
+ * has a check-in for; `since` (the month the KPI was made) leaves out a block that ended before it.
+ * The reminders, My team and the KPI drawer all call this; nobody re-implements it.
+ */
+export function checkinOwed(cadence: PilotCheckinKind, today: string, writtenMonths: readonly string[], since?: string): CheckinOwed | null {
+  const month = monthOfDate(today);
+  const written = new Set(writtenMonths);
+  for (const dueMonth of [addMonths(month, -1), month]) {
+    if (!isCheckinDueMonth(cadence, dueMonth)) continue;
+    const block = checkinBlockOf(cadence, dueMonth);
+    const deadline = checkinDeadline(block);
+    if (today > deadline || (since !== undefined && block.last < since)) continue;
+    let covered = false;
+    for (let m = block.first; m <= block.last; m = addMonths(m, 1)) covered ||= written.has(m);
+    if (!covered) return { block, dueMonth, deadline };
+  }
+  return null;
+}

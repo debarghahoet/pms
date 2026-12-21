@@ -32,7 +32,7 @@ const ok = (id: string) => ({ id, version: 2 });
 const workerOf = (sets: PilotSfQuestionSets = setsOf(), more: ReturnType<typeof on> = {}) =>
   signedIn(ADMIN, {
     ...departmentsOf(),
-    ...on(PILOT_KPI_ENDPOINTS['API-378'], () => ({ items: [{ department: TECH, period: 'monthly' as const }, { department: OPS, period: 'quarterly' as const }] })),
+    ...on(PILOT_KPI_ENDPOINTS['API-378'], () => ({ items: [{ department: TECH, period: 'monthly' as const, checkin: 'monthly' as const }, { department: OPS, period: 'quarterly' as const, checkin: 'monthly' as const }] })),
     ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-386'], () => sets),
     ...more,
   });

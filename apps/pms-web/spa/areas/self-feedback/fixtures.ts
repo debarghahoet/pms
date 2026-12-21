@@ -86,6 +86,7 @@ function emptyKpiView(forManager: boolean): PilotKpiView {
     levels: PILOT_LEVELS.map((l) => ({ level: l.level, label: l.label })),
     today: '2026-12-09',
     defaultPeriod: 'monthly',
+    defaultCheckin: 'monthly',
     isSelf: !forManager,
     canAssign: forManager,
     canRate: forManager,

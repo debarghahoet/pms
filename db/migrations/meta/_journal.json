@@ -113,6 +113,20 @@
       "when": 1797847691509,
       "tag": "0015_version_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797855787620,
+      "tag": "0016_pilot_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797855811742,
+      "tag": "0017_version_triggers",
+      "breakpoints": true
     }
   ]
 }

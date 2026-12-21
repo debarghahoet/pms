@@ -308,12 +308,13 @@ export const VIEW_ONLY_WRITE_ROUTES: ReadonlySet<string> = new Set(['API-003', '
 
 /**
  * The only routes served while viewing as someone: the session (API-005), sign-out and the workspace (API-200 to
- * API-369, My team included, and the pilot's API-370 to API-404: only the pilot site serves those, pilot branch; the org
- * tree's and Keka's are admin-only, so they refuse a viewed non-admin by their own check). The older check-in routes (My
+ * API-369, My team included, and the pilot's API-370 to API-411: only the pilot site serves those, pilot branch; the org
+ * tree's, Keka's and the email settings' are admin-only, so they refuse a viewed non-admin by their own check; the inbox's
+ * reads never write, and its writes are refused while viewing by the view-only rule). The older check-in routes (My
  * tasks and the rest) predate view-as and answer NOT_FOUND, as if they were not there. An allow-list, so a route added
  * later is off while viewing until someone decides it is safe.
  */
-export const VIEW_AS_ROUTES = /^API-(003|005|2\d\d|3\d\d|40[0-4])$/;
+export const VIEW_AS_ROUTES = /^API-(003|005|2\d\d|3\d\d|40\d|41[01])$/;
 
 /** The refusal for a request made while viewing as someone, or null when the route is served. */
 function viewAsRefusal(c: AppContext): AppError | null {
