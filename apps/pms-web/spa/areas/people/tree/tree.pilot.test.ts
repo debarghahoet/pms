@@ -207,6 +207,35 @@ describe('the pilot org tree', () => {
     expect(JSON.parse(String(posts(worker, `/api/v1/pilot/org/members/${fakeId(5)}/assign`)[0]?.init.body))).toEqual({ designation: 'Staff engineer' });
   });
 
+  it('puts a refusal on its field in words, and shows who set a line by hand and why', async () => {
+    const held = member(5, 'Tech Engineer C', { managerId: fakeId(1), overrides: [{ field: 'position', setByName: 'HR Admin A', setAt: '2026-12-01T05:30:00.000Z', reason: 'Stays with C until the migration ships', kekaValue: null }] });
+    const tree: PilotOrgTreeResponse = { ...TREE, members: [...MEMBERS, held] };
+    const worker = workerOf({ ...on(PILOT_ORG_ENDPOINTS['API-390'], () => tree), ...on(PILOT_ORG_ENDPOINTS['API-397'], () => apiError('VALIDATION_FAILED', 400, { fields: ['managerId'] })) });
+    await open('/people?view=tree&assign=' + fakeId(5), worker, 'Tech Head');
+    const drawer = await screen.findByRole('dialog', { name: W.assignDrawer.title('Tech Engineer C') });
+    expect(within(drawer).getByText(/Stays with C until the migration ships/)).toBeTruthy();
+    act(() => fireEvent.change(within(drawer).getByLabelText(W.assignDrawer.designation, { exact: false }), { target: { value: 'Staff engineer' } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: W.assignDrawer.save })));
+    expect(await within(drawer).findByText(W.assignDrawer.errors.manager)).toBeTruthy();
+  });
+
+  it('asks before it archives a position, saying how many people hold it', async () => {
+    const position = { id: fakeId(700), departmentId: DEPT.id, name: 'Engineer', tier: 2, description: null, metadata: {}, archived: false, assignedCount: 4, version: 1 };
+    const worker = workerOf({
+      ...on(PILOT_ORG_ENDPOINTS['API-394'], () => ({ items: [position, { ...position, id: fakeId(701), name: 'Intern', archived: true, assignedCount: 0 }] })),
+      ...on(PILOT_ORG_ENDPOINTS['API-396'], () => ({ position: { ...position, archived: true, version: 2 } })),
+    });
+    await open('/people?view=tree', worker, 'Tech Head');
+    const actions = await screen.findByRole('button', { name: W.positions.actionsFor('Engineer') });
+    act(() => fireEvent.click(actions));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.positions.archive })));
+    const dialog = await screen.findByRole('alertdialog', { name: W.positions.archiveConfirm.title('Engineer') });
+    expect(within(dialog).getByText(W.positions.archiveConfirm.body(4))).toBeTruthy();
+    expect(posts(worker, `/api/v1/pilot/org/positions/${position.id}/update`)).toHaveLength(0);
+    // the archived one is in the card, so it can be restored
+    expect(screen.getAllByText(`Intern · ${W.positions.archived}`).length).toBeGreaterThan(0);
+  });
+
   it('asks for a change before it saves one', async () => {
     const worker = workerOf();
     await open('/people?view=tree&assign=' + fakeId(4), worker, 'Tech Head');

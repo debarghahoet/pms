@@ -5,7 +5,7 @@ import { Button, ComboBox, type ComboBoxItem, Drawer, InlineMessage, TextField, 
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.tsx';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
-import { writeMessage } from '../../../shared/write.ts';
+import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { FormStack } from '../components/frames.tsx';
 import { PEOPLE } from '../copy.ts';
 import { useCreatePod, useUpdatePod, type PodUpdateVars } from '../mutations.ts';
@@ -99,12 +99,13 @@ function PodForm({ pod, tree, onClose, onPending }: { pod: PilotOrgUnitNode | nu
     update.mutate({ id: pod.id, ...changes });
   };
 
-  const message = writeMessage(write.error);
+  const refused = invalidFields(write.error);
+  const message = refused.length === 0 ? writeMessage(write.error) : null;
   return (
     <FormStack id={FORM_ID} onSubmit={submit}>
       <TextField label={W.name} value={name} onChange={setName} isRequired autoFocus {...(error === undefined ? {} : { errorMessage: error })} />
-      <PersonPicker label={W.head} description={W.headHelp} value={head} onChange={setHead} />
-      <ComboBox label={W.parent} items={parents} selectedKey={parentId} onSelectionChange={(key) => setParentId(key ?? tree.department.id)} emptyText={W.noMatch} />
+      <PersonPicker label={W.head} description={W.headHelp} value={head} onChange={setHead} {...(refused.includes('headPersonId') ? { errorMessage: W.errors.head } : {})} />
+      <ComboBox label={W.parent} items={parents} selectedKey={parentId} onSelectionChange={(key) => setParentId(key ?? tree.department.id)} emptyText={W.noMatch} {...(refused.includes('parentUnitId') ? { errorMessage: W.errors.parent } : {})} />
       {nothing ? <InlineMessage variant="info" live>{W.errors.nothing}</InlineMessage> : null}
       {message === null ? null : (
         <InlineMessage variant="error" live>

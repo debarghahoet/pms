@@ -1,5 +1,6 @@
 // Change one person's reporting line: manager, pod, position and designation, in a drawer over the tree (`?assign=<person id>`). Only the
 // fields that changed are sent, because the server marks each field it receives as set by hand, and Keka then leaves it alone.
+import { formatEventDate } from '../../../format.ts';
 import { PILOT_OVERRIDE_REASON_MAX, type PilotOrgMemberNode, type PilotOrgTreeResponse } from '@pms/contracts/api';
 import { Button, ComboBox, type ComboBoxItem, Drawer, InlineMessage, TextField, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { PEOPLE } from '../copy.ts';
 import { usePendingFlag, useReportPending } from '../forms/usePending.ts';
 import { type AssignOrgMemberVars, useAssignOrgMember } from '../mutations.ts';
 import { personQuery } from '../queries.ts';
+import { heldByHand } from './treeModel.ts';
 
 const FORM_ID = 'org-assign-form';
 const W = PEOPLE.tree.assignDrawer;
@@ -107,12 +109,20 @@ function AssignForm({ member, tree, onClose, onPending }: { member: PilotOrgMemb
     assign.mutate({ personId: member.personId, ...changes, ...(reason.trim() === '' ? {} : { overrideReason: reason.trim() }) });
   };
 
-  const message = writeMessage(assign.error);
+  // what the server refused is shown on its field (it sends the field, not the reason, so each wording is true for every reason)
+  const refused = invalidFields(assign.error);
+  const message = refused.length === 0 ? writeMessage(assign.error) : null;
+  const refusal = (field: string, words: string): { errorMessage?: string } => (refused.includes(field) ? { errorMessage: words } : {});
   return (
     <FormStack id={FORM_ID} onSubmit={submit}>
-      <PersonPicker label={W.manager} value={manager} onChange={setChosen} excludeIds={[member.personId]} autoFocus />
-      <ComboBox label={W.pod} items={pods} selectedKey={podId} onSelectionChange={(key) => setPodId(key ?? NONE)} emptyText={W.noMatch} />
-      <ComboBox label={W.position} items={positions} selectedKey={positionId} onSelectionChange={(key) => setPositionId(key ?? NONE)} emptyText={W.noMatch} />
+      {heldByHand(member).map((held) => (
+        <InlineMessage key={held.field} variant="info">
+          {W.heldNote(PEOPLE.tree.fields[held.field], held.setByName, formatEventDate(held.setAt), held.reason)}
+        </InlineMessage>
+      ))}
+      <PersonPicker label={W.manager} value={manager} onChange={setChosen} excludeIds={[member.personId]} autoFocus {...refusal('managerId', W.errors.manager)} />
+      <ComboBox label={W.pod} items={pods} selectedKey={podId} onSelectionChange={(key) => setPodId(key ?? NONE)} emptyText={W.noMatch} {...refusal('podId', W.errors.pod)} />
+      <ComboBox label={W.position} items={positions} selectedKey={positionId} onSelectionChange={(key) => setPositionId(key ?? NONE)} emptyText={W.noMatch} {...refusal('positionId', W.errors.position)} />
       <TextField label={W.designation} value={designation} onChange={setDesignation} {...(own.designation === undefined ? {} : { errorMessage: own.designation })} />
       <TextField label={W.reason} description={W.reasonHelp} value={reason} onChange={setReason} {...(own.reason === undefined ? {} : { errorMessage: own.reason })} />
       {nothing ? <InlineMessage variant="info" live>{W.errors.nothing}</InlineMessage> : null}

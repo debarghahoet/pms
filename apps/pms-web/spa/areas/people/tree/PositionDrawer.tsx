@@ -4,7 +4,7 @@ import { PILOT_POSITION_DESC_MAX, PILOT_POSITION_NAME_MAX, type PilotOrgTreeResp
 import { Button, Drawer, InlineMessage, NumberField, TextField, toast } from '@pms/ui';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
-import { writeMessage } from '../../../shared/write.ts';
+import { invalidFields, writeMessage } from '../../../shared/write.ts';
 import { FormStack } from '../components/frames.tsx';
 import { PEOPLE } from '../copy.ts';
 import { usePendingFlag, useReportPending } from '../forms/usePending.ts';
@@ -75,7 +75,7 @@ function PositionForm({ position, departmentId, onClose, onPending }: { position
 
   const trimmed = name.trim();
   const own = {
-    name: shown && trimmed === '' ? W.errors.name : shown && trimmed.length > PILOT_POSITION_NAME_MAX ? W.errors.long(PILOT_POSITION_NAME_MAX) : undefined,
+    name: invalidFields(write.error).includes('name') ? W.errors.nameTaken : shown && trimmed === '' ? W.errors.name : shown && trimmed.length > PILOT_POSITION_NAME_MAX ? W.errors.long(PILOT_POSITION_NAME_MAX) : undefined,
     level: shown && (level === undefined || !Number.isInteger(level) || level < 1 || level > 20) ? W.errors.level : undefined,
     description: shown && description.trim().length > PILOT_POSITION_DESC_MAX ? W.errors.long(PILOT_POSITION_DESC_MAX) : undefined,
   };
@@ -99,10 +99,10 @@ function PositionForm({ position, departmentId, onClose, onPending }: { position
     update.mutate({ id: position.id, version: position.version, ...changes });
   };
 
-  const message = writeMessage(write.error);
+  const message = invalidFields(write.error).length === 0 ? writeMessage(write.error) : null;
   return (
     <FormStack id={FORM_ID} onSubmit={submit}>
-      <TextField label={W.name} value={name} onChange={setName} isRequired autoFocus {...(own.name === undefined ? {} : { errorMessage: own.name })} />
+      <TextField label={W.name} value={name} onChange={(next) => { setName(next); write.reset(); }} isRequired autoFocus {...(own.name === undefined ? {} : { errorMessage: own.name })} />
       <NumberField label={W.level} description={W.levelHelp} value={level ?? null} onChange={(next) => setLevel(next ?? undefined)} min={1} max={20} {...(own.level === undefined ? {} : { errorMessage: own.level })} />
       <TextField label={W.description} value={description} onChange={setDescription} {...(own.description === undefined ? {} : { errorMessage: own.description })} />
       {nothing ? <InlineMessage variant="info" live>{W.errors.nothing}</InlineMessage> : null}

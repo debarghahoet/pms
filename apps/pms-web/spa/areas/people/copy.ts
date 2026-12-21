@@ -516,7 +516,7 @@ export const PEOPLE = {
       adding: 'Adding…',
       save: 'Save changes',
       saving: 'Saving…',
-      errors: { name: 'Enter a name for the pod.', nameLong: (max: number): string => `Use ${max} characters or fewer.`, nothing: 'Change something first.' },
+      errors: { name: 'Enter a name for the pod.', nameLong: (max: number): string => `Use ${max} characters or fewer.`, nothing: 'Change something first.', parent: "A pod can't sit there. Choose another.", head: "That person can't be the head. Choose someone else." },
     },
     assignDrawer: {
       title: (name: string): string => `Reporting line for ${name}`,
@@ -531,7 +531,15 @@ export const PEOPLE = {
       noMatch: 'No match',
       save: 'Save changes',
       saving: 'Saving…',
-      errors: { long: (max: number): string => `Use ${max} characters or fewer.`, nothing: 'Change something first.' },
+      /** Who set a field by hand, when, and why: what the reason's help promises other admins. */
+      heldNote: (field: string, by: string, at: string, reason: string | null): string => `${field} set by ${by} on ${at}${reason === null ? '.' : `: ${reason}`}`,
+      errors: {
+        long: (max: number): string => `Use ${max} characters or fewer.`,
+        nothing: 'Change something first.',
+        manager: "That person can't be their manager. Choose someone who doesn't report to them.",
+        pod: "That pod isn't available for this person.",
+        position: "That position isn't available for this person's department.",
+      },
     },
     positionDrawer: {
       addTitle: 'Add a position',
@@ -545,7 +553,7 @@ export const PEOPLE = {
       adding: 'Adding…',
       save: 'Save changes',
       saving: 'Saving…',
-      errors: { name: 'Enter a name for the position.', long: (max: number): string => `Use ${max} characters or fewer.`, level: 'Enter a level from 1 to 20.', nothing: 'Change something first.' },
+      errors: { nameTaken: 'Another position in this department has that name.', name: 'Enter a name for the position.', long: (max: number): string => `Use ${max} characters or fewer.`, level: 'Enter a level from 1 to 20.', nothing: 'Change something first.' },
     },
     positions: {
       heading: 'Positions',
@@ -576,8 +584,25 @@ export const PEOPLE = {
       columns: { event: 'Update', result: 'Result', when: 'When' },
       empty: 'No Keka updates yet.',
       failed: "Keka updates couldn't be loaded.",
-      events: { 'employee.created': 'Person added', 'employee.updated': 'Person changed', 'employee.exited': 'Person left', 'employee.deleted': 'Person removed' } as Readonly<Record<string, string>>,
+      /** What an update was about, by what Keka's event means (the server's own reading of it). */
+      kinds: { added: 'Person added', updated: 'Person changed', exited: 'Person left' } as Readonly<Record<string, string>>,
+      /** An update the site does not act on: its Keka type, said as it is. */
+      ignored: (type: string): string => `Ignored: ${type === '' ? 'unknown update' : type}`,
       other: 'Other update',
+      /** The sentence for a row, by what happened and what Keka's update was about; never the server's own summary. */
+      applied: { added: 'Added from Keka.', updated: 'Updated from Keka.', exited: 'Marked as left, as Keka says.' } as Readonly<Record<string, string>>,
+      appliedOther: 'Applied.',
+      skipped: 'Keka sent a change, but this site keeps what you set by hand.',
+      notApplied: "This update couldn't be applied.",
+      review: 'Check their reporting line.',
+      /** What needs a look, in plain words, by the server's flag. */
+      flags: {
+        department_unmatched: "Keka's department isn't in this site.",
+        department_unreadable: "Keka's department couldn't be read.",
+        department_move_blocked: 'The department move was held back.',
+        manager_unmatched: "Keka's manager isn't in this site.",
+        manager_cycle: "Keka's manager would make a loop.",
+      } as Readonly<Record<string, string>>,
       statuses: { applied: 'Applied', skipped_override: 'Kept your change', needs_review: 'Needs review', failed: 'Failed' },
     },
   },

@@ -9,11 +9,12 @@ import { useWorkspace } from '../../../shared/workspace.ts';
 import { DashRow } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
 import { pilotKekaEventsQuery } from '../queries.ts';
+import { kekaWords, visibleEvents } from './kekaWords.ts';
 
 const W = PEOPLE.tree.keka;
 
 const COLUMNS: readonly DataTableColumn<PilotKekaEventItem>[] = [
-  { id: 'event', header: W.columns.event, width: '50%', cell: (item) => `${W.events[item.eventType] ?? W.other}${item.summary === '' ? '' : `: ${item.summary}`}` },
+  { id: 'event', header: W.columns.event, width: '50%', cell: kekaWords },
   { id: 'result', header: W.columns.result, width: '25%', cell: (item) => <StateChip kind="kekaEvent" state={item.status}>{W.statuses[item.status]}</StateChip> },
   { id: 'when', header: W.columns.when, cell: (item) => formatDateTime(item.receivedAt) },
 ];
@@ -21,7 +22,7 @@ const COLUMNS: readonly DataTableColumn<PilotKekaEventItem>[] = [
 export function KekaEventsCard(): ReactNode {
   const { api } = useWorkspace();
   const query = useQuery(pilotKekaEventsQuery(api));
-  const items = query.data?.items;
+  const items = query.data === undefined ? undefined : visibleEvents(query.data.items);
   const empty = items?.length === 0 ? { message: W.empty } : query.isError && items === undefined ? { message: W.failed, action: { label: PEOPLE.tryAgain, onPress: () => void query.refetch() } } : undefined;
   return (
     <DashRow height="panel" columns="1">
