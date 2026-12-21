@@ -73,7 +73,7 @@ describe('the pilot org tree', () => {
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivateHead('Tech Manager A') }))); // a pod's head is on the pod's row
     const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Manager A', 1) });
     expect(within(dialog).getByText(W.deactivateConfirm.body('Tech Manager A'))).toBeTruthy(); // deactivated and signed out, said first
-    expect(within(dialog).getByText(W.deactivateConfirm.movesUp(1, 'Tech Head'))).toBeTruthy();
+    expect(await within(dialog).findByText(W.deactivateConfirm.movesUp(1, 'Tech Head'))).toBeTruthy();
     expect(within(dialog).getByText(W.move('Tech Engineer A', 'Tech Head'))).toBeTruthy();
     expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(2)}/slash`)).toHaveLength(0);
     act(() => fireEvent.click(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm(1) })));
@@ -86,7 +86,7 @@ describe('the pilot org tree', () => {
     act(() => fireEvent.click(menuOf('Tech Head')));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
     const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head', 2) });
-    expect(within(dialog).getByText(W.deactivateConfirm.becomeUnassigned(2, true))).toBeTruthy();
+    expect(await within(dialog).findByText(W.deactivateConfirm.becomeUnassigned(2, true))).toBeTruthy();
     expect(within(dialog).getByText(W.move('Tech Manager A', null))).toBeTruthy();
   });
 
@@ -125,6 +125,28 @@ describe('the pilot org tree', () => {
     const dialog = await screen.findByRole('alertdialog', { name: W.removePodConfirm.title('Platform') });
     expect(await within(dialog).findByText(W.move('Tech Engineer A', 'Tech Head'))).toBeTruthy();
     expect(posts(worker, `/api/v1/pilot/org/pods/${POD.id}/delete`)).toHaveLength(0);
+  });
+
+  it('holds the list as bars until the server\'s plan is in, then shows the plan\'s lines in the same boxes, even where the tree differs', async () => {
+    let answer: (value: ReturnType<typeof planOf>) => void = () => undefined;
+    const held = new Promise<ReturnType<typeof planOf>>((resolve) => {
+      answer = resolve;
+    });
+    await open('/people?view=tree', workerOf(on(PILOT_ORG_ENDPOINTS['API-401'], () => held)), 'Tech Head');
+    act(() => fireEvent.click(menuOf('Tech Head')));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head', 2) });
+    // two reports in the tree: two bars and a lead bar, and no names yet (the bars wait 300 ms unseen, keeping their boxes)
+    const list = dialog.querySelector(`ul[aria-label="${W.moveListLabel}"]`);
+    expect(list?.querySelectorAll('li')).toHaveLength(2);
+    expect(list?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(2);
+    expect(dialog.querySelectorAll('p [data-component="skeleton-bar"]')).toHaveLength(1);
+    expect(within(dialog).queryByText(W.move('Tech Manager A', null))).toBeNull();
+    // the server knows one more report (in another department): its plan is what shows
+    const plan = planOf({ params: { personId: fakeId(1) } });
+    await act(async () => answer({ ...plan, items: [...plan.items, { personId: fakeId(9), displayName: 'Product Engineer C', newManagerId: null, newManagerName: null }], unassignedCount: 3 }));
+    expect(await within(dialog).findByText(W.move('Product Engineer C', null))).toBeTruthy();
+    expect(within(dialog).getByRole('list', { name: W.moveListLabel }).querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(0);
   });
 
   it('asks for a change before it saves one', async () => {

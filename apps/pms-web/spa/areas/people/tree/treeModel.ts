@@ -84,14 +84,28 @@ export function movesOnLeaving(tree: PilotOrgTreeResponse, member: PilotOrgMembe
   return { moves, toName: parent?.displayName ?? null };
 }
 
-/** Who and what moves when a pod is removed: its people and child pods go up to the pod's parent. */
-export function movesOnRemoving(tree: PilotOrgTreeResponse, pod: PilotOrgUnitNode): { names: string[]; toName: string } {
+/**
+ * What removing a pod moves, by the server's own rule (API-402, pods.ts): the pod's people who report to its head (a manager set by hand
+ * excepted) go to the head of the unit above, else to the head's own manager; a pod with no head moves nobody's line. Its child pods move up
+ * to the pod's parent. While the server's plan loads this sizes the list, so the plan lands in the same boxes; it is the list itself only
+ * if the plan cannot be read.
+ */
+export function movesOnRemoving(tree: PilotOrgTreeResponse, pod: PilotOrgUnitNode): { moves: { name: string; to: string | null }[]; pods: number; toName: string } {
   const parent = tree.pods.find((other) => other.id === pod.parentId);
-  const names = [
-    ...tree.pods.filter((other) => other.parentId === pod.id).map((other) => other.name),
-    ...tree.members.filter((member) => member.podId === pod.id).sort(byName).map((member) => member.displayName),
-  ];
-  return { names, toName: parent?.name ?? tree.department.name };
+  const toName = parent?.name ?? tree.department.name;
+  const pods = tree.pods.filter((other) => other.parentId === pod.id).length;
+  const headId = pod.head?.id ?? null;
+  if (headId === null) return { moves: [], pods, toName };
+  const above = (parent ?? tree.department).head;
+  const nameOf = (id: string): string | null => (above?.id === id ? above.displayName : (tree.members.find((other) => other.personId === id)?.displayName ?? null));
+  const candidate = above?.id ?? tree.members.find((other) => other.personId === headId)?.managerId ?? null;
+  const newId = candidate === headId ? null : candidate;
+  const to = newId === null ? null : nameOf(newId);
+  const moves = tree.members
+    .filter((other) => other.podId === pod.id && other.managerId === headId && other.personId !== newId && !other.overrides.some((o) => o.field === 'manager'))
+    .sort(byName)
+    .map((other) => ({ name: other.displayName, to }));
+  return { moves, pods, toName };
 }
 
 /** The pods a pod may sit under: not itself, and not anything below it (that would be a loop). */

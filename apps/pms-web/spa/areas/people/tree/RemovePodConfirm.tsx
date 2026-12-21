@@ -1,5 +1,5 @@
 // Removing a pod: the same confirmation contract as deactivating a person (TreeConfirms.tsx). Who moves is the server's dry run (API-402);
-// until it arrives, and if it cannot be read, the tree's own data says it.
+// until it arrives the list is bars, as many as the tree's own data says by the same rule, and if it cannot be read the tree's data says it.
 import type { PilotOrgTreeResponse, PilotOrgUnitNode } from '@pms/contracts/api';
 import { Button, Dialog, InlineMessage, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -9,7 +9,7 @@ import { PEOPLE } from '../copy.ts';
 import { refusalMessage } from '../errors.ts';
 import { useDeletePod } from '../mutations.ts';
 import { pilotPodPlanQuery } from '../queries.ts';
-import { Moves } from './MovesList.tsx';
+import { Moves, MovesSkeleton } from './MovesList.tsx';
 import styles from './orgTree.module.css';
 import { movesOnRemoving } from './treeModel.ts';
 
@@ -28,8 +28,10 @@ export function RemovePodConfirm({ pod, tree, onClose }: RemovePodConfirmProps):
   const { api } = useWorkspace();
   const plan = useQuery({ ...pilotPodPlanQuery(api, pod?.id ?? ''), enabled: pod !== null });
   const local = pod === null ? null : movesOnRemoving(tree, pod);
-  const lines = plan.data === undefined ? (local?.names.map((moved) => PEOPLE.tree.move(moved, local.toName)) ?? []) : plan.data.items.map((item) => PEOPLE.tree.move(item.displayName, item.newManagerName));
-  const pods = plan.data?.movedUnits ?? 0;
+  const waiting = pod !== null && plan.data === undefined && !plan.isError;
+  const lines = plan.data === undefined ? (local?.moves.map((move) => PEOPLE.tree.move(move.name, move.to)) ?? []) : plan.data.items.map((item) => PEOPLE.tree.move(item.displayName, item.newManagerName));
+  // the pods under it are in the tree already, so their line is there from the start
+  const pods = plan.data?.movedUnits ?? local?.pods ?? 0;
   const failed = refusalMessage(remove.error);
   const cancel = (): void => {
     if (remove.isPending) return;
@@ -58,7 +60,7 @@ export function RemovePodConfirm({ pod, tree, onClose }: RemovePodConfirmProps):
       }
     >
       <div className={styles.confirmBody}>
-        <Moves lines={lines} />
+        {waiting ? <MovesSkeleton count={local?.moves.length ?? 0} /> : <Moves lines={lines} />}
         {pods === 0 ? null : <p className={styles.lead}>{PEOPLE.tree.podsMove(pods)}</p>}
         {failed === null ? null : (
           <InlineMessage variant="error" live>

@@ -80,12 +80,23 @@ describe('the org tree', () => {
     expect(movesOnLeaving(t, t.members[0] as PilotOrgMemberNode).toName).toBeNull();
   });
 
-  it('says who moves up when a pod is removed, and where', () => {
+  it('says who moves up when a pod is removed, and where, by the server\'s rule', () => {
     const outer = pod(1, 'Outer', null);
     const inner = pod(2, 'Inner', null, outer.id);
     const t = tree([member(1, { podId: outer.id })], [outer, inner]);
-    expect(movesOnRemoving(t, outer)).toEqual({ names: ['Inner', 'Person 1'], toName: 'Technology' });
-    expect(movesOnRemoving(t, inner)).toEqual({ names: [], toName: 'Outer' });
+    // a pod with no head moves nobody's line; its child pods move up to its parent
+    expect(movesOnRemoving(t, outer)).toEqual({ moves: [], pods: 1, toName: DEPT.name });
+    expect(movesOnRemoving(t, inner)).toEqual({ moves: [], pods: 0, toName: 'Outer' });
+    // with a head: those who report to the head move to the head's own manager (the department here has no head), a line set by hand stays
+    const led = pod(3, 'Led', 2);
+    const people = [
+      member(1, { isDepartmentHead: true }),
+      member(2, { managerId: fakeId(1), podId: led.id }),
+      member(4, { managerId: fakeId(2), podId: led.id }),
+      member(5, { managerId: fakeId(2), podId: led.id, overrides: [{ field: 'manager', setByName: 'HR Admin A', setAt: '2026-12-01T05:30:00.000Z', reason: null, kekaValue: null }] }),
+      member(6, { managerId: fakeId(1), podId: led.id }),
+    ];
+    expect(movesOnRemoving(tree(people, [led]), led)).toEqual({ moves: [{ name: 'Person 4', to: 'Person 1' }], pods: 0, toName: DEPT.name });
   });
 
   it('offers a pod no parent that would make a loop', () => {
