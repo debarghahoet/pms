@@ -1,5 +1,6 @@
 // Self feedback at handler level, on a migrations-only database (docs/dev/pilot.md): who may ask, withdraw, answer and
 // reply, the one-open-request rule, what is read-only once submitted, who may read it, and that no text is stored plain.
+import { env } from 'cloudflare:test';
 import type { PilotSelfFeedbackMine, PilotSelfFeedbackPerson, PilotSelfFeedbackWritten } from '@pms/contracts/api';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addPerson, call, createTestOrg, rows, type TestOrg, type TestPerson, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
@@ -22,15 +23,15 @@ const ask = (who: TestPerson, person: TestPerson, note?: string) =>
 const withdraw = (who: TestPerson, id: string) => run<PilotSelfFeedbackWritten>(who, 'API-384', { params: { id } });
 const reply = (who: TestPerson, id: string, comment: string) => run<PilotSelfFeedbackWritten>(who, 'API-385', { params: { id }, body: { comment } });
 const answers = { wentWell: 'Shipped the retry service', hard: 'Unclear ownership of the alerts', grow: 'Writing design notes earlier' };
-const submit = (who: TestPerson, extra: { requestId?: string; level?: number } = {}) =>
-  run<PilotSelfFeedbackWritten>(who, 'API-381', { body: { answers, level: extra.level ?? 3, ...(extra.requestId === undefined ? {} : { requestId: extra.requestId }) } });
+const submit = (who: TestPerson, extra: { requestId?: string } = {}) =>
+  run<PilotSelfFeedbackWritten>(who, 'API-381', { body: { answers, ...(extra.requestId === undefined ? {} : { requestId: extra.requestId }) } });
 
 describe('asking', () => {
   it('lets the direct manager ask, with a note, and shows it to the person until they answer', async () => {
     const made = await ask(org.managerA, org.reportA1, 'Before our next one to one, please');
     expect(made.version).toBe(1);
     const open = (await mine(org.reportA1)).open;
-    expect(open).toMatchObject({ id: made.id, state: 'requested', requestNote: 'Before our next one to one, please', requestedBy: { id: org.managerA.id, displayName: 'Manager A' }, answers: null, level: null, reply: null });
+    expect(open).toMatchObject({ id: made.id, state: 'requested', requestNote: 'Before our next one to one, please', requestedBy: { id: org.managerA.id, displayName: 'Manager A' }, answers: null, reply: null });
     expect((await mine(org.reportA1)).items).toEqual([]);
     // the other report has nothing open
     expect((await mine(org.reportA2)).open).toBeNull();
@@ -107,16 +108,14 @@ describe('answering', () => {
     const [open] = [(await mine(org.reportA1)).open!];
     await expect(submit(org.reportA2, { requestId: open.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(submit(org.managerA, { requestId: open.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    const done = await submit(org.reportA1, { requestId: open.id, level: 4 });
+    const done = await submit(org.reportA1, { requestId: open.id });
     expect(done).toEqual({ id: open.id, version: 2 });
     const after = await mine(org.reportA1);
     expect(after.open).toBeNull();
     expect(after.items).toHaveLength(1);
-    expect(after.items[0]).toMatchObject({ id: open.id, state: 'submitted', answers, level: 4, requestedBy: { displayName: 'Manager A' }, requestNote: 'Before our next one to one, please', reply: null });
-    expect(after.levels.map((l) => l.label)).toEqual(['Good', 'Better', 'Best', 'Outstanding']);
+    expect(after.items[0]).toMatchObject({ id: open.id, state: 'submitted', answers, requestedBy: { displayName: 'Manager A' }, requestNote: 'Before our next one to one, please', reply: null });
     // read-only: answering again, or answering a withdrawn request, is refused and changes nothing
-    await expect(submit(org.reportA1, { requestId: open.id, level: 1 })).rejects.toMatchObject({ code: 'CONFLICT_STATE', details: { reason: 'request_closed' } });
-    expect((await mine(org.reportA1)).items[0]?.level).toBe(4);
+    await expect(submit(org.reportA1, { requestId: open.id })).rejects.toMatchObject({ code: 'CONFLICT_STATE', details: { reason: 'request_closed' } });
   });
 
   it('refuses an answer to a request withdrawn while the person had it open', async () => {
@@ -124,43 +123,47 @@ describe('answering', () => {
     const ctx = withRivalBeforeWrite(await org.ctx(org.reportA2), async () => {
       await withdraw(org.managerA, made.id);
     });
-    await expect(call(table, 'API-381', ctx, { body: { requestId: made.id, answers, level: 2 } })).rejects.toMatchObject({ code: 'CONFLICT_STATE', details: { reason: 'request_closed' } });
+    await expect(call(table, 'API-381', ctx, { body: { requestId: made.id, answers } })).rejects.toMatchObject({ code: 'CONFLICT_STATE', details: { reason: 'request_closed' } });
     expect((await mine(org.reportA2)).items).toEqual([]);
   });
 
   it('lets the person give self feedback at any time, without a request, and leaves an open request open', async () => {
     const made = await ask(org.managerA, org.reportA2, 'When you can');
-    const given = await submit(org.reportA2, { level: 1 });
+    const given = await submit(org.reportA2);
     expect(given.version).toBe(1);
     const after = await mine(org.reportA2);
     expect(after.open?.id).toBe(made.id);
-    expect(after.items).toMatchObject([{ id: given.id, state: 'submitted', requestedBy: null, requestNote: null, requestedAt: null, level: 1 }]);
+    expect(after.items).toMatchObject([{ id: given.id, state: 'submitted', requestedBy: null, requestNote: null, requestedAt: null }]);
     await withdraw(org.managerA, made.id);
   });
 
   it('lists the newest first', async () => {
     // a day later: the clock is fixed, so two in one instant would tie
     const later = await org.ctx(org.reportA1, { now: '2026-12-10T05:30:00.000Z' as never });
-    const second = await call<PilotSelfFeedbackWritten>(table, 'API-381', later, { body: { answers, level: 2 } });
+    const second = await call<PilotSelfFeedbackWritten>(table, 'API-381', later, { body: { answers } });
     const items = (await mine(org.reportA1)).items;
     expect(items).toHaveLength(2);
     expect(items[0]?.id).toBe(second.id);
   });
 
-  it('wants three answers of 1 to 2000 characters and a level of 1 to 4', async () => {
-    const body = (patch: object) => ({ body: { answers, level: 2, ...patch } });
+  it("wants three answers of 1 to 2000 characters, and keeps no level of the person's", async () => {
+    const body = (patch: object) => ({ body: { answers, ...patch } });
     await expect(run(org.reportA1, 'API-381', body({ answers: { ...answers, hard: '  ' } }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(run(org.reportA1, 'API-381', body({ answers: { ...answers, grow: 'y'.repeat(2001) } }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(run(org.reportA1, 'API-381', body({ answers: { wentWell: 'a', hard: 'b' } }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     for (const level of [0, 5]) await expect(run(org.reportA1, 'API-381', body({ level }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     await expect(run(org.reportA1, 'API-381', body({ answers: { ...answers, grow: 'y'.repeat(2000) } }))).resolves.toMatchObject({ version: 1 });
+    // an older tab's level is accepted and ignored
+    const old = await run<PilotSelfFeedbackWritten>(org.reportA1, 'API-381', body({ level: 3 }));
+    expect((await env.DB.prepare('SELECT self_level FROM pilot_self_feedback WHERE id = ?1').bind(old.id).first<{ self_level: number | null }>())?.self_level).toBeNull();
+    await env.DB.prepare('DELETE FROM pilot_self_feedback WHERE id = ?1').bind(old.id).run(); // so the later counts stay as they were
   });
 });
 
 describe('replying', () => {
   let id: string;
   beforeAll(async () => {
-    id = (await mine(org.reportA1)).items.find((i) => i.level === 4)!.id;
+    id = (await mine(org.reportA1)).items.find((i) => i.state === 'submitted' && i.requestedBy !== null)!.id;
   });
 
   it('lets the direct manager reply, and edit the reply', async () => {

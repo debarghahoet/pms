@@ -2,7 +2,7 @@
 // time, with an optional note) and withdraw the request; the person answers it, or gives self feedback unasked at any time; once
 // submitted it is read-only, and the direct manager replies once and may edit the reply. The person, their manager chain and
 // admins read it. Anyone else gets NOT_FOUND, as for an id that does not exist; FORBIDDEN is for someone who may see it but not do this.
-import { PILOT_LEVELS, PILOT_SELF_FEEDBACK_ENDPOINTS } from '@pms/contracts/api';
+import { PILOT_SELF_FEEDBACK_ENDPOINTS } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import { AppError } from '@pms/platform/errors';
 import {
@@ -31,7 +31,6 @@ import {
   TABLE,
 } from './model.ts';
 
-const levels = () => PILOT_LEVELS.map((l) => ({ level: l.level, label: l.label }));
 
 /** A request is already open for this person: the sentence the screen shows is its own (details.reason). */
 const requestOpen = () => new AppError('CONFLICT_STATE', { details: { reason: 'request_open' }, reason: 'pilot_self_feedback_request_open' });
@@ -49,7 +48,7 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
       const me = ctx.actor.personId;
       const [open, items] = await Promise.all([openRequestOf(ctx, me), submissionsOf(ctx, me)]);
       const [openOut] = await present(ctx, open === null ? [] : [open]);
-      return { open: openOut ?? null, items: await present(ctx, items), levels: levels() };
+      return { open: openOut ?? null, items: await present(ctx, items) };
     },
     { content: true },
   ),
@@ -59,7 +58,7 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
     PILOT_SELF_FEEDBACK_ENDPOINTS['API-381'],
     async (ctx, { body }) => {
       const me = ctx.actor.personId;
-      const audited = (id: string, when?: typeof CHANGED) => audit(ctx, { action: 'pilot.self_feedback.write', resource: TABLE, ids: [id], subjectPersonId: me, basis: 'self', fields: ['answers', 'level'] }, when);
+      const audited = (id: string, when?: typeof CHANGED) => audit(ctx, { action: 'pilot.self_feedback.write', resource: TABLE, ids: [id], subjectPersonId: me, basis: 'self', fields: ['answers'] }, when);
       if (body.requestId === undefined) {
         const id = uuid();
         const ct = await sealAnswers(ctx, id, body.answers);
@@ -68,9 +67,9 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
           [
             prepare(
               ctx.db,
-              `INSERT INTO ${TABLE} (id, person_id, state, answers_ct, self_level, submitted_at, created_at, updated_at)
-               VALUES (:id, :me, 'submitted', :ct, :level, :at, :at, :at)`,
-              { id, me, ct, level: body.level, at: ctx.now },
+              `INSERT INTO ${TABLE} (id, person_id, state, answers_ct, submitted_at, created_at, updated_at)
+               VALUES (:id, :me, 'submitted', :ct, :at, :at, :at)`,
+              { id, me, ct, at: ctx.now },
             ),
           ],
           { audit: audited(id) },
@@ -86,9 +85,9 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
         [
           prepare(
             ctx.db,
-            `UPDATE ${TABLE} SET state = 'submitted', answers_ct = :ct, self_level = :level, submitted_at = :at, updated_at = :at, version = version + 1
+            `UPDATE ${TABLE} SET state = 'submitted', answers_ct = :ct, submitted_at = :at, updated_at = :at, version = version + 1
               WHERE id = :id AND person_id = :me AND state = 'requested'`,
-            { ct, level: body.level, at: ctx.now, id: row.id, me },
+            { ct, at: ctx.now, id: row.id, me },
           ),
         ],
         {
@@ -116,7 +115,6 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
         person,
         open: openOut ?? null,
         items: await present(ctx, items),
-        levels: levels(),
         canAsk: direct && open === null && (await isActivePerson(ctx, person.id)),
         canReply: direct,
       };
