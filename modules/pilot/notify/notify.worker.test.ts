@@ -76,9 +76,9 @@ describe('done, read on the fly', () => {
 });
 
 describe('the stub routes', () => {
-  it('answer NOT_FOUND not_built until their builder writes them', async () => {
+  it('answer NOT_FOUND not_built until their builder writes them (the inbox is built: see inbox.worker.test.ts)', async () => {
     const ctx = await org.ctx(org.admin);
-    for (const id of ['API-405', 'API-406', 'API-408', 'API-409', 'API-411']) {
+    for (const id of ['API-409', 'API-411']) {
       await expect(call(notifyEndpoints, id, ctx), id).rejects.toMatchObject({ code: 'NOT_FOUND', reason: 'not_built' });
     }
   });
