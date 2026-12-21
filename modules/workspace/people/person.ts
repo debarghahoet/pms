@@ -15,7 +15,7 @@ import { activePerson, activity, audit, CHAIN_UP_SQL, CHANGED, isActivePerson, l
 import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvitation } from './invitation.ts';
 import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
-import { isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt, withdrawStaleSelfFeedbackStmt } from './overrides.ts';
+import { isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt, withdrawStaleSelfFeedbackStmts } from './overrides.ts';
 import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
 import { buildSlashPlan, type SlashPlan } from './slash.ts';
 
@@ -130,7 +130,7 @@ export function managerStmts(ctx: WsContext, personId: string, managerId: string
     );
   }
   // an open self-feedback request from anyone but the new manager would block the new manager's own ask
-  stmts.push(withdrawStaleSelfFeedbackStmt(ctx, [personId], managerId));
+  stmts.push(...withdrawStaleSelfFeedbackStmts(ctx, [personId], managerId));
   stmts.push(
     prepare(ctx.db, 'INSERT OR IGNORE INTO org_ancestor (ancestor_id, descendant_id, depth) VALUES (:p, :p, 0)', p),
     // The person and everyone below them leave their old ancestors...

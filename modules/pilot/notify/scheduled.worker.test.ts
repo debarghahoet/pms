@@ -83,17 +83,18 @@ describe('a run', () => {
     expect((await rows<{ n: number }>('SELECT count(*) AS n FROM pilot_notification WHERE done_at IS NOT NULL'))[0]?.n).toBe(2);
   });
 
-  it('purges items older than 90 days in the first run after 09:00 only', async () => {
-    const old = (key: string) =>
+  it('purges items older than 90 days, once done or read, in the first run after 09:00 only', async () => {
+    const old = (key: string, readAt: string | null) =>
       env.DB.prepare(
-        `INSERT INTO pilot_notification (id, person_id, kind, dedupe_key, created_at, updated_at) VALUES (?1, ?2, 'self_feedback_asked', ?3, '2026-06-01T04:30:00.000Z', '2026-06-01T04:30:00.000Z')`,
+        `INSERT INTO pilot_notification (id, person_id, kind, dedupe_key, read_at, created_at, updated_at) VALUES (?1, ?2, 'self_feedback_asked', ?3, ?4, '2026-06-01T04:30:00.000Z', '2026-06-01T04:30:00.000Z')`,
       )
-        .bind(uuid(), org.reportA2.id, key)
+        .bind(uuid(), org.reportA2.id, key, readAt)
         .run();
-    await old('purge:one');
+    await old('purge:read', '2026-06-02T04:30:00.000Z');
+    await old('purge:open', null); // neither read nor done: an open item stays (review D6)
     await scheduled('2026-12-21T03:45:00.000Z'); // 09:15: not the purge run
-    expect(await count()).toBe(1);
+    expect(await count()).toBe(2);
     await scheduled('2026-12-21T03:30:00.000Z'); // 09:00
-    expect(await count()).toBe(0);
+    expect(await count()).toBe(1);
   });
 });

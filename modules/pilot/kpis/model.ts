@@ -1,6 +1,7 @@
 // What a person's KPIs look like to the viewer: the rows, their monthly notes and per-period ratings, the sealed text opened, and what the
 // viewer may do. Periods are decision P9, check-in cadences P12 (packages/contracts/api/pilot-periods.ts).
 import {
+  checkinSince,
   openRatingPeriods,
   PILOT_HISTORY_MONTHS,
   PILOT_HISTORY_RATINGS,
@@ -44,6 +45,7 @@ interface KpiRow {
   readonly state: 'active' | 'closed';
   readonly period: PilotPeriod;
   readonly checkin: PilotCheckin;
+  readonly checkin_from: string | null;
   readonly created_by: string;
   readonly created_by_name: string;
   readonly created_at: IsoInstant;
@@ -88,7 +90,7 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
     prepare(ctx.db, DEPARTMENT_DEFAULTS_SQL, { p: personId }),
     prepare(
       ctx.db,
-      `SELECT k.id, k.title, k.description_ct, k.origin, k.state, k.period, k.checkin, k.created_by, c.display_name AS created_by_name, k.created_at, k.closed_at, k.version,
+      `SELECT k.id, k.title, k.description_ct, k.origin, k.state, k.period, k.checkin, k.checkin_from, k.created_by, c.display_name AS created_by_name, k.created_at, k.closed_at, k.version,
               (EXISTS (SELECT 1 FROM pilot_kpi_month e WHERE e.kpi_id = k.id) OR EXISTS (SELECT 1 FROM pilot_kpi_rating r WHERE r.kpi_id = k.id)) AS has_entries
          FROM pilot_kpi k JOIN person c ON c.id = k.created_by
         WHERE k.person_id = :p ORDER BY k.state, k.created_at, k.id LIMIT 200`,
@@ -151,6 +153,7 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
       state: row.state,
       period: row.period,
       checkin: row.checkin,
+      checkinFrom: checkinSince(monthMadeIn(row.created_at), row.checkin_from),
       createdBy: { id: row.created_by, displayName: row.created_by_name },
       createdAt: row.created_at,
       closedAt: row.closed_at,

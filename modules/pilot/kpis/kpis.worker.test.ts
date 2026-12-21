@@ -5,6 +5,7 @@ import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PilotDepartmentPeriods, PilotKpiView, PilotTeam, PilotWritten } from '@pms/contracts/api';
 import { addLine, addPerson, call, createTestOrg, rows, type TestOrg, type TestPerson } from '../../workspace/core/testkit.ts';
+import { runReminders } from '../notify/reminders.ts';
 import { kpisEndpoints } from './endpoints.ts';
 
 let org: TestOrg;
@@ -30,7 +31,8 @@ const rate = async (who: TestPerson, id: string, periodId: string, body: { level
   call<PilotWritten>(kpisEndpoints, 'API-376', await (now === undefined ? as(who) : org.ctx(who, { now: now as never })), { params: { id, periodId }, body });
 const periods = async (who: TestPerson) => call<PilotDepartmentPeriods>(kpisEndpoints, 'API-378', await as(who));
 const setPeriod = async (who: TestPerson, id: string, period: string) => call(kpisEndpoints, 'API-379', await as(who), { params: { id }, body: { period } });
-const backdate = (id: string, at: string) => env.DB.prepare('UPDATE pilot_kpi SET created_at = ?2, version = version + 1 WHERE id = ?1').bind(id, at).run();
+/** Makes a KPI as if made at `at`: its cadence too applies from then (as for a KPI made before `checkin_from` existed). */
+const backdate = (id: string, at: string) => env.DB.prepare('UPDATE pilot_kpi SET created_at = ?2, checkin_from = NULL, version = version + 1 WHERE id = ?1').bind(id, at).run();
 
 const THIS = '2026-12';
 const LAST = '2026-11';
@@ -361,6 +363,83 @@ describe('check-in cadences (P12)', () => {
     await update(A1(), own.id, { version: 1, checkin: 'quarterly' });
     expect((await view(A1())).own.find((k) => k.id === own.id)).toMatchObject({ checkin: 'quarterly', period: 'monthly', version: 2 });
     await setDefaults({ period: 'monthly', checkin: 'monthly' });
+  });
+
+  it('R3: apply from the month they are set: a KPI keeps the month it was made or its cadence last changed, and a block that began before it is not owed', async () => {
+    const fromOf = async (id: string) => (await rows<{ checkin_from: string | null }>('SELECT checkin_from FROM pilot_kpi WHERE id = ?1', id))[0]?.checkin_from;
+    const shown = async (id: string) => (await view(org.reportA2)).own.find((k) => k.id === id)?.checkinFrom;
+    const made = await call<PilotWritten>(kpisEndpoints, 'API-372', await as(org.reportA2), { body: { personId: org.reportA2.id, title: 'R3 cadence', checkin: 'quarterly' } });
+    expect(await fromOf(made.id)).toBe(THIS); // made on 9 December
+    expect(await shown(made.id)).toBe(THIS);
+    await backdate(made.id, '2026-07-01T05:30:00.000Z'); // a KPI made in July, before the column: its cadence applies since July
+    expect(await fromOf(made.id)).toBeNull();
+    expect(await shown(made.id)).toBe('2026-07');
+    const team = async () => (await call<PilotTeam>(kpisEndpoints, 'API-377', await as(MGR()))).people.find((p) => p.person.id === org.reportA2.id);
+    const before = await team();
+    await update(org.reportA2, made.id, { version: 2, title: 'R3 cadence, renamed' }); // no cadence change: the month stays
+    expect(await fromOf(made.id)).toBeNull();
+    await update(org.reportA2, made.id, { version: 3, checkin: 'quarterly' }); // the same cadence again: no change either
+    expect(await fromOf(made.id)).toBeNull();
+    await update(org.reportA2, made.id, { version: 4, checkin: 'bimonthly' }); // changed on 9 December: Nov–Dec began before it
+    expect(await fromOf(made.id)).toBe(THIS);
+    expect(await shown(made.id)).toBe(THIS);
+    const after = await team();
+    expect((before?.checkinsDue ?? 0) - (after?.checkinsDue ?? 0)).toBe(1); // Oct–Dec was due under quarterly; Nov–Dec is not asked for
+    await remove(org.reportA2, made.id);
+  });
+});
+
+describe('R5: a close, reopen, cadence change or delete settles the reminders it cleared at once', () => {
+  const tenAm = '2026-12-21T04:30:00.000Z';
+  const on21 = (who: TestPerson) => org.ctx(who, { now: tenAm as never });
+  const itemsOf = (personId: string) =>
+    rows<{ dedupe_key: string; done_at: string | null; params_json: string }>(
+      `SELECT dedupe_key, done_at, params_json FROM pilot_notification WHERE person_id = ?1 AND kind IN ('rating_due','checkin_due') ORDER BY dedupe_key`,
+      personId,
+    );
+  const ownKpi = async (title: string) => {
+    const made = await call<PilotWritten>(kpisEndpoints, 'API-372', await as(org.reportB1), { body: { personId: org.reportB1.id, title, period: 'monthly', checkin: 'monthly' } });
+    await backdate(made.id, '2026-10-01T05:30:00.000Z');
+    return made.id;
+  };
+  const remind = async () => {
+    await env.DB.prepare(`DELETE FROM pilot_notification`).run();
+    await runReminders(env.DB, '2026-12-21' as never, tenAm as never); // Monday 21 December: November is owed by both sides
+  };
+
+  it("closing a report's only owed KPI settles the person's check-in item and the manager's rating item; deleting does too", async () => {
+    const b1 = org.reportB1;
+    const seen = await view(org.managerB, b1); // what earlier tests left open for Report B1, closed so that only this test's KPIs are owed
+    for (const k of seen.own) if (k.state === 'active') await update(b1, k.id, { version: k.version, state: 'closed' });
+    for (const k of seen.assigned) if (k.state === 'active') await update(org.managerB, k.id, { version: k.version, state: 'closed' });
+    const first = await ownKpi('R5 first');
+    await remind();
+    expect((await itemsOf(b1.id)).map((i) => [i.dedupe_key, i.done_at])).toEqual([[`checkin_due:${b1.id}:2026-11`, null]]);
+    expect((await itemsOf(org.managerB.id)).map((i) => [i.dedupe_key, i.done_at])).toEqual([[`rating_due:${org.managerB.id}:2026-11`, null]]);
+    await call(kpisEndpoints, 'API-373', await on21(b1), { params: { id: first }, body: { version: 2, state: 'closed' } });
+    expect((await itemsOf(b1.id)).map((i) => i.done_at)).toEqual([tenAm]);
+    expect((await itemsOf(org.managerB.id)).map((i) => i.done_at)).toEqual([tenAm]);
+
+    const second = await ownKpi('R5 second');
+    await remind();
+    await call(kpisEndpoints, 'API-374', await on21(b1), { params: { id: second } });
+    expect((await itemsOf(b1.id)).map((i) => i.done_at)).toEqual([tenAm]);
+    expect((await itemsOf(org.managerB.id)).map((i) => i.done_at)).toEqual([tenAm]);
+  });
+
+  it('a cadence change that leaves less owed settles or recounts the person\'s item; a title change settles nothing', async () => {
+    const b1 = org.reportB1;
+    const one = await ownKpi('R5 one');
+    const two = await ownKpi('R5 two');
+    await remind();
+    expect((await itemsOf(b1.id)).map((i) => i.params_json)).toEqual(['{"count":2,"month":"2026-11"}']);
+    await call(kpisEndpoints, 'API-373', await on21(b1), { params: { id: one }, body: { version: 2, title: 'R5 one, renamed' } });
+    expect((await itemsOf(b1.id)).map((i) => [i.params_json, i.done_at])).toEqual([['{"count":2,"month":"2026-11"}', null]]);
+    await call(kpisEndpoints, 'API-373', await on21(b1), { params: { id: one }, body: { version: 3, checkin: 'bimonthly' } });
+    expect((await itemsOf(b1.id)).map((i) => [i.params_json, i.done_at])).toEqual([['{"count":1,"month":"2026-11"}', null]]); // R2: one KPI left
+    await call(kpisEndpoints, 'API-373', await on21(b1), { params: { id: two }, body: { version: 2, checkin: 'quarterly' } });
+    expect((await itemsOf(b1.id)).map((i) => i.done_at)).toEqual([tenAm]);
+    for (const id of [one, two]) await call(kpisEndpoints, 'API-374', await on21(b1), { params: { id } });
   });
 });
 

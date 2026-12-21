@@ -167,11 +167,21 @@ export interface CheckinOwed {
 }
 
 /**
+ * The month a KPI's check-in cadence applies from (P12, review R3), to pass as `since`: the month its cadence was set (`checkin_from`,
+ * stored when the KPI is made and whenever its cadence changes), never before the month the KPI was made. A KPI with none stored (made
+ * before the column existed) has its cadence since it was made.
+ */
+export function checkinSince(madeMonth: string, checkinFrom: string | null | undefined): string {
+  return checkinFrom !== null && checkinFrom !== undefined && checkinFrom > madeMonth ? checkinFrom : madeMonth;
+}
+
+/**
  * THE one "owed" rule for check-ins (P12): a block whose due month is this month or last month (the write window), with no check-in
- * written in any of its months, and its deadline not passed. `writtenMonths` are the months the KPI has a check-in for; `since` (the
- * month the KPI was made) leaves out a block that ended before it. Oldest first, as `openRatingPeriods` orders: only a monthly cadence
- * can owe two at once (last month's and this month's). The reminders, My team and the KPI drawer all call this or `checkinOwed`;
- * nobody re-implements it.
+ * written in any of its months, and its deadline not passed. `writtenMonths` are the months the KPI has a check-in for. `since` is the
+ * month the cadence applies from (`checkinSince`): a block that began before it is never owed, so a cadence set or changed part way
+ * through a block is first asked for at the end of its next whole block (review R3: a change applies from the month it is made, and an
+ * open block of the old cadence is dropped). Oldest first, as `openRatingPeriods` orders: only a monthly cadence can owe two at once
+ * (last month's and this month's). The reminders, My team and the KPI drawer all call this or `checkinOwed`; nobody re-implements it.
  */
 export function checkinsOwed(cadence: PilotCheckinKind, today: string, writtenMonths: readonly string[], since?: string): CheckinOwed[] {
   const month = monthOfDate(today);
@@ -181,7 +191,7 @@ export function checkinsOwed(cadence: PilotCheckinKind, today: string, writtenMo
     if (!isCheckinDueMonth(cadence, dueMonth)) continue;
     const block = checkinBlockOf(cadence, dueMonth);
     const deadline = checkinDeadline(block);
-    if (today > deadline || (since !== undefined && block.last < since)) continue;
+    if (today > deadline || (since !== undefined && block.first < since)) continue;
     let covered = false;
     for (let m = block.first; m <= block.last; m = addMonths(m, 1)) covered ||= written.has(m);
     if (!covered) owed.push({ block, dueMonth, deadline });

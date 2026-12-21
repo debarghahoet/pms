@@ -17,7 +17,8 @@
 //   (pilot-periods.ts holds the arithmetic and the rating window). A department has a default period an admin sets (API-378, API-379).
 // - Check-in cadence (P12): a KPI also has a `checkin` cadence, how often the person writes a check-in (monthly, every 2 months or
 //   quarterly; pilot-periods.ts says which months are due). A department has a default cadence beside its default period, and a new KPI
-//   starts with its department's unless its creator chose one. Any cadence goes with any period.
+//   starts with its department's unless its creator chose one. Any cadence goes with any period. A cadence applies from the month it is
+//   set (`PilotKpi.checkinFrom`): a block that began before it is never asked for.
 import { z } from 'zod';
 import { BusinessDate, Count, Id, Instant } from './http.ts';
 import { PILOT_CHECKIN, PILOT_PERIOD, PILOT_PERIOD_ID_PATTERN } from './pilot-periods.ts';
@@ -127,6 +128,12 @@ export const PilotKpi = z.strictObject({
   period: PilotPeriod,
   /** How often the person writes a check-in on it (P12). */
   checkin: PilotCheckin,
+  /**
+   * The month that cadence applies from (review R3): the month the KPI was made, or the month its cadence was last changed if later
+   * (`checkinSince`). Pass it as `since` to `checkinsOwed`: a block that began before it is never asked for. The server always sends it;
+   * it may be missing only from an older payload, which reads as the month the KPI was made.
+   */
+  checkinFrom: PilotMonth.nullable().optional(),
   /** Who made it: the manager for an assigned KPI, the person for an own one. */
   createdBy: PersonRef,
   createdAt: Instant,

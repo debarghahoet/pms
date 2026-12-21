@@ -27,8 +27,8 @@ const bell = async (who: TestPerson) => (await call<PilotNotificationCount>(noti
 describe('the reminders, the inbox and the writes that settle them', () => {
   it('makes a check-in and a rating reminder, shows them on the bell, and lets the check-in and the rating clear them', async () => {
     const made = await call<PilotWritten>(kpisEndpoints, 'API-372', await org.ctx(A1()), { body: { personId: A1().id, title: 'Ship the billing export' } });
-    // made in October, so November is a month it was open for: a check-in and a rating are owed for it
-    await env.DB.prepare('UPDATE pilot_kpi SET created_at = ?2, version = version + 1 WHERE id = ?1').bind(made.id, '2026-10-01T04:30:00.000Z').run();
+    // made in October, so November is a month it was open for: a check-in and a rating are owed for it (its cadence too dates from then)
+    await env.DB.prepare('UPDATE pilot_kpi SET created_at = ?2, checkin_from = NULL, version = version + 1 WHERE id = ?1').bind(made.id, '2026-10-01T04:30:00.000Z').run();
     expect(await bell(A1())).toBe(0);
     expect(await bell(MGR())).toBe(0);
 
@@ -65,7 +65,7 @@ describe("the email the run queues, the admin panel's counts and the pause", () 
   /** An own KPI of `who`, made through API-372, dated October so November is owed. */
   const ownKpi = async (who: TestPerson) => {
     const made = await call<PilotWritten>(kpisEndpoints, 'API-372', await org.ctx(who), { body: { personId: who.id, title: 'Keep the release notes current' } });
-    await env.DB.prepare('UPDATE pilot_kpi SET created_at = ?2, version = version + 1 WHERE id = ?1').bind(made.id, '2026-10-01T04:30:00.000Z').run();
+    await env.DB.prepare('UPDATE pilot_kpi SET created_at = ?2, checkin_from = NULL, version = version + 1 WHERE id = ?1').bind(made.id, '2026-10-01T04:30:00.000Z').run();
   };
   const emailOf = async (who: TestPerson) =>
     rows<{ status: string; params_json: string }>(`SELECT status, params_json FROM notification WHERE template_key IN ('PLT-01','PLT-02') AND recipient_person_id = ?1`, who.id);

@@ -48,17 +48,30 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   `pilot_department_period.checkin`, set beside the period). Blocks count from the year start like quarters; the due month is a block's last, and a check-in written in
   any month of the block counts for it, until the end of the month after the due month. The one rule for what is owed is `checkinsOwed` in `pilot-periods.ts`: My team
   (API-377: `checkinsDue`, `checkinsWritten`), the KPI table and drawer, and the reminders all call it. A check-in outside a due month is allowed and never asked for.
+- A cadence applies from the IST month it is set in (review R3): `pilot_kpi.checkin_from` (`YYYY-MM`, migration 0018) is set when a KPI is made and whenever
+  API-373 changes its cadence; NULL (a KPI made before 0018) is the month the KPI was made. `checkinSince` turns it into the `since` that `checkinsOwed` takes,
+  and the contracts send it as `PilotKpi.checkinFrom`. A block that began before it is never owed, so a KPI made, or given a new cadence, part way through a
+  block is first asked for at the end of its next whole block. Accepted simplification: when the cadence changes, a block the OLD cadence still owed is
+  dropped (its open reminder settles at once, API-373 settling as API-375 does) rather than carried over. A rating period change is not covered.
 - Migrations 0006 and 0007 are applied to the remote pilot database: never edit them. 0008 and 0009 are the periods.
 
 ## Scheduled reminders (P12)
 
 - `wrangler.pilot.toml` has one cron, every 15 minutes; `apps/pms-web/src/index.ts` runs `runScheduled` (`modules/pilot/notify/scheduled.ts`) only where
   PRODUCT is `pilot`. Every run flushes the email outbox. On a working day (Monday to Friday) from 09:00 to before 19:00 IST it also settles reminders
-  whose condition cleared and makes the day's (`reminders.ts`); the first run from 09:00 each day deletes items older than 90 days.
+  whose condition cleared and makes the day's (`reminders.ts`); the first run from 09:00 each day deletes items older than 90 days that are done or read
+  (an open item, and the item of a self feedback request still open, stay).
 - Who owes what is `checkinsOwed` and `ratingOwed` (`pilot-periods.ts`); `reminders.ts` only adds when a reminder starts (`dates.ts`): a check-in
   from the 25th of its due month, a rating from the 1st of the month after the period; a last call 5 days before the deadline (a weekend date moves to the
   Friday before). A reminder is made by ANY working-day run on or after its date while it is unmet and the deadline has not passed, so a weekend date waits
   for Monday and a missed run is made up. One item per (manager, rating period) and per (person, check-in due month); the dedupe key keeps repeats harmless.
+  An item settled whose condition is unmet again before its deadline (a KPI reopened, a report moved in) is opened again, unread, and emailed again; an open
+  item's count is kept to the data by every run and settle. An item and its email are written in one batch (both or neither), and the run writes in batches
+  of 40 items within a per-run query budget (`JOB_CHUNK_LIMITS`): what is left is made by the next run.
+- Writes settle what they cleared at once: API-375 (check-in), API-376 (rating), API-373 (close, reopen, period or cadence change) and API-374 (delete). A
+  reporting line that moves cancels the old manager's open self feedback request and, in the same batch, settles its inbox item and suppresses its unsent
+  email. As a net, every settle run marks done the item of a request that is no longer open, and makes the missing item of an open one (no email; migration
+  0018 did the same once for the requests open before the inbox existed).
 - API-411 (admin, never in production) runs the same settle, make and outbox flush for today, for the demo and the email panel: locally nothing fires the cron.
 - The seed writes a few inbox items per demo manager and member with the real dedupe keys, and varied check-in cadences; reseeding clears `pilot_notification`.
 

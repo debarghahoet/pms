@@ -5,6 +5,7 @@ import {
   checkinBlockOf,
   checkinDeadline,
   checkinOwed,
+  checkinSince,
   checkinsOwed,
   isCheckinDueMonth,
   isRatingOpen,
@@ -185,7 +186,25 @@ describe('the check-in cadence', () => {
     it('leaves out a block that ended before the KPI was made', () => {
       expect(checkinOwed('monthly', '2026-12-21', [], '2026-12')?.dueMonth).toBe('2026-12');
       expect(checkinOwed('monthly', '2027-01-05', ['2027-01'], '2027-01')).toBeNull();
-      expect(checkinOwed('quarterly', '2026-12-21', [], '2026-12')?.dueMonth).toBe('2026-12'); // made in the due month: owed
+    });
+
+    it('R3: asks nothing for a block that began before its cadence applies (`since`), and asks from the next whole block', () => {
+      // (a) quarterly with an October check-in, changed to monthly on 21 December: November was never due, December is
+      expect(checkinsOwed('monthly', '2026-12-21', ['2026-10'], checkinSince('2026-07', '2026-12')).map((o) => o.dueMonth)).toEqual(['2026-12']);
+      // (b) monthly with November unwritten, changed to every 2 months on 15 December: Nov–Dec began before the change, so nothing is owed
+      expect(checkinsOwed('bimonthly', '2026-12-15', [], checkinSince('2026-07', '2026-12'))).toEqual([]);
+      expect(checkinOwed('bimonthly', '2027-02-10', [], checkinSince('2026-07', '2026-12'))?.block).toEqual({ first: '2027-01', last: '2027-02' }); // the next whole block
+      // a cadence set in the middle of a quarter (a KPI made then, or changed then) is first asked for at the end of the next quarter
+      expect(checkinOwed('quarterly', '2026-12-21', [], '2026-12')).toBeNull();
+      expect(checkinOwed('quarterly', '2026-12-21', [], '2026-10')?.dueMonth).toBe('2026-12'); // set in the block's first month: owed
+      expect(checkinOwed('quarterly', '2027-03-25', [], '2026-12')?.block).toEqual({ first: '2027-01', last: '2027-03' });
+    });
+
+    it('takes the later of the month made and the month the cadence was set; none stored is the month made', () => {
+      expect(checkinSince('2026-07', null)).toBe('2026-07');
+      expect(checkinSince('2026-07', undefined)).toBe('2026-07');
+      expect(checkinSince('2026-07', '2026-12')).toBe('2026-12');
+      expect(checkinSince('2026-12', '2026-07')).toBe('2026-12');
     });
   });
 });

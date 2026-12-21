@@ -33,7 +33,7 @@ export {
   POD_LINE_REASON,
   podLineOverrideStmts,
   upsertOrgOverrideStmt,
-  withdrawStaleSelfFeedbackStmt,
+  withdrawStaleSelfFeedbackStmts,
 } from './people/overrides.ts';
 export { buildSlashPlan, idsParam, noLoopGuard, reattachClosureStmts, reportsToMove, type SlashPlan, stillActiveGuard } from './people/slash.ts';
 
