@@ -1,123 +1,101 @@
+/* The pilot's org tree: the toolbar, a row of the tree, the move preview in a confirm. Tokens only; nothing here sets a size that
+   changes with state, so nothing shifts when data arrives. The skeleton (OrgTreeSkeleton.tsx) draws the same boxes. */
 @layer components {
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
 
-  .toolbarActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .metaRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-  }
-
-  .grid {
+  /* a row's two lines: the name (14) and the quiet line (12), 4 apart, each one line that fades at its edge */
+  .words {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
-  }
-
-  .itemList {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .itemRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-8);
-  }
-
-  .nodeWrap {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .children {
-    margin-left: var(--space-6);
-    padding-left: var(--space-3);
-    border-left: 1px solid var(--color-border-subtle);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .nodeCard {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-8);
-    background: var(--color-bg-canvas);
-  }
-
-  .nodeInfo {
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
-    min-width: 0;
+    min-inline-size: 0;
   }
-
-  .nodeTitleRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
+  .name,
+  .line {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-6)), transparent);
   }
-
-  .nodeName {
-    font-weight: var(--font-weight-medium);
-  }
-
-  .nodeSub {
-    font-size: var(--text-xs);
+  .line {
     color: var(--color-text-muted);
-  }
-
-  .nodeActions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .overrideList {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: var(--space-1);
-  }
-
-  .overrideItem {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
     font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
+    letter-spacing: var(--text-xs-tracking);
+    font-variant-numeric: var(--font-numeric);
+  }
+
+  /* the chip and the row's menu, on one line at the row's end */
+  .trailing {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  /* the tree's rows are indented 24 a level by the Tree itself; from the fifth level down the indent grows by 8 instead, and below 600 px
+     the first four levels step 16, so a deep tree keeps room for its names. React Aria sets --tree-item-level on each row. */
+  .tree [data-component="tree-item"] {
+    padding-inline-start: calc(var(--space-2) + (min(var(--tree-item-level), 4) - 1) * var(--space-6) + (max(var(--tree-item-level), 4) - 4) * var(--space-2));
+  }
+
+  @media (width < 600px) {
+    .tree [data-component="tree-item"] {
+      padding-inline-start: calc(var(--space-2) + (min(var(--tree-item-level), 4) - 1) * var(--space-4) + (max(var(--tree-item-level), 4) - 4) * var(--space-2));
+    }
+  }
+
+  /* who moves where, in a confirm: rows 4 apart, one line each */
+  .moves {
+    display: grid;
+    gap: var(--space-1);
+    margin-block: 0;
+    padding-inline-start: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    letter-spacing: var(--text-sm-tracking);
+  }
+  .move {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* a confirm's parts: the lead line, the list, 12 apart */
+  .confirmBody {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+  .lead {
+    margin-block: 0;
+  }
+
+
+  /* the loading tree: rows 56 high as the loaded tree's are, a name bar over a quiet-line bar, indented as a head, its pods and their people are */
+  .skeletonRows {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .skeletonRow {
+    --level: 1;                                              /* set by data-level, below */
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--space-1);
+    align-content: center;
+    min-block-size: var(--size-row-list);
+    padding-inline-start: calc(var(--space-2) + var(--size-target-min) + var(--space-3) + (var(--level) - 1) * var(--space-6));
+    padding-inline-end: var(--space-2);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-lh);
+  }
+  .skeletonRow[data-level="2"] {
+    --level: 2;
+  }
+  .skeletonRow[data-level="3"] {
+    --level: 3;
+  }
+  .skeletonRow > :last-child {
+    font-size: var(--text-xs);
+    line-height: var(--text-xs-lh);
   }
 }
