@@ -339,8 +339,9 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
   if (id === ctx.actor.personId) throw refusal('deactivate_self');
   const current = await loadFacts(ctx, id);
   if (current.status === 'exited') throw refusal('person_deactivated');
-  // D-P3: slash-and-reparent direct reports (unassigned if Department Head / root, else shift up to previous parent).
-  const slash = await buildSlashPlan(ctx, id);
+  // D-P3, the pilot only: slash-and-reparent direct reports (unassigned if Department Head / root, else shift up to the previous
+  // parent). The full product leaves lines as they were: reactivating restores nothing, so it must not move anyone.
+  const slash = ctx.env.PRODUCT === 'pilot' ? await buildSlashPlan(ctx, id) : null;
   // the person's own UPDATE comes first, then its line (made only if the UPDATE matched, so a person another request has just
   // deactivated is not deactivated twice); the audit event waits on the line
   const lineId = uuid();
@@ -360,13 +361,13 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
         `UPDATE employment_period SET exited_on = CASE WHEN joined_on > :today THEN joined_on ELSE :today END WHERE person_id = :id AND exited_on IS NULL`,
         { id, today: ctx.today },
       ),
-      ...slash.stmts,
+      ...(slash === null ? [] : slash.stmts),
       endSessionsStmt(ctx.db, id),
     ],
     {
       audit: audit(
         ctx,
-        { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status', ...(slash.reportIds.length > 0 ? ['manager'] : [])] },
+        { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status', ...(slash !== null && slash.reportIds.length > 0 ? ['manager'] : [])] },
         lineMade(lineId),
       ),
       reads: [adminRowStmt(ctx, id)],
