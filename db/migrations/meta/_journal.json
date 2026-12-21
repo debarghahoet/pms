@@ -71,6 +71,20 @@
       "when": 1797627089641,
       "tag": "0009_version_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797829299524,
+      "tag": "0010_pilot_no_self_level",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797829301648,
+      "tag": "0011_version_triggers",
+      "breakpoints": true
     }
   ]
 }
