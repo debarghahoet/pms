@@ -2,14 +2,16 @@
 // months and periods in their shapes, every KPI's person reporting to whoever assigned it, a second run writing nothing, the layer sealed, and
 // the pilot's own endpoints reading it back as the personas see it.
 import { env } from 'cloudflare:test';
-import { PILOT_LEVELS, type PilotKpiView, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
+import { PILOT_LEVELS, type PilotKpiView, type PilotOrgTreeResponse, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
 import { periodOf } from '../../packages/contracts/api/pilot-periods.ts';
 import { kpisEndpoints } from '../../modules/pilot/kpis/endpoints.ts';
+import { pilotOrgEndpoints } from '../../modules/pilot/org/endpoints.ts';
 import { selfFeedbackEndpoints } from '../../modules/pilot/self-feedback/endpoints.ts';
 import { call, ctxFor } from '../../modules/workspace/core/testkit.ts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Seed } from './build.ts';
 import { DEPARTMENT_PERIODS, KPI_PLANS, SELF_FEEDBACK_PLANS, writePilot } from './pilot.ts';
+import { ORG_MISMATCHES, ORG_PODS, ORG_POSITIONS } from './pilot-org.ts';
 import { pilotStatements } from './pilot-sql.ts';
 import { NOTES, RATING_BY_LEVEL } from './pilot-text.ts';
 import { currentKek } from './seal.ts';
@@ -138,14 +140,53 @@ describe('the pilot layer', () => {
   });
 
   it('writes nothing on a second run, and its rows are all in the content tier', async () => {
-    const before = [await count('pilot_kpi'), await count('pilot_kpi_month'), await count('pilot_kpi_rating'), await count('pilot_self_feedback')];
+    const tables = ['pilot_kpi', 'pilot_kpi_month', 'pilot_kpi_rating', 'pilot_self_feedback', 'org_unit', 'org_unit_head', 'person_org_unit', 'pilot_position', 'pilot_position_assignment', 'pilot_org_override'];
+    const counts = async () => Promise.all(tables.map(count));
+    const before = await counts();
     await applyStatements(env.DB, pilot);
-    expect([await count('pilot_kpi'), await count('pilot_kpi_month'), await count('pilot_kpi_rating'), await count('pilot_self_feedback')]).toEqual(before);
+    expect(await counts()).toEqual(before);
     expect(writePilot(seed.org).ops.every((op) => op.tier === 'content')).toBe(true);
   });
 
   it('keeps the base seed as it was: nothing of the pilot in it', () => {
     expect(seed.ops.some((op) => op.table.startsWith('pilot_'))).toBe(false);
+  });
+});
+
+describe("the org tree's demo", () => {
+  const tree = async (dept: 'tech' | 'product' | 'marketing') =>
+    call<PilotOrgTreeResponse>(pilotOrgEndpoints, 'API-390', await ctxFor(seed.org.id('people.hr.admin.a'), { now: `${seed.asOf}T04:30:00.000Z` as never }), {
+      query: { departmentId: seed.org.deptId[dept] },
+    });
+
+  it.each(['tech', 'product', 'marketing'] as const)('gives %s pods with heads and members, positions held by some, one flagged member and one override', async (dept) => {
+    const t = await tree(dept);
+    // Tech and Product two new pods each; Marketing keeps the base seed's three, now with heads
+    expect(t.pods).toHaveLength(dept === 'marketing' ? 3 : 2);
+    for (const pod of t.pods) {
+      expect(pod.head, pod.name).not.toBeNull();
+      expect(t.members.filter((m) => m.podId === pod.id).length, pod.name).toBeGreaterThan(1);
+    }
+    expect(t.positions.length).toBeGreaterThanOrEqual(3);
+    expect(t.positions.length).toBeLessThanOrEqual(4);
+    expect(t.members.filter((m) => m.position !== null).length).toBeGreaterThan(2);
+    // every pod member reports to the pod's head (or is the head), except the one flagged
+    const heads = new Map(t.pods.map((pod) => [pod.id, pod.head?.id]));
+    const off = t.members.filter((m) => m.podId !== null && m.personId !== heads.get(m.podId) && m.managerId !== heads.get(m.podId));
+    const flagged = ORG_MISMATCHES.find((m) => m.dept === dept);
+    expect(off.map((m) => m.personId)).toEqual([seed.org.id(flagged?.person ?? '')]);
+    expect(t.members.filter((m) => m.podHeadMismatch).map((m) => m.personId)).toEqual(off.map((m) => m.personId));
+    // the one override: that person's manager, set by hand, with Keka's value (the pod head's address) for Reset to Keka
+    const overridden = t.members.filter((m) => m.overrides.length > 0);
+    expect(overridden.map((m) => m.personId)).toEqual(off.map((m) => m.personId));
+    expect(overridden[0]?.overrides).toEqual([expect.objectContaining({ field: 'manager', setByName: 'HR Admin A', kekaValue: `${flagged?.kekaManager}@synthetic.example` })]);
+  });
+
+  it('names only synthetic people and moves no reporting line', () => {
+    const keys = [...ORG_PODS.flatMap((p) => [p.head, ...p.members]), ...ORG_MISMATCHES.flatMap((m) => [m.person, m.kekaManager]), ...ORG_POSITIONS.flatMap((p) => p.holders)];
+    for (const key of keys) expect(seed.org.get(key).spec.key).toBe(key);
+    const ops = writePilot(seed.org).ops;
+    expect(ops.some((op) => op.table === 'reporting_line' || op.table === 'org_ancestor')).toBe(false);
   });
 });
 

@@ -1,10 +1,12 @@
-// The pilot's demo layer (pilot branch only; docs/dev/pilot.md): KPIs with their monthly notes and period ratings, and self feedback, for
+// The pilot's demo layer (pilot branch only; docs/dev/pilot.md): KPIs with their monthly notes and period ratings, self feedback, and the
+// org tree's pods, heads, positions and one override per department (pilot-org.ts), for
 // the synthetic people the base seed already has, with dates counted back from the as-of day (nothing is dated after it). It is written
 // on top of the base seed and applied after it, from its own file (`db/tools/seed.mjs --pilot` writes seed-pilot.sql); the base seed is
 // unchanged. Every free text is sealed (`_ct`), so every row of the layer is in the content tier. Synthetic and deterministic: ids come
 // from seedId, text from pilot-text.ts, levels from a fixed plan. Role labels only.
 import { addMonths, periodIdOf, periodOf, type PilotPeriodKind } from '../../packages/contracts/api/pilot-periods.ts';
 import { rng, seedId } from './ids.ts';
+import { writeOrgTree } from './pilot-org.ts';
 import type { Org } from './org.ts';
 import { NOTES, OTHER_PRODUCT, OTHER_TECH, PRODUCT_ASSIGNED, PRODUCT_OWN, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT, TECH_ASSIGNED, TECH_OWN, type KpiText } from './pilot-text.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
@@ -247,5 +249,6 @@ export function writePilot(org: Org): SeedWriter {
   const w = new SeedWriter();
   writeKpis(w, org);
   writeSelfFeedback(w, org);
+  writeOrgTree(w, org);
   return w;
 }
