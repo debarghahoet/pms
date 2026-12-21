@@ -252,7 +252,8 @@ export async function assignMember(
       if (!(await isActivePerson(ctx, newManagerId))) throw invalid(['managerId'], 'manager_not_found');
       if (await wouldCycle(ctx, personId, newManagerId)) throw invalid(['managerId'], 'manager_cycle');
     }
-  } else if (podChanged && body.managerId === undefined && wantedPodId !== null && !cur.overrides.has('manager')) {
+  } else if (podChanged && wantedPodId !== null && !cur.overrides.has('manager')) {
+    // (the dialog sends every field on every save, so "manager not changed" is the test, not "manager not sent")
     const head = await podHeadOf(ctx, wantedPodId);
     if (head !== null && head !== personId && head !== cur.managerId && (await isActivePerson(ctx, head)) && !(await wouldCycle(ctx, personId, head))) newManagerId = head;
   }

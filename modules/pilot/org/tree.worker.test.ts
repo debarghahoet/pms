@@ -142,6 +142,12 @@ describe('M8: the pod’s head is its members’ manager', () => {
     expect(await managerOf(newcomer)).toBe(head);
     expect(await overrides(newcomer)).toEqual(['pod']);
 
+    // the dialog sends every field on every save: the manager it sends is the current one, so the pod's head still wins
+    const sends = await add('M8 Sends All', { departmentId: dept, managerId: other });
+    const all = await assign(sends, { departmentId: dept, podId: pod.id, managerId: other, positionId: null, designation: null });
+    expect(all.overriddenFields).toEqual(['pod']);
+    expect(await managerOf(sends)).toBe(head);
+
     const head2 = await add('M8 Second Manager', { departmentId: dept });
     await api('API-392', { params: { id: pod.id }, body: { headPersonId: head2 } });
     expect(await managerOf(m1)).toBe(head2);
@@ -298,6 +304,20 @@ describe('API-399 is the same write as Deactivate', () => {
     expect((await rows(`SELECT 1 FROM ws_activity WHERE entity_id = ?1 AND action = 'deactivated'`, other)).length).toBe(1);
     await expect(api('API-399', { params: { personId: other } })).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
     await expect(api('API-399', { params: { personId: org.admin.id } })).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
+  });
+});
+
+describe('the last admin', () => {
+  it('cannot be slashed away by two admins at the same moment', async () => {
+    const dept = await addDept('Last admin');
+    const other = await add('LA Other Admin', { departmentId: dept });
+    await peopleApi('API-307', { params: { id: other }, body: { admin: true } });
+    // keep exactly two admins: the test admin and the other one
+    const ctxOther = await org.ctx(other, { env: PILOT });
+    const rival = withRivalBeforeWrite(await admin(), () => call(pilotOrgEndpoints, 'API-399', ctxOther, { params: { personId: org.admin.id } }));
+    await expect(call(pilotOrgEndpoints, 'API-399', rival, { params: { personId: other } })).rejects.toMatchObject({ details: { refusal: 'last_admin' } });
+    expect((await rows<{ status: string }>(`SELECT status FROM person WHERE id = ?1`, org.admin.id))[0]?.status).toBe('exited');
+    await rows(`UPDATE person SET status = 'active', exited_on = NULL, version = version + 1 WHERE id = ?1`, org.admin.id);
   });
 });
 
