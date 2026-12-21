@@ -36,6 +36,11 @@ name = "RL_SIGNIN"
 namespace_id = "2003"
 simple = { limit = 60, period = 60 }
 
+[[ratelimits]]
+name = "RL_WEBHOOK"                          # the Keka webhook: 120 a minute per client address
+namespace_id = "2004"
+simple = { limit = 120, period = 60 }
+
 [observability]
 enabled = true
 head_sampling_rate = 1
@@ -52,3 +57,4 @@ OIDC_CLIENT_ID = "<set by deploy-pilot from OIDC_CLIENT_ID>"
 PRODUCT = "pilot"
 # Secrets (wrangler secret put --config apps/pms-web/wrangler.pilot.toml; never in files): CONTENT_KEK_V1,
 # COOKIE_KEY, SESSION_PEPPER, PERSONA_ACCESS_CODE (32+ characters), OIDC_CLIENT_SECRET, BOOTSTRAP_ADMIN_EMAIL.
+# Optional Keka integration secrets: KEKA_CLIENT_ID, KEKA_CLIENT_SECRET, KEKA_API_KEY, KEKA_COMPANY_URL, KEKA_WEBHOOK_KEY.

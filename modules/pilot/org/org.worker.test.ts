@@ -1,11 +1,10 @@
 // Tests for pilot org tree, pods, configurable department-level positions, manual Keka overrides (D-P5),
-// slash-and-reparent rule (D-P3), and Keka webhook ingestion (D10 pilot exception).
+// slash-and-reparent rule (D-P3), (the Keka webhook's tests are keka.worker.test.ts).
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { PilotKekaEventItem, PilotOrgPodDeleteResult, PilotOrgSlashResult, PilotOrgTreeResponse, PilotOrgUnitNode, PilotPosition } from '@pms/contracts/api';
+import type { PilotOrgPodDeleteResult, PilotOrgSlashResult, PilotOrgTreeResponse, PilotOrgUnitNode, PilotPosition } from '@pms/contracts/api';
 import { addDepartment, addLine, addPerson, call, createTestOrg, rows, type TestOrg } from '../../workspace/core/testkit.ts';
 import { pilotOrgEndpoints } from './endpoints.ts';
-import { ingestKekaWebhook, verifyKekaSignature } from './keka.ts';
 
 let org: TestOrg;
 let deptId: string;
@@ -159,88 +158,5 @@ describe('slash-and-reparent rule (D-P3)', () => {
 
     const tree = await call<PilotOrgTreeResponse>(pilotOrgEndpoints, 'API-390', await adminCtx(), { query: { departmentId: ownDept } });
     expect(tree.unassignedIds).toContain(sub.id);
-  });
-});
-
-describe('Keka webhook ingestion & manual override protection (D-P5)', () => {
-  it('verifies HMAC signatures and bearer tokens safely', async () => {
-    const secret = 'test-webhook-secret-123456';
-    const body = '{"eventType":"employee.created"}';
-    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-    expect(await verifyKekaSignature(secret, body, new Headers({ 'x-keka-signature': `sha256=${sig}` }))).toBe(true);
-    expect(await verifyKekaSignature(secret, body, new Headers({ 'x-keka-signature': 'sha256=bad' }))).toBe(false);
-    expect(await verifyKekaSignature(secret, body, new Headers({ authorization: `Bearer ${secret}` }))).toBe(true);
-    expect(await verifyKekaSignature(secret, body, new Headers())).toBe(false);
-  });
-
-  it('creates employees, skips overridden fields while storing keka_value, replays idempotently, and slashes on exit', async () => {
-    const deptRows = await rows<{ name: string }>(`SELECT name FROM org_unit WHERE id = ?1`, deptId);
-    const deptName = deptRows[0]!.name;
-
-    const freshKekaCtx = async () => ({ ...(await adminCtx()), actor: { personId: 'system-keka', isAdmin: true, personRef: 'system-keka' } });
-    const created = await ingestKekaWebhook(await freshKekaCtx(), '{"e":1}', {
-      eventId: 'evt-create-1',
-      eventType: 'employee.created',
-      employee: {
-        id: 'keka-101',
-        email: 'keka.newbie@synthetic.example',
-        displayName: 'Keka Newbie',
-        designation: 'Engineer I',
-        department: deptName,
-      },
-    });
-    expect(created.status).toBe('applied');
-
-    // Duplicate replay
-    const dup = await ingestKekaWebhook(await freshKekaCtx(), '{"e":1}', { eventId: 'evt-create-1', eventType: 'employee.created' });
-    expect(dup.status).toBe('duplicate');
-
-    const [newbie] = await rows<{ id: string }>(`SELECT id FROM person WHERE hr_system_id = 'keka-101'`);
-    expect(newbie).toBeDefined();
-
-    // Admin manually overrides designation
-    await call(pilotOrgEndpoints, 'API-397', await adminCtx(), {
-      params: { personId: newbie!.id },
-      body: { designation: 'Tech Lead (Manual)', overrideReason: 'Pilot role' },
-    });
-
-    // Keka sends update with different designation -> MUST be skipped & stored in keka_value
-    const skipped = await ingestKekaWebhook(await freshKekaCtx(), '{"e":2}', {
-      eventId: 'evt-update-1',
-      eventType: 'employee.updated',
-      employee: { id: 'keka-101', designation: 'Engineer II' },
-    });
-    expect(skipped.status).toBe('skipped_override');
-
-    const [afterSkip] = await rows<{ designation: string }>(`SELECT designation FROM person WHERE id = ?1`, newbie!.id);
-    expect(afterSkip?.designation).toBe('Tech Lead (Manual)');
-
-    const [ovr] = await rows<{ keka_value: string }>(
-      `SELECT keka_value FROM pilot_org_override WHERE person_id = ?1 AND field = 'designation'`,
-      newbie!.id,
-    );
-    expect(ovr?.keka_value).toBe('Engineer II');
-
-    // Admin resets override & applies Keka value
-    const reset = await call<{ ok: true; appliedKeka: boolean }>(pilotOrgEndpoints, 'API-398', await adminCtx(), {
-      params: { personId: newbie!.id },
-      body: { field: 'designation', applyKeka: true },
-    });
-    expect(reset.appliedKeka).toBe(true);
-    const [afterReset] = await rows<{ designation: string }>(`SELECT designation FROM person WHERE id = ?1`, newbie!.id);
-    expect(afterReset?.designation).toBe('Engineer II');
-
-    // Exit event triggers slash
-    const exited = await ingestKekaWebhook(await freshKekaCtx(), '{"e":3}', {
-      eventId: 'evt-exit-1',
-      eventType: 'employee.exited',
-      employee: { id: 'keka-101' },
-    });
-    expect(exited.status).toBe('applied');
-
-    const events = await call<{ items: PilotKekaEventItem[] }>(pilotOrgEndpoints, 'API-400', await adminCtx(), { query: {} });
-    expect(events.items.length).toBeGreaterThanOrEqual(3);
   });
 });

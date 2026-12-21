@@ -1,0 +1,413 @@
+// The Keka integration: the token client, applying an employee's current state (create, update, override, exit, the last
+// admin), and the dry-run sync report. Synthetic people only; Keka is a fake behind `fetch`.
+import { env } from 'cloudflare:test';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { type PilotKekaEventItem, PilotKekaSyncReport } from '@pms/contracts/api';
+import { addDepartment, call, createTestOrg, rows, type TestOrg } from '../../workspace/core/testkit.ts';
+import { pilotOrgEndpoints } from './endpoints.ts';
+import { ingestKekaEvent } from './keka.ts';
+import { createKekaClient, kekaConfig, KekaError, resetKekaTokenCache } from './keka-client.ts';
+import { asSystem, fakeKeka, type FakeKeka, KEKA_ENV, kekaEmployee } from './keka-fakes.ts';
+import { previewKekaSync } from './keka-sync.ts';
+
+let org: TestOrg;
+let deptA: string;
+let deptB: string;
+
+const config = () => {
+  const c = kekaConfig(KEKA_ENV);
+  if (c === null) throw new Error('config');
+  return c;
+};
+
+beforeAll(async () => {
+  org = await createTestOrg();
+  deptA = org.departments.a;
+  deptB = org.departments.b;
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE org_unit SET name = 'Engineering', version = version + 1 WHERE id = ?1`).bind(deptA),
+    env.DB.prepare(`UPDATE org_unit SET name = 'Sales', version = version + 1 WHERE id = ?1`).bind(deptB),
+    env.DB.prepare(`UPDATE person SET hr_system_id = 'K-MGR-A', version = version + 1 WHERE id = ?1`).bind(org.managerA.id),
+    env.DB.prepare(`UPDATE person SET hr_system_id = 'K-MGR-B', version = version + 1 WHERE id = ?1`).bind(org.managerB.id),
+    env.DB.prepare(`UPDATE person SET hr_system_id = 'K-HEAD', version = version + 1 WHERE id = ?1`).bind(org.head.id),
+  ]);
+});
+
+beforeEach(() => resetKekaTokenCache());
+
+async function systemCtx() {
+  return asSystem(await org.ctx(org.admin));
+}
+
+async function deliver(keka: FakeKeka, eventType: string, employeeId: string) {
+  return ingestKekaEvent(await systemCtx(), createKekaClient(config(), { fetch: keka.fetch }), { employeeId, eventType });
+}
+
+const personBy = async (hr: string) => (await rows<{ id: string; status: string; department_id: string | null; hr_system_id: string }>(`SELECT id, status, department_id, hr_system_id FROM person WHERE hr_system_id = ?1`, hr))[0];
+const managerOf = async (personId: string) =>
+  (await rows<{ manager_person_id: string }>(`SELECT manager_person_id FROM reporting_line WHERE person_id = ?1 AND kind = 'primary' AND voided_at IS NULL AND valid_to IS NULL ORDER BY valid_from DESC LIMIT 1`, personId))[0]?.manager_person_id;
+const eventsFor = (hr: string) => rows<{ status: string; summary: string; details_json: string; event_id: string }>(`SELECT status, summary, details_json, event_id FROM pilot_keka_event WHERE hr_system_id = ?1 ORDER BY received_at, rowid`, hr);
+
+describe('the token client', () => {
+  it('asks for a token the way Keka documents, keeps it until near its end, and asks again after', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('E1', kekaEmployee('E1'));
+    let now = 1_000_000;
+    const client = createKekaClient(config(), { fetch: keka.fetch, nowMs: () => now });
+    await client.get('/hris/employees/E1');
+    await client.get('/hris/employees/E1');
+    expect(keka.tokenCount()).toBe(1);
+    const form = new URLSearchParams(keka.tokenBodies[0]);
+    expect(Object.fromEntries(form)).toEqual({ grant_type: 'kekaapi', scope: 'kekaapi', client_id: 'client-id-test', client_secret: 'client-secret-test', api_key: 'api-key-test' });
+    expect(keka.authHeaders).toEqual(['Bearer token-1', 'Bearer token-1']);
+    expect(keka.calls[1]).toBe('GET https://acme.keka.com/api/v1/hris/employees/E1');
+    now += (86400 - 121) * 1000; // inside the margin: still kept
+    await client.get('/hris/employees/E1');
+    expect(keka.tokenCount()).toBe(1);
+    now += 5_000; // past the margin: a new one
+    await client.get('/hris/employees/E1');
+    expect(keka.tokenCount()).toBe(2);
+    expect(keka.authHeaders.at(-1)).toBe('Bearer token-2');
+  });
+
+  it('on a 401 fetches a new token once, and a second 401 is an error, not a loop', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('E1', kekaEmployee('E1'));
+    const client = createKekaClient(config(), { fetch: keka.fetch });
+    await client.get('/hris/employees/E1');
+    keka.queue.push({ status: 401 });
+    await client.get('/hris/employees/E1');
+    expect(keka.tokenCount()).toBe(2);
+    expect(keka.authHeaders.at(-1)).toBe('Bearer token-2');
+    keka.queue.push({ status: 401 }, { status: 401 });
+    await expect(client.get('/hris/employees/E1')).rejects.toMatchObject({ code: 'unauthorized' });
+    expect(keka.tokenCount()).toBe(3);
+  });
+
+  it('waits out a short 429 once, and fails a long or repeated one as retryable', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('E1', kekaEmployee('E1'));
+    const slept: number[] = [];
+    const client = createKekaClient(config(), { fetch: keka.fetch, sleep: async (ms) => void slept.push(ms) });
+    keka.queue.push({ status: 429, headers: { 'retry-after': '1' } });
+    await client.get('/hris/employees/E1');
+    expect(slept).toEqual([1000]);
+    keka.queue.push({ status: 429, headers: { 'retry-after': '60' } });
+    const long = await client.get('/hris/employees/E1').catch((e: unknown) => e);
+    expect(long).toBeInstanceOf(KekaError);
+    expect(long).toMatchObject({ code: 'rate_limited', retryable: true });
+    keka.queue.push({ status: 429, headers: { 'retry-after': '1' } }, { status: 429, headers: { 'retry-after': '1' } });
+    await expect(client.get('/hris/employees/E1')).rejects.toMatchObject({ code: 'rate_limited' });
+  });
+
+  it('refuses an http address and a missing credential, and never puts a credential in an error', async () => {
+    expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'http://acme.keka.com' })).toBeNull();
+    expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'not a url' })).toBeNull();
+    expect(kekaConfig({ ...KEKA_ENV, KEKA_API_KEY: '  ' })).toBeNull();
+    expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'https://acme.keka.com/some/path?x=1' })?.companyOrigin).toBe('https://acme.keka.com');
+    expect(kekaConfig({ ...KEKA_ENV, KEKA_COMPANY_URL: 'https://acme.kekademo.com' })?.tokenUrl).toBe('https://login.kekademo.com/connect/token');
+    const refused = createKekaClient(config(), { fetch: (async () => new Response('{"error":"invalid_client","client_secret":"client-secret-test"}', { status: 400 })) as typeof fetch });
+    const err = await refused.get('/hris/employees/E1').catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: 'token_refused' });
+    expect(JSON.stringify([String((err as Error).message), (err as Error).stack])).not.toContain('client-secret-test');
+  });
+});
+
+describe('applying an employee', () => {
+  it('creates a new employee who can sign in, with department, manager and one system audit', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-100', kekaEmployee('K-100', { department: 'Engineering', reportsTo: 'K-MGR-A', name: 'New Joiner One' }));
+    const out = await deliver(keka, 'Employee Added', 'K-100');
+    expect(out).toMatchObject({ status: 'applied', ignored: false });
+    const p = await personBy('K-100');
+    expect(p).toMatchObject({ status: 'active', department_id: deptA });
+    expect(await managerOf(p!.id)).toBe(org.managerA.id);
+    // the way sign-in finds people: a person_ref, an unbound identity link and an open employment period
+    expect((await rows(`SELECT 1 FROM person_ref WHERE person_id = ?1`, p!.id)).length).toBe(1);
+    expect((await rows(`SELECT 1 FROM identity_link WHERE person_id = ?1 AND state = 'unbound'`, p!.id)).length).toBe(1);
+    expect((await rows(`SELECT 1 FROM employment_period WHERE person_id = ?1 AND exited_on IS NULL`, p!.id)).length).toBe(1);
+    const audits = await rows<{ actor_type: string; actor_person_ref: string | null; session_id_hash: string | null; basis: string | null }>(
+      `SELECT actor_type, actor_person_ref, session_id_hash, basis FROM audit_event WHERE action = 'pilot.keka.ingest' AND subject_person_ref = (SELECT ref FROM person_ref WHERE person_id = ?1)`,
+      p!.id,
+    );
+    expect(audits).toEqual([{ actor_type: 'system', actor_person_ref: null, session_id_hash: null, basis: null }]);
+    const [ev] = await eventsFor('K-100');
+    expect(ev).toMatchObject({ status: 'applied' });
+  });
+
+  it('is idempotent: the same event again changes nothing', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-100', kekaEmployee('K-100', { department: 'Engineering', reportsTo: 'K-MGR-A' }));
+    const before = await rows(`SELECT 1 FROM person`);
+    const again = await deliver(keka, 'employee.added', 'K-100');
+    expect(again).toMatchObject({ status: 'applied', summary: 'Already up to date.' });
+    expect((await rows(`SELECT 1 FROM person`)).length).toBe(before.length);
+    expect((await rows(`SELECT 1 FROM reporting_line WHERE person_id = ?1 AND voided_at IS NULL AND valid_to IS NULL`, (await personBy('K-100'))!.id)).length).toBe(1);
+  });
+
+  it('moves department and manager on an update', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-100', kekaEmployee('K-100', { department: 'Sales', reportsTo: 'K-MGR-B' }));
+    const out = await deliver(keka, 'EMPLOYEE_UPDATED', 'K-100');
+    expect(out.status).toBe('applied');
+    const p = (await personBy('K-100'))!;
+    expect(p.department_id).toBe(deptB);
+    expect(await managerOf(p.id)).toBe(org.managerB.id);
+    const chain = await rows<{ ancestor_id: string }>(`SELECT ancestor_id FROM org_ancestor WHERE descendant_id = ?1`, p.id);
+    expect(chain.map((r) => r.ancestor_id)).toEqual(expect.arrayContaining([p.id, org.managerB.id, org.head.id]));
+    expect(chain.map((r) => r.ancestor_id)).not.toContain(org.managerA.id);
+  });
+
+  it('skips a field an admin overrode, keeps Keka\'s value beside it, and says so', async () => {
+    const keka = fakeKeka();
+    const p = (await personBy('K-100'))!;
+    await call(pilotOrgEndpoints, 'API-397', await org.ctx(org.admin), { params: { personId: p.id }, body: { managerId: org.managerA.id, overrideReason: 'manual' } });
+    keka.employees.set('K-100', kekaEmployee('K-100', { department: 'Sales', reportsTo: 'K-MGR-B' }));
+    const out = await deliver(keka, 'employee.updated', 'K-100');
+    expect(out).toMatchObject({ status: 'skipped_override' });
+    expect(await managerOf(p.id)).toBe(org.managerA.id);
+    const [o] = await rows<{ keka_value: string }>(`SELECT keka_value FROM pilot_org_override WHERE person_id = ?1 AND field = 'manager'`, p.id);
+    expect(o?.keka_value).toBe('K-MGR-B');
+    const [ev] = (await eventsFor('K-100')).slice(-1);
+    expect(JSON.parse(ev!.details_json)).toMatchObject({ skippedOverrides: ['manager'] });
+  });
+
+  it('flags a manager we do not have and a department we do not have, creating neither', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-110', kekaEmployee('K-110', { department: 'Engineering', reportsTo: 'K-NOBODY' }));
+    keka.employees.set('K-111', kekaEmployee('K-111', { department: 'Underwater Basket Weaving', reportsTo: 'K-MGR-A' }));
+    const depts = (await rows(`SELECT 1 FROM org_unit WHERE kind = 'department'`)).length;
+    const a = await deliver(keka, 'employee.added', 'K-110');
+    const b = await deliver(keka, 'employee.added', 'K-111');
+    expect(a.status).toBe('needs_review');
+    expect(b.status).toBe('needs_review');
+    const pa = (await personBy('K-110'))!;
+    expect(await managerOf(pa.id)).toBeUndefined();
+    expect((await personBy('K-111'))!.department_id).toBeNull();
+    expect((await rows(`SELECT 1 FROM org_unit WHERE kind = 'department'`)).length).toBe(depts);
+    expect(JSON.parse((await eventsFor('K-110'))[0]!.details_json).flags).toEqual(['manager_unmatched']);
+    expect(JSON.parse((await eventsFor('K-111'))[0]!.details_json).flags).toEqual(['department_unmatched']);
+    // an update that names an unknown manager changes nothing and flags it
+    keka.employees.set('K-110', kekaEmployee('K-110', { department: 'Engineering', reportsTo: 'K-STILL-NOBODY' }));
+    expect((await deliver(keka, 'employee.updated', 'K-110')).status).toBe('needs_review');
+  });
+
+  it('does not make a cycle', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-520', kekaEmployee('K-520', { department: 'Engineering', reportsTo: 'K-MGR-A' }));
+    await deliver(keka, 'employee.added', 'K-520');
+    // Keka now says Manager A reports to the person who reports to Manager A
+    keka.employees.set('K-MGR-A', kekaEmployee('K-MGR-A', { email: org.managerA.email, department: 'Engineering', reportsTo: 'K-520' }));
+    const out = await deliver(keka, 'employee.updated', 'K-MGR-A');
+    expect(out.status).toBe('needs_review');
+    expect(await managerOf(org.managerA.id)).toBe(org.head.id);
+  });
+
+  it('links a person by work address only when they have no Keka id, and never re-links', async () => {
+    const keka = fakeKeka();
+    const [row] = await rows<{ id: string }>(`SELECT id FROM person WHERE work_email = ?1`, org.reportB1.email);
+    keka.employees.set('K-200', kekaEmployee('K-200', { email: org.reportB1.email, department: 'Sales', reportsTo: 'K-MGR-B' }));
+    expect((await deliver(keka, 'employee.added', 'K-200')).status).toBe('applied');
+    expect((await personBy('K-200'))!.id).toBe(row!.id);
+    // now linked to K-200: a different Keka id with the same address is refused
+    keka.employees.set('K-201', kekaEmployee('K-201', { email: org.reportB1.email }));
+    const clash = await deliver(keka, 'employee.added', 'K-201');
+    expect(clash.status).toBe('needs_review');
+    expect(await personBy('K-201')).toBeUndefined();
+    expect((await personBy('K-200'))!.id).toBe(row!.id);
+  });
+
+  it('refuses an address outside the allowed domains, as needs_review', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-300', kekaEmployee('K-300', { email: 'someone@elsewhere.test' }));
+    const out = await deliver(keka, 'employee.added', 'K-300');
+    expect(out.status).toBe('needs_review');
+    expect(await personBy('K-300')).toBeUndefined();
+  });
+
+  it('holds a department move that would strand a pod', async () => {
+    const keka = fakeKeka();
+    const ctx = await org.ctx(org.admin);
+    const { pod } = await call<{ pod: { id: string } }>(pilotOrgEndpoints, 'API-391', ctx, { body: { departmentId: deptB, name: 'Pod One' } });
+    const p = (await personBy('K-100'))!;
+    await call(pilotOrgEndpoints, 'API-397', ctx, { params: { personId: p.id }, body: { podId: pod.id } });
+    keka.employees.set('K-100', kekaEmployee('K-100', { department: 'Engineering', reportsTo: 'K-MGR-A' }));
+    const out = await deliver(keka, 'employee.updated', 'K-100');
+    expect(out.status).toBe('needs_review');
+    const [ev] = (await eventsFor('K-100')).slice(-1);
+    expect(JSON.parse(ev!.details_json).flags).toEqual(['department_move_blocked']);
+    expect((await personBy('K-100'))!.department_id).toBe(deptB);
+  });
+
+  it('keeps a skipped department in a form "Reset to Keka" can apply', async () => {
+    const keka = fakeKeka();
+    const ctx = await org.ctx(org.admin);
+    await env.DB.prepare(`UPDATE person SET hr_system_id = 'K-RA2', version = version + 1 WHERE id = ?1`).bind(org.reportA2.id).run();
+    // the admin's own choice, a real move (Assign stamps an override only on a field it changes)
+    const ops = await addDepartment('Operations');
+    await call(pilotOrgEndpoints, 'API-397', ctx, { params: { personId: org.reportA2.id }, body: { departmentId: ops } });
+    keka.employees.set('K-RA2', kekaEmployee('K-RA2', { email: org.reportA2.email, department: 'Sales' }));
+    expect((await deliver(keka, 'employee.updated', 'K-RA2')).status).toBe('skipped_override');
+    const [o] = await rows<{ keka_value: string }>(`SELECT keka_value FROM pilot_org_override WHERE person_id = ?1 AND field = 'department'`, org.reportA2.id);
+    expect(o?.keka_value).toBe('Sales');
+    const reset = await call<{ appliedKeka: boolean }>(pilotOrgEndpoints, 'API-398', ctx, { params: { personId: org.reportA2.id }, body: { field: 'department', applyKeka: true } });
+    expect(reset.appliedKeka).toBe(true);
+    expect((await personBy('K-RA2'))!.department_id).toBe(deptB);
+  });
+
+  it('records an event type it does not know as ignored, without asking Keka', async () => {
+    const keka = fakeKeka();
+    const out = await deliver(keka, 'Employee Birthday', 'K-100');
+    expect(out).toMatchObject({ status: 'needs_review', ignored: true });
+    expect(keka.calls).toEqual([]);
+    const [ev] = (await eventsFor('K-100')).slice(-1);
+    expect(JSON.parse(ev!.details_json)).toMatchObject({ ignored: true });
+    expect(ev!.summary.startsWith('Ignored:')).toBe(true);
+  });
+});
+
+describe('exits', () => {
+  it('deactivates the person and moves their reports up', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-400', kekaEmployee('K-400', { department: 'Engineering', reportsTo: 'K-MGR-A' }));
+    keka.employees.set('K-401', kekaEmployee('K-401', { department: 'Engineering', reportsTo: 'K-400' }));
+    await deliver(keka, 'employee.added', 'K-400');
+    await deliver(keka, 'employee.added', 'K-401');
+    const [mid, leaf] = [(await personBy('K-400'))!, (await personBy('K-401'))!];
+    expect(await managerOf(leaf.id)).toBe(mid.id);
+    keka.employees.set('K-400', kekaEmployee('K-400', { relieved: true, reportsTo: 'K-MGR-A' }));
+    const out = await deliver(keka, 'Employee Exited', 'K-400');
+    expect(out.status).toBe('applied');
+    expect((await personBy('K-400'))!.status).toBe('exited');
+    expect(await managerOf(leaf.id)).toBe(org.managerA.id);
+    // the same event again: already done
+    expect((await deliver(keka, 'Employee Exited', 'K-400')).summary).toBe('Already deactivated.');
+    const audits = await rows<{ actor_type: string }>(`SELECT actor_type FROM audit_event WHERE action = 'pilot.keka.ingest' AND subject_person_ref = (SELECT ref FROM person_ref WHERE person_id = ?1)`, mid.id);
+    expect(audits.map((a) => a.actor_type)).toEqual(['system', 'system']); // the creation and the exit
+  });
+
+  it('holds the last admin\'s exit for a person', async () => {
+    const keka = fakeKeka();
+    await env.DB.prepare(`UPDATE person SET hr_system_id = 'K-ADMIN', version = version + 1 WHERE id = ?1`).bind(org.admin.id).run();
+    keka.employees.set('K-ADMIN', kekaEmployee('K-ADMIN', { email: org.admin.email, relieved: true }));
+    const out = await deliver(keka, 'employee.exited', 'K-ADMIN');
+    expect(out.status).toBe('needs_review');
+    expect((await personBy('K-ADMIN'))!.status).toBe('active');
+  });
+
+  it('does not deactivate when the event and Keka disagree, and flags a rehire', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-100', kekaEmployee('K-100', { department: 'Engineering' }));
+    expect((await deliver(keka, 'employee.exited', 'K-100')).status).toBe('needs_review');
+    expect((await personBy('K-100'))!.status).toBe('active');
+    keka.employees.set('K-100', kekaEmployee('K-100', { relieved: true }));
+    expect((await deliver(keka, 'employee.updated', 'K-100')).status).toBe('needs_review');
+    expect((await personBy('K-100'))!.status).toBe('active');
+    // exited here, working again in Keka
+    keka.employees.set('K-400', kekaEmployee('K-400', { department: 'Engineering' }));
+    const back = await deliver(keka, 'employee.updated', 'K-400');
+    expect(back.status).toBe('needs_review');
+    expect((await personBy('K-400'))!.status).toBe('exited');
+  });
+
+  it('records a relieved person who was never here as nothing to do', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-999', kekaEmployee('K-999', { relieved: true }));
+    expect((await deliver(keka, 'employee.exited', 'K-999')).status).toBe('applied');
+    expect(await personBy('K-999')).toBeUndefined();
+  });
+});
+
+describe('failures', () => {
+  it('records a Keka failure as failed with a generic summary, and the retry applies it', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-500', kekaEmployee('K-500', { department: 'Sales', reportsTo: 'K-MGR-B' }));
+    keka.queue.push({ status: 500 });
+    const first = await deliver(keka, 'employee.added', 'K-500');
+    expect(first.status).toBe('failed');
+    expect(await personBy('K-500')).toBeUndefined();
+    const second = await deliver(keka, 'employee.added', 'K-500');
+    expect(second.status).toBe('applied');
+    const evs = await eventsFor('K-500');
+    expect(evs.map((e) => e.status)).toEqual(['failed', 'applied']);
+    expect(new Set(evs.map((e) => e.event_id)).size).toBe(2); // never "a duplicate"
+    expect(evs[0]!.summary).not.toMatch(/500|Error|boom/);
+  });
+
+  it('records a failed write in a second write, then the retry succeeds', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-510', kekaEmployee('K-510', { department: 'Sales', reportsTo: 'K-MGR-B' }));
+    const base = await systemCtx();
+    let tripped = false;
+    const db = new Proxy(base.db, {
+      get(target, key) {
+        if (key === 'batch') {
+          return async (stmts: D1PreparedStatement[]) => {
+            if (!tripped && stmts.length > 3) {
+              tripped = true;
+              throw new Error('boom: disk on fire');
+            }
+            return target.batch(stmts);
+          };
+        }
+        const v = Reflect.get(target, key) as unknown;
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    });
+    const out = await ingestKekaEvent({ ...base, db }, createKekaClient(config(), { fetch: keka.fetch }), { employeeId: 'K-510', eventType: 'employee.added' });
+    expect(tripped).toBe(true);
+    expect(out.status).toBe('failed');
+    expect(out.summary).not.toContain('boom');
+    expect(await personBy('K-510')).toBeUndefined();
+    expect((await eventsFor('K-510')).map((e) => e.status)).toEqual(['failed']);
+    expect((await deliver(keka, 'employee.added', 'K-510')).status).toBe('applied');
+    expect((await eventsFor('K-510')).map((e) => e.status)).toEqual(['failed', 'applied']);
+  });
+
+  it('lists the events for an admin (API-400) and refuses anyone else', async () => {
+    const list = await call<{ items: PilotKekaEventItem[] }>(pilotOrgEndpoints, 'API-400', await org.ctx(org.admin), { query: { limit: '200' } });
+    expect(list.items.length).toBeGreaterThan(10);
+    expect(new Set(list.items.map((i) => i.status))).toEqual(new Set(['applied', 'skipped_override', 'needs_review', 'failed']));
+    await expect(call(pilotOrgEndpoints, 'API-400', await org.ctx(org.managerA), { query: {} })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
+describe('the dry-run sync report (API-403)', () => {
+  it('reports what an apply would do, over every page, and changes nothing', async () => {
+    const keka = fakeKeka();
+    keka.departments = [
+      { id: 'kd-Engineering', name: 'Engineering', parentId: null, isArchived: false },
+      { id: 'kd-Marketing', name: 'Marketing', parentId: null, isArchived: false },
+      { id: 'kd-Old', name: 'Old Dept', parentId: null, isArchived: true },
+    ];
+    keka.list = [
+      kekaEmployee('K-MGR-A', { email: org.managerA.email, department: 'Engineering' }), // unchanged
+      kekaEmployee('K-600', { department: 'Engineering', reportsTo: 'K-MGR-A' }), // create
+      kekaEmployee('K-601', { department: 'Marketing', reportsTo: 'K-MGR-A' }), // create, department missing -> review
+      kekaEmployee('K-602', { reportsTo: 'K-GHOST' }), // manager unknown -> review
+      kekaEmployee('K-100', { department: 'Engineering', reportsTo: 'K-MGR-A' }), // pod/override held -> review
+      ...Array.from({ length: 205 }, (_, i) => kekaEmployee(`K-7${String(i).padStart(3, '0')}`, { department: 'Engineering' })),
+    ];
+    const before = (await rows(`SELECT 1 FROM person`)).length;
+    const events = (await rows(`SELECT 1 FROM pilot_keka_event`)).length;
+    const report = PilotKekaSyncReport.parse(await previewKekaSync(asSystem(await org.ctx(org.admin)), { fetch: keka.fetch }));
+    expect(report).toMatchObject({ dryRun: true, truncated: false });
+    expect(report.departments).toEqual({ inKeka: 2, matched: 1, missing: ['Marketing'] });
+    expect(report.people.inKeka).toBe(210);
+    expect(report.people).toMatchObject({ create: 206, unchanged: 1, review: 3 });
+    expect(report.items.find((i) => i.hrSystemId === 'K-601')).toMatchObject({ action: 'review', flags: ['department_unmatched'] });
+    expect(report.items.find((i) => i.hrSystemId === 'K-602')).toMatchObject({ action: 'review', flags: ['manager_unmatched'] });
+    expect(keka.calls.filter((c) => c.includes('/hris/employees?')).length).toBe(2); // 210 people: two pages of 200
+    expect((await rows(`SELECT 1 FROM person`)).length).toBe(before);
+    expect((await rows(`SELECT 1 FROM pilot_keka_event`)).length).toBe(events);
+  });
+
+  it('is for admins, needs Keka\'s credentials, and answers 502 when Keka does', async () => {
+    await expect(previewKekaSync({ ...(await org.ctx(org.managerA)), env: KEKA_ENV })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const noCreds = { ...(await org.ctx(org.admin)), env: {} };
+    await expect(previewKekaSync(noCreds)).rejects.toMatchObject({ code: 'CONFLICT_STATE' });
+    const keka = fakeKeka();
+    keka.queue.push({ status: 500 });
+    await expect(previewKekaSync(asSystem(await org.ctx(org.admin)), { fetch: keka.fetch })).rejects.toMatchObject({ code: 'UPSTREAM_UNAVAILABLE' });
+  });
+});

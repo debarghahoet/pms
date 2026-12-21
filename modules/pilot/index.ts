@@ -7,11 +7,11 @@ import { kpisEndpoints } from './kpis/endpoints.ts';
 import { pilotOrgEndpoints } from './org/endpoints.ts';
 import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
 
-export { ingestKekaWebhook, type KekaWebhookPayload, verifyKekaSignature } from './org/keka.ts';
+export { handleKekaWebhook, KEKA_WEBHOOK_KEY_MIN, kekaWebhookEnabled } from './org/keka-webhook.ts';
 
 /** Every pilot endpoint, each folder's table in turn. */
 export const PILOT_ENDPOINTS_SERVED: readonly WsRoute[] = [
   ...kpisEndpoints, // modules/pilot/kpis: API-370 to API-379
   ...selfFeedbackEndpoints, // modules/pilot/self-feedback: API-380 to API-385
-  ...pilotOrgEndpoints, // modules/pilot/org: API-390 to API-402
+  ...pilotOrgEndpoints, // modules/pilot/org: API-390 to API-402, and the Keka dry run API-403
 ];

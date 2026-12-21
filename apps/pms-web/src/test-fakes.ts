@@ -47,6 +47,7 @@ export interface TestEnv extends Bindings {
   RL_API: FakeLimiter;
   RL_SENSITIVE: FakeLimiter;
   RL_SIGNIN: FakeLimiter;
+  RL_WEBHOOK: FakeLimiter;
 }
 
 /** Bindings with fake limiters and fresh secrets; `more` overrides any of them. */
@@ -57,6 +58,7 @@ export function testEnv(db: D1Database, more: Partial<Bindings> = {}): TestEnv {
     RL_API: fakeLimiter(),
     RL_SENSITIVE: fakeLimiter(),
     RL_SIGNIN: fakeLimiter(),
+    RL_WEBHOOK: fakeLimiter(),
     APP_ORIGIN: ORIGIN,
     ALLOWED_HD: 'example.test',
     ENVIRONMENT: 'production',

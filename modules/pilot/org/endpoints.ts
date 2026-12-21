@@ -1,8 +1,9 @@
-// Pilot org tree endpoints (API-390 to API-402). Served only when PRODUCT = "pilot".
-import { PILOT_ORG_ENDPOINTS } from '@pms/contracts/api';
+// Pilot org tree endpoints (API-390 to API-402) and the Keka dry-run report (API-403). Served only when PRODUCT = "pilot".
+import { PILOT_KEKA_ENDPOINTS, PILOT_ORG_ENDPOINTS } from '@pms/contracts/api';
 import { endpoint, type WsRoute } from '@pms/workspace';
 import { assignMember, resetOverride, slashMember, slashPlan } from './assign.ts';
 import { listKekaEvents } from './keka.ts';
+import { previewKekaSync } from './keka-sync.ts';
 import { createPod, deletePod, podRemovalPlan, updatePod } from './pods.ts';
 import { createPosition, listPositions, updatePosition } from './positions.ts';
 import { readOrgTree } from './tree.ts';
@@ -23,4 +24,5 @@ export const pilotOrgEndpoints: readonly WsRoute[] = [
   endpoint(C['API-400'], (ctx, { query }) => listKekaEvents(ctx, query)),
   endpoint(C['API-401'], (ctx, { params }) => slashPlan(ctx, params.personId)),
   endpoint(C['API-402'], (ctx, { params }) => podRemovalPlan(ctx, params.id)),
+  endpoint(PILOT_KEKA_ENDPOINTS['API-403'], (ctx) => previewKekaSync(ctx)),
 ];
