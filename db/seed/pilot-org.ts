@@ -64,6 +64,11 @@ export function writeOrgTree(w: SeedWriter, org: Org): void {
   const made = ist(on, 10, 0);
   const hr = org.id('people.hr.admin.a');
   const podOfPerson = new Map<string, string>();
+  /** A Marketing person's pod in the base seed (the roster's `pod`), or none. */
+  const baseUnit = (key: string): string | null => {
+    const pod = org.get(key).spec.pod;
+    return pod === undefined ? null : org.podId[pod];
+  };
 
   for (const plan of ORG_PODS) {
     const unit = podIdOf(org, plan);
@@ -104,7 +109,7 @@ export function writeOrgTree(w: SeedWriter, org: Org): void {
           id: seedId('pilot_position_assignment', key, p.dept),
           person_id: org.id(key),
           department_id: org.deptId[p.dept],
-          org_unit_id: podOfPerson.get(key) ?? (key.startsWith('pod.') ? org.podId[key.charAt(4) as 'a' | 'b' | 'c'] : null),
+          org_unit_id: podOfPerson.get(key) ?? baseUnit(key),
           position_id: id,
           source: 'app',
           is_override: 0,

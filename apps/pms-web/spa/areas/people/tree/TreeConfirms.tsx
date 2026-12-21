@@ -1,10 +1,11 @@
 // The question the tree asks before it deactivates a person and moves their reports (removing a pod is RemovePodConfirm.tsx). Each
 // follows the ConfirmDialog contract (actions/ConfirmDialog.tsx): the consequence is the dialog's description, the safe button has focus,
 // Escape and the scrim wait while the write runs, and a refusal shows inside. Both stay mounted and are driven by `isOpen`, so they fade out.
-// Who moves where is the server's own dry run (API-401, API-402), from the plan the write uses. Until it arrives the lead and the list are bars,
-// as many as the tree's own data says, so the plan lands in the same boxes; if it cannot be read, the tree's own data says it.
+// Who moves where is the server's own dry run (API-401, API-402), from the plan the write uses. Until it arrives the lead says what the tree's
+// own data says (it can wrap, so it is words, not a bar) and the list is bars, as many as the tree's data says, so the plan lands in the same
+// boxes; if it cannot be read, the tree's own data says it.
 import type { PilotOrgMemberNode, PilotOrgTreeResponse } from '@pms/contracts/api';
-import { Button, Dialog, InlineMessage, SkeletonBar, toast, useSkeleton } from '@pms/ui';
+import { Button, Dialog, InlineMessage, toast } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useWorkspace } from '../../../shared/workspace.ts';
@@ -32,7 +33,6 @@ export function DeactivateConfirm({ member, tree, onClose }: DeactivateConfirmPr
   const plan = useQuery({ ...pilotSlashPlanQuery(api, member?.personId ?? ''), enabled: member !== null });
   const local = member === null ? null : movesOnLeaving(tree, member);
   const waiting = member !== null && plan.data === undefined && !plan.isError;
-  const leadRegion = useSkeleton(waiting);
   // the server's plan once it is in: each person with the manager they will have
   const moves = plan.data?.items.map((item) => ({ name: item.displayName, to: item.newManagerName })) ?? local?.moves.map((move) => ({ name: move.name, to: local.toName })) ?? [];
   const reports = moves.length;
@@ -74,13 +74,7 @@ export function DeactivateConfirm({ member, tree, onClose }: DeactivateConfirmPr
       }
     >
       <div className={styles.confirmBody}>
-        {lead === null ? null : waiting ? (
-          <p className={styles.lead} {...leadRegion}>
-            <SkeletonBar width="64%" />
-          </p>
-        ) : (
-          <p className={styles.lead}>{lead}</p>
-        )}
+        {lead === null ? null : <p className={styles.lead}>{lead}</p>}
         {waiting ? <MovesSkeleton count={reports} /> : <Moves lines={moves.map((move) => PEOPLE.tree.move(move.name, move.to))} />}
         {failed === null ? null : (
           <InlineMessage variant="error" live>

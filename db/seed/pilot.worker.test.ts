@@ -182,6 +182,16 @@ describe("the org tree's demo", () => {
     expect(overridden[0]?.overrides).toEqual([expect.objectContaining({ field: 'manager', setByName: 'HR Admin A', kekaValue: `${flagged?.kekaManager}@synthetic.example` })]);
   });
 
+  it("ties each position holder in a pod to that pod, and nobody else to one", async () => {
+    const off = await rows(
+      `SELECT pa.person_id FROM pilot_position_assignment pa
+         LEFT JOIN person_org_unit po ON po.person_id = pa.person_id AND po.kind = 'pod' AND po.valid_to IS NULL
+        WHERE pa.org_unit_id IS NOT po.org_unit_id`,
+    );
+    expect(off).toEqual([]);
+    expect((await rows(`SELECT 1 FROM pilot_position_assignment WHERE org_unit_id IS NOT NULL`)).length).toBeGreaterThan(10);
+  });
+
   it('names only synthetic people and moves no reporting line', () => {
     const keys = [...ORG_PODS.flatMap((p) => [p.head, ...p.members]), ...ORG_MISMATCHES.flatMap((m) => [m.person, m.kekaManager]), ...ORG_POSITIONS.flatMap((p) => p.holders)];
     for (const key of keys) expect(seed.org.get(key).spec.key).toBe(key);

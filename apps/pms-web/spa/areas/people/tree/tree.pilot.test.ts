@@ -136,16 +136,17 @@ describe('the pilot org tree', () => {
     act(() => fireEvent.click(menuOf('Tech Head')));
     act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
     const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head', 2) });
-    // two reports in the tree: two bars and a lead bar, and no names yet (the bars wait 300 ms unseen, keeping their boxes)
+    // two reports in the tree: the lead says so in words, two bars, and no names yet (the bars wait 300 ms unseen, keeping their boxes)
     const list = dialog.querySelector(`ul[aria-label="${W.moveListLabel}"]`);
     expect(list?.querySelectorAll('li')).toHaveLength(2);
     expect(list?.querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(2);
-    expect(dialog.querySelectorAll('p [data-component="skeleton-bar"]')).toHaveLength(1);
+    expect(within(dialog).getByText(W.deactivateConfirm.becomeUnassigned(2, true))).toBeTruthy();
     expect(within(dialog).queryByText(W.move('Tech Manager A', null))).toBeNull();
     // the server knows one more report (in another department): its plan is what shows
     const plan = planOf({ params: { personId: fakeId(1) } });
     await act(async () => answer({ ...plan, items: [...plan.items, { personId: fakeId(9), displayName: 'Product Engineer C', newManagerId: null, newManagerName: null }], unassignedCount: 3 }));
     expect(await within(dialog).findByText(W.move('Product Engineer C', null))).toBeTruthy();
+    expect(within(dialog).getByText(W.deactivateConfirm.becomeUnassigned(3, true))).toBeTruthy();
     expect(within(dialog).getByRole('list', { name: W.moveListLabel }).querySelectorAll('[data-component="skeleton-bar"]')).toHaveLength(0);
   });
 

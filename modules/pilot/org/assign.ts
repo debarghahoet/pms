@@ -43,10 +43,9 @@ function requireAdmin(ctx: WsContext): void {
 /**
  * The statements that make `managerId` (or nobody) the person's primary manager from today, and rebuild their subtree's closure.
  * The line's source is always 'succession': a 'load' line needs an import batch (CHECK reporting_line_load), which an admin's
- * edit and a Keka event never have. `_source` is kept only so callers written for the old signature still compile.
+ * edit and a Keka event never have.
  */
-export function managerUpdateStmts(ctx: WsContext, personId: string, managerId: string | null, _source?: 'succession' | 'load'): Stmt[] {
-  void _source;
+export function managerUpdateStmts(ctx: WsContext, personId: string, managerId: string | null): Stmt[] {
   const stmts: Stmt[] = [
     prepare(
       ctx.db,

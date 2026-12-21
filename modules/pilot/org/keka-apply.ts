@@ -264,7 +264,7 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
     } else if (await wouldCycle(ctx, person.id, manager.id)) {
       flags.push('manager_cycle');
     } else {
-      changes.push(...managerUpdateStmts(ctx, person.id, manager.id, 'succession'));
+      changes.push(...managerUpdateStmts(ctx, person.id, manager.id));
       applied.push('manager');
     }
   }
