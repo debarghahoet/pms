@@ -9,6 +9,7 @@
 // (https://company.keka.com). Run:  node tools/keka-discover.mjs [--secrets <dir>]
 // Keka's API: POST https://login.keka.com/connect/token (form-encoded grant_type=kekaapi, scope=kekaapi, client_id,
 // client_secret, api_key), then Bearer on https://<company>.keka.com/api/v1/... at 50 requests a minute.
+/* global fetch, setTimeout, URLSearchParams */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

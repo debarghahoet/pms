@@ -24,9 +24,7 @@ import { normalEmail, provisionPerson, type ProvisionPersonInput } from '@pms/ac
 import type { PilotKekaEventKind, PilotKekaEventStatus, PilotOverrideField } from '@pms/contracts/api';
 import { isAppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
-import { audit, prepare, type Stmt, wsAll, wsFirst, wsRead, wsWrite, type WsContext } from '@pms/workspace';
-import { deactivate } from '../../workspace/people/person.ts';
-import { allowedDomains } from '../../workspace/people/rules.ts';
+import { allowedDomains, audit, deactivate, prepare, type Stmt, wsAll, wsFirst, wsRead, wsWrite, type WsContext } from '@pms/workspace';
 import { managerUpdateStmts, unitAssignStmts } from './assign.ts';
 import { type DepartmentRow, type KekaEmployee, matchDepartment } from './keka-employee.ts';
 

@@ -19,6 +19,9 @@ import { viewAsEndpoints } from './viewas/endpoints.ts';
 export * from './core/index.ts';
 export type { WsActor, WsContext, WsRoute } from './core/index.ts';
 export { buildSlashPlan, type SlashPlan } from './people/slash.ts';
+// The pilot's Keka sync deactivates a person who left, and admits an address, by the people admin's own rules.
+export { deactivate } from './people/person.ts';
+export { allowedDomains } from './people/rules.ts';
 
 /** Every workspace endpoint, each module's table in turn. */
 export const WORKSPACE_ENDPOINTS: readonly WsRoute[] = [
