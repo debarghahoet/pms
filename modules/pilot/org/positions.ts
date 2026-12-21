@@ -2,12 +2,19 @@
 import type { PilotPosition, PilotPositionMetadata } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
-import { activePerson, audit, forbidden, invalid, notFound, prepare, type Stmt, wsAll, wsFirst, type WsRow, wsWrite, type WsContext } from '@pms/workspace';
+import { activePerson, audit, forbidden, invalid, notFound, prepare, type Stmt, wsAll, wsFirst, type WsRow, wsWrite, type WsContext, type WsGuard } from '@pms/workspace';
 import { mapPositionRow } from './tree.ts';
 
 function requireAdmin(ctx: WsContext): void {
   if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
 }
+
+/** In the write's transaction: no other live position of the department has this name (case aside), whoever wrote first wins. */
+const nameFreeGuard = (departmentId: string, name: string, exceptId: string | null): WsGuard => ({
+  ok: `NOT EXISTS (SELECT 1 FROM pilot_position gp WHERE gp.department_id = :gPosDept AND gp.archived = 0 AND lower(gp.name) = lower(:gPosName) AND gp.id <> :gPosExcept)`,
+  params: { gPosDept: departmentId, gPosName: name, gPosExcept: exceptId ?? '' },
+  error: () => invalid(['name'], 'position_name_taken'),
+});
 
 function posReadStmt(ctx: WsContext, id: string): Stmt {
   return prepare(
@@ -70,6 +77,7 @@ export async function createPosition(
     {
       audit: audit(ctx, { action: 'pilot.org.position.write', resource: 'pilot_position', ids: [id], basis: 'admin', fields: ['create', 'name', 'tier'] }),
       reads: [posReadStmt(ctx, id)],
+      guards: [nameFreeGuard(body.departmentId, body.name, null)],
     },
   );
   const row = read?.[0];
@@ -90,9 +98,9 @@ export async function updatePosition(
   },
 ): Promise<{ position: PilotPosition }> {
   requireAdmin(ctx);
-  const existing = await wsFirst<{ id: string; department_id: string; name: string; version: number }>(
+  const existing = await wsFirst<{ id: string; department_id: string; name: string; version: number; archived: number }>(
     ctx,
-    `SELECT id, department_id, name, version FROM pilot_position WHERE id = :id`,
+    `SELECT id, department_id, name, version, archived FROM pilot_position WHERE id = :id`,
     { id },
   );
   if (existing === null) throw notFound('position_unknown');
@@ -101,7 +109,27 @@ export async function updatePosition(
   const sets: string[] = [];
   const binds: Record<string, string | number | null> = { id, version: body.version, now: ctx.now };
   const fields: string[] = [];
+  const guards: WsGuard[] = [
+    // a rival who saved first has moved the version on: this save is stale, not silently empty
+    {
+      ok: `EXISTS (SELECT 1 FROM pilot_position gv WHERE gv.id = :gPosId AND gv.version = :gPosVersion)`,
+      params: { gPosId: id, gPosVersion: body.version },
+      error: () => new AppError('CONFLICT_STALE', { reason: 'version_mismatch' }),
+    },
+  ];
+  // the name that will be live after this save, if it is not the current one or the position comes back from the archive
+  const liveName = body.name ?? existing.name;
+  const wakes = body.archived === false && existing.archived === 1;
 
+  if (wakes && (body.name === undefined || body.name === existing.name)) {
+    const dup = await wsFirst(
+      ctx,
+      `SELECT 1 AS hit FROM pilot_position WHERE department_id = :dept AND archived = 0 AND lower(name) = lower(:name) AND id <> :id LIMIT 1`,
+      { dept: existing.department_id, name: liveName, id },
+    );
+    if (dup !== null) throw invalid(['name'], 'position_name_taken');
+    guards.push(nameFreeGuard(existing.department_id, liveName, id));
+  }
   if (body.name !== undefined && body.name !== existing.name) {
     const dup = await wsFirst(
       ctx,
@@ -109,6 +137,7 @@ export async function updatePosition(
       { dept: existing.department_id, name: body.name, id },
     );
     if (dup !== null) throw invalid(['name'], 'position_name_taken');
+    guards.push(nameFreeGuard(existing.department_id, body.name, id));
     sets.push('name = :name');
     binds.name = body.name;
     fields.push('name');
@@ -152,6 +181,7 @@ export async function updatePosition(
     {
       audit: audit(ctx, { action: 'pilot.org.position.write', resource: 'pilot_position', ids: [id], basis: 'admin', fields }),
       reads: [posReadStmt(ctx, id)],
+      guards,
     },
   );
   const row = read?.[0];

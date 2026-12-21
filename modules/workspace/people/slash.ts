@@ -14,7 +14,7 @@
 import { uuid } from '@pms/platform/ids';
 import { AppError } from '@pms/platform/errors';
 import { primaryLine } from '@pms/policy';
-import { activePerson, CHAIN_UP_SQL, prepare, type Stmt, wsAll, wsFirst, type WsContext, type WsGuard } from '../core/index.ts';
+import { activePerson, CHAIN_UP_SQL, prepare, type Stmt, wsAll, wsRead, type WsContext, type WsGuard } from '../core/index.ts';
 
 const LINE = primaryLine('rl');
 const HEAD_IN_FORCE = `valid_from <= :today AND (valid_to IS NULL OR valid_to > :today)`;
@@ -107,27 +107,32 @@ export function stillActiveGuard(tag: string, personId: string): WsGuard {
 }
 
 export async function buildSlashPlan(ctx: WsContext, personId: string): Promise<SlashPlan> {
-  const [chain, reportIds, headRows] = await Promise.all([
+  const [chainRows, reportRows, headRowsRaw, managerRows] = await wsRead(ctx, [
     // everyone above, nearest first, with whether they are active: the new manager is the first who is
-    wsAll<{ manager_id: string; active: number }>(
-      ctx,
+    prepare(
+      ctx.db,
       `SELECT c.manager_id, CASE WHEN ${activePerson('m')} THEN 1 ELSE 0 END AS active
          FROM (${CHAIN_UP_SQL}) c JOIN person m ON m.id = c.manager_id ORDER BY c.depth, c.manager_id`,
       { p: personId, today: ctx.today },
     ),
-    reportsToMove(ctx, personId),
-    wsAll<{ id: string; kind: string }>(
-      ctx,
+    prepare(
+      ctx.db,
+      `SELECT rl.person_id FROM reporting_line rl JOIN person p ON p.id = rl.person_id
+        WHERE rl.manager_person_id = :p AND ${LINE} AND p.status <> 'exited' ORDER BY rl.person_id`,
+      { p: personId, today: ctx.today },
+    ),
+    prepare(
+      ctx.db,
       `SELECT h.id, u.kind FROM org_unit_head h JOIN org_unit u ON u.id = h.org_unit_id
         WHERE h.head_person_id = :p AND h.${HEAD_IN_FORCE}`,
       { p: personId, today: ctx.today },
     ),
+    prepare(ctx.db, `SELECT rl.manager_person_id FROM reporting_line rl WHERE rl.person_id = :p AND ${LINE} ORDER BY rl.valid_from DESC LIMIT 1`, { p: personId, today: ctx.today }),
   ]);
-  const currentManager = await wsFirst<{ manager_person_id: string }>(
-    ctx,
-    `SELECT rl.manager_person_id FROM reporting_line rl WHERE rl.person_id = :p AND ${LINE} ORDER BY rl.valid_from DESC LIMIT 1`,
-    { p: personId, today: ctx.today },
-  );
+  const chain = (chainRows ?? []).map((r) => ({ manager_id: String(r.manager_id), active: Number(r.active) }));
+  const reportIds = (reportRows ?? []).map((r) => String(r.person_id));
+  const headRows = (headRowsRaw ?? []).map((r) => ({ id: String(r.id), kind: String(r.kind) }));
+  const currentManager = managerRows?.[0] === undefined ? null : { manager_person_id: String(managerRows[0].manager_person_id) };
   const currentManagerId = currentManager?.manager_person_id ?? null;
   const deptHeads = headRows.filter((h) => h.kind === 'department').length;
   // D-P3: a Department Head (or someone with nobody above) -> reports become unassigned; otherwise they shift up to the first active person above.
@@ -175,6 +180,11 @@ export async function buildSlashPlan(ctx: WsContext, personId: string): Promise<
         ),
       );
     }
+  }
+
+  // 3b. A manager pinned by hand to the person who left no longer pins anything (the pilot's override table; absent elsewhere is harmless).
+  if (reportIds.length > 0) {
+    stmts.push(prepare(ctx.db, `DELETE FROM pilot_org_override WHERE field = 'manager' AND person_id IN (SELECT value FROM json_each(:ids))`, { ids }));
   }
 
   // 4. The closure: the reports' subtrees leave the slashed person (and everything above) and take the new manager's chain;

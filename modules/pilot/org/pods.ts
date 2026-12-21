@@ -1,7 +1,28 @@
 // Pod CRUD + slash-and-reparent deletion inside a department (API-391 to API-393). Admin only.
-import type { PilotOrgPodDeleteResult, PilotOrgUnitNode } from '@pms/contracts/api';
+import type { PilotOrgPodDeleteResult, PilotOrgSlashPlan, PilotOrgUnitNode } from '@pms/contracts/api';
+import { AppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
-import { activePerson, audit, forbidden, invalid, isActivePerson, notFound, prepare, type Stmt, wsAll, wsFirst, wsWrite, type WsContext } from '@pms/workspace';
+import {
+  activePerson,
+  audit,
+  forbidden,
+  invalid,
+  isActivePerson,
+  noLoopGuard,
+  notFound,
+  prepare,
+  type Stmt,
+  stillActiveGuard,
+  wsAll,
+  wsFirst,
+  wsRead,
+  wsWrite,
+  type WsContext,
+  type WsGuard,
+} from '@pms/workspace';
+import { primaryLine } from '@pms/policy';
+import { managerUpdateStmts, planItems } from './assign.ts';
+import { listActivePodsInDept } from './tree.ts';
 
 const HEAD_IN_FORCE = `h.valid_from <= :today AND (h.valid_to IS NULL OR h.valid_to > :today)`;
 
@@ -25,6 +46,66 @@ function unitHeadStmts(ctx: WsContext, unitId: string, headId: string | null): S
     );
   }
   return stmts;
+}
+
+const stale = (reason: string): AppError => new AppError('CONFLICT_STALE', { reason });
+
+/** The department a pod sits in, by walking up its parents; null if it hangs off nothing. */
+async function departmentOfUnit(ctx: WsContext, unitId: string): Promise<string | null> {
+  const row = await wsFirst<{ id: string }>(
+    ctx,
+    `WITH RECURSIVE up (id, parent_id, kind, depth) AS (
+       SELECT id, parent_id, kind, 0 FROM org_unit WHERE id = :u
+       UNION ALL
+       SELECT p.id, p.parent_id, p.kind, up.depth + 1 FROM org_unit p JOIN up ON p.id = up.parent_id WHERE up.depth < 25
+     ) SELECT id FROM up WHERE kind = 'department' LIMIT 1`,
+    { u: unitId },
+  );
+  return row?.id ?? null;
+}
+
+/** True when `candidate` is `podId` itself or sits anywhere below it: making it the pod's parent would close a loop. */
+async function isInsideUnit(ctx: WsContext, candidate: string, podId: string): Promise<boolean> {
+  const row = await wsFirst(
+    ctx,
+    `WITH RECURSIVE up (id, depth) AS (
+       SELECT :c, 0
+       UNION ALL
+       SELECT u.parent_id, up.depth + 1 FROM org_unit u JOIN up ON u.id = up.id WHERE u.parent_id IS NOT NULL AND up.depth < 25
+     ) SELECT 1 AS hit FROM up WHERE id = :pod LIMIT 1`,
+    { c: candidate, pod: podId },
+  );
+  return row !== null;
+}
+
+/** In the write's transaction: `parentId` does not lead up to the pod, so the move closes no loop. */
+const podNoLoopGuard = (parentId: string, podId: string): WsGuard => ({
+  ok: `NOT EXISTS (
+    WITH RECURSIVE up (id, depth) AS (
+      SELECT :gPodParent, 0
+      UNION ALL
+      SELECT u.parent_id, up.depth + 1 FROM org_unit u JOIN up ON u.id = up.id WHERE u.parent_id IS NOT NULL AND up.depth < 25
+    ) SELECT 1 FROM up WHERE id = :gPod)`,
+  params: { gPodParent: parentId, gPod: podId },
+  error: () => stale('pod_parent_loop'),
+});
+
+/**
+ * M8: the people of a pod report to the pod's head. Who moves when `headId` becomes the head: the pod's active members other than
+ * the head, whose manager is somebody else, who have no manager pinned by hand, and who are not above the head (a loop).
+ */
+async function membersToHead(ctx: WsContext, podId: string, headId: string): Promise<string[]> {
+  const rows = await wsAll<{ person_id: string }>(
+    ctx,
+    `SELECT po.person_id FROM person_org_unit po JOIN person p ON p.id = po.person_id
+      WHERE po.org_unit_id = :pod AND po.kind = 'pod' AND po.valid_to IS NULL AND ${activePerson('p')} AND p.id <> :head
+        AND NOT EXISTS (SELECT 1 FROM pilot_org_override o WHERE o.person_id = p.id AND o.field = 'manager')
+        AND NOT EXISTS (SELECT 1 FROM reporting_line rl WHERE rl.person_id = p.id AND rl.manager_person_id = :head AND ${primaryLine('rl')})
+        AND p.id NOT IN (SELECT ancestor_id FROM org_ancestor WHERE descendant_id = :head)
+      ORDER BY po.person_id`,
+    { pod: podId, head: headId, today: ctx.today },
+  );
+  return rows.map((r) => r.person_id);
 }
 
 function podReadStmt(ctx: WsContext, podId: string): Stmt {
@@ -62,8 +143,8 @@ export async function createPod(
 
   const parentId = body.parentUnitId ?? body.departmentId;
   if (parentId !== body.departmentId) {
-    const parent = await wsFirst<{ id: string }>(ctx, `SELECT id FROM org_unit WHERE id = :id AND kind = 'pod' AND archived = 0`, { id: parentId });
-    if (parent === null) throw invalid(['parentUnitId'], 'parent_not_found');
+    // a pod under another pod must be in the same department
+    if (!(await listActivePodsInDept(ctx, body.departmentId)).has(parentId)) throw invalid(['parentUnitId'], 'parent_not_found');
   }
   const headId = body.headPersonId ?? null;
   if (headId !== null && !(await isActivePerson(ctx, headId))) throw invalid(['headPersonId'], 'head_not_found');
@@ -83,6 +164,10 @@ export async function createPod(
     {
       audit: audit(ctx, { action: 'pilot.org.pod.write', resource: 'org_unit', ids: [id], basis: 'admin', fields: ['create', 'name', ...(headId === null ? [] : ['head'])] }),
       reads: [podReadStmt(ctx, id)],
+      guards: [
+        ...(headId === null ? [] : [stillActiveGuard('Head', headId)]),
+        { ok: `EXISTS (SELECT 1 FROM org_unit gu WHERE gu.id = :gParentUnit AND gu.archived = 0)`, params: { gParentUnit: parentId }, error: () => stale('parent_gone') },
+      ],
     },
   );
   const row = read?.[0];
@@ -110,6 +195,7 @@ export async function updatePod(
   const binds: Record<string, string | null> = { id, now: ctx.now };
   const fields: string[] = [];
   const stmts: Stmt[] = [];
+  const guards: WsGuard[] = [];
 
   if (body.name !== undefined) {
     sets.push('name = :name');
@@ -117,17 +203,26 @@ export async function updatePod(
     fields.push('name');
   }
   if (body.parentUnitId !== undefined && body.parentUnitId !== existing.parent_id) {
-    if (body.parentUnitId === id) throw invalid(['parentUnitId'], 'parent_cycle');
-    const validParent = await wsFirst<{ id: string }>(ctx, `SELECT id FROM org_unit WHERE id = :p AND kind IN ('department','pod') AND archived = 0`, { p: body.parentUnitId });
-    if (validParent === null) throw invalid(['parentUnitId'], 'parent_not_found');
+    // the new parent is the pod's own department or a pod of the same department, and not the pod or anything below it
+    if (await isInsideUnit(ctx, body.parentUnitId, id)) throw invalid(['parentUnitId'], 'parent_cycle');
+    const dept = await departmentOfUnit(ctx, id);
+    if (dept === null) throw invalid(['parentUnitId'], 'parent_not_found');
+    const sameDepartment = body.parentUnitId === dept || (await listActivePodsInDept(ctx, dept)).has(body.parentUnitId);
+    if (!sameDepartment) throw invalid(['parentUnitId'], 'parent_not_found');
+    guards.push(podNoLoopGuard(body.parentUnitId, id));
     sets.push('parent_id = :parent');
     binds.parent = body.parentUnitId;
     fields.push('parent');
   }
   const headChanged = body.headPersonId !== undefined && body.headPersonId !== existing.head_id;
+  let movedToHead: string[] = [];
   if (headChanged) {
-    if (body.headPersonId !== null && body.headPersonId !== undefined && !(await isActivePerson(ctx, body.headPersonId))) {
-      throw invalid(['headPersonId'], 'head_not_found');
+    const newHead = body.headPersonId ?? null;
+    if (newHead !== null) {
+      if (!(await isActivePerson(ctx, newHead))) throw invalid(['headPersonId'], 'head_not_found');
+      movedToHead = await membersToHead(ctx, id, newHead);
+      guards.push(stillActiveGuard('Head', newHead));
+      if (movedToHead.length > 0) guards.push(noLoopGuard(ctx, 'Head', newHead, movedToHead));
     }
     fields.push('head');
   }
@@ -148,23 +243,36 @@ export async function updatePod(
   if (sets.length > 0) {
     stmts.push(prepare(ctx.db, `UPDATE org_unit SET ${sets.join(', ')}, updated_at = :now, version = version + 1 WHERE id = :id`, binds));
   }
-  if (headChanged) stmts.push(...unitHeadStmts(ctx, id, body.headPersonId ?? null));
+  if (headChanged) {
+    stmts.push(...unitHeadStmts(ctx, id, body.headPersonId ?? null));
+    // M8: the pod's members now report to its head (manager pinned by hand excepted)
+    const newHead = body.headPersonId ?? null;
+    if (newHead !== null) for (const personId of movedToHead) stmts.push(...managerUpdateStmts(ctx, personId, newHead));
+  }
 
   const [read] = await wsWrite(ctx, stmts, {
-    audit: audit(ctx, { action: 'pilot.org.pod.write', resource: 'org_unit', ids: [id], basis: 'admin', fields }),
+    audit: audit(ctx, { action: 'pilot.org.pod.write', resource: 'org_unit', ids: [id, ...movedToHead].slice(0, 100), basis: 'admin', fields: [...fields, ...(movedToHead.length > 0 ? ['reports'] : [])] }),
     reads: [podReadStmt(ctx, id)],
+    guards,
   });
   const row = read?.[0];
   if (row === undefined) throw notFound('pod_unknown');
   return { pod: toPodNode(row) };
 }
 
-/**
- * Slash/archive a pod: shifts all direct child pods and active pod members up to the pod's parent unit
- * in one atomic batch (never orphans children).
- */
-export async function deletePod(ctx: WsContext, id: string): Promise<PilotOrgPodDeleteResult> {
-  requireAdmin(ctx);
+/** What removing a pod does, read once: the write and the dry run (API-402) both use it, so their counts match. */
+interface PodRemovalPlan {
+  readonly parentId: string;
+  readonly parentKind: string | null;
+  readonly childUnitCount: number;
+  readonly memberIds: readonly string[];
+  readonly headId: string | null;
+  /** Reporting lines that move: those of members who report to the pod's head (unless pinned by hand). */
+  readonly moveIds: readonly string[];
+  readonly newManagerId: string | null;
+}
+
+async function planPodRemoval(ctx: WsContext, id: string): Promise<PodRemovalPlan> {
   const existing = await wsFirst<{ id: string; parent_id: string | null; parent_kind: string | null }>(
     ctx,
     `SELECT u.id, u.parent_id, p.kind AS parent_kind
@@ -173,12 +281,75 @@ export async function deletePod(ctx: WsContext, id: string): Promise<PilotOrgPod
     { id },
   );
   if (existing === null || existing.parent_id === null) throw notFound('pod_unknown');
-  const targetParentId = existing.parent_id;
-
-  const [childUnits, members] = await Promise.all([
-    wsAll<{ id: string }>(ctx, `SELECT id FROM org_unit WHERE parent_id = :id AND archived = 0`, { id }),
-    wsAll<{ person_id: string }>(ctx, `SELECT person_id FROM person_org_unit WHERE org_unit_id = :id AND kind = 'pod' AND valid_to IS NULL`, { id }),
+  const parentId = existing.parent_id;
+  const [childUnits, members, headRows, parentHeadRows, headManagerRows] = await wsRead(ctx, [
+    prepare(ctx.db, `SELECT id FROM org_unit WHERE parent_id = :id AND archived = 0`, { id }),
+    prepare(
+      ctx.db,
+      `SELECT po.person_id FROM person_org_unit po JOIN person p ON p.id = po.person_id
+        WHERE po.org_unit_id = :id AND po.kind = 'pod' AND po.valid_to IS NULL AND ${activePerson('p')} ORDER BY po.person_id`,
+      { id },
+    ),
+    prepare(ctx.db, `SELECT h.head_person_id FROM org_unit_head h WHERE h.org_unit_id = :u AND ${HEAD_IN_FORCE} LIMIT 1`, { u: id, today: ctx.today }),
+    prepare(ctx.db, `SELECT h.head_person_id FROM org_unit_head h WHERE h.org_unit_id = :u AND ${HEAD_IN_FORCE} LIMIT 1`, { u: parentId, today: ctx.today }),
+    prepare(
+      ctx.db,
+      `SELECT rl.manager_person_id AS m FROM reporting_line rl
+        WHERE rl.person_id = (SELECT h.head_person_id FROM org_unit_head h WHERE h.org_unit_id = :u AND ${HEAD_IN_FORCE} LIMIT 1) AND ${primaryLine('rl')}
+        ORDER BY rl.valid_from DESC LIMIT 1`,
+      { u: id, today: ctx.today },
+    ),
   ]);
+  const headId = headRows?.[0] === undefined ? null : String(headRows[0].head_person_id);
+  const memberIds = (members ?? []).map((m) => String(m.person_id));
+  let newManagerId: string | null = null;
+  let moveIds: string[] = [];
+  if (headId !== null) {
+    // the members shift up with the pod: to the head of the unit above, else to the pod head's own manager, else nobody (unassigned)
+    const above = parentHeadRows?.[0] === undefined ? null : String(parentHeadRows[0].head_person_id);
+    const headManager = headManagerRows?.[0] === undefined ? null : String(headManagerRows[0].m);
+    const candidate = above ?? headManager;
+    newManagerId = candidate !== null && candidate !== headId && (await isActivePerson(ctx, candidate)) ? candidate : null;
+    const reporting = await wsAll<{ person_id: string }>(
+      ctx,
+      `SELECT rl.person_id FROM reporting_line rl
+        WHERE rl.manager_person_id = :h AND ${primaryLine('rl')} AND rl.person_id IN (SELECT value FROM json_each(:ids))
+          AND NOT EXISTS (SELECT 1 FROM pilot_org_override o WHERE o.person_id = rl.person_id AND o.field = 'manager')
+        ORDER BY rl.person_id`,
+      { h: headId, ids: JSON.stringify(memberIds), today: ctx.today },
+    );
+    moveIds = reporting.map((r) => r.person_id).filter((p) => p !== newManagerId);
+  }
+  return { parentId, parentKind: existing.parent_kind, childUnitCount: (childUnits ?? []).length, memberIds, headId, moveIds, newManagerId };
+}
+
+/** API-402: what removing the pod would do. Writes nothing. */
+export async function podRemovalPlan(ctx: WsContext, id: string): Promise<PilotOrgSlashPlan> {
+  requireAdmin(ctx);
+  const plan = await planPodRemoval(ctx, id);
+  const items = await planItems(ctx, plan.moveIds, () => plan.newManagerId);
+  return {
+    kind: 'pod',
+    subjectId: id,
+    items,
+    shiftedCount: plan.newManagerId === null ? 0 : items.length,
+    unassignedCount: plan.newManagerId === null ? items.length : 0,
+    headsCleared: plan.headId === null ? 0 : 1,
+    movedUnits: plan.childUnitCount,
+    movedMembers: plan.memberIds.length,
+  };
+}
+
+/**
+ * Slash/archive a pod in one atomic batch (never orphans anyone): child pods and active members shift up to the pod's parent
+ * unit, the members who reported to the pod's head move to the head of the unit above (or the head's own manager, or become
+ * unassigned), and positions pinned to the pod are unpinned.
+ */
+export async function deletePod(ctx: WsContext, id: string): Promise<PilotOrgPodDeleteResult> {
+  requireAdmin(ctx);
+  const plan = await planPodRemoval(ctx, id);
+  const targetParentId = plan.parentId;
+  const guards: WsGuard[] = [];
 
   const stmts: Stmt[] = [
     // Archive the pod and clear its head
@@ -199,30 +370,40 @@ export async function deletePod(ctx: WsContext, id: string): Promise<PilotOrgPod
       id,
       today: ctx.today,
     }),
+    // A position pinned to this pod is no longer pinned to anything
+    prepare(ctx.db, `UPDATE pilot_position_assignment SET org_unit_id = NULL, updated_at = :now, version = version + 1 WHERE org_unit_id = :id`, { id, now: ctx.now }),
   ];
 
   // If the pod's parent is another pod, shift members into that parent pod; if parent is department root, they become direct department members.
-  if (existing.parent_kind === 'pod') {
-    for (const m of members) {
+  if (plan.parentKind === 'pod') {
+    for (const personId of plan.memberIds) {
       stmts.push(
         prepare(
           ctx.db,
           `INSERT INTO person_org_unit (id, person_id, org_unit_id, kind, valid_from, valid_to, source, set_by_person_id, created_at)
            VALUES (:id, :p, :parent, 'pod', :today, NULL, 'app', :by, :now)`,
-          { id: uuid(), p: m.person_id, parent: targetParentId, today: ctx.today, by: ctx.actor.personId, now: ctx.now },
+          { id: uuid(), p: personId, parent: targetParentId, today: ctx.today, by: ctx.actor.personId, now: ctx.now },
         ),
       );
     }
   }
 
+  // The reporting lines of those who reported to the pod's head.
+  if (plan.moveIds.length > 0) {
+    for (const personId of plan.moveIds) stmts.push(...managerUpdateStmts(ctx, personId, plan.newManagerId));
+    if (plan.newManagerId !== null) guards.push(stillActiveGuard('Mgr', plan.newManagerId), noLoopGuard(ctx, 'Mgr', plan.newManagerId, plan.moveIds));
+  }
+  guards.push({ ok: `EXISTS (SELECT 1 FROM org_unit gu WHERE gu.id = :gPodId AND gu.archived = 0)`, params: { gPodId: id }, error: () => stale('pod_gone') });
+
   await wsWrite(ctx, stmts, {
-    audit: audit(ctx, { action: 'pilot.org.pod.write', resource: 'org_unit', ids: [id], basis: 'admin', fields: ['archive', 'reparent'] }),
+    audit: audit(ctx, { action: 'pilot.org.pod.write', resource: 'org_unit', ids: [id, ...plan.moveIds].slice(0, 100), basis: 'admin', fields: ['archive', 'reparent', ...(plan.moveIds.length > 0 ? ['reports'] : [])] }),
+    guards,
   });
 
   return {
     deletedPodId: id,
-    movedUnits: childUnits.length,
-    movedMembers: members.length,
+    movedUnits: plan.childUnitCount,
+    movedMembers: plan.memberIds.length,
     targetParentId,
   };
 }

@@ -18,6 +18,7 @@ import { viewAsEndpoints } from './viewas/endpoints.ts';
 // What the pilot's modules (modules/pilot) build on: the core's helpers, through this index as every module's neighbours use it.
 export * from './core/index.ts';
 export type { WsActor, WsContext, WsRoute } from './core/index.ts';
+export { deactivateWithPlan } from './people/person.ts';
 export { isPilot, leaveDepartmentStmts, type OrgOverrideField, upsertOrgOverrideStmt } from './people/overrides.ts';
 export { buildSlashPlan, idsParam, noLoopGuard, reattachClosureStmts, reportsToMove, type SlashPlan, stillActiveGuard } from './people/slash.ts';
 

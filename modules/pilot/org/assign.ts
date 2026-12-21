@@ -1,30 +1,52 @@
 // Member assignment (manager, department, pod, position, designation) with manual override tracking (D-P5),
-// override reset, and explicit slash-and-reparent action (D-P3) — API-397 to API-399.
-import { endSessionsStmt } from '@pms/access';
-import type { PilotOrgSlashResult, PilotOverrideField } from '@pms/contracts/api';
+// override reset, the slash dry run and the explicit slash-and-reparent action (D-P3) — API-397 to API-399, API-401.
+//
+// The Assign write takes only what CHANGED: each field is compared with the person's current value on the server, and only a
+// changed field is written and stamped as a manual override. The manager rules are tested again inside the write's own
+// transaction (the new manager still active, nobody made their own manager's manager), so a rival write between the read and
+// the write fails this one with CONFLICT_STALE rather than closing a loop.
+import type { PilotOrgSlashPlan, PilotOrgSlashResult, PilotOverrideField } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
+import { primaryLine } from '@pms/policy';
 import {
   activity,
   audit,
-  buildSlashPlan,
   conflict,
+  deactivateWithPlan,
   forbidden,
   invalid,
   isActivePerson,
+  leaveDepartmentStmts,
+  noLoopGuard,
   notFound,
   prepare,
+  buildSlashPlan,
   type Stmt,
+  stillActiveGuard,
+  upsertOrgOverrideStmt,
+  wsAll,
   wsFirst,
+  wsRead,
   wsWrite,
   type WsContext,
+  type WsGuard,
 } from '@pms/workspace';
 import { listActivePodsInDept } from './tree.ts';
+
+const LINE = primaryLine('rl');
+const HEAD_IN_FORCE = `h.valid_from <= :today AND (h.valid_to IS NULL OR h.valid_to > :today)`;
 
 function requireAdmin(ctx: WsContext): void {
   if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
 }
 
-export function managerUpdateStmts(ctx: WsContext, personId: string, managerId: string | null, source: 'succession' | 'load'): Stmt[] {
+/**
+ * The statements that make `managerId` (or nobody) the person's primary manager from today, and rebuild their subtree's closure.
+ * The line's source is always 'succession': a 'load' line needs an import batch (CHECK reporting_line_load), which an admin's
+ * edit and a Keka event never have. `_source` is kept only so callers written for the old signature still compile.
+ */
+export function managerUpdateStmts(ctx: WsContext, personId: string, managerId: string | null, _source?: 'succession' | 'load'): Stmt[] {
+  void _source;
   const stmts: Stmt[] = [
     prepare(
       ctx.db,
@@ -43,8 +65,8 @@ export function managerUpdateStmts(ctx: WsContext, personId: string, managerId: 
       prepare(
         ctx.db,
         `INSERT INTO reporting_line (id, person_id, manager_person_id, kind, valid_from, valid_to, source, created_at)
-         VALUES (:id, :p, :m, 'primary', :today, NULL, :source, :now)`,
-        { id: uuid(), p: personId, m: managerId, today: ctx.today, source, now: ctx.now },
+         VALUES (:id, :p, :m, 'primary', :today, NULL, 'succession', :now)`,
+        { id: uuid(), p: personId, m: managerId, today: ctx.today, now: ctx.now },
       ),
     );
   }
@@ -105,29 +127,63 @@ export function unitAssignStmts(
   return stmts;
 }
 
-function upsertOverrideStmt(ctx: WsContext, personId: string, field: PilotOverrideField, reason: string | null): Stmt {
-  return prepare(
-    ctx.db,
-    `INSERT INTO pilot_org_override (person_id, field, set_by, set_at, reason, keka_value, created_at, updated_at, version)
-     VALUES (:p, :field, :by, :now, :reason, NULL, :now, :now, 1)
-     ON CONFLICT (person_id, field) DO UPDATE SET
-       set_by = excluded.set_by,
-       set_at = excluded.set_at,
-       reason = COALESCE(excluded.reason, pilot_org_override.reason),
-       updated_at = excluded.updated_at,
-       version = pilot_org_override.version + 1`,
-    { p: personId, field, by: ctx.actor.personId, now: ctx.now, reason },
-  );
-}
-
-/**
- * Checks if making `managerId` the manager of `personId` would create a cycle in `org_ancestor`.
- */
+/** Checks if making `managerId` the manager of `personId` would create a cycle in `org_ancestor`. */
 async function wouldCycle(ctx: WsContext, personId: string, managerId: string): Promise<boolean> {
   if (personId === managerId) return true;
   const hit = await wsFirst(ctx, `SELECT 1 AS hit FROM org_ancestor WHERE ancestor_id = :p AND descendant_id = :m LIMIT 1`, { p: personId, m: managerId });
   return hit !== null;
 }
+
+/** A pod's head today, or null. */
+export async function podHeadOf(ctx: WsContext, podId: string): Promise<string | null> {
+  const row = await wsFirst<{ head_person_id: string }>(ctx, `SELECT h.head_person_id FROM org_unit_head h WHERE h.org_unit_id = :u AND ${HEAD_IN_FORCE} LIMIT 1`, {
+    u: podId,
+    today: ctx.today,
+  });
+  return row?.head_person_id ?? null;
+}
+
+interface Current {
+  readonly departmentId: string | null;
+  readonly designation: string | null;
+  readonly managerId: string | null;
+  readonly podId: string | null;
+  /** The position held in the person's current department. */
+  readonly positionId: string | null;
+  readonly status: string;
+  readonly overrides: ReadonlySet<string>;
+}
+
+async function readCurrent(ctx: WsContext, personId: string): Promise<Current | null> {
+  const [personRows, lineRows, podRows, posRows, overrideRows] = await wsRead(ctx, [
+    prepare(ctx.db, `SELECT status, department_id, designation FROM person WHERE id = :p`, { p: personId }),
+    prepare(ctx.db, `SELECT rl.manager_person_id AS m FROM reporting_line rl WHERE rl.person_id = :p AND ${LINE} ORDER BY rl.valid_from DESC LIMIT 1`, {
+      p: personId,
+      today: ctx.today,
+    }),
+    prepare(ctx.db, `SELECT org_unit_id AS u FROM person_org_unit WHERE person_id = :p AND kind = 'pod' AND valid_to IS NULL ORDER BY valid_from DESC LIMIT 1`, { p: personId }),
+    prepare(
+      ctx.db,
+      `SELECT pa.position_id AS pos FROM pilot_position_assignment pa JOIN person p ON p.id = pa.person_id AND p.department_id = pa.department_id WHERE pa.person_id = :p LIMIT 1`,
+      { p: personId },
+    ),
+    prepare(ctx.db, `SELECT field FROM pilot_org_override WHERE person_id = :p`, { p: personId }),
+  ]);
+  const person = personRows?.[0];
+  if (person === undefined) return null;
+  const str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+  return {
+    status: String(person.status),
+    departmentId: str(person.department_id),
+    designation: str(person.designation),
+    managerId: str(lineRows?.[0]?.m),
+    podId: str(podRows?.[0]?.u),
+    positionId: str(posRows?.[0]?.pos),
+    overrides: new Set((overrideRows ?? []).map((r) => String(r.field))),
+  };
+}
+
+const normDesignation = (d: string | null | undefined): string | null => (d === undefined || d === null || d.trim() === '' ? null : d.trim());
 
 export async function assignMember(
   ctx: WsContext,
@@ -142,72 +198,83 @@ export async function assignMember(
   },
 ): Promise<{ ok: true; overriddenFields: PilotOverrideField[] }> {
   requireAdmin(ctx);
-  const person = await wsFirst<{ id: string; status: string; department_id: string | null }>(
-    ctx,
-    `SELECT id, status, department_id FROM person WHERE id = :id`,
-    { id: personId },
-  );
-  if (person === null) throw notFound('person_unknown');
-  if (person.status === 'exited') throw conflict('person_deactivated');
+  const cur = await readCurrent(ctx, personId);
+  if (cur === null) throw notFound('person_unknown');
+  if (cur.status === 'exited') throw conflict('person_deactivated');
 
   const stmts: Stmt[] = [];
+  const guards: WsGuard[] = [];
   const overriddenFields: PilotOverrideField[] = [];
   const reason = body.overrideReason ?? null;
-  const targetDeptId = body.departmentId !== undefined ? body.departmentId : person.department_id;
+  const stamp = (field: PilotOverrideField): void => {
+    stmts.push(upsertOrgOverrideStmt(ctx, personId, field, reason));
+    overriddenFields.push(field);
+  };
 
-  if (body.departmentId !== undefined) {
-    if (body.departmentId !== null) {
-      const dept = await wsFirst(ctx, `SELECT 1 AS hit FROM org_unit WHERE id = :id AND kind = 'department' AND archived = 0`, { id: body.departmentId });
+  // ---- department
+  const departmentChanged = body.departmentId !== undefined && body.departmentId !== cur.departmentId;
+  const targetDeptId = departmentChanged ? (body.departmentId ?? null) : cur.departmentId;
+  if (departmentChanged) {
+    if (targetDeptId !== null) {
+      const dept = await wsFirst(ctx, `SELECT 1 AS hit FROM org_unit WHERE id = :id AND kind = 'department' AND archived = 0`, { id: targetDeptId });
       if (dept === null) throw invalid(['departmentId'], 'department_not_found');
     }
     stmts.push(
-      prepare(ctx.db, `UPDATE person SET department_id = :dept, updated_at = :now, version = version + 1 WHERE id = :p`, {
-        dept: body.departmentId,
-        now: ctx.now,
-        p: personId,
-      }),
-      ...unitAssignStmts(ctx, personId, 'department', body.departmentId, 'hr'),
-      upsertOverrideStmt(ctx, personId, 'department', reason),
+      prepare(ctx.db, `UPDATE person SET department_id = :dept, updated_at = :now, version = version + 1 WHERE id = :p`, { dept: targetDeptId, now: ctx.now, p: personId }),
+      ...unitAssignStmts(ctx, personId, 'department', targetDeptId, 'hr'),
+      // what the old department leaves behind: its position (its pod is ended below, as the pod change a department change is)
+      ...leaveDepartmentStmts(ctx, personId, cur.departmentId, true),
     );
-    overriddenFields.push('department');
+    stamp('department');
   }
 
-  if (body.podId !== undefined) {
-    if (body.podId !== null) {
+  // ---- pod: the one asked for, else (after a department change) none, else unchanged
+  const wantedPodId = body.podId !== undefined ? body.podId : departmentChanged ? null : cur.podId;
+  const podChanged = wantedPodId !== cur.podId;
+  if (podChanged || (departmentChanged && wantedPodId !== null)) {
+    if (wantedPodId !== null) {
       if (targetDeptId === null) throw invalid(['podId'], 'department_required_for_pod');
       const allowedPods = await listActivePodsInDept(ctx, targetDeptId);
-      if (!allowedPods.has(body.podId)) throw invalid(['podId'], 'pod_not_in_department');
+      if (!allowedPods.has(wantedPodId)) throw invalid(['podId'], 'pod_not_in_department');
     }
-    stmts.push(...unitAssignStmts(ctx, personId, 'pod', body.podId, 'app'), upsertOverrideStmt(ctx, personId, 'pod', reason));
-    overriddenFields.push('pod');
+  }
+  if (podChanged) {
+    stmts.push(...unitAssignStmts(ctx, personId, 'pod', wantedPodId, 'app'));
+    if (body.podId !== undefined) stamp('pod');
   }
 
-  if (body.managerId !== undefined) {
-    if (body.managerId !== null) {
-      if (!(await isActivePerson(ctx, body.managerId))) throw invalid(['managerId'], 'manager_not_found');
-      if (await wouldCycle(ctx, personId, body.managerId)) throw invalid(['managerId'], 'manager_cycle');
+  // ---- manager: the one asked for, else the new pod's head (unless a manager was pinned by hand)
+  let newManagerId: string | null | undefined;
+  const managerAsked = body.managerId !== undefined && body.managerId !== cur.managerId;
+  if (managerAsked) {
+    newManagerId = body.managerId ?? null;
+    if (newManagerId !== null) {
+      if (!(await isActivePerson(ctx, newManagerId))) throw invalid(['managerId'], 'manager_not_found');
+      if (await wouldCycle(ctx, personId, newManagerId)) throw invalid(['managerId'], 'manager_cycle');
     }
-    stmts.push(...managerUpdateStmts(ctx, personId, body.managerId, 'succession'), upsertOverrideStmt(ctx, personId, 'manager', reason));
-    overriddenFields.push('manager');
+  } else if (podChanged && body.managerId === undefined && wantedPodId !== null && !cur.overrides.has('manager')) {
+    const head = await podHeadOf(ctx, wantedPodId);
+    if (head !== null && head !== personId && head !== cur.managerId && (await isActivePerson(ctx, head)) && !(await wouldCycle(ctx, personId, head))) newManagerId = head;
+  }
+  if (newManagerId !== undefined) {
+    stmts.push(...managerUpdateStmts(ctx, personId, newManagerId));
+    if (newManagerId !== null) guards.push(stillActiveGuard('Mgr', newManagerId), noLoopGuard(ctx, 'Mgr', newManagerId, [personId]));
+    if (managerAsked) stamp('manager');
   }
 
-  if (body.positionId !== undefined) {
-    if (body.positionId === null) {
-      if (targetDeptId !== null) {
-        stmts.push(prepare(ctx.db, `DELETE FROM pilot_position_assignment WHERE person_id = :p AND department_id = :dept`, { p: personId, dept: targetDeptId }));
-      } else {
-        stmts.push(prepare(ctx.db, `DELETE FROM pilot_position_assignment WHERE person_id = :p`, { p: personId }));
-      }
-    } else {
-      const pos = await wsFirst<{ id: string; department_id: string }>(
-        ctx,
-        `SELECT id, department_id FROM pilot_position WHERE id = :id AND archived = 0`,
-        { id: body.positionId },
+  // ---- position
+  const positionAsked = body.positionId !== undefined && body.positionId !== (departmentChanged ? null : cur.positionId);
+  if (positionAsked) {
+    if (body.positionId === null || body.positionId === undefined) {
+      stmts.push(
+        targetDeptId !== null
+          ? prepare(ctx.db, `DELETE FROM pilot_position_assignment WHERE person_id = :p AND department_id = :dept`, { p: personId, dept: targetDeptId })
+          : prepare(ctx.db, `DELETE FROM pilot_position_assignment WHERE person_id = :p`, { p: personId }),
       );
+    } else {
+      const pos = await wsFirst<{ id: string; department_id: string }>(ctx, `SELECT id, department_id FROM pilot_position WHERE id = :id AND archived = 0`, { id: body.positionId });
       if (pos === null) throw invalid(['positionId'], 'position_not_found');
       if (targetDeptId !== null && pos.department_id !== targetDeptId) throw invalid(['positionId'], 'position_wrong_department');
-      const effectiveDept = pos.department_id;
-      const orgUnitId = body.podId !== undefined ? body.podId : null;
       stmts.push(
         prepare(
           ctx.db,
@@ -222,33 +289,47 @@ export async function assignMember(
              override_at = excluded.override_at,
              updated_at = excluded.updated_at,
              version = pilot_position_assignment.version + 1`,
-          { id: uuid(), p: personId, dept: effectiveDept, unit: orgUnitId, pos: body.positionId, by: ctx.actor.personId, now: ctx.now },
+          { id: uuid(), p: personId, dept: pos.department_id, unit: wantedPodId, pos: body.positionId, by: ctx.actor.personId, now: ctx.now },
         ),
       );
+      // the position's own department must still exist and be the person's
+      guards.push({
+        ok: `EXISTS (SELECT 1 FROM pilot_position gp WHERE gp.id = :gPosition AND gp.archived = 0)`,
+        params: { gPosition: body.positionId },
+        error: () => invalid(['positionId'], 'position_not_found'),
+      });
     }
-    stmts.push(upsertOverrideStmt(ctx, personId, 'position', reason));
-    overriddenFields.push('position');
+    stamp('position');
   }
 
-  if (body.designation !== undefined) {
-    const key = body.designation === null || body.designation === '' ? null : body.designation.trim().toLowerCase();
+  // ---- designation
+  const wantedDesignation = body.designation === undefined ? undefined : normDesignation(body.designation);
+  if (wantedDesignation !== undefined && wantedDesignation !== normDesignation(cur.designation)) {
     stmts.push(
       prepare(ctx.db, `UPDATE person SET designation = :d, designation_key = :k, updated_at = :now, version = version + 1 WHERE id = :p`, {
-        d: body.designation === '' ? null : body.designation,
-        k: key,
+        d: wantedDesignation,
+        k: wantedDesignation === null ? null : wantedDesignation.toLowerCase(),
         now: ctx.now,
         p: personId,
       }),
-      upsertOverrideStmt(ctx, personId, 'designation', reason),
     );
-    overriddenFields.push('designation');
+    stamp('designation');
   }
 
   if (stmts.length === 0) return { ok: true, overriddenFields: [] };
 
-  stmts.push(activity(ctx, { entityKind: 'person', entityId: personId, action: 'org_assigned', summary: `Manual org assignment (${overriddenFields.join(', ')})` }));
+  const changedNames = [...overriddenFields, ...(newManagerId !== undefined && !overriddenFields.includes('manager') ? ['manager (from the pod head)'] : [])];
+  stmts.push(activity(ctx, { entityKind: 'person', entityId: personId, action: 'org_assigned', summary: `Manual org assignment (${changedNames.join(', ')})` }));
   await wsWrite(ctx, stmts, {
-    audit: audit(ctx, { action: 'pilot.org.member.assign', resource: 'person', ids: [personId], subjectPersonId: personId, basis: 'admin', fields: overriddenFields }),
+    audit: audit(ctx, {
+      action: 'pilot.org.member.assign',
+      resource: 'person',
+      ids: [personId],
+      subjectPersonId: personId,
+      basis: 'admin',
+      fields: [...overriddenFields, ...(newManagerId !== undefined && !overriddenFields.includes('manager') ? ['manager'] : [])],
+    }),
+    guards,
   });
 
   return { ok: true, overriddenFields };
@@ -268,6 +349,7 @@ export async function resetOverride(
   if (existing === null) throw notFound('override_not_found');
 
   const stmts: Stmt[] = [prepare(ctx.db, `DELETE FROM pilot_org_override WHERE person_id = :p AND field = :field`, { p: personId, field: body.field })];
+  const guards: WsGuard[] = [];
   let appliedKeka = false;
 
   if (body.applyKeka && existing.keka_value !== null) {
@@ -283,9 +365,11 @@ export async function resetOverride(
       );
       appliedKeka = true;
     } else if (body.field === 'manager') {
-      const mgr = await wsFirst<{ id: string }>(ctx, `SELECT id FROM person WHERE hr_system_id = :k OR id = :k LIMIT 1`, { k: existing.keka_value });
+      // Keka names a manager by its id for them or by work address
+      const mgr = await wsFirst<{ id: string }>(ctx, `SELECT id FROM person WHERE hr_system_id = :k OR id = :k OR lower(work_email) = lower(:k) LIMIT 1`, { k: existing.keka_value });
       if (mgr !== null && (await isActivePerson(ctx, mgr.id)) && !(await wouldCycle(ctx, personId, mgr.id))) {
-        stmts.push(...managerUpdateStmts(ctx, personId, mgr.id, 'load'));
+        stmts.push(...managerUpdateStmts(ctx, personId, mgr.id));
+        guards.push(stillActiveGuard('Mgr', mgr.id), noLoopGuard(ctx, 'Mgr', mgr.id, [personId]));
         appliedKeka = true;
       }
     } else if (body.field === 'department') {
@@ -306,11 +390,58 @@ export async function resetOverride(
 
   await wsWrite(ctx, stmts, {
     audit: audit(ctx, { action: 'pilot.org.override.reset', resource: 'pilot_org_override', ids: [personId], subjectPersonId: personId, basis: 'admin', fields: [body.field] }),
+    guards,
   });
 
   return { ok: true, appliedKeka };
 }
 
+/** The names of the people a plan moves, and of the manager they go to, in the order of the plan. */
+export async function planItems(
+  ctx: WsContext,
+  movedIds: readonly string[],
+  managerOf: (id: string) => string | null,
+): Promise<PilotOrgSlashPlan['items']> {
+  if (movedIds.length === 0) return [];
+  const wanted = [...new Set([...movedIds, ...movedIds.map(managerOf).filter((m): m is string => m !== null)])];
+  const names = new Map(
+    (await wsAll<{ id: string; display_name: string }>(ctx, `SELECT id, display_name FROM person WHERE id IN (SELECT value FROM json_each(:ids))`, { ids: JSON.stringify(wanted) })).map((r) => [
+      r.id,
+      r.display_name,
+    ]),
+  );
+  return movedIds
+    .map((id) => {
+      const m = managerOf(id);
+      return { personId: id, displayName: names.get(id) ?? '', newManagerId: m, newManagerName: m === null ? null : (names.get(m) ?? null) };
+    })
+    .sort((a, b) => a.displayName.localeCompare(b.displayName) || a.personId.localeCompare(b.personId));
+}
+
+/** API-401: what slashing `personId` would do, from the same plan the write uses. Writes nothing. */
+export async function slashPlan(ctx: WsContext, personId: string): Promise<PilotOrgSlashPlan> {
+  requireAdmin(ctx);
+  const person = await wsFirst<{ id: string; status: string }>(ctx, `SELECT id, status FROM person WHERE id = :id`, { id: personId });
+  if (person === null) throw notFound('person_unknown');
+  if (person.status === 'exited') throw conflict('person_deactivated');
+  const plan = await buildSlashPlan(ctx, personId);
+  const items = await planItems(ctx, plan.reportIds, () => plan.newManagerId);
+  return {
+    kind: 'person',
+    subjectId: personId,
+    items,
+    shiftedCount: plan.newManagerId === null ? 0 : items.length,
+    unassignedCount: plan.newManagerId === null ? items.length : 0,
+    headsCleared: plan.headsCleared,
+    movedUnits: 0,
+    movedMembers: 0,
+  };
+}
+
+/**
+ * API-399: the same write as the People screen's Deactivate (a last-admin guard, the CHANGED-gated history and audit, the sessions
+ * ended, the reports moved by the slash plan and its guards), here always as the pilot slashes: the pilot's endpoints exist only there.
+ */
 export async function slashMember(ctx: WsContext, personId: string): Promise<PilotOrgSlashResult> {
   requireAdmin(ctx);
   if (personId === ctx.actor.personId) throw conflict('cannot_slash_self');
@@ -318,48 +449,13 @@ export async function slashMember(ctx: WsContext, personId: string): Promise<Pil
   if (person === null) throw notFound('person_unknown');
   if (person.status === 'exited') throw conflict('person_deactivated');
 
-  const plan = await buildSlashPlan(ctx, personId);
-  await wsWrite(
-    ctx,
-    [
-      prepare(ctx.db, `UPDATE person SET status = 'exited', exited_on = :today, updated_at = :now, version = version + 1 WHERE id = :id AND status <> 'exited'`, {
-        id: personId,
-        today: ctx.today,
-        now: ctx.now,
-      }),
-      prepare(
-        ctx.db,
-        `UPDATE employment_period SET exited_on = CASE WHEN joined_on > :today THEN joined_on ELSE :today END WHERE person_id = :id AND exited_on IS NULL`,
-        { id: personId, today: ctx.today },
-      ),
-      ...plan.stmts,
-      endSessionsStmt(ctx.db, personId),
-      activity(ctx, {
-        entityKind: 'person',
-        entityId: personId,
-        action: 'slashed',
-        summary: plan.becameUnassigned
-          ? `Removed from tree; ${plan.reportIds.length} report(s) became unassigned`
-          : `Removed from tree; ${plan.reportIds.length} report(s) shifted up`,
-      }),
-    ],
-    {
-      audit: audit(ctx, {
-        action: 'pilot.org.slash',
-        resource: 'person',
-        ids: [personId],
-        subjectPersonId: personId,
-        basis: 'admin',
-        fields: ['status', 'reparent'],
-      }),
-    },
-  );
-
+  const { slash } = await deactivateWithPlan({ ...ctx, env: { ...ctx.env, PRODUCT: 'pilot' } }, personId);
+  if (slash === null) throw conflict('slash_plan_missing');
   return {
     slashedPersonId: personId,
-    reparentedCount: plan.reportIds.length,
-    newManagerId: plan.newManagerId,
-    becameUnassigned: plan.becameUnassigned,
-    headsCleared: plan.headsCleared,
+    reparentedCount: slash.reportIds.length,
+    newManagerId: slash.newManagerId,
+    becameUnassigned: slash.becameUnassigned,
+    headsCleared: slash.headsCleared,
   };
 }

@@ -45,7 +45,7 @@ export const API_ENDPOINTS = {
   ...WS_VIEWAS_ENDPOINTS,
   ...WS_INSIGHTS_ENDPOINTS,
   ...WS_TEAM_ENDPOINTS,
-  // The KPI-and-feedback pilot, API-370 to API-400 (pilot.ts, pilot-org.ts): served only where PRODUCT is "pilot".
+  // The KPI-and-feedback pilot, API-370 to API-402 (pilot.ts, pilot-org.ts): served only where PRODUCT is "pilot".
   ...PILOT_ENDPOINTS,
   ...PILOT_ORG_ENDPOINTS,
 } as const;

@@ -68,7 +68,7 @@ describe('deactivating on the pilot', () => {
     expect(await rows(`SELECT 1 FROM org_unit_head WHERE head_person_id = ?1 AND valid_to IS NULL`, head)).toEqual([]);
   });
 
-  it.skip('moves a suspended report too, so nobody is left pointing at the person who left', async () => {
+  it('moves a suspended report too, so nobody is left pointing at the person who left', async () => {
     const root = await add('Slash Root S');
     const mid = await add('Slash Mid S', { managerId: root });
     const away = await add('Slash Away S', { managerId: mid });
@@ -102,5 +102,44 @@ describe('deactivating in the full product', () => {
     await call(table, 'API-309', await as(org.admin, false), { params: { id: mid } });
     expect(await managerOf(rep)).toBe(mid);
     expect(await managerOf(mid)).toBe(root);
+  });
+});
+
+describe('M2: People edits pin what an admin sets by hand', () => {
+  const overrides = async (id: string): Promise<string[]> => (await rows<{ field: string }>(`SELECT field FROM pilot_org_override WHERE person_id = ?1 ORDER BY field`, id)).map((r) => r.field);
+  const edit = async (id: string, body: Record<string, unknown>, pilot: boolean) => call<WsPeopleWritten>(table, 'API-306', await as(org.admin, pilot), { params: { id }, body });
+
+  it('stamps each changed manager, department and designation on the pilot, and only those', async () => {
+    const boss = await add('M2 Boss');
+    const x = await add('M2 Person', { designation: 'Engineer' });
+    const other = (await call<WsPeopleDepartmentWritten>(table, 'API-311', await as(org.admin, true), { body: { name: 'M2 Dept' } })).department.id;
+
+    await edit(x, { displayName: 'M2 Renamed' }, true);
+    expect(await overrides(x)).toEqual([]);
+    await edit(x, { managerId: boss, designation: 'Engineer' }, true);
+    expect(await overrides(x)).toEqual(['manager']);
+    await edit(x, { departmentId: other, designation: 'Lead' }, true);
+    expect(await overrides(x)).toEqual(['department', 'designation', 'manager']);
+  });
+
+  it('stamps nothing in the full product', async () => {
+    const boss = await add('M2 Full Boss');
+    const x = await add('M2 Full Person');
+    await edit(x, { managerId: boss, designation: 'Lead' }, false);
+    expect(await overrides(x)).toEqual([]);
+  });
+
+  it('a department change on the pilot leaves the old pod and position behind', async () => {
+    const x = await add('M2 Leaver');
+    const dept = org.departments.a;
+    const pod = 'pod-m2-leaver';
+    await rows(`INSERT INTO org_unit (id, kind, name, parent_id, source, created_at, updated_at) VALUES (?1, 'pod', 'M2 Pod', ?2, 'app', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`, pod, dept);
+    await rows(
+      `INSERT INTO person_org_unit (id, person_id, org_unit_id, kind, valid_from, valid_to, source, created_at) VALUES ('pou-m2-leaver', ?1, ?2, 'pod', '2026-01-01', NULL, 'app', '2026-01-01T00:00:00.000Z')`,
+      x,
+      pod,
+    );
+    await edit(x, { departmentId: org.departments.b }, true);
+    expect(await rows(`SELECT 1 FROM person_org_unit WHERE person_id = ?1 AND kind = 'pod' AND valid_to IS NULL`, x)).toEqual([]);
   });
 });

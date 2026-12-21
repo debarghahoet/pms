@@ -17,7 +17,7 @@ import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
 import { isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt } from './overrides.ts';
 import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
-import { buildSlashPlan } from './slash.ts';
+import { buildSlashPlan, type SlashPlan } from './slash.ts';
 
 type AddBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-305']>['body'];
 type UpdateBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-306']>['body'];
@@ -103,7 +103,7 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
 // Edit
 
 /** SQL for a manager change: end the old primary line, open the new, and rebuild the moved subtree's chain. */
-function managerStmts(ctx: WsContext, personId: string, managerId: string | null): Stmt[] {
+export function managerStmts(ctx: WsContext, personId: string, managerId: string | null): Stmt[] {
   const p = { p: personId };
   const stmts: Stmt[] = [
     // A line that began before today ends today; one in force that began today (or is yet to begin) is voided.
@@ -345,6 +345,11 @@ export async function setRole(ctx: WsContext, id: string, admin: boolean): Promi
 // Deactivate and reactivate
 
 export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWritten> {
+  return (await deactivateWithPlan(ctx, id)).written;
+}
+
+/** `deactivate`, and the slash plan it carried out (null outside the pilot): the org tree's slash answers with what moved. */
+export async function deactivateWithPlan(ctx: WsContext, id: string): Promise<{ readonly written: WsPeopleWritten; readonly slash: SlashPlan | null }> {
   requireAdmin(ctx);
   if (id === ctx.actor.personId) throw refusal('deactivate_self');
   const current = await loadFacts(ctx, id);
@@ -376,7 +381,7 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
     {
       audit: audit(
         ctx,
-        { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['status', ...(slash !== null && slash.reportIds.length > 0 ? ['manager'] : [])] },
+        { action: 'people.update', resource: 'person', ids: [id, ...(slash === null ? [] : slash.reportIds)].slice(0, 100), subjectPersonId: id, basis: 'admin', fields: ['status', ...(slash !== null && slash.reportIds.length > 0 ? ['manager'] : [])] },
         lineMade(lineId),
       ),
       reads: [adminRowStmt(ctx, id)],
@@ -384,7 +389,7 @@ export async function deactivate(ctx: WsContext, id: string): Promise<WsPeopleWr
       guards: [...(current.row.isAdmin ? [anotherAdminOk(ctx, id)] : []), ...(slash === null ? [] : slash.guards)],
     },
   );
-  return { person: written(read) };
+  return { written: { person: written(read) }, slash };
 }
 
 export async function reactivate(ctx: WsContext, id: string): Promise<WsPeopleWritten> {

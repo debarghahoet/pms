@@ -163,6 +163,9 @@ export async function readOrgTree(ctx: WsContext, departmentId: string): Promise
     }
   }
 
+  const podHeads = new Map<string, string>();
+  for (const pod of podRows ?? []) if (pod.head_id !== null && pod.head_id !== undefined) podHeads.set(String(pod.id), String(pod.head_id));
+
   const members: PilotOrgMemberNode[] = [];
   const unassignedIds: string[] = [];
 
@@ -173,13 +176,17 @@ export async function readOrgTree(ctx: WsContext, departmentId: string): Promise
     if (!isDeptHead && (managerId === null || !memberIds.has(managerId))) {
       unassignedIds.push(pid);
     }
+    const podId = r.pod_id === null || r.pod_id === undefined ? null : String(r.pod_id);
+    const podHead = podId === null ? undefined : podHeads.get(podId);
     members.push({
       personId: pid,
       displayName: String(r.display_name),
       ...(ctx.actor.isAdmin ? { workEmail: String(r.work_email) } : {}),
       designation: r.designation === null || r.designation === undefined ? null : String(r.designation),
       managerId,
-      podId: r.pod_id === null || r.pod_id === undefined ? null : String(r.pod_id),
+      podId,
+      // the owner's model: a pod's manager is the reporting manager of its members; anything left over is shown, not hidden
+      podHeadMismatch: podHead !== undefined && podHead !== pid && managerId !== podHead,
       isDepartmentHead: isDeptHead,
       position:
         r.position_id === null || r.position_id === undefined

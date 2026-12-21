@@ -1,5 +1,5 @@
 // Pilot org tree, pods, configurable department-level positions, manual Keka override tracking,
-// and Keka ingestion event log (API-390 to API-400). Pilot branch only; never merged into main.
+// and Keka ingestion event log (API-390 to API-402). Pilot branch only; never merged into main.
 // All exported names start with `Pilot` or `PILOT_` to avoid clashes in contracts' `export *`.
 import { z } from 'zod';
 import { Count, Id, Instant } from './http.ts';
@@ -69,6 +69,8 @@ export const PilotOrgMemberNode = z.strictObject({
   overrides: z.array(PilotOverrideEntry),
   directReportCount: Count,
   hasKekaLink: z.boolean(),
+  /** In a pod whose head is someone else, but the person's reporting manager is not that head (an override, or Keka put them elsewhere). */
+  podHeadMismatch: z.boolean(),
 });
 export type PilotOrgMemberNode = z.infer<typeof PilotOrgMemberNode>;
 
@@ -91,6 +93,33 @@ export const PilotOrgSlashResult = z.strictObject({
   headsCleared: Count,
 });
 export type PilotOrgSlashResult = z.infer<typeof PilotOrgSlashResult>;
+
+/** One person a slash or a pod removal would move: where their reporting line goes (null: unassigned). */
+export const PilotOrgPlanItem = z.strictObject({
+  personId: Id,
+  displayName: z.string(),
+  newManagerId: Id.nullable(),
+  newManagerName: z.string().nullable(),
+});
+export type PilotOrgPlanItem = z.infer<typeof PilotOrgPlanItem>;
+
+/**
+ * The dry run of API-399 (kind "person") or API-393 (kind "pod"): what the write would do, from the same plan the write uses,
+ * so the counts match. `items` are the people whose reporting line moves; for a pod, `movedMembers` also counts pod memberships
+ * that shift up (including people whose manager stays), `movedUnits` the child pods that shift up. `headsCleared` is the
+ * unit heads that would be cleared (a person's own, or the pod's).
+ */
+export const PilotOrgSlashPlan = z.strictObject({
+  kind: z.enum(['person', 'pod']),
+  subjectId: Id,
+  items: z.array(PilotOrgPlanItem),
+  shiftedCount: Count,
+  unassignedCount: Count,
+  headsCleared: Count,
+  movedUnits: Count,
+  movedMembers: Count,
+});
+export type PilotOrgSlashPlan = z.infer<typeof PilotOrgSlashPlan>;
 
 export const PilotOrgPodDeleteResult = z.strictObject({
   deletedPodId: Id,
@@ -181,5 +210,7 @@ export const PILOT_ORG_ENDPOINTS = {
   'API-397': { id: 'API-397', method: 'POST', path: '/api/v1/pilot/org/members/:personId/assign', params: PilotPersonIdParams, body: PilotMemberAssignBody, response: z.strictObject({ ok: z.literal(true), overriddenFields: z.array(PilotOverrideField) }) },
   'API-398': { id: 'API-398', method: 'POST', path: '/api/v1/pilot/org/members/:personId/overrides/reset', params: PilotPersonIdParams, body: PilotOverrideResetBody, response: z.strictObject({ ok: z.literal(true), appliedKeka: z.boolean() }) },
   'API-399': { id: 'API-399', method: 'POST', path: '/api/v1/pilot/org/members/:personId/slash', params: PilotPersonIdParams, response: PilotOrgSlashResult },
+  'API-401': { id: 'API-401', method: 'GET', path: '/api/v1/pilot/org/members/:personId/slash-plan', params: PilotPersonIdParams, response: PilotOrgSlashPlan },
+  'API-402': { id: 'API-402', method: 'GET', path: '/api/v1/pilot/org/pods/:id/delete-plan', params: PilotIdParams, response: PilotOrgSlashPlan },
   'API-400': { id: 'API-400', method: 'GET', path: '/api/v1/pilot/org/keka/events', query: PilotKekaEventsQuery, response: z.strictObject({ items: z.array(PilotKekaEventItem) }) },
 } as const satisfies Record<string, WsEndpoint>;

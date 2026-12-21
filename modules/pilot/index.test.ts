@@ -11,7 +11,7 @@ import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
 const FOLDERS = [
   { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379 },
   { name: 'self-feedback', contracts: PILOT_SELF_FEEDBACK_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: selfFeedbackEndpoints, from: 380, to: 389 },
-  { name: 'org', contracts: PILOT_ORG_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 400 },
+  { name: 'org', contracts: PILOT_ORG_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 402 },
 ] as const;
 
 describe.each(FOLDERS)('the pilot $name folder', ({ contracts, served, from, to }) => {
