@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { formatDateTime } from '../../../format.ts';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { useWorkspace } from '../../../shared/workspace.ts';
+import { DashRow } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
 import { pilotKekaEventsQuery } from '../queries.ts';
 
@@ -21,11 +22,16 @@ export function KekaEventsCard(): ReactNode {
   const { api } = useWorkspace();
   const query = useQuery(pilotKekaEventsQuery(api));
   const items = query.data?.items;
-  if (items?.length === 0) return <EmptyCard kind="table" columns={COLUMNS} heading={W.heading} info={W.info} icon="cycle" message={W.empty} />;
-  if (query.isError && items === undefined) return <EmptyCard kind="table" columns={COLUMNS} heading={W.heading} info={W.info} icon="cycle" message={W.failed} action={{ label: PEOPLE.tryAgain, onPress: () => void query.refetch() }} />;
+  const empty = items?.length === 0 ? { message: W.empty } : query.isError && items === undefined ? { message: W.failed, action: { label: PEOPLE.tryAgain, onPress: () => void query.refetch() } } : undefined;
   return (
-    <Card as="section" fixed padding="sm" icon="cycle" heading={W.heading} info={W.info}>
-      <DataTable flush truncate caption={W.caption} columns={COLUMNS} rows={items ?? []} rowKey={(item) => item.id} loading={items === undefined} />
-    </Card>
+    <DashRow height="panel" columns="1">
+      {empty === undefined ? (
+        <Card as="section" fixed padding="sm" icon="cycle" heading={W.heading} info={W.info}>
+          <DataTable flush truncate caption={W.caption} columns={COLUMNS} rows={items ?? []} rowKey={(item) => item.id} loading={items === undefined} />
+        </Card>
+      ) : (
+        <EmptyCard kind="table" columns={COLUMNS} heading={W.heading} info={W.info} icon="cycle" {...empty} />
+      )}
+    </DashRow>
   );
 }

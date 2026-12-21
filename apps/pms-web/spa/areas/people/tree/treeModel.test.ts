@@ -1,0 +1,99 @@
+// @vitest-environment node
+// The org tree's shape, from the server's data: the head at the root, then pods with their heads, then people; nobody lost.
+import type { PilotOrgMemberNode, PilotOrgTreeResponse, PilotOrgUnitNode } from '@pms/contracts/api';
+import { describe, expect, it } from 'vitest';
+import { fakeId } from '../../../testing/fakeWorker.ts';
+import { buildOrgTree, movesOnLeaving, movesOnRemoving, type OrgNode, parentKeys, podParents } from './treeModel.ts';
+
+const DEPT = { id: fakeId(10), kind: 'department', name: 'Technology', parentId: null, head: null, memberCount: 5 } as const satisfies PilotOrgUnitNode;
+const pod = (n: number, name: string, head: number | null, parentId: string = DEPT.id): PilotOrgUnitNode => ({
+  id: fakeId(100 + n),
+  kind: 'pod',
+  name,
+  parentId,
+  head: head === null ? null : { id: fakeId(head), displayName: `Person ${head}` },
+  memberCount: 0,
+});
+const member = (n: number, more: Partial<PilotOrgMemberNode> = {}): PilotOrgMemberNode => ({
+  personId: fakeId(n),
+  displayName: `Person ${n}`,
+  designation: null,
+  managerId: null,
+  podId: null,
+  isDepartmentHead: false,
+  position: null,
+  overrides: [],
+  directReportCount: 0,
+  hasKekaLink: false,
+  ...more,
+});
+const tree = (members: PilotOrgMemberNode[], pods: PilotOrgUnitNode[] = []): PilotOrgTreeResponse => ({
+  companyRoot: null,
+  department: DEPT,
+  pods,
+  positions: [],
+  members,
+  unassignedIds: [],
+  canManage: true,
+});
+const shape = (nodes: readonly OrgNode[]): unknown[] =>
+  nodes.map((node) => [node.kind === 'pod' ? node.pod.name : node.kind === 'head' || node.kind === 'person' ? node.member.displayName : node.kind, ...(node.children.length === 0 ? [] : [shape(node.children)])]);
+
+describe('the org tree', () => {
+  it('puts the head at the root, then the pods with their heads, then the people', () => {
+    const p1 = pod(1, 'Platform', 2);
+    const nodes = buildOrgTree(
+      tree(
+        [member(1, { isDepartmentHead: true }), member(2, { managerId: fakeId(1), podId: p1.id }), member(3, { managerId: fakeId(2), podId: p1.id }), member(4, { managerId: fakeId(1) })],
+        [p1],
+      ),
+    );
+    expect(shape(nodes)).toEqual([['Person 1', [['Platform', [['Person 3']]], ['Person 4']]]]);
+    expect(parentKeys(nodes)).toEqual(['person:' + fakeId(1), 'pod:' + p1.id]);
+  });
+
+  it('nests a pod under its parent pod, and counts the people who report elsewhere', () => {
+    const outer = pod(1, 'Outer', 2);
+    const inner = pod(2, 'Inner', 3, outer.id);
+    const nodes = buildOrgTree(tree([member(1, { isDepartmentHead: true }), member(2, { podId: outer.id }), member(3, { podId: inner.id }), member(4, { podId: outer.id, managerId: fakeId(1) })], [outer, inner]));
+    expect(shape(nodes)).toEqual([['Person 1', [['Outer', [['Inner'], ['Person 4']]]]]]);
+    const root = nodes[0] as OrgNode;
+    const outerNode = root.children[0] as Extract<OrgNode, { kind: 'pod' }>;
+    expect(outerNode.apart).toBe(1); // Person 4 reports to the department head, not to the pod's head
+  });
+
+  it('keeps a department with no head, and lists everyone with no manager here as unassigned', () => {
+    const nodes = buildOrgTree(tree([member(1), member(2, { managerId: fakeId(1) }), member(3, { managerId: fakeId(99) })]));
+    expect(shape(nodes)).toEqual([['vacant'], ['unassigned', [['Person 1', [['Person 2']]], ['Person 3']]]]);
+  });
+
+  it('shows a pod whose parent is not in the tree, under the root', () => {
+    const lost = pod(1, 'Lost', null, fakeId(555));
+    expect(shape(buildOrgTree(tree([member(1, { isDepartmentHead: true })], [lost])))).toEqual([['Person 1', [['Lost']]]]);
+  });
+
+  it('says who a person\'s reports move to when they leave: their manager, or nobody for a head', () => {
+    const t = tree([member(1, { isDepartmentHead: true }), member(2, { managerId: fakeId(1) }), member(3, { managerId: fakeId(2) }), member(4, { managerId: fakeId(2) })]);
+    const manager = t.members[1] as PilotOrgMemberNode;
+    expect(movesOnLeaving(t, manager)).toEqual({ moves: [{ personId: fakeId(3), name: 'Person 3' }, { personId: fakeId(4), name: 'Person 4' }], toName: 'Person 1' });
+    expect(movesOnLeaving(t, t.members[0] as PilotOrgMemberNode).toName).toBeNull();
+  });
+
+  it('says who moves up when a pod is removed, and where', () => {
+    const outer = pod(1, 'Outer', null);
+    const inner = pod(2, 'Inner', null, outer.id);
+    const t = tree([member(1, { podId: outer.id })], [outer, inner]);
+    expect(movesOnRemoving(t, outer)).toEqual({ names: ['Inner', 'Person 1'], toName: 'Technology' });
+    expect(movesOnRemoving(t, inner)).toEqual({ names: [], toName: 'Outer' });
+  });
+
+  it('offers a pod no parent that would make a loop', () => {
+    const a = pod(1, 'A', null);
+    const b = pod(2, 'B', null, a.id);
+    const c = pod(3, 'C', null, b.id);
+    const t = tree([], [a, b, c]);
+    expect(podParents(t, a.id).map((p) => p.name)).toEqual([]);
+    expect(podParents(t, b.id).map((p) => p.name)).toEqual(['A']);
+    expect(podParents(t, null).map((p) => p.name)).toEqual(['A', 'B', 'C']);
+  });
+});

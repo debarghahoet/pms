@@ -4,8 +4,8 @@
 import type { PilotOrgMemberNode, PilotOrgTreeResponse, PilotOrgUnitNode } from '@pms/contracts/api';
 import { Button, Dialog, InlineMessage, toast } from '@pms/ui';
 import type { ReactNode } from 'react';
-import { writeMessage } from '../../../shared/write.ts';
 import { PEOPLE } from '../copy.ts';
+import { refusalMessage } from '../errors.ts';
 import { useDeactivateAndMove, useDeletePod } from '../mutations.ts';
 import styles from './orgTree.module.css';
 import { movesOnLeaving, movesOnRemoving } from './treeModel.ts';
@@ -49,7 +49,7 @@ export function DeactivateConfirm({ member, tree, onClose }: DeactivateConfirmPr
       : preview.toName === null
         ? words.becomeUnassigned(reports, member?.isDepartmentHead === true)
         : words.movesUp(reports, preview.toName);
-  const failed = writeMessage(deactivate.error);
+  const failed = refusalMessage(deactivate.error);
   const cancel = (): void => {
     if (deactivate.isPending) return;
     deactivate.reset();
@@ -102,7 +102,7 @@ export function RemovePodConfirm({ pod, tree, onClose }: RemovePodConfirmProps):
     onClose();
   });
   const preview = pod === null ? null : movesOnRemoving(tree, pod);
-  const failed = writeMessage(remove.error);
+  const failed = refusalMessage(remove.error);
   const cancel = (): void => {
     if (remove.isPending) return;
     remove.reset();

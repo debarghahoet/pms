@@ -54,6 +54,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
 
   const nodes = useMemo(() => (tree === undefined ? [] : buildOrgTree(tree)), [tree]);
   const expanded = useMemo(() => new Set(parentKeys(nodes).filter((key) => !collapsed.has(key))), [nodes, collapsed]);
+  const members = useMemo(() => new Map((tree?.members ?? []).map((m) => [m.personId, m])), [tree]);
   const personHref = (id: string): string => hrefWith(search, { person: id, edit: undefined, add: undefined, pod: undefined, position: undefined, assign: undefined });
   const rows =
     tree === undefined
@@ -62,6 +63,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
           canManage: tree.canManage,
           viewOnly,
           selfId: session.person.id,
+          members,
           personHref,
           onAssign: (member) => assign.open(member.personId),
           onDeactivate: setDeactivating,

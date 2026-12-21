@@ -1,0 +1,118 @@
+// @vitest-environment happy-dom
+// The pilot's org tree through the fake Worker (pilot build): the tab and the tree's rows, one menu on each row, the header's one action,
+// deactivating a person with who moves where, the same for a refusal, and a reporting-line change that sends only what changed.
+// Synthetic people, named by role. The product is fixed before the app's modules run, as in sign-in/pilotPersonas.test.ts.
+import { PILOT_ORG_ENDPOINTS, type PilotOrgMemberNode, type PilotOrgTreeResponse, type PilotOrgUnitNode } from '@pms/contracts/api';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { apiError, fakeId, on, signedIn } from '../../../testing/fakeWorker.ts';
+import { PEOPLE, refusalText } from '../copy.ts';
+import { ADMIN, departmentsOf, DEPARTMENTS, main, open, posts, usePeopleTestSetup } from '../fixtures.ts';
+
+vi.hoisted(() => {
+  vi.stubEnv('MODE', 'staging');
+  vi.stubEnv('VITE_PRODUCT', 'pilot');
+});
+
+usePeopleTestSetup();
+
+const W = PEOPLE.tree;
+const DEPT = { id: DEPARTMENTS[0]?.id ?? '', kind: 'department', name: 'Technology', parentId: null, head: null, memberCount: 4 } as const satisfies PilotOrgUnitNode;
+const POD: PilotOrgUnitNode = { id: fakeId(500), kind: 'pod', name: 'Platform', parentId: DEPT.id, head: { id: fakeId(2), displayName: 'Tech Manager A' }, memberCount: 2 };
+const member = (n: number, displayName: string, more: Partial<PilotOrgMemberNode> = {}): PilotOrgMemberNode => ({
+  personId: fakeId(n),
+  displayName,
+  designation: 'Engineer',
+  managerId: null,
+  podId: null,
+  isDepartmentHead: false,
+  position: null,
+  overrides: [],
+  directReportCount: 0,
+  hasKekaLink: false,
+  ...more,
+});
+const MEMBERS = [
+  member(1, 'Tech Head', { designation: 'Head of Technology', isDepartmentHead: true, directReportCount: 2 }),
+  member(2, 'Tech Manager A', { designation: 'Engineering manager', managerId: fakeId(1), podId: POD.id, directReportCount: 1 }),
+  member(3, 'Tech Engineer A', { managerId: fakeId(2), podId: POD.id, overrides: [{ field: 'manager', setByName: 'HR Admin A', setAt: '2026-12-01T05:30:00.000Z', reason: null, kekaValue: null }] }),
+  member(4, 'Tech Engineer B', { managerId: fakeId(1) }),
+];
+const TREE: PilotOrgTreeResponse = { companyRoot: null, department: DEPT, pods: [POD], positions: [], members: MEMBERS, unassignedIds: [], canManage: true };
+const workerOf = (more: Record<string, never> | ReturnType<typeof on> = {}) => signedIn(ADMIN, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => TREE), ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })), ...more });
+const menuOf = (name: string) => screen.getByRole('button', { name: W.actionsFor(name) });
+
+describe('the pilot org tree', () => {
+  it('draws the head, the pod with its head and the people as one tree, with one menu on each row and one action in the header', async () => {
+    await open('/people?view=tree', workerOf(), 'Tech Head');
+    expect(screen.getByRole('tab', { name: PEOPLE.tabs.tree })).toBeTruthy();
+    expect(screen.getByRole('treegrid', { name: W.treeLabel })).toBeTruthy();
+    const rows = within(main()).getAllByRole('row');
+    expect(rows.map((row) => row.getAttribute('aria-level'))).toEqual(['1', '2', '3', '2']);
+    expect(rows[1]?.textContent).toContain(W.podLine('Tech Manager A', 1));
+    // the pod and the position are words in the line, never chips; the one chip is the line set by hand
+    expect(rows[2]?.textContent).toContain(W.byHand([W.fields.manager]));
+    expect(screen.getAllByRole('button', { name: new RegExp(`^${W.actions} for `) })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: PEOPLE.tree.addPod })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: PEOPLE.admin.add })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/slash/i);
+  });
+
+  it('deactivates a manager only after saying so, with who moves where, and sends nothing before', async () => {
+    const worker = workerOf(on(PILOT_ORG_ENDPOINTS['API-399'], ({ params }) => ({ slashedPersonId: params.personId, reparentedCount: 1, newManagerId: fakeId(1), becameUnassigned: false, headsCleared: 0 })));
+    await open('/people?view=tree', worker, 'Tech Head');
+    act(() => fireEvent.click(menuOf('Platform')));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivateHead('Tech Manager A') }))); // a pod's head is on the pod's row
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Manager A', 1) });
+    expect(within(dialog).getByText(W.deactivateConfirm.body('Tech Manager A'))).toBeTruthy(); // deactivated and signed out, said first
+    expect(within(dialog).getByText(W.deactivateConfirm.movesUp(1, 'Tech Head'))).toBeTruthy();
+    expect(within(dialog).getByText(W.move('Tech Engineer A', 'Tech Head'))).toBeTruthy();
+    expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(2)}/slash`)).toHaveLength(0);
+    act(() => fireEvent.click(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm(1) })));
+    await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(2)}/slash`)).toHaveLength(1));
+    expect((await screen.findAllByText(W.toasts.deactivated('Tech Manager A', 1, false))).length).toBeGreaterThan(0);
+  });
+
+  it('lists each report of a department head as unassigned', async () => {
+    await open('/people?view=tree', workerOf(), 'Tech Head');
+    act(() => fireEvent.click(menuOf('Tech Head')));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Head', 2) });
+    expect(within(dialog).getByText(W.deactivateConfirm.becomeUnassigned(2, true))).toBeTruthy();
+    expect(within(dialog).getByText(W.move('Tech Manager A', null))).toBeTruthy();
+  });
+
+  it('keeps the confirmation open and says why when the server refuses', async () => {
+    const worker = workerOf(on(PILOT_ORG_ENDPOINTS['API-399'], () => apiError('CONFLICT_STATE', 409, { refusal: 'last_admin' })));
+    await open('/people?view=tree', worker, 'Tech Head');
+    act(() => fireEvent.click(menuOf('Tech Engineer B')));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.deactivate })));
+    const dialog = await screen.findByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Engineer B', 0) });
+    act(() => fireEvent.click(within(dialog).getByRole('button', { name: W.deactivateConfirm.confirm(0) })));
+    expect(await within(dialog).findByText(refusalText('last_admin') ?? '')).toBeTruthy();
+    expect(screen.getByRole('alertdialog', { name: W.deactivateConfirm.title('Tech Engineer B', 0) })).toBeTruthy();
+  });
+
+  it('saves a reporting-line change with only the field that changed', async () => {
+    const worker = workerOf(on(PILOT_ORG_ENDPOINTS['API-397'], () => ({ ok: true as const, overriddenFields: ['designation' as const] })));
+    const { router } = await open('/people?view=tree', worker, 'Tech Head');
+    act(() => fireEvent.click(menuOf('Tech Engineer B')));
+    act(() => fireEvent.click(screen.getByRole('menuitem', { name: W.changeLine })));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ assign: fakeId(4) }));
+    const drawer = await screen.findByRole('dialog', { name: W.assignDrawer.title('Tech Engineer B') });
+    act(() => fireEvent.change(within(drawer).getByLabelText(W.assignDrawer.designation, { exact: false }), { target: { value: 'Staff engineer' } }));
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: W.assignDrawer.save })));
+    await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/assign`)).toHaveLength(1));
+    const sent = posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/assign`)[0];
+    expect(JSON.parse(String(sent?.init.body))).toEqual({ designation: 'Staff engineer' });
+  });
+
+  it('asks for a change before it saves one', async () => {
+    const worker = workerOf();
+    await open('/people?view=tree&assign=' + fakeId(4), worker, 'Tech Head');
+    const drawer = await screen.findByRole('dialog', { name: W.assignDrawer.title('Tech Engineer B') });
+    act(() => fireEvent.click(within(drawer).getByRole('button', { name: W.assignDrawer.save })));
+    expect(await within(drawer).findByText(W.assignDrawer.errors.nothing)).toBeTruthy();
+    expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/assign`)).toHaveLength(0);
+  });
+});

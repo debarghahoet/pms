@@ -440,8 +440,9 @@ export const PEOPLE = {
     /** One menu on every row, named for the row. */
     actions: 'Actions',
     actionsFor: (name: string): string => `Actions for ${name}`,
-    viewDetails: 'View details',
     changeLine: 'Change reporting line',
+    headLine: (name: string): string => `Change ${name}'s reporting line`,
+    deactivateHead: (name: string): string => `Deactivate ${name}`,
     useKeka: (field: string): string => `Use Keka's ${field.toLowerCase()}`,
     clearOverride: (field: string): string => `Stop holding ${field.toLowerCase()}`,
     deactivate: 'Deactivate',

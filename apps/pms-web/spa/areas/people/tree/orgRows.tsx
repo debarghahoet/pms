@@ -15,6 +15,8 @@ export interface RowActions {
   viewOnly: boolean;
   /** The signed-in person: nobody deactivates themself from here. */
   selfId: string;
+  /** The people of the department by id: a pod's head is on the pod's row, so their actions are in its menu. */
+  members: ReadonlyMap<string, PilotOrgMemberNode>;
   personHref: (id: string) => string;
   onAssign: (member: PilotOrgMemberNode) => void;
   onDeactivate: (member: PilotOrgMemberNode) => void;
@@ -70,8 +72,12 @@ function memberItems(member: PilotOrgMemberNode, a: RowActions): MenuAction[] {
 function podItems(pod: PilotOrgUnitNode, a: RowActions): MenuAction[] {
   if (!a.canManage) return [];
   const reason = a.viewOnly ? { disabledReason: PEOPLE.viewOnly } : {};
+  const head = pod.head === null ? undefined : a.members.get(pod.head.id);
+  const self = head?.personId === a.selfId ? { disabledReason: PEOPLE.actions.deactivateSelf } : reason;
   return [
     { id: 'edit', label: W.editPod, onAction: () => a.onEditPod(pod), ...reason },
+    ...(head === undefined ? [] : [{ id: 'head-line', label: W.headLine(head.displayName), onAction: () => a.onAssign(head), ...reason } satisfies MenuAction]),
+    ...(head === undefined ? [] : [{ id: 'head-deactivate', label: W.deactivateHead(head.displayName), tone: 'danger', onAction: () => a.onDeactivate(head), ...self } satisfies MenuAction]),
     { id: 'remove', label: W.removePod, tone: 'danger', onAction: () => a.onRemovePod(pod), ...reason },
   ];
 }
