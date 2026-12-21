@@ -239,6 +239,9 @@ The owner's rule (10 Dec): each use has its own component or named variant. One 
   | A grade, by its place in the scale (best first) | | Meets (the middle grade) | | Outstanding, Exceeds (the top two) | Partially meets (the one above the last) | Needs improvement (the last) |
   | Person | Deactivated | | Invited | Active | | |
   | Invitation email | Not set up | | | Sent | | Failed |
+  | Pilot KPI rating | Not started | | | On track, Beyond expectations (Beyond is the strong, filled chip with a star) | | Off track |
+
+- **A choice between states is a row of colour-coded status chips, never radio buttons** (the owner's rule, 21 Dec, for the manager's KPI rating). Each chip shows its family's glyph and its word, all are the same fixed width and 32 high, the chosen one fills with its family's colour, and the group keeps radio-group semantics (arrow keys move, one focus ring). Where the rating is only read, it is the same chip, small, with the same glyph and colour. The rating's colours come from the `pilotRating` entry of `stateTone`; a stronger shade of a family is the kit's `strong` chip, never a one-off style. **test**
 
 - The 9-box uses three zones. Green: high/medium, high/high, medium/high. Amber: the diagonal (high/low, medium/medium, low/high). Red: medium/low, low/low, low/medium. Each cell has a light tint of its zone with a stronger border; the cell label is smaller and lighter than the count. **test**
 

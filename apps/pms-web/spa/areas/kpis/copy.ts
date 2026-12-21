@@ -1,6 +1,6 @@
 // My KPIs' words and the words the KPI drawers share with the report's page (docs/design/voice-and-tone.md). No number is ever shown for
 // a level (the manager's rating only): the labels come from the contracts' PILOT_LEVELS. A KPI's period is "Monthly", "Quarterly", "Half-yearly" or "Yearly".
-import { PILOT_PERIOD_LABELS, type PilotPeriodKind, periodLabel, pilotLevelLabel } from '@pms/contracts/api';
+import { PILOT_PERIOD_LABELS, type PilotPeriodKind, periodLabel } from '@pms/contracts/api';
 import { plural } from '../../shared/counts.ts';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
@@ -42,7 +42,7 @@ export const KPIS = {
     assigned: 'KPIs from your manager',
     own: 'Your own KPIs',
     note: { written: 'Written', toWrite: 'To write', closed: 'Closed', notWritten: 'Not written' },
-    rating: { none: 'Not rated yet', notYet: 'Not due yet', toRate: (period: string): string => `To rate · ${period}`, given: (level: string, period: string): string => `${level} · ${period}` },
+    rating: { none: 'Not rated yet', notYet: 'Not due yet', toRate: (period: string): string => `To rate · ${period}`, periodAfter: (period: string): string => ` · ${period}` },
   },
   emptyAssigned: 'Your manager has not given you a KPI yet.',
   emptyOwn: 'You have not added a KPI of your own.',
@@ -97,7 +97,6 @@ export const KPI_DRAWER = {
     yourNote: 'Your note',
     rating: (period: string, name: string): string => `${periodName(period)} rating by ${name}`,
     notWritten: 'No note',
-    level: (level: number): string => pilotLevelLabel(level),
   },
   edit: 'Edit KPI',
   failed: "This KPI couldn't be loaded.",

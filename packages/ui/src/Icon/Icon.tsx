@@ -273,6 +273,8 @@ const SHAPES = {
   maximize: <path d="M11.5 4.5h4v4M8.5 15.5h-4v-4M15.5 4.5l-4.5 4.5M4.5 15.5 9 11" />,
   /** Open or close the sidebar: a window with its side panel marked off */
   sidebar: <path d="M5.5 4h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 4v12" />,
+  /** ★ Beyond expectations: a filled five-point star (the pilot's top rating) */
+  star: <path d="M10 2.5L11.88 7.41L17.13 7.68L13.04 10.99L14.41 16.07L10 13.2L5.59 16.07L6.96 10.99L2.87 7.68L8.12 7.41Z" fill="currentColor" />,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof SHAPES;

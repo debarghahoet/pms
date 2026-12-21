@@ -94,6 +94,8 @@ describe("A report's page (pilot)", () => {
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.rating.save })));
     expect(saved).toEqual([]);
     expect(drawer.textContent).toContain(KPI_DRAWER.rating.missingLevel);
+    expect(within(drawer).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual(['Not started', 'Off track', 'On track', 'Beyond expectations']); // the rating is a row of status chips
+    expect(drawer.querySelector('[data-component="status-choice"]')).not.toBeNull();
     await act(() => fireEvent.click(within(drawer).getByRole('radio', { name: 'On track' })));
     await act(() => fireEvent.change(within(drawer).getByLabelText(new RegExp(KPI_DRAWER.rating.comment)), { target: { value: 'A good quarter.' } }));
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_DRAWER.rating.save })));

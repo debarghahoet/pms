@@ -64,6 +64,8 @@ export const STATE_TONE = {
   orgTree: { by_hand: 'attention', head_mismatch: 'attention', no_manager: 'attention' } satisfies Tones<'by_hand' | 'head_mismatch' | 'no_manager'>,
   /** What happened to a Keka update (the pilot's org tree log): one the admin must look at is amber, one kept as they set it needs nothing. */
   kekaEvent: { applied: 'good', skipped_override: 'idle', needs_review: 'attention', failed: 'problem' } satisfies Tones<Of<typeof PILOT_KEKA_EVENT_STATUS>>,
+  /** The pilot's four KPI ratings, by their level 1 to 4 (PILOT_LEVELS): Beyond expectations is the strong good chip (`RATING_LOOK`). */
+  pilotRating: { not_started: 'idle', off_track: 'problem', on_track: 'good', beyond: 'good' } satisfies Tones<'not_started' | 'off_track' | 'on_track' | 'beyond'>,
 } as const;
 
 export type StateKind = keyof typeof STATE_TONE;

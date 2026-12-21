@@ -85,6 +85,25 @@
     min-inline-size: 0;
   }
 
+  /* a rating in a table cell: its chip, then the period after it, on one line (the chip's words fade out when the column is narrow) */
+  .rating {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .ratingPeriod {
+    flex: none;
+    white-space: pre;
+  }
+
+  /* a rating in the history: its chip, then the manager's words under it */
+  .ratingEntry {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
   /* a table cell's one line */
   .cell {
     overflow-wrap: anywhere;
