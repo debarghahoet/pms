@@ -46,6 +46,18 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   person's department's, or monthly, unless its creator chooses another. Existing KPIs keep their period.
 - Migrations 0006 and 0007 are applied to the remote pilot database: never edit them. 0008 and 0009 are the periods.
 
+## Scheduled reminders (P12)
+
+- `wrangler.pilot.toml` has one cron, every 15 minutes; `apps/pms-web/src/index.ts` runs `runScheduled` (`modules/pilot/notify/scheduled.ts`) only where
+  PRODUCT is `pilot`. Every run flushes the email outbox. On a working day (Monday to Friday) from 09:00 to before 19:00 IST it also settles reminders
+  whose condition cleared and makes the day's (`reminders.ts`); the first run from 09:00 each day deletes items older than 90 days.
+- Who owes what is `checkinsOwed` and `ratingOwed` (`pilot-periods.ts`); `reminders.ts` only adds when a reminder starts (`dates.ts`): a check-in
+  from the 25th of its due month, a rating from the 1st of the month after the period; a last call 5 days before the deadline (a weekend date moves to the
+  Friday before). A reminder is made by ANY working-day run on or after its date while it is unmet and the deadline has not passed, so a weekend date waits
+  for Monday and a missed run is made up. One item per (manager, rating period) and per (person, check-in due month); the dedupe key keeps repeats harmless.
+- API-411 (admin, never in production) runs the same settle, make and outbox flush for today, for the demo and the email panel: locally nothing fires the cron.
+- The seed writes a few inbox items per demo manager and member with the real dedupe keys, and varied check-in cadences; reseeding clears `pilot_notification`.
+
 ## Self feedback questions (decision P10)
 
 - The questions are data, not constants. `pilot_sf_question` (migrations 0014 and 0015) holds a **company set** (`department_id` NULL; the migration inserts
