@@ -41,6 +41,10 @@ name = "RL_WEBHOOK"                          # the Keka webhook: 120 a minute pe
 namespace_id = "2004"
 simple = { limit = 120, period = 60 }
 
+# The pilot's reminders and email outbox (P12): every 15 minutes; the run itself keeps to working days from 09:00 IST (modules/pilot/notify/scheduled.ts).
+[triggers]
+crons = ["*/15 * * * *"]
+
 [observability]
 enabled = true
 head_sampling_rate = 1

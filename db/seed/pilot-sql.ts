@@ -9,5 +9,6 @@ import { SYNTHETIC_ONLY_GUARD, tierStatements } from './sql.ts';
 export async function pilotStatements(seed: Pick<Seed, 'asOf' | 'org'>, kek: Parameters<typeof seedSealer>[0]): Promise<string[]> {
   const { ops } = writePilot(seed.org);
   const sealer = await seedSealer(kek, ops, COMPANY_SETTINGS_SEED.calendar.performanceYearStartMonth, `${seed.asOf}T03:30:00.000Z`);
-  return [SYNTHETIC_ONLY_GUARD, ...sealer.header, ...(await tierStatements(ops, 'content', sealer.seal))];
+  // Reseeding clears the inbox: its items follow from the data, and the reminders' run makes the real ones again (the demo's own are written below).
+  return [SYNTHETIC_ONLY_GUARD, ...sealer.header, 'DELETE FROM pilot_notification;', ...(await tierStatements(ops, 'content', sealer.seal))];
 }
