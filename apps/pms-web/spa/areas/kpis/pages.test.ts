@@ -50,12 +50,12 @@ describe('My KPIs', () => {
     expect(main().textContent).toContain(KPIS.emptyAssigned);
   });
 
-  it("reads the self feedback banner's data with the page, so an open request moves nothing when it shows", async () => {
+  it('has no self feedback banner: a request for it is an item in the inbox (P12), so My KPIs does not read it', async () => {
     const worker = signedIn({}, mineOf());
     await open('/kpis', worker);
     const calls = worker.calls.map((call) => call.split('?')[0]);
-    expect(calls.indexOf('GET /api/v1/pilot/self-feedback/mine')).toBeGreaterThan(-1);
-    expect(calls.indexOf('GET /api/v1/pilot/kpis/mine')).toBeGreaterThan(-1);
+    expect(calls).toContain('GET /api/v1/pilot/kpis/mine');
+    expect(calls).not.toContain('GET /api/v1/pilot/self-feedback/mine');
   });
 
   it("shows a page that couldn't be loaded", async () => {

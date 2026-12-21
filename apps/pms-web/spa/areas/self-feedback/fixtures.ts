@@ -1,4 +1,4 @@
-// Test only: the fake Worker's answers for self feedback, and the helpers the page, banner and section tests share. People are roles.
+// Test only: the fake Worker's answers for self feedback, and the helpers the page and section tests share. People are roles.
 import {
   PILOT_KPI_ENDPOINTS,
   PILOT_LEVELS,

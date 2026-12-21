@@ -14,15 +14,15 @@ afterEach(cleanup);
 const grouped = (capabilities: Parameters<typeof navFor>[0]) => navGroupsFor(capabilities, 'pilot').map((group) => [group.label, group.items.map((item) => item.label)]);
 
 describe('the pilot navigation', () => {
-  it('shows My KPIs, Self feedback and People to everyone, in that order', () => {
+  it('shows My KPIs, Self feedback, Notifications and People to everyone, in that order', () => {
     expect(grouped([])).toEqual([
-      ['Performance', ['My KPIs', 'Self feedback']],
+      ['Performance', ['My KPIs', 'Self feedback', 'Notifications']],
       ['Organisation', ['People']],
     ]);
   });
 
   it('shows My team, between My KPIs and Self feedback, to a manager only', () => {
-    expect(grouped(['workspace.manager'])[0]).toEqual(['Performance', ['My KPIs', 'My team', 'Self feedback']]);
+    expect(grouped(['workspace.manager'])[0]).toEqual(['Performance', ['My KPIs', 'My team', 'Self feedback', 'Notifications']]);
     for (const capabilities of [[], ['workspace.admin'], ['tasks.checkins']] as const) {
       expect(navFor(capabilities, 'pilot').map((item) => item.label), capabilities.join(',')).not.toContain('My team');
     }
@@ -41,8 +41,8 @@ describe('the pilot navigation', () => {
   });
 
   it('names the areas it leads to, for the prefetch', () => {
-    expect(pilotNavIds([])).toEqual(['my_kpis', 'self_feedback', 'people']);
-    expect(pilotNavIds(['workspace.manager', 'workspace.admin'])).toEqual(['my_kpis', 'my_team', 'self_feedback', 'people', 'departments']);
+    expect(pilotNavIds([])).toEqual(['my_kpis', 'self_feedback', 'notifications', 'people']);
+    expect(pilotNavIds(['workspace.manager', 'workspace.admin'])).toEqual(['my_kpis', 'my_team', 'self_feedback', 'notifications', 'people', 'departments']);
   });
 
   it('marks the page the address is on', () => {
@@ -59,9 +59,9 @@ describe("the pilot's router", () => {
     return Object.keys(createAppRouter({ queryClient: createQueryClient(), api, system, product }).routesByPath).sort();
   };
 
-  it('holds sign-in, My KPIs, My team, Self feedback, People and Page not found, and no screen of the full product', () => {
+  it('holds sign-in, My KPIs, My team, Self feedback, Notifications, People and Page not found, and no screen of the full product', () => {
     const pilot = paths('pilot');
-    expect(pilot).toEqual(expect.arrayContaining(['/sign-in', '/kpis', '/team', '/team/$personId', '/self-feedback', '/people', '/people/$id', '/home', '/me']));
+    expect(pilot).toEqual(expect.arrayContaining(['/sign-in', '/kpis', '/team', '/team/$personId', '/self-feedback', '/notifications', '/people', '/people/$id', '/home', '/me']));
     for (const gone of ['/goals', '/targets', '/reviews', '/feedback', '/one-on-ones', '/insights', '/tasks', '/check-ins', '/_kit']) {
       expect(pilot.filter((p) => p === gone || p.startsWith(`${gone}/`)), gone).toEqual([]);
     }
@@ -70,7 +70,7 @@ describe("the pilot's router", () => {
 
   it('holds none of the pilot in the full product, and all of the full product', () => {
     const full = paths('full');
-    for (const pilotOnly of ['/kpis', '/self-feedback']) expect(full).not.toContain(pilotOnly);
+    for (const pilotOnly of ['/kpis', '/self-feedback', '/notifications']) expect(full).not.toContain(pilotOnly);
     expect(full).toEqual(expect.arrayContaining(['/home', '/goals', '/tasks', '/team', '/people']));
   });
 

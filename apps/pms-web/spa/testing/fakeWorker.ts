@@ -5,7 +5,7 @@
 //   signedIn({}, { ...on(WS_OKR_ENDPOINTS['API-200'], () => ({ items: [] })) })
 // `on` takes the contract's endpoint, so the path, its `:params`, the query and the body are the contract's, and the
 // answer is checked against the contract's response: a fixture that has drifted fails the test, by name.
-import { type Session, WS_ORG_ENDPOINTS, type WsOrgMe, type WsPerson } from '@pms/contracts/api';
+import { PILOT_NOTIFY_ENDPOINTS, type Session, WS_ORG_ENDPOINTS, type WsOrgMe, type WsPerson } from '@pms/contracts/api';
 import { onTestFinished } from 'vitest';
 import type { z } from 'zod';
 import { type CallableEndpoint, createApiClient, createSystemStore } from '../apiClient.ts';
@@ -171,6 +171,8 @@ export function signedIn(session: Partial<Session> = {}, answers: Record<string,
     'GET /healthz': () => json(HEALTHY),
     'GET /api/v1/me/tasks': () => json({ tasks: [] }),
     ...on(WS_ORG_ENDPOINTS['API-340'], () => ORG_ME),
+    // the pilot's bell reads its count on every page; an empty inbox unless a test gives one
+    ...on(PILOT_NOTIFY_ENDPOINTS['API-406'], () => ({ unread: 0 })),
     ...answers,
   });
 }

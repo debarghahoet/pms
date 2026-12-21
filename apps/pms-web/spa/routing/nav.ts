@@ -89,13 +89,14 @@ function groupOf(id: NavItem): NavGroupId {
 
 /**
  * The pilot's navigation (pilot branch): a list of its own, since the contracts' NAV_ITEMS are pinned for the full product.
- * My KPIs for everyone, My team for holders of `workspace.manager`, Self feedback for everyone, then People for everyone
+ * My KPIs for everyone, My team for holders of `workspace.manager`, Self feedback and Notifications for everyone, then People for everyone
  * (not under Admin: its Admin menu holds Departments alone, for admins). The ids are the pilot areas' ids (router.tsx).
  */
 export const PILOT_NAV: readonly NavEntry[] = [
   { id: 'my_kpis', label: 'My KPIs', href: '/kpis', icon: 'target', group: 'performance' },
   { id: 'my_team', label: 'My team', href: '/team', icon: 'user', group: 'performance' },
   { id: 'self_feedback', label: 'Self feedback', href: '/self-feedback', icon: 'message', group: 'performance' },
+  { id: 'notifications', label: 'Notifications', href: '/notifications', icon: 'bell', group: 'performance' },
   { id: 'people', label: 'People', href: '/people', icon: 'users', group: 'organisation' },
   { id: 'departments', label: 'Departments', href: '/people?view=departments', icon: 'building', group: 'organisation', menu: 'admin' },
 ];

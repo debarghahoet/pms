@@ -354,7 +354,7 @@
     background-color: var(--color-accent);
     color: var(--color-on-accent);
     font-size: var(--text-xs);
-    line-height: var(--size-icon-sm);
+    line-height: var(--text-xs-lh);
     letter-spacing: var(--text-xs-tracking);
     font-variant-numeric: var(--font-numeric);
     pointer-events: none;
