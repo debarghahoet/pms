@@ -3,7 +3,7 @@
 // answers every other API as an unknown path; any other value fails closed, every /api/* request answering 500.
 // Synthetic people and made-up secrets only.
 import { env } from 'cloudflare:test';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiErrorBody, PILOT_ENDPOINTS } from '@pms/contracts/api';
 import { personaDirectory } from '@pms/access';
 import { createApp } from './app';
@@ -157,5 +157,70 @@ describe('the pilot over HTTP', () => {
     expect((await send('/api/v1/goals/objectives', sid)).status).toBe(404);
     const count = await db.prepare('SELECT COUNT(*) AS n FROM pilot_kpi WHERE title = ?1').bind('Written while viewing').first<{ n: number }>();
     expect(count?.n).toBe(0);
+  });
+});
+
+// The Keka webhook (pilot only): mounted when PRODUCT is "pilot" and KEKA_WEBHOOK_KEY is a real 32+ character value.
+describe('the Keka webhook', () => {
+  const KEY = randomSecret() + randomSecret();
+  const keka = { KEKA_CLIENT_ID: 'c', KEKA_CLIENT_SECRET: 's', KEKA_API_KEY: 'a', KEKA_COMPANY_URL: 'https://acme.keka.com' };
+  const body = JSON.stringify({ employeeIndentifier: 'K-1', eventType: 'Employee Birthday', subDomain: 'acme.keka.com' });
+  const post = (product: string | undefined, more: Record<string, string> = {}, headers: Record<string, string> = {}) => {
+    const e = testEnv(db, { ...(product === undefined ? {} : { PRODUCT: product }), ...more });
+    return Promise.resolve(createApp(e, deps).request('https://pms.test/api/v1/webhooks/keka', { method: 'POST', headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '192.0.2.10', ...headers }, body }, e)).then((res) => ({ res, e }));
+  };
+
+  it('is not there in the full build, whatever the key', async () => {
+    for (const product of [undefined, '']) expect((await post(product, { KEKA_WEBHOOK_KEY: KEY, ...keka }, { 'x-pms-webhook-key': KEY })).res.status).toBe(404);
+  });
+
+  it('answers 500 for an unknown product, like every other API request', async () => {
+    const { res } = await post('Pilot', { KEKA_WEBHOOK_KEY: KEY, ...keka }, { 'x-pms-webhook-key': KEY });
+    expect(res.status).toBe(500);
+    expect(await errorOf(res)).toMatchObject({ code: 'INTERNAL' });
+  });
+
+  it('is not there in the pilot without a real key', async () => {
+    for (const key of [undefined, '', '   ', 'short-key', 'k'.repeat(31), ' '.repeat(40)]) {
+      const { res } = await post('pilot', { ...(key === undefined ? {} : { KEKA_WEBHOOK_KEY: key }), ...keka }, { 'x-pms-webhook-key': key ?? 'x' });
+      expect(res.status, String(key)).toBe(404);
+    }
+  });
+
+  it('in the pilot with a key: 401 without or with a wrong header, 200 with the right one, on its own limiter', async () => {
+    const more = { KEKA_WEBHOOK_KEY: KEY, ...keka };
+    const none = await post('pilot', more);
+    expect(none.res.status).toBe(401);
+    expect((await post('pilot', more, { 'x-pms-webhook-key': 'nope' })).res.status).toBe(401);
+    const ok = await post('pilot', more, { 'x-pms-webhook-key': KEY });
+    expect(ok.res.status).toBe(200);
+    expect(await ok.res.json()).toEqual({ ok: true, status: 'ignored' });
+    expect(ok.e.RL_WEBHOOK.keys).toEqual(['ip:192.0.2.10']);
+    expect(ok.e.RL_SENSITIVE.keys).toEqual([]);
+  });
+
+  it('is limited by RL_WEBHOOK, answers a wrong company 403 and a bad body 400, and never echoes an error\'s text', async () => {
+    const more = { KEKA_WEBHOOK_KEY: KEY, ...keka };
+    const limited = testEnv(db, { PRODUCT: 'pilot', ...more });
+    limited.RL_WEBHOOK.allow = false;
+    const res = await Promise.resolve(createApp(limited, deps).request('https://pms.test/api/v1/webhooks/keka', { method: 'POST', headers: { 'x-pms-webhook-key': KEY }, body }, limited));
+    expect(res.status).toBe(429);
+    const e = testEnv(db, { PRODUCT: 'pilot', ...more });
+    const send = (b: string) => Promise.resolve(createApp(e, deps).request('https://pms.test/api/v1/webhooks/keka', { method: 'POST', headers: { 'x-pms-webhook-key': KEY, 'content-type': 'application/json' }, body: b }, e));
+    expect((await send(body.replace('acme.keka.com', 'rival.keka.com'))).status).toBe(403);
+    const bad = await send('{"eventType":');
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(await bad.json())).not.toMatch(/Unexpected|JSON\.parse|SyntaxError/);
+  });
+
+  it('names the route in its log line', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => void lines.push(String(line)));
+    try {
+      await post('pilot', { KEKA_WEBHOOK_KEY: KEY, ...keka }, { 'x-pms-webhook-key': KEY });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(lines.some((l) => l.includes('WEBHOOK-KEKA POST /api/v1/webhooks/keka'))).toBe(true);
   });
 });
