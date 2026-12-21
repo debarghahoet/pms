@@ -23,6 +23,8 @@ export interface InsertOp {
   readonly tier: Tier;
   readonly table: string;
   readonly row: Row;
+  /** An SQL condition (a constant of the seed, never user text) the database must also meet for the row to be written: the rows it hangs on are as the seed left them. */
+  readonly when?: string;
 }
 export interface LinkOp {
   readonly op: 'link';
@@ -58,14 +60,14 @@ export class SeedWriter {
   private readonly keys = new Set<string>();
 
   /** One row. A second row with the same table and id is a builder bug, so it throws. */
-  insert(table: string, row: Row, tier: Tier = 'plain'): void {
+  insert(table: string, row: Row, tier: Tier = 'plain', when?: string): void {
     const id = row.id;
     if (typeof id === 'string') {
       const key = `${table}|${id}`;
       if (this.keys.has(key)) throw new Error(`seed: ${table} ${id} written twice`);
       this.keys.add(key);
     }
-    this.ops.push({ op: 'insert', tier, table, row });
+    this.ops.push(when === undefined ? { op: 'insert', tier, table, row } : { op: 'insert', tier, table, row, when });
   }
 
   /** `UPDATE <table> SET <column> = <value> … WHERE id = <id> AND <column> IS NULL`, with the version bump (LL-02). */

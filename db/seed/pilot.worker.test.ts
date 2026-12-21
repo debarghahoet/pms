@@ -231,3 +231,39 @@ describe('what the pilot reads back', () => {
     expect(member.items[0]?.reply?.by.displayName).toBe('Product Manager A');
   });
 });
+
+describe('R6: a reload on a database the app has changed', () => {
+  it('does not bring back an override Reset to Keka deleted, nor a position an admin changed', async () => {
+    const mismatch = ORG_MISMATCHES[0];
+    const holder = ORG_POSITIONS[0];
+    if (mismatch === undefined || holder === undefined) throw new Error('no demo to change');
+    const person = seed.org.id(mismatch.person);
+    const overrideRow = () => rows(`SELECT 1 FROM pilot_org_override WHERE person_id = ? AND field = 'manager'`, person);
+    expect(await overrideRow()).toHaveLength(1);
+    // Reset to Keka: the row goes and the person now reports to Keka's manager
+    await env.DB.prepare(`DELETE FROM pilot_org_override WHERE person_id = ? AND field = 'manager'`).bind(person).run();
+    await env.DB.prepare(`UPDATE reporting_line SET valid_to = ? WHERE person_id = ? AND kind = 'primary' AND valid_to IS NULL AND voided_at IS NULL`).bind(seed.asOf, person).run();
+    await env.DB.prepare(
+      `INSERT INTO reporting_line (id, person_id, manager_person_id, kind, valid_from, valid_to, source, created_at) VALUES ('keka-line', ?, ?, 'primary', ?, NULL, 'succession', ?)`,
+    )
+      .bind(person, seed.org.id(mismatch.kekaManager), seed.asOf, `${seed.asOf}T04:30:00.000Z`)
+      .run();
+
+    // an admin gives a seeded holder another position in the department (a new assignment row, so the seed's id is free)
+    const holderKey = holder.holders[0] ?? '';
+    const holderId = seed.org.id(holderKey);
+    const dept = seed.org.deptId[holder.dept];
+    const other = await one<{ id: string }>(`SELECT id FROM pilot_position WHERE department_id = ? AND name <> ? LIMIT 1`, dept, holder.name);
+    await env.DB.prepare(`DELETE FROM pilot_position_assignment WHERE person_id = ? AND department_id = ?`).bind(holderId, dept).run();
+    const at = `${seed.asOf}T04:30:00.000Z`;
+    await env.DB.prepare(
+      `INSERT INTO pilot_position_assignment (id, person_id, department_id, org_unit_id, position_id, source, is_override, created_at, updated_at) VALUES ('by-hand', ?, ?, NULL, ?, 'app', 1, ?, ?)`,
+    )
+      .bind(holderId, dept, other.id, at, at)
+      .run();
+
+    await applyStatements(env.DB, pilot); // the deploy tagged [seed pilot] alone
+    expect(await overrideRow()).toEqual([]);
+    expect(await rows(`SELECT position_id FROM pilot_position_assignment WHERE person_id = ? AND department_id = ?`, holderId, dept)).toEqual([{ position_id: other.id }]);
+  });
+});

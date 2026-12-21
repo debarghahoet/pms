@@ -53,6 +53,12 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 - The demo data loads after a deploy only when the pushed commit's message contains `[seed pilot]`, and the database is wiped
   first only when it also contains `[wipe pilot]` (with a Time Travel restore point in the run's summary). A workflow can be
   started by hand only from the default branch, and nothing of the pilot goes there, so the commit message is the switch.
+- `[seed pilot]` alone is safe only on a database nobody has changed. Its inserts are guarded by key, so a row the app deleted would
+  come back. The two rows that used to (the demo's manager override, and a position assignment) carry a further condition, but reloading
+  the demo on a database that people have used means `[wipe pilot]` as well.
+- Org tree: a reporting line the tree moves (joining a pod, a new pod head, a pod removed, a new department head picking up the
+  unassigned) stamps a `manager` override with the reason `Placed by the org tree`, so Keka's manager no longer wins for that person. It
+  is not a pin: the next pod change still moves them. A manager set by hand (any other reason) is a pin the tree leaves alone.
 
 ## Production pilot (`pms-pilot-prod`), Org tree, and Keka webhook (20 Dec 2026)
 
