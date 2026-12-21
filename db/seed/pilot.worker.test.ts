@@ -2,7 +2,7 @@
 // months and periods in their shapes, every KPI's person reporting to whoever assigned it, a second run writing nothing, the layer sealed, and
 // the pilot's own endpoints reading it back as the personas see it.
 import { env } from 'cloudflare:test';
-import type { PilotKpiView, PilotSelfFeedbackMine, PilotTeam } from '@pms/contracts/api';
+import { PILOT_LEVELS, type PilotKpiView, type PilotSelfFeedbackMine, type PilotTeam } from '@pms/contracts/api';
 import { periodOf } from '../../packages/contracts/api/pilot-periods.ts';
 import { kpisEndpoints } from '../../modules/pilot/kpis/endpoints.ts';
 import { selfFeedbackEndpoints } from '../../modules/pilot/self-feedback/endpoints.ts';
@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Seed } from './build.ts';
 import { DEPARTMENT_PERIODS, KPI_PLANS, SELF_FEEDBACK_PLANS, writePilot } from './pilot.ts';
 import { pilotStatements } from './pilot-sql.ts';
+import { NOTES, RATING_BY_LEVEL } from './pilot-text.ts';
 import { currentKek } from './seal.ts';
 import { applyStatements, seedTestDatabase, TEST_KEK } from './testkit.ts';
 
@@ -37,15 +38,20 @@ describe('the pilot layer', () => {
     expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
   });
 
-  it('keeps every level in 1 to 4 and every month as YYYY-MM', async () => {
-    const levels = await rows<{ level: number }>(
-      `SELECT level FROM pilot_kpi_rating UNION ALL SELECT self_level FROM pilot_kpi_month UNION ALL SELECT self_level FROM pilot_self_feedback WHERE self_level IS NOT NULL`,
-    );
-    expect(levels.length).toBeGreaterThan(40);
+  it("keeps every manager's level in 1 to 4, gives no level of the person's, and keeps every month as YYYY-MM", async () => {
+    const levels = await rows<{ level: number }>('SELECT level FROM pilot_kpi_rating');
+    expect(levels.length).toBeGreaterThan(15);
+    expect(await rows('SELECT 1 FROM pilot_kpi_month WHERE self_level IS NOT NULL UNION ALL SELECT 1 FROM pilot_self_feedback WHERE self_level IS NOT NULL')).toEqual([]);
     for (const { level } of levels) expect([1, 2, 3, 4]).toContain(level);
     const used = new Set(levels.map((l) => l.level));
     expect(used.size).toBe(4); // varied: every label shows somewhere
     for (const { month } of await rows<{ month: string }>('SELECT month FROM pilot_kpi_month')) expect(month).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
+  });
+
+  it("never opens a note or a rating's text with a level's label", () => {
+    const texts = [...NOTES, ...Object.values(RATING_BY_LEVEL).flat()];
+    for (const text of texts) for (const { label } of PILOT_LEVELS) expect(text.toLowerCase().startsWith(label.toLowerCase()), text).toBe(false);
+    expect(PILOT_LEVELS.map((l) => l.label)).toEqual(['Not started', 'Off track', 'On track', 'Beyond expectations']);
   });
 
   it('rates each KPI for a period of its own kind, never in the future, and only for periods that have ended', async () => {

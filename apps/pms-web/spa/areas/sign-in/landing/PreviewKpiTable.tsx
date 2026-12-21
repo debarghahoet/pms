@@ -8,9 +8,9 @@ import styles from './preview.module.css';
 type Row = (typeof PILOT_PREVIEW.rows)[number];
 
 const COLUMNS: DataTableColumn<Row>[] = [
-  { id: 'kpi', header: PILOT_PREVIEW.columns.kpi, width: '44%', cell: (row) => row.kpi, title: (row) => row.kpi },
-  { id: 'period', header: PILOT_PREVIEW.columns.period, width: '22%', cell: (row) => row.period },
-  { id: 'rating', header: PILOT_PREVIEW.columns.rating, width: '34%', cell: (row) => row.rating },
+  { id: 'kpi', header: PILOT_PREVIEW.columns.kpi, width: '38%', cell: (row) => row.kpi, title: (row) => row.kpi },
+  { id: 'period', header: PILOT_PREVIEW.columns.period, width: '20%', cell: (row) => row.period },
+  { id: 'rating', header: PILOT_PREVIEW.columns.rating, width: '42%', cell: (row) => row.rating },
 ];
 
 export function PreviewKpiTable(): ReactNode {

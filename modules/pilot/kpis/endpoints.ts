@@ -5,7 +5,7 @@
 //   A delete is allowed only while no month has an entry; closing keeps the history.
 // - Notes are monthly for every KPI: the current and the previous month (IST) may be written (decision P5), by the person alone.
 // - Ratings are once for each period of the KPI (decision P9: monthly, quarterly, half-yearly or yearly): the direct manager rates with
-//   a level and a comment (decision P4: assigned and own KPIs alike), from the first day of the period's last month to the end of the next.
+//   a comment (decision P4: assigned and own KPIs alike), from the first day of the period's last month to the end of the next.
 // - A KPI's period is its person's department's default (an admin sets it, API-378 and API-379) unless its creator chose one.
 // - The person sees the rating at once (decision P6). Nothing is a number on screen: the contracts give labels.
 // Every update sets `version = version + 1` (db/schema/pilot.ts), and an update names the version it was based on.
@@ -162,7 +162,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
     return { id: kpi.id };
   }),
 
-  // API-375: the person's note and how they think they did, for a month in the window.
+  // API-375: the person's note for a month in the window.
   endpoint(
     PILOT_KPI_ENDPOINTS['API-375'],
     async (ctx, { params, body }) => {
@@ -176,14 +176,14 @@ export const kpisEndpoints: readonly WsRoute[] = [
         [
           prepare(
             ctx.db,
-            `INSERT INTO pilot_kpi_month (kpi_id, month, self_ct, self_level, self_at, created_at, updated_at) VALUES (:id, :month, :ct, :level, :at, :at, :at)
-             ON CONFLICT (kpi_id, month) DO UPDATE SET self_ct = excluded.self_ct, self_level = excluded.self_level, self_at = excluded.self_at,
+            `INSERT INTO pilot_kpi_month (kpi_id, month, self_ct, self_at, created_at, updated_at) VALUES (:id, :month, :ct, :at, :at, :at)
+             ON CONFLICT (kpi_id, month) DO UPDATE SET self_ct = excluded.self_ct, self_level = NULL, self_at = excluded.self_at,
                     updated_at = excluded.updated_at, version = pilot_kpi_month.version + 1`,
-            { id: kpi.id, month: params.month, ct: sealed, level: body.level, at: ctx.now },
+            { id: kpi.id, month: params.month, ct: sealed, at: ctx.now },
           ),
         ],
         {
-          audit: audit(ctx, { action: 'pilot.kpi_month.write', resource: 'pilot_kpi_month', ids: [kpi.id], subjectPersonId: kpi.person_id, basis: 'self', fields: ['note', 'level'] }),
+          audit: audit(ctx, { action: 'pilot.kpi_month.write', resource: 'pilot_kpi_month', ids: [kpi.id], subjectPersonId: kpi.person_id, basis: 'self', fields: ['note'] }),
           reads: [prepare(ctx.db, 'SELECT version FROM pilot_kpi_month WHERE kpi_id = :id AND month = :month', { id: kpi.id, month: params.month })],
           guards: [{ ...KPI_STILL_ACTIVE, params: { gk: kpi.id } }],
         },
@@ -242,7 +242,7 @@ export const kpisEndpoints: readonly WsRoute[] = [
       peopleStmt(ctx, ids),
       prepare(
         ctx.db,
-        `SELECT k.id, k.person_id, k.period, k.state, k.created_at, EXISTS (SELECT 1 FROM pilot_kpi_month m WHERE m.kpi_id = k.id AND m.month = :month AND m.self_level IS NOT NULL) AS noted
+        `SELECT k.id, k.person_id, k.period, k.state, k.created_at, EXISTS (SELECT 1 FROM pilot_kpi_month m WHERE m.kpi_id = k.id AND m.month = :month AND m.self_ct IS NOT NULL) AS noted
            FROM pilot_kpi k WHERE k.state = 'active' AND k.person_id IN (SELECT value FROM json_each(:ids))`,
         { month: current, ids: bound },
       ),

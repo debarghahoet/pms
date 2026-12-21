@@ -1,38 +1,30 @@
 // The pilot demo layer's words (db/seed/pilot.ts): KPI titles and descriptions, a person's monthly notes, a manager's comments, and self
-// feedback. Synthetic and short: role labels only, no real names, companies or products. The levels are 1 to 4 (Good, Better, Best,
-// Outstanding; decision P2): a text is picked to fit the level it goes with.
+// feedback. Synthetic and short: role labels only, no real names, companies or products. The manager's levels are 1 to 4 (Not started, Off track, On track,
+// Beyond expectations; decision P2): a rating's text is picked to fit its level. The person gives no level, so their notes name none.
 
 export interface KpiText {
   readonly title: string;
   readonly description: string;
 }
 
-/** What the person writes about a KPI in a month, by how they say they did (1 to 4). */
-export const NOTE_BY_LEVEL: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = {
-  1: [
-    'Slower than planned. Two other requests came in and this slipped. I have blocked time for it next week.',
-    'Only part of this moved. I underestimated the work and I am splitting it into smaller steps.',
-  ],
-  2: [
-    'Steady progress. The main part is done and the rest is waiting on a review from another team.',
-    'On the way. I finished the first half and learned what the second half needs.',
-  ],
-  3: [
-    'Delivered what we agreed. A few small follow-ups are left, and none of them blocks anyone.',
-    'Went well this month. The work is in use and I have collected feedback from the people who rely on it.',
-  ],
-  4: [
-    'Finished early and the result is better than we planned. I wrote it up so others can reuse it.',
-    'Ahead of plan. Other teams have started using it and I am helping them get set up.',
-  ],
-};
+/** What the person writes about a KPI in a month: a comment only (the person gives no level since 21 Dec), so none of it names one. */
+export const NOTES: readonly string[] = [
+  'Slower than planned. Two other requests came in and this slipped. I have blocked time for it next week.',
+  'Only part of this moved. I underestimated the work and I am splitting it into smaller steps.',
+  'Steady progress. The main part is done and the rest is waiting on a review from another team.',
+  'On the way. I finished the first half and learned what the second half needs.',
+  'Delivered what we agreed. A few small follow-ups are left, and none of them blocks anyone.',
+  'Went well this month. The work is in use and I have collected feedback from the people who rely on it.',
+  'Finished early and the result is better than we planned. I wrote it up so others can reuse it.',
+  'Ahead of plan. Other teams have started using it and I am helping them get set up.',
+];
 
-/** What the manager writes in reply, by the level given. */
+/** What the manager writes with a rating, by the level given (1 Not started, 2 Off track, 3 On track, 4 Beyond expectations). It never opens with a label. */
 export const RATING_BY_LEVEL: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>> = {
-  1: ['Not where we hoped. Let us look at what is in the way and agree a smaller scope for next period.', 'Below what we agreed. I would like to understand what got in the way.'],
-  2: ['Good progress and steady. A bit more focus on the last part would take this further.', 'Solid. The main goal was met, and I would like to see the follow-ups closed sooner.'],
+  1: ['I have not seen this get going yet. Let us look at what is in the way and agree a first small step for next period.', 'Nothing to review yet. I would like to understand what got in the way.'],
+  2: ['Some progress, but behind the plan. A bit more focus on the last part would bring it back.', 'The main goal is within reach, and I would like to see the follow-ups closed sooner.'],
   3: ['Strong work. It was delivered as agreed and people noticed.', 'Reliable and well communicated. This is what we asked for.'],
-  4: ['Excellent. Beyond what we asked for, and others benefited from it.', 'Outstanding result. Thank you for writing it up so the team can reuse it.'],
+  4: ['Excellent. More than we asked for, and others benefited from it.', 'A great result. Thank you for writing it up so the team can reuse it.'],
 };
 
 /** Self feedback answers: what went well, what was hard, what to get better at. */

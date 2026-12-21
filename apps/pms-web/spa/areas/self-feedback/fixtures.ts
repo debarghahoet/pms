@@ -17,7 +17,6 @@ import { type FakeWorker, fakeId, on, wsPerson } from '../../testing/fakeWorker.
 
 export const REPORT = wsPerson(2, 'Tech Engineer A', { designation: 'Engineer' });
 export const MANAGER = wsPerson(3, 'Tech Manager A');
-const LEVELS = PILOT_LEVELS.map((l) => ({ level: l.level, label: l.label }));
 const ref = (p: { id: string; displayName: string }) => ({ id: p.id, displayName: p.displayName });
 
 export const ANSWERS = { wentWell: 'Shipped the retry service.', hard: 'Alert ownership was unclear.', grow: 'Writing design notes earlier.' };
@@ -32,7 +31,6 @@ export function submitted(n: number, patch: Partial<PilotSelfFeedback> = {}): Pi
     requestNote: 'Before our next one to one.',
     requestedAt: '2026-12-01T05:30:00.000Z',
     answers: ANSWERS,
-    level: 3,
     submittedAt: '2026-12-03T05:30:00.000Z',
     reply: null,
     version: 2,
@@ -49,7 +47,6 @@ export const OPEN: PilotSelfFeedback = {
   requestNote: 'Quarter end: how is it going?',
   requestedAt: '2026-12-08T05:30:00.000Z',
   answers: null,
-  level: null,
   submittedAt: null,
   reply: null,
   version: 1,
@@ -58,10 +55,10 @@ export const OPEN: PilotSelfFeedback = {
 export const REPLY = { comment: 'Thank you. Alert ownership is yours from Monday.', by: ref(MANAGER), at: '2026-12-04T05:30:00.000Z' };
 
 export const mineAnswer = (mine: Partial<PilotSelfFeedbackMine> = {}) =>
-  on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-380'], (): PilotSelfFeedbackMine => ({ open: null, items: [], levels: LEVELS, ...mine }));
+  on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-380'], (): PilotSelfFeedbackMine => ({ open: null, items: [], ...mine }));
 
 export const personAnswer = (view: Partial<PilotSelfFeedbackPerson> | (() => Partial<PilotSelfFeedbackPerson>)) =>
-  on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-382'], (): PilotSelfFeedbackPerson => ({ person: REPORT, open: null, items: [], levels: LEVELS, canAsk: true, canReply: true, ...(typeof view === 'function' ? view() : view) }));
+  on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-382'], (): PilotSelfFeedbackPerson => ({ person: REPORT, open: null, items: [], canAsk: true, canReply: true, ...(typeof view === 'function' ? view() : view) }));
 
 /** The KPI side's reads, empty and valid, so My KPIs and a report's page open whatever they hold. */
 export const kpiAnswers = () => ({
@@ -74,7 +71,7 @@ function emptyKpiView(forManager: boolean): PilotKpiView {
   return {
     person: forManager ? REPORT : wsPerson(1, 'Sample Person'),
     window: { current: '2026-12', previous: '2026-11' },
-    levels: LEVELS,
+    levels: PILOT_LEVELS.map((l) => ({ level: l.level, label: l.label })),
     today: '2026-12-09',
     defaultPeriod: 'monthly',
     isSelf: !forManager,

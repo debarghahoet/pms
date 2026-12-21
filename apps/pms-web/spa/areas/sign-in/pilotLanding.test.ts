@@ -64,7 +64,8 @@ describe('the pilot sign-in page', () => {
     const table = within(preview).getByRole('table', { hidden: true });
     expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['KPI', 'Period', 'Latest rating']);
     expect(table.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(preview.textContent).toContain('Best · Nov 2026');
+    expect(preview.textContent).toContain('Beyond expectations · Nov 2026')
+    expect(preview.textContent).toMatch(/Not started|Off track|On track/);
     expect(preview.textContent).not.toMatch(/%|\bW\d|\b\d+ of \d+/);
     // the only digits are the periods' years and quarters, which are dates, not figures
     expect(PILOT_PREVIEW.rows.map((row) => row.rating).join(' ').replace(/(Q\d|H\d|20\d\d)/g, '')).not.toMatch(/\d/);

@@ -1,6 +1,6 @@
 // From my team: each direct report's latest self feedback, its date and whether it has been replied to, and any request still open.
 // A row opens the report's page, where the replying is. The reads are the reports' own (API-382), one each: a team is a handful.
-import { type PilotSelfFeedbackPerson, pilotLevelLabel, type WsPerson } from '@pms/contracts/api';
+import type { PilotSelfFeedbackPerson, WsPerson } from '@pms/contracts/api';
 import { Card, DataTable, type DataTableColumn, EmptyCard, InlineMessage } from '@pms/ui';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -21,7 +21,6 @@ const latest = (row: Row) => row.view?.items[0] ?? null;
 export const TEAM_COLUMNS: DataTableColumn<Row>[] = [
   { id: 'person', header: COPY.team.person, cell: (row) => row.person.displayName },
   { id: 'latest', header: COPY.team.latest, cell: (row) => { const item = latest(row); return item?.submittedAt ? formatEventDate(item.submittedAt) : row.view === null ? '' : COPY.team.none; } },
-  { id: 'rating', header: COPY.team.rating, cell: (row) => { const item = latest(row); return item?.level ? pilotLevelLabel(item.level) : ''; } },
   { id: 'reply', header: COPY.team.reply, cell: (row) => { const item = latest(row); return item === null ? '' : item.reply === null ? COPY.team.notReplied : COPY.team.replied; } },
   { id: 'asked', header: COPY.team.asked, cell: (row) => (row.view?.open?.requestedAt ? COPY.team.askedOn(row.view.open.requestedAt) : row.view === null ? '' : COPY.team.dash) },
 ];

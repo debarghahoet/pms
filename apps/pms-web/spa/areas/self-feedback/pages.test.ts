@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Self feedback on the fake Worker, in the pilot's app: the page (an open request, the list, the drawer of one, the form that answers or gives),
 // the team tab, the banner on My KPIs and the section on a report's page (ask, withdraw, reply).
-import { PILOT_LEVELS, PILOT_SELF_FEEDBACK_ENDPOINTS, WS_ORG_ENDPOINTS } from '@pms/contracts/api';
+import { PILOT_SELF_FEEDBACK_ENDPOINTS, WS_ORG_ENDPOINTS } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { apiError, fakeId, on, ORG_ME, SESSION, signedIn } from '../../testing/fakeWorker.ts';
@@ -26,19 +26,18 @@ describe('Self feedback: the page', () => {
     expect(screen.queryByRole('button', { name: COPY.actions.give })).toBeNull();
   });
 
-  it('offers Give self feedback when nothing is open, lists the past ones newest first with their rating label and no number, and links each row to its drawer', async () => {
-    const older = submitted(1, { submittedAt: '2026-11-03T05:30:00.000Z', level: 1 });
-    const newer = submitted(2, { submittedAt: '2026-12-03T05:30:00.000Z', level: 4, reply: REPLY });
+  it('offers Give self feedback when nothing is open, lists the past ones newest first with who asked and whether they have a reply, and no level, and links each row to its drawer', async () => {
+    const older = submitted(1, { submittedAt: '2026-11-03T05:30:00.000Z' });
+    const newer = submitted(2, { submittedAt: '2026-12-03T05:30:00.000Z', reply: REPLY });
     const worker = signedIn({}, { ...mineAnswer({ items: [newer, older] }) });
     await openPilot(worker, '/self-feedback');
     expect(screen.getByRole('button', { name: COPY.actions.give })).toBeTruthy();
     const table = screen.getByRole('table', { name: COPY.list.caption });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByText('Outstanding')).toBeTruthy();
     expect(within(rows[0]!).getByText(COPY.list.replied)).toBeTruthy();
-    expect(within(rows[1]!).getByText('Good')).toBeTruthy();
     expect(within(rows[1]!).getByText(COPY.list.notReplied)).toBeTruthy();
+    expect(within(table).queryByRole('columnheader', { name: /rating|view/i })).toBeNull();
     expect(within(table).queryByText(/^[0-9]$/)).toBeNull();
     expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe(`/self-feedback?feedback=${newer.id}`);
   });
@@ -49,12 +48,13 @@ describe('Self feedback: the page', () => {
     expect(screen.getAllByRole('button', { name: COPY.actions.give })).toHaveLength(1); // the header's, not repeated in the card
   });
 
-  it('opens one in a drawer from its address: the answers, the rating label, who asked and the reply', async () => {
-    const item = submitted(1, { level: 2, reply: REPLY });
+  it('opens one in a drawer from its address: the answers, who asked and the reply, and no level', async () => {
+    const item = submitted(1, { reply: REPLY });
     await openPilot(signedIn({}, { ...mineAnswer({ items: [item] }) }), `/self-feedback?feedback=${item.id}`);
     const drawer = await screen.findByRole('dialog', { name: COPY.detail.title('2026-12-03T05:30:00.000Z') });
-    for (const text of [ANSWERS.wentWell, ANSWERS.hard, ANSWERS.grow, 'Better', 'Tech Manager A', 'Before our next one to one.', REPLY.comment]) expect(within(drawer).getByText(text)).toBeTruthy();
+    for (const text of [ANSWERS.wentWell, ANSWERS.hard, ANSWERS.grow, 'Tech Manager A', 'Before our next one to one.', REPLY.comment]) expect(within(drawer).getByText(text)).toBeTruthy();
     expect(within(drawer).getByText(COPY.detail.replyFrom('Tech Manager A', REPLY.at))).toBeTruthy();
+    expect(drawer.textContent).not.toMatch(/rated yourself|rating/i);
   });
 
   it('says so in the drawer when the address names something that is not there', async () => {
@@ -70,7 +70,7 @@ describe('Self feedback: the page', () => {
 });
 
 describe('Self feedback: the form', () => {
-  it('answers the open request: every field is checked first, then one POST carries the request, the answers and the level', async () => {
+  it('answers the open request: every field is checked first, then one POST carries the request and the answers, with no level', async () => {
     const worker = signedIn({}, { ...mineAnswer({ open: OPEN }), ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-381'], () => ({ id: OPEN.id, version: 2 })) });
     await openPilot(worker, '/self-feedback');
     await click(screen.getByRole('button', { name: COPY.actions.answer }));
@@ -78,19 +78,18 @@ describe('Self feedback: the form', () => {
     expect(within(drawer).getByText(COPY.form.answerDescription('Tech Manager A', OPEN.requestedAt!))).toBeTruthy();
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     expect(within(drawer).getAllByText(COPY.form.required)).toHaveLength(3);
-    expect(within(drawer).getByText(COPY.form.levelRequired)).toBeTruthy();
+    expect(within(drawer).queryAllByRole('radio')).toEqual([]);
     expect(posts(worker, '/api/v1/pilot/self-feedback')).toHaveLength(0);
     const boxes = within(drawer).getAllByRole('textbox');
     await type(boxes[0]!, ` ${ANSWERS.wentWell} `);
     await type(boxes[1]!, ANSWERS.hard);
     await type(boxes[2]!, 'x'.repeat(2001));
-    await click(within(drawer).getByRole('radio', { name: 'Best' }));
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     expect(within(drawer).getByText(COPY.form.tooLong)).toBeTruthy();
     await type(boxes[2]!, ANSWERS.grow);
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     await waitFor(() => expect(posts(worker, '/api/v1/pilot/self-feedback')).toHaveLength(1));
-    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ requestId: OPEN.id, answers: ANSWERS, level: 3 });
+    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ requestId: OPEN.id, answers: ANSWERS });
     expect((await screen.findAllByText(COPY.form.sent)).length).toBeGreaterThan(0);
   });
 
@@ -103,10 +102,9 @@ describe('Self feedback: the form', () => {
     await type(boxes[0]!, ANSWERS.wentWell);
     await type(boxes[1]!, ANSWERS.hard);
     await type(boxes[2]!, ANSWERS.grow);
-    await click(within(drawer).getByRole('radio', { name: 'Outstanding' }));
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     await waitFor(() => expect(posts(worker, '/api/v1/pilot/self-feedback')).toHaveLength(1));
-    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ answers: ANSWERS, level: 4 });
+    expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ answers: ANSWERS });
   });
 
   it('keeps what was typed and says so beside the button when the request was withdrawn meanwhile', async () => {
@@ -115,7 +113,6 @@ describe('Self feedback: the form', () => {
     const drawer = await screen.findByRole('dialog', { name: COPY.form.answerTitle });
     const boxes = within(drawer).getAllByRole('textbox');
     for (const [index, value] of [ANSWERS.wentWell, ANSWERS.hard, ANSWERS.grow].entries()) await type(boxes[index]!, value);
-    await click(within(drawer).getByRole('radio', { name: 'Good' }));
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     expect(await within(drawer).findByText(COPY.form.closed)).toBeTruthy();
     expect((within(drawer).getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe(ANSWERS.wentWell);
@@ -139,8 +136,7 @@ describe('Self feedback: From my team', () => {
       ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-382'], ({ params }) => ({
         person: params.personId === REPORT.id ? REPORT : second,
         open: params.personId === REPORT.id ? null : { ...OPEN, id: fakeId(300) },
-        items: params.personId === REPORT.id ? [submitted(1, { level: 2 })] : [],
-        levels: PILOT_LEVELS.map((l) => ({ level: l.level, label: l.label })),
+        items: params.personId === REPORT.id ? [submitted(1)] : [],
         canAsk: false,
         canReply: true,
       })),
@@ -149,7 +145,8 @@ describe('Self feedback: From my team', () => {
     expect(screen.getByText(COPY.purposeTeam)).toBeTruthy();
     const table = await screen.findByRole('table', { name: COPY.team.caption });
     const a = await within(table).findByRole('row', { name: /Tech Engineer A/ });
-    expect(await within(a).findByText('Better')).toBeTruthy();
+    expect(await within(a).findByText(COPY.team.notReplied)).toBeTruthy();
+    expect(within(table).queryByRole('columnheader', { name: /their view|rating/i })).toBeNull();
     expect(within(a).getByText(COPY.team.notReplied)).toBeTruthy();
     const b = within(table).getByRole('row', { name: /Tech Engineer B/ });
     expect(await within(b).findByText(COPY.team.none)).toBeTruthy();

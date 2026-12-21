@@ -1,4 +1,4 @@
-// A KPI's history, newest first: each month with a note shows the person's note and level; at the end of each period the manager's rating
+// A KPI's history, newest first: each month with a note shows the person's note; at the end of each period the manager's rating
 // for that period sits with its last month, with its comment.
 import type { PilotKpi } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
@@ -32,7 +32,6 @@ export function History({ kpi, personName, isSelf, leaveOut = [] }: HistoryProps
             {note === undefined ? null : (
               <div className={styles.entry}>
                 <Muted>{isSelf ? words.yourNote : words.noteBy(personName)}</Muted>
-                <span>{words.view(note.level, isSelf)}</span>
                 <Written>{note.comment}</Written>
               </div>
             )}
