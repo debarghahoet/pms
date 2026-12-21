@@ -1,6 +1,6 @@
 // Self feedback's writes, one hook each. A write reads again every pilot read before its button stops being busy; what happens after
 // (a toast, closing the drawer) is the caller's `onDone`.
-import { PILOT_SELF_FEEDBACK_ENDPOINTS, type PilotSelfFeedbackAnswers, type PilotLevel } from '@pms/contracts/api';
+import { PILOT_SELF_FEEDBACK_ENDPOINTS, type PilotSelfFeedbackAnswers } from '@pms/contracts/api';
 import { ApiError } from '../../apiClient.ts';
 import { PILOT_READS } from '../../shared/pilotKpis.ts';
 import { useWrite, writeMessage } from '../../shared/write.ts';
@@ -9,7 +9,7 @@ const E = PILOT_SELF_FEEDBACK_ENDPOINTS;
 
 /** Answers an open request (`requestId`) or gives self feedback unasked (API-381). */
 export const useSubmit = (onDone: () => void) =>
-  useWrite((api, body: { requestId?: string; answers: PilotSelfFeedbackAnswers; level: PilotLevel }, key) => api.request(E['API-381'], { body, idempotencyKey: key }).then((answer) => answer.data), {
+  useWrite((api, body: { requestId?: string; answers: PilotSelfFeedbackAnswers }, key) => api.request(E['API-381'], { body, idempotencyKey: key }).then((answer) => answer.data), {
     invalidates: PILOT_READS,
     onDone,
   });

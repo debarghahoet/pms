@@ -19,7 +19,7 @@ export function kpiColumns(view: Pick<PilotKpiView, 'window'> | null, who: Table
     if (kpi.state === 'closed') return KPIS.table.note.closed;
     const entry = view === null ? undefined : noteOf(kpi, view.window.current);
     if (who === 'mine') return entry === undefined ? KPIS.table.note.toWrite : KPIS.table.note.written;
-    return entry === undefined ? KPIS.table.note.notWritten : KPIS.table.note.writtenWith(KPI_DRAWER.history.level(entry.level));
+    return entry === undefined ? KPIS.table.note.notWritten : KPIS.table.note.written;
   };
   const rating = (kpi: PilotKpi): string => {
     const { rating: latest, dueFor } = latestRating(kpi);

@@ -1,5 +1,5 @@
 // My KPIs' words and the words the KPI drawers share with the report's page (docs/design/voice-and-tone.md). No number is ever shown for
-// a level: the labels come from the contracts' PILOT_LEVELS. A KPI's period is "Monthly", "Quarterly", "Half-yearly" or "Yearly".
+// a level (the manager's rating only): the labels come from the contracts' PILOT_LEVELS. A KPI's period is "Monthly", "Quarterly", "Half-yearly" or "Yearly".
 import { PILOT_PERIOD_LABELS, type PilotPeriodKind, periodLabel, pilotLevelLabel } from '@pms/contracts/api';
 import { plural } from '../../shared/counts.ts';
 
@@ -41,7 +41,7 @@ export const KPIS = {
   table: {
     assigned: 'KPIs from your manager',
     own: 'Your own KPIs',
-    note: { written: 'Written', toWrite: 'To write', closed: 'Closed', notWritten: 'Not written', writtenWith: (view: string): string => `Written · ${view}` },
+    note: { written: 'Written', toWrite: 'To write', closed: 'Closed', notWritten: 'Not written' },
     rating: { none: 'Not rated yet', notYet: 'Not due yet', toRate: (period: string): string => `To rate · ${period}`, given: (level: string, period: string): string => `${level} · ${period}` },
   },
   emptyAssigned: 'Your manager has not given you a KPI yet.',
@@ -70,12 +70,10 @@ export const KPI_DRAWER = {
     heading: (month: string): string => `Your note for ${monthLabel(month)}`,
     comment: 'What happened',
     commentHelp: 'What you did on this KPI, and what is next.',
-    level: 'How do you think you did?',
     save: 'Save note',
     saving: 'Saving…',
     saved: 'Note saved',
     missing: 'Write a note of up to 2,000 characters.',
-    missingLevel: 'Choose how you think you did.',
     lockedClosed: 'This KPI is closed, so its notes can no longer be changed.',
   },
   /** The manager's rating for a period. */
@@ -98,8 +96,6 @@ export const KPI_DRAWER = {
     noteBy: (name: string): string => `${name}'s note`,
     yourNote: 'Your note',
     rating: (period: string, name: string): string => `${periodName(period)} rating by ${name}`,
-    /** A note's own level, on a line of its own above the note: how the person saw it, not the manager's rating. */
-    view: (level: number, isSelf: boolean): string => `${isSelf ? 'Your' : 'Their'} view: ${pilotLevelLabel(level)}`,
     notWritten: 'No note',
     level: (level: number): string => pilotLevelLabel(level),
   },

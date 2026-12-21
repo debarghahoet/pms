@@ -51,7 +51,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
   useEffect(() => {
     if (writes === 'note') {
       setComment(noted?.comment ?? '');
-      setLevel(noted?.level ?? null);
+      setLevel(null);
     } else {
       setComment(rated?.comment ?? '');
       setLevel(rated?.level ?? null);
@@ -67,13 +67,17 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
   const fields = invalidFields(save.error);
 
   const commentBad = writes === 'note' && shown && (comment.trim() === '' || comment.trim().length > 2000);
-  const levelBad = shown && level === null;
+  const levelBad = writes === 'rating' && shown && level === null;
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setShown(true);
-    if (level === null || (writes === 'note' && (comment.trim() === '' || comment.trim().length > 2000))) return;
-    if (writes === 'note') saveNote.mutate({ id: kpi.id, month, body: { comment: comment.trim(), level } });
-    else saveRating.mutate({ id: kpi.id, periodId: targetPeriod, body: { level, comment: comment.trim() } });
+    if (writes === 'note') {
+      if (comment.trim() === '' || comment.trim().length > 2000) return;
+      saveNote.mutate({ id: kpi.id, month, body: { comment: comment.trim() } });
+      return;
+    }
+    if (level === null) return;
+    saveRating.mutate({ id: kpi.id, periodId: targetPeriod, body: { level, comment: comment.trim() } });
   };
 
   const person = view.person.displayName;
@@ -124,7 +128,6 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
           <Block title={words.note.heading(month)}>
             <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
               <TextArea label={words.note.comment} description={words.note.commentHelp} value={comment} onChange={setComment} isRequired {...(commentBad || fields.includes('comment') ? { errorMessage: words.note.missing } : {})} />
-              <LevelField label={words.note.level} value={level} onChange={setLevel} {...(levelBad || fields.includes('level') ? { errorMessage: words.note.missingLevel } : {})} />
               {failed === null ? null : (
                 <InlineMessage variant="error" live>
                   {failed}
@@ -141,10 +144,7 @@ function Opened({ kpi, view, isOpen, onOpenChange, onEdit }: KpiDrawerProps & { 
               {theirNote === undefined ? (
                 <Muted>{words.rating.noNote}</Muted>
               ) : (
-                <>
-                  <span>{words.history.view(theirNote.level, false)}</span>
-                  <Written>{theirNote.comment}</Written>
-                </>
+                <Written>{theirNote.comment}</Written>
               )}
             </div>
             <form id={FORM_ID} className={styles.form} onSubmit={submit} noValidate>
