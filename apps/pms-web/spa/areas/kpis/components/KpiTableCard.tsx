@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { RatingChip } from '../../../shared/status/RatingChip.tsx';
 import { DashRow } from '../../_kit/dash.tsx';
 import { KPIS, periodShort, periodWord } from '../copy.ts';
-import { latestRating, noteOf } from '../model.ts';
+import { checkinState, latestRating } from '../model.ts';
 import styles from './kpis.module.css';
 
 /** Who the table is for: the person reading their own, or someone reading a report's. */
@@ -15,12 +15,15 @@ export type TableFor = 'mine' | 'report';
 const cell = (text: string): ReactNode => <span className={styles.cell}>{text}</span>;
 
 /** The KPIs table's columns. The skeleton takes the headers and leaves the cells empty. */
-export function kpiColumns(view: Pick<PilotKpiView, 'window'> | null, who: TableFor): DataTableColumn<PilotKpi>[] {
-  const note = (kpi: PilotKpi): string => {
-    if (kpi.state === 'closed') return KPIS.table.note.closed;
-    const entry = view === null ? undefined : noteOf(kpi, view.window.current);
-    if (who === 'mine') return entry === undefined ? KPIS.table.note.toWrite : KPIS.table.note.written;
-    return entry === undefined ? KPIS.table.note.notWritten : KPIS.table.note.written;
+export function kpiColumns(view: Pick<PilotKpiView, 'window' | 'today'> | null, who: TableFor): DataTableColumn<PilotKpi>[] {
+  // the check-in cell follows the KPI's cadence: only a due block is "To write" (or "Not written", for the manager); between due months nothing is asked
+  const checkin = (kpi: PilotKpi): string => {
+    const words = KPIS.table.checkin;
+    if (kpi.state === 'closed') return words.closed;
+    const state = view === null ? 'notDue' : checkinState(kpi, view);
+    if (state === 'written') return words.written;
+    if (state === 'notDue') return words.notDue;
+    return who === 'mine' ? words.toWrite : words.notWritten;
   };
   const rating = (kpi: PilotKpi): ReactNode => {
     const { rating: latest, dueFor } = latestRating(kpi);
@@ -39,7 +42,7 @@ export function kpiColumns(view: Pick<PilotKpiView, 'window'> | null, who: Table
   return [
     { id: 'kpi', header: KPIS.columns.kpi, width: '40%', cell: (kpi) => cell(kpi.title), title: (kpi) => kpi.title },
     { id: 'period', header: KPIS.columns.period, width: '14%', cell: (kpi) => cell(periodWord(kpi.period)) },
-    { id: 'note', header: who === 'mine' ? KPIS.columns.note : KPIS.columns.thisMonth, width: '22%', cell: (kpi) => cell(note(kpi)) },
+    { id: 'checkin', header: who === 'mine' ? KPIS.columns.checkin : KPIS.columns.reportCheckin, width: '22%', cell: (kpi) => cell(checkin(kpi)) },
     { id: 'rating', header: who === 'mine' ? KPIS.columns.rating : KPIS.columns.reportRating, width: '24%', cell: (kpi) => rating(kpi) },
   ];
 }
@@ -52,7 +55,7 @@ export interface KpiTableCardProps {
   description?: string | undefined;
   caption: string;
   who: TableFor;
-  view: Pick<PilotKpiView, 'window'> | null;
+  view: Pick<PilotKpiView, 'window' | 'today'> | null;
   rows: readonly PilotKpi[];
   /** The address of a KPI's drawer. */
   hrefOf: (kpi: PilotKpi) => string;

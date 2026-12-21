@@ -1,6 +1,6 @@
 // My KPIs' words and the words the KPI drawers share with the report's page (docs/design/voice-and-tone.md). No number is ever shown for
-// a level (the manager's rating only): the labels come from the contracts' PILOT_LEVELS. A KPI's period is "Monthly", "Quarterly", "Half-yearly" or "Yearly".
-import { PILOT_PERIOD_LABELS, type PilotPeriodKind, periodLabel } from '@pms/contracts/api';
+// a level (the manager's rating only): the labels come from the contracts' PILOT_LEVELS. A KPI's period is "Monthly", "Quarterly", "Half-yearly" or "Yearly"; its check-ins are "Monthly", "Every 2 months" or "Quarterly".
+import { PILOT_CHECKIN_LABELS, PILOT_PERIOD_LABELS, type PilotCheckinKind, type PilotPeriodKind, periodLabel } from '@pms/contracts/api';
 import { plural } from '../../shared/counts.ts';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
@@ -13,6 +13,9 @@ export const monthName = (month: string): string => MONTHS[Number(month.split('-
 
 /** "Monthly", "Quarterly"… for a period kind. */
 export const periodWord = (period: PilotPeriodKind): string => PILOT_PERIOD_LABELS[period];
+
+/** "Monthly", "Every 2 months", "Quarterly" for a check-in cadence. */
+export const checkinWord = (checkin: PilotCheckinKind): string => PILOT_CHECKIN_LABELS[checkin];
 
 /** "Q4 2026", "December 2026"… for a period id: the wording of the rating drawer's "Rate Q4 2026". */
 export const periodName = periodLabel;
@@ -33,15 +36,16 @@ export const KPIS = {
   columns: {
     kpi: 'KPI',
     period: 'Period',
-    note: 'Your note',
+    checkin: 'Your check-in',
     rating: 'Latest rating',
-    thisMonth: 'This month',
+    reportCheckin: 'Check-in',
     reportRating: 'Your rating',
   },
   table: {
     assigned: 'KPIs from your manager',
     own: 'Your own KPIs',
-    note: { written: 'Written', toWrite: 'To write', closed: 'Closed', notWritten: 'Not written' },
+    /** The check-in cell: for the person, what is to write; for the manager, what is not written yet. Between due months, nothing is asked. */
+    checkin: { written: 'Written', toWrite: 'To write', closed: 'Closed', notWritten: 'Not written', notDue: 'Not due yet' },
     rating: { none: 'Not rated yet', notYet: 'Not due yet', toRate: (period: string): string => `To rate · ${period}`, periodAfter: (period: string): string => ` · ${period}` },
   },
   emptyAssigned: 'Your manager has not given you a KPI yet.',
@@ -65,22 +69,23 @@ export const KPI_DRAWER = {
   monthSwitch: 'Month',
   periodSwitch: 'Period to rate',
   close: 'Close',
-  /** The person's note for a month. */
+  /** The person's check-in for a block of months (one month for a monthly cadence). */
   note: {
-    heading: (month: string): string => `Your note for ${monthLabel(month)}`,
+    heading: (block: string): string => `Your check-in for ${block}`,
+    state: { toWrite: 'To write', written: 'Written', notDue: 'Not due yet. One written now still counts.' },
     comment: 'What happened',
     commentHelp: 'What you did on this KPI, and what is next.',
-    save: 'Save note',
+    save: 'Save check-in',
     saving: 'Saving…',
-    saved: 'Note saved',
-    missing: 'Write a note of up to 2,000 characters.',
-    lockedClosed: 'This KPI is closed, so its notes can no longer be changed.',
+    saved: 'Check-in saved',
+    missing: 'Write a check-in of up to 2,000 characters.',
+    lockedClosed: 'This KPI is closed, so its check-ins can no longer be changed.',
   },
   /** The manager's rating for a period. */
   rating: {
     heading: (period: string): string => `Rate ${periodName(period)}`,
-    theirNote: (name: string, month: string): string => `${name}'s note for ${monthLabel(month)}`,
-    noNote: 'No note written yet.',
+    theirNote: (name: string, month: string): string => `${name}'s check-in for ${monthLabel(month)}`,
+    noNote: 'No check-in written yet.',
     comment: 'Your comment',
     commentHelp: 'Optional. They see it as soon as you save.',
     level: 'Your rating',
@@ -93,10 +98,11 @@ export const KPI_DRAWER = {
   history: {
     heading: 'History',
     none: 'Nothing has been written for this KPI yet.',
-    noteBy: (name: string): string => `${name}'s note`,
-    yourNote: 'Your note',
+    noteBy: (name: string): string => `${name}'s check-in`,
+    yourNote: 'Your check-in',
     rating: (period: string, name: string): string => `${periodName(period)} rating by ${name}`,
-    notWritten: 'No note',
+    notWritten: 'No check-in',
+    cadence: (checkin: PilotCheckinKind): string => `Check-ins: ${checkinWord(checkin)}`,
   },
   edit: 'Edit KPI',
   failed: "This KPI couldn't be loaded.",
@@ -107,15 +113,17 @@ export const KPI_FORM = {
   addOwnTitle: 'Add my own KPI',
   addOwnHelp: 'Something you work on that you want to keep track of. Your manager sees it, and you are not judged on it.',
   assignTitle: (name: string): string => `Assign a KPI to ${name}`,
-  assignHelp: 'Write it in words, with no numbers or targets. They write a note on it each month, and you rate it each period.',
+  assignHelp: 'Write it in words, with no numbers or targets. They write check-ins on it, and you rate it each period.',
   editTitle: 'Edit KPI',
-  editHelp: 'The title, the description and the period. What was written before stays as it is.',
+  editHelp: 'The title, the description, the period and the check-ins. What was written before stays as it is.',
   title: 'Title',
   titleHelp: 'One line, up to 120 characters.',
   description: 'Description',
   descriptionHelp: 'Optional. What it covers and what good looks like.',
   period: 'Period',
   periodHelp: 'How often it is rated. The default is the team\'s.',
+  checkin: 'Check-ins',
+  checkinHelp: 'How often a check-in is written. The default is the team\'s.',
   add: 'Add KPI',
   adding: 'Adding…',
   assign: 'Assign KPI',
@@ -138,9 +146,9 @@ export const KPI_FORM = {
   stale: 'Someone changed this KPI first. Close this and open it again to see the latest.',
   limit: 'This person already has the most KPIs a person can have. Close or delete one first.',
   /** Delete's question: the consequence, then the choice. */
-  confirmDelete: { title: 'Delete this KPI?', body: 'It has no notes or ratings yet. Deleting it cannot be undone.', keep: 'Keep', confirm: 'Delete', working: 'Deleting…' },
+  confirmDelete: { title: 'Delete this KPI?', body: 'It has no check-ins or ratings yet. Deleting it cannot be undone.', keep: 'Keep', confirm: 'Delete', working: 'Deleting…' },
   /** A KPI with entries cannot be deleted; close it to keep the history. */
-  cannotDelete: 'A KPI with notes or ratings cannot be deleted. Close it to keep its history.',
+  cannotDelete: 'A KPI with check-ins or ratings cannot be deleted. Close it to keep its history.',
 } as const;
 
 /** How many KPIs, for a line that counts them. */

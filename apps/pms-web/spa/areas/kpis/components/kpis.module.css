@@ -31,6 +31,13 @@
     min-inline-size: 0;
   }
 
+  /* a line above a list, 12 apart (items of a card) */
+  .stack {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
   /* the lines of one item: 4 apart */
   .lines {
     display: grid;
