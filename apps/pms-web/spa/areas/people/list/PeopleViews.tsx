@@ -44,7 +44,7 @@ function ViewBody({ admin, view, search, departments, setSearch, personHref, act
   }
   if (PRODUCT === 'pilot' && admin && view === 'tree') {
     return (
-      <Suspense fallback={<OrgTreeSkeleton departments={departments} />}>
+      <Suspense fallback={<OrgTreeSkeleton departments={departments} selected={search.dept} />}>
         <OrgTreeView departments={departments} search={search} setSearch={setSearch} />
       </Suspense>
     );

@@ -1,7 +1,7 @@
 // The people page's address: the view, its filters and the overlays are all in the query string, so a view can be
 // bookmarked and shared, Back returns to it, and a link to `?person=<id>` opens that person over the list. Eager
 // (area.ts imports it), so it holds no component.
-import { WS_PEOPLE_STATE, type WsPeopleState } from '@pms/contracts/api';
+import { WS_PEOPLE_STATE, type WsPeopleDepartment, type WsPeopleState } from '@pms/contracts/api';
 import { PRODUCT } from '../../routing/product.ts';
 import type { ListFilters } from './queries.ts';
 
@@ -76,4 +76,9 @@ export function hrefWith(search: PeopleSearch, patch: Partial<PeopleSearch>): st
   for (const [key, value] of Object.entries(merged)) if (value !== undefined && value !== '') params.set(key, String(value));
   const text = params.toString();
   return text === '' ? '/people' : `/people?${text}`;
+}
+
+/** The department the tree opens on when the address names none: the one with the most people (the first by name if they tie). */
+export function defaultDepartment<T extends Pick<WsPeopleDepartment, 'peopleCount'>>(departments: readonly T[]): T | undefined {
+  return departments.reduce<T | undefined>((best, candidate) => (best === undefined || candidate.peopleCount > best.peopleCount ? candidate : best), undefined);
 }

@@ -6,6 +6,7 @@ import { Card, DataTable, type DataTableColumn, FilterSelect, SkeletonBar, Toolb
 import type { ReactNode } from 'react';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
+import { defaultDepartment } from '../model.ts';
 import styles from './orgTree.module.css';
 
 const W = PEOPLE.tree;
@@ -47,11 +48,14 @@ export function TreeRowsSkeleton(): ReactNode {
 export interface OrgTreeSkeletonProps {
   /** The department filter's words, when the departments are known. */
   departments?: readonly WsPeopleDepartment[] | undefined;
+  /** The department in the address, so the filter reads the same before and after the tree arrives. */
+  selected?: string | undefined;
 }
 
 /** The whole view in its loading boxes: the same toolbar, rows and cards the loaded view has. */
-export function OrgTreeSkeleton({ departments }: OrgTreeSkeletonProps): ReactNode {
-  const first = departments?.[0]?.name ?? '—';
+export function OrgTreeSkeleton({ departments, selected }: OrgTreeSkeletonProps): ReactNode {
+  const shown = departments?.find((candidate) => candidate.id === selected) ?? (departments === undefined ? undefined : defaultDepartment(departments));
+  const first = shown?.name ?? '—';
   return (
     <Dash>
       <Toolbar aria-label={W.department} end={<FilterSelect label={W.department} allLabel={first} options={[]} value={undefined} onChange={() => undefined} />} />

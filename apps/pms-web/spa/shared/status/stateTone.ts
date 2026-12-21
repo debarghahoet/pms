@@ -61,9 +61,9 @@ export const STATE_TONE = {
   person: { invited: 'waiting', active: 'good', deactivated: 'idle' } satisfies Tones<Of<typeof WS_PEOPLE_STATE>>,
   invitation: { not_configured: 'idle', sent: 'good', failed: 'problem' } satisfies Tones<Of<typeof WS_INVITATION_SEND_STATE>>,
   /** The pilot's org tree: a line set by hand (Keka will not overwrite it), and a pod whose people do not all report to its head. */
-  orgTree: { by_hand: 'attention', head_mismatch: 'attention' } satisfies Tones<'by_hand' | 'head_mismatch'>,
-  /** What happened to a Keka update (the pilot's org tree log). */
-  kekaEvent: { applied: 'good', skipped_override: 'attention', needs_review: 'waiting', failed: 'problem' } satisfies Tones<Of<typeof PILOT_KEKA_EVENT_STATUS>>,
+  orgTree: { by_hand: 'attention', head_mismatch: 'attention', no_manager: 'attention' } satisfies Tones<'by_hand' | 'head_mismatch' | 'no_manager'>,
+  /** What happened to a Keka update (the pilot's org tree log): one the admin must look at is amber, one kept as they set it needs nothing. */
+  kekaEvent: { applied: 'good', skipped_override: 'idle', needs_review: 'attention', failed: 'problem' } satisfies Tones<Of<typeof PILOT_KEKA_EVENT_STATUS>>,
 } as const;
 
 export type StateKind = keyof typeof STATE_TONE;

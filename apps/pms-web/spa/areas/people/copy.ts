@@ -436,6 +436,10 @@ export const PEOPLE = {
     reports: (n: number): string => (n === 1 ? '1 report' : `${formatCount(n)} reports`),
     byHand: (fields: readonly string[]): string => (fields.length === 1 ? `${fields[0]} set by hand` : `${fields.length} fields set by hand`),
     headMismatch: (n: number): string => (n === 1 ? '1 person reports elsewhere' : `${formatCount(n)} people report elsewhere`),
+    /** A person in a pod who reports to someone other than the pod's head. */
+    reportsTo: (manager: string | null): string => (manager === null ? 'Reports elsewhere' : `Reports to ${manager}`),
+    headByHand: (fields: readonly string[]): string => (fields.length === 1 ? `Head's ${(fields[0] ?? '').toLowerCase()} set by hand` : `Head: ${fields.length} fields set by hand`),
+    headNoManager: 'Head has no manager',
     fields: { manager: 'Manager', department: 'Department', pod: 'Pod', position: 'Position', designation: 'Designation' },
     /** One menu on every row, named for the row. */
     actions: 'Actions',
@@ -444,7 +448,10 @@ export const PEOPLE = {
     headLine: (name: string): string => `Change ${name}'s reporting line`,
     deactivateHead: (name: string): string => `Deactivate ${name}`,
     useKeka: (field: string): string => `Use Keka's ${field.toLowerCase()}`,
-    clearOverride: (field: string): string => `Clear ${field.toLowerCase()} override`,
+    clearOverride: (field: string): string => `Let Keka set the ${field.toLowerCase()}`,
+    /** The same, in a pod's menu, where the person is the pod's head. */
+    headUseKeka: (name: string, field: string): string => `Use Keka's ${field.toLowerCase()} for ${name}`,
+    headClearOverride: (name: string, field: string): string => `Let Keka set ${name}'s ${field.toLowerCase()}`,
     deactivate: 'Deactivate',
     editPod: 'Edit pod',
     removePod: 'Remove pod',

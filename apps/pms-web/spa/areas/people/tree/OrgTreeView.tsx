@@ -11,7 +11,7 @@ import { useWorkspace } from '../../../shared/workspace.ts';
 import { writeMessage } from '../../../shared/write.ts';
 import { Dash, DashRow } from '../../_kit/dash.tsx';
 import { PEOPLE } from '../copy.ts';
-import { hrefWith, type PeopleSearch } from '../model.ts';
+import { defaultDepartment, hrefWith, type PeopleSearch } from '../model.ts';
 import { useResetOrgOverride } from '../mutations.ts';
 import { pilotOrgTreeQuery } from '../queries.ts';
 import { AssignDrawer } from './AssignDrawer.tsx';
@@ -37,8 +37,8 @@ export interface OrgTreeViewProps {
 export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps): ReactNode {
   const { api, session } = useWorkspace();
   const viewOnly = useViewOnly();
-  const first = departments[0];
-  // the department in the address, or the first: an id that is none of them reads as the first
+  // the department in the address, or the one with the most people: an id that is none of them reads as that one
+  const first = defaultDepartment(departments);
   const department = departments.find((candidate) => candidate.id === search.dept) ?? first;
   const departmentId = department?.id ?? '';
 
@@ -56,6 +56,11 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
   const nodes = useMemo(() => (tree === undefined ? [] : buildOrgTree(tree)), [tree]);
   const expanded = useMemo(() => new Set(parentKeys(nodes).filter((key) => !collapsed.has(key))), [nodes, collapsed]);
   const members = useMemo(() => new Map((tree?.members ?? []).map((m) => [m.personId, m])), [tree]);
+  const names = useMemo(() => {
+    const byId = new Map<string, string>((tree?.members ?? []).map((m) => [m.personId, m.displayName]));
+    for (const head of [tree?.department.head, ...(tree?.pods.map((p) => p.head) ?? [])]) if (head !== null && head !== undefined) byId.set(head.id, head.displayName);
+    return byId;
+  }, [tree]);
   const personHref = (id: string): string => hrefWith(search, { person: id, edit: undefined, add: undefined, pod: undefined, position: undefined, assign: undefined });
   const rows =
     tree === undefined
@@ -65,6 +70,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
           viewOnly,
           selfId: session.person.id,
           members,
+          names,
           personHref,
           onAssign: (member) => assign.open(member.personId),
           onDeactivate: setDeactivating,
@@ -84,8 +90,8 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
 
   if (departments.length === 0 || first === undefined) return <EmptyState title={W.noDepartments} placeholder={false} />;
 
-  // the first department is the filter's own choice ("All" is the first row of a FilterSelect, so it carries that name)
-  const options: FilterOption[] = departments.slice(1).map((candidate) => ({ id: candidate.id, name: candidate.name }));
+  // the default department is the filter's own choice ("All" is the first row of a FilterSelect, so it carries that name)
+  const options: FilterOption[] = departments.filter((candidate) => candidate !== first).map((candidate) => ({ id: candidate.id, name: candidate.name }));
   const filter = (
     <FilterSelect
       label={W.department}
@@ -107,7 +113,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
       </Dash>
     );
   }
-  if (tree === undefined) return <OrgTreeSkeleton departments={departments} />;
+  if (tree === undefined) return <OrgTreeSkeleton departments={departments} selected={search.dept} />;
 
   return (
     <Dash>

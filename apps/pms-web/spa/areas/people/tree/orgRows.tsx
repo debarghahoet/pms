@@ -1,41 +1,51 @@
-// The tree's nodes as the kit Tree's rows: a name and a quiet line, a chip only when something is set by hand (or a pod's people report
-// elsewhere), and one "Actions for {name}" menu at the row's end. The pod and position are plain words in the line, never chips.
-import type { PilotOrgMemberNode, PilotOrgUnitNode, PilotOverrideField } from '@pms/contracts/api';
+// The tree's nodes as the kit Tree's rows: a name and a quiet line, a chip only for a signal (something set by hand, a person who reports
+// to someone other than their pod's head, a pod head with no manager), and one "Actions for {name}" menu at the row's end. The pod and
+// position are plain words in the line, never chips. Below 600 px the chips go and the signals are said first in the line, so a long role
+// can only cut the end of it; the row's title always has all of it.
+import type { PilotOrgMemberNode } from '@pms/contracts/api';
 import { Menu, type MenuAction, type TreeNode } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { StateChip } from '../../../shared/status/StateChip.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './orgTree.module.css';
+import { memberItems, podItems, type RowActions } from './rowItems.ts';
 import type { OrgNode } from './treeModel.ts';
 
 const W = PEOPLE.tree;
 
-export interface RowActions {
-  canManage: boolean;
-  viewOnly: boolean;
-  /** The signed-in person: nobody deactivates themself from here. */
-  selfId: string;
-  /** The people of the department by id: a pod's head is on the pod's row, so their actions are in its menu. */
-  members: ReadonlyMap<string, PilotOrgMemberNode>;
-  personHref: (id: string) => string;
-  onAssign: (member: PilotOrgMemberNode) => void;
-  onDeactivate: (member: PilotOrgMemberNode) => void;
-  onReset: (member: PilotOrgMemberNode, field: PilotOverrideField, applyKeka: boolean) => void;
-  onEditPod: (pod: PilotOrgUnitNode) => void;
-  onRemovePod: (pod: PilotOrgUnitNode) => void;
+export type { RowActions } from './rowItems.ts';
+
+/** What a row says besides its words: the state (its colour family) and the words, as a chip from 600 px and in the line below it. */
+interface Signal {
+  state: 'by_hand' | 'head_mismatch' | 'no_manager';
+  words: string;
 }
 
-/** `note` is the chip's words, said in the line on a phone, where the chip would leave the name no room. */
-function Words({ name, line, note }: { name: string; line: string; note?: string }): ReactNode {
+/** `signals` are the chips' words, said first in the line on a phone, where the chips would leave the name no room. */
+function Words({ name, line, signals }: { name: string; line: string; signals: readonly Signal[] }): ReactNode {
+  const note = signals.map((signal) => signal.words).join(' · ');
   return (
     <span className={styles.words}>
       <span className={styles.name} title={name}>
         {name}
       </span>
-      <span className={styles.line} title={line}>
+      <span className={styles.line} title={[note, line].filter((part) => part !== '').join(' · ')}>
+        {note === '' ? null : <span className={styles.note}>{line === '' ? note : `${note} · `}</span>}
         {line}
-        {note === undefined ? null : <span className={styles.note}>{` · ${note}`}</span>}
       </span>
+    </span>
+  );
+}
+
+function chipsOf(signals: readonly Signal[]): ReactNode {
+  if (signals.length === 0) return undefined;
+  return (
+    <span className={styles.chip}>
+      {signals.map((signal) => (
+        <StateChip key={signal.state} kind="orgTree" state={signal.state}>
+          {signal.words}
+        </StateChip>
+      ))}
     </span>
   );
 }
@@ -50,38 +60,20 @@ function trailingOf({ chip, name, items }: { chip?: ReactNode; name: string; ite
   );
 }
 
+function heldWords(member: PilotOrgMemberNode): string | undefined {
+  return member.overrides.length === 0 ? undefined : W.byHand(member.overrides.map((entry) => W.fields[entry.field]));
+}
+
+function memberSignals(member: PilotOrgMemberNode, a: RowActions): Signal[] {
+  const held = heldWords(member);
+  const mismatch = member.podHeadMismatch ? W.reportsTo(member.managerId === null ? null : (a.names.get(member.managerId) ?? null)) : undefined;
+  return [...(held === undefined ? [] : [{ state: 'by_hand', words: held } satisfies Signal]), ...(mismatch === undefined ? [] : [{ state: 'head_mismatch', words: mismatch } satisfies Signal])];
+}
+
 function memberLine(member: PilotOrgMemberNode, head: boolean): string {
   const role = member.position?.name ?? member.designation;
   const second = member.position !== null && member.designation !== null && member.designation !== member.position.name ? member.designation : null;
   return [head ? W.headRole : null, role, second, member.directReportCount > 0 ? W.reports(member.directReportCount) : null].filter((part): part is string => part !== null && part !== '').join(' · ');
-}
-
-function memberItems(member: PilotOrgMemberNode, a: RowActions): MenuAction[] {
-  if (!a.canManage) return [];
-  const reason = a.viewOnly ? { disabledReason: PEOPLE.viewOnly } : {};
-  const self = member.personId === a.selfId ? { disabledReason: PEOPLE.actions.deactivateSelf } : reason;
-  return [
-    { id: 'assign', label: W.changeLine, onAction: () => a.onAssign(member), ...reason },
-    ...member.overrides.map((held): MenuAction => {
-      const field = W.fields[held.field];
-      const fromKeka = held.kekaValue !== null;
-      return { id: `reset-${held.field}`, label: fromKeka ? W.useKeka(field) : W.clearOverride(field), onAction: () => a.onReset(member, held.field, fromKeka), ...reason };
-    }),
-    { id: 'deactivate', label: W.deactivate, tone: 'danger', onAction: () => a.onDeactivate(member), ...self },
-  ];
-}
-
-function podItems(pod: PilotOrgUnitNode, a: RowActions): MenuAction[] {
-  if (!a.canManage) return [];
-  const reason = a.viewOnly ? { disabledReason: PEOPLE.viewOnly } : {};
-  const head = pod.head === null ? undefined : a.members.get(pod.head.id);
-  const self = head?.personId === a.selfId ? { disabledReason: PEOPLE.actions.deactivateSelf } : reason;
-  return [
-    { id: 'edit', label: W.editPod, onAction: () => a.onEditPod(pod), ...reason },
-    ...(head === undefined ? [] : [{ id: 'head-line', label: W.headLine(head.displayName), onAction: () => a.onAssign(head), ...reason } satisfies MenuAction]),
-    ...(head === undefined ? [] : [{ id: 'head-deactivate', label: W.deactivateHead(head.displayName), tone: 'danger', onAction: () => a.onDeactivate(head), ...self } satisfies MenuAction]),
-    { id: 'remove', label: W.removePod, tone: 'danger', onAction: () => a.onRemovePod(pod), ...reason },
-  ];
 }
 
 /** The kit Tree's rows for the nodes. */
@@ -92,23 +84,31 @@ export function treeRows(nodes: readonly OrgNode[], a: RowActions): TreeNode[] {
       case 'head':
       case 'person': {
         const { member } = node;
-        const held = member.overrides.map((entry) => W.fields[entry.field]);
-        const heldWords = held.length === 0 ? undefined : W.byHand(held);
-        const chip = heldWords === undefined ? undefined : <span className={styles.chip}><StateChip kind="orgTree" state="by_hand">{heldWords}</StateChip></span>;
+        const signals = memberSignals(member, a);
+        const chip = chipsOf(signals);
         const trailing = trailingOf({ ...(chip === undefined ? {} : { chip }), name: member.displayName, items: memberItems(member, a) });
-        return { id: node.key, textValue: member.displayName, label: <Words name={member.displayName} line={memberLine(member, node.kind === 'head')} {...(heldWords === undefined ? {} : { note: heldWords })} />, href: a.personHref(member.personId), ...(trailing === undefined ? {} : { trailing }), children };
+        return { id: node.key, textValue: member.displayName, label: <Words name={member.displayName} line={memberLine(member, node.kind === 'head')} signals={signals} />, href: a.personHref(member.personId), ...(trailing === undefined ? {} : { trailing }), children };
       }
+      case 'outsideHead':
+        // the head of this department works in another: only their name is here, so the row has nothing to change
+        return { id: node.key, textValue: node.person.displayName, label: <Words name={node.person.displayName} line={W.headRole} signals={[]} />, href: a.personHref(node.person.id), children };
       case 'pod': {
         const { pod } = node;
-        const apartWords = node.apart === 0 ? undefined : W.headMismatch(node.apart);
-        const chip = apartWords === undefined ? undefined : <span className={styles.chip}><StateChip kind="orgTree" state="head_mismatch">{apartWords}</StateChip></span>;
+        const head = pod.head === null ? undefined : a.members.get(pod.head.id);
+        const heldHead = head === undefined || head.overrides.length === 0 ? undefined : W.headByHand(head.overrides.map((entry) => W.fields[entry.field]));
+        const signals: Signal[] = [
+          ...(heldHead === undefined ? [] : [{ state: 'by_hand', words: heldHead } satisfies Signal]),
+          ...(node.headNoManager ? [{ state: 'no_manager', words: W.headNoManager } satisfies Signal] : []),
+          ...(node.apart === 0 ? [] : [{ state: 'head_mismatch', words: W.headMismatch(node.apart) } satisfies Signal]),
+        ];
+        const chip = chipsOf(signals);
         const trailing = trailingOf({ ...(chip === undefined ? {} : { chip }), name: pod.name, items: podItems(pod, a) });
-        return { id: node.key, textValue: pod.name, label: <Words name={pod.name} line={W.podLine(pod.head?.displayName ?? null, node.people)} {...(apartWords === undefined ? {} : { note: apartWords })} />, ...(trailing === undefined ? {} : { trailing }), children };
+        return { id: node.key, textValue: pod.name, label: <Words name={pod.name} line={W.podLine(pod.head?.displayName ?? null, node.people)} signals={signals} />, ...(trailing === undefined ? {} : { trailing }), children };
       }
       case 'vacant':
-        return { id: node.key, textValue: W.vacantName, label: <Words name={W.vacantName} line={W.vacantLine} />, children };
+        return { id: node.key, textValue: W.vacantName, label: <Words name={W.vacantName} line={W.vacantLine} signals={[]} />, children };
       case 'unassigned':
-        return { id: node.key, textValue: W.unassignedName, label: <Words name={W.unassignedName} line={W.unassignedLine(node.children.length)} />, children };
+        return { id: node.key, textValue: W.unassignedName, label: <Words name={W.unassignedName} line={W.unassignedLine(node.count)} signals={[]} />, children };
     }
   });
 }

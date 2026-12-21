@@ -5,13 +5,15 @@ import type { PilotOrgMemberNode, PilotOrgTreeResponse, PilotOrgUnitNode } from 
 export type OrgNode =
   /** The department head, at the root. */
   | { kind: 'head'; key: string; member: PilotOrgMemberNode; children: OrgNode[] }
+  /** The department's head, who belongs to another department: the tree has only their name, so the row has no actions. */
+  | { kind: 'outsideHead'; key: string; person: { id: string; displayName: string }; children: OrgNode[] }
   /** The root of a department with no head. */
   | { kind: 'vacant'; key: string; children: OrgNode[] }
-  /** A pod: its head is on the row, its people are the children. `apart` counts the people who do not report to the head. */
-  | { kind: 'pod'; key: string; pod: PilotOrgUnitNode; apart: number; people: number; children: OrgNode[] }
+  /** A pod: its head is on the row, its people are the children. `apart` counts the people who do not report to the head; `headNoManager` is a head who reports to nobody. */
+  | { kind: 'pod'; key: string; pod: PilotOrgUnitNode; apart: number; people: number; headNoManager: boolean; children: OrgNode[] }
   | { kind: 'person'; key: string; member: PilotOrgMemberNode; children: OrgNode[] }
-  /** People with no manager in this department. */
-  | { kind: 'unassigned'; key: string; children: OrgNode[] };
+  /** People with no manager in this department: `count` is those at the top of the group (each with their own reports beneath). */
+  | { kind: 'unassigned'; key: string; count: number; children: OrgNode[] };
 
 export const nodeKey = { person: (id: string): string => `person:${id}`, pod: (id: string): string => `pod:${id}`, root: 'root', unassigned: 'unassigned' } as const;
 
@@ -21,8 +23,13 @@ const byName = (a: { displayName: string }, b: { displayName: string }): number 
 export function buildOrgTree(tree: PilotOrgTreeResponse): OrgNode[] {
   const placed = new Set<string>();
   const podsPlaced = new Set<string>();
-  const head = tree.members.find((member) => member.isDepartmentHead);
+  // the head is whoever the department names (any active person can be, in this department or another), else the flagged member
+  const named = tree.department.head;
+  const head = tree.members.find((member) => member.isDepartmentHead) ?? (named === null ? undefined : tree.members.find((member) => member.personId === named.id));
+  const outside = head === undefined && named !== null ? named : null;
   if (head !== undefined) placed.add(head.personId);
+  if (outside !== null) placed.add(outside.id);
+  const memberIds = new Set(tree.members.map((member) => member.personId));
 
   const podHeadOf = new Map<string, string>();
   for (const pod of tree.pods) if (pod.head !== null) podHeadOf.set(pod.id, pod.head.id);
@@ -52,24 +59,31 @@ export function buildOrgTree(tree: PilotOrgTreeResponse): OrgNode[] {
     const alsoReport = headId === undefined ? [] : reportsOf(headId);
     const all = [...childPods, ...people, ...alsoReport];
     const apart = members.filter((member) => member.podHeadMismatch).length; // the server's flag (a pod head, and a person who reports elsewhere)
-    return { kind: 'pod', key: nodeKey.pod(pod.id), pod, apart, people: members.length + alsoReport.length, children: all };
+    const headMember = headId === undefined ? undefined : tree.members.find((member) => member.personId === headId);
+    const headNoManager = headMember !== undefined && headMember.managerId === null && !headMember.isDepartmentHead;
+    return { kind: 'pod', key: nodeKey.pod(pod.id), pod, apart, people: members.length + alsoReport.length, headNoManager, children: all };
   }
 
   const topPods = tree.pods.filter((pod) => pod.parentId === tree.department.id || pod.parentId === null).map(podNode);
-  const underHead = head === undefined ? [] : reportsOf(head.personId);
+  const headId = head?.personId ?? outside?.id;
+  const underHead = headId === undefined ? [] : reportsOf(headId);
   // a pod whose parent is not in this tree still shows, under the root
   const strayPods = tree.pods.filter((pod) => !podsPlaced.has(pod.id)).map(podNode);
   const rootChildren = [...topPods, ...strayPods, ...underHead];
   const root: OrgNode =
-    head === undefined
-      ? { kind: 'vacant', key: nodeKey.root, children: rootChildren }
-      : { kind: 'head', key: nodeKey.person(head.personId), member: head, children: rootChildren };
+    head !== undefined
+      ? { kind: 'head', key: nodeKey.person(head.personId), member: head, children: rootChildren }
+      : outside !== null
+        ? { kind: 'outsideHead', key: nodeKey.person(outside.id), person: outside, children: rootChildren }
+        : { kind: 'vacant', key: nodeKey.root, children: rootChildren };
 
+  // the people with no manager here start the group (a manager who is nobody in this department is no manager here), each with their own
+  // reports beneath, so a report is never listed above the person they report to; whoever is still left (a loop) follows
   const left = tree.members.filter((member) => !placed.has(member.personId)).sort(byName);
-  // each of them with their own reports, so nobody is lost
   const leftNodes: OrgNode[] = [];
+  for (const member of left) if (!placed.has(member.personId) && (member.managerId === null || !memberIds.has(member.managerId))) leftNodes.push(personNode(member));
   for (const member of left) if (!placed.has(member.personId)) leftNodes.push(personNode(member));
-  return leftNodes.length === 0 ? [root] : [root, { kind: 'unassigned', key: nodeKey.unassigned, children: leftNodes }];
+  return leftNodes.length === 0 ? [root] : [root, { kind: 'unassigned', key: nodeKey.unassigned, count: leftNodes.length, children: leftNodes }];
 }
 
 /** Every key that has children: the rows that can open. */

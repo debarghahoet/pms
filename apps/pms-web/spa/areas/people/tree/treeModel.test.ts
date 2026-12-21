@@ -38,7 +38,7 @@ const tree = (members: PilotOrgMemberNode[], pods: PilotOrgUnitNode[] = []): Pil
   canManage: true,
 });
 const shape = (nodes: readonly OrgNode[]): unknown[] =>
-  nodes.map((node) => [node.kind === 'pod' ? node.pod.name : node.kind === 'head' || node.kind === 'person' ? node.member.displayName : node.kind, ...(node.children.length === 0 ? [] : [shape(node.children)])]);
+  nodes.map((node) => [node.kind === 'pod' ? node.pod.name : node.kind === 'head' || node.kind === 'person' ? node.member.displayName : node.kind === 'outsideHead' ? node.person.displayName : node.kind, ...(node.children.length === 0 ? [] : [shape(node.children)])]);
 
 describe('the org tree', () => {
   it('puts the head at the root, then the pods with their heads, then the people', () => {
@@ -66,6 +66,29 @@ describe('the org tree', () => {
   it('keeps a department with no head, and lists everyone with no manager here as unassigned', () => {
     const nodes = buildOrgTree(tree([member(1), member(2, { managerId: fakeId(1) }), member(3, { managerId: fakeId(99) })]));
     expect(shape(nodes)).toEqual([['vacant'], ['unassigned', [['Person 1', [['Person 2']]], ['Person 3']]]]);
+  });
+
+  it('lists the people with no manager at the top of the unassigned group, each with their reports, even when a report sorts first', () => {
+    // Person 8 has no manager; Persons 1 to 3 report to them and sort before them
+    const nodes = buildOrgTree(tree([member(8), member(1, { managerId: fakeId(8) }), member(2, { managerId: fakeId(8) }), member(3, { managerId: fakeId(1) })]));
+    expect(shape(nodes)).toEqual([['vacant'], ['unassigned', [['Person 8', [['Person 1', [['Person 3']]], ['Person 2']]]]]]);
+    const group = nodes[1] as Extract<OrgNode, { kind: 'unassigned' }>;
+    expect(group.count).toBe(1); // one person has no manager; their reports have one
+  });
+
+  it('draws the head the department names as the root, even from another department, and nests their reports', () => {
+    const outside = { id: fakeId(77), displayName: 'Person 77' };
+    const t = { ...tree([member(1, { managerId: fakeId(77) }), member(2, { managerId: fakeId(1) })]), department: { ...DEPT, head: outside } };
+    const nodes = buildOrgTree(t);
+    expect(shape(nodes)).toEqual([['Person 77', [['Person 1', [['Person 2']]]]]]);
+    expect(nodes[0]?.kind).toBe('outsideHead');
+  });
+
+  it('marks a pod head who has no manager', () => {
+    const p1 = pod(1, 'Platform', 2);
+    const nodes = buildOrgTree(tree([member(1, { isDepartmentHead: true }), member(2, { podId: p1.id })], [p1]));
+    const podNode = nodes[0]?.children[0] as Extract<OrgNode, { kind: 'pod' }>;
+    expect(podNode.headNoManager).toBe(true);
   });
 
   it('shows a pod whose parent is not in the tree, under the root', () => {

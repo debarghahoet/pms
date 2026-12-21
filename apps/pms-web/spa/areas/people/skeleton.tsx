@@ -23,7 +23,7 @@ export function PeoplePending(): ReactNode {
   const admin = session.capabilities.includes('workspace.admin');
   const view = admin ? (search.view ?? 'directory') : 'directory';
   const tiles = admin ? <Tiles roster={undefined} departments={undefined} search={search} /> : undefined;
-  const body = view === 'tree' ? <OrgTreeSkeleton /> : <ListSkeleton view={view} filters={filtersOf(search, view === 'admin')} tiles={tiles} />;
+  const body = view === 'tree' ? <OrgTreeSkeleton selected={search.dept} /> : <ListSkeleton view={view} filters={filtersOf(search, view === 'admin')} tiles={tiles} />;
   return (
     <Page
       title={PEOPLE.title}
