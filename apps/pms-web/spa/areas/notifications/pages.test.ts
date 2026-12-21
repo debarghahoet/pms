@@ -41,6 +41,21 @@ describe('Notifications: the page', () => {
     expect(main().textContent).not.toContain('Write your check-in');
   });
 
+  it('shows a long sentence whole, with nothing that cuts it (no truncation class or inline clip)', async () => {
+    const long = item(9, 'checkin_last_call', 3, { count: 12, month: '2026-11' });
+    await openPilot(signedIn(manager, inboxAnswers([long])), '/notifications');
+    const sentence = COPY.sentence.checkin_last_call(long);
+    const row = within(list()).getAllByRole('listitem')[0] as HTMLElement;
+    expect(row.textContent).toContain(sentence);
+    // the sentence's own boxes (the screen-reader-only "Unread" word is clipped on purpose)
+    const words = row.querySelector('a')?.querySelector<HTMLElement>(':scope > span:nth-child(2)') as HTMLElement;
+    for (const element of [words, ...Array.from(words.children)] as HTMLElement[]) {
+      if (element.textContent === COPY.unread + '. ') continue;
+      expect(element.className, element.tagName).not.toMatch(/trunc|ellipsis|clamp|nowrap/i);
+      expect(element.getAttribute('style') ?? '', element.tagName).not.toMatch(/overflow|ellipsis|clamp|nowrap|mask/);
+    }
+  });
+
   it('names an unread item as unread for a screen reader, and links the row to what it is about', async () => {
     await openPilot(signedIn(manager, inboxAnswers(ITEMS)), '/notifications');
     const first = within(list()).getAllByRole('link')[0] as HTMLElement;
@@ -324,7 +339,10 @@ describe('Notifications: the popover the bell opens', () => {
     await openPilot(worker, '/self-feedback');
     const dialog = await open();
     expect(within(dialog).getByRole('link', { name: COPY.panel.emailSettings }).getAttribute('href')).toBe('/notifications#email-settings');
-    await click(within(dialog).getByRole('button', { name: RUN.button }));
+    const run = within(dialog).getByRole('button', { name: RUN.button });
+    expect(run.getAttribute('data-variant')).toBe('secondary');
+    expect(run.getAttribute('data-size')).toBe('sm');
+    await click(run);
     expect(await within(dialog).findByText('2 reminders made, 6 cleared, 1 email handled')).toBeTruthy();
     expect(posts(worker, '/api/v1/pilot/notify/run')).toHaveLength(1);
   });
