@@ -23,7 +23,7 @@ owner's pilot plan; this page is for people changing the code.
 | What | Where |
 |---|---|
 | Tables | `db/schema/pilot.ts` (migrations 0006 and 0007): `pilot_kpi`, `pilot_kpi_month`, `pilot_self_feedback`. Each has `version`: every UPDATE sets `version = version + 1` |
-| Contracts | `packages/contracts/api/pilot.ts`: API-370 to API-377 (KPIs), API-380 to API-385 (self feedback), paths under `/api/v1/pilot` |
+| Contracts | `packages/contracts/api/pilot.ts`: API-370 to API-377 (KPIs), API-380 to API-389 (self feedback and its questions), paths under `/api/v1/pilot` |
 | Server | `modules/pilot/` (not a package: `apps/pms-web` imports `modules/pilot/index.ts` by path); `kpis/` and `self-feedback/` |
 | Screens | `spa/areas/kpis` (My KPIs), `spa/areas/pilot-team` (My team, `/team/$personId`), `spa/areas/self-feedback`, and People (the full product's) |
 | Levels | `PILOT_LEVELS` in the contracts: Not started, Off track, On track, Beyond expectations (changed 21 Dec from Good, Better, Best, Outstanding). Only the manager gives one; the person gives none, so `self_level` (migrations 0010 and 0011 relaxed its checks) is legacy and new writes leave it NULL. The database stores 1 to 4; no number is shown |
@@ -45,6 +45,23 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 - A department's default period is `pilot_department_period` (an admin sets it in People, Departments: API-378 and API-379); a new KPI starts with its
   person's department's, or monthly, unless its creator chooses another. Existing KPIs keep their period.
 - Migrations 0006 and 0007 are applied to the remote pilot database: never edit them. 0008 and 0009 are the periods.
+
+## Self feedback questions (decision P10)
+
+- The questions are data, not constants. `pilot_sf_question` (migrations 0014 and 0015) holds a **company set** (`department_id` NULL; the migration inserts
+  the original three with fixed ids, `PILOT_SF_LEGACY_QUESTIONS`) and optional **department sets**. A person answers their department's set when it has at
+  least one active question, otherwise the company's (`questionsOf` in `modules/pilot/self-feedback/model.ts`). API-380 returns that set as `questions`.
+- Admins only (everyone else FORBIDDEN), in `modules/pilot/self-feedback/questions.ts`, each write audited as `workspace.setting` on `pilot_sf_question`
+  (basis `admin`): API-386 lists the sets; API-387 adds at the end; API-388 edits the text, moves one place, or deletes (archives; rows are never removed),
+  with the row's `version`; API-389 switches a department to its own set (a copy of the company's) or back (its own are archived).
+- Refusals are 409 with `details.reason`: `uses_company_questions` (adding to a department that has no set of its own), `too_many_questions` (ten active
+  at most), `last_question` (a set keeps one), `has_own_questions` (a second switch to own). A stale version is CONFLICT_STALE.
+- **Answers keep the question.** API-381 takes `answers: [{ questionId, answer }]` and must cover exactly the person's current questions, each once;
+  otherwise 409 `questions_changed` (the screen says "The questions changed. Reload to see the new ones." and reloads). What is sealed in
+  `answers_ct` is `[{ questionId, question, answer }]` with the text at that moment, so editing or deleting a question never changes past feedback.
+  Rows sealed before P10 hold the old object `{ wentWell, hard, grow }`: they read as the array with the original texts and the company set's ids
+  (`readAnswers`). Old rows are not rewritten.
+- The seed gives Product its own four questions; Tech and Marketing use the company set.
 
 ## Deploying and the demo data
 

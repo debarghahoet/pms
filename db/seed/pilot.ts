@@ -4,11 +4,12 @@
 // on top of the base seed and applied after it, from its own file (`db/tools/seed.mjs --pilot` writes seed-pilot.sql); the base seed is
 // unchanged. Every free text is sealed (`_ct`), so every row of the layer is in the content tier. Synthetic and deterministic: ids come
 // from seedId, text from pilot-text.ts, levels from a fixed plan. Role labels only.
+import { PILOT_SF_LEGACY_QUESTIONS } from '@pms/contracts/api';
 import { addMonths, periodIdOf, periodOf, type PilotPeriodKind } from '../../packages/contracts/api/pilot-periods.ts';
 import { rng, seedId } from './ids.ts';
 import { writeOrgTree } from './pilot-org.ts';
 import type { Org } from './org.ts';
-import { NOTES, OTHER_PRODUCT, OTHER_TECH, PRODUCT_ASSIGNED, PRODUCT_OWN, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT, TECH_ASSIGNED, TECH_OWN, type KpiText } from './pilot-text.ts';
+import { NOTES, OTHER_PRODUCT, OTHER_TECH, PRODUCT_ASSIGNED, PRODUCT_OWN, PRODUCT_QUESTIONS, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT, TECH_ASSIGNED, TECH_OWN, type KpiText } from './pilot-text.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
 import { sealedRow, SeedWriter } from './writer.ts';
 
@@ -63,9 +64,20 @@ export const SELF_FEEDBACK_PLANS: readonly SelfFeedbackPlan[] = [
   { person: 'tech.engineer.03', kind: 'other', submittedDaysAgo: 9 },
 ];
 
+/** Product's own questions (decision P10): ids from seedId, in order. The company set is the migration's. */
+export const PRODUCT_QUESTION_IDS: readonly string[] = PRODUCT_QUESTIONS.map((_, i) => seedId('pilot_sf_question', 'product', String(i + 1)));
+
+/** The questions a plan's answers were given to: Product's own set, else the company's (fixed ids and texts). */
+const questionsFor = (kind: Kind): readonly { id: string; text: string }[] =>
+  kind === 'product' ? PRODUCT_QUESTIONS.map((text, i) => ({ id: PRODUCT_QUESTION_IDS[i] as string, text })) : PILOT_SF_LEGACY_QUESTIONS;
+
 function writeSelfFeedback(w: SeedWriter, org: Org): void {
   const A = org.asOf;
   const sealedOn = isoDate(A);
+  const hr = org.id('people.hr.admin.a');
+  PRODUCT_QUESTIONS.forEach((text, i) => {
+    w.insert('pilot_sf_question', { id: PRODUCT_QUESTION_IDS[i] as string, department_id: org.deptId.product, text, position: i + 1, archived: 0, created_by: hr, updated_by: hr, created_at: at(A - 20), updated_at: at(A - 20) }, 'content');
+  });
   for (const plan of SELF_FEEDBACK_PLANS) {
     const id = seedId('pilot_self_feedback', plan.person);
     const text = SELF_FEEDBACK_TEXT[plan.kind];
@@ -80,7 +92,7 @@ function writeSelfFeedback(w: SeedWriter, org: Org): void {
       request_note_ct: requested ? sealedRow('pilot_self_feedback', 'request_note_ct', id, 1, SELF_FEEDBACK_TEXT.requestNote, sealedOn) : null,
       requested_at: requested ? at(askedOn, 9, 30) : null,
       state: open ? 'requested' : 'submitted',
-      answers_ct: open ? null : sealedRow('pilot_self_feedback', 'answers_ct', id, 1, JSON.stringify({ wentWell: text.wentWell, hard: text.hard, grow: text.grow }), sealedOn),
+      answers_ct: open ? null : sealedRow('pilot_self_feedback', 'answers_ct', id, 1, JSON.stringify(questionsFor(plan.kind).map((q, n) => ({ questionId: q.id, question: q.text, answer: text[n] as string }))), sealedOn),
       submitted_at: open ? null : at(submittedOn, 15, 0),
       reply_ct: null,
       replied_by: null,

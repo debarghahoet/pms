@@ -5,10 +5,7 @@ import { PILOT_SF_LEGACY_QUESTIONS, type PilotSelfFeedbackMine, type PilotSelfFe
 import { sealJson } from '@pms/workspace';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addPerson, call, createTestOrg, rows, type TestOrg, type TestPerson, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
-import { selfFeedbackEndpoints } from './endpoints.ts';
-import { questionsEndpoints } from './questions.ts';
-
-const table = [...selfFeedbackEndpoints, ...questionsEndpoints];
+import { selfFeedbackEndpoints as table } from './endpoints.ts';
 
 let org: TestOrg;
 let outsider: TestPerson;

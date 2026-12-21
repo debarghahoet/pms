@@ -27,23 +27,33 @@ export const RATING_BY_LEVEL: Readonly<Record<1 | 2 | 3 | 4, readonly string[]>>
   4: ['Excellent. More than we asked for, and others benefited from it.', 'A great result. Thank you for writing it up so the team can reuse it.'],
 };
 
-/** Self feedback answers: what went well, what was hard, what to get better at. */
+/**
+ * Self feedback (decision P10). Tech and Marketing use the company set: three answers in the company questions' order (what went well,
+ * what was hard, what to get better at). Product has a set of its own, four questions, so its answers are four.
+ */
+export const PRODUCT_QUESTIONS: readonly string[] = [
+  'What did you ship or move forward?',
+  'Where did you get stuck?',
+  'What did you learn from users?',
+  'What will you focus on next month?',
+];
 export const SELF_FEEDBACK_TEXT = {
-  tech: {
-    wentWell: 'The retry service is in production and the on-call runbook has already been used once.',
-    hard: 'Alert ownership was unclear for a while, which cost me two days.',
-    grow: 'Writing short design notes before I start, so reviews are quicker.',
-  },
-  product: {
-    wentWell: 'The onboarding checklist launched and the first customer interviews gave us clear themes.',
-    hard: 'Balancing interview scheduling with the roadmap work. Calendars were tight.',
-    grow: 'Turning interview notes into a one-page summary the whole team will read.',
-  },
-  other: {
-    wentWell: 'The release went out on time and the follow-up fixes were small.',
-    hard: 'Waiting on reviews. Some changes sat for several days.',
-    grow: 'Estimating work more carefully, and saying early when a date is at risk.',
-  },
+  tech: [
+    'The retry service is in production and the on-call runbook has already been used once.',
+    'Alert ownership was unclear for a while, which cost me two days.',
+    'Writing short design notes before I start, so reviews are quicker.',
+  ],
+  product: [
+    'The onboarding checklist launched and the first customer interviews are done.',
+    'Balancing interview scheduling with the roadmap work. Calendars were tight.',
+    'Users want the checklist to remember where they stopped, and most skip the intro video.',
+    'Turning the interview notes into a one-page summary the whole team will read.',
+  ],
+  other: [
+    'The release went out on time and the follow-up fixes were small.',
+    'Waiting on reviews. Some changes sat for several days.',
+    'Estimating work more carefully, and saying early when a date is at risk.',
+  ],
   reply: 'Thank you for writing this. The design notes idea is a good one: let us try it on the next piece of work and see how reviews go.',
   requestNote: 'It would help to hear how the quarter is going before our next one to one. A few lines is fine.',
 } as const;

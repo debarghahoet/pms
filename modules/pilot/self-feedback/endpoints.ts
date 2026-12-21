@@ -31,6 +31,7 @@ import {
   submissionsOf,
   TABLE,
 } from './model.ts';
+import { questionsEndpoints } from './questions.ts';
 
 
 /** A request is already open for this person: the sentence the screen shows is its own (details.reason). */
@@ -217,5 +218,7 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
     },
     { content: true },
   ),
-];
 
+  // API-386 to API-389: the questions an admin sets (questions.ts).
+  ...questionsEndpoints,
+];
