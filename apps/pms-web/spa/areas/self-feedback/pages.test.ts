@@ -137,7 +137,7 @@ describe('Self feedback: the questions an admin sets', () => {
   });
 
   /** A 409 on the first send, then the questions `after`; the person has typed an answer to each of the first three. */
-  async function sendIntoChange(after: readonly { id: string; text: string }[]) {
+  async function sendIntoChange(after: { id: string; text: string }[]) {
     let fresh = false;
     const worker = signedIn(
       {},
