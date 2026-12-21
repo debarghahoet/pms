@@ -58,7 +58,7 @@ export const SELF_FEEDBACK = {
     required: 'Write an answer to continue.',
     tooLong: `Keep this to ${limit(PILOT_TEXT_MAX)} characters or fewer.`,
     closed: 'This request was withdrawn or answered already. Reload to see where it stands.',
-    questionsChanged: 'The questions changed. Reload to see the new ones.',
+    questionsChanged: 'The questions changed. Check them and send again.',
   },
   detail: {
     title: (at: string): string => `Self feedback, ${formatEventDate(at)}`,

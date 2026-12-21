@@ -29,9 +29,11 @@ export interface SfQuestionRowProps {
   onSave: () => void;
   onCancel: () => void;
   onChange: (change: QuestionChange) => void;
+  /** Delete was chosen: the drawer asks before it deletes. */
+  onRemove: (question: PilotSfQuestion) => void;
 }
 
-export function SfQuestionRow({ question, number, count, editable, viewOnly, editing, draft, showProblems, isSaving, onDraft, onEdit, onSave, onCancel, onChange }: SfQuestionRowProps): ReactNode {
+export function SfQuestionRow({ question, number, count, editable, viewOnly, editing, draft, showProblems, isSaving, onDraft, onEdit, onSave, onCancel, onChange, onRemove }: SfQuestionRowProps): ReactNode {
   const problem = showProblems ? questionProblem(draft.trim()) : undefined;
   const reason = (own: string | undefined): { disabledReason: string } | Record<never, never> => (viewOnly ? { disabledReason: W.viewOnly } : own === undefined ? {} : { disabledReason: own });
   return (
@@ -65,7 +67,7 @@ export function SfQuestionRow({ question, number, count, editable, viewOnly, edi
               onAction={(id) => {
                 if (id === 'edit') onEdit();
                 else if (id === 'up' || id === 'down') onChange({ question, move: id });
-                else if (id === 'delete') onChange({ question, archived: true });
+                else if (id === 'delete') onRemove(question);
               }}
             />
           ) : (

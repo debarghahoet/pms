@@ -136,12 +136,13 @@ describe('Self feedback: the questions an admin sets', () => {
     expect(posts(worker, '/api/v1/pilot/self-feedback')[0]?.body).toEqual({ answers: FOUR.map((q, i) => ({ questionId: q.id, answer: `Answer ${i + 1}` })) });
   });
 
-  it('says the questions changed on a 409, keeps what was typed and reads the questions again', async () => {
+  /** A 409 on the first send, then the questions `after`; the person has typed an answer to each of the first three. */
+  async function sendIntoChange(after: readonly { id: string; text: string }[]) {
     let fresh = false;
     const worker = signedIn(
       {},
       {
-        ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-380'], () => ({ open: null, items: [], questions: fresh ? FOUR : mineQuestions })),
+        ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-380'], () => ({ open: null, items: [], questions: fresh ? after : mineQuestions })),
         ...on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-381'], () => {
           fresh = true;
           return apiError('CONFLICT_STATE', 409, { reason: 'questions_changed' });
@@ -153,9 +154,20 @@ describe('Self feedback: the questions an admin sets', () => {
     for (const [index, box] of within(drawer).getAllByRole('textbox').entries()) await type(box, `Answer ${index + 1}`);
     await click(within(drawer).getByRole('button', { name: COPY.form.send }));
     expect(await within(drawer).findByText(COPY.form.questionsChanged)).toBeTruthy();
-    await waitFor(() => expect(within(drawer).getAllByRole('textbox')).toHaveLength(4));
+    await waitFor(() => expect(within(drawer).getAllByRole('textbox')).toHaveLength(after.length));
+    return { drawer, values: () => within(drawer).getAllByRole('textbox').map((box) => (box as HTMLTextAreaElement).value) };
+  }
+
+  it('says the questions changed on a 409, reads the questions again, and leaves new questions empty', async () => {
+    const { drawer, values } = await sendIntoChange(FOUR);
     expect(within(drawer).getByText(FOUR[3]!.text)).toBeTruthy();
-    expect((within(drawer).getAllByRole('textbox')[0] as HTMLTextAreaElement).value).toBe('');
+    expect(values()).toEqual(['', '', '', '']);
+  });
+
+  it('carries what was typed over to the questions that read the same, when the changed set has new ids (an admin switched to own questions)', async () => {
+    const copied = [...mineQuestions.map((q, i) => ({ id: fakeId(500 + i), text: q.text })), { id: fakeId(510), text: 'What did you ship?' }];
+    const { values } = await sendIntoChange(copied);
+    expect(values()).toEqual(['Answer 1', 'Answer 2', 'Answer 3', '']);
   });
 
   it('shows an answer under the question as it was asked, not under the question as it reads now', async () => {

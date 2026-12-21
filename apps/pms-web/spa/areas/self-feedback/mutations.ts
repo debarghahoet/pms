@@ -19,7 +19,7 @@ export function useSubmit(onDone: () => void) {
         .request(E['API-381'], { body, idempotencyKey: key })
         .then((answer) => answer.data)
         .catch(async (error: unknown) => {
-          // the questions changed under the form: read them again, so the form shows the new ones (what was typed stays)
+          // the questions changed under the form: read them again, so the form shows the new ones (the form moves what was typed to the questions that read the same)
           if (refusalReason(error) === 'questions_changed') {
             await queryClient.invalidateQueries({ queryKey: ['pilot', 'self-feedback', 'mine'] });
             await router.invalidate();

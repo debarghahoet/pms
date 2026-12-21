@@ -59,8 +59,49 @@
     min-inline-size: 0;
   }
 
-  .skeleton {
+  /* the loading state, in the boxes of what replaces it: the choice (label, help, options) or the note, the rows, the add field */
+  .choiceSkeleton {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-1);
+  }
+
+  .line {
+    display: block;
+    line-height: var(--text-label-lh);
+  }
+
+  .helpLine {
+    display: block;
+    line-height: var(--text-help-lh);
+  }
+
+  .optionsLine {
+    display: flex;
+    align-items: center;
+    block-size: var(--size-control-md);
+    line-height: var(--text-ui-lh);
+  }
+
+  .menuBox,
+  .fieldBox,
+  .buttonBox {
+    display: block;
+    border-radius: var(--radius-4);
+    corner-shape: var(--corner-shape);
+    background-color: var(--color-bg-subtle);
+  }
+
+  .menuBox {
+    inline-size: var(--size-control-sm);
+    block-size: var(--size-control-sm);
+  }
+
+  .fieldBox {
+    block-size: var(--size-control-md);
+  }
+
+  .buttonBox {
+    inline-size: 96px;
+    block-size: var(--size-control-md);
   }
 }

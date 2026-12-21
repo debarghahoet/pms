@@ -1,10 +1,10 @@
 // The state and the writes of the self feedback questions drawer (decision P10): which question is being edited, the add field, the confirm
-// before a department goes back to the company's set, and the three writes with their toasts. The drawer's parts only draw.
+// before a department goes back to the company's set, the confirm before a question is deleted, and the three writes with their toasts. The drawer's parts only draw.
 import { PILOT_SF_QUESTION_MAX, type PilotSfQuestion } from '@pms/contracts/api';
 import { toast } from '@pms/ui';
 import { useState } from 'react';
-import { writeMessage } from '../../../shared/write.ts';
 import { PEOPLE } from '../copy.ts';
+import { sfqMessage } from '../errors.ts';
 import { type QuestionChange, useAddQuestion, useChangeQuestion, useSetMode } from '../mutations.ts';
 
 const W = PEOPLE.departments.sfq;
@@ -18,6 +18,7 @@ export function useSfQuestions(departmentId: string | null, departmentName: stri
   const [added, setAdded] = useState('');
   const [shown, setShown] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState<PilotSfQuestion | null>(null);
 
   const add = useAddQuestion(() => {
     toast.success(W.added);
@@ -26,6 +27,7 @@ export function useSfQuestions(departmentId: string | null, departmentName: stri
   });
   const change = useChangeQuestion((vars: QuestionChange) => {
     setEditing(null);
+    setRemoving(null);
     toast.success('text' in vars ? W.saved : 'move' in vars ? W.moved : W.removed);
   });
   const mode = useSetMode((vars) => {
@@ -48,8 +50,26 @@ export function useSfQuestions(departmentId: string | null, departmentName: stri
     change,
     mode,
     busy: add.isPending || change.isPending || mode.isPending,
-    message: writeMessage(add.error) ?? writeMessage(change.error) ?? writeMessage(mode.error),
-    setConfirming,
+    // a refusal is said where the person is looking: in a confirm when one is open (behind its scrim the drawer's message is not seen), else in the drawer
+    message: sfqMessage(add.error) ?? (removing === null ? sfqMessage(change.error) : null),
+    confirmMessage: sfqMessage(mode.error),
+    removeMessage: removing === null ? null : sfqMessage(change.error),
+    removing,
+    setConfirming: (open: boolean): void => {
+      if (!open) mode.reset();
+      setConfirming(open);
+    },
+    askRemove: (question: PilotSfQuestion): void => {
+      clear();
+      setRemoving(question);
+    },
+    cancelRemove: (): void => {
+      change.reset();
+      setRemoving(null);
+    },
+    confirmRemove: (): void => {
+      if (removing !== null) change.mutate({ question: removing, archived: true });
+    },
     setEditing,
     setAdded: (value: string): void => {
       setAdded(value);

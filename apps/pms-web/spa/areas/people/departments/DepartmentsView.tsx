@@ -67,7 +67,7 @@ export function DepartmentsView({ departments, peopleHref, editHref }: Departmen
         {...(PRODUCT === 'pilot'
           ? {
               actions: (
-                <Button size="sm" onPress={() => openDrawer({ id: null, name: '' })}>
+                <Button variant="quiet" size="sm" onPress={() => openDrawer({ id: null, name: '' })}>
                   {words.sfq.companyButton}
                 </Button>
               ),
@@ -76,7 +76,8 @@ export function DepartmentsView({ departments, peopleHref, editHref }: Departmen
         rowHref={(d) => editHref(d.id)}
         rows={departments.slice(from, from + PAGE_SIZE)}
         rowKey={(d) => d.id}
-        empty={departments.length === 0 ? { message: words.empty } : undefined}
+        // with no departments the company's questions, which then apply to everyone, stay reachable: the empty card's one action
+        empty={departments.length === 0 ? { message: words.empty, ...(PRODUCT === 'pilot' ? { action: { label: words.sfq.companyButton, onPress: () => openDrawer({ id: null, name: '' }) } } : {}) } : undefined}
         footer={<Pager start={from} pageSize={PAGE_SIZE} total={departments.length} labels={PAGER} onChange={setStart} />}
       />
       {PRODUCT === 'pilot' ? <SfQuestionsDrawer isOpen={drawer.isOpen} target={drawer.target} sets={sfq.data} failed={sfq.isError} onClose={() => setDrawer((d) => ({ ...d, isOpen: false }))} /> : null}

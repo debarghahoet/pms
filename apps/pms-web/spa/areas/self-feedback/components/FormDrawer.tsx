@@ -8,11 +8,13 @@ import { useSearchOverlay } from '../../../shared/overlay.ts';
 import { useViewOnly, viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { SELF_FEEDBACK as COPY } from '../copy.ts';
 import { refusedWith, useSubmit } from '../mutations.ts';
-import { announceProblems, fieldError } from './fields.ts';
+import { announceProblems, carryAnswers, fieldError } from './fields.ts';
 import styles from './self-feedback.module.css';
 
 /** What is typed or said, by question id. */
 type ById<T> = Record<string, T>;
+
+const keyOf = (questions: readonly PilotSfQuestionRef[]): string => questions.map((q) => q.id).join(',');
 
 export interface FormDrawerProps {
   /** The request the person has open, if any: the form answers it. */
@@ -26,6 +28,13 @@ export function FormDrawer({ open, questions }: FormDrawerProps): ReactNode {
   const viewOnly = useViewOnly();
   const [answers, setAnswers] = useState<ById<string>>({});
   const [errors, setErrors] = useState<ById<string | undefined>>({});
+  // the questions changed under the form (an admin edited them): what was typed goes to the questions that read the same
+  const [asked, setAsked] = useState(questions);
+  if (asked !== questions && keyOf(asked) !== keyOf(questions)) {
+    setAsked(questions);
+    setAnswers(carryAnswers(answers, asked, questions));
+    setErrors({});
+  }
   // `?form=answer` with nothing to answer (it was answered or withdrawn) is the form for self feedback given unasked
   const answering = overlay.value === 'answer' && open !== null;
   const isOpen = overlay.value === 'give' || overlay.value === 'answer';

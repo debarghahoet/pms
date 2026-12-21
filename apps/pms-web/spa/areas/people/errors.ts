@@ -23,3 +23,18 @@ export function refusalMessage(error: unknown, fallback: string = PEOPLE.actions
   const words = reason === null ? null : refusalText(reason);
   return words ?? writeMessage(error, fallback);
 }
+
+/** The reason a refused write names in `details.reason` (the self feedback questions' refusals), or null. */
+function reasonOf(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.kind !== 'rejected') return null;
+  const details: unknown = error.details;
+  if (details === null || typeof details !== 'object') return null;
+  const { reason } = details as { reason?: unknown };
+  return typeof reason === 'string' ? reason : null;
+}
+
+/** The sentence for a failed write on the self feedback questions: the reason in words when it is one the screen knows, else the shared wording. */
+export function sfqMessage(error: unknown): string | null {
+  const reason = reasonOf(error);
+  return (reason === null ? undefined : PEOPLE.departments.sfq.refusals[reason]) ?? writeMessage(error);
+}

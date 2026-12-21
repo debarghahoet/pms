@@ -90,6 +90,8 @@ describe('the self feedback questions drawer', () => {
     await waitFor(() => expect(posts(worker, url(OWN[1]!))).toHaveLength(1));
     expect(posts(worker, url(OWN[1]!))[0]?.body).toEqual({ version: 1, move: 'up' });
     await menu(2, OWN[1]!.text, W.remove);
+    expect(posts(worker, url(OWN[1]!))).toHaveLength(1); // nothing is deleted until it is confirmed
+    await click(within(await screen.findByRole('alertdialog', { name: W.removeTitle })).getByRole('button', { name: W.remove }));
     await waitFor(() => expect(posts(worker, url(OWN[1]!))).toHaveLength(2));
     expect(posts(worker, url(OWN[1]!))[1]?.body).toEqual({ version: 1, archived: true });
   });
@@ -151,11 +153,78 @@ describe('the self feedback questions drawer', () => {
     expect(posts(worker, '/api/v1/pilot/self-feedback/questions')[0]?.body).toEqual({ departmentId: null, text: 'Anything else?' });
   });
 
-  it("shows the server's refusal inside the drawer", async () => {
+  it('asks before deleting a question, and Keep deletes nothing', async () => {
+    const worker = workerOf(setsOf(), on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-388'], ({ params }) => ok(params.id)));
+    const drawer = await openDrawer(worker, new RegExp(`^${W.own(2)}`), ops());
+    await click(within(drawer).getByRole('button', { name: W.more(2, OWN[1]!.text) }));
+    await click(await screen.findByRole('menuitem', { name: W.remove }));
+    const dialog = await screen.findByRole('alertdialog', { name: W.removeTitle });
+    expect(within(dialog).getByText(W.removeBody)).toBeTruthy();
+    expect(posts(worker, `/api/v1/pilot/self-feedback/questions/${OWN[1]!.id}/update`)).toHaveLength(0);
+    await click(within(dialog).getByRole('button', { name: W.removeKeep }));
+    expect(posts(worker, `/api/v1/pilot/self-feedback/questions/${OWN[1]!.id}/update`)).toHaveLength(0);
+  });
+
+  it("says the company questions apply to every department that uses them, when deleting one of them", async () => {
+    const worker = workerOf();
+    await open(page, worker, 'Technology');
+    await click(screen.getByRole('button', { name: W.companyButton }));
+    const drawer = await screen.findByRole('dialog', { name: W.companyTitle });
+    await click(within(drawer).getByRole('button', { name: W.more(1, COMPANY[0]!.text) }));
+    await click(await screen.findByRole('menuitem', { name: W.remove }));
+    expect(within(await screen.findByRole('alertdialog', { name: W.removeTitle })).getByText(W.removeBodyCompany)).toBeTruthy();
+  });
+
+  it("says a refused add in the drawer, in the screen's own words for a reason it knows", async () => {
+    const worker = workerOf(setsOf(), on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-387'], () => apiError('CONFLICT_STATE', 409, { reason: 'uses_company_questions' })));
+    const drawer = await openDrawer(worker, new RegExp(`^${W.own(2)}`), ops());
+    await type(within(drawer).getByRole('textbox', { name: new RegExp(W.addLabel) }), 'Anything else?');
+    await click(within(drawer).getByRole('button', { name: W.add }));
+    expect(await within(drawer).findByText(W.refusals.uses_company_questions!)).toBeTruthy();
+  });
+
+  it('says a refused delete inside the confirm, where it can be seen, and keeps it open', async () => {
     const worker = workerOf(setsOf(), on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-388'], () => apiError('CONFLICT_STATE', 409, { reason: 'last_question' })));
     const drawer = await openDrawer(worker, new RegExp(`^${W.own(2)}`), ops());
     await click(within(drawer).getByRole('button', { name: W.more(1, OWN[0]!.text) }));
     await click(await screen.findByRole('menuitem', { name: W.remove }));
-    expect(await within(drawer).findByText('A message.')).toBeTruthy();
+    const dialog = await screen.findByRole('alertdialog', { name: W.removeTitle });
+    await click(within(dialog).getByRole('button', { name: W.remove }));
+    expect(await within(dialog).findByText(W.refusals.last_question!)).toBeTruthy();
+    expect(within(drawer).queryByText(W.refusals.last_question!)).toBeNull();
+  });
+
+  it('says a refused switch back to the company questions inside the confirm, whose button is the danger one', async () => {
+    const worker = workerOf(setsOf(), on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-389'], () => apiError('FORBIDDEN', 403)));
+    const drawer = await openDrawer(worker, new RegExp(`^${W.own(2)}`), ops());
+    await click(within(drawer).getByRole('radio', { name: W.choiceCompany }));
+    const dialog = await screen.findByRole('alertdialog', { name: W.confirmTitle('Operations') });
+    const go = within(dialog).getByRole('button', { name: W.confirmGo });
+    expect(go.getAttribute('data-variant')).toBe('danger');
+    await click(go);
+    expect(await within(dialog).findByText('A message.')).toBeTruthy();
+    expect(within(drawer).queryByText('A message.')).toBeNull();
+  });
+
+  it('shows the choice going where it is going while the switch is on its way', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const worker = workerOf(setsOf(), on(PILOT_SELF_FEEDBACK_ENDPOINTS['API-389'], async () => {
+      await gate;
+      return { department: TECH, own: true, questions: COMPANY } satisfies PilotSfDepartmentSet;
+    }));
+    const drawer = await openDrawer(worker, new RegExp(`^${W.company}: ${W.openFor('Technology')}`), W.title('Technology'));
+    expect(within(drawer).getByText(W.choiceHelp)).toBeTruthy();
+    await click(within(drawer).getByRole('radio', { name: W.choiceOwn }));
+    expect(await within(drawer).findByText(W.switching)).toBeTruthy();
+    expect((within(drawer).getByRole('radio', { name: W.choiceOwn }) as HTMLInputElement).checked).toBe(true);
+    release();
+    await waitFor(() => expect(within(drawer).queryByText(W.switching)).toBeNull());
+  });
+
+  it('keeps the company questions reachable with no departments at all', async () => {
+    await open(page, workerOf(setsOf(), departmentsOf([])), PEOPLE.departments.empty);
+    await click(screen.getByRole('button', { name: W.companyButton }));
+    expect(await screen.findByRole('dialog', { name: W.companyTitle })).toBeTruthy();
   });
 });
