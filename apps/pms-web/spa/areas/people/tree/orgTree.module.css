@@ -38,7 +38,21 @@
     padding-inline-start: calc(var(--space-2) + (min(var(--tree-item-level), 4) - 1) * var(--space-6) + (max(var(--tree-item-level), 4) - 4) * var(--space-2));
   }
 
+  /* the chip keeps its own box from 600 px; below it the chip goes and its words join the row's line */
+  .chip {
+    display: contents;
+  }
+  .note {
+    display: none;
+  }
+
   @media (width < 600px) {
+    .chip {
+      display: none;
+    }
+    .note {
+      display: inline;
+    }
     .tree [data-component="tree-item"] {
       padding-inline-start: calc(var(--space-2) + (min(var(--tree-item-level), 4) - 1) * var(--space-4) + (max(var(--tree-item-level), 4) - 4) * var(--space-2));
     }

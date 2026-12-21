@@ -25,7 +25,8 @@ export interface RowActions {
   onRemovePod: (pod: PilotOrgUnitNode) => void;
 }
 
-function Words({ name, line }: { name: string; line: string }): ReactNode {
+/** `note` is the chip's words, said in the line on a phone, where the chip would leave the name no room. */
+function Words({ name, line, note }: { name: string; line: string; note?: string }): ReactNode {
   return (
     <span className={styles.words}>
       <span className={styles.name} title={name}>
@@ -33,6 +34,7 @@ function Words({ name, line }: { name: string; line: string }): ReactNode {
       </span>
       <span className={styles.line} title={line}>
         {line}
+        {note === undefined ? null : <span className={styles.note}>{` · ${note}`}</span>}
       </span>
     </span>
   );
@@ -91,15 +93,17 @@ export function treeRows(nodes: readonly OrgNode[], a: RowActions): TreeNode[] {
       case 'person': {
         const { member } = node;
         const held = member.overrides.map((entry) => W.fields[entry.field]);
-        const chip = held.length === 0 ? undefined : <StateChip kind="orgTree" state="by_hand">{W.byHand(held)}</StateChip>;
+        const heldWords = held.length === 0 ? undefined : W.byHand(held);
+        const chip = heldWords === undefined ? undefined : <span className={styles.chip}><StateChip kind="orgTree" state="by_hand">{heldWords}</StateChip></span>;
         const trailing = trailingOf({ ...(chip === undefined ? {} : { chip }), name: member.displayName, items: memberItems(member, a) });
-        return { id: node.key, textValue: member.displayName, label: <Words name={member.displayName} line={memberLine(member, node.kind === 'head')} />, href: a.personHref(member.personId), ...(trailing === undefined ? {} : { trailing }), children };
+        return { id: node.key, textValue: member.displayName, label: <Words name={member.displayName} line={memberLine(member, node.kind === 'head')} {...(heldWords === undefined ? {} : { note: heldWords })} />, href: a.personHref(member.personId), ...(trailing === undefined ? {} : { trailing }), children };
       }
       case 'pod': {
         const { pod } = node;
-        const chip = node.apart === 0 ? undefined : <StateChip kind="orgTree" state="head_mismatch">{W.headMismatch(node.apart)}</StateChip>;
+        const apartWords = node.apart === 0 ? undefined : W.headMismatch(node.apart);
+        const chip = apartWords === undefined ? undefined : <span className={styles.chip}><StateChip kind="orgTree" state="head_mismatch">{apartWords}</StateChip></span>;
         const trailing = trailingOf({ ...(chip === undefined ? {} : { chip }), name: pod.name, items: podItems(pod, a) });
-        return { id: node.key, textValue: pod.name, label: <Words name={pod.name} line={W.podLine(pod.head?.displayName ?? null, node.people)} />, ...(trailing === undefined ? {} : { trailing }), children };
+        return { id: node.key, textValue: pod.name, label: <Words name={pod.name} line={W.podLine(pod.head?.displayName ?? null, node.people)} {...(apartWords === undefined ? {} : { note: apartWords })} />, ...(trailing === undefined ? {} : { trailing }), children };
       }
       case 'vacant':
         return { id: node.key, textValue: W.vacantName, label: <Words name={W.vacantName} line={W.vacantLine} />, children };

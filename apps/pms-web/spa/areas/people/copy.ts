@@ -444,7 +444,7 @@ export const PEOPLE = {
     headLine: (name: string): string => `Change ${name}'s reporting line`,
     deactivateHead: (name: string): string => `Deactivate ${name}`,
     useKeka: (field: string): string => `Use Keka's ${field.toLowerCase()}`,
-    clearOverride: (field: string): string => `Stop holding ${field.toLowerCase()}`,
+    clearOverride: (field: string): string => `Clear ${field.toLowerCase()} override`,
     deactivate: 'Deactivate',
     editPod: 'Edit pod',
     removePod: 'Remove pod',
