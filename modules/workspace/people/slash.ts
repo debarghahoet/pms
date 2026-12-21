@@ -15,6 +15,7 @@ import { uuid } from '@pms/platform/ids';
 import { AppError } from '@pms/platform/errors';
 import { primaryLine } from '@pms/policy';
 import { activePerson, CHAIN_UP_SQL, prepare, type Stmt, wsAll, wsRead, type WsContext, type WsGuard } from '../core/index.ts';
+import { withdrawStaleSelfFeedbackStmt } from './overrides.ts';
 
 const LINE = primaryLine('rl');
 const HEAD_IN_FORCE = `valid_from <= :today AND (valid_to IS NULL OR valid_to > :today)`;
@@ -141,13 +142,13 @@ export async function buildSlashPlan(ctx: WsContext, personId: string): Promise<
 
   const stmts: Stmt[] = [];
 
-  // 1. Clear open org_unit_head rows for the slashed person.
-  if (headRows.length > 0) {
-    stmts.push(
-      prepare(ctx.db, `UPDATE org_unit_head SET valid_to = :today WHERE head_person_id = :p AND valid_to IS NULL AND valid_from < :today`, { p: personId, today: ctx.today }),
-      prepare(ctx.db, `DELETE FROM org_unit_head WHERE head_person_id = :p AND valid_to IS NULL AND valid_from >= :today`, { p: personId, today: ctx.today }),
-    );
-  }
+  // 1. Clear open org_unit_head rows for the slashed person. Always, not only for the rows the read found: the statements match
+  //    by head and do nothing when there are none, and a rival who names the person a head between the read and the write
+  //    must not leave an exited person as the open head of a unit.
+  stmts.push(
+    prepare(ctx.db, `UPDATE org_unit_head SET valid_to = :today WHERE head_person_id = :p AND valid_to IS NULL AND valid_from < :today`, { p: personId, today: ctx.today }),
+    prepare(ctx.db, `DELETE FROM org_unit_head WHERE head_person_id = :p AND valid_to IS NULL AND valid_from >= :today`, { p: personId, today: ctx.today }),
+  );
 
   // 2. End the slashed person's own line and the lines of exactly the reports that are moved.
   const ended = `kind = 'primary' AND voided_at IS NULL`;
@@ -181,6 +182,9 @@ export async function buildSlashPlan(ctx: WsContext, personId: string): Promise<
       );
     }
   }
+
+  // 3a. Their open self-feedback requests from the person who left (or anyone but the new manager) no longer block the new manager.
+  if (reportIds.length > 0) stmts.push(withdrawStaleSelfFeedbackStmt(ctx, reportIds, newManagerId));
 
   // 3b. A manager pinned by hand to the person who left no longer pins anything (the pilot's override table; absent elsewhere is harmless).
   if (reportIds.length > 0) {

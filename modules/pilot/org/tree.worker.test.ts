@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PilotOrgPodDeleteResult, PilotOrgSlashPlan, PilotOrgSlashResult, PilotOrgTreeResponse, PilotOrgUnitNode, PilotPosition, WsPeopleAdded, WsPeopleDepartmentWritten } from '@pms/contracts/api';
 import { call, createTestOrg, rows, type TestOrg, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
-import { WORKSPACE_ENDPOINTS } from '@pms/workspace';
+import { POD_LINE_REASON, WORKSPACE_ENDPOINTS } from '@pms/workspace';
 import { pilotOrgEndpoints } from './endpoints.ts';
 
 let org: TestOrg;
@@ -140,7 +140,7 @@ describe('M8: the pod’s head is its members’ manager', () => {
     const joined = await assign(newcomer, { podId: pod.id });
     expect(joined.overriddenFields).toEqual(['pod']);
     expect(await managerOf(newcomer)).toBe(head);
-    expect(await overrides(newcomer)).toEqual(['pod']);
+    expect(await overrides(newcomer)).toEqual(['manager', 'pod']); // the line follows the pod head: Keka's manager no longer wins (K1)
 
     // the dialog sends every field on every save: the manager it sends is the current one, so the pod's head still wins
     const sends = await add('M8 Sends All', { departmentId: dept, managerId: other });
@@ -410,6 +410,238 @@ describe('races: a rival writes between the read and the write', () => {
     const b = await mkPod(dept, 'RP B');
     const victim = withRivalBeforeWrite(await admin(), () => api('API-392', { params: { id: b.id }, body: { parentUnitId: a.id } }));
     await expect(call(pilotOrgEndpoints, 'API-392', victim, { params: { id: a.id }, body: { parentUnitId: b.id } })).rejects.toMatchObject({ code: 'CONFLICT_STALE' });
+  });
+});
+
+const managerOverride = async (id: string): Promise<{ reason: string | null } | null> =>
+  (await rows<{ reason: string | null }>(`SELECT reason FROM pilot_org_override WHERE person_id = ?1 AND field = 'manager'`, id))[0] ?? null;
+const openRequest = async (person: string): Promise<{ id: string; requested_by: string } | null> =>
+  (await rows<{ id: string; requested_by: string }>(`SELECT id, requested_by FROM pilot_self_feedback WHERE person_id = ?1 AND state = 'requested'`, person))[0] ?? null;
+async function askSelfFeedback(person: string, by: string): Promise<void> {
+  const at = '2026-06-01T09:00:00.000Z';
+  await rows(
+    `INSERT INTO pilot_self_feedback (id, person_id, requested_by, requested_at, state, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, 'requested', ?4, ?4)`,
+    `sf-${(n += 1)}`,
+    person,
+    by,
+    at,
+  );
+}
+
+describe('K1/R1: a line the tree moves is the admin’s, so Keka’s manager no longer wins', () => {
+  it('joining a pod, a new pod head, a pod removal and a new department head each stamp the manager override', async () => {
+    const dept = await addDept('K1');
+    const deptHead = await add('K1 Dept Head', { departmentId: dept });
+    await setHead(dept, deptHead);
+    const podHead = await add('K1 Pod Head', { departmentId: dept, managerId: deptHead });
+    const pod = await mkPod(dept, 'K1 Pod', { headPersonId: podHead });
+
+    // joining the pod
+    const joiner = await add('K1 Joiner', { departmentId: dept, managerId: deptHead });
+    await assign(joiner, { podId: pod.id });
+    expect(await managerOf(joiner)).toBe(podHead);
+    expect((await managerOverride(joiner))?.reason).toBe(POD_LINE_REASON);
+    // already under the head: nothing to move, still stamped
+    const already = await add('K1 Already', { departmentId: dept, managerId: podHead });
+    await assign(already, { podId: pod.id });
+    expect((await managerOverride(already))?.reason).toBe(POD_LINE_REASON);
+
+    // a new pod head
+    const newHead = await add('K1 New Head', { departmentId: dept, managerId: deptHead });
+    await api('API-392', { params: { id: pod.id }, body: { headPersonId: newHead } });
+    for (const id of [joiner, already]) {
+      expect(await managerOf(id)).toBe(newHead);
+      expect((await managerOverride(id))?.reason).toBe(POD_LINE_REASON);
+    }
+    // ...and a later head still moves them: the stamp is not a pin
+    const lastHead = await add('K1 Last Head', { departmentId: dept, managerId: deptHead });
+    await api('API-392', { params: { id: pod.id }, body: { headPersonId: lastHead } });
+    expect(await managerOf(joiner)).toBe(lastHead);
+
+    // a pod removal: those who move to the head above are stamped
+    expect(await api('API-393', { params: { id: pod.id } })).toMatchObject({ deletedPodId: pod.id });
+    expect(await managerOf(joiner)).toBe(deptHead);
+    expect((await managerOverride(joiner))?.reason).toBe(POD_LINE_REASON);
+
+    // a new department head picks up the unassigned and stamps them
+    const dept2 = await addDept('K1 attach');
+    const a = await add('K1 Unassigned', { departmentId: dept2 });
+    expect(await managerOverride(a)).toBeNull();
+    await setHead(dept2, await add('K1 Head Two', { departmentId: dept2 }));
+    expect((await tree(dept2)).unassignedIds).toEqual([]);
+    expect((await managerOverride(a))?.reason).toBe(POD_LINE_REASON);
+  });
+
+  it('a manager set by hand replaces the stamp’s reason, and is a pin the pod leaves alone', async () => {
+    const dept = await addDept('K1 pin');
+    const head = await add('K1P Head', { departmentId: dept });
+    const other = await add('K1P Other', { departmentId: dept });
+    const pod = await mkPod(dept, 'K1P Pod', { headPersonId: head });
+    const x = await add('K1P Person', { departmentId: dept });
+    await assign(x, { podId: pod.id });
+    expect((await managerOverride(x))?.reason).toBe(POD_LINE_REASON);
+    await assign(x, { managerId: other });
+    expect((await managerOverride(x))?.reason).toBeNull();
+    const next = await add('K1P Next', { departmentId: dept });
+    await api('API-392', { params: { id: pod.id }, body: { headPersonId: next } });
+    expect(await managerOf(x)).toBe(other);
+  });
+});
+
+describe('ORG-1/R2: removing a pod never leaves someone without a manager above', () => {
+  it('moves nobody when the unit above has the pod’s own head', async () => {
+    const dept = await addDept('R2');
+    const d = await add('R2 Head', { departmentId: dept });
+    await setHead(dept, d);
+    const core = await mkPod(dept, 'Core', { headPersonId: d });
+    const m1 = await add('R2 M1', { departmentId: dept });
+    await assign(m1, { podId: core.id });
+    expect(await managerOf(m1)).toBe(d);
+
+    const plan = await api<PilotOrgSlashPlan>('API-402', { params: { id: core.id } });
+    expect([plan.items.length, plan.shiftedCount, plan.unassignedCount]).toEqual([0, 0, 0]);
+    await api('API-393', { params: { id: core.id } });
+    expect(await managerOf(m1)).toBe(d);
+    expect((await tree(dept)).unassignedIds).toEqual([]);
+  });
+
+  it('the same for a pod under a pod with the same head', async () => {
+    const dept = await addDept('R2 nested');
+    const h = await add('R2N Head', { departmentId: dept });
+    const outer = await mkPod(dept, 'Outer', { headPersonId: h });
+    const inner = await mkPod(dept, 'Inner', { parentUnitId: outer.id, headPersonId: h });
+    const m = await add('R2N Member', { departmentId: dept });
+    await assign(m, { podId: inner.id });
+    expect(await managerOf(m)).toBe(h);
+    await api('API-393', { params: { id: inner.id } });
+    expect(await managerOf(m)).toBe(h);
+  });
+
+  it('walks up past a manager who has left to the first active one, and only then falls back to unassigned', async () => {
+    const dept = await addDept('R2 walk');
+    const top = await add('R2W Top', { departmentId: dept });
+    const gone = await add('R2W Gone', { departmentId: dept, managerId: top });
+    const head = await add('R2W Pod Head', { departmentId: dept, managerId: gone });
+    const pod = await mkPod(dept, 'R2W Pod', { headPersonId: head });
+    const m = await add('R2W Member', { departmentId: dept });
+    await assign(m, { podId: pod.id });
+    expect(await managerOf(m)).toBe(head);
+    await rows(`UPDATE person SET status = 'exited', exited_on = '2026-06-30', version = version + 1 WHERE id = ?1`, gone);
+    await api('API-393', { params: { id: pod.id } });
+    expect(await managerOf(m)).toBe(top);
+
+    // nobody active above: unassigned
+    const dept2 = await addDept('R2 none');
+    const head2 = await add('R2X Pod Head', { departmentId: dept2 });
+    const pod2 = await mkPod(dept2, 'R2X Pod', { headPersonId: head2 });
+    const m2 = await add('R2X Member', { departmentId: dept2 });
+    await assign(m2, { podId: pod2.id });
+    await api('API-393', { params: { id: pod2.id } });
+    expect(await managerOf(m2)).toBeNull();
+  });
+});
+
+describe('R5: a line that moves withdraws the previous manager’s open self-feedback request', () => {
+  it('on a pod head change, a pod removal and a manager change; the new manager’s own request stays', async () => {
+    const dept = await addDept('R5');
+    const a = await add('R5 Head A', { departmentId: dept });
+    const b = await add('R5 Head B', { departmentId: dept });
+    const pod = await mkPod(dept, 'R5 Pod', { headPersonId: a });
+    const e1 = await add('R5 E1', { departmentId: dept });
+    const e2 = await add('R5 E2', { departmentId: dept });
+    for (const id of [e1, e2]) await assign(id, { podId: pod.id });
+    await askSelfFeedback(e1, a);
+    await askSelfFeedback(e2, b); // asked by the head to come
+    await api('API-392', { params: { id: pod.id }, body: { headPersonId: b } });
+    expect(await managerOf(e1)).toBe(b);
+    expect(await openRequest(e1)).toBeNull(); // A's request no longer blocks B
+    expect((await openRequest(e2))?.requested_by).toBe(b); // B's own request stays
+
+    await askSelfFeedback(e1, b);
+    await api('API-393', { params: { id: pod.id } }); // nobody above: unassigned, so B's request is withdrawn too
+    expect(await managerOf(e1)).toBeNull();
+    expect(await openRequest(e1)).toBeNull();
+
+    const c = await add('R5 C', { departmentId: dept });
+    await askSelfFeedback(e1, b);
+    await assign(e1, { managerId: c });
+    expect(await openRequest(e1)).toBeNull();
+  });
+
+  it('on a slash, the reports’ requests from the person who left are withdrawn', async () => {
+    const dept = await addDept('R5 slash');
+    const top = await add('R5S Top', { departmentId: dept });
+    const mid = await add('R5S Mid', { departmentId: dept, managerId: top });
+    const r = await add('R5S Report', { departmentId: dept, managerId: mid });
+    await askSelfFeedback(r, mid);
+    await api('API-399', { params: { personId: mid } });
+    expect(await managerOf(r)).toBe(top);
+    expect(await openRequest(r)).toBeNull();
+  });
+});
+
+describe('ORG-2: Use Keka’s department leaves the old department’s pod and position behind', () => {
+  it('ends the pod and drops the position of the department the person leaves', async () => {
+    const dept1 = await addDept('ORG2 from');
+    const dept2 = await addDept('ORG2 to');
+    const pod = await mkPod(dept2, 'ORG2 Pod');
+    const pos = (await api<{ position: PilotPosition }>('API-395', { body: { departmentId: dept2, name: 'ORG2 Role', tier: 2 } })).position;
+    const x = await add('ORG2 Person', { departmentId: dept1 });
+    await assign(x, { departmentId: dept2 });
+    await assign(x, { podId: pod.id, positionId: pos.id });
+    const name = (await rows<{ name: string }>(`SELECT name FROM org_unit WHERE id = ?1`, dept1))[0]!.name;
+    await rows(`UPDATE pilot_org_override SET keka_value = ?2, version = version + 1 WHERE person_id = ?1 AND field = 'department'`, x, name);
+
+    expect((await api<{ appliedKeka: boolean }>('API-398', { params: { personId: x }, body: { field: 'department', applyKeka: true } })).appliedKeka).toBe(true);
+    expect((await rows<{ department_id: string }>(`SELECT department_id FROM person WHERE id = ?1`, x))[0]?.department_id).toBe(dept1);
+    expect(await rows(`SELECT 1 FROM person_org_unit WHERE person_id = ?1 AND kind = 'pod' AND valid_to IS NULL`, x)).toEqual([]);
+    expect(await rows(`SELECT 1 FROM pilot_position_assignment WHERE person_id = ?1 AND department_id = ?2`, x, dept2)).toEqual([]);
+    // a later head change in the old pod does not touch them
+    const head = await add('ORG2 Head', { departmentId: dept2 });
+    const before = await managerOf(x);
+    await api('API-392', { params: { id: pod.id }, body: { headPersonId: head } });
+    expect(await managerOf(x)).toBe(before);
+  });
+});
+
+describe('ORG-3 and ORG-4: races the batch itself must lose', () => {
+  it('ORG-3: a person named a pod head between the plan and the write does not stay the head after they are slashed', async () => {
+    const dept = await addDept('ORG3');
+    const top = await add('ORG3 Top', { departmentId: dept });
+    const p = await add('ORG3 P', { departmentId: dept, managerId: top });
+    const pod = await mkPod(dept, 'ORG3 Pod');
+    const victim = withRivalBeforeWrite(await admin(), () => api('API-392', { params: { id: pod.id }, body: { headPersonId: p } }));
+    await call(pilotOrgEndpoints, 'API-399', victim, { params: { personId: p } });
+    expect((await rows<{ status: string }>(`SELECT status FROM person WHERE id = ?1`, p))[0]?.status).toBe('exited');
+    expect(await rows(`SELECT 1 FROM org_unit_head WHERE head_person_id = ?1 AND valid_to IS NULL`, p)).toEqual([]);
+  });
+
+  it('ORG-4: a manager pinned between the read and the write stops a pod head change', async () => {
+    const dept = await addDept('ORG4 pod');
+    const h = await add('ORG4 Head', { departmentId: dept });
+    const m = await add('ORG4 Manager', { departmentId: dept });
+    const pod = await mkPod(dept, 'ORG4 Pod');
+    const x = await add('ORG4 X', { departmentId: dept });
+    await assign(x, { podId: pod.id });
+    const victim = withRivalBeforeWrite(await admin(), () => assign(x, { managerId: m }));
+    await expect(call(pilotOrgEndpoints, 'API-392', victim, { params: { id: pod.id }, body: { headPersonId: h } })).rejects.toMatchObject({ code: 'CONFLICT_STALE' });
+    expect(await managerOf(x)).toBe(m);
+    expect((await managerOverride(x))?.reason).toBeNull();
+  });
+
+  it('ORG-4: the same for a new department head and someone pinned or given a manager meanwhile', async () => {
+    const dept = await addDept('ORG4 dept');
+    const old = await add('ORG4D Old', { departmentId: dept });
+    await setHead(dept, old);
+    const x = await add('ORG4D X', { departmentId: dept, managerId: old });
+    const y = await add('ORG4D Y', { departmentId: dept, managerId: old });
+    await api('API-399', { params: { personId: old } }); // x and y are unassigned
+    const next = await add('ORG4D Next', { departmentId: dept });
+    const m = await add('ORG4D Manager', { departmentId: dept });
+    const victim = withRivalBeforeWrite(await org.ctx(org.admin, { env: PILOT }), () => assign(x, { managerId: m }));
+    await expect(call(people, 'API-312', victim, { params: { id: dept }, body: { headPersonId: next } })).rejects.toMatchObject({ code: 'CONFLICT_STALE' });
+    expect(await managerOf(x)).toBe(m);
+    expect(await managerOf(y)).toBeNull();
   });
 });
 
