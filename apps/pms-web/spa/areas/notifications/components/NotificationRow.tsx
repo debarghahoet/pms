@@ -1,5 +1,6 @@
 // One inbox item as a list row: a bare glyph for what it is about, the sentence, then when it came (and its deadline, or "Done"), an unread dot and a
-// chevron. The whole row is the one link; opening it marks the item read. Its skeleton has the same boxes (the page's loading state).
+// chevron. The whole row is the one link; opening it marks the item read (the owner's `onOpen`, which also closes the popover). Its skeleton has the
+// same boxes (the loading state).
 import { Icon, Link, SkeletonBar, cx } from '@pms/ui';
 import type { PilotNotification } from '@pms/contracts/api';
 import type { ReactNode } from 'react';
@@ -12,8 +13,8 @@ export interface NotificationRowProps {
   item: PilotNotification;
   /** Epoch milliseconds the times are told from. */
   now: number;
-  /** Marks it read as it opens; absent while viewing as someone (view only), when the row only opens. */
-  onOpen?: ((id: string) => void) | undefined;
+  /** Called as the row opens its link, whether or not the item is unread: the owner marks it read and, in the popover, closes it. */
+  onOpen?: ((item: PilotNotification) => void) | undefined;
 }
 
 export function NotificationRow({ item, now, onOpen }: NotificationRowProps): ReactNode {
@@ -21,7 +22,7 @@ export function NotificationRow({ item, now, onOpen }: NotificationRowProps): Re
   const urgency = urgencyOf(item);
   return (
     <li className={styles.row}>
-      <Link variant="standalone" href={item.href} className={cx(styles.rowLink)} onPress={() => (unread ? onOpen?.(item.id) : undefined)}>
+      <Link variant="standalone" href={item.href} className={cx(styles.rowLink)} onPress={() => onOpen?.(item)}>
         <span className={styles.glyph} data-urgency={urgency ?? undefined} aria-hidden="true">
           <Icon name={glyphOf(item)} size="sm" />
         </span>

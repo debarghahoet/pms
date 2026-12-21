@@ -21,10 +21,18 @@ export const NOTIFICATIONS = {
   switch: { label: 'Show', unread: 'Unread', all: 'All' } as const,
   markAll: 'Mark all read',
   marking: 'Marking…',
-  /** The card the items sit in. */
+  /** The card the items sit on the page in. */
   card: { heading: 'Inbox', caption: 'Your notifications, newest first' },
-  empty: { unread: "You're all caught up.", all: 'Nothing here yet. Reminders and requests will show up as they come.' },
+  /** What the empty list says: what will show here (ui-standards 4, Empty card), never a verdict on the person. */
+  empty: { unread: 'Nothing new. Reminders and requests will show up here.', all: 'Nothing here yet. Reminders and requests will show up here.' },
   failed: "Notifications couldn't be loaded.",
+  /** The popover the bell opens (ui-standards 3.8a): its name, its header's count, and its foot. */
+  panel: {
+    name: 'Notifications',
+    unread: (n: number): string => `${n} unread`,
+    seeAll: 'See all',
+    emailSettings: 'Email settings',
+  },
   /** The row's words: a state, said once. */
   unread: 'Unread',
   done: 'Done',

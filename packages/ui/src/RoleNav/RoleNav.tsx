@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Link, Menu, MenuItem, MenuTrigger, VisuallyHidden } from 'react-aria-components';
 import { NAV_MENU, useShell } from '../AppShell/shell.ts';
 import { cx } from '../cx.ts';
@@ -38,6 +38,16 @@ export interface RoleNavGroup {
   items: readonly (RoleNavItem | RoleNavMenu)[];
 }
 
+/** What a custom item is told about where it is drawn. */
+export interface RoleNavItemView {
+  /** The closed pill: a 40 round button, the icon alone. */
+  rail: boolean;
+  /** The narrow screen's panel. */
+  panel: boolean;
+  /** The item holds the current page. */
+  current: 'page' | 'true' | undefined;
+}
+
 export interface RoleNavProps {
   /** The groups the person may use, already filtered by what the session gives, in their fixed order. Empty groups are left out by the caller. */
   groups: readonly RoleNavGroup[];
@@ -47,6 +57,11 @@ export interface RoleNavProps {
    * inside a menu: that menu is then open, and drawn as holding the current page.
    */
   current?: { id: string; at: 'page' | 'section' } | undefined;
+  /**
+   * An item the product draws itself: given the item and where it is drawn, return its element (a `NavBellItem`, the pilot's notifications
+   * button), or null for the ordinary link. It stands in the item's list place and takes the same tooltip-less row.
+   */
+  renderItem?: ((item: RoleNavItem, view: RoleNavItemView) => ReactNode) | undefined;
 }
 
 export { NAV_MENU };
@@ -62,7 +77,7 @@ const isMenu = (item: RoleNavItem | RoleNavMenu): item is RoleNavMenu => 'items'
  * the panel. There is one `<nav>`, and it holds only the links. A menu item (Admin) is a flyout in the pill and an
  * expandable group where the words show.
  */
-export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
+export function RoleNav({ groups, current, renderItem }: RoleNavProps): ReactElement {
   const shell = useShell();
   const prefix = useId();
   const rail = shell.collapsed;
@@ -109,25 +124,31 @@ export function RoleNav({ groups, current }: RoleNavProps): ReactElement {
                 )}
               </p>
               <ul className={styles.items} role="list" aria-labelledby={headingId}>
-                {group.items.map((item) =>
-                  isMenu(item) ? (
+                {group.items.map((item) => {
+                  if (isMenu(item)) {
+                    return (
+                      <li key={item.id}>
+                        <NavMenu item={item} rail={rail} exiting={shell.exiting} currentId={current?.id} renderLink={link} />
+                      </li>
+                    );
+                  }
+                  // an item the product draws itself (the pilot's notifications button), or null for the ordinary link
+                  const custom = renderItem?.(item, { rail, panel: shell.panel, current: mark(item)['aria-current'] }) ?? null;
+                  return (
                     <li key={item.id}>
-                      <NavMenu item={item} rail={rail} exiting={shell.exiting} currentId={current?.id} renderLink={link} />
+                      {custom ??
+                        // the fixed sidebar's links are inside their tooltip, which is only on in the pill, where the words are not drawn.
+                        // The panel has none, and its current link takes focus as it opens.
+                        (shell.panel ? (
+                          link(item)
+                        ) : (
+                          <Tooltip content={item.label} placement="end" disabled={!rail}>
+                            {link(item)}
+                          </Tooltip>
+                        ))}
                     </li>
-                  ) : (
-                    <li key={item.id}>
-                      {/* the fixed sidebar's links are inside their tooltip, which is only on in the pill, where the words are not drawn.
-                          The panel has none, and its current link takes focus as it opens. */}
-                      {shell.panel ? (
-                        link(item)
-                      ) : (
-                        <Tooltip content={item.label} placement="end" disabled={!rail}>
-                          {link(item)}
-                        </Tooltip>
-                      )}
-                    </li>
-                  ),
-                )}
+                  );
+                })}
               </ul>
             </li>
           );

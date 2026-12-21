@@ -60,14 +60,16 @@ export type { TextFieldProps } from './TextField/TextField.tsx';
 // The shell (CMP-64, CMP-65, CMP-71): AG-10's since wave 2 (14 §2), on the conventions above. Appended, not sorted.
 export { AppShell } from './AppShell/AppShell.tsx';
 export type { AppShellProps } from './AppShell/AppShell.tsx';
-export { useShell } from './AppShell/shell.ts';
-export { BELL_BADGE_MAX, ShellBell, ShellBellStandIn } from './AppShell/ShellParts.tsx';
+export { useShell, useWide } from './AppShell/shell.ts';
+export { ShellBell, ShellBellStandIn } from './AppShell/ShellParts.tsx';
 export type { ShellBellProps } from './AppShell/ShellParts.tsx';
 export type { ShellPlacement, ShellState } from './AppShell/shell.ts';
 export { OutcomePage } from './OutcomePage/OutcomePage.tsx';
 export type { OutcomePageProps } from './OutcomePage/OutcomePage.tsx';
 export { RoleNav } from './RoleNav/RoleNav.tsx';
-export type { RoleNavGroup, RoleNavItem, RoleNavMenu, RoleNavProps } from './RoleNav/RoleNav.tsx';
+export type { RoleNavGroup, RoleNavItem, RoleNavItemView, RoleNavMenu, RoleNavProps } from './RoleNav/RoleNav.tsx';
+export { NavBellItem } from './RoleNav/NavBellItem.tsx';
+export type { NavBellItemProps } from './RoleNav/NavBellItem.tsx';
 export { SidebarItem } from './RoleNav/SidebarItem.tsx';
 export type { SidebarItemProps } from './RoleNav/SidebarItem.tsx';
 // The workspace's data display: surfaces, figures, status, tables, history and hierarchy. Appended, not sorted.
