@@ -280,4 +280,26 @@ describe('R6: a reload on a database the app has changed', () => {
     expect(await overrideRow()).toEqual([]);
     expect(await rows(`SELECT position_id FROM pilot_position_assignment WHERE person_id = ? AND department_id = ?`, holderId, dept)).toEqual([{ position_id: other.id }]);
   });
+
+  it("does not add Product's seeded questions next to a set an admin gave it (API-389 own), nor after a switch back", async () => {
+    const product = seed.org.deptId.product;
+    const active = async () => (await rows<{ n: number }>(`SELECT count(*) AS n FROM pilot_sf_question WHERE department_id = ? AND archived = 0`, product))[0]?.n;
+    // a database the seed never ran on for Product, where an admin copied the company set (random ids, positions 1 to 3)
+    await env.DB.prepare(`DELETE FROM pilot_sf_question WHERE department_id = ?`).bind(product).run();
+    const at = `${seed.asOf}T04:30:00.000Z`;
+    for (const n of [1, 2, 3]) {
+      await env.DB.prepare(
+        `INSERT INTO pilot_sf_question (id, department_id, text, position, archived, created_by, updated_by, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+      )
+        .bind(`by-hand-${n}`, product, `Own question ${n}?`, n, seed.org.id('people.hr.admin.a'), seed.org.id('people.hr.admin.a'), at, at)
+        .run();
+    }
+    expect(await active()).toBe(3);
+    await applyStatements(env.DB, pilot);
+    expect(await active()).toBe(3);
+    // the admin switches back to the company set: still none of the seeded rows
+    await env.DB.prepare(`UPDATE pilot_sf_question SET archived = 1, version = version + 1 WHERE department_id = ?`).bind(product).run();
+    await applyStatements(env.DB, pilot);
+    expect(await active()).toBe(0);
+  });
 });

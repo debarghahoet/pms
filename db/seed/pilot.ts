@@ -10,6 +10,7 @@ import { rng, seedId } from './ids.ts';
 import { writeOrgTree } from './pilot-org.ts';
 import type { Org } from './org.ts';
 import { NOTES, OTHER_PRODUCT, OTHER_TECH, PRODUCT_ASSIGNED, PRODUCT_OWN, PRODUCT_QUESTIONS, RATING_BY_LEVEL, SELF_FEEDBACK_TEXT, TECH_ASSIGNED, TECH_OWN, type KpiText } from './pilot-text.ts';
+import { literal } from './sql.ts';
 import { type DayNumber, isoDate, ist, parseIsoDate } from './time.ts';
 import { sealedRow, SeedWriter } from './writer.ts';
 
@@ -75,8 +76,10 @@ function writeSelfFeedback(w: SeedWriter, org: Org): void {
   const A = org.asOf;
   const sealedOn = isoDate(A);
   const hr = org.id('people.hr.admin.a');
+  // R6: Product's set is written only while Product has no questions but the seeded ones (an admin's own set, or a switch back, stays as it is)
+  const productOnlySeeded = `NOT EXISTS (SELECT 1 FROM pilot_sf_question x WHERE x.department_id = ${literal(org.deptId.product)} AND x.id NOT IN (${PRODUCT_QUESTION_IDS.map(literal).join(', ')}))`;
   PRODUCT_QUESTIONS.forEach((text, i) => {
-    w.insert('pilot_sf_question', { id: PRODUCT_QUESTION_IDS[i] as string, department_id: org.deptId.product, text, position: i + 1, archived: 0, created_by: hr, updated_by: hr, created_at: at(A - 20), updated_at: at(A - 20) }, 'content');
+    w.insert('pilot_sf_question', { id: PRODUCT_QUESTION_IDS[i] as string, department_id: org.deptId.product, text, position: i + 1, archived: 0, created_by: hr, updated_by: hr, created_at: at(A - 20), updated_at: at(A - 20) }, 'content', productOnlySeeded);
   });
   for (const plan of SELF_FEEDBACK_PLANS) {
     const id = seedId('pilot_self_feedback', plan.person);

@@ -16,7 +16,7 @@ function requireAdmin(ctx: WsContext): void {
 }
 
 const unitOf = async (ctx: WsContext, id: string): Promise<{ id: string; name: string }> => {
-  const unit = await wsFirst<{ id: string; name: string }>(ctx, `SELECT id, name FROM org_unit WHERE id = :id AND kind = 'department'`, { id });
+  const unit = await wsFirst<{ id: string; name: string }>(ctx, `SELECT id, name FROM org_unit WHERE id = :id AND kind = 'department' AND archived = 0`, { id });
   if (unit === null) throw notFound('pilot_department_unknown');
   return unit;
 };
@@ -38,7 +38,7 @@ export const questionsEndpoints: readonly WsRoute[] = [
   endpoint(PILOT_SELF_FEEDBACK_ENDPOINTS['API-386'], async (ctx) => {
     requireAdmin(ctx);
     const [departments, rows] = await Promise.all([
-      wsAll<{ id: string; name: string }>(ctx, `SELECT id, name FROM org_unit WHERE kind = 'department' ORDER BY name, id LIMIT 500`),
+      wsAll<{ id: string; name: string }>(ctx, `SELECT id, name FROM org_unit WHERE kind = 'department' AND archived = 0 ORDER BY name, id LIMIT 500`),
       wsAll<{ id: string; department_id: string | null; text: string; position: number; version: number }>(
         ctx,
         `SELECT id, department_id, text, position, version FROM ${T} WHERE archived = 0 ORDER BY position, id`,
@@ -139,7 +139,7 @@ export const questionsEndpoints: readonly WsRoute[] = [
           ),
         ),
         {
-          audit: writeAudit(ctx, [unit.id], ['mode']),
+          audit: writeAudit(ctx, ids, ['mode', 'create', 'text']),
           guards: [{ ok: `${activeIn('gh', ':gDept')} = 0`, params: { gDept: unit.id }, error: () => refusal('has_own_questions') }],
         },
       );
@@ -147,7 +147,7 @@ export const questionsEndpoints: readonly WsRoute[] = [
       await wsWrite(
         ctx,
         [prepare(ctx.db, `UPDATE ${T} SET archived = 1, updated_by = :me, updated_at = :at, version = version + 1 WHERE department_id = :dept AND archived = 0`, { me: ctx.actor.personId, at: ctx.now, dept: unit.id })],
-        { audit: writeAudit(ctx, [unit.id], ['mode']) },
+        { audit: writeAudit(ctx, own.map((q) => q.id), ['mode', 'archived']) },
       );
     }
     const questions = asQuestions(await questionRowsOf(ctx, unit.id));

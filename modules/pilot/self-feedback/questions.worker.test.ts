@@ -2,7 +2,7 @@
 // company set, a department's own set, the refusals, versions, and the audit rows. Who answers them is self-feedback.worker.test.ts.
 import { PILOT_SF_LEGACY_QUESTIONS, type PilotSfDepartmentSet, type PilotSfQuestionSets, PILOT_SF_QUESTIONS_MAX } from '@pms/contracts/api';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { call, createTestOrg, rows, type TestOrg, type TestPerson, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
+import { addDepartment, call, createTestOrg, rows, type TestOrg, type TestPerson, withRivalBeforeWrite } from '../../workspace/core/testkit.ts';
 import { questionsEndpoints as table } from './questions.ts';
 
 let org: TestOrg;
@@ -176,5 +176,37 @@ describe('a department set', () => {
   it('writes an audit row for each switch', async () => {
     const events = await rows<{ n: number }>(`SELECT count(*) AS n FROM audit_event WHERE action = 'workspace.setting' AND resource_type = 'pilot_sf_question' AND details_json LIKE '%mode%'`);
     expect(events[0]?.n).toBe(4); // own, company, own, company (the second company switch changed nothing)
+  });
+});
+
+describe('audit ids and archived departments', () => {
+  const eventIds = async (field: string) =>
+    (await rows<{ ids: string }>(`SELECT resource_ids_json AS ids FROM audit_event WHERE action = 'workspace.setting' AND resource_type = 'pilot_sf_question' AND details_json LIKE ?1 ORDER BY seq`, `%${field}%`)).map(
+      (r) => JSON.parse(r.ids) as string[],
+    );
+
+  it('names the questions a switch created and archived, not the department', async () => {
+    const dept = await addDepartment('Department C');
+    const before = (await eventIds('mode')).length;
+    const set = await mode(dept, 'own');
+    const created = set.questions.map((q) => q.id);
+    expect((await eventIds('mode')).slice(before)).toEqual([created]);
+    await mode(dept, 'company');
+    expect((await eventIds('mode')).slice(before)).toEqual([created, created]);
+    expect(created).not.toContain(dept);
+  });
+
+  it('refuses an archived department, and a pod, on API-387 and API-389', async () => {
+    const dept = await addDepartment('Department D');
+    await mode(dept, 'own');
+    await rows(`UPDATE org_unit SET archived = 1, version = version + 1 WHERE id = ?1`, dept);
+    const pod = crypto.randomUUID();
+    await rows(`INSERT INTO org_unit (id, kind, name, parent_id, source, created_at, updated_at) VALUES (?1, 'pod', 'Pod X', ?2, 'app', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`, pod, A());
+    for (const id of [dept, pod]) {
+      await expect(add(id, 'Nowhere?')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(mode(id, 'company')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(mode(id, 'own')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    expect((await sets()).departments.map((d) => d.department.id)).not.toContain(dept);
   });
 });
