@@ -22,15 +22,14 @@
     }
   }
   .chip {
-    --chip-ink: var(--color-neutral-text);
-    --chip-tint: var(--color-neutral-bg);
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
     inline-size: 100%;
-    block-size: var(--size-control-sm);
+    min-block-size: var(--size-control-sm);                   /* 32: the small control; a minimum, never a fixed-height text box */
+    padding-block: var(--size-control-sm-padding-block);
     padding-inline: var(--space-2) 0;                         /* the end padding lives in .text, so the fade covers empty room when the word fits */
     border: var(--size-border) solid var(--color-border-control);
     border-radius: var(--radius-chip);
@@ -43,22 +42,59 @@
     cursor: default;
     min-inline-size: 0;
   }
-  .chip[data-family="progress"] { --chip-ink: var(--color-progress-text); --chip-tint: var(--color-progress-bg); }
-  .chip[data-family="waiting"] { --chip-ink: var(--color-waiting-text); --chip-tint: var(--color-waiting-bg); }
-  .chip[data-family="good"] { --chip-ink: var(--color-success-text); --chip-tint: var(--color-success-bg); }
-  .chip[data-family="attention"] { --chip-ink: var(--color-warning-text); --chip-tint: var(--color-warning-bg); }
-  .chip[data-family="problem"] { --chip-ink: var(--color-danger-text); --chip-tint: var(--color-danger-bg); }
+  /* each family's shape in its ink; the chosen chip takes the family's tint with a family-ink edge (a 1 px border plus a 1 px inset
+     ring, so the box never changes) and its ink for the words. Written out per family: the lint allows only --color-* tokens here. */
   .chip svg {
     flex: none;
-    color: var(--chip-ink);
+    color: var(--color-neutral-text);
+  }
+  .chip[data-selected] {
+    border-color: var(--color-neutral-text);
+    box-shadow: inset 0 0 0 var(--size-border) var(--color-neutral-text);
+    background-color: var(--color-neutral-bg);
+    color: var(--color-neutral-text);
+  }
+  .chip[data-family="progress"] svg { color: var(--color-progress-text); }
+  .chip[data-selected][data-family="progress"] {
+    border-color: var(--color-progress-text);
+    box-shadow: inset 0 0 0 var(--size-border) var(--color-progress-text);
+    background-color: var(--color-progress-bg);
+    color: var(--color-progress-text);
+  }
+  .chip[data-family="waiting"] svg { color: var(--color-waiting-text); }
+  .chip[data-selected][data-family="waiting"] {
+    border-color: var(--color-waiting-text);
+    box-shadow: inset 0 0 0 var(--size-border) var(--color-waiting-text);
+    background-color: var(--color-waiting-bg);
+    color: var(--color-waiting-text);
+  }
+  .chip[data-family="good"] svg { color: var(--color-success-text); }
+  .chip[data-selected][data-family="good"] {
+    border-color: var(--color-success-text);
+    box-shadow: inset 0 0 0 var(--size-border) var(--color-success-text);
+    background-color: var(--color-success-bg);
+    color: var(--color-success-text);
+  }
+  .chip[data-family="attention"] svg { color: var(--color-warning-text); }
+  .chip[data-selected][data-family="attention"] {
+    border-color: var(--color-warning-text);
+    box-shadow: inset 0 0 0 var(--size-border) var(--color-warning-text);
+    background-color: var(--color-warning-bg);
+    color: var(--color-warning-text);
+  }
+  .chip[data-family="problem"] svg { color: var(--color-danger-text); }
+  .chip[data-selected][data-family="problem"] {
+    border-color: var(--color-danger-text);
+    box-shadow: inset 0 0 0 var(--size-border) var(--color-danger-text);
+    background-color: var(--color-danger-bg);
+    color: var(--color-danger-text);
   }
   .text {
-    --fade: var(--space-2);
     min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;
-    padding-inline-end: var(--fade);
-    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--fade)), transparent);
+    padding-inline-end: var(--space-2);
+    mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-2)), transparent);
   }
   /* a phone's chips are narrower: the padding gives way, so 'Beyond expectations' still fits at 360 */
   @media (width < 600px) {
@@ -66,18 +102,14 @@
       padding-inline-start: var(--space-1);
     }
     .text {
-      --fade: var(--space-1);
+      padding-inline-end: var(--space-1);
+      mask-image: linear-gradient(to right, var(--color-text) calc(100% - var(--space-1)), transparent);
     }
-  }
-  .chip[data-selected] {
-    border-color: var(--chip-ink);
-    box-shadow: inset 0 0 0 var(--size-border) var(--chip-ink);
-    background-color: var(--chip-tint);
-    color: var(--chip-ink);
   }
   .chip[data-selected][data-strong] {
     background-color: var(--color-success-solid);
     border-color: var(--color-success-solid);
+    box-shadow: inset 0 0 0 var(--size-border) var(--color-success-solid);
     color: var(--color-on-accent);
   }
   .chip[data-selected][data-strong] svg {
@@ -86,19 +118,14 @@
   .chip[data-invalid]:not([data-selected]) {
     border-color: var(--color-danger-text);
   }
-  /* forced colours replace backgrounds, border colours and shadows: the chosen chip is the one filled with the system's highlight */
+  /* forced colours drop tints, border colours and shadows: the chosen chip keeps a thick outline in the system's text colour and an
+     underlined word (an outline never changes the box) */
   @media (forced-colors: active) {
     .chip[data-selected],
     .chip[data-selected][data-strong] {
-      forced-color-adjust: none;
-      border-color: Highlight;
-      background-color: Highlight;
-      color: HighlightText;
-      box-shadow: none;
-    }
-    .chip[data-selected] svg,
-    .chip[data-selected][data-strong] svg {
-      color: HighlightText;
+      outline: var(--size-focus-ring) solid currentColor;
+      outline-offset: var(--size-focus-ring-offset);
+      text-decoration-line: underline;
     }
   }
   .chip[data-focus-visible] {

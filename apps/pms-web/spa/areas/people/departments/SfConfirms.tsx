@@ -3,8 +3,7 @@
 import { Button, Dialog, InlineMessage } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { PEOPLE } from '../copy.ts';
-import type { SfTarget } from './SfQuestionsDrawer.tsx';
-import type { useSfQuestions } from './useSfQuestions.ts';
+import type { SfTarget, useSfQuestions } from './useSfQuestions.ts';
 
 const W = PEOPLE.departments.sfq;
 
