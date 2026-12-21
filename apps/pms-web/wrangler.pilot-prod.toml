@@ -1,0 +1,54 @@
+# pms-pilot-prod: the KPI-and-feedback pilot's PRODUCTION Worker (pilot-prod branch only; never merged into main).
+# - Real people, Google sign-in only: ENVIRONMENT = "production" serves no persona sign-in, and the deploy refuses a
+#   PERSONA_ACCESS_CODE secret. No demo data is ever loaded here.
+# - The Worker and its database are at the top level of a config of their own, so a command with this file and no --env
+#   can only reach the pilot's production, never the main product's.
+# - It has no public address of its own: the Pages project named in PILOT_PAGES_PROJECT is its front, reaching it through
+#   a service binding (deploy-pilot-prod.yml), as the main product's front does.
+name = "pms-pilot-prod"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "../../dist/spa"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/auth/*", "/healthz"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pms-pilot-prod"
+database_id = "857d630f-ab05-4ea7-8287-5acf8ece9142"
+migrations_dir = "../../db/migrations"
+
+# Namespaces of their own (production 1001-1003, pilot staging 2001-2003).
+[[ratelimits]]
+name = "RL_API"
+namespace_id = "3001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RL_SENSITIVE"
+namespace_id = "3002"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_SIGNIN"
+namespace_id = "3003"
+simple = { limit = 60, period = 60 }
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[vars]
+APP_ORIGIN = "<set by deploy-pilot-prod from APP_ORIGIN>"
+ALLOWED_HD = "<set by deploy-pilot-prod from ALLOWED_HD>"
+ENVIRONMENT = "production"
+KEK_CURRENT = "1"
+OIDC_CLIENT_ID = "<set by deploy-pilot-prod from OIDC_CLIENT_ID>"
+PRODUCT = "pilot"
+# Secrets (wrangler secret put --config apps/pms-web/wrangler.pilot-prod.toml; never in files): CONTENT_KEK_V1, COOKIE_KEY,
+# SESSION_PEPPER, OIDC_CLIENT_SECRET, BOOTSTRAP_ADMIN_EMAIL. Never PERSONA_ACCESS_CODE.

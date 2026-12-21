@@ -1,0 +1,118 @@
+# Deploys the pilot's PRODUCTION (pms-pilot-prod behind the Pages front named in PILOT_PAGES_PROJECT) from the pilot-prod
+# branch. The pilot staging site (pms-pilot, deploy-pilot.yml) and the main product (main, deploy-prod.yml) are untouched.
+# - Every gate of ci runs first (ci.yml as a reusable workflow), then the deploy.
+# - Only this workflow applies migrations to pms-pilot-prod (D70). No seed, ever: real people are onboarded by an admin.
+# - The SPA is built with VITE_PRODUCT=pilot in production mode: no persona picker, no staging banner.
+# - Never tag this branch: a v* tag deploys the main product's production.
+name: deploy-pilot-prod
+run-name: deploy-pilot-prod ${{ github.sha }}
+
+on:
+  push:
+    branches: [pilot-prod]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-pilot-prod
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: pilot-prod
+      url: ${{ vars.APP_ORIGIN }}
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      DEPLOY_SHA: ${{ github.sha }}
+      PILOT_PROD_CONFIG: apps/pms-web/wrangler.pilot-prod.toml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: The config targets pms-pilot-prod and the environment is set
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          PILOT_PAGES_PROJECT: ${{ vars.PILOT_PAGES_PROJECT }}
+        run: |
+          set -euo pipefail
+          db_name=$(grep -E '^database_name *=' "$PILOT_PROD_CONFIG" | sed -E 's/^database_name *= *"([^"]*)".*/\1/')
+          [ "$db_name" = "pms-pilot-prod" ] || { echo "::error::Expected database_name = pms-pilot-prod, got '$db_name'"; exit 1; }
+          ! grep -qE '^\[env\.' "$PILOT_PROD_CONFIG" || { echo "::error::$PILOT_PROD_CONFIG must have no [env.*] section"; exit 1; }
+          [ "$APP_ORIGIN" = "https://$PILOT_PAGES_PROJECT.pages.dev" ] || { echo "::error::APP_ORIGIN must be https://<PILOT_PAGES_PROJECT>.pages.dev"; exit 1; }
+          [ "$PILOT_PAGES_PROJECT" != hoet-pms ] || { echo "::error::hoet-pms is the main product's front"; exit 1; }
+      - name: Build the SPA with the pilot's screens, in production mode
+        env:
+          VITE_PRODUCT: pilot
+        run: npm run build -- --mode production
+      - name: The build has no persona picker and no staging banner
+        run: npm run check:spa -- production
+      - name: pms-pilot-prod has no persona access code
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if npx wrangler secret list --config "$PILOT_PROD_CONFIG" --format json > "$RUNNER_TEMP/s.json" 2> "$RUNNER_TEMP/s.err"; then
+            [ "$(jq '[.[] | select(.name == "PERSONA_ACCESS_CODE")] | length' "$RUNNER_TEMP/s.json")" = 0 ] || { echo "::error::Delete PERSONA_ACCESS_CODE from pms-pilot-prod"; exit 1; }
+          elif grep -qi 'not found' "$RUNNER_TEMP/s.err"; then
+            echo "pms-pilot-prod does not exist yet (first deploy)."
+          else
+            cat "$RUNNER_TEMP/s.err" >&2; exit 1
+          fi
+      - name: Apply migrations to pms-pilot-prod (D70; no seed)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply DB --remote --config "$PILOT_PROD_CONFIG"
+      - name: Deploy pms-pilot-prod
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          ALLOWED_HD: ${{ vars.ALLOWED_HD }}
+          OIDC_CLIENT_ID: ${{ vars.OIDC_CLIENT_ID }}
+        run: >-
+          npx wrangler deploy --config "$PILOT_PROD_CONFIG"
+          --var "APP_ORIGIN:$APP_ORIGIN" --var "ALLOWED_HD:$ALLOWED_HD" --var "OIDC_CLIENT_ID:$OIDC_CLIENT_ID"
+          --message "$DEPLOY_SHA"
+      - name: Deploy the front (Pages project PILOT_PAGES_PROJECT, production branch)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PILOT_PAGES_PROJECT: ${{ vars.PILOT_PAGES_PROJECT }}
+        working-directory: deploy/pages
+        run: |
+          set -euo pipefail
+          # The main product's template binds to pms-web; the pilot's front binds to pms-pilot-prod only.
+          printf 'name = "%s"\npages_build_output_dir = "../../dist/spa"\ncompatibility_date = "2026-11-01"\n\n[[services]]\nbinding = "API"\nservice = "pms-pilot-prod"\n' "$PILOT_PAGES_PROJECT" > wrangler.toml
+          npx wrangler pages deploy --branch main --commit-hash "$DEPLOY_SHA" --commit-dirty=true \
+            || npx wrangler pages deploy --branch main --commit-hash "$DEPLOY_SHA" --commit-dirty=true --force
+      - name: Health, pilot-only scope, and no persona sign-in, through the front
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+        run: |
+          set -euo pipefail
+          check() { s=$(curl -s -o /dev/null -w '%{http_code}' "$APP_ORIGIN$2"); echo "$2 $s"; [ "$s" = "$1" ]; }
+          for attempt in $(seq 1 12); do
+            if check 200 /healthz && check 401 /api/v1/pilot/kpis/mine && check 404 /api/v1/goals/objectives \
+              && check 404 /api/v1/reviews/mine && check 404 /api/v1/me/tasks && check 404 /api/v1/insights/overview; then break; fi
+            [ "$attempt" = 12 ] && { echo "::error::Health or scope check failed after 2 minutes"; exit 1; }
+            sleep 10
+          done
+          s=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$APP_ORIGIN/auth/persona" -H 'content-type: application/json' \
+            -H 'x-pms-request: 1' -H 'sec-fetch-site: same-origin' -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
+            --data '{"key":"tech_manager","accessCode":"probe","mode":"login"}')
+          echo "/auth/persona $s"; [ "$s" = 404 ] || { echo "::error::Persona sign-in must not exist in production (got $s)"; exit 1; }
