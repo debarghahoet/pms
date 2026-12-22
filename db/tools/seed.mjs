@@ -5,6 +5,7 @@
 //                                           has to be seeded on the day it is shown: meetings, goals and reviews are all dated from it.
 //   npm run db:seed -- --people-only        a brand-new workspace: departments and people only, no goals, targets, 1:1s, feedback, reviews or cycles
 //   npm run db:seed -- --require-content    fails if CONTENT_KEK_V<n> and KEK_CURRENT are not in the environment
+//   npm run db:seed -- --pilot --pilot-bulk  also the fuller demo: every other member of Tech, Product and Marketing (seed-pilot-bulk.sql)
 //   npm run db:seed -- --pilot              the KPI-and-feedback pilot's demo layer as well (pilot branch only): seed-pilot.sql, sealed, applied
 //                                           after the other two. Needs the content key. The default seed is unchanged without it.
 //   npm run db:seed:local                   writes the files, then applies them to the local staging copy
@@ -18,7 +19,7 @@ import { parseArgs } from 'node:util';
 import { COMPANY_SETTINGS_SEED } from '@pms/contracts/config';
 import { readSources } from '../../tools/config-load.ts';
 import { buildSeed } from '../seed/build.ts';
-import { pilotStatements } from '../seed/pilot-sql.ts';
+import { pilotBulkStatements, pilotStatements } from '../seed/pilot-sql.ts';
 import { EARLIEST_AS_OF, LATEST_AS_OF } from '../seed/org.ts';
 import { currentKek, seedSealer } from '../seed/seal.ts';
 import { seedSql, SYNTHETIC_ONLY_GUARD, tierStatements } from '../seed/sql.ts';
@@ -32,6 +33,7 @@ const { values } = parseArgs({
     'apply-local': { type: 'boolean', default: false },
     'people-only': { type: 'boolean', default: false },
     pilot: { type: 'boolean', default: false },
+    'pilot-bulk': { type: 'boolean', default: false },
   },
 });
 
@@ -70,6 +72,8 @@ if (values.pilot) {
     process.exit(1);
   }
   files.push(write('seed-pilot.sql', await pilotStatements(seed, kek)));
+  // the fuller demo (pilot-bulk.ts): every other member of the three teams, after the curated layer
+  if (values['pilot-bulk']) files.push(write('seed-pilot-bulk.sql', await pilotBulkStatements(seed, kek)));
 } else {
   rmSync(pilotPath, { force: true });
 }

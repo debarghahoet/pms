@@ -225,7 +225,7 @@ jobs:
             echo "::error::The environment secret PILOT_CONTENT_KEK_V1 isn't set; the pilot's seed is sealed text and needs it."
             exit 1
           fi
-          npm run db:seed -- --out "$RUNNER_TEMP/seed" --require-content --pilot
+          npm run db:seed -- --out "$RUNNER_TEMP/seed" --require-content --pilot --pilot-bulk
 
       - name: Apply the seed to pms-pilot, plain tier, content tier, then the pilot layer
         env:
@@ -237,6 +237,7 @@ jobs:
           apply "$RUNNER_TEMP/seed/seed-plain.sql"
           apply "$RUNNER_TEMP/seed/seed-content.sql"
           apply "$RUNNER_TEMP/seed/seed-pilot.sql"
+          apply "$RUNNER_TEMP/seed/seed-pilot-bulk.sql"
           echo "### Pilot seeded: $(ls "$RUNNER_TEMP/seed" | grep -c '\.sql$') SQL files applied" >> "$GITHUB_STEP_SUMMARY"
 
       # Read-only; counts only.
