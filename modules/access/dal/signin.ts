@@ -233,6 +233,33 @@ async function personByNumber(db: D1Database, employeeNumber: string, budget: Bu
   return typeof id === 'string' ? id : null;
 }
 
+/**
+ * The person a persona is: the active, unsuspended person with the work email PERSONA_EMAILS maps it to, or, unmapped, the seeded
+ * person with its employee number. A persona that exists only through the map is nobody while unmapped.
+ */
+export async function personaPersonId(
+  db: D1Database,
+  persona: Pick<Persona, 'employeeNumber' | 'mappedOnly'>,
+  email: string | undefined,
+  budget: Budget,
+): Promise<string | null> {
+  if (email === undefined) return persona.mappedOnly === true ? null : personByNumber(db, persona.employeeNumber, budget);
+  const [found] = await readBatch(
+    db,
+    [prepare(db, `SELECT p.id FROM person p WHERE p.work_email = :e AND p.status = 'active' AND p.suspended = 0`, { e: email.toLowerCase() })],
+    budget,
+  );
+  const id = (found?.results[0] as Row | undefined)?.id;
+  return typeof id === 'string' ? id : null;
+}
+
+/** A person's work email, to find which mapped persona they are, or null. */
+export async function workEmailOf(db: D1Database, personId: string, budget: Budget): Promise<string | null> {
+  const [found] = await readBatch(db, [prepare(db, 'SELECT p.work_email FROM person p WHERE p.id = :p', { p: personId })], budget);
+  const email = (found?.results[0] as Row | undefined)?.work_email;
+  return typeof email === 'string' ? email : null;
+}
+
 /** A person's employee number, which names their persona (§A4.1a), or null. */
 export async function employeeNumberOf(db: D1Database, personId: string, budget: Budget): Promise<string | null> {
   const [found] = await readBatch(db, [prepare(db, 'SELECT p.employee_number FROM person p WHERE p.id = :p', { p: personId })], budget);
@@ -241,17 +268,18 @@ export async function employeeNumberOf(db: D1Database, personId: string, budget:
 }
 
 /**
- * API-164 `login` (§A4.1a step 4): the persona's seeded person, then §8.2's batch without the identity-link step,
+ * API-164 `login` (§A4.1a step 4): the persona's person (`personaPersonId`), then §8.2's batch without the identity-link step,
  * marked `via = 'persona'`. A persona the seed lacks is refused as "no access".
  */
 export async function personaSignIn(
   db: D1Database,
-  persona: Pick<Persona, 'key' | 'employeeNumber'>,
+  persona: Pick<Persona, 'key' | 'employeeNumber' | 'mappedOnly'>,
   ctx: SignInContext,
   budget: Budget,
+  email?: string,
 ): Promise<PersonaSignInResult> {
   const details: PersonaSignInAuditDetails = { persona: persona.key, mode: 'login' };
-  const personId = await personByNumber(db, persona.employeeNumber, budget);
+  const personId = await personaPersonId(db, persona, email, budget);
   const r =
     personId === null
       ? await refuse(db, 'auth.persona_sign_in', { outcome: 'no_access', reason: 'persona_unseeded', actorRef: null, subjectId: null }, ctx, budget, details)

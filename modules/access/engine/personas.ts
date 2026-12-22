@@ -13,6 +13,46 @@ export interface Persona {
   readonly roles: readonly Role[];
   /** `person.employee_number` of the seeded person (unique): it never leaves the server. */
   readonly employeeNumber: string;
+  /** Exists only through PERSONA_EMAILS: hidden and unusable while its key is unmapped. */
+  readonly mappedOnly?: true;
+}
+
+/** What a mapped slot is called: the seed's label names a synthetic person and their reports, which a real one isn't. */
+const MAPPED_LABELS: Readonly<Record<string, string>> = {
+  tech_engineer: 'Tech member',
+  tech_manager: 'Tech manager',
+  tech_head: 'Tech head',
+  product_member: 'Product member',
+  product_reviewer: 'Product manager',
+  product_head: 'Product head',
+  marketing_member: 'Marketing member',
+  marketing_manager: 'Marketing manager',
+  marketing_head: 'Marketing head',
+};
+
+/**
+ * The staging secret PERSONA_EMAILS (JSON `{ personaKey: workEmail }`) as a map, emails lower case. Absent is no mapping; so is anything
+ * that isn't such an object, which is `null` for the caller to log (never the value: it holds real addresses).
+ */
+export function personaEmails(raw: string | undefined): ReadonlyMap<string, string> | null {
+  if (raw === undefined || raw.trim() === '') return new Map();
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  if (!entries.every((e): e is [string, string] => typeof e[1] === 'string' && e[1].includes('@'))) return null;
+  return new Map(entries.map(([key, email]) => [key, email.trim().toLowerCase()]));
+}
+
+/** The picker's list: mapped-only personas only when mapped, and a mapped slot under its own label, with no roles claimed for a real person. */
+export function listedPersonas(list: readonly Persona[], emails: ReadonlyMap<string, string>): readonly Persona[] {
+  return list
+    .filter((p) => p.mappedOnly !== true || emails.has(p.key))
+    .map((p) => (emails.has(p.key) ? { ...p, label: MAPPED_LABELS[p.key] ?? p.label, roles: [] } : p));
 }
 
 const KEY = /^[a-z][a-z0-9_]{1,59}$/;

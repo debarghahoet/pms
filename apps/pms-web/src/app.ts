@@ -25,7 +25,7 @@ import {
   requireSession,
   sessionKey,
 } from './http';
-import { PERSONAS } from '../../../db/seed/personas.ts';
+import { MAPPED_PERSONAS, PERSONAS } from '../../../db/seed/personas.ts';
 import { handleKekaWebhook, kekaWebhookEnabled } from '../../../modules/pilot/index.ts';
 import { istDate } from '@pms/platform/time';
 import { productOf, registerRoutes, routeKey, routeTable } from './routes';
@@ -43,7 +43,7 @@ let google: IdentityProvider | undefined;
  * bindings are wanting, by name.
  */
 export function defaultDeps(env: Partial<Bindings> = {}): AppDeps {
-  const personas = personaDirectory(PERSONAS);
+  const personas = personaDirectory([...PERSONAS, ...MAPPED_PERSONAS]);
   const faults = googleFaults(env);
   if (faults.length > 0) {
     log.warn('auth.google_not_served', { wanting: faults.join(',') });
