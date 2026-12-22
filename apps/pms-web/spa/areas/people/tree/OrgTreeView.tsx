@@ -14,16 +14,13 @@ import { PEOPLE } from '../copy.ts';
 import { defaultDepartment, hrefWith, type PeopleSearch } from '../model.ts';
 import { useResetOrgOverride } from '../mutations.ts';
 import { pilotOrgTreeQuery, pilotPositionsQuery } from '../queries.ts';
-import { AssignDrawer } from './AssignDrawer.tsx';
 import { KekaEventsCard } from './KekaEventsCard.tsx';
+import { KekaImport } from './KekaImport.tsx';
 import { treeRows } from './orgRows.tsx';
 import styles from './orgTree.module.css';
-import { OrgTreeSkeleton } from './OrgTreeSkeleton.tsx';
-import { PodDrawer } from './PodDrawer.tsx';
-import { PositionDrawer } from './PositionDrawer.tsx';
+import { OrgTreeBodySkeleton } from './OrgTreeSkeleton.tsx';
 import { PositionsCard } from './PositionsCard.tsx';
-import { RemovePodConfirm } from './RemovePodConfirm.tsx';
-import { DeactivateConfirm } from './TreeConfirms.tsx';
+import { TreeOverlays } from './TreeOverlays.tsx';
 import { buildOrgTree, namesOf, parentKeys } from './treeModel.ts';
 
 const W = PEOPLE.tree;
@@ -76,74 +73,71 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
           onAssign: (member) => assign.open(member.personId),
           onDeactivate: setDeactivating,
           onReset: (member, field, applyKeka) =>
-            reset.mutate(
-              { personId: member.personId, field, applyKeka },
-              {
-                onError: (error) => {
-                  const words = writeMessage(error);
-                  if (words !== null) toast.error(words);
-                },
-              },
-            ),
+            reset.mutate({ personId: member.personId, field, applyKeka }, { onError: (error) => { const words = writeMessage(error); if (words !== null) toast.error(words); } }),
           onEditPod: (target) => pod.open(target.id),
           onRemovePod: setRemoving,
         });
 
-  if (departments.length === 0 || first === undefined) return <EmptyState title={W.noDepartments} placeholder={false} />;
-
   // the default department is the filter's own choice ("All" is the first row of a FilterSelect, so it carries that name)
-  const options: FilterOption[] = departments.filter((candidate) => candidate !== first).map((candidate) => ({ id: candidate.id, name: candidate.name }));
-  const filter = (
-    <FilterSelect
-      label={W.department}
-      allLabel={first.name}
-      options={options}
-      value={department === first ? undefined : department?.id}
-      onChange={(id) => setSearch({ dept: id })}
-      labels={{ search: W.searchDepartments, noMatches: W.noDepartmentMatch }}
-    />
-  );
-
-  if (tree === undefined && query.isError) {
-    return (
-      <Dash>
-        <Toolbar aria-label={W.department} end={filter} />
-        <DashRow height="chart" columns="1">
-          <EmptyCard kind="rows" heading={W.label} info={W.treeInfo} icon="users" message={W.failed} action={{ label: PEOPLE.tryAgain, onPress: () => void query.refetch() }} />
-        </DashRow>
-      </Dash>
+  let top: ReactNode;
+  if (departments.length === 0 || first === undefined) top = <EmptyState title={W.noDepartments} placeholder={false} />;
+  else {
+    const options: FilterOption[] = departments.filter((candidate) => candidate !== first).map((candidate) => ({ id: candidate.id, name: candidate.name }));
+    const filter = (
+      <FilterSelect
+        label={W.department}
+        allLabel={first.name}
+        options={options}
+        value={department === first ? undefined : department?.id}
+        onChange={(id) => setSearch({ dept: id })}
+        labels={{ search: W.searchDepartments, noMatches: W.noDepartmentMatch }}
+      />
     );
+    if (tree === undefined && query.isError) {
+      top = (
+        <>
+          <Toolbar aria-label={W.department} end={filter} />
+          <DashRow height="chart" columns="1">
+            <EmptyCard kind="rows" heading={W.label} info={W.treeInfo} icon="users" message={W.failed} action={{ label: PEOPLE.tryAgain, onPress: () => void query.refetch() }} />
+          </DashRow>
+        </>
+      );
+    } else if (tree === undefined) top = <OrgTreeBodySkeleton departments={departments} selected={search.dept} />;
+    else {
+      top = (
+        <>
+          <Toolbar aria-label={W.department} end={filter} />
+          <DashRow height="chart" columns="2-1">
+            <Card as="section" fixed padding="sm" icon="users" heading={W.label} info={W.treeInfo}>
+              <Tree
+                label={W.treeLabel}
+                lines={2}
+                nodes={rows}
+                expandedKeys={expanded}
+                onExpandedChange={(next) => setCollapsed(new Set(parentKeys(nodes).filter((key) => !next.has(key))))}
+                className={cx(styles.tree)}
+              />
+            </Card>
+            <PositionsCard
+              positions={fresh ? positions : undefined}
+              canManage={tree.canManage}
+              viewOnly={viewOnly}
+              onEdit={(target: PilotPosition) => position.open(target.id)}
+              onAdd={() => position.open('new')}
+            />
+          </DashRow>
+        </>
+      );
+    }
   }
-  if (tree === undefined) return <OrgTreeSkeleton departments={departments} selected={search.dept} />;
 
+  // the Keka cards keep their place whatever is above them: a save or an import that brings the first departments must not lose what they show
   return (
     <Dash>
-      <Toolbar aria-label={W.department} end={filter} />
-      <DashRow height="chart" columns="2-1">
-        <Card as="section" fixed padding="sm" icon="users" heading={W.label} info={W.treeInfo}>
-          <Tree
-            label={W.treeLabel}
-            lines={2}
-            nodes={rows}
-            expandedKeys={expanded}
-            onExpandedChange={(next) => setCollapsed(new Set(parentKeys(nodes).filter((key) => !next.has(key))))}
-            className={cx(styles.tree)}
-          />
-        </Card>
-        <PositionsCard
-          positions={fresh ? positions : undefined}
-          canManage={tree.canManage}
-          viewOnly={viewOnly}
-          onEdit={(target: PilotPosition) => position.open(target.id)}
-          onAdd={() => position.open('new')}
-        />
-      </DashRow>
+      {top}
+      <KekaImport />
       <KekaEventsCard />
-      <PodDrawer isOpen={fresh && pod.value !== undefined} value={pod.value} tree={tree} onClose={pod.close} />
-      <PositionDrawer isOpen={fresh && position.value !== undefined} value={position.value} tree={tree} positions={positions} onClose={position.close} />
-      <AssignDrawer isOpen={fresh && assign.value !== undefined} value={assign.value} tree={tree} onClose={assign.close} />
-      <DeactivateConfirm member={deactivating} tree={tree} onClose={() => setDeactivating(null)} />
-      <RemovePodConfirm pod={removing} tree={tree} onClose={() => setRemoving(null)} />
+      {tree === undefined ? null : <TreeOverlays tree={tree} fresh={fresh} positions={positions} pod={pod} position={position} assign={assign} deactivating={deactivating} removing={removing} onDeactivated={() => setDeactivating(null)} onRemoved={() => setRemoving(null)} />}
     </Dash>
   );
 }
