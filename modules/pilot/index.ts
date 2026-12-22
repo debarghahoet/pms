@@ -16,6 +16,6 @@ export { runScheduled } from './notify/scheduled.ts';
 export const PILOT_ENDPOINTS_SERVED: readonly WsRoute[] = [
   ...kpisEndpoints, // modules/pilot/kpis: API-370 to API-379
   ...selfFeedbackEndpoints, // modules/pilot/self-feedback: API-380 to API-389
-  ...pilotOrgEndpoints, // modules/pilot/org: API-390 to API-402, and the Keka dry run API-403 and replay API-404
+  ...pilotOrgEndpoints, // modules/pilot/org: API-390 to API-402, and Keka: preview API-403, replay API-404, scope API-412, import API-413
   ...notifyEndpoints, // modules/pilot/notify: API-405 to API-411 (P12: the inbox, the email settings and the reminders run)
 ];

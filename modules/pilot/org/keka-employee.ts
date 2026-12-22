@@ -25,6 +25,12 @@ export interface KekaEmployee {
   readonly reportsToId: string | null;
   /** `YYYY-MM-DD`, when Keka gave a usable date. */
   readonly joinedOn: string | null;
+  /** Keka's `workerType`: 1 permanent, 2 intern or contingent. Null when Keka gave none. */
+  readonly workerType: number | null;
+  /** Keka's `timeType`: 1 full time. Null when Keka gave none. */
+  readonly timeType: number | null;
+  /** Keka's own probation flag. Never decides anything: the preview only counts where it disagrees with the pilot's rule. */
+  readonly inProbation: boolean | null;
   /** True when Keka says the person has been relieved (`employmentStatus` 1 or "Relieved"). ASSUMPTION: see parse. */
   readonly relieved: boolean;
 }
@@ -36,6 +42,8 @@ export interface KekaGroup {
 
 export interface KekaDepartment {
   readonly id: string | null;
+  /** The parent department's id, or null for a top-level one. */
+  readonly parentId: string | null;
   readonly name: string;
   readonly archived: boolean;
 }
@@ -48,6 +56,18 @@ function text(v: unknown, max: number): string | null {
   if (typeof v !== 'string') return null;
   const t = v.trim();
   return t === '' || t.length > max ? null : t;
+}
+
+/** A small integer code Keka sends as a number (or its digits). */
+function codeOf(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : null;
+  return typeof v === 'string' && /^\d{1,3}$/.test(v.trim()) ? Number(v) : null;
+}
+
+/** A parent id, where an all-zero GUID means none. */
+function parentOf(v: unknown): string | null {
+  const id = idOf(v);
+  return id === null || /^[0-]+$/.test(id) ? null : id;
 }
 
 /** An id, or the id/identifier of an object that carries one. */
@@ -137,6 +157,9 @@ export function parseKekaEmployee(body: unknown): KekaEmployee | null {
     groups: dept.groups,
     reportsToId: isObj(o.reportsTo) ? idOf(o.reportsTo) : null,
     joinedOn: dateOf(o.joiningDate),
+    workerType: codeOf(o.workerType),
+    timeType: codeOf(o.timeType),
+    inProbation: typeof o.inProbation === 'boolean' ? o.inProbation : null,
     relieved: isRelieved(o.employmentStatus),
   };
 }
@@ -146,7 +169,7 @@ export function parseKekaDepartment(raw: unknown): KekaDepartment | null {
   if (!isObj(raw)) return null;
   const name = nameOf(raw);
   if (name === null) return null;
-  return { id: idOf(raw.id), name, archived: raw.isArchived === true };
+  return { id: idOf(raw.id), parentId: parentOf(raw.parentId ?? raw.parent), name, archived: raw.isArchived === true };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

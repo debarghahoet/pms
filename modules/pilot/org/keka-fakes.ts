@@ -70,7 +70,7 @@ export function fakeKeka(): FakeKeka {
 /** A Keka employee in the shape the reader expects (Keka's documented fields; the status per the reader's assumption). */
 export function kekaEmployee(
   id: string,
-  o: { email?: string; name?: string; department?: string; reportsTo?: string; relieved?: boolean; title?: string; joined?: string } = {},
+  o: { email?: string; name?: string; department?: string; reportsTo?: string; relieved?: boolean; title?: string; joined?: string; workerType?: number; timeType?: number; inProbation?: boolean } = {},
 ): Record<string, unknown> {
   return {
     id,
@@ -88,6 +88,9 @@ export function kekaEmployee(
           ],
     ...(o.reportsTo === undefined ? {} : { reportsTo: { id: o.reportsTo, firstName: 'X', lastName: 'Y', email: `${o.reportsTo.toLowerCase()}@synthetic.example` } }),
     employmentStatus: o.relieved === true ? 1 : 0,
+    workerType: o.workerType ?? 1,
+    timeType: o.timeType ?? 1,
+    ...(o.inProbation === undefined ? {} : { inProbation: o.inProbation }),
     joiningDate: o.joined ?? '2025-03-01T00:00:00',
   };
 }
