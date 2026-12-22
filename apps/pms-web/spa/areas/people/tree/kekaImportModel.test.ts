@@ -37,9 +37,12 @@ describe('the Keka import words', () => {
 
   it('has work to do for a flagged person the import still adds, and none for one it only reports', () => {
     const people = { inKeka: 1, create: 0, link: 0, update: 0, unchanged: 0, review: 1, skip: 0 };
-    const row = (flags: string[]) => ({ hrSystemId: 'a', displayName: 'Tech Engineer A', action: 'review' as const, changes: [], flags });
+    const row = (flags: string[], changes: ('department' | 'manager')[] = []) => ({ hrSystemId: 'a', displayName: 'Tech Engineer A', action: 'review' as const, changes, flags });
     expect(hasImportWork({ people, items: [row(['manager_unmatched'])] })).toBe(true);
     expect(hasImportWork({ people, items: [row(['left_pilot_scope']), row(['rehire', 'unreadable'])] })).toBe(false);
+    // a manager set by hand is flagged on every check: alone it is no work, beside a department Keka moves it is
+    expect(hasImportWork({ people, items: [row(['override_manager'])] })).toBe(false);
+    expect(hasImportWork({ people, items: [row(['override_manager'], ['department'])] })).toBe(true);
     expect(hasImportWork({ people: { ...people, review: 0, link: 1 }, items: [] })).toBe(true);
     expect(hasImportWork({ people: { ...people, review: 0 }, items: [] })).toBe(false);
   });
