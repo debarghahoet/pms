@@ -84,13 +84,23 @@ export function kekaOffForPersona(env: Readonly<Record<string, unknown>>): boole
 }
 
 /**
+ * The one opening beside persona sign-in, for staging with real people: an admin's departments, preview and import
+ * (API-412, 403, 413) when `KEKA_ON_WITH_PERSONA` is exactly `import-only`. The webhook and replay stay off, and nothing
+ * but a staging build honours it. While it is set, whoever holds the access code can sign in as the admin persona and
+ * read or import real employees, so it is set for the import and removed after (docs/dev/pilot.md).
+ */
+function importBesidePersona(env: Readonly<Record<string, unknown>>): boolean {
+  return env.ENVIRONMENT === 'staging' && env.KEKA_ON_WITH_PERSONA === 'import-only';
+}
+
+/**
  * The credentials from the Worker's secrets, or null while any is missing or the company address is not an https
  * address on `<company>.keka.com` or `<company>.kekademo.com` (a typo such as `.keka.co` would otherwise receive the
- * bearer token), or while persona sign-in is on (`kekaOffForPersona`). The address is cut to its origin: whatever path was pasted is dropped.
+ * bearer token), or while persona sign-in is on (`kekaOffForPersona`; `use` 'admin_import' may pass it, see above). The address is cut to its origin: whatever path was pasted is dropped.
  */
-export function kekaConfig(env: Readonly<Record<string, unknown>>): KekaConfig | null {
+export function kekaConfig(env: Readonly<Record<string, unknown>>, use: 'any' | 'admin_import' = 'any'): KekaConfig | null {
   const { KEKA_CLIENT_ID: id, KEKA_CLIENT_SECRET: secret, KEKA_API_KEY: key, KEKA_COMPANY_URL: company } = env;
-  if (kekaOffForPersona(env)) return null;
+  if (kekaOffForPersona(env) && !(use === 'admin_import' && importBesidePersona(env))) return null;
   if (!present(id) || !present(secret) || !present(key) || !present(company)) return null;
   let url: URL;
   try {

@@ -130,10 +130,12 @@ describe('the pilot departments (API-412)', () => {
 
   it('keeps, links by name or creates, unlinks the rest, and does nothing the second time', async () => {
     const first = await scope();
-    expect(first.departments.map((d) => [d.kekaId, d.name, d.working])).toEqual([
-      ['kd-tech', 'Tech & Engineering', 36],
-      ['kd-product', 'Product', 2],
-      ['kd-mkt', 'Ads & Marketing', 1],
+    // Keka allows 50 requests a minute: choosing departments reads the departments page and nothing of the employees
+    expect(keka.calls.filter((c) => c.includes('/api/v1/'))).toEqual([expect.stringContaining('/hris/departments?')]);
+    expect(first.departments.map((d) => [d.kekaId, d.name])).toEqual([
+      ['kd-tech', 'Tech & Engineering'],
+      ['kd-product', 'Product'],
+      ['kd-mkt', 'Ads & Marketing'],
     ]);
     expect(await departments()).toEqual([
       { name: 'Ads & Marketing', hr_system_id: 'kd-mkt' },
@@ -162,7 +164,7 @@ describe('the scoped preview (API-403)', () => {
     expect(report.people).toEqual({ inKeka: PILOT_COUNT, create: PILOT_COUNT, link: 0, update: 0, unchanged: 0, review: 0, skip: 0 });
     const listed = report.items.map((i) => i.hrSystemId);
     for (const out of ['T-INTERN', 'T-PART', 'T-NEW', 'T-SHORT', 'S-BOSS', 'SWS-1', 'X-1']) expect(listed, out).not.toContain(out);
-    expect(report.items.find((i) => i.hrSystemId === 'T-01')).toMatchObject({ action: 'create', changes: ['department', 'manager'], flags: [] });
+    expect(report.items.find((i) => i.hrSystemId === 'T-01')).toMatchObject({ action: 'create', changes: ['department', 'manager'], flags: [], writes: true });
     expect(await written()).toEqual(before);
   });
 });
@@ -227,7 +229,9 @@ describe('the import (API-413)', () => {
     ];
     const result = await run();
     expect(result).toMatchObject({ created: 0, linked: 0, updated: 2, unchanged: PILOT_COUNT - 2, review: 1, failed: 0 });
-    expect(result.items).toMatchObject([{ hrSystemId: 'T-01', action: 'review', flags: ['override_manager'] }]);
+    expect(result.items).toMatchObject([{ hrSystemId: 'T-01', action: 'review', flags: ['override_manager'], writes: false }]);
+    // the flag stands on every check, and the preview says an import would write nothing for them
+    expect((await preview()).items.filter((i) => i.writes)).toEqual([]);
     expect(await person('T-01')).toMatchObject({ manager: 'FOUNDER' });
     expect(await person('T-02')).toMatchObject({ department: 'Product', manager: 'P-NEWMGR' });
     expect((await person('T-LINK'))!.id).toBe(org.reportB1.id);

@@ -44,6 +44,11 @@ export const PilotKekaSyncItem = z.strictObject({
   changes: z.array(z.enum(PILOT_KEKA_SYNC_CHANGES)),
   /** Why it needs a person's eye, as codes such as `department_unmatched`, `manager_unmatched`, `override_manager`. */
   flags: z.array(z.string().max(60)).max(10),
+  /**
+   * Whether an import would add, link or update this person (in an import's result: whether it did). A flag alone does not say:
+   * a new person may carry one and still be added, and one already here may carry it on every check with nothing to write.
+   */
+  writes: z.boolean(),
 });
 export type PilotKekaSyncItem = z.infer<typeof PilotKekaSyncItem>;
 
@@ -58,15 +63,16 @@ const PilotKekaScopeDepartment = z.strictObject({
   kekaId: z.string().max(100),
   name: z.string().max(200),
   departmentId: Id,
-  /** Working employees of that Keka department. */
-  working: Count,
 });
 
+/** API-412 reads Keka's departments only (it allows 50 requests a minute), so it counts nobody: the preview does. */
 export const PilotKekaScope = z.strictObject({ departments: z.array(PilotKekaScopeDepartment).max(20) });
 export type PilotKekaScope = z.infer<typeof PilotKekaScope>;
 
 /** One pilot department in the preview: who is in it in Keka, who is a member, and why the rest are not (they add up to `working`). */
 export const PilotKekaScopeReport = PilotKekaScopeDepartment.extend({
+  /** Working employees of that Keka department. */
+  working: Count,
   members: Count,
   excluded: z.strictObject({ intern: Count, partTime: Count, under3Months: Count }),
   /** Permanent, full-time people whose Keka `inProbation` flag says otherwise than the three-month rule. The flag is not used. */

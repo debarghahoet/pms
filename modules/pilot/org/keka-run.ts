@@ -117,6 +117,8 @@ export interface RunEntry {
   readonly action: RunAction;
   readonly changes: PilotKekaSyncItem['changes'];
   readonly flags: readonly string[];
+  /** A new person, or a link, department or manager applied. */
+  readonly writes: boolean;
 }
 
 export interface RunResult {
@@ -170,7 +172,7 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
 
   async function take(emp: KekaEmployee, role: PilotRole): Promise<RunEntry> {
     const info: EventInfo = { eventType: IMPORT_EVENT, hrSystemId: emp.id };
-    const done = (action: RunAction, changes: RunEntry['changes'] = [], flags: readonly string[] = []): RunEntry => ({ emp, role, action, changes, flags });
+    const done = (action: RunAction, changes: RunEntry['changes'] = [], flags: readonly string[] = [], writes = false): RunEntry => ({ emp, role, action, changes, flags, writes });
     const held = async (flag: string, summary: string): Promise<RunEntry> => {
       if (apply && state.logged.get(emp.id) !== flagKey([flag])) await record(ctx, info, 'needs_review', summary, { reason: flag });
       return done('review', [], [flag]);
@@ -203,7 +205,7 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
       remember({ id, hr_system_id: emp.id, work_email: email, status: 'active', suspended: 0, display_name: displayName, department_id: departmentId });
       if (managerId !== null) managerOf.set(id, managerId);
       const changes: RunEntry['changes'] = [...(departmentId === null ? [] : ['department' as const]), ...(managerId === null ? [] : ['manager' as const])];
-      return done(flags.length > 0 ? 'review' : 'create', changes, flags);
+      return done(flags.length > 0 ? 'review' : 'create', changes, flags, true);
     }
 
     const at = person;
@@ -224,7 +226,8 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
     remember({ ...at, hr_system_id: emp.id, department_id: newDepartment?.kind === 'found' ? newDepartment.id : at.department_id });
     if (changes.includes('manager') && manager !== null && manager !== 'unmatched') managerOf.set(at.id, manager.id);
     const flags = [...plan.flags, ...plan.skipped.map((field) => `override_${field}`)];
-    return done(flags.length > 0 ? 'review' : changes.length > 0 ? 'update' : plan.applied.includes('link') ? 'link' : 'unchanged', changes, flags);
+    // Not `plan.changes`: storing Keka's value beside a field set by hand is not an update of the person.
+    return done(flags.length > 0 ? 'review' : changes.length > 0 ? 'update' : plan.applied.includes('link') ? 'link' : 'unchanged', changes, flags, plan.applied.length > 0);
   }
 
   for (const { emp, role } of people.values()) {
@@ -236,7 +239,7 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
       // One person's failed write must not stop the rest; it is on the log, and the next run tries again.
       log.warn('keka.import_person_failed', { code: isAppError(e) ? e.code.toLowerCase() : 'error', reason: isAppError(e) ? e.reason : undefined });
       await record(ctx, { eventType: IMPORT_EVENT, hrSystemId: emp.id }, 'failed', 'This person could not be imported; run the import again.', {});
-      entries.push({ emp, role, action: 'failed', changes: [], flags: ['failed'] });
+      entries.push({ emp, role, action: 'failed', changes: [], flags: ['failed'], writes: false });
     }
     taken.add(emp.id);
   }
@@ -251,5 +254,6 @@ export function syncItem(e: RunEntry): PilotKekaSyncItem {
     action: e.action === 'failed' ? 'review' : e.action,
     changes: e.changes,
     flags: e.flags.slice(0, 10),
+    writes: e.writes,
   };
 }

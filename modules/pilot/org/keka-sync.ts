@@ -72,7 +72,7 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
   };
   for (const e of entries) add(syncItem(e));
   // A record that could not be read could be anyone, so it is named as that.
-  for (const e of keka.employees) if (e === null) add({ hrSystemId: '', displayName: '', action: 'skip', changes: [], flags: ['unreadable'] });
+  for (const e of keka.employees) if (e === null) add({ hrSystemId: '', displayName: '', action: 'skip', changes: [], flags: ['unreadable'], writes: false });
 
   // People here and linked to Keka who are no longer what the pilot brings in. Absent from the Working list: relieved
   // there (or never listed), and nothing else brings in an exit that arrived while Keka was refusing us. Listed but
@@ -82,7 +82,7 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
     for (const p of state.people) {
       if (p.hr_system_id === null || !stillHere(p.status)) continue;
       const flag = !working.has(p.hr_system_id) ? 'not_working_in_keka' : scope.size > 0 && !people.has(p.hr_system_id) ? 'left_pilot_scope' : null;
-      if (flag !== null) add({ hrSystemId: p.hr_system_id.slice(0, 100), displayName: p.display_name.slice(0, 200), action: 'review', changes: [], flags: [flag] });
+      if (flag !== null) add({ hrSystemId: p.hr_system_id.slice(0, 100), displayName: p.display_name.slice(0, 200), action: 'review', changes: [], flags: [flag], writes: false });
     }
   }
 

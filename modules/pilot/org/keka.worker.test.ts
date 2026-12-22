@@ -8,6 +8,7 @@ import { managerUpdateStmts } from './assign.ts';
 import { pilotOrgEndpoints } from './endpoints.ts';
 import { ingestKekaEvent, replayKekaEvent } from './keka.ts';
 import { createKekaClient, kekaConfig, KekaError, resetKekaTokenCache } from './keka-client.ts';
+import { kekaWebhookEnabled } from './keka-webhook.ts';
 import { asSystem, fakeKeka, type FakeKeka, KEKA_ENV, kekaEmployee } from './keka-fakes.ts';
 import { previewKekaSync } from './keka-sync.ts';
 
@@ -159,6 +160,26 @@ describe('beside persona sign-in', () => {
     expect(kekaConfig({ ...KEKA_ENV, ENVIRONMENT: 'production' })).not.toBeNull();
     expect(kekaConfig({ ...KEKA_ENV, ENVIRONMENT: 'staging' })).not.toBeNull(); // no access code: no persona sign-in
     expect(kekaConfig({ ...KEKA_ENV, ...persona, PERSONA_ACCESS_CODE: '  ' })).not.toBeNull();
+  });
+
+  it('opens only for an admin run on staging, when told to in exactly those words', async () => {
+    const persona = { ENVIRONMENT: 'staging', PERSONA_ACCESS_CODE: 'a-code' };
+    const open = { ...KEKA_ENV, ...persona, KEKA_ON_WITH_PERSONA: 'import-only' };
+    expect(kekaConfig(open, 'admin_import')).not.toBeNull();
+    // the webhook and the replay ask for the ordinary configuration
+    expect(kekaConfig(open)).toBeNull();
+    expect(kekaWebhookEnabled({ ...open, KEKA_WEBHOOK_KEY: 'k'.repeat(40) })).toBe(false);
+    for (const value of [undefined, '', 'true', 'Import-Only', 'import-only ']) expect(kekaConfig({ ...open, KEKA_ON_WITH_PERSONA: value }, 'admin_import'), String(value)).toBeNull();
+
+    const keka = fakeKeka();
+    const admin = { ...(await org.ctx(org.admin)), env: open };
+    expect((await previewKekaSync(admin, { fetch: keka.fetch })).dryRun).toBe(true);
+    await expect(previewKekaSync({ ...admin, env: { ...KEKA_ENV, ...persona } }, { fetch: keka.fetch })).rejects.toMatchObject({ details: { refusal: 'keka_not_configured' } });
+    await env.DB.prepare(
+      `INSERT INTO pilot_keka_event (id, event_id, event_type, hr_system_id, status, summary, details_json, received_at, processed_at)
+       VALUES ('00000000-0000-4000-8000-0000000000e1', 'keka:e1', 'employee.updated', 'K-REPLAY', 'failed', 's', '{}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')`,
+    ).run();
+    await expect(replayKekaEvent(admin, '00000000-0000-4000-8000-0000000000e1', { fetch: keka.fetch })).rejects.toMatchObject({ details: { refusal: 'keka_not_configured' } });
   });
 });
 
@@ -405,6 +426,31 @@ describe('who the webhook brings in', () => {
   });
 });
 
+describe("an outsider's exit", () => {
+  const OUTSIDE = "Outside the pilot's departments: nothing changed.";
+  it.each([
+    ['K-OUT-SERVING', 'employee.exited', false],
+    ['K-OUT-GONE', 'employee.exited', true],
+    ['K-OUT-LATE', 'employee.updated', true],
+  ])('%s (%s, relieved %s) is one applied line and nothing else', async (id, event, relieved) => {
+    const keka = fakeKeka();
+    keka.employees.set(id, kekaEmployee(id, { department: 'Elsewhere', relieved }));
+    const people = (await rows(`SELECT id FROM person`)).length;
+    expect(await deliver(keka, event, id)).toMatchObject({ status: 'applied', summary: OUTSIDE });
+    const events = await eventsFor(id);
+    expect(events).toHaveLength(1);
+    expect(JSON.parse(events[0]!.details_json)).toMatchObject({ outOfScope: true });
+    expect(await rows(`SELECT id FROM person`)).toHaveLength(people);
+  });
+
+  it("is what a member who was never brought in gets too: their notice period is no one's to review", async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-OUT-MEMBER', kekaEmployee('K-OUT-MEMBER', { department: 'Engineering' }));
+    expect(await deliver(keka, 'employee.exited', 'K-OUT-MEMBER')).toMatchObject({ status: 'applied', summary: OUTSIDE });
+    expect(await personBy('K-OUT-MEMBER')).toBeUndefined();
+  });
+});
+
 describe('a write that races another request', () => {
   const join = async (keka: FakeKeka, id: string, manager: string, department = 'Engineering') => {
     keka.employees.set(id, kekaEmployee(id, { department, reportsTo: manager }));
@@ -620,6 +666,17 @@ describe('exits', () => {
     const back = await deliver(keka, 'employee.updated', 'K-400');
     expect(back.status).toBe('needs_review');
     expect((await personBy('K-400'))!.status).toBe('exited');
+  });
+
+  it('still deactivates a relieved person who is here by work address alone', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-BYMAIL', kekaEmployee('K-BYMAIL', { department: 'Engineering' }));
+    await deliver(keka, 'employee.added', 'K-BYMAIL');
+    const { id } = (await personBy('K-BYMAIL'))!;
+    await env.DB.prepare(`UPDATE person SET hr_system_id = NULL, version = version + 1 WHERE id = ?1`).bind(id).run();
+    keka.employees.set('K-BYMAIL', kekaEmployee('K-BYMAIL', { relieved: true }));
+    expect((await deliver(keka, 'employee.exited', 'K-BYMAIL')).status).toBe('applied');
+    expect((await rows<{ status: string }>(`SELECT status FROM person WHERE id = ?1`, id))[0]!.status).toBe('exited');
   });
 
   it('records a relieved person who was never here as nothing to do', async () => {

@@ -4,7 +4,7 @@
 import { AppError } from '@pms/platform/errors';
 import { log } from '@pms/platform/log';
 import { forbidden, type WsContext } from '@pms/workspace';
-import { createKekaClient, type KekaClientOptions, kekaConfig, KekaError } from './keka-client.ts';
+import { createKekaClient, type KekaClient, type KekaClientOptions, kekaConfig, KekaError } from './keka-client.ts';
 import { type KekaDepartment, type KekaEmployee, parseKekaDepartment, parseKekaEmployee } from './keka-employee.ts';
 
 /** 20 pages of 200 is 4000 people. */
@@ -21,21 +21,15 @@ export interface KekaSnapshot {
   readonly employeesTruncated: boolean;
 }
 
+export type KekaDepartmentList = Pick<KekaSnapshot, 'departments' | 'departmentsTruncated'>;
+
 /** Admin only; refuses `keka_not_configured` and `keka_forbidden` as a 409. */
-export async function readKeka(ctx: WsContext, options: KekaClientOptions = {}): Promise<KekaSnapshot> {
+async function reading<T>(ctx: WsContext, options: KekaClientOptions, read: (client: KekaClient) => Promise<T>): Promise<T> {
   if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
-  const config = kekaConfig(ctx.env);
+  const config = kekaConfig(ctx.env, 'admin_import');
   if (config === null) throw new AppError('CONFLICT_STATE', { details: { refusal: 'keka_not_configured' }, reason: 'keka_not_configured' });
-  const client = createKekaClient(config, options);
   try {
-    const departments = await client.list('/hris/departments', MAX_DEPARTMENT_PAGES);
-    const employees = await client.list('/hris/employees?employmentStatus=Working', MAX_EMPLOYEE_PAGES);
-    return {
-      departments: departments.items.map(parseKekaDepartment).filter((d): d is KekaDepartment => d !== null && !d.archived),
-      employees: employees.items.map(parseKekaEmployee),
-      departmentsTruncated: departments.truncated,
-      employeesTruncated: employees.truncated,
-    };
+    return await read(createKekaClient(config, options));
   } catch (e) {
     if (e instanceof KekaError) {
       log.warn('keka.read_failed', { code: `keka_${e.code}`, ...(e.status === undefined ? {} : { status: e.status }) });
@@ -45,3 +39,21 @@ export async function readKeka(ctx: WsContext, options: KekaClientOptions = {}):
     throw e;
   }
 }
+
+async function departmentList(client: KekaClient): Promise<KekaDepartmentList> {
+  const departments = await client.list('/hris/departments', MAX_DEPARTMENT_PAGES);
+  return {
+    departments: departments.items.map(parseKekaDepartment).filter((d): d is KekaDepartment => d !== null && !d.archived),
+    departmentsTruncated: departments.truncated,
+  };
+}
+
+/** The departments alone, for choosing the pilot's. */
+export const readKekaDepartments = (ctx: WsContext, options: KekaClientOptions = {}): Promise<KekaDepartmentList> => reading(ctx, options, departmentList);
+
+export const readKeka = (ctx: WsContext, options: KekaClientOptions = {}): Promise<KekaSnapshot> =>
+  reading(ctx, options, async (client) => {
+    const departments = await departmentList(client);
+    const employees = await client.list('/hris/employees?employmentStatus=Working', MAX_EMPLOYEE_PAGES);
+    return { ...departments, employees: employees.items.map(parseKekaEmployee), employeesTruncated: employees.truncated };
+  });

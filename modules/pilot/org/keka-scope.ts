@@ -7,8 +7,7 @@ import { AppError } from '@pms/platform/errors';
 import { Budget } from '@pms/platform/quota';
 import { addDepartment, audit, prepare, type Stmt, wsAll, wsWrite, type WsContext } from '@pms/workspace';
 import type { KekaClientOptions } from './keka-client.ts';
-import { readKeka } from './keka-read.ts';
-import { workingIn } from './keka-sync.ts';
+import { readKekaDepartments } from './keka-read.ts';
 
 interface UnitRow {
   readonly id: string;
@@ -23,10 +22,11 @@ const SCOPE_LIMITS = { queries: 60, subrequests: 40 };
 const refuse = (refusal: string): AppError => new AppError('CONFLICT_STATE', { details: { refusal }, reason: refusal });
 
 export async function setPilotDepartments(ctx: WsContext, body: PilotKekaScopeBody, options: KekaClientOptions = {}): Promise<PilotKekaScope> {
-  const keka = await readKeka(ctx, options);
+  // The departments only: reading the employees too would be some twenty of Keka's 50 requests a minute.
+  const listed = await readKekaDepartments(ctx, options);
   const run: WsContext = { ...ctx, budget: new Budget(SCOPE_LIMITS) };
   const wanted = [...new Set(body.kekaDepartmentIds)].map((kekaId) => {
-    const found = keka.departments.find((d) => d.id === kekaId);
+    const found = listed.departments.find((d) => d.id === kekaId);
     if (found === undefined) throw refuse('keka_department_unknown');
     if (found.parentId !== null) throw refuse('keka_department_not_top_level');
     return { kekaId, name: found.name.trim().slice(0, 120) };
@@ -74,6 +74,6 @@ export async function setPilotDepartments(ctx: WsContext, body: PilotKekaScopeBo
   if (made.length > 0) await write(made.map((m) => setId(m.id, m.kekaId)), made.map((m) => m.id));
 
   return {
-    departments: wanted.map((w) => ({ kekaId: w.kekaId, name: w.name, departmentId: departmentOf.get(w.kekaId) as string, working: workingIn(keka, w.kekaId).length })),
+    departments: wanted.map((w) => ({ kekaId: w.kekaId, name: w.name, departmentId: departmentOf.get(w.kekaId) as string })),
   };
 }

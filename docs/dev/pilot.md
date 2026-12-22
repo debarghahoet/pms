@@ -111,8 +111,14 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 In place of the synthetic employees. The markers go in the message of the commit pushed to `pilot`.
 
 1. `[wipe pilot]` with `[seed pilot admins]`: the company, settings and the five HR and leadership personas only (`db/tools/seed.mjs --admins-only`).
-2. Sign in as the pilot admin, pick the pilot's departments, preview and import (People, Org tree). Keka is off while persona sign-in is on unless
-   the Keka company is a kekademo.com sandbox (`kekaOffForPersona`), so this step needs that decided first.
+2. Open Keka to the admin's run, in this order. Keka is off while persona sign-in is on (`kekaOffForPersona`), and staging keeps
+   persona sign-in, so this is the owner's call: while it is open, anyone with the shared access code can sign in as the admin
+   persona and read or import real employees. Do not leave it set.
+   1. Set the four `KEKA_*` API secrets (not `KEKA_WEBHOOK_KEY`: the webhook stays unmounted either way).
+   2. `wrangler secret put KEKA_ON_WITH_PERSONA --config apps/pms-web/wrangler.pilot.toml`, value exactly `import-only`.
+   3. Sign in as the pilot admin. On People, Org tree: Check Keka, tick the departments, Save, Check again, Import. Keka allows
+      50 requests a minute and each check or import is about 20, so wait a minute if it says Keka couldn't be read.
+   4. `wrangler secret delete KEKA_ON_WITH_PERSONA --config apps/pms-web/wrangler.pilot.toml`.
 3. `node tools/pilot-staging-personas.mjs --put`: points the personas at imported people (secret `PERSONA_EMAILS`, staging only; a key it leaves
    out behaves as before, and the two Marketing personas are listed only when mapped).
 4. `node tools/pilot-demo-kpis.mjs --out <file.sql>`, then apply the file with `wrangler d1 execute DB --remote`: demo KPIs and check-ins only.
@@ -149,7 +155,10 @@ Never run `[seed pilot]` on a staging holding real people: its guard refuses the
   - **Keka stays off beside persona sign-in.** On a build with persona sign-in (`ENVIRONMENT = "staging"` and a
     `PERSONA_ACCESS_CODE`, which is `pms-pilot`) the webhook is not mounted and API-403, 412 and 413 answer 409 `keka_not_configured`
     (`details.refusal`), whatever Keka secrets are set: anyone with the shared code would otherwise read or create real people.
-    The one exception is a `*.kekademo.com` sandbox `KEKA_COMPANY_URL`. Real Keka credentials belong on production only.
+    Two exceptions: a `*.kekademo.com` sandbox `KEKA_COMPANY_URL`; and, on a `staging` build only, the secret
+    `KEKA_ON_WITH_PERSONA = "import-only"`, which opens API-403, 412 and 413 (admin only; the webhook and API-404 stay off) for
+    the one-off import of "Staging with real people from Keka", and is deleted after it. Otherwise real Keka credentials belong
+    on production only.
     `KEKA_COMPANY_URL` must be `https://<company>.keka.com` or `.kekademo.com` (the bearer token goes nowhere else, and
     redirects are never followed).
   - **A 403 from Keka** (the API key lacks the "Employee And Org Information" scope) is its own error: the event is `failed`
@@ -186,7 +195,8 @@ Never run `[seed pilot]` on a staging holding real people: its guard refuses the
     headship is open. A failed guard is `CONFLICT_STALE`, recorded `failed` (500), and Keka's retry sees the new state.
     `pilot_org_override.keka_value` follows Keka on every event for a pinned field and is NULL when Keka agrees or says nothing.
   - **API-412** `POST /api/v1/pilot/org/keka/departments` (admin): makes the pilot's departments exactly the listed top-level
-    Keka departments (kept, linked by name, or created; the others are unlinked, nobody is moved).
+    Keka departments (kept, linked by name, or created; the others are unlinked, nobody is moved). It reads Keka's departments
+    only, so it returns no headcounts.
   - **API-413** `POST /api/v1/pilot/org/keka/import` (admin): creates, links and updates members and their managers, managers
     first, from the same plan as the preview. Never deactivates anyone, sends no email, and a second run changes nothing.
   - **API-403** `POST /api/v1/pilot/org/keka/sync-preview` (admin): a dry-run report of what the import would do, with counts for

@@ -5,7 +5,8 @@
 // The rules:
 // - New people are made through `provisionPerson`, so they can sign in (a Google address in ALLOWED_HD) like anyone added by an admin.
 //   Their invitation row is written with no mailer: nothing is emailed.
-// - Only the pilot's people are brought in (keka-membership.ts): someone not here by Keka id who is not a member changes nothing.
+// - Only the pilot's people are brought in (keka-membership.ts): someone not here by Keka id who is not a member changes nothing,
+//   and neither does an exit event for them. A relieved person found by work address alone is still deactivated.
 // - A person is matched on Keka's id (`hr_system_id`). The work address matches only a person with NO Keka id yet; someone
 //   already linked to a different Keka id is never re-linked.
 // - Departments are matched by Keka id only, never by name. Department and manager follow Keka unless an admin overrode that field (`pilot_org_override`): then the change is
@@ -190,16 +191,18 @@ export async function applyKekaEmployee(ctx: WsContext, kind: PilotKekaEventKind
   const subject = person === null ? undefined : person.id;
   let depts: DepartmentRow[] = [];
   let member = false;
-  if (!emp.relieved && kind !== 'exited') {
+  const outside = (): Promise<Outcome> => record(ctx, info, 'applied', "Outside the pilot's departments: nothing changed.", { outOfScope: true });
+  if (!emp.relieved) {
     depts = await departments(ctx);
     member = pilotMembership(emp, scopeIds(depts), ctx.today).member;
-    if (!member && (person === null || person.hr_system_id === null)) {
-      return record(ctx, info, 'applied', "Outside the pilot's departments: nothing changed.", { outOfScope: true });
-    }
+    // Not here by Keka id: only a member's joining or change is brought in. Their exit event changes nothing, member or not,
+    // and would otherwise queue a line for every notice served anywhere in the company.
+    if ((person === null || person.hr_system_id === null) && (kind === 'exited' || !member)) return outside();
   }
   if (clash) return record(ctx, info, 'needs_review', 'This work address already belongs to a person linked to a different Keka id.', { reason: 'email_linked_elsewhere' });
   if (emp.relieved) {
-    if (person === null) return record(ctx, info, 'applied', 'Relieved in Keka and not in the workspace: nothing to deactivate.');
+    // Someone here by work address only, with no Keka id yet, is still deactivated: they are here, and leaving them in is the worse mistake.
+    if (person === null) return outside();
     if (person.status === 'exited') return record(ctx, info, 'applied', 'Already deactivated.');
     if (kind !== 'exited') {
       return record(ctx, info, 'needs_review', 'Keka shows this person as relieved, but the event was not an exit.', { reason: 'exit_event_mismatch', personId: subject });
