@@ -24,6 +24,8 @@ export interface SeedPersona {
   readonly roles: readonly SeedPersonaRole[];
   /** `person.employee_number` of the seeded person the persona signs in as: one persona per person. */
   readonly employeeNumber: string;
+  /** Only in the picker, and only signs in, when the staging secret PERSONA_EMAILS maps its key to a person's work email. */
+  readonly mappedOnly?: true;
 }
 
 /** §A4.1a's table, in its order: at least these, covering every role in all three teams' loops. */
@@ -54,4 +56,13 @@ export const PERSONAS: readonly SeedPersona[] = [
   { key: 'on_notice', label: 'Tech Engineer 12, on notice', team: 'edge_cases', roles: [], employeeNumber: 'SYN-T112' },
   { key: 'pre_joiner', label: 'Tech Engineer 30, before their joining date', team: 'edge_cases', roles: [], employeeNumber: 'SYN-T130' },
   { key: 'exited', label: 'Tech Manager E, exited', team: 'edge_cases', roles: [], employeeNumber: 'SYN-T006' },
+];
+
+/**
+ * The pilot's personas with nobody in the seed: they are a real, imported person named by PERSONA_EMAILS (staging only), or nobody.
+ * Kept apart from PERSONAS, which the seed's tests check against the seeded people. `employeeNumber` only keeps the list's keys apart.
+ */
+export const MAPPED_PERSONAS: readonly SeedPersona[] = [
+  { key: 'marketing_member', label: 'Marketing member', team: 'marketing', roles: [], employeeNumber: 'MAPPED-marketing_member', mappedOnly: true },
+  { key: 'marketing_manager', label: 'Marketing manager', team: 'marketing', roles: [], employeeNumber: 'MAPPED-marketing_manager', mappedOnly: true },
 ];

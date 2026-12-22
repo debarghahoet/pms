@@ -61,4 +61,5 @@ OIDC_CLIENT_ID = "<set by deploy-pilot from OIDC_CLIENT_ID>"
 PRODUCT = "pilot"
 # Secrets (wrangler secret put --config apps/pms-web/wrangler.pilot.toml; never in files): CONTENT_KEK_V1,
 # COOKIE_KEY, SESSION_PEPPER, PERSONA_ACCESS_CODE (32+ characters), OIDC_CLIENT_SECRET, BOOTSTRAP_ADMIN_EMAIL.
+# Demo only, optional: PERSONA_EMAILS, JSON { personaKey: workEmail } so personas sign in as imported people (tools/pilot-staging-personas.mjs).
 # Optional Keka integration secrets: KEKA_CLIENT_ID, KEKA_CLIENT_SECRET, KEKA_API_KEY, KEKA_COMPANY_URL, KEKA_WEBHOOK_KEY.

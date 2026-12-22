@@ -58,6 +58,8 @@ export interface Bindings {
   BOOTSTRAP_ADMIN_EMAIL?: string;
   /** §A4.1a: staging only. With ENVIRONMENT = 'staging' it turns on the persona sign-in. */
   PERSONA_ACCESS_CODE?: string;
+  /** Staging only, a secret: JSON `{ personaKey: workEmail }`, the real people the personas sign in as (routes/personaEmails.ts). */
+  PERSONA_EMAILS?: string;
   /** §12.1, a var ("1"): which CONTENT_KEK_V<n> wraps new data keys. */
   KEK_CURRENT?: string;
   /**

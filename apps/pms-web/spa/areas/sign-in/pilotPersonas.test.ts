@@ -35,10 +35,13 @@ const SEEDED: Persona[] = [
   persona('tech_manager', 'tech'),
   persona('tech_engineer', 'tech'),
   persona('exited', 'edge_cases'),
+  persona('marketing_head', 'marketing'),
+  persona('marketing_manager', 'marketing'),
+  persona('marketing_member', 'marketing'),
 ];
 
 describe('the pilot persona list', () => {
-  it('keeps the seven personas, in the pilot order, and drops the rest', () => {
+  it("keeps the pilot's personas, in the pilot order, and drops the rest", () => {
     expect(personasFor(SEEDED, 'pilot').map((p) => p.key)).toEqual([...PILOT_PERSONAS]);
   });
 
@@ -53,10 +56,11 @@ describe('the pilot persona list', () => {
     expect(groupsOf(SEEDED, 'full').flatMap((g) => g.personas)).toHaveLength(SEEDED.length);
   });
 
-  it('groups what is left: Tech, Product, then the admin under HR and administration, each in the pilot order', () => {
+  it('groups what is left: Tech, Product, Marketing, then the admin under HR and administration, each in the pilot order', () => {
     expect(groupsOf(SEEDED, 'pilot').map((g) => [g.title, g.personas.map((p) => p.key)])).toEqual([
       ['Tech', ['tech_engineer', 'tech_manager', 'tech_head']],
       ['Product', ['product_member', 'product_reviewer', 'product_head']],
+      ['Marketing', ['marketing_member', 'marketing_manager', 'marketing_head']],
       ['HR and administration', ['hr_admin_a']],
     ]);
   });
@@ -66,6 +70,6 @@ describe('the pilot persona list', () => {
     await openApp('/sign-in', signedOut({ 'GET /auth/personas': () => json(list) }), 'pilot');
     act(() => fireEvent.click(document.querySelector('[data-component="select"] button') as HTMLElement));
     const options = within(screen.getByRole('listbox')).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['tech_engineer label', 'tech_manager label', 'tech_head label', 'product_member label', 'product_reviewer label', 'product_head label', 'Pilot admin']);
+    expect(options.map((o) => o.textContent)).toEqual(['tech_engineer label', 'tech_manager label', 'tech_head label', 'product_member label', 'product_reviewer label', 'product_head label', 'marketing_member label', 'marketing_manager label', 'marketing_head label', 'Pilot admin']);
   });
 });

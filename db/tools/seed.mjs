@@ -4,6 +4,8 @@
 //                                           it is in that range, else the seed's default. The demo is read against the real clock, so it
 //                                           has to be seeded on the day it is shown: meetings, goals and reviews are all dated from it.
 //   npm run db:seed -- --people-only        a brand-new workspace: departments and people only, no goals, targets, 1:1s, feedback, reviews or cycles
+//   npm run db:seed -- --admins-only        the company, settings and the five People Operations and Leadership personas only, for a staging that
+//                                           will hold real people imported from Keka (seed-content.sql then holds just the data key)
 //   npm run db:seed -- --require-content    fails if CONTENT_KEK_V<n> and KEK_CURRENT are not in the environment
 //   npm run db:seed -- --pilot --pilot-bulk  also the fuller demo: every other member of Tech, Product and Marketing (seed-pilot-bulk.sql)
 //   npm run db:seed -- --pilot              the KPI-and-feedback pilot's demo layer as well (pilot branch only): seed-pilot.sql, sealed, applied
@@ -18,6 +20,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { COMPANY_SETTINGS_SEED } from '@pms/contracts/config';
 import { readSources } from '../../tools/config-load.ts';
+import { dataKeyMarker, writeAdmins } from '../seed/admins.ts';
 import { buildSeed } from '../seed/build.ts';
 import { pilotBulkStatements, pilotStatements } from '../seed/pilot-sql.ts';
 import { EARLIEST_AS_OF, LATEST_AS_OF } from '../seed/org.ts';
@@ -32,17 +35,25 @@ const { values } = parseArgs({
     'require-content': { type: 'boolean', default: false },
     'apply-local': { type: 'boolean', default: false },
     'people-only': { type: 'boolean', default: false },
+    'admins-only': { type: 'boolean', default: false },
     pilot: { type: 'boolean', default: false },
     'pilot-bulk': { type: 'boolean', default: false },
   },
 });
 
+if (values['admins-only'] && (values.pilot || values['pilot-bulk'] || values['people-only'])) {
+  console.error('seed: --admins-only goes on its own: it writes no pilot layer and no other people');
+  process.exit(1);
+}
 const out = resolve(repoRoot, values.out);
 mkdirSync(join(out, 'people'), { recursive: true });
 /** Today's date in IST (UTC+05:30), when the seed supports it: the demo's "today" is the day it is built, unless one was asked for. */
 const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 const asOf = values['as-of'] ?? (todayIst >= EARLIEST_AS_OF && todayIst <= LATEST_AS_OF ? todayIst : undefined);
-const seed = await buildSeed({ sources: readSources(repoRoot), ...(asOf ? { asOf } : {}), ...(values['people-only'] ? { peopleOnly: true } : {}) });
+// admins-only is read against real people and the real clock, so its day is today whatever the demo's range is
+const seed = values['admins-only']
+  ? { asOf: values['as-of'] ?? todayIst, ops: writeAdmins().ops, files: [] }
+  : await buildSeed({ sources: readSources(repoRoot), ...(asOf ? { asOf } : {}), ...(values['people-only'] ? { peopleOnly: true } : {}) });
 
 const write = (name, lines) => {
   writeFileSync(join(out, name), `${lines.join('\n')}\n`);
@@ -55,7 +66,8 @@ const kek = currentKek(process.env);
 const contentPath = join(out, 'seed-content.sql');
 if (kek) {
   const at = `${seed.asOf}T03:30:00.000Z`; // 09:00 IST on the as-of day
-  const sealer = await seedSealer(kek, seed.ops, COMPANY_SETTINGS_SEED.calendar.performanceYearStartMonth, at);
+  const sealedOps = values['admins-only'] ? [dataKeyMarker(seed.asOf)] : seed.ops;
+  const sealer = await seedSealer(kek, sealedOps, COMPANY_SETTINGS_SEED.calendar.performanceYearStartMonth, at);
   files.push(write('seed-content.sql', [SYNTHETIC_ONLY_GUARD, ...sealer.header, ...(await tierStatements(seed.ops, 'content', sealer.seal))]));
 } else {
   rmSync(contentPath, { force: true });
@@ -78,7 +90,7 @@ if (values.pilot) {
   rmSync(pilotPath, { force: true });
 }
 for (const f of seed.files) writeFileSync(join(out, 'people', f.name), f.text);
-console.log(`${join(values.out, 'people')}: ${seed.files.map((f) => f.name).join(', ')}`);
+if (seed.files.length > 0) console.log(`${join(values.out, 'people')}: ${seed.files.map((f) => f.name).join(', ')}`);
 
 if (values['apply-local']) {
   for (const file of files) {

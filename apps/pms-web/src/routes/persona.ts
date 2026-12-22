@@ -2,11 +2,12 @@
 // holds. Nothing reaches D1 before the sign-in limit and the access code pass (AZ-13): a wrong code is a log line.
 import {
   codeMatches,
-  employeeNumberOf,
   type Ineligible,
+  listedPersonas,
   loadPrincipal,
   newSessionId,
   type PersonaDirectory,
+  personaPersonId,
   personaSignIn,
   personaStepUp,
   sessionIdHash,
@@ -27,6 +28,7 @@ import {
   setSessionCookie,
   setUiHintFor,
 } from '../http';
+import { mappedEmails } from './personaEmails';
 import { googleConfigured } from './google';
 
 /** The global lock answers MAINTENANCE (§7.2); the person's own state, 403 with the outcome page to show (09 §4.1). */
@@ -64,7 +66,7 @@ export function personaRoutes(personas: PersonaDirectory, googleServed: boolean)
       rateLimit('RL_SIGNIN', addressKey),
       async (c) => {
         const body: PersonaList = {
-          items: personas.list.map(({ key, label, team, roles }) => ({ key, label, team, roles: [...roles] })),
+          items: listedPersonas(personas.list, mappedEmails(c.env)).map(({ key, label, team, roles }) => ({ key, label, team, roles: [...roles] })),
           googleSignIn: googleServed && googleConfigured(c.env),
         };
         return c.json(body);
@@ -86,17 +88,19 @@ export function personaRoutes(personas: PersonaDirectory, googleServed: boolean)
           throw new AppError('UNAUTHENTICATED', { reason: 'persona_code_wrong' });
         }
         const persona = personas.byKey(body.key);
-        if (persona === undefined) throw new AppError('VALIDATION_FAILED', { details: { fields: ['key'] }, reason: 'persona_unknown' });
+        const email = persona === undefined ? undefined : mappedEmails(c.env).get(persona.key);
+        // a persona that exists only through the map is as unknown as any other key while unmapped
+        if (persona === undefined || (persona.mappedOnly === true && email === undefined)) throw new AppError('VALIDATION_FAILED', { details: { fields: ['key'] }, reason: 'persona_unknown' });
         const pepper = secret(c, 'SESSION_PEPPER');
         const sid = newSessionId();
         const ctx = { sessionIdHash: await sessionIdHash(sid, pepper), now: c.var.now, origin: await origin(c) };
         if (body.mode === 'login') {
-          const result = await personaSignIn(c.env.DB, persona, ctx, c.var.budget);
+          const result = await personaSignIn(c.env.DB, persona, ctx, c.var.budget, email);
           if (!result.ok) throw refused(result.outcome);
         } else {
           const p = await currentSession(c, pepper);
           // A Google session can't step up here, and a persona session only as its own persona (§A4.1a).
-          const own = p.via === 'persona' && (await employeeNumberOf(c.env.DB, p.personId, c.var.budget)) === persona.employeeNumber;
+          const own = p.via === 'persona' && (await personaPersonId(c.env.DB, persona, email, c.var.budget)) === p.personId;
           if (!own) throw new AppError('FORBIDDEN', { reason: 'step_up_other_persona' });
           await personaStepUp(c.env.DB, p, persona.key, ctx, c.var.budget);
         }

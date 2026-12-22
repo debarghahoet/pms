@@ -106,6 +106,20 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   unassigned) stamps a `manager` override with the reason `Placed by the org tree`, so Keka's manager no longer wins for that person. It
   is not a pin: the next pod change still moves them. A manager set by hand (any other reason) is a pin the tree leaves alone.
 
+## Staging with real people from Keka
+
+In place of the synthetic employees. The markers go in the message of the commit pushed to `pilot`.
+
+1. `[wipe pilot]` with `[seed pilot admins]`: the company, settings and the five HR and leadership personas only (`db/tools/seed.mjs --admins-only`).
+2. Sign in as the pilot admin, pick the pilot's departments, preview and import (People, Org tree). Keka is off while persona sign-in is on unless
+   the Keka company is a kekademo.com sandbox (`kekaOffForPersona`), so this step needs that decided first.
+3. `node tools/pilot-staging-personas.mjs --put`: points the personas at imported people (secret `PERSONA_EMAILS`, staging only; a key it leaves
+   out behaves as before, and the two Marketing personas are listed only when mapped).
+4. `node tools/pilot-demo-kpis.mjs --out <file.sql>`, then apply the file with `wrangler d1 execute DB --remote`: demo KPIs and check-ins only.
+   It refuses a database without the seeded admin personas, and needs the pilot's `CONTENT_KEK_V1`.
+
+Never run `[seed pilot]` on a staging holding real people: its guard refuses them.
+
 ## Production pilot (`pms-pilot-prod`), Org tree, and Keka webhook (20 Dec 2026)
 
 - **`pms-pilot` = staging/demo; `pms-pilot-prod` = clean production.** `apps/pms-web/wrangler.pilot-prod.toml` and

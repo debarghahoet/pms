@@ -15,10 +15,22 @@ export interface PersonaGroup {
 }
 
 /** The pilot's personas, in the picker's order (pilot branch). The admin persona has the pilot's own label. */
-export const PILOT_PERSONAS = ['tech_engineer', 'tech_manager', 'tech_head', 'product_member', 'product_reviewer', 'product_head', 'hr_admin_a'] as const;
+export const PILOT_PERSONAS = [
+  'tech_engineer',
+  'tech_manager',
+  'tech_head',
+  'product_member',
+  'product_reviewer',
+  'product_head',
+  // the Marketing member and manager are listed only when the server maps them to a real person (PERSONA_EMAILS)
+  'marketing_member',
+  'marketing_manager',
+  'marketing_head',
+  'hr_admin_a',
+] as const;
 const PILOT_ADMIN = { key: 'hr_admin_a', label: 'Pilot admin' } as const;
 
-/** In the pilot's build the list is only its seven personas, in that order; the full product's list is whole. */
+/** In the pilot's build the list is only its own personas, in that order; the full product's list is whole. */
 export function personasFor(personas: readonly Persona[], product: Product = PRODUCT): Persona[] {
   if (product !== 'pilot') return [...personas];
   const found = PILOT_PERSONAS.flatMap((key) => personas.filter((persona) => persona.key === key));
