@@ -112,12 +112,14 @@ jobs:
           exit 1
 
   # The demo data (synthetic people, personas, KPIs, notes, ratings, self feedback), loaded after a deploy only when the pushed
-  # commit's message says [seed pilot]; it also wipes first only when the message says [wipe pilot]. A workflow can be started
+  # commit's message says [seed pilot]; it also wipes first only when the message says [wipe pilot]. The marker [seed pilot admins]
+  # instead loads only the company, settings and five HR and leadership personas, for a staging that holds real people imported from Keka
+  # (it wins when both are there, so nothing synthetic is loaded beside them). A workflow can be started
   # by hand only from the default branch, and nothing of the pilot goes there, so the commit message is the switch: every load
   # is a commit in the pilot branch's history. The files are idempotent and their guards refuse a real person or a changed key.
   seed:
     needs: deploy
-    if: contains(github.event.head_commit.message, '[seed pilot]')
+    if: contains(github.event.head_commit.message, '[seed pilot]') || contains(github.event.head_commit.message, '[seed pilot admins]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: pilot
@@ -216,6 +218,7 @@ jobs:
       # The synthetic base, then the pilot layer (--pilot). The pilot's content (KPI descriptions, notes, ratings, self feedback) is
       # sealed, so the content key is required: a pilot without it would have KPIs and no words.
       - name: Write the seed files, the synthetic base and the pilot layer
+        if: ${{ !contains(github.event.head_commit.message, '[seed pilot admins]') }}
         env:
           CONTENT_KEK_V1: ${{ secrets.PILOT_CONTENT_KEK_V1 }}
           KEK_CURRENT: '1'
@@ -228,6 +231,7 @@ jobs:
           npm run db:seed -- --out "$RUNNER_TEMP/seed" --require-content --pilot --pilot-bulk
 
       - name: Apply the seed to pms-pilot, plain tier, content tier, then the pilot layer
+        if: ${{ !contains(github.event.head_commit.message, '[seed pilot admins]') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -240,8 +244,37 @@ jobs:
           apply "$RUNNER_TEMP/seed/seed-pilot-bulk.sql"
           echo "### Pilot seeded: $(ls "$RUNNER_TEMP/seed" | grep -c '\.sql$') SQL files applied" >> "$GITHUB_STEP_SUMMARY"
 
+      # Admins only: the five personas and the data key the demo KPIs will be sealed with (tools/pilot-demo-kpis.mjs).
+      - name: Write the seed files, the five admin personas only
+        if: contains(github.event.head_commit.message, '[seed pilot admins]')
+        env:
+          CONTENT_KEK_V1: ${{ secrets.PILOT_CONTENT_KEK_V1 }}
+          KEK_CURRENT: '1'
+        run: |
+          set -euo pipefail
+          if [ -z "$CONTENT_KEK_V1" ]; then
+            echo "::error::The environment secret PILOT_CONTENT_KEK_V1 isn't set; the seed lays down the content data key with it."
+            exit 1
+          fi
+          npm run db:seed -- --out "$RUNNER_TEMP/seed" --require-content --admins-only
+
+      - name: Apply the admin seed to pms-pilot
+        if: contains(github.event.head_commit.message, '[seed pilot admins]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          apply() { npx wrangler d1 execute DB --remote --config "$PILOT_CONFIG" --yes --file "$1"; }
+          apply "$RUNNER_TEMP/seed/seed-plain.sql"
+          apply "$RUNNER_TEMP/seed/seed-content.sql"
+          npx wrangler d1 execute pms-pilot --remote --config "$PILOT_CONFIG" --json \
+            --command "SELECT count(*) AS n FROM person" > "$RUNNER_TEMP/people.json"
+          echo "### Pilot seeded with the admin personas only: $(jq '.[0].results[0].n' "$RUNNER_TEMP/people.json") people" >> "$GITHUB_STEP_SUMMARY"
+
       # Read-only; counts only.
       - name: Count what the pilot layer made
+        if: ${{ !contains(github.event.head_commit.message, '[seed pilot admins]') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
