@@ -20,7 +20,13 @@ export function readStaging(sql) {
     env: env(),
   });
   if (res.status !== 0) throw new Error(`wrangler d1 execute failed (${res.status ?? res.signal})\n${res.stderr ?? ''}`);
-  const parsed = JSON.parse(res.stdout);
+  let parsed;
+  try {
+    parsed = JSON.parse(res.stdout);
+  } catch {
+    // never the parser's own message: it quotes what it read, and that holds people
+    throw new Error('wrangler d1 execute answered something that is not JSON');
+  }
   if (!Array.isArray(parsed) || !Array.isArray(parsed[0]?.results)) throw new Error('unexpected wrangler --json output');
   return parsed[0].results;
 }
