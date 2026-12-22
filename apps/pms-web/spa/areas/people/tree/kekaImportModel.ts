@@ -1,13 +1,31 @@
 // What the Keka import's screen works out from the server's answers: the words of a row and of the result, and how many an import would
 // bring in. Pure, so it is tested without a page.
-import type { PilotKekaSyncItem } from '@pms/contracts/api';
+import type { PilotKekaImportResult, PilotKekaSyncItem, PilotKekaSyncReport } from '@pms/contracts/api';
 import { PEOPLE } from '../copy.ts';
-import type { PilotKekaImportResult, PilotKekaPreviewReport } from './kekaContract.ts';
 
 const W = PEOPLE.tree.kekaImport;
 
 /** What an import writes: new people, people linked to their Keka record, and changed ones. */
-export const importCount = (report: PilotKekaPreviewReport): number => report.people.create + report.people.link + report.people.update;
+export const importCount = (report: PilotKekaSyncReport): number => report.people.create + report.people.link + report.people.update;
+
+/** Flags on a row the import holds back or only reports: such a row writes nothing, so it alone gives the import nothing to do. */
+const WRITES_NOTHING: ReadonlySet<string> = new Set([
+  'left_pilot_scope',
+  'not_working_in_keka',
+  'email_linked_elsewhere',
+  'rehire',
+  'missing_email_or_name',
+  'email_domain_not_allowed',
+  'unreadable',
+]);
+
+/**
+ * Whether the import has anything to do. The server counts a person with any flag as `review`, even one it would add or change (a new
+ * member whose manager isn't here is still added), so a row needing a look counts unless all its flags hold it back.
+ */
+export const hasImportWork = (report: Pick<PilotKekaSyncReport, 'people' | 'items'>): boolean =>
+  report.people.create + report.people.link + report.people.update > 0 ||
+  report.items.some((item) => item.action === 'review' && !item.flags.every((flag) => WRITES_NOTHING.has(flag)));
 
 export interface KekaRow {
   /** Keka's id can be empty for a record that couldn't be read, so the row is keyed by its place too. */

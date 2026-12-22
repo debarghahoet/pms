@@ -1,13 +1,12 @@
 // @vitest-environment happy-dom
 // The Keka import on the org tree through the fake Worker (pilot build): nothing is read until asked; the departments in the pilot and
 // their save; the check's table; the import and its result; what is disabled and why; and view-as. Synthetic people, named by role.
-import { PILOT_ORG_ENDPOINTS, type PilotKekaSyncItem } from '@pms/contracts/api';
+import { PILOT_KEKA_ENDPOINTS, PILOT_ORG_ENDPOINTS, type PilotKekaImportResult, type PilotKekaSyncItem, type PilotKekaSyncReport } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, fakeId, on, signedIn } from '../../../testing/fakeWorker.ts';
 import { PEOPLE } from '../copy.ts';
 import { ADMIN, departmentsOf, open, posts, usePeopleTestSetup } from '../fixtures.ts';
-import { KEKA_IMPORT_ENDPOINTS, type PilotKekaImportResult, type PilotKekaPreviewReport } from './kekaContract.ts';
 
 vi.hoisted(() => {
   vi.stubEnv('MODE', 'staging');
@@ -38,7 +37,7 @@ const item = (hrSystemId: string, displayName: string, action: PilotKekaSyncItem
   flags: [],
   ...more,
 });
-const REPORT: PilotKekaPreviewReport = {
+const REPORT: PilotKekaSyncReport = {
   generatedAt: '2026-12-23T05:30:00.000Z',
   truncated: false,
   dryRun: true,
@@ -67,11 +66,11 @@ const RESULT: PilotKekaImportResult = {
   items: [item('k9', 'Tech Engineer D', 'review', { flags: ['rehire'] })],
 };
 
-const workerOf = (report: () => PilotKekaPreviewReport = () => REPORT, more: ReturnType<typeof on> = {}, session: Parameters<typeof signedIn>[0] = ADMIN) =>
+const workerOf = (report: () => PilotKekaSyncReport = () => REPORT, more: ReturnType<typeof on> = {}, session: Parameters<typeof signedIn>[0] = ADMIN) =>
   signedIn(session, {
     ...departmentsOf([]),
     ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })),
-    ...on(KEKA_IMPORT_ENDPOINTS['API-403'], report),
+    ...on(PILOT_KEKA_ENDPOINTS['API-403'], report),
     ...more,
   });
 const card = (name: string) => screen.getByRole('region', { name });
@@ -121,7 +120,7 @@ describe('the Keka import on the org tree', () => {
   it('ticks the departments in the pilot and saves exactly the ticks, then checks again', async () => {
     const worker = workerOf(
       () => REPORT,
-      on(KEKA_IMPORT_ENDPOINTS['API-412'], () => ({ departments: [] })),
+      on(PILOT_KEKA_ENDPOINTS['API-412'], () => ({ departments: [] })),
     );
     await check(worker);
     const picker = card(W.departments.heading);
@@ -142,10 +141,10 @@ describe('the Keka import on the org tree', () => {
 
   it('says what an import did and who needs a look, and checks again', async () => {
     let imported = false;
-    const after: PilotKekaPreviewReport = { ...REPORT, people: { ...REPORT.people, create: 0, update: 0, unchanged: 3, review: 0 }, items: [] };
+    const after: PilotKekaSyncReport = { ...REPORT, people: { ...REPORT.people, create: 0, update: 0, unchanged: 3, review: 0 }, items: [] };
     const worker = workerOf(
       () => (imported ? after : REPORT),
-      on(KEKA_IMPORT_ENDPOINTS['API-413'], () => {
+      on(PILOT_KEKA_ENDPOINTS['API-413'], () => {
         imported = true;
         return RESULT;
       }),
@@ -178,7 +177,7 @@ describe('the Keka import on the org tree', () => {
     ['keka_not_configured', "Keka isn't connected to this site yet."],
     ['keka_forbidden', "Keka refused the request. Check the API key's access in Keka."],
   ])('says %s in words', async (refusal, words) => {
-    const worker = workerOf(undefined, on(KEKA_IMPORT_ENDPOINTS['API-403'], () => apiError('CONFLICT_STATE', 409, { refusal })));
+    const worker = workerOf(undefined, on(PILOT_KEKA_ENDPOINTS['API-403'], () => apiError('CONFLICT_STATE', 409, { refusal })));
     await open('/people?view=tree', worker, W.idle);
     press(within(card(W.heading)).getByRole('button', { name: W.check }));
     expect((await within(card(W.heading)).findAllByText(words)).length).toBeGreaterThan(0);

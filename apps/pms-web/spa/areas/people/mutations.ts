@@ -2,8 +2,12 @@
 // reads what it changed again, and then calls `onDone`: what the screen says and closes is the screen's, so it is passed in.
 // A write that changes a person invalidates every read of the area (`PEOPLE_READS`).
 import {
+  PILOT_KEKA_ENDPOINTS,
   PILOT_ORG_ENDPOINTS,
   PILOT_SELF_FEEDBACK_ENDPOINTS,
+  type PilotKekaImportResult,
+  type PilotKekaScope,
+  type PilotKekaScopeBody,
   type PilotSfQuestion,
   type PilotSfQuestionUpdateBody,
   type PilotOrgPodDeleteResult,
@@ -25,7 +29,6 @@ import { PILOT_READS } from '../../shared/pilotKpis.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { useWrite } from '../../shared/write.ts';
 import { PEOPLE_READS, SF_QUESTIONS_KEY } from './queries.ts';
-import { KEKA_IMPORT_ENDPOINTS, type PilotKekaImportResult, type PilotKekaScope, type PilotKekaScopeBody } from './tree/kekaContract.ts';
 
 type Done<TData, TVariables> = (data: TData, variables: TVariables) => void | Promise<void>;
 type Person = { readonly id: string };
@@ -252,7 +255,7 @@ export const KEKA_PREVIEW_KEY = ['keka-preview'] as const;
 export const kekaPreviewQuery = (api: ApiClient) =>
   queryOptions({
     queryKey: KEKA_PREVIEW_KEY,
-    queryFn: async ({ signal }) => (await api.request(KEKA_IMPORT_ENDPOINTS['API-403'], { idempotencyKey: newIdempotencyKey(), signal })).data,
+    queryFn: async ({ signal }) => (await api.request(PILOT_KEKA_ENDPOINTS['API-403'], { idempotencyKey: newIdempotencyKey(), signal })).data,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 30 * 60_000,
   });
@@ -262,10 +265,10 @@ const KEKA_READS = [...PEOPLE_READS, KEKA_PREVIEW_KEY] as const;
 /** Makes the pilot's departments exactly the ticked ones (API-412). */
 export const useSaveKekaDepartments = (onDone?: Done<PilotKekaScope, PilotKekaScopeBody>) =>
   useWrite(
-    (api, body: PilotKekaScopeBody, idempotencyKey) => api.request(KEKA_IMPORT_ENDPOINTS['API-412'], { body, idempotencyKey }).then((answer) => answer.data),
+    (api, body: PilotKekaScopeBody, idempotencyKey) => api.request(PILOT_KEKA_ENDPOINTS['API-412'], { body, idempotencyKey }).then((answer) => answer.data),
     { invalidates: KEKA_READS, ...(onDone === undefined ? {} : { onDone }) },
   );
 
 /** Adds and updates the pilot's people from Keka (API-413). No email is sent. */
 export const useKekaImport = (): UseMutationResult<PilotKekaImportResult, Error, void> =>
-  useWrite((api, _none: void, idempotencyKey) => api.request(KEKA_IMPORT_ENDPOINTS['API-413'], { body: {}, idempotencyKey }).then((answer) => answer.data), { invalidates: KEKA_READS });
+  useWrite((api, _none: void, idempotencyKey) => api.request(PILOT_KEKA_ENDPOINTS['API-413'], { body: {}, idempotencyKey }).then((answer) => answer.data), { invalidates: KEKA_READS });

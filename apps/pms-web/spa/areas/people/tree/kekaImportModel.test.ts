@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PEOPLE } from '../copy.ts';
-import { kekaRows, resultLine, scopeChanged } from './kekaImportModel.ts';
+import { hasImportWork, kekaRows, resultLine, scopeChanged } from './kekaImportModel.ts';
 
 const W = PEOPLE.tree.kekaImport;
 const result = { created: 0, linked: 0, updated: 0, unchanged: 0, review: 0, failed: 0, items: [], truncated: false };
@@ -29,6 +29,19 @@ describe('the Keka import words', () => {
   it('never leaves a row of an import that needs a look or failed without a note', () => {
     const failed = { hrSystemId: 'a', displayName: 'Tech Engineer A', action: 'create' as const, changes: [], flags: [] };
     expect(kekaRows([failed], W.notFinished)[0]?.note).toBe(W.notFinished);
+    // the server sends a failed write as `review` with the flag `failed`, and a refused new person with provisionPerson's reason
+    const flagged = (flag: string) => ({ hrSystemId: 'b', displayName: 'Tech Engineer B', action: 'review' as const, changes: [], flags: [flag] });
+    expect(kekaRows([flagged('failed')], W.notFinished)[0]?.note).toBe(W.flags.failed);
+    expect(kekaRows([flagged('email_domain_not_allowed')], W.notFinished)[0]?.note).toBe(W.flags.email_domain_not_allowed);
+  });
+
+  it('has work to do for a flagged person the import still adds, and none for one it only reports', () => {
+    const people = { inKeka: 1, create: 0, link: 0, update: 0, unchanged: 0, review: 1, skip: 0 };
+    const row = (flags: string[]) => ({ hrSystemId: 'a', displayName: 'Tech Engineer A', action: 'review' as const, changes: [], flags });
+    expect(hasImportWork({ people, items: [row(['manager_unmatched'])] })).toBe(true);
+    expect(hasImportWork({ people, items: [row(['left_pilot_scope']), row(['rehire', 'unreadable'])] })).toBe(false);
+    expect(hasImportWork({ people: { ...people, review: 0, link: 1 }, items: [] })).toBe(true);
+    expect(hasImportWork({ people: { ...people, review: 0 }, items: [] })).toBe(false);
   });
 
   it('knows when the ticks differ from what is saved, in any order', () => {

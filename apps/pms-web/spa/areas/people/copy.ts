@@ -31,6 +31,7 @@ const REFUSALS = {
   keka_not_configured: "Keka isn't connected to this site yet.",
   keka_forbidden: "Keka refused the request. Check the API key's access in Keka.",
   keka_department_not_top_level: 'Only top-level Keka departments can be in the pilot.',
+  keka_department_unknown: 'Keka no longer lists one of those departments. Check Keka again.',
   head_not_found: 'That head is not an active person. Choose another.',
 } as const;
 
@@ -733,6 +734,16 @@ export const PEOPLE = {
         unreadable: "Keka's record couldn't be read.",
         not_working_in_keka: 'Keka no longer lists them as working.',
         left_pilot_scope: "They're no longer in the pilot's teams in Keka.",
+        // the import's own: a write that didn't go through, and why a new person couldn't be added (provisionPerson's refusals)
+        failed: "This one didn't go through. Import again to retry.",
+        email_invalid: "Keka's work email for them isn't a valid address.",
+        email_domain_not_allowed: "Their work email isn't in a domain that can sign in here.",
+        email_in_use: 'Someone here already has their work email.',
+        name_invalid: "Keka's name for them can't be used here.",
+        designation_invalid: "Keka's designation for them can't be used here.",
+        joining_date_invalid: "Keka's joining date for them can't be read.",
+        department_not_found: 'Their department here no longer exists.',
+        manager_not_found: 'Their manager here is no longer active.',
       } as Readonly<Record<string, string>>,
       otherFlag: 'Check them in Keka.',
       notFinished: "This one didn't go through. Check them in Keka.",

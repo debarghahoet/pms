@@ -1,18 +1,18 @@
 // Keka's top-level departments, ticked where the pilot takes its people from them. Saving makes the pilot's departments exactly the ticks.
+import type { PilotKekaSyncReport } from '@pms/contracts/api';
 import { Button, Card, Checkbox, CheckboxGroup, InlineMessage, SkeletonBar, toast } from '@pms/ui';
 import { type ReactNode, useId, useState } from 'react';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { PEOPLE } from '../copy.ts';
 import { refusalMessage } from '../errors.ts';
 import { useSaveKekaDepartments } from '../mutations.ts';
-import type { PilotKekaPreviewReport } from './kekaContract.ts';
 import { scopeChanged } from './kekaImportModel.ts';
 import styles from './orgTree.module.css';
 
 const W = PEOPLE.tree.kekaImport.departments;
 
 export interface KekaDepartmentsCardProps {
-  report: PilotKekaPreviewReport | undefined;
+  report: PilotKekaSyncReport | undefined;
   isReading: boolean;
   viewOnly: boolean;
 }

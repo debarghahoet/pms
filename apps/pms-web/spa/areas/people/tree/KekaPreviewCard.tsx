@@ -1,19 +1,19 @@
 // What an import would do, and the import. The footer holds the actions, so they stay put while the lists scroll above them.
+import type { PilotKekaImportResult, PilotKekaSyncReport } from '@pms/contracts/api';
 import { Button, Card, InlineMessage } from '@pms/ui';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useId } from 'react';
 import { viewOnlyProps } from '../../../shared/viewAs/index.ts';
 import { PEOPLE } from '../copy.ts';
 import { refusalMessage } from '../errors.ts';
-import type { PilotKekaImportResult, PilotKekaPreviewReport } from './kekaContract.ts';
-import { importCount } from './kekaImportModel.ts';
+import { hasImportWork, importCount } from './kekaImportModel.ts';
 import { KekaReport, KekaResult } from './KekaReport.tsx';
 import styles from './orgTree.module.css';
 
 const W = PEOPLE.tree.kekaImport;
 
 export interface KekaPreviewCardProps {
-  preview: UseQueryResult<PilotKekaPreviewReport>;
+  preview: UseQueryResult<PilotKekaSyncReport>;
   importing: UseMutationResult<PilotKekaImportResult, Error, void>;
   viewOnly: boolean;
   onCheck: () => void;
@@ -23,6 +23,7 @@ export function KekaPreviewCard({ preview, importing, viewOnly, onCheck }: KekaP
   const reasonId = useId();
   const report = preview.data;
   const count = report === undefined ? 0 : importCount(report);
+  const ready = report !== undefined && hasImportWork(report);
   const readFailed = preview.isError ? (refusalMessage(preview.error, W.failed) ?? W.failed) : null;
   const importFailed = importing.error === null ? null : (refusalMessage(importing.error, W.importFailed) ?? W.importFailed);
 
@@ -33,7 +34,7 @@ export function KekaPreviewCard({ preview, importing, viewOnly, onCheck }: KekaP
         size="sm"
         isPending={importing.isPending}
         pendingLabel={W.importing}
-        {...(viewOnly ? viewOnlyProps(viewOnly) : count === 0 ? { disabledReasonId: reasonId } : {})}
+        {...(viewOnly ? viewOnlyProps(viewOnly) : ready ? {} : { disabledReasonId: reasonId })}
         onPress={() => importing.mutate()}
       >
         {W.import(count)}
@@ -48,7 +49,7 @@ export function KekaPreviewCard({ preview, importing, viewOnly, onCheck }: KekaP
       >
         {report === undefined ? W.check : W.checkAgain}
       </Button>
-      {count === 0 && !viewOnly ? (
+      {!ready && !viewOnly ? (
         <span id={reasonId} className={styles.kekaQuiet}>
           {report === undefined ? W.checkFirst : W.nothing}
         </span>
