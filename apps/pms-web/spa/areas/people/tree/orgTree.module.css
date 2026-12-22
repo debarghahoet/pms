@@ -58,6 +58,30 @@
     }
   }
 
+  /* the Keka import's two cards: their parts 12 apart, and a footer of actions 8 apart that wraps on a phone */
+  .kekaBody {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .kekaFooter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .kekaLine,
+  .kekaQuiet {
+    margin-block: 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm-lh);
+    letter-spacing: var(--text-sm-tracking);
+  }
+  .kekaQuiet {
+    color: var(--color-text-muted);
+  }
+
   /* who moves where, in a confirm: rows 4 apart, one line each */
   .moves {
     display: grid;

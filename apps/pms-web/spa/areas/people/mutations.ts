@@ -19,12 +19,13 @@ import {
   type WsPeopleUpdate,
   type WsPeopleWritten,
 } from '@pms/contracts/api';
-import type { UseMutationResult } from '@tanstack/react-query';
-import type { ApiClient } from '../../apiClient.ts';
+import { queryOptions, type UseMutationResult } from '@tanstack/react-query';
+import { type ApiClient, newIdempotencyKey } from '../../apiClient.ts';
 import { PILOT_READS } from '../../shared/pilotKpis.ts';
 import { useWorkspace } from '../../shared/workspace.ts';
 import { useWrite } from '../../shared/write.ts';
 import { PEOPLE_READS, SF_QUESTIONS_KEY } from './queries.ts';
+import { KEKA_IMPORT_ENDPOINTS, type PilotKekaImportResult, type PilotKekaScope, type PilotKekaScopeBody } from './tree/kekaContract.ts';
 
 type Done<TData, TVariables> = (data: TData, variables: TVariables) => void | Promise<void>;
 type Person = { readonly id: string };
@@ -240,3 +241,31 @@ export const useSetMode = (onDone: (variables: { departmentId: string; mode: 'ow
       api.request(PILOT_SELF_FEEDBACK_ENDPOINTS['API-389'], { params: { id: variables.departmentId }, body: { mode: variables.mode }, idempotencyKey: key }).then((answer) => answer.data),
     (_data, variables) => onDone(variables),
   );
+
+// ---------------------------------------------------------------------------------------------------------------
+// The Keka import (pilot): which Keka departments are in the pilot, what an import would do, and the import.
+
+/** Outside `people` and `org` on purpose: one preview reads Keka some twenty times (it allows 50 a minute), so only the two writes below read it again. */
+export const KEKA_PREVIEW_KEY = ['keka-preview'] as const;
+
+/** The dry run (API-403). A read, though a POST, so it is here and not in queries.ts; it is asked for by a press and then kept. */
+export const kekaPreviewQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: KEKA_PREVIEW_KEY,
+    queryFn: async ({ signal }) => (await api.request(KEKA_IMPORT_ENDPOINTS['API-403'], { idempotencyKey: newIdempotencyKey(), signal })).data,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 30 * 60_000,
+  });
+
+const KEKA_READS = [...PEOPLE_READS, KEKA_PREVIEW_KEY] as const;
+
+/** Makes the pilot's departments exactly the ticked ones (API-412). */
+export const useSaveKekaDepartments = (onDone?: Done<PilotKekaScope, PilotKekaScopeBody>) =>
+  useWrite(
+    (api, body: PilotKekaScopeBody, idempotencyKey) => api.request(KEKA_IMPORT_ENDPOINTS['API-412'], { body, idempotencyKey }).then((answer) => answer.data),
+    { invalidates: KEKA_READS, ...(onDone === undefined ? {} : { onDone }) },
+  );
+
+/** Adds and updates the pilot's people from Keka (API-413). No email is sent. */
+export const useKekaImport = (): UseMutationResult<PilotKekaImportResult, Error, void> =>
+  useWrite((api, _none: void, idempotencyKey) => api.request(KEKA_IMPORT_ENDPOINTS['API-413'], { body: {}, idempotencyKey }).then((answer) => answer.data), { invalidates: KEKA_READS });

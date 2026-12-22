@@ -1,5 +1,5 @@
 // The org tree while it loads: the toolbar's department filter, and the tree's card with rows in the loaded rows' boxes (a head, its pods
-// and their people) beside the positions card, then the Keka card. The route's skeleton and the lazy boundary both draw it, so it is in the
+// and their people) beside the positions card, then the Keka cards. The route's skeleton and the lazy boundary both draw it, so it is in the
 // eager bundle: keep it small. It reads nothing.
 import type { WsPeopleDepartment } from '@pms/contracts/api';
 import { Card, DataTable, type DataTableColumn, FilterSelect, SkeletonBar, Toolbar, useSkeleton } from '@pms/ui';
@@ -32,6 +32,13 @@ const KEKA: readonly DataTableColumn<never>[] = [
   { id: 'when', header: W.keka.columns.when, cell: () => null },
 ];
 
+const KEKA_DEPARTMENTS: readonly DataTableColumn<never>[] = [{ id: 'department', header: W.kekaImport.columns.department, cell: () => null }];
+const KEKA_PEOPLE: readonly DataTableColumn<never>[] = [
+  { id: 'name', header: W.kekaImport.peopleColumns.name, width: '28%', cell: () => null },
+  { id: 'change', header: W.kekaImport.peopleColumns.change, width: '28%', cell: () => null },
+  { id: 'note', header: W.kekaImport.peopleColumns.note, cell: () => null },
+];
+
 /** The tree's rows as bars. */
 export function TreeRowsSkeleton(): ReactNode {
   const region = useSkeleton(true);
@@ -54,12 +61,12 @@ export interface OrgTreeSkeletonProps {
   selected?: string | undefined;
 }
 
-/** The whole view in its loading boxes: the same toolbar, rows and cards the loaded view has. */
-export function OrgTreeSkeleton({ departments, selected }: OrgTreeSkeletonProps): ReactNode {
+/** The chosen department's part in its loading boxes: the toolbar, the tree and the positions. */
+export function OrgTreeBodySkeleton({ departments, selected }: OrgTreeSkeletonProps): ReactNode {
   const shown = departments?.find((candidate) => candidate.id === selected) ?? (departments === undefined ? undefined : defaultDepartment(departments));
   const first = shown?.name ?? '—';
   return (
-    <Dash>
+    <>
       <Toolbar aria-label={W.department} end={<FilterSelect label={W.department} allLabel={first} options={[]} value={undefined} onChange={() => undefined} />} />
       <DashRow height="chart" columns="2-1">
         <Card as="section" fixed padding="sm" icon="users" heading={W.label} info={W.treeInfo}>
@@ -67,6 +74,23 @@ export function OrgTreeSkeleton({ departments, selected }: OrgTreeSkeletonProps)
         </Card>
         <Card as="section" fixed padding="sm" icon="clipboard" heading={W.positions.heading} info={W.positions.info}>
           <DataTable flush truncate caption={W.positions.caption} columns={POSITIONS} rows={[]} rowKey={() => ''} loading />
+        </Card>
+      </DashRow>
+    </>
+  );
+}
+
+/** The whole view in its loading boxes: the same toolbar, rows and cards the loaded view has. */
+export function OrgTreeSkeleton(props: OrgTreeSkeletonProps): ReactNode {
+  return (
+    <Dash>
+      <OrgTreeBodySkeleton {...props} />
+      <DashRow height="chart" columns="1-2">
+        <Card as="section" fixed padding="sm" icon="users" heading={W.kekaImport.departments.heading} info={W.kekaImport.departments.info}>
+          <DataTable flush truncate caption={W.kekaImport.departments.group} columns={KEKA_DEPARTMENTS} rows={[]} rowKey={() => ''} loading />
+        </Card>
+        <Card as="section" fixed padding="sm" icon="cycle" heading={W.kekaImport.heading} info={W.kekaImport.info}>
+          <DataTable flush truncate caption={W.kekaImport.peopleCaption} columns={KEKA_PEOPLE} rows={[]} rowKey={() => ''} loading />
         </Card>
       </DashRow>
       <DashRow height="panel" columns="1">
