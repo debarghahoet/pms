@@ -51,7 +51,7 @@ export function KekaReport({ report }: { report: PilotKekaPreviewReport }): Reac
 }
 
 export function KekaResult({ result }: { result: PilotKekaImportResult }): ReactNode {
-  const rows = kekaRows(result.items);
+  const rows = kekaRows(result.items, W.notFinished);
   return (
     <>
       <InlineMessage variant={result.failed > 0 ? 'error' : 'info'} live>

@@ -95,6 +95,9 @@ describe('the Keka import on the org tree', () => {
     await open('/people?view=tree', worker, W.idle);
     expect(screen.getByText(PEOPLE.tree.noDepartments)).toBeTruthy();
     expect(within(card(W.departments.heading)).getByText(W.departments.idle)).toBeTruthy();
+    const waiting = within(card(W.heading)).getByRole('button', { name: W.import(0) });
+    expect(waiting.getAttribute('aria-disabled')).toBe('true');
+    expect(reasonOf(waiting)).toContain(W.checkFirst);
     expect(posts(worker, PREVIEW)).toHaveLength(0);
   });
 
@@ -188,7 +191,9 @@ describe('the Keka import on the org tree', () => {
     const button = within(card(W.heading)).getByRole('button', { name: W.check });
     expect(button.getAttribute('aria-disabled')).toBe('true');
     press(button);
-    expect(within(card(W.heading)).queryByRole('button', { name: /^Import/ })).toBeNull();
+    const importButton = within(card(W.heading)).getByRole('button', { name: W.import(0) });
+    expect(importButton.getAttribute('aria-disabled')).toBe('true');
+    press(importButton);
     expect([...posts(worker, PREVIEW), ...posts(worker, SCOPE), ...posts(worker, IMPORT)]).toHaveLength(0);
   });
 });

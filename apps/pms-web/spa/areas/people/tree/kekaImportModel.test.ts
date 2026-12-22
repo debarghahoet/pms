@@ -26,6 +26,11 @@ describe('the Keka import words', () => {
     expect(new Set(rows.map((row) => row.key)).size).toBe(2);
   });
 
+  it('never leaves a row of an import that needs a look or failed without a note', () => {
+    const failed = { hrSystemId: 'a', displayName: 'Tech Engineer A', action: 'create' as const, changes: [], flags: [] };
+    expect(kekaRows([failed], W.notFinished)[0]?.note).toBe(W.notFinished);
+  });
+
   it('knows when the ticks differ from what is saved, in any order', () => {
     expect(scopeChanged(['a', 'b'], ['b', 'a'])).toBe(false);
     expect(scopeChanged(['a'], ['a', 'b'])).toBe(true);

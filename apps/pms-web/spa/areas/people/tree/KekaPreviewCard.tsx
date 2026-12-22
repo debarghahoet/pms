@@ -28,18 +28,16 @@ export function KekaPreviewCard({ preview, importing, viewOnly, onCheck }: KekaP
 
   const footer = (
     <div className={styles.kekaFooter}>
-      {report === undefined ? null : (
-        <Button
-          variant="primary"
-          size="sm"
-          isPending={importing.isPending}
-          pendingLabel={W.importing}
-          {...(viewOnly ? viewOnlyProps(viewOnly) : count === 0 ? { disabledReasonId: reasonId } : {})}
-          onPress={() => importing.mutate()}
-        >
-          {W.import(count)}
-        </Button>
-      )}
+      <Button
+        variant="primary"
+        size="sm"
+        isPending={importing.isPending}
+        pendingLabel={W.importing}
+        {...(viewOnly ? viewOnlyProps(viewOnly) : count === 0 ? { disabledReasonId: reasonId } : {})}
+        onPress={() => importing.mutate()}
+      >
+        {W.import(count)}
+      </Button>
       <Button
         variant={report === undefined ? 'secondary' : 'quiet'}
         size="sm"
@@ -50,9 +48,9 @@ export function KekaPreviewCard({ preview, importing, viewOnly, onCheck }: KekaP
       >
         {report === undefined ? W.check : W.checkAgain}
       </Button>
-      {report !== undefined && count === 0 && !viewOnly ? (
+      {count === 0 && !viewOnly ? (
         <span id={reasonId} className={styles.kekaQuiet}>
-          {W.nothing}
+          {report === undefined ? W.checkFirst : W.nothing}
         </span>
       ) : null}
     </div>

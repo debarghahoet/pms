@@ -24,19 +24,22 @@ function changeWords(item: PilotKekaSyncItem): string {
   return item.changes.length === 0 ? action : `${action}: ${item.changes.map((change) => W.changes[change]).join(' and ')}`;
 }
 
-function noteWords(item: PilotKekaSyncItem): string {
-  if (item.flags.length === 0) return needsALook(item) ? W.otherFlag : '—';
+function noteWords(item: PilotKekaSyncItem, fallback: string | undefined): string {
+  if (item.flags.length === 0) return fallback ?? (needsALook(item) ? W.otherFlag : '—');
   return [...new Set(item.flags.map((flag) => W.flags[flag] ?? W.otherFlag))].join(' ');
 }
 
-/** The people an import would touch or that need a person's eye, those first; the unchanged are not listed. */
-export function kekaRows(items: readonly PilotKekaSyncItem[]): KekaRow[] {
+/**
+ * The people an import would touch or that need a person's eye, those first; the unchanged are not listed. `fallback` is the note of a row
+ * with no flag: an import's list holds only what needs a look or failed, so none of it may read as "nothing to say".
+ */
+export function kekaRows(items: readonly PilotKekaSyncItem[], fallback?: string): KekaRow[] {
   const shown = items.filter((item) => item.action !== 'unchanged');
   return [...shown.filter(needsALook), ...shown.filter((item) => !needsALook(item))].map((item, at) => ({
     key: `${at}-${item.hrSystemId}`,
     name: item.displayName === '' ? W.noName : item.displayName,
     change: changeWords(item),
-    note: noteWords(item),
+    note: noteWords(item, fallback),
   }));
 }
 
