@@ -21,8 +21,8 @@ import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
 const FOLDERS = [
   { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379 },
   { name: 'self-feedback', contracts: PILOT_SELF_FEEDBACK_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: selfFeedbackEndpoints, from: 380, to: 389 },
-  // the org folder serves the org tree (API-390 to API-402) and the Keka dry run and replay (API-403, API-404, pilot-keka.ts)
-  { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 404 },
+  // the org folder serves the org tree (API-390 to API-402) and the Keka preview, replay, departments and import (API-403, 404, 412, 413, pilot-keka.ts)
+  { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 413 },
   // the notifications (P12): the inbox, the email settings and the reminders run
   { name: 'notify', contracts: PILOT_NOTIFY_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: notifyEndpoints, from: 405, to: 411 },
 ] as const;

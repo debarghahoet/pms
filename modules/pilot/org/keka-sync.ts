@@ -1,194 +1,100 @@
-// "Sync from Keka", the dry run (API-403). An admin asks; this pulls Keka's departments and working employees (paged,
-// 200 a page) and reports what an apply WOULD do against this workspace: who it would create, link or update, which
-// departments Keka names that we don't have, and what needs a person's eye. It changes nothing and writes nothing
-// (not even an event). An apply is a separate, later step, which is why a person who can't be placed is a flag here, never a guess.
-//
-// The database is read once, in one batch, and mapped in memory, so the count of employees never costs queries.
-import type { PilotKekaSyncItem, PilotKekaSyncReport } from '@pms/contracts/api';
-import { AppError } from '@pms/platform/errors';
-import { log } from '@pms/platform/log';
-import { forbidden, prepare, wsRead, type WsContext } from '@pms/workspace';
-import { createKekaClient, type KekaClientOptions, kekaConfig, KekaError } from './keka-client.ts';
-import { type DepartmentRow, type KekaEmployee, matchDepartment, parseKekaDepartment, parseKekaEmployee } from './keka-employee.ts';
+// "Sync from Keka", the dry run (API-403). An admin asks; this reads Keka once and the database once and reports what the
+// import (API-413) WOULD do with the pilot's people, department by department, and what needs a person's eye. It changes
+// nothing and writes nothing (not even an event). Only members and pilot managers are listed: the other thousands in Keka
+// are counted nowhere but in their own department's totals.
+import type { PilotKekaDepartmentChoice, PilotKekaScopeReport, PilotKekaSyncItem, PilotKekaSyncReport } from '@pms/contracts/api';
+import type { WsContext } from '@pms/workspace';
+import type { KekaClientOptions } from './keka-client.ts';
+import { type KekaEmployee, matchDepartment } from './keka-employee.ts';
+import { departmentIdsOf, pilotMembership, scopeIds, tenureMet } from './keka-membership.ts';
+import { type KekaSnapshot, readKeka } from './keka-read.ts';
+import { pilotPeople, readState, type RunState, runPilot, syncItem } from './keka-run.ts';
 
-/** 20 pages of 200 is 4000 people, inside Keka's 50 requests a minute. */
-const MAX_EMPLOYEE_PAGES = 20;
-const MAX_DEPARTMENT_PAGES = 5;
 const MAX_ITEMS = 1000;
 
-interface PersonRow {
-  readonly id: string;
-  readonly hr_system_id: string | null;
-  readonly work_email: string;
-  readonly status: string;
-  readonly suspended: number;
-  readonly display_name: string;
-  readonly department_id: string | null;
+/** People who are still part of the workspace, so their absence from Keka or from the pilot is news. */
+const stillHere = (status: string): boolean => status === 'active' || status === 'on_notice';
+
+/** Top-level departments, with how many Working employees each has, by name. */
+export function departmentChoices(keka: KekaSnapshot): PilotKekaDepartmentChoice[] {
+  return keka.departments
+    .flatMap((d) => (d.id === null || d.parentId !== null ? [] : [{ kekaId: d.id.slice(0, 100), name: d.name.slice(0, 200), working: workingIn(keka, d.id).length }]))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 500);
 }
 
-/** Who can be a manager here: the apply's rule (`managerFor`). */
-const canManage = (p: PersonRow): boolean => ['active', 'on_notice', 'pre_joining'].includes(p.status) && p.suspended === 0;
-/** People who are still part of the workspace, so a Keka list that lacks them is news. */
-const stillHere = (p: PersonRow): boolean => p.status === 'active' || p.status === 'on_notice';
+export function workingIn(keka: KekaSnapshot, kekaId: string): KekaEmployee[] {
+  return keka.employees.filter((e): e is KekaEmployee => e !== null && !e.relieved && departmentIdsOf(e).has(kekaId));
+}
+
+/** One row for each pilot department Keka still has. */
+function scopeReport(ctx: WsContext, keka: KekaSnapshot, state: RunState): PilotKekaScopeReport[] {
+  const rows: PilotKekaScopeReport[] = [];
+  for (const d of state.departments) {
+    const listed = d.hr_system_id === null ? undefined : keka.departments.find((k) => k.id === d.hr_system_id);
+    if (d.hr_system_id === null || listed === undefined) continue;
+    const excluded = { intern: 0, partTime: 0, under3Months: 0 };
+    let members = 0;
+    let probationFlagDisagrees = 0;
+    const working = workingIn(keka, d.hr_system_id);
+    for (const e of working) {
+      const { reason } = pilotMembership(e, new Set([d.hr_system_id]), ctx.today);
+      if (reason === undefined) members += 1;
+      else if (reason !== 'outside') excluded[reason] += 1;
+      // "In probation" in Keka should mean under three months by the pilot's rule, among the people that rule is for.
+      if (e.workerType === 1 && e.timeType === 1 && e.inProbation !== null && e.inProbation === tenureMet(e, ctx.today)) probationFlagDisagrees += 1;
+    }
+    rows.push({ kekaId: d.hr_system_id.slice(0, 100), name: listed.name.slice(0, 200), departmentId: d.id, working: working.length, members, excluded, probationFlagDisagrees });
+  }
+  return rows.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 20);
+}
 
 export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions = {}): Promise<PilotKekaSyncReport> {
-  if (!ctx.actor.isAdmin) throw forbidden('pilot_org_admin_only');
-  const config = kekaConfig(ctx.env);
-  if (config === null) throw new AppError('CONFLICT_STATE', { details: { refusal: 'keka_not_configured' }, reason: 'keka_not_configured' });
-  const client = createKekaClient(config, options);
-
-  let rawDepartments: { items: unknown[]; truncated: boolean };
-  let rawEmployees: { items: unknown[]; truncated: boolean };
-  try {
-    rawDepartments = await client.list('/hris/departments', MAX_DEPARTMENT_PAGES);
-    rawEmployees = await client.list('/hris/employees?employmentStatus=Working', MAX_EMPLOYEE_PAGES);
-  } catch (e) {
-    if (e instanceof KekaError) {
-      log.warn('keka.sync_preview_failed', { code: `keka_${e.code}`, ...(e.status === undefined ? {} : { status: e.status }) });
-      // A refusal that retrying cannot fix is a 409 the screen can read; everything else is the usual 502.
-      if (e.code === 'forbidden') throw new AppError('CONFLICT_STATE', { details: { refusal: 'keka_forbidden', keka: { status: e.status ?? 403 } }, reason: 'keka_forbidden' });
-      throw new AppError('UPSTREAM_UNAVAILABLE', { reason: `keka_${e.code}`, details: { keka: e.code } });
-    }
-    throw e;
-  }
-
-  const [unitRows, personRows, overrideRows, podRows, positionRows, lineRows] = await wsRead(ctx, [
-    prepare(ctx.db, `SELECT id, name, hr_system_id FROM org_unit WHERE kind = 'department' AND archived = 0`),
-    prepare(ctx.db, `SELECT id, hr_system_id, work_email, status, suspended, display_name, department_id FROM person`),
-    prepare(ctx.db, `SELECT person_id, field FROM pilot_org_override`),
-    prepare(ctx.db, `SELECT DISTINCT person_id FROM person_org_unit WHERE kind = 'pod' AND valid_to IS NULL`),
-    prepare(ctx.db, `SELECT DISTINCT person_id FROM pilot_position_assignment`),
-    prepare(
-      ctx.db,
-      `SELECT person_id, manager_person_id FROM reporting_line WHERE kind = 'primary' AND voided_at IS NULL
-          AND valid_from <= :today AND (valid_to IS NULL OR valid_to > :today)`,
-      { today: ctx.today },
-    ),
-  ]);
-  const units = (unitRows ?? []) as unknown as DepartmentRow[];
-  const people = (personRows ?? []) as unknown as PersonRow[];
-  const byHr = new Map(people.flatMap((p) => (p.hr_system_id === null ? [] : [[p.hr_system_id, p] as const])));
-  const byEmail = new Map(people.map((p) => [p.work_email.toLowerCase(), p] as const));
-  const overrides = new Map<string, Set<string>>();
-  for (const r of overrideRows ?? []) {
-    const set = overrides.get(String(r.person_id)) ?? new Set<string>();
-    set.add(String(r.field));
-    overrides.set(String(r.person_id), set);
-  }
-  const hasPodOrPosition = new Set([...(podRows ?? []), ...(positionRows ?? [])].map((r) => String(r.person_id)));
-  const managerOf = new Map((lineRows ?? []).map((r) => [String(r.person_id), String(r.manager_person_id)] as const));
-
-  /** The apply's cycle rule, from the lines read in this batch: making `managerId` the manager of `personId` loops when `personId` is already above them. */
-  const wouldLoop = (personId: string, managerId: string): boolean => {
-    let at: string | undefined = managerId;
-    for (let depth = 0; at !== undefined && depth < 100; depth += 1) {
-      if (at === personId) return true;
-      at = managerOf.get(at);
-    }
-    return false;
-  };
+  const keka = await readKeka(ctx, options);
+  const state = await readState(ctx);
+  const scope = scopeIds(state.departments);
+  const people = pilotPeople(keka.employees, scope, ctx.today);
+  const { entries } = await runPilot(ctx, people, state, false);
 
   // Departments.
-  const kekaDepartments = rawDepartments.items.map(parseKekaDepartment).filter((d) => d !== null && !d.archived);
   const missing: string[] = [];
   let matched = 0;
-  for (const d of kekaDepartments) {
-    if (d === null) continue;
-    const m = matchDepartment(units, { departmentId: d.id, departmentName: d.name });
-    if (m.kind === 'found') matched += 1;
+  for (const d of keka.departments) {
+    if (matchDepartment(state.departments, { departmentId: d.id, departmentName: d.name }).kind === 'found') matched += 1;
     else if (missing.length < 100) missing.push(d.name.slice(0, 120));
   }
 
-  // People.
-  const employees = rawEmployees.items.map(parseKekaEmployee);
-  const kekaIds = new Set(employees.flatMap((e) => (e === null ? [] : [e.id])));
   const counts = { create: 0, link: 0, update: 0, unchanged: 0, review: 0, skip: 0 };
   const items: PilotKekaSyncItem[] = [];
-  const add = (e: KekaEmployee | null, action: PilotKekaSyncItem['action'], changes: PilotKekaSyncItem['changes'], flags: string[]): void => {
-    counts[action] += 1;
-    if (action !== 'unchanged' && items.length < MAX_ITEMS) {
-      items.push({ hrSystemId: (e?.id ?? '').slice(0, 100), displayName: (e?.displayName ?? '').slice(0, 200), action, changes, flags: flags.slice(0, 10) });
-    }
+  const add = (item: PilotKekaSyncItem): void => {
+    counts[item.action] += 1;
+    if (item.action !== 'unchanged' && items.length < MAX_ITEMS) items.push(item);
   };
+  for (const e of entries) add(syncItem(e));
+  // A record that could not be read could be anyone, so it is named as that.
+  for (const e of keka.employees) if (e === null) add({ hrSystemId: '', displayName: '', action: 'skip', changes: [], flags: ['unreadable'] });
 
-  for (const e of employees) {
-    if (e === null) {
-      add(null, 'skip', [], ['unreadable']);
-      continue;
-    }
-    let person = byHr.get(e.id) ?? null;
-    let link = false;
-    if (person === null && e.email !== null) {
-      const mail = byEmail.get(e.email) ?? null;
-      if (mail !== null && mail.hr_system_id !== null) {
-        add(e, 'review', [], ['email_linked_elsewhere']);
-        continue;
-      }
-      if (mail !== null) {
-        person = mail;
-        link = true;
-      }
-    }
-    if (person !== null && person.status === 'exited') {
-      add(e, 'review', [], ['rehire']);
-      continue;
-    }
-
-    const dept = matchDepartment(units, e);
-    const flags: string[] = [];
-    const changes: ('department' | 'manager')[] = [];
-    if (dept.kind === 'unmatched') flags.push('department_unmatched');
-    if (dept.kind === 'unreadable') flags.push('department_unreadable');
-    // The apply's rule: a manager here who has left or is suspended is unmatched; one not here yet is fine while Keka lists them.
-    const hereManager = e.reportsToId === null ? null : (byHr.get(e.reportsToId) ?? null);
-    const managerKnown = e.reportsToId === null || (hereManager === null ? kekaIds.has(e.reportsToId) : canManage(hereManager));
-    if (!managerKnown) flags.push('manager_unmatched');
-
-    if (person === null) {
-      if (e.email === null || e.displayName === null) {
-        add(e, 'review', [], ['missing_email_or_name']);
-        continue;
-      }
-      if (dept.kind === 'found') changes.push('department');
-      if (e.reportsToId !== null && managerKnown && hereManager !== null) changes.push('manager');
-      add(e, flags.length > 0 ? 'review' : 'create', changes, flags);
-      continue;
-    }
-
-    const set = overrides.get(person.id) ?? new Set<string>();
-    if (dept.kind === 'found' && dept.id !== person.department_id) {
-      if (set.has('department')) flags.push('override_department');
-      else if (hasPodOrPosition.has(person.id) || set.has('pod') || set.has('position')) flags.push('department_move_blocked');
-      else changes.push('department');
-    }
-    const kekaManager = hereManager !== null && canManage(hereManager) ? hereManager : null;
-    if (kekaManager !== null && kekaManager.id !== managerOf.get(person.id)) {
-      if (set.has('manager')) flags.push('override_manager');
-      else if (wouldLoop(person.id, kekaManager.id)) flags.push('manager_cycle');
-      else changes.push('manager');
-    }
-    if (flags.length > 0) add(e, 'review', changes, flags);
-    else if (changes.length > 0) add(e, 'update', changes, flags);
-    else if (link) add(e, 'link', changes, flags);
-    else add(e, 'unchanged', changes, flags);
-  }
-
-  // People who are still here and linked to Keka, but absent from Keka's Working list: relieved there (or never listed). Nothing
-  // else brings in an exit that arrived while Keka was refusing us, so the report names them. Only when the list was read whole.
-  if (!rawEmployees.truncated) {
-    for (const p of people) {
-      if (p.hr_system_id === null || !stillHere(p) || kekaIds.has(p.hr_system_id)) continue;
-      counts.review += 1;
-      if (items.length < MAX_ITEMS) items.push({ hrSystemId: p.hr_system_id.slice(0, 100), displayName: p.display_name.slice(0, 200), action: 'review', changes: [], flags: ['not_working_in_keka'] });
+  // People here and linked to Keka who are no longer what the pilot brings in. Absent from the Working list: relieved
+  // there (or never listed), and nothing else brings in an exit that arrived while Keka was refusing us. Listed but
+  // neither a member nor a pilot manager: reported only. Both only when the list was read whole.
+  if (!keka.employeesTruncated) {
+    const working = new Set(keka.employees.flatMap((e) => (e === null ? [] : [e.id])));
+    for (const p of state.people) {
+      if (p.hr_system_id === null || !stillHere(p.status)) continue;
+      const flag = !working.has(p.hr_system_id) ? 'not_working_in_keka' : scope.size > 0 && !people.has(p.hr_system_id) ? 'left_pilot_scope' : null;
+      if (flag !== null) add({ hrSystemId: p.hr_system_id.slice(0, 100), displayName: p.display_name.slice(0, 200), action: 'review', changes: [], flags: [flag] });
     }
   }
 
   return {
     generatedAt: ctx.now,
-    truncated: rawDepartments.truncated || rawEmployees.truncated,
+    truncated: keka.departmentsTruncated || keka.employeesTruncated,
     dryRun: true,
-    departments: { inKeka: kekaDepartments.length, matched, missing },
-    people: { inKeka: employees.length, ...counts },
+    departments: { inKeka: keka.departments.length, matched, missing },
+    people: { inKeka: people.size, ...counts },
     items,
+    scope: scopeReport(ctx, keka, state),
+    managersFromOutside: [...people.values()].filter((p) => p.role === 'manager').length,
+    choices: departmentChoices(keka),
   };
 }

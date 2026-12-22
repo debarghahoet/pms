@@ -65,6 +65,11 @@ describe('the route table', () => {
     expect(PILOT_IDS).not.toContain('API-403'); // PILOT_ENDPOINTS is the KPI and self-feedback tables; the org and Keka tables are served beside it
   });
 
+  it('serves the pilot departments (API-412) and the import (API-413) in the pilot only', () => {
+    expect(ids('pilot')).toEqual(expect.arrayContaining(['API-412', 'API-413']));
+    for (const id of ['API-412', 'API-413']) expect(ids(undefined), id).not.toContain(id);
+  });
+
   it('serves the org tree (API-390 to API-402) in the pilot only', () => {
     const org = Object.keys(PILOT_ORG_ENDPOINTS);
     expect(org).toEqual(expect.arrayContaining(['API-390', 'API-401', 'API-402']));
@@ -82,10 +87,10 @@ describe('the route table', () => {
   it('lets a viewing admin reach every pilot id, API-370 to the last one, and nothing past it', () => {
     const pilot = [...Object.keys(PILOT_ENDPOINTS), ...Object.keys(PILOT_ORG_ENDPOINTS), ...Object.keys(PILOT_KEKA_ENDPOINTS), ...Object.keys(PILOT_NOTIFY_ENDPOINTS)];
     const last = Math.max(...pilot.map((id) => Number(id.slice(4))));
-    expect(last).toBe(411);
+    expect(last).toBe(413);
     for (let n = 370; n <= last; n += 1) expect(VIEW_AS_ROUTES.test(`API-${n}`), `API-${n}`).toBe(true);
     for (const id of pilot) expect(VIEW_AS_ROUTES.test(id), id).toBe(true);
-    for (const id of [`API-${last + 1}`, 'API-412', 'API-420', 'API-499', 'API-500', 'API-007', 'API-010']) expect(VIEW_AS_ROUTES.test(id), id).toBe(false);
+    for (const id of [`API-${last + 1}`, 'API-420', 'API-499', 'API-500', 'API-007', 'API-010']) expect(VIEW_AS_ROUTES.test(id), id).toBe(false);
   });
 
   it('keeps the persona sign-in under its own guards in pilot mode', () => {
@@ -203,6 +208,12 @@ describe('the pilot over HTTP', () => {
     expect((await errorOf(events)).code).toBe('FORBIDDEN');
     const count = await db.prepare('SELECT COUNT(*) AS n FROM pilot_kpi WHERE title = ?1').bind('Written while viewing').first<{ n: number }>();
     expect(count?.n).toBe(0);
+    // the pilot's departments (API-412) and the import (API-413) are writes, so the view-only rule refuses them first
+    for (const [path, body] of [['/api/v1/pilot/org/keka/departments', { kekaDepartmentIds: [] }], ['/api/v1/pilot/org/keka/import', {}]] as const) {
+      const refused = await send(path, sid, body);
+      expect(refused.status, path).toBe(403);
+      expect((await errorOf(refused)).details, path).toMatchObject({ guard: 'view_only' });
+    }
   });
 });
 

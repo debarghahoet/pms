@@ -1,5 +1,5 @@
 // The Keka integration's contracts (pilot branch only, never merged into main): the webhook Keka calls, and the admin's
-// dry-run "sync from Keka" report (API-403). Keka's real payload is three fields, `employeeIndentifier` (sic),
+// dry-run "sync from Keka" report (API-403), the pilot's department scope (API-412) and the import (API-413). Keka's real payload is three fields, `employeeIndentifier` (sic),
 // `eventType` and `subDomain`, form-encoded per its docs and JSON in its examples, so the webhook accepts both. All
 // exported names start with `Pilot` or `PILOT_` to avoid clashes in contracts' `export *`.
 import { z } from 'zod';
@@ -47,6 +47,37 @@ export const PilotKekaSyncItem = z.strictObject({
 });
 export type PilotKekaSyncItem = z.infer<typeof PilotKekaSyncItem>;
 
+/** How long a permanent, full-time employee must have been with us to be a pilot member (the owner's definition of "completed probation"). */
+export const PILOT_MIN_TENURE_MONTHS = 3;
+
+/** API-412: the Keka departments the pilot covers. Exactly this list: a department linked before and not named here is unlinked. */
+export const PilotKekaScopeBody = z.strictObject({ kekaDepartmentIds: z.array(z.string().trim().min(1).max(100)).max(20) });
+export type PilotKekaScopeBody = z.infer<typeof PilotKekaScopeBody>;
+
+const PilotKekaScopeDepartment = z.strictObject({
+  kekaId: z.string().max(100),
+  name: z.string().max(200),
+  departmentId: Id,
+  /** Working employees of that Keka department. */
+  working: Count,
+});
+
+export const PilotKekaScope = z.strictObject({ departments: z.array(PilotKekaScopeDepartment).max(20) });
+export type PilotKekaScope = z.infer<typeof PilotKekaScope>;
+
+/** One pilot department in the preview: who is in it in Keka, who is a member, and why the rest are not (they add up to `working`). */
+export const PilotKekaScopeReport = PilotKekaScopeDepartment.extend({
+  members: Count,
+  excluded: z.strictObject({ intern: Count, partTime: Count, under3Months: Count }),
+  /** Permanent, full-time people whose Keka `inProbation` flag says otherwise than the three-month rule. The flag is not used. */
+  probationFlagDisagrees: Count,
+});
+export type PilotKekaScopeReport = z.infer<typeof PilotKekaScopeReport>;
+
+/** A top-level Keka department the admin may put in the pilot. */
+export const PilotKekaDepartmentChoice = z.strictObject({ kekaId: z.string().max(100), name: z.string().max(200), working: Count });
+export type PilotKekaDepartmentChoice = z.infer<typeof PilotKekaDepartmentChoice>;
+
 export const PilotKekaSyncReport = z.strictObject({
   generatedAt: Instant,
   /** True when Keka had more records than this report reads (the page cap), so the counts are of the first part. */
@@ -69,8 +100,29 @@ export const PilotKekaSyncReport = z.strictObject({
   }),
   /** Everything but `unchanged`, at most 1000. */
   items: z.array(PilotKekaSyncItem).max(1000),
+  /** The pilot's departments; empty while none is chosen. `people` and `items` cover only members and pilot managers. */
+  scope: z.array(PilotKekaScopeReport).max(20),
+  /** Direct managers of members who are not members themselves, imported so their reports have someone to assign and rate. */
+  managersFromOutside: Count,
+  /** Every top-level Keka department, for the picker. */
+  choices: z.array(PilotKekaDepartmentChoice).max(500),
 });
 export type PilotKekaSyncReport = z.infer<typeof PilotKekaSyncReport>;
+
+/** API-413: what the import did. Each person is counted once: a person needing a look counts as `review` even if created. */
+export const PilotKekaImportResult = z.strictObject({
+  created: Count,
+  linked: Count,
+  updated: Count,
+  unchanged: Count,
+  review: Count,
+  failed: Count,
+  /** Only the people who need a look or failed (failed ones carry the flag `failed`). */
+  items: z.array(PilotKekaSyncItem).max(1000),
+  /** True when Keka or the run had more people than one run handles: run it again. */
+  truncated: z.boolean(),
+});
+export type PilotKekaImportResult = z.infer<typeof PilotKekaImportResult>;
 
 /** API-404: the new row's outcome, from re-processing one event row. */
 export const PilotKekaReplayResult = z.strictObject({ status: PilotKekaEventStatus, summary: z.string().max(300) });
@@ -80,4 +132,8 @@ export const PILOT_KEKA_ENDPOINTS = {
   'API-403': { id: 'API-403', method: 'POST', path: '/api/v1/pilot/org/keka/sync-preview', response: PilotKekaSyncReport },
   /** An admin re-processes one `failed` or `needs_review` event: Keka's current state for that employee is applied again. */
   'API-404': { id: 'API-404', method: 'POST', path: '/api/v1/pilot/org/keka/events/:id/replay', params: z.strictObject({ id: Id }), response: PilotKekaReplayResult },
+  /** Admin only: makes the pilot's departments exactly the named top-level Keka departments. */
+  'API-412': { id: 'API-412', method: 'POST', path: '/api/v1/pilot/org/keka/departments', body: PilotKekaScopeBody, response: PilotKekaScope },
+  /** Admin only: creates, links and updates the pilot's members and their managers. Deactivates nobody and sends no email. */
+  'API-413': { id: 'API-413', method: 'POST', path: '/api/v1/pilot/org/keka/import', body: z.strictObject({}), response: PilotKekaImportResult },
 } as const satisfies Record<string, WsEndpoint>;

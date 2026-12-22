@@ -4,11 +4,13 @@
 //
 // The rules:
 // - New people are made through `provisionPerson`, so they can sign in (a Google address in ALLOWED_HD) like anyone added by an admin.
+//   Their invitation row is written with no mailer: nothing is emailed.
+// - Only the pilot's people are brought in (keka-membership.ts): someone not here by Keka id who is not a member changes nothing.
 // - A person is matched on Keka's id (`hr_system_id`). The work address matches only a person with NO Keka id yet; someone
 //   already linked to a different Keka id is never re-linked.
-// - Department and manager follow Keka unless an admin overrode that field (`pilot_org_override`): then the change is
-//   skipped and Keka's value is kept beside the override for the admin to see. A department Keka names that we don't have,
-//   a manager we don't have, a move that would make a cycle, a department move that would strand a pod or position:
+// - Departments are matched by Keka id only, never by name. Department and manager follow Keka unless an admin overrode that field (`pilot_org_override`): then the change is
+//   skipped and Keka's value is kept beside the override for the admin to see. Two of the pilot's departments at once,
+//   a member's manager we don't have, a move that would make a cycle, a department move that would strand a pod or position:
 //   `needs_review`, nothing guessed, nothing created.
 // - A relieved person is deactivated by the core path (`deactivate`), with its last-admin guard and slash-and-reparent:
 //   reports move up. The last admin's exit goes to `needs_review`.
@@ -25,9 +27,10 @@ import { normalEmail, provisionPerson, type ProvisionPersonInput } from '@pms/ac
 import type { PilotKekaEventKind, PilotKekaEventStatus, PilotOverrideField } from '@pms/contracts/api';
 import { AppError, isAppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
-import { allowedDomains, audit, deactivate, noLoopGuard, prepare, type Stmt, stillActiveGuard, wsAll, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard } from '@pms/workspace';
+import { allowedDomains, audit, deactivate, invitationStmt, noLoopGuard, prepare, type Stmt, stillActiveGuard, wsAll, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard } from '@pms/workspace';
 import { managerUpdateStmts, unitAssignStmts } from './assign.ts';
-import { type DepartmentRow, type KekaEmployee, matchDepartment } from './keka-employee.ts';
+import type { DepartmentRow, KekaEmployee } from './keka-employee.ts';
+import { pilotDepartment, pilotMembership, scopeIds } from './keka-membership.ts';
 
 export interface EventInfo {
   readonly eventType: string;
@@ -44,7 +47,7 @@ export interface Outcome {
   readonly summary: string;
 }
 
-interface PersonRow {
+export interface PersonRow {
   readonly id: string;
   readonly status: string;
   readonly suspended: number;
@@ -183,9 +186,18 @@ function noStrandedWorkGuard(personId: string, departmentId: string | null): WsG
 /** Applies Keka's current state for one employee and records the event. Whatever it throws, the caller records `failed`. */
 export async function applyKekaEmployee(ctx: WsContext, kind: PilotKekaEventKind, emp: KekaEmployee, info: EventInfo): Promise<Outcome> {
   const { person, clash } = await findPerson(ctx, emp);
-  if (clash) return record(ctx, info, 'needs_review', 'This work address already belongs to a person linked to a different Keka id.', { reason: 'email_linked_elsewhere' });
 
   const subject = person === null ? undefined : person.id;
+  let depts: DepartmentRow[] = [];
+  let member = false;
+  if (!emp.relieved && kind !== 'exited') {
+    depts = await departments(ctx);
+    member = pilotMembership(emp, scopeIds(depts), ctx.today).member;
+    if (!member && (person === null || person.hr_system_id === null)) {
+      return record(ctx, info, 'applied', "Outside the pilot's departments: nothing changed.", { outOfScope: true });
+    }
+  }
+  if (clash) return record(ctx, info, 'needs_review', 'This work address already belongs to a person linked to a different Keka id.', { reason: 'email_linked_elsewhere' });
   if (emp.relieved) {
     if (person === null) return record(ctx, info, 'applied', 'Relieved in Keka and not in the workspace: nothing to deactivate.');
     if (person.status === 'exited') return record(ctx, info, 'applied', 'Already deactivated.');
@@ -197,33 +209,37 @@ export async function applyKekaEmployee(ctx: WsContext, kind: PilotKekaEventKind
   if (kind === 'exited') {
     return record(ctx, info, 'needs_review', 'An exit event, but Keka still shows this person as working.', { reason: 'exit_not_confirmed', personId: subject });
   }
-  if (person === null) return createPerson(ctx, emp, info);
+  if (person === null) return createPerson(ctx, emp, info, depts);
   if (person.status === 'exited') {
     return record(ctx, info, 'needs_review', 'Deactivated here but working in Keka again (a rehire?). Reactivate them by hand if so.', { reason: 'rehire', personId: subject });
   }
-  return updatePerson(ctx, emp, info, person);
+  return updatePerson(ctx, emp, info, person, depts, member);
 }
 
-async function createPerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo): Promise<Outcome> {
-  if (emp.email === null || emp.displayName === null) {
-    return record(ctx, info, 'needs_review', 'Keka has no work address or name for this person yet.', { reason: 'missing_email_or_name' });
-  }
-  const rows = await departments(ctx);
-  const manager = await managerFor(ctx, emp);
-  const flags: string[] = [];
-  const dept = matchDepartment(rows, emp);
-  if (dept.kind === 'unmatched') flags.push('department_unmatched');
-  if (dept.kind === 'unreadable') flags.push('department_unreadable');
-  if (manager === 'unmatched') flags.push('manager_unmatched');
-  const adminId = await nominalAdmin(ctx, null);
-  if (adminId === null) return record(ctx, info, 'needs_review', 'No admin exists to act for the system, so no one was created.', { reason: 'no_admin' });
+export interface NewFromKeka {
+  readonly departmentId: string | null;
+  readonly managerId: string | null;
+  readonly flags: readonly string[];
+}
 
-  const departmentId = dept.kind === 'found' ? dept.id : null;
-  const managerId = manager === null || manager === 'unmatched' ? null : manager.id;
+export type CreatedFromKeka =
+  | { readonly ok: true; readonly personId: string; readonly status: PilotKekaEventStatus; readonly summary: string }
+  | { readonly ok: false; readonly refusal: string };
+
+/** The line an admin reads when `provisionPerson` refuses someone. */
+export const refusedSummary = (refusal: string): string => `Not created: ${refusal.replace(/_/g, ' ')}.`;
+
+/**
+ * Makes one Keka employee a person, in one batch with their Keka id, their invitation row (no mailer: no email is sent),
+ * the event and the audit. `ctx.actor` is who it is recorded as requested by. The caller has checked there is an address
+ * and a name. A refusal writes nothing.
+ */
+export async function provisionFromKeka(ctx: WsContext, emp: KekaEmployee & { readonly email: string; readonly displayName: string }, info: EventInfo, at: NewFromKeka): Promise<CreatedFromKeka> {
+  const { departmentId, managerId, flags } = at;
   const input: ProvisionPersonInput = {
     workEmail: emp.email,
     displayName: emp.displayName,
-    employmentType: 'employee',
+    employmentType: emp.workerType === 2 ? 'intern' : 'employee',
     allowedDomains: allowedDomains(ctx.env),
     ...(emp.designation === null ? {} : { designation: emp.designation }),
     ...(emp.joinedOn === null ? {} : { joinedOn: emp.joinedOn }),
@@ -233,40 +249,69 @@ async function createPerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo):
   const fields = ['workEmail', 'displayName', ...(emp.designation === null ? [] : ['designation']), ...(departmentId === null ? [] : ['department']), ...(managerId === null ? [] : ['manager'])];
   const status: PilotKekaEventStatus = flags.length > 0 ? 'needs_review' : 'applied';
   const summary = flags.length > 0 ? `Created from Keka; needs a look: ${flags.join(', ')}.` : 'Created from Keka.';
-  const made = await provisionPerson(ctx.db, input, { ...systemAs(ctx, adminId) }, ({ personId }) => ({
+  const made = await provisionPerson(ctx.db, input, ctx, ({ personId }) => ({
     changes: [
       prepare(ctx.db, `UPDATE person SET hr_system_id = :h, updated_at = :now, version = version + 1 WHERE id = :id`, { h: emp.id, now: ctx.now, id: personId }),
+      invitationStmt(ctx, personId, normalEmail(emp.email), { sendState: 'not_configured', sentAt: null }),
       eventStmt(ctx, info, status, summary, { created: true, flags }),
     ],
     audit: ingestAudit(ctx, personId, fields),
   }));
-  if (!made.ok) return record(ctx, info, 'needs_review', `Not created: ${made.refusal.replace(/_/g, ' ')}.`, { reason: made.refusal });
-  return { status, summary };
+  return made.ok ? { ok: true, personId: made.personId, status, summary } : { ok: false, refusal: made.refusal };
 }
 
-async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, person: PersonRow): Promise<Outcome> {
-  const [overrideRows, podRows, positionRows, lineRows, headRows] = await wsRead(ctx, [
-    prepare(ctx.db, `SELECT field, keka_value FROM pilot_org_override WHERE person_id = :p`, { p: person.id }),
-    prepare(ctx.db, `SELECT 1 AS hit FROM person_org_unit WHERE person_id = :p AND kind = 'pod' AND valid_to IS NULL LIMIT 1`, { p: person.id }),
-    prepare(ctx.db, `SELECT 1 AS hit FROM pilot_position_assignment WHERE person_id = :p LIMIT 1`, { p: person.id }),
-    prepare(
-      ctx.db,
-      `SELECT manager_person_id FROM reporting_line WHERE person_id = :p AND kind = 'primary' AND voided_at IS NULL
-          AND valid_from <= :today AND (valid_to IS NULL OR valid_to > :today) ORDER BY valid_from DESC LIMIT 1`,
-      { p: person.id, today: ctx.today },
-    ),
-    prepare(
-      ctx.db,
-      `SELECT 1 AS hit FROM org_unit_head h JOIN org_unit u ON u.id = h.org_unit_id WHERE h.head_person_id = :p AND h.valid_to IS NULL AND u.kind = 'department' LIMIT 1`,
-      { p: person.id },
-    ),
-  ]);
-  const overrides = new Set((overrideRows ?? []).map((r) => String(r.field)));
-  const storedKeka = new Map((overrideRows ?? []).map((r) => [String(r.field), r.keka_value === null || r.keka_value === undefined ? null : String(r.keka_value)] as const));
+async function createPerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, depts: readonly DepartmentRow[]): Promise<Outcome> {
+  const { email, displayName } = emp;
+  if (email === null || displayName === null) {
+    return record(ctx, info, 'needs_review', 'Keka has no work address or name for this person yet.', { reason: 'missing_email_or_name' });
+  }
+  const manager = await managerFor(ctx, emp);
+  const flags: string[] = [];
+  const dept = pilotDepartment(depts, emp);
+  if (dept.kind === 'unreadable') flags.push('department_unreadable');
+  if (manager === 'unmatched') flags.push('manager_unmatched');
+  const adminId = await nominalAdmin(ctx, null);
+  if (adminId === null) return record(ctx, info, 'needs_review', 'No admin exists to act for the system, so no one was created.', { reason: 'no_admin' });
+
+  const made = await provisionFromKeka(systemAs(ctx, adminId), { ...emp, email, displayName }, info, {
+    departmentId: dept.kind === 'found' ? dept.id : null,
+    managerId: manager === null || manager === 'unmatched' ? null : manager.id,
+    flags,
+  });
+  if (!made.ok) return record(ctx, info, 'needs_review', refusedSummary(made.refusal), { reason: made.refusal });
+  return { status: made.status, summary: made.summary };
+}
+
+/** What an update is judged against: read once per event by the webhook, and once per run by the import and preview. */
+export interface UpdateFacts {
+  readonly departments: readonly DepartmentRow[];
+  /** The person's overrides: field to the Keka value stored beside it. */
+  readonly overrides: ReadonlyMap<string, string | null>;
+  /** They have a pod, a position or head a department. */
+  readonly holdsWork: boolean;
+  readonly currentManager: string | null;
+  /** Keka's manager as one of ours, `unmatched` when they should be here and are not, or null for no information. */
+  readonly manager: { readonly id: string } | 'unmatched' | null;
+  readonly wouldCycle: (managerId: string) => boolean | Promise<boolean>;
+}
+
+export interface UpdatePlan {
+  readonly changes: readonly Stmt[];
+  readonly guards: readonly WsGuard[];
+  readonly applied: readonly string[];
+  readonly skipped: readonly string[];
+  readonly flags: readonly string[];
+  readonly status: PilotKekaEventStatus;
+  readonly summary: string;
+  /** The fields the audit line names. */
+  readonly audited: readonly string[];
+}
+
+/** What Keka's current state changes on a person who exists. It writes nothing. */
+export async function planUpdate(ctx: WsContext, emp: KekaEmployee, person: PersonRow, facts: UpdateFacts): Promise<UpdatePlan> {
+  const { overrides, currentManager, departments: deptRows } = facts;
   // A department move would strand a pod, a position, or the headship of the department the person leaves.
-  const blocksDepartmentMove =
-    (podRows?.length ?? 0) > 0 || (positionRows?.length ?? 0) > 0 || (headRows?.length ?? 0) > 0 || overrides.has('pod') || overrides.has('position');
-  const currentManager = lineRows?.[0]?.manager_person_id === undefined ? null : String(lineRows[0].manager_person_id);
+  const blocksDepartmentMove = facts.holdsWork || overrides.has('pod') || overrides.has('position');
 
   const changes: Stmt[] = [];
   const applied: string[] = [];
@@ -281,14 +326,12 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   const guards: WsGuard[] = [];
   /** Keeps `keka_value` beside an override equal to what Keka says now, or NULL: written only when it differs from what is stored. */
   const keepKekaValue = (field: PilotOverrideField, value: string | null): void => {
-    if ((storedKeka.get(field) ?? null) !== (value === null ? null : value.slice(0, 200))) changes.push(kekaValueStmt(ctx, person.id, field, value));
+    if ((overrides.get(field) ?? null) !== (value === null ? null : value.slice(0, 200))) changes.push(kekaValueStmt(ctx, person.id, field, value));
   };
 
-  // Department. No department in Keka's answer is no information, never "remove it".
-  const deptRows = await departments(ctx);
-  const dept = matchDepartment(deptRows, emp);
-  if (dept.kind === 'unmatched') flags.push('department_unmatched');
-  else if (dept.kind === 'unreadable') flags.push('department_unreadable');
+  // Department. None of the pilot's in Keka's answer is no information, never "remove it".
+  const dept = pilotDepartment(deptRows, emp);
+  if (dept.kind === 'unreadable') flags.push('department_unreadable');
   const keka = dept.kind === 'found' ? dept.id : null;
   if (overrides.has('department')) {
     // The matched department's own name: it is what "Reset to Keka" resolves (by id, Keka id or name), whichever way it matched.
@@ -310,7 +353,7 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   }
 
   // Manager. Same: no `reportsTo` in Keka's answer changes nothing.
-  const manager = await managerFor(ctx, emp);
+  const { manager } = facts;
   if (manager === 'unmatched') flags.push('manager_unmatched');
   const kekaManager = manager === null || manager === 'unmatched' ? null : manager.id;
   if (overrides.has('manager')) {
@@ -318,7 +361,7 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
     keepKekaValue('manager', differs ? emp.reportsToId : null);
     if (differs) skipped.push('manager');
   } else if (kekaManager !== null && kekaManager !== currentManager) {
-    if (await wouldCycle(ctx, person.id, kekaManager)) {
+    if (await facts.wouldCycle(kekaManager)) {
       flags.push('manager_cycle');
     } else {
       changes.push(...managerUpdateStmts(ctx, person.id, kekaManager));
@@ -335,7 +378,42 @@ async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   const summary = parts.length === 0 ? 'Already up to date.' : `${parts.join('; ')}.`.replace(/^./, (c) => c.toUpperCase());
   const fields = [...applied.filter((f) => f !== 'link'), ...skipped];
   const audited = fields.length > 0 ? fields : applied.includes('link') ? ['link'] : [];
-  return record(ctx, info, status, summary, { applied, skippedOverrides: skipped, flags }, { personId: person.id, fields: audited, changes, guards });
+  return { changes, guards, applied, skipped, flags, status, summary, audited };
+}
+
+/** Writes an update plan and its event, audit and guards, in one batch. */
+export async function writeUpdate(ctx: WsContext, info: EventInfo, personId: string, plan: UpdatePlan): Promise<Outcome> {
+  return record(ctx, info, plan.status, plan.summary, { applied: plan.applied, skippedOverrides: plan.skipped, flags: plan.flags }, { personId, fields: plan.audited, changes: plan.changes, guards: plan.guards });
+}
+
+async function updatePerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, person: PersonRow, depts: readonly DepartmentRow[], member: boolean): Promise<Outcome> {
+  const [overrideRows, podRows, positionRows, lineRows, headRows] = await wsRead(ctx, [
+    prepare(ctx.db, `SELECT field, keka_value FROM pilot_org_override WHERE person_id = :p`, { p: person.id }),
+    prepare(ctx.db, `SELECT 1 AS hit FROM person_org_unit WHERE person_id = :p AND kind = 'pod' AND valid_to IS NULL LIMIT 1`, { p: person.id }),
+    prepare(ctx.db, `SELECT 1 AS hit FROM pilot_position_assignment WHERE person_id = :p LIMIT 1`, { p: person.id }),
+    prepare(
+      ctx.db,
+      `SELECT manager_person_id FROM reporting_line WHERE person_id = :p AND kind = 'primary' AND voided_at IS NULL
+          AND valid_from <= :today AND (valid_to IS NULL OR valid_to > :today) ORDER BY valid_from DESC LIMIT 1`,
+      { p: person.id, today: ctx.today },
+    ),
+    prepare(
+      ctx.db,
+      `SELECT 1 AS hit FROM org_unit_head h JOIN org_unit u ON u.id = h.org_unit_id WHERE h.head_person_id = :p AND h.valid_to IS NULL AND u.kind = 'department' LIMIT 1`,
+      { p: person.id },
+    ),
+  ]);
+  const found = await managerFor(ctx, emp);
+  const plan = await planUpdate(ctx, emp, person, {
+    departments: depts,
+    overrides: new Map((overrideRows ?? []).map((r) => [String(r.field), r.keka_value === null || r.keka_value === undefined ? null : String(r.keka_value)] as const)),
+    holdsWork: (podRows?.length ?? 0) > 0 || (positionRows?.length ?? 0) > 0 || (headRows?.length ?? 0) > 0,
+    currentManager: lineRows?.[0]?.manager_person_id === undefined ? null : String(lineRows[0].manager_person_id),
+    // Someone who is not a member (a manager from outside, or one who left the pilot's departments) need not have a manager here.
+    manager: found === 'unmatched' && !member ? null : found,
+    wouldCycle: (managerId) => wouldCycle(ctx, person.id, managerId),
+  });
+  return writeUpdate(ctx, info, person.id, plan);
 }
 
 /** Making `managerId` the manager of `personId` makes a cycle when `managerId` is already below them. */
