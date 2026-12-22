@@ -133,7 +133,7 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   - **Secrets** (Worker secrets, never in files): `KEKA_CLIENT_ID`, `KEKA_CLIENT_SECRET`, `KEKA_API_KEY`, `KEKA_COMPANY_URL`
     (`https://company.keka.com`, https only) and `KEKA_WEBHOOK_KEY` (our own random value, 32+ characters).
   - **Keka stays off beside persona sign-in.** On a build with persona sign-in (`ENVIRONMENT = "staging"` and a
-    `PERSONA_ACCESS_CODE`, which is `pms-pilot`) the webhook is not mounted and API-403 answers 409 `keka_not_configured`
+    `PERSONA_ACCESS_CODE`, which is `pms-pilot`) the webhook is not mounted and API-403, 412 and 413 answer 409 `keka_not_configured`
     (`details.refusal`), whatever Keka secrets are set: anyone with the shared code would otherwise read or create real people.
     The one exception is a `*.kekademo.com` sandbox `KEKA_COMPANY_URL`. Real Keka credentials belong on production only.
     `KEKA_COMPANY_URL` must be `https://<company>.keka.com` or `.kekademo.com` (the bearer token goes nowhere else, and
@@ -153,20 +153,31 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
     names, so the table is a guess to be corrected from the event log). An unmapped type is recorded as `needs_review` with
     `details.ignored = true` (the status CHECK has no `ignored`). A mapped one fetches `GET /hris/employees/{id}` and applies
     that CURRENT state, so processing an event twice is harmless; there is no deduplication, and a failed event is retried by Keka.
-  - **Applying:** new people through `provisionPerson` (they can sign in); matched on `hr_system_id`, by work address only when
+  - **Who is in the pilot** (keka-membership.ts): Working in Keka, in a department an admin chose (a department here with a Keka
+    id), permanent (`workerType` 1), full time (`timeType` 1) and joined at least three calendar months ago. Keka's `inProbation`
+    is not used. A member's direct manager who is not a member is brought in too, one level only. The webhook creates members
+    only; someone not here by Keka id who is not one is logged as outside the pilot and nothing changes. With no department
+    chosen, it creates nobody.
+  - **Applying:** new people through `provisionPerson` (they can sign in; an invitation row, no email); matched on `hr_system_id`, by work address only when
     the person has no Keka id yet; department and manager follow Keka unless `pilot_org_override` says otherwise (then
-    skipped, Keka's value kept in `keka_value`); an unknown department or manager, a cycle, a move that would strand a pod
+    skipped, Keka's value kept in `keka_value`); a member's unknown manager, a cycle, a move that would strand a pod
     or position, a rehire, an event that disagrees with Keka's state: `needs_review`. A relieved person goes through core
     `deactivate` (reports move up; the last admin's exit is `needs_review`). One `pilot.keka.ingest` audit per person, actor the system.
   - **The department** is read from the employee's `groups[]` (Keka's EmployeeProfile has no department field; `groupType` is an
-    unlabelled integer). Each group is matched to our departments by Keka id (`org_unit.hr_system_id`) or name; exactly one hit
-    is the department. Groups but no single hit is `department_unreadable` (`needs_review`), never "no change".
+    unlabelled integer). Groups are matched to the pilot's departments by Keka id only (`org_unit.hr_system_id`), never by name:
+    Keka has same-named departments under other units. One hit is the department; none changes nothing; two is
+    `department_unreadable` (`needs_review`).
   - **Writes are guarded in their own transaction** (the admin paths' guards): no pin on that field since the read, the manager still
     active (`stillActiveGuard`), no loop (`noLoopGuard`), and a department move only while no pod, position or department
     headship is open. A failed guard is `CONFLICT_STALE`, recorded `failed` (500), and Keka's retry sees the new state.
     `pilot_org_override.keka_value` follows Keka on every event for a pinned field and is NULL when Keka agrees or says nothing.
-  - **API-403** `POST /api/v1/pilot/org/keka/sync-preview` (admin): a dry-run report of what a full sync would do. Applies nothing.
-    It judges a manager as the apply does (left or suspended is `manager_unmatched`, a loop is `manager_cycle`) and lists people
+  - **API-412** `POST /api/v1/pilot/org/keka/departments` (admin): makes the pilot's departments exactly the listed top-level
+    Keka departments (kept, linked by name, or created; the others are unlinked, nobody is moved).
+  - **API-413** `POST /api/v1/pilot/org/keka/import` (admin): creates, links and updates members and their managers, managers
+    first, from the same plan as the preview. Never deactivates anyone, sends no email, and a second run changes nothing.
+  - **API-403** `POST /api/v1/pilot/org/keka/sync-preview` (admin): a dry-run report of what the import would do, with counts for
+    each pilot department and the top-level departments to choose from. Applies nothing. It lists (`left_pilot_scope`) linked
+    people who are no longer members or their managers. It judges a manager as the apply does (left or suspended is `manager_unmatched`, a loop is `manager_cycle`) and lists people
     who are active here and linked to Keka but absent from its Working list (`not_working_in_keka`), unless the list was truncated.
     (API-401 and API-402 are the org tree's dry runs.)
   - **API-404** `POST /api/v1/pilot/org/keka/events/:id/replay` (admin): re-processes one `failed` or `needs_review` event row.

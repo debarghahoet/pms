@@ -264,6 +264,10 @@ describe('the import (API-413)', () => {
     expect(await person('D-BOSS')).toBeUndefined();
     expect(await person('D-REPORT')).toMatchObject({ manager: null });
     expect([(await person('C-A'))!.manager, (await person('C-B'))!.manager].filter(Boolean)).toHaveLength(1);
+    // the same things still need a look, and nothing new is written or logged
+    const before = await written();
+    expect((await run()).review).toBe(result.review);
+    expect(await written()).toEqual(before);
   });
 
   it('records one person\'s failed write and carries on', async () => {

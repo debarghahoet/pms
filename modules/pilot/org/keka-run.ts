@@ -27,10 +27,16 @@ export interface RunState {
   readonly holdsWork: ReadonlySet<string>;
   /** Primary manager of each person who has one today. */
   readonly managerOf: ReadonlyMap<string, string>;
+  /** What the latest import event of each Keka id said needs a look (`flagKey`), so the same thing is not logged again. */
+  readonly logged: ReadonlyMap<string, string>;
 }
 
+/** The import's event type on the log. */
+const IMPORT_EVENT = 'Import from Keka';
+const flagKey = (flags: readonly string[]): string => [...flags].sort().join(',');
+
 export async function readState(ctx: WsContext): Promise<RunState> {
-  const [units, people, overrideRows, pods, positions, lines, heads] = await wsRead(ctx, [
+  const [units, people, overrideRows, pods, positions, lines, heads, events] = await wsRead(ctx, [
     prepare(ctx.db, `SELECT id, name, hr_system_id FROM org_unit WHERE kind = 'department' AND archived = 0`),
     prepare(ctx.db, `SELECT id, hr_system_id, work_email, status, suspended, display_name, department_id FROM person`),
     prepare(ctx.db, `SELECT person_id, field, keka_value FROM pilot_org_override`),
@@ -43,6 +49,12 @@ export async function readState(ctx: WsContext): Promise<RunState> {
       { today: ctx.today },
     ),
     prepare(ctx.db, `SELECT h.head_person_id AS person_id FROM org_unit_head h JOIN org_unit u ON u.id = h.org_unit_id WHERE h.valid_to IS NULL AND u.kind = 'department'`),
+    prepare(
+      ctx.db,
+      `SELECT hr_system_id, details_json FROM pilot_keka_event
+        WHERE rowid IN (SELECT MAX(rowid) FROM pilot_keka_event WHERE event_type = :type GROUP BY hr_system_id)`,
+      { type: IMPORT_EVENT },
+    ),
   ]);
   const overrides = new Map<string, Map<string, string | null>>();
   for (const r of overrideRows ?? []) {
@@ -56,6 +68,13 @@ export async function readState(ctx: WsContext): Promise<RunState> {
     overrides,
     holdsWork: new Set([...(pods ?? []), ...(positions ?? []), ...(heads ?? [])].map((r) => String(r.person_id))),
     managerOf: new Map((lines ?? []).map((r) => [String(r.person_id), String(r.manager_person_id)] as const)),
+    logged: new Map(
+      (events ?? []).map((r) => {
+        // This module wrote it: `flags` for a person written, `reason` for one held back.
+        const d = JSON.parse(String(r.details_json)) as { flags?: string[]; reason?: string };
+        return [String(r.hr_system_id), flagKey(d.flags ?? (d.reason === undefined ? [] : [d.reason]))] as const;
+      }),
+    ),
   };
 }
 
@@ -150,10 +169,10 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
   };
 
   async function take(emp: KekaEmployee, role: PilotRole): Promise<RunEntry> {
-    const info: EventInfo = { eventType: 'Import from Keka', hrSystemId: emp.id };
+    const info: EventInfo = { eventType: IMPORT_EVENT, hrSystemId: emp.id };
     const done = (action: RunAction, changes: RunEntry['changes'] = [], flags: readonly string[] = []): RunEntry => ({ emp, role, action, changes, flags });
     const held = async (flag: string, summary: string): Promise<RunEntry> => {
-      if (apply) await record(ctx, info, 'needs_review', summary, { reason: flag });
+      if (apply && state.logged.get(emp.id) !== flagKey([flag])) await record(ctx, info, 'needs_review', summary, { reason: flag });
       return done('review', [], [flag]);
     };
 
@@ -197,8 +216,9 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
       wouldCycle: (managerId) => wouldLoop(at.id, managerId),
     });
     const plan = loop ? { ...planned, status: 'needs_review' as const, flags: [...planned.flags, 'manager_cycle'], summary: 'Needs a look: manager_cycle.' } : planned;
-    // A person who only agrees with an override already recorded has nothing to write.
-    if (apply && (plan.changes.length > 0 || plan.flags.length > 0)) await writeUpdate(ctx, info, at.id, plan);
+    // Written when something changes, or needs a look that the log does not already say: a second run adds nothing.
+    const news = plan.flags.length > 0 && state.logged.get(emp.id) !== flagKey(plan.flags);
+    if (apply && (plan.changes.length > 0 || news)) await writeUpdate(ctx, info, at.id, plan);
     const changes = plan.applied.filter((c): c is 'department' | 'manager' => c === 'department' || c === 'manager');
     const newDepartment = changes.includes('department') ? pilotDepartment(state.departments, emp) : null;
     remember({ ...at, hr_system_id: emp.id, department_id: newDepartment?.kind === 'found' ? newDepartment.id : at.department_id });
@@ -215,7 +235,7 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
       if (!apply) throw e;
       // One person's failed write must not stop the rest; it is on the log, and the next run tries again.
       log.warn('keka.import_person_failed', { code: isAppError(e) ? e.code.toLowerCase() : 'error', reason: isAppError(e) ? e.reason : undefined });
-      await record(ctx, { eventType: 'Import from Keka', hrSystemId: emp.id }, 'failed', 'This person could not be imported; run the import again.', {});
+      await record(ctx, { eventType: IMPORT_EVENT, hrSystemId: emp.id }, 'failed', 'This person could not be imported; run the import again.', {});
       entries.push({ emp, role, action: 'failed', changes: [], flags: ['failed'] });
     }
     taken.add(emp.id);
