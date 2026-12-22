@@ -4,6 +4,7 @@ import { DataTable, type DataTableColumn, InlineMessage } from '@pms/ui';
 import type { ReactNode } from 'react';
 import { formatCount } from '../../../format.ts';
 import { PEOPLE } from '../copy.ts';
+import { KekaEmpty } from './KekaEmpty.tsx';
 import { type KekaRow, kekaRows, resultLine } from './kekaImportModel.ts';
 import styles from './orgTree.module.css';
 
@@ -25,7 +26,7 @@ const DEPARTMENTS: readonly DataTableColumn<PilotKekaScopeReport>[] = [
   figure('under3Months', W.columns.under3Months, (row) => row.excluded.under3Months),
 ];
 
-const PEOPLE_COLUMNS: readonly DataTableColumn<KekaRow>[] = [
+export const PEOPLE_COLUMNS: readonly DataTableColumn<KekaRow>[] = [
   { id: 'name', header: W.peopleColumns.name, width: '28%', cell: (row) => row.name, title: (row) => row.name },
   { id: 'change', header: W.peopleColumns.change, width: '28%', cell: (row) => row.change, title: (row) => row.change },
   { id: 'note', header: W.peopleColumns.note, cell: (row) => row.note, title: (row) => row.note },
@@ -35,8 +36,9 @@ function PeopleRows({ caption, rows }: { caption: string; rows: readonly KekaRow
   return <DataTable flush truncate density="compact" caption={caption} columns={PEOPLE_COLUMNS} rows={rows} rowKey={(row) => row.key} />;
 }
 
-export function KekaReport({ report }: { report: PilotKekaSyncReport }): ReactNode {
-  if (report.scope.length === 0) return <p className={styles.kekaQuiet}>{W.noScope}</p>;
+/** `showPeople` is off once an import has run over this check: its own list is the one that still holds. */
+export function KekaReport({ report, showPeople }: { report: PilotKekaSyncReport; showPeople: boolean }): ReactNode {
+  if (report.scope.length === 0) return <KekaEmpty kind="table" columns={PEOPLE_COLUMNS} message={W.noScope} />;
   const rows = kekaRows(report.items);
   const disagrees = report.scope.reduce((sum, department) => sum + department.probationFlagDisagrees, 0);
   return (
@@ -45,7 +47,7 @@ export function KekaReport({ report }: { report: PilotKekaSyncReport }): ReactNo
       <DataTable flush truncate density="compact" caption={W.caption} columns={DEPARTMENTS} rows={report.scope} rowKey={(row) => row.kekaId} />
       <p className={styles.kekaLine}>{W.outside(report.managersFromOutside)}</p>
       {disagrees === 0 ? null : <p className={styles.kekaQuiet}>{W.probation(disagrees)}</p>}
-      {rows.length === 0 ? <p className={styles.kekaQuiet}>{W.noChanges}</p> : <PeopleRows caption={W.peopleCaption} rows={rows} />}
+      {!showPeople ? null : rows.length === 0 ? <KekaEmpty kind="table" columns={PEOPLE_COLUMNS} message={W.noChanges} /> : <PeopleRows caption={W.peopleCaption} rows={rows} />}
     </>
   );
 }

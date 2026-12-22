@@ -2,11 +2,13 @@
 // The Keka import on the org tree through the fake Worker (pilot build): nothing is read until asked; the departments in the pilot and
 // their save; the check's table; the import and its result; what is disabled and why; and view-as. Synthetic people, named by role.
 import { PILOT_KEKA_ENDPOINTS, PILOT_ORG_ENDPOINTS, type PilotKekaImportResult, type PilotKekaSyncItem, type PilotKekaSyncReport } from '@pms/contracts/api';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, fakeId, on, signedIn } from '../../../testing/fakeWorker.ts';
 import { PEOPLE } from '../copy.ts';
-import { ADMIN, departmentsOf, open, posts, usePeopleTestSetup } from '../fixtures.ts';
+import { ADMIN, DEPARTMENTS, departmentsOf, main, open, posts, usePeopleTestSetup } from '../fixtures.ts';
+import { OrgTreeSkeleton } from './OrgTreeSkeleton.tsx';
 
 vi.hoisted(() => {
   vi.stubEnv('MODE', 'staging');
@@ -35,6 +37,7 @@ const item = (hrSystemId: string, displayName: string, action: PilotKekaSyncItem
   action,
   changes: [],
   flags: [],
+  writes: action === 'create' || action === 'update' || action === 'link',
   ...more,
 });
 const REPORT: PilotKekaSyncReport = {
@@ -114,18 +117,18 @@ describe('the Keka import on the org tree', () => {
     expect(names[0]).toContain('Tech Engineer C'); // those who need a look come first
     expect(people.textContent).toContain('Update: department and manager');
     expect(people.textContent).toContain(`${W.flags.left_pilot_scope} ${W.otherFlag}`);
-    expect(within(preview).getByRole('button', { name: W.import(3) }).getAttribute('aria-disabled')).toBeNull();
+    expect(within(preview).getByRole('button', { name: W.import(2) }).getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('ticks the departments in the pilot and saves exactly the ticks, then checks again', async () => {
+  it('saves exactly the ticks, reads Keka no more by itself, and holds the import until checked again', async () => {
     const worker = workerOf(
       () => REPORT,
       on(PILOT_KEKA_ENDPOINTS['API-412'], () => ({ departments: [] })),
     );
     await check(worker);
     const picker = card(W.departments.heading);
-    const tech = within(picker).getByRole('checkbox', { name: W.departments.choice('Tech & Engineering', 42) }) as HTMLInputElement;
-    const product = within(picker).getByRole('checkbox', { name: W.departments.choice('Product', 16) }) as HTMLInputElement;
+    const box = (name: string, working: number) => within(picker).getByRole('checkbox', { name: W.departments.choice(name, working) }) as HTMLInputElement;
+    const [tech, product] = [box('Tech & Engineering', 42), box('Product', 16)];
     expect([tech.checked, product.checked]).toEqual([true, false]);
     const save = within(picker).getByRole('button', { name: W.departments.save });
     expect(save.getAttribute('aria-disabled')).toBe('true');
@@ -135,11 +138,23 @@ describe('the Keka import on the org tree', () => {
     press(product);
     expect(save.getAttribute('aria-disabled')).toBeNull();
     press(save);
-    await waitFor(() => expect(posts(worker, PREVIEW)).toHaveLength(2));
+    const preview = card(W.heading);
+    await within(preview).findByText(W.savedSince);
     expect(posts(worker, SCOPE).map((sent) => JSON.parse(String(sent.init.body)))).toEqual([{ kekaDepartmentIds: ['d-tech', 'd-prod'] }]);
+    expect(posts(worker, PREVIEW)).toHaveLength(1);
+    // the ticks stay as saved, with nothing left to save, and the import waits for a new check
+    expect([tech.checked, product.checked]).toEqual([true, true]);
+    expect(reasonOf(save)).toContain(W.departments.unchanged);
+    const importing = within(preview).getByRole('button', { name: W.import(0) });
+    expect(reasonOf(importing)).toContain(W.checkAgainFirst);
+    press(importing);
+    expect(posts(worker, IMPORT)).toHaveLength(0);
+    press(within(preview).getByRole('button', { name: W.checkAgain }));
+    await within(preview).findByRole('table', { name: W.caption });
+    expect(posts(worker, PREVIEW)).toHaveLength(2);
   });
 
-  it('says what an import did and who needs a look, and checks again', async () => {
+  it('says what an import did and lists who needs a look once, without reading Keka again', async () => {
     let imported = false;
     const after: PilotKekaSyncReport = { ...REPORT, people: { ...REPORT.people, create: 0, update: 0, unchanged: 3, review: 0 }, items: [] };
     const worker = workerOf(
@@ -150,18 +165,97 @@ describe('the Keka import on the org tree', () => {
       }),
     );
     await check(worker);
-    press(within(card(W.heading)).getByRole('button', { name: W.import(3) }));
+    press(within(card(W.heading)).getByRole('button', { name: W.import(2) }));
     const preview = card(W.heading);
     expect((await within(preview).findAllByText('Added 84, updated 3, 2 need a look')).length).toBeGreaterThan(0);
     expect(within(preview).getByRole('table', { name: W.lookCaption }).textContent).toContain(W.flags.rehire);
+    expect(within(preview).queryByRole('table', { name: W.peopleCaption })).toBeNull();
+    expect(within(preview).getByRole('table', { name: W.caption })).toBeTruthy();
     expect(posts(worker, IMPORT).map((sent) => JSON.parse(String(sent.init.body)))).toEqual([{}]);
-    // the check read after the import has nothing left: the button says why it waits
-    await within(preview).findByText(W.noChanges);
+    expect(posts(worker, PREVIEW)).toHaveLength(1);
     const button = within(preview).getByRole('button', { name: W.import(0) });
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(reasonOf(button)).toContain(W.nothing);
+    await waitFor(() => expect(reasonOf(button)).toContain(W.checkAgainFirst));
     press(button);
     expect(posts(worker, IMPORT)).toHaveLength(1);
+    // the next check takes the result's place
+    press(within(preview).getByRole('button', { name: W.checkAgain }));
+    await within(preview).findByText(W.noChanges);
+    expect(within(preview).queryByText('Added 84, updated 3, 2 need a look')).toBeNull();
+    expect(reasonOf(button)).toContain(W.nothing);
+  });
+
+  it('holds the import over a check that could not be read again', async () => {
+    let up = true;
+    const worker = workerOf(undefined, on(PILOT_KEKA_ENDPOINTS['API-403'], () => (up ? REPORT : apiError('UPSTREAM_UNAVAILABLE', 502))));
+    await check(worker);
+    up = false;
+    const preview = card(W.heading);
+    press(within(preview).getByRole('button', { name: W.checkAgain }));
+    expect((await within(preview).findAllByText(W.stale)).length).toBeGreaterThan(0);
+    const button = within(preview).getByRole('button', { name: W.import(2) });
+    expect(reasonOf(button)).toContain(W.checkAgainFirst);
+    press(button);
+    expect(posts(worker, IMPORT)).toHaveLength(0);
+  });
+
+  it('says an import did not finish, and holds the next one until a check', async () => {
+    const worker = workerOf(undefined, on(PILOT_KEKA_ENDPOINTS['API-413'], () => apiError('INTERNAL', 500)));
+    await check(worker);
+    const preview = card(W.heading);
+    press(within(preview).getByRole('button', { name: W.import(2) }));
+    await waitFor(() => expect(preview.querySelector('[data-component="inline-message"][data-variant="error"]')).toBeTruthy());
+    expect(reasonOf(within(preview).getByRole('button', { name: W.import(2) }))).toContain(W.checkAgainFirst);
+  });
+
+  it('says how many failed, and that the counts are partial', async () => {
+    const worker = workerOf(
+      () => ({ ...REPORT, truncated: true }),
+      on(PILOT_KEKA_ENDPOINTS['API-413'], () => ({ ...RESULT, failed: 1 })),
+    );
+    await check(worker);
+    const preview = card(W.heading);
+    expect(within(preview).getByText(W.partial)).toBeTruthy();
+    press(within(preview).getByRole('button', { name: W.import(2) }));
+    expect((await within(preview).findAllByText('Added 84, updated 3, 2 need a look, 1 failed')).length).toBeGreaterThan(0);
+  });
+
+  it('says why a save was refused, and holds more than 20 departments', async () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({ kekaId: `d-${i}`, name: `Department ${i}`, working: 1 }));
+    const worker = workerOf(() => ({ ...REPORT, choices: many }), on(PILOT_KEKA_ENDPOINTS['API-412'], () => apiError('CONFLICT_STATE', 409, { refusal: 'keka_department_unknown' })));
+    await check(worker);
+    const picker = card(W.departments.heading);
+    const boxes = within(picker).getAllByRole('checkbox');
+    press(boxes[0]!);
+    press(within(picker).getByRole('button', { name: W.departments.save }));
+    expect((await within(picker).findAllByText('Keka no longer lists one of those departments. Check Keka again.')).length).toBeGreaterThan(0);
+    for (const b of boxes.slice(1)) press(b);
+    expect(reasonOf(within(picker).getByRole('button', { name: W.departments.save }))).toContain(W.departments.tooMany);
+  });
+
+  it('draws its empty states as a placeholder under one line', async () => {
+    const worker = workerOf(() => ({ ...REPORT, choices: [] }));
+    await open('/people?view=tree', worker, W.idle);
+    for (const heading of [W.departments.heading, W.heading]) expect(card(heading).querySelector('[data-component="empty-body"]'), heading).toBeTruthy();
+    press(within(card(W.heading)).getByRole('button', { name: W.check }));
+    expect(await within(card(W.departments.heading)).findByText(W.departments.none)).toBeTruthy();
+    expect(card(W.departments.heading).querySelector('[data-component="empty-body"]')).toBeTruthy();
+  });
+
+  it('keeps the one filled button for the page header beside a real tree', async () => {
+    const [first] = DEPARTMENTS;
+    const tree = { companyRoot: null, department: { id: first!.id, kind: 'department' as const, name: first!.name, parentId: null, head: null, memberCount: 0 }, pods: [], positions: [], members: [], unassignedIds: [], canManage: true };
+    const worker = workerOf(undefined, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => tree), ...on(PILOT_ORG_ENDPOINTS['API-394'], () => ({ items: [] })) });
+    await check(worker);
+    expect(main().querySelectorAll('[data-component="button"][data-variant="primary"]')).toHaveLength(1);
+  });
+
+  it('keeps the same rows from loading to loaded with no department, so the Keka cards do not move', async () => {
+    const boxes = (root: ParentNode) => [...root.querySelectorAll('[data-component="toolbar"], [data-height]')].map((el) => `${el.getAttribute('data-component') ?? 'row'}:${el.getAttribute('data-height') ?? ''}:${el.getAttribute('data-columns') ?? ''}`);
+    const skeleton = render(createElement(OrgTreeSkeleton, { departments: [] }));
+    const loading = boxes(skeleton.container);
+    skeleton.unmount();
+    await open('/people?view=tree', workerOf(), W.idle);
+    expect(boxes(main())).toEqual(loading);
   });
 
   it('says to pick departments when none is in the pilot', async () => {

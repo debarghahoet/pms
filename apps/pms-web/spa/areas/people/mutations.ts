@@ -248,8 +248,28 @@ export const useSetMode = (onDone: (variables: { departmentId: string; mode: 'ow
 // ---------------------------------------------------------------------------------------------------------------
 // The Keka import (pilot): which Keka departments are in the pilot, what an import would do, and the import.
 
-/** Outside `people` and `org` on purpose: one preview reads Keka some twenty times (it allows 50 a minute), so only the two writes below read it again. */
+/**
+ * Outside `people` and `org` on purpose, and invalidated by nothing: a check reads Keka some twenty times and Keka allows 50 a minute,
+ * so it is read only when the admin presses. A write instead notes that the kept check is out of date.
+ */
 export const KEKA_PREVIEW_KEY = ['keka-preview'] as const;
+
+/** What was written since a check: kept with the check, so both are still there when the page comes back. */
+export interface KekaChange {
+  /** The `dataUpdatedAt` of the check it was written over: a later check is a different one. */
+  readonly against: number;
+  /** The departments saved, when that was the write. */
+  readonly scope?: readonly string[];
+}
+
+const KEKA_CHANGE_KEY = ['keka-change'] as const;
+
+export const kekaChangeQuery = queryOptions({
+  queryKey: KEKA_CHANGE_KEY,
+  queryFn: (): Promise<KekaChange | null> => Promise.resolve(null),
+  enabled: false,
+  gcTime: 30 * 60_000,
+});
 
 /** The dry run (API-403). A read, though a POST, so it is here and not in queries.ts; it is asked for by a press and then kept. */
 export const kekaPreviewQuery = (api: ApiClient) =>
@@ -260,15 +280,35 @@ export const kekaPreviewQuery = (api: ApiClient) =>
     gcTime: 30 * 60_000,
   });
 
-const KEKA_READS = [...PEOPLE_READS, KEKA_PREVIEW_KEY] as const;
-
 /** Makes the pilot's departments exactly the ticked ones (API-412). */
-export const useSaveKekaDepartments = (onDone?: Done<PilotKekaScope, PilotKekaScopeBody>) =>
-  useWrite(
+export const useSaveKekaDepartments = (onDone?: Done<PilotKekaScope, PilotKekaScopeBody>) => {
+  const noteChange = useNoteKekaChange();
+  return useWrite(
     (api, body: PilotKekaScopeBody, idempotencyKey) => api.request(PILOT_KEKA_ENDPOINTS['API-412'], { body, idempotencyKey }).then((answer) => answer.data),
-    { invalidates: KEKA_READS, ...(onDone === undefined ? {} : { onDone }) },
+    {
+      invalidates: PEOPLE_READS,
+      onDone: async (data, body) => {
+        noteChange({ scope: body.kekaDepartmentIds });
+        await onDone?.(data, body);
+      },
+    },
   );
+};
 
 /** Adds and updates the pilot's people from Keka (API-413). No email is sent. */
-export const useKekaImport = (): UseMutationResult<PilotKekaImportResult, Error, void> =>
-  useWrite((api, _none: void, idempotencyKey) => api.request(PILOT_KEKA_ENDPOINTS['API-413'], { body: {}, idempotencyKey }).then((answer) => answer.data), { invalidates: KEKA_READS });
+export const useKekaImport = (): UseMutationResult<PilotKekaImportResult, Error, void> => {
+  const noteChange = useNoteKekaChange();
+  return useWrite((api, _none: void, idempotencyKey) => api.request(PILOT_KEKA_ENDPOINTS['API-413'], { body: {}, idempotencyKey }).then((answer) => answer.data), {
+    invalidates: PEOPLE_READS,
+    onDone: () => noteChange({}),
+  });
+};
+
+function useNoteKekaChange(): (change: Omit<KekaChange, 'against'>) => void {
+  const { queryClient } = useWorkspace();
+  return (change) => {
+    const against = queryClient.getQueryState(KEKA_PREVIEW_KEY)?.dataUpdatedAt ?? 0;
+    const note: KekaChange = { ...change, against };
+    queryClient.setQueryData(kekaChangeQuery.queryKey, note);
+  };
+}

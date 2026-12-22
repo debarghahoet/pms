@@ -2,7 +2,7 @@
 // head), then the people. Beside it the department's positions; under it the latest Keka updates. A line changed here is kept over Keka's.
 // The department is in the address (`?dept=`, none for the first); the drawers have keys of their own (`pod`, `position`, `assign`).
 import type { PilotOrgMemberNode, PilotOrgUnitNode, PilotPosition, WsPeopleDepartment } from '@pms/contracts/api';
-import { Card, cx, EmptyCard, EmptyState, type FilterOption, FilterSelect, Toolbar, toast, Tree } from '@pms/ui';
+import { Card, cx, EmptyCard, type FilterOption, FilterSelect, Toolbar, toast, Tree } from '@pms/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useSearchOverlay } from '../../../shared/overlay.ts';
@@ -18,6 +18,7 @@ import { KekaEventsCard } from './KekaEventsCard.tsx';
 import { KekaImport } from './KekaImport.tsx';
 import { treeRows } from './orgRows.tsx';
 import styles from './orgTree.module.css';
+import { NoDepartments } from './NoDepartments.tsx';
 import { OrgTreeBodySkeleton } from './OrgTreeSkeleton.tsx';
 import { PositionsCard } from './PositionsCard.tsx';
 import { TreeOverlays } from './TreeOverlays.tsx';
@@ -80,7 +81,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
 
   // the default department is the filter's own choice ("All" is the first row of a FilterSelect, so it carries that name)
   let top: ReactNode;
-  if (departments.length === 0 || first === undefined) top = <EmptyState title={W.noDepartments} placeholder={false} />;
+  if (departments.length === 0 || first === undefined) top = <NoDepartments />;
   else {
     const options: FilterOption[] = departments.filter((candidate) => candidate !== first).map((candidate) => ({ id: candidate.id, name: candidate.name }));
     const filter = (

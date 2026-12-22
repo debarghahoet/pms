@@ -65,6 +65,17 @@
     align-content: start;
     min-inline-size: 0;
   }
+  /* an empty state: the whole of the card's body, or a place among what is above it */
+  .kekaFill {
+    display: grid;
+    block-size: 100%;
+    min-inline-size: 0;
+  }
+  .kekaGhost {
+    display: grid;
+    min-block-size: var(--layout-row-kpi);
+    min-inline-size: 0;
+  }
   .kekaFooter {
     display: flex;
     flex-wrap: wrap;

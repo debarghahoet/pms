@@ -61,13 +61,17 @@ export interface OrgTreeSkeletonProps {
   selected?: string | undefined;
 }
 
+/** The toolbar while there is no department to name: the filter's own box, so nothing under it moves when one arrives. */
+export function DepartmentToolbar({ name = '—' }: { name?: string }): ReactNode {
+  return <Toolbar aria-label={W.department} end={<FilterSelect label={W.department} allLabel={name} options={[]} value={undefined} onChange={() => undefined} />} />;
+}
+
 /** The chosen department's part in its loading boxes: the toolbar, the tree and the positions. */
 export function OrgTreeBodySkeleton({ departments, selected }: OrgTreeSkeletonProps): ReactNode {
   const shown = departments?.find((candidate) => candidate.id === selected) ?? (departments === undefined ? undefined : defaultDepartment(departments));
-  const first = shown?.name ?? '—';
   return (
     <>
-      <Toolbar aria-label={W.department} end={<FilterSelect label={W.department} allLabel={first} options={[]} value={undefined} onChange={() => undefined} />} />
+      <DepartmentToolbar {...(shown === undefined ? {} : { name: shown.name })} />
       <DashRow height="chart" columns="2-1">
         <Card as="section" fixed padding="sm" icon="users" heading={W.label} info={W.treeInfo}>
           <TreeRowsSkeleton />

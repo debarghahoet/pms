@@ -5,34 +5,10 @@ import { PEOPLE } from '../copy.ts';
 
 const W = PEOPLE.tree.kekaImport;
 
-/** What an import writes: new people, people linked to their Keka record, and changed ones. */
-export const importCount = (report: PilotKekaSyncReport): number => report.people.create + report.people.link + report.people.update;
+/** How many people an import would add, link or update: the server says which (a flag alone doesn't). */
+export const importCount = (report: Pick<PilotKekaSyncReport, 'items'>): number => report.items.filter((item) => item.writes).length;
 
-/**
- * Flags on a row the import holds back, only reports, or keeps as set by hand: alone they write nothing. A field set by hand is
- * flagged on every check while Keka differs, so it must not keep the import waiting to be pressed.
- */
-const WRITES_NOTHING: ReadonlySet<string> = new Set([
-  'left_pilot_scope',
-  'not_working_in_keka',
-  'email_linked_elsewhere',
-  'rehire',
-  'missing_email_or_name',
-  'email_domain_not_allowed',
-  'unreadable',
-  'override_department',
-  'override_manager',
-  'department_move_blocked',
-]);
-
-/**
- * Whether the import has anything to do. The server counts a person with any flag as `review`, even one it would add or change (a new
- * member whose manager isn't here is still added), so a row needing a look counts when it changes something or has a flag that doesn't
- * hold it back. The contract can't tell a new person from one already here, so a standing `manager_unmatched` still counts.
- */
-export const hasImportWork = (report: Pick<PilotKekaSyncReport, 'people' | 'items'>): boolean =>
-  report.people.create + report.people.link + report.people.update > 0 ||
-  report.items.some((item) => item.action === 'review' && (item.changes.length > 0 || !item.flags.every((flag) => WRITES_NOTHING.has(flag))));
+export const hasImportWork = (report: Pick<PilotKekaSyncReport, 'items'>): boolean => importCount(report) > 0;
 
 export interface KekaRow {
   /** Keka's id can be empty for a record that couldn't be read, so the row is keyed by its place too. */
