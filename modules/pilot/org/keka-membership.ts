@@ -21,9 +21,11 @@ export function departmentIdsOf(emp: Pick<KekaEmployee, 'departmentId' | 'groups
 /** The date `months` calendar months before `today`; a day the month lacks becomes its last (31 May less 3 is 28 February). */
 export function monthsBefore(today: IsoDate | string, months: number): string {
   const [y, m, d] = today.split('-').map(Number) as [number, number, number];
-  const first = new Date(Date.UTC(y, m - 1 - months, 1));
-  const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-  return `${first.toISOString().slice(0, 8)}${String(Math.min(d, lastDay)).padStart(2, '0')}`;
+  const index = y * 12 + (m - 1) - months;
+  const [year, month] = [Math.floor(index / 12), (index % 12) + 1];
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const lastDay = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] as number;
+  return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
 }
 
 /** Whether they have been here long enough: joined on or before the day three months ago. No joining date is not long enough. */

@@ -13,6 +13,7 @@ let org: TestOrg;
 
 beforeAll(async () => {
   org = await createTestOrg();
+  await (await org.ctx(org.admin)).db.prepare(`UPDATE org_unit SET hr_system_id = 'kd-Department A', version = version + 1 WHERE id = ?1`).bind(org.departments.a).run();
 });
 beforeEach(() => resetKekaTokenCache());
 
@@ -131,10 +132,10 @@ describe('the body', () => {
 describe('what it answers', () => {
   it('applies an added, an updated and an exited event end to end', async () => {
     const keka = fakeKeka();
-    keka.employees.set('K-700', kekaEmployee('K-700', { reportsTo: 'K-NOBODY' }));
+    keka.employees.set('K-700', kekaEmployee('K-700', { department: 'Department A', reportsTo: 'K-NOBODY' }));
     const added = await handle(asKeka(json({ ...good, employeeIndentifier: 'K-700' })), keka);
     expect(added).toEqual({ httpStatus: 200, body: { ok: true, status: 'needs_review' } }); // created; the manager is unknown here
-    keka.employees.set('K-700', kekaEmployee('K-700'));
+    keka.employees.set('K-700', kekaEmployee('K-700', { department: 'Department A' }));
     expect((await handle(asKeka(json({ ...good, employeeIndentifier: 'K-700', eventType: 'employee.updated' })), keka)).body.status).toBe('applied');
     keka.employees.set('K-700', kekaEmployee('K-700', { relieved: true }));
     expect((await handle(asKeka(json({ ...good, employeeIndentifier: 'K-700', eventType: 'employee.exited' })), keka)).body.status).toBe('applied');
@@ -144,7 +145,7 @@ describe('what it answers', () => {
 
   it('answers 500 with a generic body when Keka fails, so Keka retries, and the retry applies', async () => {
     const keka = fakeKeka();
-    keka.employees.set('K-710', kekaEmployee('K-710'));
+    keka.employees.set('K-710', kekaEmployee('K-710', { department: 'Department A' }));
     keka.queue.push({ status: 503 });
     const first = await handle(asKeka(json({ ...good, employeeIndentifier: 'K-710' })), keka);
     expect(first).toEqual({ httpStatus: 500, body: { ok: false, status: 'failed' } });

@@ -26,8 +26,8 @@ beforeAll(async () => {
   deptA = org.departments.a;
   deptB = org.departments.b;
   await env.DB.batch([
-    env.DB.prepare(`UPDATE org_unit SET name = 'Engineering', version = version + 1 WHERE id = ?1`).bind(deptA),
-    env.DB.prepare(`UPDATE org_unit SET name = 'Sales', version = version + 1 WHERE id = ?1`).bind(deptB),
+    env.DB.prepare(`UPDATE org_unit SET name = 'Engineering', hr_system_id = 'kd-Engineering', version = version + 1 WHERE id = ?1`).bind(deptA),
+    env.DB.prepare(`UPDATE org_unit SET name = 'Sales', hr_system_id = 'kd-Sales', version = version + 1 WHERE id = ?1`).bind(deptB),
     env.DB.prepare(`UPDATE person SET hr_system_id = 'K-MGR-A', version = version + 1 WHERE id = ?1`).bind(org.managerA.id),
     env.DB.prepare(`UPDATE person SET hr_system_id = 'K-MGR-B', version = version + 1 WHERE id = ?1`).bind(org.managerB.id),
     env.DB.prepare(`UPDATE person SET hr_system_id = 'K-HEAD', version = version + 1 WHERE id = ?1`).bind(org.head.id),
@@ -246,7 +246,7 @@ describe('applying an employee', () => {
     expect(JSON.parse(ev!.details_json)).toMatchObject({ skippedOverrides: ['manager'] });
   });
 
-  it('flags a manager we do not have and a department we do not have, creating neither', async () => {
+  it('flags a manager we do not have, and brings in nobody from a department outside the pilot', async () => {
     const keka = fakeKeka();
     keka.employees.set('K-110', kekaEmployee('K-110', { department: 'Engineering', reportsTo: 'K-NOBODY' }));
     keka.employees.set('K-111', kekaEmployee('K-111', { department: 'Underwater Basket Weaving', reportsTo: 'K-MGR-A' }));
@@ -254,13 +254,13 @@ describe('applying an employee', () => {
     const a = await deliver(keka, 'employee.added', 'K-110');
     const b = await deliver(keka, 'employee.added', 'K-111');
     expect(a.status).toBe('needs_review');
-    expect(b.status).toBe('needs_review');
+    expect(b).toMatchObject({ status: 'applied', summary: "Outside the pilot's departments: nothing changed." });
     const pa = (await personBy('K-110'))!;
     expect(await managerOf(pa.id)).toBeUndefined();
-    expect((await personBy('K-111'))!.department_id).toBeNull();
+    expect(await personBy('K-111')).toBeUndefined();
     expect((await rows(`SELECT 1 FROM org_unit WHERE kind = 'department'`)).length).toBe(depts);
     expect(JSON.parse((await eventsFor('K-110'))[0]!.details_json).flags).toEqual(['manager_unmatched']);
-    expect(JSON.parse((await eventsFor('K-111'))[0]!.details_json).flags).toEqual(['department_unreadable']);
+    expect(JSON.parse((await eventsFor('K-111'))[0]!.details_json)).toEqual({ outOfScope: true, kind: 'added' });
     // an update that names an unknown manager changes nothing and flags it
     keka.employees.set('K-110', kekaEmployee('K-110', { department: 'Engineering', reportsTo: 'K-STILL-NOBODY' }));
     expect((await deliver(keka, 'employee.updated', 'K-110')).status).toBe('needs_review');
@@ -284,7 +284,7 @@ describe('applying an employee', () => {
     expect((await deliver(keka, 'employee.added', 'K-200')).status).toBe('applied');
     expect((await personBy('K-200'))!.id).toBe(row!.id);
     // now linked to K-200: a different Keka id with the same address is refused
-    keka.employees.set('K-201', kekaEmployee('K-201', { email: org.reportB1.email }));
+    keka.employees.set('K-201', kekaEmployee('K-201', { email: org.reportB1.email, department: 'Sales' }));
     const clash = await deliver(keka, 'employee.added', 'K-201');
     expect(clash.status).toBe('needs_review');
     expect(await personBy('K-201')).toBeUndefined();
@@ -293,7 +293,7 @@ describe('applying an employee', () => {
 
   it('refuses an address outside the allowed domains, as needs_review', async () => {
     const keka = fakeKeka();
-    keka.employees.set('K-300', kekaEmployee('K-300', { email: 'someone@elsewhere.test' }));
+    keka.employees.set('K-300', kekaEmployee('K-300', { email: 'someone@elsewhere.test', department: 'Engineering' }));
     const out = await deliver(keka, 'employee.added', 'K-300');
     expect(out.status).toBe('needs_review');
     expect(await personBy('K-300')).toBeUndefined();
@@ -349,48 +349,59 @@ describe('applying an employee', () => {
 });
 
 describe('the department, read where Keka documents it (groups[])', () => {
-  it('finds it among groups of other kinds by title or by Keka id, and ignores the integer type', async () => {
+  const withGroups = (id: string, groups: unknown[]) => ({ ...kekaEmployee(id), groups });
+
+  it('finds it among groups of other kinds by Keka id only, whatever the title and the integer type', async () => {
     const keka = fakeKeka();
-    await env.DB.prepare(`UPDATE org_unit SET hr_system_id = 'KD-9', version = version + 1 WHERE id = ?1`).bind(deptB).run();
-    keka.employees.set('K-G1', {
-      ...kekaEmployee('K-G1'),
-      groups: [
-        { id: 'g-1', title: 'Pune', groupType: 3 },
-        { id: 'KD-9', title: 'Whatever Keka calls it', groupType: 7 },
-      ],
-    });
-    keka.employees.set('K-G2', { ...kekaEmployee('K-G2'), groups: [{ id: 'x', title: 'engineering', groupType: 0 }] });
+    keka.employees.set('K-G1', withGroups('K-G1', [{ id: 'g-1', title: 'Pune', groupType: 3 }, { id: 'kd-Sales', title: 'Whatever Keka calls it', groupType: 7 }]));
+    // a same-named department under another unit is not ours: nothing is brought in by its name
+    keka.employees.set('K-G2', withGroups('K-G2', [{ id: 'kd-sws', title: 'Engineering', groupType: 1 }]));
     expect(await deliver(keka, 'Employee Added', 'K-G1')).toMatchObject({ status: 'applied' });
-    expect(await deliver(keka, 'Employee Added', 'K-G2')).toMatchObject({ status: 'applied' });
+    expect(await deliver(keka, 'Employee Added', 'K-G2')).toMatchObject({ summary: "Outside the pilot's departments: nothing changed." });
     expect((await personBy('K-G1'))!.department_id).toBe(deptB);
-    expect((await personBy('K-G2'))!.department_id).toBe(deptA);
-    await env.DB.prepare(`UPDATE org_unit SET hr_system_id = NULL, version = version + 1 WHERE id = ?1`).bind(deptB).run();
+    expect(await personBy('K-G2')).toBeUndefined();
   });
 
-  it('flags department_unreadable, instead of "up to date", when it has groups but none is a department of ours, or two are', async () => {
+  it('flags department_unreadable, instead of "up to date", when two of the pilot\'s departments are named', async () => {
     const keka = fakeKeka();
-    keka.employees.set('K-G3', { ...kekaEmployee('K-G3'), groups: [{ id: 'g-1', title: 'Pune', groupType: 3 }] });
-    keka.employees.set('K-G4', { ...kekaEmployee('K-G4'), groups: [{ id: 'a', title: 'Engineering', groupType: 1 }, { id: 'b', title: 'Sales', groupType: 1 }] });
-    for (const id of ['K-G3', 'K-G4']) {
-      expect(await deliver(keka, 'Employee Added', id), id).toMatchObject({ status: 'needs_review' });
-      expect(JSON.parse((await eventsFor(id))[0]!.details_json).flags, id).toEqual(['department_unreadable']);
-      expect((await personBy(id))!.department_id, id).toBeNull();
-    }
-    // a person with no groups at all is no information, not a flag
-    keka.employees.set('K-G5', kekaEmployee('K-G5'));
-    expect(await deliver(keka, 'Employee Added', 'K-G5')).toMatchObject({ status: 'applied' });
+    keka.employees.set('K-G4', withGroups('K-G4', [{ id: 'kd-Engineering', title: 'Engineering' }, { id: 'kd-Sales', title: 'Sales' }]));
+    expect(await deliver(keka, 'Employee Added', 'K-G4')).toMatchObject({ status: 'needs_review' });
+    expect(JSON.parse((await eventsFor('K-G4'))[0]!.details_json).flags).toEqual(['department_unreadable']);
+    expect((await personBy('K-G4'))!.department_id).toBeNull();
   });
 
-  it('moves a person whose department changed in Keka (the real shape), and a type that names a department wins', async () => {
+  it('moves a person whose department changed in Keka, and leaves it when they move outside the pilot', async () => {
     const keka = fakeKeka();
-    keka.employees.set('K-G6', { ...kekaEmployee('K-G6'), groups: [{ id: 'k', title: 'Engineering', groupType: 1 }] });
+    keka.employees.set('K-G6', withGroups('K-G6', [{ id: 'kd-Engineering', title: 'Engineering' }]));
     await deliver(keka, 'Employee Added', 'K-G6');
-    keka.employees.set('K-G6', { ...kekaEmployee('K-G6'), groups: [{ id: 'k2', title: 'Sales', groupType: 1 }] });
+    keka.employees.set('K-G6', withGroups('K-G6', [{ id: 'kd-Sales', title: 'Sales' }]));
     expect(await deliver(keka, 'Employee Updated', 'K-G6')).toMatchObject({ status: 'applied', summary: 'Applied department.' });
     expect((await personBy('K-G6'))!.department_id).toBe(deptB);
-    keka.employees.set('K-G6', { ...kekaEmployee('K-G6'), groups: [{ id: 'k3', title: 'Engineering', groupType: { name: 'Department' } }, { id: 'k4', title: 'Sales', groupType: 1 }] });
-    await deliver(keka, 'Employee Updated', 'K-G6');
-    expect((await personBy('K-G6'))!.department_id).toBe(deptA);
+    keka.employees.set('K-G6', withGroups('K-G6', [{ id: 'kd-sws', title: 'Engineering' }]));
+    expect(await deliver(keka, 'Employee Updated', 'K-G6')).toMatchObject({ status: 'applied', summary: 'Already up to date.' });
+    expect((await personBy('K-G6'))!.department_id).toBe(deptB);
+  });
+});
+
+describe('who the webhook brings in', () => {
+  it('creates no one who is not a member: an intern, or a joiner under three months', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-OS1', kekaEmployee('K-OS1', { department: 'Engineering', workerType: 2 }));
+    keka.employees.set('K-OS2', kekaEmployee('K-OS2', { department: 'Engineering', joined: '2026-12-01' }));
+    for (const id of ['K-OS1', 'K-OS2']) {
+      expect(await deliver(keka, 'Employee Added', id), id).toMatchObject({ status: 'applied', summary: "Outside the pilot's departments: nothing changed." });
+      expect(JSON.parse((await eventsFor(id))[0]!.details_json), id).toEqual({ outOfScope: true, kind: 'added' });
+      expect(await personBy(id), id).toBeUndefined();
+    }
+  });
+
+  it('still applies Keka to someone already here who is not a member, without asking for their manager', async () => {
+    const keka = fakeKeka();
+    keka.employees.set('K-OS3', kekaEmployee('K-OS3', { department: 'Engineering', reportsTo: 'K-MGR-A' }));
+    await deliver(keka, 'Employee Added', 'K-OS3');
+    keka.employees.set('K-OS3', kekaEmployee('K-OS3', { reportsTo: 'K-NOT-HERE' }));
+    expect(await deliver(keka, 'Employee Updated', 'K-OS3')).toMatchObject({ status: 'applied', summary: 'Already up to date.' });
+    expect((await personBy('K-OS3'))!.department_id).toBe(deptA);
   });
 });
 
@@ -692,8 +703,8 @@ describe('the dry-run sync report (API-403)', () => {
     keka.list = [
       kekaEmployee('K-MGR-A', { email: org.managerA.email, department: 'Engineering' }), // unchanged
       kekaEmployee('K-600', { department: 'Engineering', reportsTo: 'K-MGR-A' }), // create
-      kekaEmployee('K-601', { department: 'Marketing', reportsTo: 'K-MGR-A' }), // create, department missing -> review
-      kekaEmployee('K-602', { reportsTo: 'K-GHOST' }), // manager unknown -> review
+      kekaEmployee('K-601', { department: 'Marketing', reportsTo: 'K-MGR-A' }), // not a pilot department: not listed
+      kekaEmployee('K-602', { department: 'Engineering', reportsTo: 'K-GHOST' }), // manager unknown -> review
       kekaEmployee('K-100', { department: 'Engineering', reportsTo: 'K-MGR-A' }), // pod/override held -> review
       ...Array.from({ length: 205 }, (_, i) => kekaEmployee(`K-7${String(i).padStart(3, '0')}`, { department: 'Engineering' })),
     ];
@@ -702,10 +713,10 @@ describe('the dry-run sync report (API-403)', () => {
     const report = PilotKekaSyncReport.parse(await previewKekaSync(asSystem(await org.ctx(org.admin)), { fetch: keka.fetch }));
     expect(report).toMatchObject({ dryRun: true, truncated: false });
     expect(report.departments).toEqual({ inKeka: 2, matched: 1, missing: ['Marketing'] });
-    expect(report.people.inKeka).toBe(210);
-    const notWorking = report.items.filter((i) => i.flags.includes('not_working_in_keka'));
-    expect(report.people).toMatchObject({ create: 206, unchanged: 1, review: 3 + notWorking.length });
-    expect(report.items.find((i) => i.hrSystemId === 'K-601')).toMatchObject({ action: 'review', flags: ['department_unreadable'] });
+    expect(report.people.inKeka).toBe(209);
+    const reported = report.items.filter((i) => i.flags.includes('not_working_in_keka') || i.flags.includes('left_pilot_scope'));
+    expect(report.people).toMatchObject({ create: 206, unchanged: 1, review: 2 + reported.length });
+    expect(report.items.find((i) => i.hrSystemId === 'K-601')).toBeUndefined();
     expect(report.items.find((i) => i.hrSystemId === 'K-602')).toMatchObject({ action: 'review', flags: ['manager_unmatched'] });
     expect(keka.calls.filter((c) => c.includes('/hris/employees?')).length).toBe(2); // 210 people: two pages of 200
     expect((await rows(`SELECT 1 FROM person`)).length).toBe(before);
@@ -722,6 +733,7 @@ describe('the dry-run sync report (API-403)', () => {
     expect(report.items.find((i) => i.hrSystemId === 'K-MGR-A')).toBeUndefined(); // listed and unchanged
     // a list read only in part says nothing about who is missing
     keka.list = Array.from({ length: 4001 }, (_, i) => kekaEmployee(`K-9${String(i).padStart(4, '0')}`));
+    keka.departments = [{ id: 'kd-Engineering', name: 'Engineering' }];
     const partial = await previewKekaSync(asSystem(await org.ctx(org.admin)), { fetch: keka.fetch });
     expect(partial.truncated).toBe(true);
     expect(partial.items.some((i) => i.flags.includes('not_working_in_keka'))).toBe(false);
