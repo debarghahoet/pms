@@ -76,6 +76,9 @@
     min-block-size: var(--layout-row-kpi);
     min-inline-size: 0;
   }
+  .reserved {
+    visibility: hidden;
+  }
   .kekaFooter {
     display: flex;
     flex-wrap: wrap;

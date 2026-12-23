@@ -38,7 +38,6 @@ function PeopleRows({ caption, rows }: { caption: string; rows: readonly KekaRow
 
 /** `showPeople` is off once an import has run over this check: its own list is the one that still holds. */
 export function KekaReport({ report, showPeople }: { report: PilotKekaSyncReport; showPeople: boolean }): ReactNode {
-  if (report.scope.length === 0) return <KekaEmpty kind="table" columns={PEOPLE_COLUMNS} message={W.noScope} />;
   const rows = kekaRows(report.items);
   const disagrees = report.scope.reduce((sum, department) => sum + department.probationFlagDisagrees, 0);
   return (

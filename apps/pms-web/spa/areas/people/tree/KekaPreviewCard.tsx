@@ -1,5 +1,6 @@
 // What an import would do, and the import. The footer holds the actions, so they stay put while the lists scroll above them.
 import type { PilotKekaImportResult, PilotKekaSyncReport } from '@pms/contracts/api';
+import { ApiError } from '../../../apiClient.ts';
 import type { KekaChange } from '../mutations.ts';
 import { Button, Card, InlineMessage } from '@pms/ui';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
@@ -14,6 +15,10 @@ import styles from './orgTree.module.css';
 
 const W = PEOPLE.tree.kekaImport;
 
+/** A failed check or import in words. When it is Keka that didn't answer (usually its 50 a minute), the card's own say to wait. */
+const failedWords = (error: unknown, own: string): string =>
+  error instanceof ApiError && error.code === 'UPSTREAM_UNAVAILABLE' ? own : (refusalMessage(error, own) ?? own);
+
 export interface KekaPreviewCardProps {
   preview: UseQueryResult<PilotKekaSyncReport>;
   /** What was written since the check on screen, or null while it is current. */
@@ -26,8 +31,8 @@ export interface KekaPreviewCardProps {
 export function KekaPreviewCard({ preview, outdated, importing, viewOnly, onCheck }: KekaPreviewCardProps): ReactNode {
   const reasonId = useId();
   const report = preview.data;
-  const readFailed = preview.isError ? (refusalMessage(preview.error, W.failed) ?? W.failed) : null;
-  const importFailed = importing.error === null ? null : (refusalMessage(importing.error, W.importFailed) ?? W.importFailed);
+  const readFailed = preview.isError ? failedWords(preview.error, W.failed) : null;
+  const importFailed = importing.error === null ? null : failedWords(importing.error, W.importFailed);
   // an import is pressed only against a current check: never one being read, written over, or that failed
   const behind = outdated !== null || preview.isError || importFailed !== null;
   const count = report === undefined || outdated !== null ? 0 : importCount(report);
@@ -56,10 +61,17 @@ export function KekaPreviewCard({ preview, outdated, importing, viewOnly, onChec
     </div>
   );
 
+  const said = importFailed !== null || importing.data !== undefined || readFailed !== null || (viewOnly && report !== undefined);
+  // one line over the placeholder, when that is all there is to show of the check
+  let empty: string | null = null;
+  if (outdated?.scope !== undefined) empty = W.savedSince;
+  else if (report !== undefined) empty = report.scope.length === 0 ? W.noScope : null;
+  else if (readFailed === null) empty = viewOnly ? W.viewOnly : preview.isFetching ? W.checking : W.idle;
+
   let body: ReactNode = null;
-  if (outdated?.scope !== undefined) body = <KekaEmpty fill kind="table" columns={PEOPLE_COLUMNS} message={W.savedSince} />;
+  // filling the card only when nothing is above it: under a message there is no height to fill
+  if (empty !== null) body = <KekaEmpty fill={!said} kind="table" columns={PEOPLE_COLUMNS} message={empty} />;
   else if (report !== undefined) body = <KekaReport report={report} showPeople={outdated === null} />;
-  else if (readFailed === null) body = <KekaEmpty fill kind="table" columns={PEOPLE_COLUMNS} message={viewOnly ? W.viewOnly : preview.isFetching ? W.checking : W.idle} />;
 
   const messages = (
     <>
@@ -80,7 +92,7 @@ export function KekaPreviewCard({ preview, outdated, importing, viewOnly, onChec
 
   return (
     <Card as="section" fixed padding="sm" icon="cycle" heading={W.heading} info={W.info} footer={footer}>
-      {report === undefined && readFailed === null && importFailed === null ? (
+      {empty !== null && !said ? (
         body
       ) : (
         <div className={styles.kekaBody}>

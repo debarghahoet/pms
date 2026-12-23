@@ -85,12 +85,13 @@ export function kekaOffForPersona(env: Readonly<Record<string, unknown>>): boole
 
 /**
  * The one opening beside persona sign-in, for staging with real people: an admin's departments, preview and import
- * (API-412, 403, 413) when `KEKA_ON_WITH_PERSONA` is exactly `import-only`. The webhook and replay stay off, and nothing
+ * (API-412, 403, 413) when `KEKA_ON_WITH_PERSONA` is `import-only` (trimmed, as a secret saved with a newline is still that). The webhook and replay stay off, and nothing
  * but a staging build honours it. While it is set, whoever holds the access code can sign in as the admin persona and
  * read or import real employees, so it is set for the import and removed after (docs/dev/pilot.md).
  */
 function importBesidePersona(env: Readonly<Record<string, unknown>>): boolean {
-  return env.ENVIRONMENT === 'staging' && env.KEKA_ON_WITH_PERSONA === 'import-only';
+  const open = env.KEKA_ON_WITH_PERSONA;
+  return env.ENVIRONMENT === 'staging' && typeof open === 'string' && open.trim() === 'import-only';
 }
 
 /**

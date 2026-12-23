@@ -311,4 +311,12 @@ describe('the import (API-413)', () => {
     expect(part.created + rest.created).toBeGreaterThanOrEqual(6);
     for (let i = 0; i < 6; i += 1) expect(await person(`Q-${i}`)).toBeDefined();
   });
+
+  it('says a flagged new person is still written, and the same flag on them afterwards is not', async () => {
+    keka.list = [...employees(), emp('T-LOST', { dept: 'kd-tech', reportsTo: 'GONE-MGR' })];
+    const mine = async () => (await preview()).items.find((i) => i.hrSystemId === 'T-LOST');
+    expect(await mine()).toMatchObject({ action: 'review', flags: ['manager_unmatched'], writes: true });
+    await run();
+    expect(await mine()).toMatchObject({ action: 'review', flags: ['manager_unmatched'], changes: [], writes: false });
+  });
 });

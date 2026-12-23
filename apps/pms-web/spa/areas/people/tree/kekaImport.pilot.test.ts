@@ -198,12 +198,19 @@ describe('the Keka import on the org tree', () => {
     expect(posts(worker, IMPORT)).toHaveLength(0);
   });
 
+  it('says to wait when Keka does not answer a check', async () => {
+    const worker = workerOf(undefined, on(PILOT_KEKA_ENDPOINTS['API-403'], () => apiError('UPSTREAM_UNAVAILABLE', 502, { keka: 'rate_limited' })));
+    await open('/people?view=tree', worker, W.idle);
+    press(within(card(W.heading)).getByRole('button', { name: W.check }));
+    expect((await within(card(W.heading)).findAllByText(W.failed)).length).toBeGreaterThan(0);
+  });
+
   it('says an import did not finish, and holds the next one until a check', async () => {
-    const worker = workerOf(undefined, on(PILOT_KEKA_ENDPOINTS['API-413'], () => apiError('INTERNAL', 500)));
+    const worker = workerOf(undefined, on(PILOT_KEKA_ENDPOINTS['API-413'], () => apiError('UPSTREAM_UNAVAILABLE', 502, { keka: 'rate_limited' })));
     await check(worker);
     const preview = card(W.heading);
     press(within(preview).getByRole('button', { name: W.import(2) }));
-    await waitFor(() => expect(preview.querySelector('[data-component="inline-message"][data-variant="error"]')).toBeTruthy());
+    expect((await within(preview).findAllByText(W.importFailed)).length).toBeGreaterThan(0);
     expect(reasonOf(within(preview).getByRole('button', { name: W.import(2) }))).toContain(W.checkAgainFirst);
   });
 

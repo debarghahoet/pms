@@ -169,7 +169,14 @@ describe('beside persona sign-in', () => {
     // the webhook and the replay ask for the ordinary configuration
     expect(kekaConfig(open)).toBeNull();
     expect(kekaWebhookEnabled({ ...open, KEKA_WEBHOOK_KEY: 'k'.repeat(40) })).toBe(false);
-    for (const value of [undefined, '', 'true', 'Import-Only', 'import-only ']) expect(kekaConfig({ ...open, KEKA_ON_WITH_PERSONA: value }, 'admin_import'), String(value)).toBeNull();
+    for (const value of [undefined, '', 'true', 'Import-Only', 'import only']) expect(kekaConfig({ ...open, KEKA_ON_WITH_PERSONA: value }, 'admin_import'), String(value)).toBeNull();
+
+    expect(kekaConfig({ ...open, KEKA_ON_WITH_PERSONA: 'import-only\n' }, 'admin_import')).not.toBeNull();
+    // production has no persona sign-in to open: the var changes nothing there
+    const production = { ...open, ENVIRONMENT: 'production', KEKA_WEBHOOK_KEY: 'k'.repeat(40) };
+    const without = { ...production, KEKA_ON_WITH_PERSONA: undefined };
+    for (const use of ['any', 'admin_import'] as const) expect(kekaConfig(production, use)).toEqual(kekaConfig(without, use));
+    expect(kekaWebhookEnabled(production)).toBe(true);
 
     const keka = fakeKeka();
     const admin = { ...(await org.ctx(org.admin)), env: open };
