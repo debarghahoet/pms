@@ -19,7 +19,8 @@ import { pilotOrgEndpoints } from './org/endpoints.ts';
 import { selfFeedbackEndpoints } from './self-feedback/endpoints.ts';
 
 const FOLDERS = [
-  { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379 },
+  // the KPIs (API-370 to API-379), and API-414, a person's own team, added once 370 to 413 were all taken
+  { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379, also: [414] },
   { name: 'self-feedback', contracts: PILOT_SELF_FEEDBACK_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: selfFeedbackEndpoints, from: 380, to: 389 },
   // the org folder serves the org tree (API-390 to API-402) and the Keka preview, replay, departments and import (API-403, 404, 412, 413, pilot-keka.ts)
   { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 413 },
@@ -27,12 +28,14 @@ const FOLDERS = [
   { name: 'notify', contracts: PILOT_NOTIFY_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: notifyEndpoints, from: 405, to: 411 },
 ] as const;
 
-describe.each(FOLDERS)('the pilot $name folder', ({ contracts, served, from, to }) => {
+describe.each(FOLDERS)('the pilot $name folder', (folder) => {
+  const { contracts, served, from, to } = folder;
+  const also: readonly number[] = 'also' in folder ? folder.also : [];
   it('keeps its ids in its range and its paths under /api/v1/pilot, with GET and POST only', () => {
     for (const [key, e] of Object.entries(contracts)) {
       expect(e.id, key).toBe(key);
       const n = Number(key.slice(4));
-      expect(n >= from && n <= to, `${key} is outside API-${from} to API-${to}`).toBe(true);
+      expect((n >= from && n <= to) || also.includes(n), `${key} is outside API-${from} to API-${to}`).toBe(true);
       expect(e.path, key).toMatch(/^\/api\/v1\/pilot\//);
       expect(['GET', 'POST'], key).toContain(e.method);
     }
