@@ -16,6 +16,8 @@ export interface DemoPerson {
   readonly departmentId: string | null;
   readonly departmentName: string | null;
   readonly managerId: string | null;
+  /** 'YYYY-MM-DD', when known: nothing of theirs is dated before it (a manager under three months joined recently). */
+  readonly joinedOn?: string | null;
 }
 
 /** Each team's defaults for new KPIs: monthly rating and check-ins for Tech and Marketing, quarterly for Product. */
@@ -70,6 +72,7 @@ export function writePilotDemo(people: readonly DemoPerson[], asOf: string, upda
   let own = 0;
   let checkins = 0;
   for (const person of members) {
+    if (person.joinedOn && parseIsoDate(person.joinedOn) > last) continue;
     const plan = BULK_TEAMS[person.team];
     const { period, checkin } = DEMO_DEFAULTS[person.team];
     const manager = person.managerId !== null && here.has(person.managerId) ? person.managerId : null;
@@ -85,7 +88,8 @@ export function writePilotDemo(people: readonly DemoPerson[], asOf: string, upda
       const id = seedId('pilot_kpi', 'demo', person.id, kpi.text.title);
       // made early in the month before last (or before the last period that ended, for a quarter), so each month below is one it existed in
       const current = periodOf(periodIdOf(period, monthId(A, 0))) as NonNullable<ReturnType<typeof periodOf>>;
-      const madeOn = (Math.min(monthStart(A, 2), parseIsoDate(`${current.first}-01`)) + 3) as DayNumber;
+      const joined = person.joinedOn ? parseIsoDate(person.joinedOn) : null;
+      const madeOn = Math.max(Math.min(monthStart(A, 2), parseIsoDate(`${current.first}-01`)) + 3, joined ?? 0) as DayNumber;
       const origin = kpi.by === person.id ? 'own' : 'assigned';
       if (origin === 'own') own++;
       else assigned++;
@@ -111,7 +115,10 @@ export function writePilotDemo(people: readonly DemoPerson[], asOf: string, upda
       const thisMonth = roll(`${id}|now`, 10) < 7 && monthStart(A, 0) <= last;
       for (const back of [2, 1, ...(thisMonth ? [0] : [])]) {
         const month = monthId(A, back);
-        const written = at(clamp((monthStart(A, back) + (back === 0 ? 11 : 24)) as DayNumber), 17, 0);
+        const day = Math.max(monthStart(A, back) + (back === 0 ? 11 : 24), madeOn) as DayNumber;
+        // never before the KPI was made (so never before they joined), and only in its own month
+        if (day > last || monthId(day) !== month) continue;
+        const written = at(clamp(day), 17, 0);
         checkins++;
         w.insert(
           'pilot_kpi_month',

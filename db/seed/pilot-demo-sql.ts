@@ -23,7 +23,7 @@ export async function pilotDemoStatements(
 }
 
 /** Staging's imported people: active, not suspended, joined, and not the seed's own synthetic ones. No names are read. Run on the Worker's own D1 in its test. */
-export const IMPORTED_PEOPLE_SQL = `SELECT p.id, p.work_email AS email, p.department_id AS departmentId, d.name AS departmentName,
+export const IMPORTED_PEOPLE_SQL = `SELECT p.id, p.work_email AS email, p.department_id AS departmentId, d.name AS departmentName, p.joined_on AS joinedOn,
   (SELECT r.manager_person_id FROM reporting_line r WHERE r.person_id = p.id AND r.kind = 'primary' AND r.voided_at IS NULL
      AND r.valid_from <= date('now', '+330 minutes') AND (r.valid_to IS NULL OR r.valid_to > date('now', '+330 minutes')) LIMIT 1) AS managerId,
   EXISTS (SELECT 1 FROM org_unit_head h WHERE h.org_unit_id = p.department_id AND h.head_person_id = p.id AND h.valid_to IS NULL) AS isHead

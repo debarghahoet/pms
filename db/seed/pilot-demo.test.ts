@@ -79,6 +79,20 @@ describe('the demo KPIs', () => {
     for (const m of months) expect(String(m.self_at) < `${AS_OF}T00`).toBe(true);
   });
 
+  it('dates nothing before a person joined: a recent joiner has no earlier check-ins, one who joins after yesterday has nothing', () => {
+    const recent: DemoPerson = { ...person('t-new', 'Tech & Engineering', 't1'), joinedOn: '2026-11-15' };
+    const future: DemoPerson = { ...person('t-later', 'Tech & Engineering', 't1'), joinedOn: AS_OF };
+    const people = [...PEOPLE, recent, future];
+    const kpis = rows('pilot_kpi', people);
+    const mine = kpis.filter((k) => k.person_id === 't-new');
+    expect(mine.length).toBeGreaterThan(0);
+    for (const k of mine) expect(String(k.created_at) >= '2026-11-15').toBe(true);
+    const months = rows('pilot_kpi_month', people).filter((m) => mine.some((k) => k.id === m.kpi_id));
+    expect(months.map((m) => m.month)).not.toContain('2026-10');
+    for (const m of months) expect(String(m.self_at) >= '2026-11-15').toBe(true);
+    expect(kpis.filter((k) => k.person_id === 't-later')).toHaveLength(0);
+  });
+
   it('is deterministic by person, whatever order the people were read in', () => {
     expect(inserts([...PEOPLE].reverse())).toEqual(inserts());
   });
