@@ -23,7 +23,7 @@ owner's pilot plan; this page is for people changing the code.
 | What | Where |
 |---|---|
 | Tables | `db/schema/pilot.ts` (migrations 0006 and 0007): `pilot_kpi`, `pilot_kpi_month`, `pilot_self_feedback`. Each has `version`: every UPDATE sets `version = version + 1` |
-| Contracts | `packages/contracts/api/pilot.ts`: API-370 to API-377 (KPIs), API-380 to API-389 (self feedback and its questions), paths under `/api/v1/pilot` |
+| Contracts | `packages/contracts/api/pilot.ts`: API-370 to API-377 (KPIs), API-414 (a person's own team and whom they report to, so a manager above goes down the line read-only), API-380 to API-389 (self feedback and its questions), paths under `/api/v1/pilot` |
 | Server | `modules/pilot/` (not a package: `apps/pms-web` imports `modules/pilot/index.ts` by path); `kpis/` and `self-feedback/` |
 | Screens | `spa/areas/kpis` (My KPIs), `spa/areas/pilot-team` (My team, `/team/$personId`), `spa/areas/self-feedback`, and People (the full product's) |
 | Levels | `PILOT_LEVELS` in the contracts: Not started, Off track, On track, Beyond expectations (changed 21 Dec from Good, Better, Best, Outstanding). Only the manager gives one; the person gives none, so `self_level` (migrations 0010 and 0011 relaxed its checks) is legacy and new writes leave it NULL. The database stores 1 to 4; no number is shown |

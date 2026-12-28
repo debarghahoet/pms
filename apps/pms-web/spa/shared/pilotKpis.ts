@@ -32,6 +32,13 @@ export const teamQuery = (api: ApiClient) =>
 
 export const loadTeam = (queryClient: QueryClient, api: ApiClient) => loadQuery(queryClient, teamQuery(api));
 
+/** The people who report to someone the viewer may see, and whom that person reports to (API-414): a manager above going down the line. */
+export const personTeamQuery = (api: ApiClient, personId: string) =>
+  queryOptions({
+    queryKey: ['pilot', 'team', 'person', personId] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_KPI_ENDPOINTS['API-414'], { params: { personId }, signal })).data,
+  });
+
 /** A report's page: a refusal or an unknown person is "Page not found", never a hint that the person exists. */
 export const loadPersonKpis = (queryClient: QueryClient, api: ApiClient, personId: string) => loadQuery(queryClient, personKpisQuery(api, personId), { missing: 'page' });
 

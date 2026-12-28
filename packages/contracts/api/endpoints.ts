@@ -47,7 +47,7 @@ export const API_ENDPOINTS = {
   ...WS_VIEWAS_ENDPOINTS,
   ...WS_INSIGHTS_ENDPOINTS,
   ...WS_TEAM_ENDPOINTS,
-  // The KPI-and-feedback pilot, API-370 to API-413 (pilot.ts, pilot-org.ts, pilot-keka.ts, pilot-notify.ts): served only where PRODUCT is "pilot".
+  // The KPI-and-feedback pilot, API-370 to API-414 (pilot.ts, pilot-org.ts, pilot-keka.ts, pilot-notify.ts): served only where PRODUCT is "pilot".
   ...PILOT_ENDPOINTS,
   ...PILOT_ORG_ENDPOINTS,
   ...PILOT_KEKA_ENDPOINTS, // API-403, API-404, API-412 and API-413: the Keka preview, the replay of one event, the pilot's departments and the import

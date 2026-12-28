@@ -2,6 +2,7 @@
 // (`/team/$personId`): who they are, the KPIs assigned by their manager and their own, with the drawer to read, rate and edit each.
 import type { PilotKpiView, PilotTeam } from '@pms/contracts/api';
 import { Button, SummaryRow } from '@pms/ui';
+import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Page, PageError } from '../../shared/layout.tsx';
@@ -9,6 +10,7 @@ import type { Loaded } from '../../shared/load.ts';
 import { useSearchOverlay } from '../../shared/overlay.ts';
 import { useOverlayTarget } from '../../shared/useOverlayTarget.ts';
 import { useViewOnly, viewOnlyProps } from '../../shared/viewAs/index.ts';
+import { useWorkspace } from '../../shared/workspace.ts';
 import { KpiDrawer } from '../kpis/components/KpiDrawer.tsx';
 import { KpiFormDrawer } from '../kpis/components/KpiFormDrawer.tsx';
 import { KpiTableCard } from '../kpis/components/KpiTableCard.tsx';
@@ -16,6 +18,7 @@ import { allKpis, type KpisSearch } from '../kpis/model.ts';
 import { TeamPersonSelfFeedback } from '../self-feedback/slots/TeamPersonSelfFeedback.tsx';
 import { TeamCard } from './components.tsx';
 import { PILOT_TEAM } from './copy.ts';
+import { personTeamQuery } from './queries.ts';
 
 // The registered route tree types `/team` as the full product's My team (router.tsx: the pilot's has the same paths), so the pilot's own loader
 // data and search are typed here, where they are read.
@@ -56,6 +59,8 @@ export function PilotTeamPersonPage(): ReactNode {
   const opened = useOverlayTarget(kpis.find((k) => k.id === search.kpi && search.edit === undefined && search.add === undefined) ?? null);
   const editing = useOverlayTarget(kpis.find((k) => k.id === search.edit && search.add === undefined) ?? null);
   const goEdit = (id: string): void => void router.navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, kpi: undefined, edit: id }) });
+  const { api } = useWorkspace();
+  const team = useQuery(personTeamQuery(api, personId));
 
   if (data === null) {
     return (
@@ -66,11 +71,15 @@ export function PilotTeamPersonPage(): ReactNode {
   }
   const words = PILOT_TEAM.person;
   const hrefOf = (id: string): string => `/team/${personId}?kpi=${id}`;
+  // Back up the line: to My team from one's own report, else to the manager of the person, whom the viewer manages or is an admin over
+  const above = team.data?.reportsTo ?? null;
+  const back = data.canAssign || data.isSelf || above === null ? words.back : { href: `/team/${above.id}`, label: above.displayName };
+  const reports = team.data?.people ?? [];
   return (
     <Page
       title={data.person.displayName}
       purpose={words.purpose}
-      back={words.back}
+      back={back}
       actions={
         data.canAssign ? (
           <Button variant="primary" onPress={() => add.open('1')} {...viewOnlyProps(viewOnly)}>
@@ -87,6 +96,8 @@ export function PilotTeamPersonPage(): ReactNode {
           { id: 'team', label: words.team, value: data.person.department?.name ?? words.noValue },
         ]}
       />
+      {team.isError ? <PageError variant="warning">{words.theirTeam.failed}</PageError> : null}
+      {reports.length > 0 ? <TeamCard rows={reports} words={words.theirTeam} /> : null}
       <KpiTableCard
         heading={data.canAssign ? words.assigned.you : words.assigned.other}
         caption={words.assigned.table}

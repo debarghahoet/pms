@@ -1,4 +1,4 @@
-// KPIs and their monthly entries (API-370 to API-377; paths under /api/v1/pilot; contracts in packages/contracts/api/pilot.ts).
+// KPIs and their monthly entries (API-370 to API-377 and API-414; paths under /api/v1/pilot; contracts in packages/contracts/api/pilot.ts).
 // - Who sees a person's KPIs: the person, their manager chain and admins. Anyone else: NOT_FOUND, as for an id that doesn't exist.
 // - Who creates: the person (an own KPI, no approval) or their direct manager (an assigned one). Nobody else, admins included.
 // - Who edits, closes, reopens or deletes: the creator side. An assigned KPI: the person's current direct manager. An own one: the person.
@@ -24,6 +24,7 @@ import {
   type PilotCheckin,
   type PilotKpiUpdateBody,
   type PilotPeriod,
+  type PilotTeam,
   periodOf,
 } from '@pms/contracts/api';
 import { AppError } from '@pms/platform/errors';
@@ -37,6 +38,7 @@ import {
   endpoint,
   forbidden,
   isActivePerson,
+  managerOf,
   notFound,
   peopleStmt,
   prepare,
@@ -55,6 +57,76 @@ import { buildView, DEPARTMENT_DEFAULTS_SQL, descriptionAt, type KpiHead, KPIS_P
 import { monthMadeIn, monthOf, monthsBefore, windowOn } from './months.ts';
 
 const stale = (reason: string): AppError => new AppError('CONFLICT_STALE', { reason });
+
+/**
+ * `managerId`'s direct reports, with the check-ins due and written and the ratings that can be given now, over their active KPIs. A check-in
+ * counts only for a KPI whose cadence has one due (the one rule, `checkinsOwed`): a KPI between due months is in neither count.
+ */
+async function teamOf(ctx: WsContext, managerId: string): Promise<PilotTeam> {
+  const { current } = windowOn(ctx.today);
+  const ids = await directReports(ctx, managerId);
+  if (ids.length === 0) return { today: ctx.today, month: current, people: [] };
+  const bound = JSON.stringify(ids);
+  // every period that could be open today, for the ratings of every kind
+  const possible = [...new Set(PILOT_PERIOD.flatMap((kind) => openRatingPeriods(kind, ctx.today)))];
+  // the months a check-in may have been written in for a block still owed: the block due last month starts at most three months back
+  const writtenSince = monthsBefore(current, 3);
+  const [people, kpis, ratings, open, checkins] = await wsRead(ctx, [
+    peopleStmt(ctx, ids),
+    prepare(
+      ctx.db,
+      `SELECT k.id, k.person_id, k.period, k.checkin, k.checkin_from, k.state, k.created_at
+         FROM pilot_kpi k WHERE k.state = 'active' AND k.person_id IN (SELECT value FROM json_each(:ids))`,
+      { ids: bound },
+    ),
+    prepare(
+      ctx.db,
+      `SELECT r.kpi_id, r.period_id FROM pilot_kpi_rating r JOIN pilot_kpi k ON k.id = r.kpi_id
+        WHERE k.person_id IN (SELECT value FROM json_each(:ids)) AND r.period_id IN (SELECT value FROM json_each(:periods))`,
+      { ids: bound, periods: JSON.stringify(possible) },
+    ),
+    prepare(
+      ctx.db,
+      `SELECT person_id, COUNT(*) AS open FROM pilot_self_feedback WHERE state = 'requested' AND person_id IN (SELECT value FROM json_each(:ids)) GROUP BY person_id`,
+      { ids: bound },
+    ),
+    prepare(
+      ctx.db,
+      `SELECT m.kpi_id, m.month FROM pilot_kpi_month m JOIN pilot_kpi k ON k.id = m.kpi_id
+        WHERE k.state = 'active' AND m.self_ct IS NOT NULL AND m.month >= :since AND k.person_id IN (SELECT value FROM json_each(:ids))`,
+      { since: writtenSince, ids: bound },
+    ),
+  ]);
+  const cardOf = new Map((people ?? []).map((r) => [String(r.id), toPerson(r)]));
+  const given = new Set((ratings ?? []).map((r) => `${String(r.kpi_id)}|${String(r.period_id)}`));
+  const openOf = new Map((open ?? []).map((r) => [String(r.person_id), Number(r.open)]));
+  const writtenOf = new Map<string, string[]>();
+  for (const r of checkins ?? []) writtenOf.set(String(r.kpi_id), [...(writtenOf.get(String(r.kpi_id)) ?? []), String(r.month)]);
+  const tally = new Map<string, { active: number; due: number; written: number; rateable: number; rated: number }>();
+  for (const k of kpis ?? []) {
+    const t = tally.get(String(k.person_id)) ?? { active: 0, due: 0, written: 0, rateable: 0, rated: 0 };
+    const cadence = k.checkin as PilotCheckin;
+    const since = checkinSince(monthMadeIn(String(k.created_at)), k.checkin_from === null ? null : String(k.checkin_from));
+    if (checkinsOwed(cadence, ctx.today, [], since).length > 0) {
+      t.due += 1;
+      if (checkinsOwed(cadence, ctx.today, writtenOf.get(String(k.id)) ?? [], since).length === 0) t.written += 1;
+    }
+    const windows = ratingOpenFor({ state: String(k.state), period: k.period as PilotPeriod, created_at: String(k.created_at) }, ctx.today);
+    t.active += 1;
+    if (windows.length > 0) {
+      t.rateable += 1;
+      if (windows.every((w) => given.has(`${String(k.id)}|${w}`))) t.rated += 1;
+    }
+    tally.set(String(k.person_id), t);
+  }
+  const rows = ids.flatMap((id) => {
+    const person = cardOf.get(id);
+    if (person === undefined) return [];
+    const t = tally.get(id) ?? { active: 0, due: 0, written: 0, rateable: 0, rated: 0 };
+    return [{ person, activeKpis: t.active, checkinsDue: t.due, checkinsWritten: t.written, rateable: t.rateable, rated: t.rated, toRate: t.rateable - t.rated, selfFeedbackOpen: openOf.get(id) ?? 0 }];
+  });
+  return { today: ctx.today, month: current, people: rows };
+}
 
 /** A KPI the signed-in person may know of, with what they are to its person; NOT_FOUND for an unknown KPI and for no basis alike. */
 async function loadKpi(ctx: WsContext, id: string): Promise<{ kpi: KpiHead; access: KpiAccess }> {
@@ -269,73 +341,22 @@ export const kpisEndpoints: readonly WsRoute[] = [
     { content: true },
   ),
 
-  // API-377: my direct reports, with the check-ins due and written and the ratings that can be given now, over their active KPIs. A check-in
-  // counts only for a KPI whose cadence has one due (the one rule, `checkinsOwed`): a KPI between due months is in neither count.
-  endpoint(PILOT_KPI_ENDPOINTS['API-377'], async (ctx) => {
-    const { current } = windowOn(ctx.today);
-    const ids = await directReports(ctx, ctx.actor.personId);
-    if (ids.length === 0) return { today: ctx.today, month: current, people: [] };
-    const bound = JSON.stringify(ids);
-    // every period that could be open today, for the ratings of every kind
-    const possible = [...new Set(PILOT_PERIOD.flatMap((kind) => openRatingPeriods(kind, ctx.today)))];
-    // the months a check-in may have been written in for a block still owed: the block due last month starts at most three months back
-    const writtenSince = monthsBefore(current, 3);
-    const [people, kpis, ratings, open, checkins] = await wsRead(ctx, [
-      peopleStmt(ctx, ids),
-      prepare(
-        ctx.db,
-        `SELECT k.id, k.person_id, k.period, k.checkin, k.checkin_from, k.state, k.created_at
-           FROM pilot_kpi k WHERE k.state = 'active' AND k.person_id IN (SELECT value FROM json_each(:ids))`,
-        { ids: bound },
-      ),
-      prepare(
-        ctx.db,
-        `SELECT r.kpi_id, r.period_id FROM pilot_kpi_rating r JOIN pilot_kpi k ON k.id = r.kpi_id
-          WHERE k.person_id IN (SELECT value FROM json_each(:ids)) AND r.period_id IN (SELECT value FROM json_each(:periods))`,
-        { ids: bound, periods: JSON.stringify(possible) },
-      ),
-      prepare(
-        ctx.db,
-        `SELECT person_id, COUNT(*) AS open FROM pilot_self_feedback WHERE state = 'requested' AND person_id IN (SELECT value FROM json_each(:ids)) GROUP BY person_id`,
-        { ids: bound },
-      ),
-      prepare(
-        ctx.db,
-        `SELECT m.kpi_id, m.month FROM pilot_kpi_month m JOIN pilot_kpi k ON k.id = m.kpi_id
-          WHERE k.state = 'active' AND m.self_ct IS NOT NULL AND m.month >= :since AND k.person_id IN (SELECT value FROM json_each(:ids))`,
-        { since: writtenSince, ids: bound },
-      ),
-    ]);
-    const cardOf = new Map((people ?? []).map((r) => [String(r.id), toPerson(r)]));
-    const given = new Set((ratings ?? []).map((r) => `${String(r.kpi_id)}|${String(r.period_id)}`));
-    const openOf = new Map((open ?? []).map((r) => [String(r.person_id), Number(r.open)]));
-    const writtenOf = new Map<string, string[]>();
-    for (const r of checkins ?? []) writtenOf.set(String(r.kpi_id), [...(writtenOf.get(String(r.kpi_id)) ?? []), String(r.month)]);
-    const tally = new Map<string, { active: number; due: number; written: number; rateable: number; rated: number }>();
-    for (const k of kpis ?? []) {
-      const t = tally.get(String(k.person_id)) ?? { active: 0, due: 0, written: 0, rateable: 0, rated: 0 };
-      const cadence = k.checkin as PilotCheckin;
-      const since = checkinSince(monthMadeIn(String(k.created_at)), k.checkin_from === null ? null : String(k.checkin_from));
-      if (checkinsOwed(cadence, ctx.today, [], since).length > 0) {
-        t.due += 1;
-        if (checkinsOwed(cadence, ctx.today, writtenOf.get(String(k.id)) ?? [], since).length === 0) t.written += 1;
-      }
-      const windows = ratingOpenFor({ state: String(k.state), period: k.period as PilotPeriod, created_at: String(k.created_at) }, ctx.today);
-      t.active += 1;
-      if (windows.length > 0) {
-        t.rateable += 1;
-        if (windows.every((w) => given.has(`${String(k.id)}|${w}`))) t.rated += 1;
-      }
-      tally.set(String(k.person_id), t);
-    }
-    const rows = ids.flatMap((id) => {
-      const person = cardOf.get(id);
-      if (person === undefined) return [];
-      const t = tally.get(id) ?? { active: 0, due: 0, written: 0, rateable: 0, rated: 0 };
-      return [{ person, activeKpis: t.active, checkinsDue: t.due, checkinsWritten: t.written, rateable: t.rateable, rated: t.rated, toRate: t.rateable - t.rated, selfFeedbackOpen: openOf.get(id) ?? 0 }];
-    });
-    return { today: ctx.today, month: current, people: rows };
-  }),
+  // API-377: my direct reports (teamOf).
+  endpoint(PILOT_KPI_ENDPOINTS['API-377'], async (ctx) => teamOf(ctx, ctx.actor.personId)),
+
+  // API-414: the direct reports of someone the viewer may see, and whom that person reports to. The viewer is the person, above them on
+  // their line, or an admin (requireAccess), so the person's manager is the viewer, below the viewer, or someone an admin may see anyway.
+  endpoint(
+    PILOT_KPI_ENDPOINTS['API-414'],
+    async (ctx, { params }) => {
+      await requireAccess(ctx, params.personId);
+      const team = await teamOf(ctx, params.personId);
+      const managerId = await managerOf(ctx, params.personId);
+      const [rows] = managerId === null ? [[]] : await wsRead(ctx, [peopleStmt(ctx, [managerId])]);
+      const first = rows?.[0];
+      return { ...team, reportsTo: first === undefined ? null : toPerson(first) };
+    },
+  ),
 
   // API-378: every department with its default period and check-in cadence, for an admin to see and change.
   endpoint(PILOT_KPI_ENDPOINTS['API-378'], async (ctx) => {

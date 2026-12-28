@@ -87,7 +87,7 @@ describe('the route table', () => {
   it('lets a viewing admin reach every pilot id, API-370 to the last one, and nothing past it', () => {
     const pilot = [...Object.keys(PILOT_ENDPOINTS), ...Object.keys(PILOT_ORG_ENDPOINTS), ...Object.keys(PILOT_KEKA_ENDPOINTS), ...Object.keys(PILOT_NOTIFY_ENDPOINTS)];
     const last = Math.max(...pilot.map((id) => Number(id.slice(4))));
-    expect(last).toBe(413);
+    expect(last).toBe(414);
     for (let n = 370; n <= last; n += 1) expect(VIEW_AS_ROUTES.test(`API-${n}`), `API-${n}`).toBe(true);
     for (const id of pilot) expect(VIEW_AS_ROUTES.test(id), id).toBe(true);
     for (const id of [`API-${last + 1}`, 'API-420', 'API-499', 'API-500', 'API-007', 'API-010']) expect(VIEW_AS_ROUTES.test(id), id).toBe(false);

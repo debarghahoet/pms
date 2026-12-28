@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // My team in the pilot through the fake Worker: the table of direct reports with its counts in words, a report's page for a direct manager (the two
 // lists, the rating drawer for the open period, the assign form) and for someone who may only look, and a person nobody may see. Synthetic people.
-import { PILOT_KPI_ENDPOINTS, type PilotTeam } from '@pms/contracts/api';
+import { PILOT_KPI_ENDPOINTS, type PilotPersonTeam, type PilotTeam } from '@pms/contracts/api';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { openApp } from '../../testing/app.ts';
@@ -59,7 +59,8 @@ describe('My team (pilot)', () => {
 });
 
 describe("A report's page (pilot)", () => {
-  const answers = (view = REPORT) => on(PILOT_KPI_ENDPOINTS['API-371'], () => view);
+  const NOBODY: PilotPersonTeam = { today: TEAM.today, month: TEAM.month, people: [], reportsTo: null };
+  const answers = (view = REPORT, team: PilotPersonTeam = NOBODY) => ({ ...on(PILOT_KPI_ENDPOINTS['API-371'], () => view), ...on(PILOT_KPI_ENDPOINTS['API-414'], () => team) });
 
   it("shows the person's name, role and team, and the two lists, with the assign action for their direct manager", async () => {
     await open(`/team/${ENGINEER.id}`, answers());
@@ -126,6 +127,29 @@ describe("A report's page (pilot)", () => {
     await act(() => fireEvent.click(within(drawer).getByRole('button', { name: KPI_FORM.assign })));
     await waitFor(() => expect(made.length).toBe(1));
     expect(made).toEqual([{ personId: ENGINEER.id, title: 'Mentor the new joiners', period: 'half_yearly', checkin: 'quarterly' }]);
+  });
+
+  it('lists their team for someone who manages people, each a link down to that person\'s page, and no card for someone who manages nobody', async () => {
+    await open(`/team/${ENGINEER.id}`, answers({ ...REPORT, canAssign: false, canRate: false }, { ...NOBODY, people: TEAM.people, reportsTo: wsPerson(9, 'Tech Head') }));
+    const table = within(main()).getByRole('table', { name: PILOT_TEAM.person.theirTeam.caption });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((r) => r.textContent?.includes('Tech Engineer'))).toEqual([true, true]);
+    expect(within(rows[1] as HTMLElement).getByRole('link').getAttribute('href')).toBe(`/team/${wsPerson(3, 'Tech Engineer B').id}`);
+    expect(main().textContent).toContain(PILOT_TEAM.person.theirTeam.heading);
+    cleanup();
+    await open(`/team/${ENGINEER.id}`, answers());
+    expect(within(main()).queryByRole('table', { name: PILOT_TEAM.person.theirTeam.caption })).toBeNull();
+    expect(main().textContent).not.toContain(PILOT_TEAM.person.theirTeam.heading);
+  });
+
+  it("goes back up one level: a manager further up returns to the person's manager, a direct manager to My team", async () => {
+    const above = wsPerson(5, 'Tech Manager A');
+    await open(`/team/${ENGINEER.id}`, answers({ ...REPORT, canAssign: false, canRate: false }, { ...NOBODY, reportsTo: above }));
+    expect(within(main()).getByRole('link', { name: new RegExp('Tech Manager A') }).getAttribute('href')).toBe(`/team/${above.id}`);
+    cleanup();
+    await open(`/team/${ENGINEER.id}`, answers(REPORT, { ...NOBODY, reportsTo: wsPerson(6, 'Me, their manager') }));
+    expect(within(main()).getByRole('link', { name: new RegExp(PILOT_TEAM.person.back.label) }).getAttribute('href')).toBe('/team');
+    expect(within(main()).queryByRole('link', { name: /Me, their manager/ })).toBeNull();
   });
 
   it('is "Page not found" for a person nobody may see, as for one that does not exist', async () => {

@@ -1,9 +1,9 @@
-// API-370 to API-377 on a database as production starts (migrations only), with the test organisation (people made the way production
+// API-370 to API-377 and API-414 on a database as production starts (migrations only), with the test organisation (people made the way production
 // makes them): who may create, edit, close, delete, note and rate; the month window; NOT_FOUND for anyone with no basis; sealed text never
 // stored in plain; the optimistic version; the team table. NOW is Wednesday 9 December 2026, 11:00 IST: this month is 2026-12.
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { PilotDepartmentPeriods, PilotKpiView, PilotTeam, PilotWritten } from '@pms/contracts/api';
+import type { PilotDepartmentPeriods, PilotKpiView, PilotPersonTeam, PilotTeam, PilotWritten } from '@pms/contracts/api';
 import { addLine, addPerson, call, createTestOrg, rows, type TestOrg, type TestPerson } from '../../workspace/core/testkit.ts';
 import { runReminders } from '../notify/reminders.ts';
 import { kpisEndpoints } from './endpoints.ts';
@@ -519,6 +519,46 @@ describe('the team table (API-377)', () => {
   });
 });
 
+describe("a person's own team, going down the line (API-414)", () => {
+  const teamOf = async (viewer: TestPerson, of: TestPerson | string) =>
+    call<PilotPersonTeam>(kpisEndpoints, 'API-414', await as(viewer), { params: { personId: typeof of === 'string' ? of : of.id } });
+  const names = (team: PilotPersonTeam) => team.people.map((p) => p.person.displayName).sort();
+
+  it('lets the head open a manager, see who reports to them, and open those people read-only', async () => {
+    const managers = await teamOf(org.head, MGR());
+    expect(names(managers)).toEqual(expect.arrayContaining(['Report A1', 'Report A2'])); // and anyone an earlier test moved in
+    expect(managers.reportsTo?.id).toBe(org.head.id);
+    const below = await teamOf(org.head, A1());
+    expect(below.people).toEqual([]);
+    expect(below.reportsTo?.id).toBe(MGR().id); // the way back up is the manager, whom the head may open
+    const seen = await view(org.head, A1());
+    expect([seen.canAssign, seen.canRate]).toEqual([false, false]);
+  });
+
+  it('gives the same rows as My team for a manager, to the manager, an admin and the person themself', async () => {
+    const own = await call<PilotTeam>(kpisEndpoints, 'API-377', await as(MGR()));
+    for (const viewer of [org.head, org.admin, MGR()]) expect((await teamOf(viewer, MGR())).people, viewer.email).toEqual(own.people);
+    expect(names(await teamOf(org.admin, org.managerB))).toEqual(['Report B1']);
+  });
+
+  it('answers NOT_FOUND across teams, up the line and to HR: a manager sees only their own line', async () => {
+    const leader = await addPerson('Leader A');
+    await addLine(org.head.id, leader.id);
+    const refused: [TestPerson, TestPerson | string][] = [
+      [org.managerB, MGR()], // another manager
+      [org.managerB, A1()], // another team's person
+      [org.reportB1, A1()],
+      [A1(), MGR()], // one's own manager
+      [MGR(), org.head], // the head above
+      [org.head, leader], // leadership above the head
+      [org.head, org.admin], // HR, outside the head's line
+      [MGR(), crypto.randomUUID()], // nobody
+    ];
+    for (const [viewer, of] of refused) await expect(teamOf(viewer, of), `${viewer.email}`).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await teamOf(leader, org.head)).people.map((p) => p.person.id).sort()).toEqual([MGR().id, org.managerB.id].sort());
+  });
+});
+
 describe('the endpoints as served', () => {
   it('are one table, with the reads declared apart from the writes', () => {
     expect(kpisEndpoints.map((r) => [r.contract.id, r.contract.method])).toEqual([
@@ -530,6 +570,7 @@ describe('the endpoints as served', () => {
       ['API-375', 'POST'],
       ['API-376', 'POST'],
       ['API-377', 'GET'],
+      ['API-414', 'GET'],
       ['API-378', 'GET'],
       ['API-379', 'POST'],
     ]);

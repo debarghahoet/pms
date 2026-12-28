@@ -32,5 +32,12 @@ export const PILOT_TEAM = {
     noValue: '—',
     failed: "This person's KPIs couldn't be loaded.",
     kpiCount: (count: number): string => plural(count, 'KPI', 'KPIs'),
+    /** The people who report to this person: a manager above goes down the line from here, and only sees. */
+    theirTeam: {
+      heading: 'Their team',
+      info: 'The people who report to them, with their KPIs this month: check-ins written, and the ratings their manager has given and still has to give.',
+      caption: 'The people who report to them, and their KPIs',
+      failed: "Their team couldn't be loaded.",
+    },
   },
 } as const;

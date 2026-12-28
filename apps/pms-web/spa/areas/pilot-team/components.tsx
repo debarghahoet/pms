@@ -18,10 +18,12 @@ export const teamColumns = (): DataTableColumn<PilotTeamRow>[] => {
 export interface TeamCardProps {
   rows: readonly PilotTeamRow[];
   loading?: boolean;
+  /** The card's words: My team's by default; a person's page names their own team ("Their team"). */
+  words?: { heading: string; info: string; caption: string; empty?: string };
 }
 
-export function TeamCard({ rows, loading = false }: TeamCardProps): ReactNode {
-  const words = PILOT_TEAM.card;
+export function TeamCard({ rows, loading = false, words: own }: TeamCardProps): ReactNode {
+  const words = { ...PILOT_TEAM.card, ...own };
   const columns = teamColumns();
   return (
     <DashRow height="chart" columns="1">

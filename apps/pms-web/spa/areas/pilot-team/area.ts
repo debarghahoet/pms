@@ -4,7 +4,7 @@ import { lazyPage } from '../../routing/lazyPage.ts';
 import { signedInLayout } from '../../routing/shell.tsx';
 import { PILOT_TEAM } from './copy.ts';
 import { kpisSearch } from '../kpis/model.ts';
-import { loadPersonKpis, loadTeam } from './queries.ts';
+import { loadPersonKpis, loadTeam, personTeamQuery } from './queries.ts';
 import { PilotTeamPending, PilotTeamPersonPending } from './skeleton.tsx';
 
 const PilotTeamPage = lazyPage(() => import('./pages.tsx'), 'PilotTeamPage');
@@ -27,7 +27,18 @@ const personRoute = createRoute({
   staticData: { title: PILOT_TEAM.title },
   // the KPI, its edit form and the assign form are in the address
   validateSearch: kpisSearch,
-  loader: { handler: ({ context, params }) => loadPersonKpis(context.queryClient, context.api, params.personId), staleReloadMode: 'blocking' },
+  // their own team (API-414) is read with the page, so "Their team" and the way back are whole at the first paint; a failure there
+  // leaves the KPIs as they are and the card says so
+  loader: {
+    handler: async ({ context, params }) => {
+      const [kpis] = await Promise.all([
+        loadPersonKpis(context.queryClient, context.api, params.personId),
+        context.queryClient.prefetchQuery(personTeamQuery(context.api, params.personId)),
+      ]);
+      return kpis;
+    },
+    staleReloadMode: 'blocking',
+  },
   pendingComponent: PilotTeamPersonPending,
   component: PilotTeamPersonPage,
 });

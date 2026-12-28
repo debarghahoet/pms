@@ -247,6 +247,13 @@ export const PilotTeam = z.strictObject({
 });
 export type PilotTeam = z.infer<typeof PilotTeam>;
 
+/**
+ * API-414: the direct reports of a person the viewer may see (decision P1: the person, a manager above them, or an admin), so a manager
+ * above can go down the line one level at a time; and whom that person reports to, for the way back up. Nobody else learns of either.
+ */
+export const PilotPersonTeam = PilotTeam.extend({ reportsTo: WsPerson.nullable() });
+export type PilotPersonTeam = z.infer<typeof PilotPersonTeam>;
+
 // ---------------------------------------------------------------------------------------------------------------
 // Departments' default periods and check-in cadences (API-378, API-379): admins only
 
@@ -373,6 +380,7 @@ export const PILOT_KPI_ENDPOINTS = {
   'API-375': { id: 'API-375', method: 'POST', path: '/api/v1/pilot/kpis/:id/months/:month/note', params: PilotKpiMonthParams, body: PilotKpiNoteBody, response: PilotWritten },
   'API-376': { id: 'API-376', method: 'POST', path: '/api/v1/pilot/kpis/:id/periods/:periodId/rating', params: PilotKpiPeriodParams, body: PilotKpiRatingBody, response: PilotWritten },
   'API-377': { id: 'API-377', method: 'GET', path: '/api/v1/pilot/team', response: PilotTeam },
+  'API-414': { id: 'API-414', method: 'GET', path: '/api/v1/pilot/people/:personId/team', params: PilotPersonParams, response: PilotPersonTeam },
   'API-378': { id: 'API-378', method: 'GET', path: '/api/v1/pilot/departments/periods', response: PilotDepartmentPeriods },
   'API-379': { id: 'API-379', method: 'POST', path: '/api/v1/pilot/departments/:id/period', params: PilotDepartmentParams, body: PilotDepartmentPeriodBody, response: PilotDepartmentPeriod },
 } as const satisfies Record<string, WsEndpoint>;
