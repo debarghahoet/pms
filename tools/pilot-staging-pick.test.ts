@@ -26,8 +26,14 @@ describe('picking personas', () => {
     expect(chosen([...TECH, person('named', 'Tech & Engineering', 'top', true)]).tech_head).toBe('named');
   });
 
+  it('falls back to a manager with one report, then to a member under the head', () => {
+    const one = [person('boss', 'Product', null), person('pm', 'Product', 'boss'), person('ic', 'Product', 'pm'), person('flat', 'Product', 'boss')];
+    expect(chosen(one)).toMatchObject({ product_head: 'boss', product_reviewer: 'pm', product_member: 'ic' });
+    expect(chosen([person('boss', 'Product', null), person('flat', 'Product', 'boss')])).toMatchObject({ product_reviewer: null, product_member: 'flat' });
+  });
+
   it('leaves a slot empty when nobody has its shape, and writes only the filled ones', () => {
-    const people = [person('only', 'Product', null), person('report', 'Product', 'only'), ...TECH];
+    const people = [person('only', 'Product', null), ...TECH];
     expect(chosen(people)).toMatchObject({ product_head: 'only', product_reviewer: null, product_member: null, marketing_head: null });
     const json = JSON.parse(personaEmailsJson(pickPersonas(people))) as Record<string, string>;
     expect(Object.keys(json).sort()).toEqual(['product_head', 'tech_engineer', 'tech_head', 'tech_manager']);

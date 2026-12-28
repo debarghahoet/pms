@@ -26,6 +26,8 @@ export interface SeedPersona {
   readonly employeeNumber: string;
   /** Only in the picker, and only signs in, when the staging secret PERSONA_EMAILS maps its key to a person's work email. */
   readonly mappedOnly?: true;
+  /** Made by the admins-only seed (db/seed/admins.ts), so it stays in the picker when PERSONA_EMAILS maps real people. */
+  readonly keptWithRealPeople?: true;
 }
 
 /** §A4.1a's table, in its order: at least these, covering every role in all three teams' loops. */
@@ -45,12 +47,12 @@ export const PERSONAS: readonly SeedPersona[] = [
   { key: 'marketing_checkin_member', label: 'Marketing Content 01, in monthly check-ins', team: 'marketing', roles: [], employeeNumber: 'SYN-M161' },
   { key: 'marketing_checkin_manager', label: 'Marketing Content Lead, manages Marketing Content 01', team: 'marketing', roles: [], employeeNumber: 'SYN-M005' },
   // HR and administration: Company settings, the people load and its approval, the team-change feed (D5, D10, D50)
-  { key: 'hr_admin_a', label: 'HR Admin A, uploads the people load', team: 'hr_and_admin', roles: ['hr_admin', 'programme_owner'], employeeNumber: 'SYN-H002' },
-  { key: 'hr_admin_b', label: 'HR Admin B, approves what HR Admin A submits', team: 'hr_and_admin', roles: ['hr_admin'], employeeNumber: 'SYN-H003' },
-  { key: 'hrbp', label: 'HR Business Partner, for Tech, Product and Marketing', team: 'hr_and_admin', roles: ['hrbp'], employeeNumber: 'SYN-H004' },
-  { key: 'hr_sponsor', label: 'HR Sponsor, head of People Operations', team: 'hr_and_admin', roles: ['hr_sponsor'], employeeNumber: 'SYN-H001' },
+  { key: 'hr_admin_a', label: 'HR Admin A, uploads the people load', team: 'hr_and_admin', roles: ['hr_admin', 'programme_owner'], employeeNumber: 'SYN-H002', keptWithRealPeople: true },
+  { key: 'hr_admin_b', label: 'HR Admin B, approves what HR Admin A submits', team: 'hr_and_admin', roles: ['hr_admin'], employeeNumber: 'SYN-H003', keptWithRealPeople: true },
+  { key: 'hrbp', label: 'HR Business Partner, for Tech, Product and Marketing', team: 'hr_and_admin', roles: ['hrbp'], employeeNumber: 'SYN-H004', keptWithRealPeople: true },
+  { key: 'hr_sponsor', label: 'HR Sponsor, head of People Operations', team: 'hr_and_admin', roles: ['hr_sponsor'], employeeNumber: 'SYN-H001', keptWithRealPeople: true },
   { key: 'system_admin', label: 'Tech System Admin', team: 'hr_and_admin', roles: ['system_admin'], employeeNumber: 'SYN-T007' },
-  { key: 'leadership_viewer', label: 'Leadership Member A, Leadership viewer', team: 'hr_and_admin', roles: ['leadership_viewer'], employeeNumber: 'SYN-L001' },
+  { key: 'leadership_viewer', label: 'Leadership Member A, Leadership viewer', team: 'hr_and_admin', roles: ['leadership_viewer'], employeeNumber: 'SYN-L001', keptWithRealPeople: true },
   // Edge cases: acceptance (D50); AZ-19; the outcome pages
   { key: 'receiving_manager', label: 'Tech Manager B, with a move waiting to accept', team: 'edge_cases', roles: [], employeeNumber: 'SYN-T003' },
   { key: 'on_notice', label: 'Tech Engineer 12, on notice', team: 'edge_cases', roles: [], employeeNumber: 'SYN-T112' },

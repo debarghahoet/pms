@@ -15,6 +15,8 @@ export interface Persona {
   readonly employeeNumber: string;
   /** Exists only through PERSONA_EMAILS: hidden and unusable while its key is unmapped. */
   readonly mappedOnly?: true;
+  /** Made by the admins-only seed (db/seed/admins.ts), so it stays in the picker when PERSONA_EMAILS maps real people. */
+  readonly keptWithRealPeople?: true;
 }
 
 /** What a mapped slot is called: the seed's label names a synthetic person and their reports, which a real one isn't. */
@@ -48,10 +50,16 @@ export function personaEmails(raw: string | undefined): ReadonlyMap<string, stri
   return new Map(entries.map(([key, email]) => [key, email.trim().toLowerCase()]));
 }
 
-/** The picker's list: mapped-only personas only when mapped, and a mapped slot under its own label, with no roles claimed for a real person. */
+/**
+ * The picker's list: mapped-only personas only when mapped, and a mapped slot under its own label, with no roles claimed for a real
+ * person. Once PERSONA_EMAILS maps anyone, staging holds real people and the seed's synthetic teams are gone, so only the mapped slots
+ * and the admins-only seed's personas are listed: any other button would only answer 403.
+ */
 export function listedPersonas(list: readonly Persona[], emails: ReadonlyMap<string, string>): readonly Persona[] {
+  const real = emails.size > 0;
   return list
     .filter((p) => p.mappedOnly !== true || emails.has(p.key))
+    .filter((p) => !real || emails.has(p.key) || p.keptWithRealPeople === true)
     .map((p) => (emails.has(p.key) ? { ...p, label: MAPPED_LABELS[p.key] ?? p.label, roles: [] } : p));
 }
 

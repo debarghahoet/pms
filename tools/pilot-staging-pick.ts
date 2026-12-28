@@ -39,8 +39,11 @@ export function pickPersonas(people: readonly PickPerson[]): readonly PersonaPic
     const tops = members.filter((p) => p.managerId === null || !inTeam.has(p.managerId));
     const head = members.filter((p) => p.isHead).sort(byId)[0] ?? [...tops].sort((a, b) => below(b) - below(a) || byId(a, b))[0];
     const leaves = (p: PickPerson) => (reports.get(p.id) ?? []).filter((r) => count(r) === 0 && r.id !== head?.id && inTeam.has(r.id));
-    const manager = members.filter((p) => p.id !== head?.id && count(p) >= 2 && leaves(p).length > 0).sort((a, b) => count(b) - count(a) || byId(a, b))[0];
-    const member = manager === undefined ? undefined : [...leaves(manager)].sort(byId)[0];
+    // A manager with two or more reports, or failing that one; failing both, the member reports to the head.
+    const managers = (least: number) => members.filter((p) => p.id !== head?.id && count(p) >= least && leaves(p).length > 0).sort((a, b) => count(b) - count(a) || byId(a, b));
+    const manager = managers(2)[0] ?? managers(1)[0];
+    const under = manager ?? head;
+    const member = under === undefined ? undefined : [...leaves(under)].sort(byId)[0];
     const slot = (name: string, person: PickPerson | undefined): PersonaPick => (person === undefined ? { slot: name, reports: 0 } : { slot: name, person, reports: count(person) });
     return [slot(SLOTS[team].head, head), slot(SLOTS[team].manager, manager), slot(SLOTS[team].member, member)];
   });

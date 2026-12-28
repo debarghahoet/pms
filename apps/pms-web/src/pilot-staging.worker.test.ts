@@ -11,6 +11,7 @@ import { IMPORTED_PEOPLE_SQL, pilotDemoStatements } from '../../../db/seed/pilot
 import { currentKek, seedSealer } from '../../../db/seed/seal.ts';
 import { seedSql, SYNTHETIC_ONLY_GUARD } from '../../../db/seed/sql.ts';
 import { applyStatements, TEST_KEK } from '../../../db/seed/testkit.ts';
+import { PERSONAS } from '../../../db/seed/personas.ts';
 import { applyMigrations } from '../../../db/test-migrations.ts';
 import { pickPersonas } from '../../../tools/pilot-staging-pick.ts';
 import { createApp } from './app';
@@ -122,6 +123,13 @@ describe('personas mapped to imported people', () => {
     const plain = await listed(unmapped);
     expect(plain.map((p) => p.key)).not.toContain('marketing_manager');
     expect(plain.find((p) => p.key === 'tech_head')?.label).toBe('Tech Head, department head and Tech lead');
+  });
+
+  it('lists only the mapped slots and the admins-only seed\'s personas once real people are mapped, and each of them signs in', async () => {
+    const keys = (await listed(staging)).map((p) => p.key);
+    expect([...keys].sort()).toEqual([...Object.keys(EMAILS), 'hr_admin_a', 'hr_admin_b', 'hr_sponsor', 'hrbp', 'leadership_viewer'].sort());
+    for (const key of keys) expect((await signIn(staging, key)).status, key).toBe(204);
+    expect(PERSONAS.filter((p) => p.keptWithRealPeople === true).map((p) => p.employeeNumber).sort()).toEqual(['SYN-H001', 'SYN-H002', 'SYN-H003', 'SYN-H004', 'SYN-L001']);
   });
 
   it('treats an unmapped mapped-only key as unknown, and an unmapped seed key as today (nobody here: no access)', async () => {
