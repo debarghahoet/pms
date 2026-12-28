@@ -119,9 +119,13 @@ In place of the synthetic employees. The markers go in the message of the commit
    3. Sign in as the pilot admin. On People, Org tree: Check Keka, tick the departments, Save, Check again, Import. Keka allows
       50 requests a minute and each check or import is about 20, so wait a minute if it says Keka couldn't be read.
    4. `wrangler secret delete KEKA_ON_WITH_PERSONA --config apps/pms-web/wrangler.pilot.toml`.
-3. `node tools/pilot-staging-personas.mjs --put`: points the personas at imported people (secret `PERSONA_EMAILS`, staging only; a key it leaves
-   out behaves as before, and the two Marketing personas are listed only when mapped).
-4. `node tools/pilot-demo-kpis.mjs --out <file.sql>`, then apply the file with `wrangler d1 execute DB --remote`: demo KPIs and check-ins only.
+3. `node tools/pilot-staging-generic-names.mjs --apply`: staging shows no names from Keka (owner, 28 Dec). Every Keka-linked person becomes
+   "<Team> Head", "<Team> Manager NN" or "<Team> Member NN" (outside managers "Manager NN") with an `example.test` address no mail reaches.
+   A later import matches by Keka id and changes only department and manager, so names stay; rerun this after each import for newcomers.
+   Without `--apply` it prints counts only.
+4. `node tools/pilot-staging-personas.mjs --put`: points the personas at imported people (secret `PERSONA_EMAILS`, staging only). Run it
+   after step 3, since it finds people by address. Once anyone is mapped, the picker lists only the mapped slots and the five admin personas.
+5. `node tools/pilot-demo-kpis.mjs --out <file.sql>`, then apply the file with `wrangler d1 execute DB --remote`: demo KPIs and check-ins only.
    It refuses a database without the seeded admin personas, and needs the pilot's `CONTENT_KEK_V1`.
 
 Never run `[seed pilot]` on a staging holding real people: its guard refuses them.
