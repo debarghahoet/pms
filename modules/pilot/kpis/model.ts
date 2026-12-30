@@ -18,6 +18,7 @@ import {
 } from '@pms/contracts/api';
 import { type IsoInstant } from '@pms/platform/time';
 import { notFound, openOrNull, peopleStmt, prepare, toPerson, type WsContext, wsRead } from '@pms/workspace';
+import { type ContentKind, logContentRead } from '../read-log.ts';
 import type { KpiAccess } from './access.ts';
 import { monthMadeIn, monthsBefore, windowOn } from './months.ts';
 
@@ -167,6 +168,11 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
   };
 
   const all = await Promise.all(((kpis ?? []) as unknown as KpiRow[]).map(build));
+  const written: ContentKind[] = [];
+  if (all.some((k) => k.description !== '')) written.push('pilot_kpi_description');
+  if (all.some((k) => k.notes.some((n) => n.comment !== ''))) written.push('pilot_kpi_note');
+  if (all.some((k) => k.ratings.some((r) => r.comment !== ''))) written.push('pilot_kpi_rating');
+  await logContentRead(ctx, personId, access, written);
   return {
     person,
     window,

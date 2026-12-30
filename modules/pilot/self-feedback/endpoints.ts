@@ -21,6 +21,7 @@ import {
   wsWrite,
 } from '@pms/workspace';
 import {
+  hasWritten,
   isDirectManagerOf,
   loadRow,
   openRequestOf,
@@ -32,6 +33,7 @@ import {
   submissionsOf,
   TABLE,
 } from './model.ts';
+import { logContentRead } from '../read-log.ts';
 import { notify, settle } from '../notify/notify.ts';
 import { questionsEndpoints } from './questions.ts';
 
@@ -78,7 +80,10 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
       const me = ctx.actor.personId;
       const [open, items] = await Promise.all([openRequestOf(ctx, me), submissionsOf(ctx, me)]);
       const [openOut] = await present(ctx, open === null ? [] : [open]);
-      return { open: openOut ?? null, items: await present(ctx, items), questions: await questionsOf(ctx, me) };
+      const given = await present(ctx, items);
+      // logged only under view-as (the person's own read is not)
+      await logContentRead(ctx, me, { direct: false, chain: false }, hasWritten([...(openOut === undefined ? [] : [openOut]), ...given]) ? ['pilot_self_feedback'] : []);
+      return { open: openOut ?? null, items: given, questions: await questionsOf(ctx, me) };
     },
     { content: true },
   ),
@@ -143,10 +148,13 @@ export const selfFeedbackEndpoints: readonly WsRoute[] = [
       const direct = await isDirectManagerOf(ctx, person.id);
       const [open, items] = await Promise.all([openRequestOf(ctx, person.id), submissionsOf(ctx, person.id)]);
       const [openOut] = await present(ctx, open === null ? [] : [open]);
+      const given = await present(ctx, items);
+      const written = hasWritten([...(openOut === undefined ? [] : [openOut]), ...given]);
+      await logContentRead(ctx, person.id, { direct, chain: relation.manager }, written ? ['pilot_self_feedback'] : []);
       return {
         person,
         open: openOut ?? null,
-        items: await present(ctx, items),
+        items: given,
         canAsk: direct && open === null && (await isActivePerson(ctx, person.id)),
         canReply: direct,
       };

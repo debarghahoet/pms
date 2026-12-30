@@ -74,3 +74,36 @@ export function audit(ctx: WsContext, event: WsAuditEvent, when?: WsWhen): Stmt[
     ),
   ];
 }
+
+/** A content read to record: whose content, which kinds, how the reader may see it, and the reader when an admin is viewing as someone. */
+export interface WsContentRead {
+  readonly subjectPersonId: string;
+  /** Lower snake case, one event each: `pilot_kpi_note`, `pilot_self_feedback`, … */
+  readonly kinds: readonly string[];
+  readonly basis: 'admin' | 'chain' | 'view_as';
+}
+
+/**
+ * The statements that record a content read (D71): one event for each kind, keyed by reader, subject, kind and IST day, so
+ * a repeat the same day writes nothing. Under view-as the reader is the admin, never the person they are viewing as. Run
+ * them (`wsWrite(ctx, [], { audit })`) before the content is answered, so content never leaves without its event.
+ */
+export function contentReadAudit(ctx: WsContext, read: WsContentRead): Stmt[] {
+  const ref = ctx.viewAs?.adminPersonRef ?? ctx.actor.personRef;
+  return read.kinds.map((kind) =>
+    auditInsert(
+      ctx.db,
+      {
+        at: ctx.now,
+        // without a reference there is no day key to hold: the system is recorded, every time
+        actor: ref === null ? { type: 'system' } : { type: 'person', ref },
+        context: ctx.request,
+        action: 'pilot.content.view',
+        resource: { type: kind, ids: [read.subjectPersonId] },
+        subjectPersonId: read.subjectPersonId,
+        basis: read.basis,
+      },
+      { kind: 'read', mode: ref === null ? 'per_request' : 'participant_day' },
+    ),
+  );
+}

@@ -43,6 +43,7 @@ export function ReplyDrawer({ item, isOpen, onClose }: ReplyDrawerProps): ReactN
   return (
     <Drawer
       title={editing ? COPY.replyForm.editTitle : COPY.replyForm.title}
+      description={COPY.replyForm.description}
       isOpen={isOpen}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();

@@ -22,6 +22,6 @@ describe('AUDIT_ACTIONS', () => {
   });
 
   it('marks content reads by their `.view` suffix (§6.7)', () => {
-    expect(AUDIT_ACTIONS.filter(isReadAction)).toEqual(['checkin.view', 'goal.view', 'upload.view']);
+    expect(AUDIT_ACTIONS.filter(isReadAction)).toEqual(['checkin.view', 'goal.view', 'upload.view', 'pilot.content.view']);
   });
 });

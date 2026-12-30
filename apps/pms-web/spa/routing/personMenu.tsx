@@ -107,6 +107,12 @@ export function PersonMenu({ api, session, placement = 'sidebar', placeholder = 
           <MenuSection>
             <Header className={styles.header}>
               <span className={styles.name}>{displayName}</span>
+              {session.person.pmsEmployeeId === undefined ? null : (
+                <>
+                  {' '}
+                  <span className={styles.role}>{PERSON_MENU.employeeId(session.person.pmsEmployeeId)}</span>
+                </>
+              )}
               {session.roles.map(({ role, validTo }) => (
                 <Fragment key={role}>
                   {/* a space between the lines for the section's name; the grid doesn't render it */}{' '}

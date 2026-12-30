@@ -166,7 +166,7 @@ const KPI_STILL_ACTIVE = { ok: `EXISTS (SELECT 1 FROM pilot_kpi WHERE id = :gk A
 
 export const kpisEndpoints: readonly WsRoute[] = [
   // API-370: my KPIs.
-  endpoint(PILOT_KPI_ENDPOINTS['API-370'], async (ctx) => buildView(ctx, ctx.actor.personId, { self: true, direct: false, sees: true }), { content: true }),
+  endpoint(PILOT_KPI_ENDPOINTS['API-370'], async (ctx) => buildView(ctx, ctx.actor.personId, { self: true, direct: false, chain: false, sees: true }), { content: true }),
 
   // API-371: someone's KPIs, for the person, their manager chain and admins.
   endpoint(

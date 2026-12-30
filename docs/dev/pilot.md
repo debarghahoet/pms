@@ -92,6 +92,20 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   (`readAnswers`). Old rows are not rewritten.
 - The seed gives Product its own four questions; Tech and Marketing use the company set.
 
+## Who reads written content (owner, 30 Dec 2026)
+
+**HR admins read all written content in the pilot; every read beyond the person and their direct manager is logged.** Written content
+is what is sealed (`*_ct`): self feedback answers, request notes and replies; KPI descriptions, check-in notes and rating comments.
+
+- `modules/pilot/read-log.ts` is the one rule. A handler that answers with opened content (API-370, 371, 380, 382) calls
+  `logContentRead` first: a failure to record fails the request.
+- One `pilot.content.view` event in `audit_event` for each reader, subject, kind (`pilot_self_feedback`, `pilot_kpi_description`,
+  `pilot_kpi_note`, `pilot_kpi_rating`) and IST day. The resource id is the subject's person id, so new content the same day adds no
+  event. Nothing is logged when the answer carries no written content.
+- `basis`: `view_as` (the reader is the admin, never the person viewed as; only the admin's own content is not logged), else
+  `chain` (a manager above the direct manager, HR admin or not), else `admin`.
+- The screens say who can read what a person writes: their manager, the people above them and HR admins.
+
 ## Deploying and the demo data
 
 - Every push to the `pilot` branch runs ci's gates, then deploys pms-pilot (`.github/workflows/deploy-pilot.yml`). Never tag the
