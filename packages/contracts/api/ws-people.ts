@@ -138,7 +138,7 @@ export type WsPeopleRosterQuery = z.input<typeof WsPeopleRosterQuery>;
 export const WsPeopleAdminRow = z.strictObject({
   id: Id,
   displayName: DisplayName,
-  /** The PMS's own employee ID (`PMS-00001`): given once by the database, never typed or changed. */
+  /** The PMS's own employee ID (`PMS-90001`; the pilot's reserved block): given once by the database, never typed or changed. */
   pmsEmployeeId: z.string().max(20),
   /** The company's code for them (Keka's `employeeNumber`), when there is one. */
   companyCode: z.string().max(WS_PEOPLE_CODE_MAX).nullable(),

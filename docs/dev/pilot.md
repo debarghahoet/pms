@@ -109,7 +109,7 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 ## Identity (owner, 29 Dec 2026)
 
 - `person.id` (a hidden UUID) is what every table references.
-- **PMS employee ID** (`person.pms_employee_id`, `PMS-00001`, five digits and growing past 99999): the ID people see. The database gives it
+- **PMS employee ID** (`person.pms_employee_id`, `PMS-90001`: the pilot is a trial (owner, 30 Dec), so it gives out only the reserved block PMS-90001 to PMS-99999, and the full product counts from PMS-00001 without meeting it; the counter refuses to leave the block): the ID people see. The database gives it
   to every new row, whichever way the person arrives (migration 0019: `trg_person_pms_employee_id_assign` takes the next number from the
   one-row `pms_employee_counter`, in the same batch as the insert), so a new person's row is at version 2. It cannot be changed
   (`trg_person_pms_employee_id_fixed`) and the counter only goes up, so none is used twice. It is never accepted from a client.

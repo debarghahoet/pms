@@ -58,7 +58,7 @@ export const person = sqliteTable(
     id: text('id').primaryKey(),
     hrSystemId: text('hr_system_id').unique('uq_person_hr_system_id'), // the load's id; NULL for a manager's joiner until a load matches them
     employeeNumber: text('employee_number').unique('uq_person_employee_number'), // the company code, e.g. Keka's employeeNumber
-    // The PMS's own employee ID (`PMS-00001`), which people see: given by a trigger on insert from `pms_employee_counter`, never
+    // The PMS's own employee ID (`PMS-90001`: the pilot's reserved block, see migration 0019), which people see: given by a trigger on insert from `pms_employee_counter`, never
     // typed, changed or reused (migration 0019). `id` stays what every table references.
     pmsEmployeeId: text('pms_employee_id'),
     workEmail: text('work_email').notNull(),
@@ -102,7 +102,7 @@ export const pmsEmployeeCounter = sqliteTable(
     id: integer('id').primaryKey(),
     last: integer('last').notNull(),
   },
-  (t) => [check('pms_employee_counter_id', sql`${t.id} = 1`), check('pms_employee_counter_last', sql`${t.last} >= 0`)],
+  (t) => [check('pms_employee_counter_id', sql`${t.id} = 1`), check('pms_employee_counter_last', sql`${t.last} BETWEEN 90000 AND 99999`)],
 );
 
 /** AZ-34: a rehire opens a new period on the same person (Q14). */

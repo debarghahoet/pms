@@ -1,4 +1,4 @@
-// Migration 0019: everyone already here gets a PMS employee ID, oldest first; everyone after gets the next one, however they are
+// Migration 0019: everyone already here gets a PMS employee ID from the pilot's block (PMS-90001 up), oldest first; everyone after gets the next one, however they are
 // written; it never changes and is never given twice.
 import { applyD1Migrations } from 'cloudflare:test';
 import { env } from 'cloudflare:test';
@@ -28,27 +28,27 @@ beforeAll(async () => {
 
 describe('the PMS employee ID', () => {
   it('is given to everyone already here by when they were added, then by id', async () => {
-    expect(await ids()).toEqual({ a: 'PMS-00001', b: 'PMS-00002', c: 'PMS-00003' });
-    expect(await last()).toBe(3);
+    expect(await ids()).toEqual({ a: 'PMS-90001', b: 'PMS-90002', c: 'PMS-90003' });
+    expect(await last()).toBe(90003);
   });
 
   it('is given to each new row, differently for two in one batch', async () => {
     await env.DB.batch([insert('d'), insert('e')]);
-    expect(await ids()).toMatchObject({ d: 'PMS-00004', e: 'PMS-00005' });
+    expect(await ids()).toMatchObject({ d: 'PMS-90004', e: 'PMS-90005' });
   });
 
   it('can never be changed or cleared', async () => {
-    for (const value of ['PMS-09999', 'PMS-00002', null]) {
+    for (const value of ['PMS-99999', 'PMS-90002', null]) {
       await expect(env.DB.prepare(`UPDATE person SET pms_employee_id = ?1, version = version + 1 WHERE id = 'a'`).bind(value).run()).rejects.toThrow(/pms_employee_id_fixed/);
     }
-    expect((await ids()).a).toBe('PMS-00001');
+    expect((await ids()).a).toBe('PMS-90001');
   });
 
   it('is not given again after a row is deleted, and a row that is not written takes none', async () => {
     await env.DB.prepare(`DELETE FROM person WHERE id = 'e'`).run();
     await env.DB.prepare(`INSERT OR IGNORE INTO person (id, work_email, display_name, employment_type, status, created_via, created_at, updated_at) SELECT * FROM (SELECT 'x', 'x@synthetic.example', 'X', 'employee', 'active', 'hr', '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z') WHERE 0`).run();
     await insert('f').run();
-    expect((await ids()).f).toBe('PMS-00006');
+    expect((await ids()).f).toBe('PMS-90006');
   });
 
   it('is given to the seeded people, once', async () => {
@@ -58,15 +58,15 @@ describe('the PMS employee ID', () => {
     const seeded = await env.DB.prepare(`SELECT pms_employee_id FROM person WHERE length(id) > 1`).all<{ pms_employee_id: string }>();
     expect(seeded.results.length).toBeGreaterThan(0);
     expect(new Set(seeded.results.map((r) => r.pms_employee_id)).size).toBe(seeded.results.length);
-    expect(seeded.results.every((r) => /^PMS-\d{5}$/.test(r.pms_employee_id))).toBe(true);
+    expect(seeded.results.every((r) => /^PMS-9\d{4}$/.test(r.pms_employee_id))).toBe(true);
     const before = await last();
     await run();
     expect(await last()).toBe(before);
   });
 
-  it('grows past five digits by itself', async () => {
+  it('stays inside the pilot reserved block: past PMS-99999 a new person is refused, never given a full-product number', async () => {
     await env.DB.prepare('UPDATE pms_employee_counter SET last = 99999').run();
-    await insert('g').run();
-    expect((await ids()).g).toBe('PMS-100000');
+    await expect(insert('g').run()).rejects.toThrow(/pms_employee_counter_last|CHECK/);
+    expect((await ids()).g).toBeUndefined();
   });
 });

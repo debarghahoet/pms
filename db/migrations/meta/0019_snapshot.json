@@ -8585,7 +8585,7 @@
         },
         "pms_employee_counter_last": {
           "name": "pms_employee_counter_last",
-          "value": "\"pms_employee_counter\".\"last\" >= 0"
+          "value": "\"pms_employee_counter\".\"last\" BETWEEN 90000 AND 99999"
         }
       }
     },

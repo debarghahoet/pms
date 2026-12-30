@@ -415,7 +415,7 @@
     {
       "name": "pms_employee_counter",
       "table": "pms_employee_counter",
-      "sql": "CREATE TABLE `pms_employee_counter` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`last` integer NOT NULL,\n\tCONSTRAINT \"pms_employee_counter_id\" CHECK(\"pms_employee_counter\".\"id\" = 1),\n\tCONSTRAINT \"pms_employee_counter_last\" CHECK(\"pms_employee_counter\".\"last\" >= 0)\n)",
+      "sql": "CREATE TABLE `pms_employee_counter` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`last` integer NOT NULL,\n\tCONSTRAINT \"pms_employee_counter_id\" CHECK(\"pms_employee_counter\".\"id\" = 1),\n\tCONSTRAINT \"pms_employee_counter_last\" CHECK(\"pms_employee_counter\".\"last\" BETWEEN 90000 AND 99999)\n)",
       "withoutRowid": false
     },
     {
@@ -1865,7 +1865,7 @@
     {
       "name": "trg_person_pms_employee_id_assign",
       "table": "person",
-      "sql": "CREATE TRIGGER trg_person_pms_employee_id_assign AFTER INSERT ON person\nWHEN NEW.pms_employee_id IS NULL\nBEGIN\n  INSERT INTO pms_employee_counter (id, last) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET last = last + 1;\n  UPDATE person SET pms_employee_id = (SELECT 'PMS-' || printf('%05d', last) FROM pms_employee_counter WHERE id = 1), version = version + 1\n   WHERE id = NEW.id;\nEND"
+      "sql": "CREATE TRIGGER trg_person_pms_employee_id_assign AFTER INSERT ON person\nWHEN NEW.pms_employee_id IS NULL\nBEGIN\n  INSERT INTO pms_employee_counter (id, last) VALUES (1, 90001) ON CONFLICT (id) DO UPDATE SET last = last + 1;\n  UPDATE person SET pms_employee_id = (SELECT 'PMS-' || printf('%05d', last) FROM pms_employee_counter WHERE id = 1), version = version + 1\n   WHERE id = NEW.id;\nEND"
     },
     {
       "name": "trg_person_pms_employee_id_fixed",
