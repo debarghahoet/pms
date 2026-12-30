@@ -82,6 +82,7 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
   );
   if (!made.ok) throw refusal(made.refusal);
   const stored = toInvitation(made.reads[0]?.[0]);
+  if (!hasCompanyAddress(ctx.env, email)) return { personId: made.personId, invitation: stored, canSignIn: false };
   if (mailer === null) return { personId: made.personId, invitation: stored };
 
   // The person exists from here on. A failed send, even one that throws, is a state the table shows, and Resend tries again.

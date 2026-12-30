@@ -74,6 +74,13 @@ export const useSetAdmin = <P extends Person>(onDone?: Done<WsPeopleWritten, { p
     options(onDone),
   );
 
+/** Unbinds a person's Google account so their next sign-in binds it again (API-417; the pilot). */
+export const useResetSignIn = <P extends Person>(onDone?: Done<{ ok: true }, P>): UseMutationResult<{ ok: true }, Error, P> =>
+  useWrite(
+    (api, person: P, idempotencyKey) => api.request(PILOT_ORG_ENDPOINTS['API-417'], { params: { personId: person.id }, idempotencyKey }).then((answer) => answer.data),
+    options(onDone),
+  );
+
 /** Deactivates a person (API-308). */
 export const useDeactivate = <P extends Person>(onDone?: Done<WsPeopleWritten, P>): UseMutationResult<WsPeopleWritten, Error, P> =>
   useWrite(

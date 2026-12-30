@@ -33,7 +33,7 @@ export function AddPersonForm({ departments, onClose, onPending }: AddPersonForm
   const save = useAddPerson((added) => {
     const sent = added.invitation.sendState;
     toast.success(PEOPLE.form.added(name.trim()), {
-      description: sent === 'sent' ? PEOPLE.form.addedSent : sent === 'failed' ? PEOPLE.form.addedFailed : PEOPLE.form.addedNotSent,
+      description: added.canSignIn === false ? PEOPLE.form.addedNoAddress : sent === 'sent' ? PEOPLE.form.addedSent : sent === 'failed' ? PEOPLE.form.addedFailed : PEOPLE.form.addedNotSent,
     });
     onClose();
   });

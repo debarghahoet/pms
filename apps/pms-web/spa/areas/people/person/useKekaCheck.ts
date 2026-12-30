@@ -9,5 +9,5 @@ import { pilotKekaMismatchesQuery } from '../queries.ts';
 export function useKekaCheck(personId: string, isAdmin: boolean): readonly string[] {
   const { api } = useWorkspace();
   const read = useQuery({ ...pilotKekaMismatchesQuery(api), enabled: PRODUCT === 'pilot' && isAdmin, retry: false });
-  return isAdmin ? (read.data?.items.filter((item) => item.personId === personId).map((item) => KEKA_MISMATCH_WORDS[item.kind]) ?? []) : [];
+  return isAdmin ? (read.data?.items.filter((item) => item.personId === personId && item.kind !== 'no_company_address').map((item) => KEKA_MISMATCH_WORDS[item.kind]) ?? []) : [];
 }

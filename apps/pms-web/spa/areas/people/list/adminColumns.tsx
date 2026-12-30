@@ -51,8 +51,8 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
       id: 'invitation',
       header: words.invitation,
       // only a person who has not signed in has an invitation that matters; "no record" is a dash, not a state
-      cell: (p) => (p.state !== 'invited' ? <Muted>{PEOPLE.admin.noInvitation.notInvited}</Muted> : p.invitation === null ? <Muted>{PEOPLE.admin.noInvitation.none}</Muted> : <InvitationCell invitation={p.invitation} />),
-      title: (p) => (p.state === 'invited' ? invitationWords(p) : ''),
+      cell: (p) => (p.state !== 'invited' ? <Muted>{PEOPLE.admin.noInvitation.notInvited}</Muted> : p.canSignIn === false ? <Muted>{PEOPLE.admin.noCompanyAddress}</Muted> : p.invitation === null ? <Muted>{PEOPLE.admin.noInvitation.none}</Muted> : <InvitationCell invitation={p.invitation} />),
+      title: (p) => (p.state !== 'invited' ? '' : p.canSignIn === false ? PEOPLE.details.cannotSignIn : invitationWords(p)),
       width: '11%',
     },
     {

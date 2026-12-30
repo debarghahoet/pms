@@ -96,6 +96,13 @@ export const pilotKekaMismatchesQuery = (api: ApiClient) =>
     queryFn: async ({ signal }) => (await api.request(PILOT_KEKA_ENDPOINTS['API-415'], { signal })).data,
   });
 
+/** Who cannot sign in yet, and whose sign-in was refused (API-416): the pilot's, for HR admins only. Read and keyed like the mismatches. */
+export const pilotSigninAttentionQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['people', 'signin-attention'] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-416'], { signal })).data,
+  });
+
 /** What deactivating a person would move, from the server's own plan (API-401): read as the confirmation opens, never kept. */
 export const pilotSlashPlanQuery = (api: ApiClient, personId: string) =>
   queryOptions({

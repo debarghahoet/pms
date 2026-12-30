@@ -16,7 +16,7 @@ import { filtersOf, isFiltered, type PeopleSearch } from '../model.ts';
 import { rosterQuery } from '../queries.ts';
 import { adminColumns } from './adminColumns.tsx';
 import { emptyCardOf } from './emptyCard.ts';
-import { KekaMismatches } from './KekaMismatches.tsx';
+import { NeedsALook } from './NeedsALook.tsx';
 import { PeopleTable } from './PeopleTable.tsx';
 import { usePeopleList } from './usePeopleList.ts';
 
@@ -70,7 +70,7 @@ export function AdminView({ search, departments, setSearch, actions, personHref,
   ];
   return (
     <Dash>
-      <KekaMismatches />
+      <NeedsALook />
       <FilterBar
         label={PEOPLE.filters.adminLabel}
         q={filters.q}

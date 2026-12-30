@@ -5,6 +5,7 @@ import { PersonPicker, type PickedPerson } from '../../../shared/PersonPicker.ts
 import { isBusinessDate } from '../../../format.ts';
 import { FieldPair, FormStack } from '../components/frames.tsx';
 import { Note } from '../components/text.tsx';
+import { PRODUCT } from '../../../routing/product.ts';
 import { PEOPLE } from '../copy.ts';
 import { refusalMessage } from '../errors.ts';
 import { useUpdatePerson } from '../mutations.ts';
@@ -22,6 +23,7 @@ export interface EditPersonFormProps {
 /** The person's fields, as they stand; only what was changed is sent. */
 export function EditPersonForm({ person, departments, onClose, onPending }: EditPersonFormProps): ReactNode {
   const [name, setName] = useState(person.displayName);
+  const [email, setEmail] = useState(person.workEmail);
   const [designation, setDesignation] = useState(person.designation ?? '');
   const [code, setCode] = useState(person.companyCode ?? '');
   const [department, setDepartment] = useState(person.department?.id ?? NONE);
@@ -37,6 +39,7 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
   useReportPending(save.isPending, onPending);
 
   const own = {
+    email: shown && !email.includes('@') ? PEOPLE.form.errors.email : undefined,
     name: shown && name.trim() === '' ? PEOPLE.form.errors.name : undefined,
     date: joinedOn !== '' && !isBusinessDate(joinedOn) ? PEOPLE.form.errors.date : undefined,
     code: code.trim().length > 40 ? PEOPLE.form.errors.companyCode : undefined,
@@ -44,8 +47,8 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setShown(true);
-    if (name.trim() === '' || own.date !== undefined || own.code !== undefined) return;
-    const changed = changedFields(person, { name, companyCode: code, designation, department, managerId: manager?.id ?? null, type, joinedOn });
+    if (!email.includes('@') || name.trim() === '' || own.date !== undefined || own.code !== undefined) return;
+    const changed = changedFields(person, { email, name, companyCode: code, designation, department, managerId: manager?.id ?? null, type, joinedOn });
     if (Object.keys(changed).length === 0) {
       toast.info(PEOPLE.form.nothing);
       onClose();
@@ -57,7 +60,12 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
   const message = refusalMessage(save.error);
   return (
     <FormStack id={FORM_ID} onSubmit={submit}>
-      <Note>{PEOPLE.form.workEmailLine(person.workEmail)}</Note>
+      {/* the pilot's address can be fixed until their first sign-in; afterwards it is shown with why it can't */}
+      {PRODUCT === 'pilot' && person.signedInBefore !== true ? (
+        <TextField label={PEOPLE.form.workEmail} description={PEOPLE.form.workEmailBeforeSignIn} value={email} onChange={setEmail} {...errorProp(save.error, 'workEmail', own.email)} />
+      ) : (
+        <Note>{PRODUCT === 'pilot' ? PEOPLE.form.workEmailFixed(person.workEmail) : PEOPLE.form.workEmailLine(person.workEmail)}</Note>
+      )}
       <TextField label={PEOPLE.form.name} value={name} onChange={setName} isRequired autoFocus {...errorProp(save.error, 'displayName', own.name)} />
       <TextField label={PEOPLE.form.companyCode} description={PEOPLE.form.companyCodeHelp} value={code} onChange={setCode} {...errorProp(save.error, 'companyCode', own.code)} />
       <FieldPair>

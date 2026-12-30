@@ -199,6 +199,8 @@ export type WsPeopleAdd = z.input<typeof WsPeopleAdd>;
 export const WsPeopleAdded = z.strictObject({
   personId: Id,
   invitation: WsPeopleInvitation,
+  /** Only when false: added with an address off the company domains, so nothing was sent and they cannot sign in yet. */
+  canSignIn: z.boolean().optional(),
 });
 export type WsPeopleAdded = z.infer<typeof WsPeopleAdded>;
 

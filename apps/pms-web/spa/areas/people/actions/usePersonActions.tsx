@@ -8,7 +8,7 @@ import { useViewOnly } from '../../../shared/viewAs/index.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
 import { PEOPLE } from '../copy.ts';
 import { refusalMessage } from '../errors.ts';
-import { useDeactivate, useReactivate, useResendInvitation, useSetAdmin } from '../mutations.ts';
+import { useDeactivate, useReactivate, useResendInvitation, useResetSignIn, useSetAdmin } from '../mutations.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { copyInvitation } from './copyInvitation.ts';
 import { CopyFallback } from './CopyFallback.tsx';
@@ -52,7 +52,11 @@ export function usePersonActions({ onEdit }: { onEdit: (id: string) => void }): 
     close();
     toast.success(PEOPLE.actions.reactivated(person.displayName));
   });
-  const writes = { deactivate, reactivate, makeAdmin: role, removeAdmin: role } as const;
+  const resetSignIn = useResetSignIn<ActionTarget>((_data, person) => {
+    close();
+    toast.success(PEOPLE.actions.signInReset(person.displayName));
+  });
+  const writes = { deactivate, reactivate, makeAdmin: role, removeAdmin: role, resetSignIn } as const;
 
   const items = (person: ActionTarget): MenuAction[] =>
     personMenuItems(
@@ -80,6 +84,7 @@ export function usePersonActions({ onEdit }: { onEdit: (id: string) => void }): 
     const { person } = confirming;
     if (kind === 'makeAdmin' || kind === 'removeAdmin') role.mutate({ person, admin: kind === 'makeAdmin' });
     else if (kind === 'deactivate') deactivate.mutate(person);
+    else if (kind === 'resetSignIn') resetSignIn.mutate(person);
     else reactivate.mutate(person);
   };
   const cancel = (): void => {
