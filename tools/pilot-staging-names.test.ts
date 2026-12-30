@@ -1,6 +1,6 @@
 // Staging's generic names (pilot-staging-names.ts): by place in the tree, unreachable addresses, stable on a rerun.
 import { describe, expect, it } from 'vitest';
-import { genericNames, isGeneric, type NamePerson } from './pilot-staging-names.ts';
+import { genericNames, isGeneric, maskedCodes, type NamePerson } from './pilot-staging-names.ts';
 
 const person = (id: string, departmentName: string | null, reports = 0, isHead = false, name = `Real ${id}`, email = `${id}@company.test`): NamePerson => ({
   id,
@@ -38,5 +38,15 @@ describe('generic names', () => {
     expect(isGeneric({ name: 'Product Member 01', email: 'someone@company.test' })).toBe(false);
     expect(isGeneric({ name: 'Real Person', email: 'x@example.test' })).toBe(false);
     expect(isGeneric({ name: 'Real Person', email: 'real.person@company.test' })).toBe(false);
+  });
+});
+
+describe('masked company codes', () => {
+  it('replaces each code, keeps the masked ones on a rerun and gives newcomers the next free number', () => {
+    const first = maskedCodes([{ id: 'b', code: 'SYN-2' }, { id: 'a', code: 'SYN-1' }, { id: 'c', code: null }], []);
+    expect(first).toEqual([{ id: 'a', code: 'STG-0001' }, { id: 'b', code: 'STG-0002' }]);
+    expect(maskedCodes([{ id: 'a', code: 'STG-0001' }, { id: 'b', code: 'STG-0002' }], [])).toEqual([]);
+    // a number held by anyone, linked or not, is not given again
+    expect(maskedCodes([{ id: 'a', code: 'STG-0001' }, { id: 'd', code: 'SYN-4' }], ['STG-0001', 'STG-0007'])).toEqual([{ id: 'd', code: 'STG-0008' }]);
   });
 });

@@ -62,3 +62,19 @@ export function genericNames(people: readonly NamePerson[]): readonly GenericNam
   }
   return out;
 }
+
+/** A company code this tool gave: `STG-0001`, `STG-0002`, ... */
+const MASKED_CODE = /^STG-(\d{4,})$/;
+
+/**
+ * The company codes to replace (owner, 29 Dec: staging shows nothing of Keka's): every person given who has one that is not already
+ * masked. `held` is every code in the database that looks masked, whoever holds it, so a number is never given twice. PMS employee
+ * IDs are not masked: the PMS made them.
+ */
+export function maskedCodes(people: readonly { readonly id: string; readonly code: string | null }[], held: readonly string[]): readonly { readonly id: string; readonly code: string }[] {
+  let last = Math.max(0, ...[...held, ...people.map((p) => p.code ?? '')].map((code) => Number(MASKED_CODE.exec(code)?.[1] ?? 0)));
+  return [...people]
+    .filter((p) => p.code !== null && !MASKED_CODE.test(p.code))
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((p) => ({ id: p.id, code: `STG-${String((last += 1)).padStart(4, '0')}` }));
+}
