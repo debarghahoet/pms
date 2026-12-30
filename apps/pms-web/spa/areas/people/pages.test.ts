@@ -196,6 +196,8 @@ describe('People: the admin table', () => {
     expect(rows[1]?.textContent).toContain('Invited');
     expect(rows[1]?.textContent).toContain(PEOPLE.admin.sendStates.not_configured); // the invitation's send state is its own chip
     expect(rows[2]?.textContent).toContain('Deactivated');
+    // an empty company code reads as an empty value does in a person's details
+    for (const row of rows) expect(row.textContent).toContain(PEOPLE.noValue);
     expect(document.querySelectorAll('[data-tour="people.list"]')).toHaveLength(1);
     // no action button sits in the toolbar: "Add several people" is in the header's More actions menu
     expect(within(screen.getByRole('group', { name: PEOPLE.filters.adminLabel })).queryByRole('button', { name: PEOPLE.admin.addMany })).toBeNull();
@@ -207,8 +209,6 @@ describe('People: the admin table', () => {
     await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: 'admin', state: 'invited' }));
     await waitFor(() => expect(within(within(main()).getByRole('table', { name: PEOPLE.admin.caption })).getAllByRole('row')).toHaveLength(2)); // the header and the one invited person
-    // an empty company code reads as an empty value does in a person's details
-    expect(within(roster).getAllByText(PEOPLE.noValue).length).toBeGreaterThanOrEqual(rows.length);
   });
 
   it('leads every view with active, invited, departments and deactivated, each opening the people behind it', async () => {

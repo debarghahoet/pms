@@ -364,9 +364,10 @@ describe('the pilot org tree: drag to move', () => {
     expect((await within(dialog).findAllByText(W.moveConfirm.working)).length).toBeGreaterThan(0);
     act(() => void fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' }));
     await frame();
-    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect(screen.getByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') })).toBeTruthy();
     act(() => answer());
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    // by name: the toast that follows is an alertdialog too
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') })).toBeNull());
   });
 
   it('refuses a reason over the limit before anything is sent', async () => {
