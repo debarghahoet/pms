@@ -9,6 +9,7 @@ import { apiError, fakeId, on, signedIn } from '../../../testing/fakeWorker.ts';
 import { PEOPLE } from '../copy.ts';
 import { ADMIN, DEPARTMENTS, departmentsOf, main, open, posts, usePeopleTestSetup } from '../fixtures.ts';
 import { OrgTreeSkeleton } from './OrgTreeSkeleton.tsx';
+import { KEKA_MISMATCH_WORDS, matchingLines } from './kekaWords.ts';
 
 vi.hoisted(() => {
   vi.stubEnv('MODE', 'staging');
@@ -53,6 +54,10 @@ const REPORT: PilotKekaSyncReport = {
   ],
   scope: [scope('d-tech', 'Tech & Engineering', 0)],
   managersFromOutside: 4,
+  matching: [
+    { kind: 'email_matches_code_differs', count: 2 },
+    { kind: 'no_company_code_in_keka', count: 1 },
+  ],
   choices: [
     { kekaId: 'd-tech', name: 'Tech & Engineering', working: 42 },
     { kekaId: 'd-prod', name: 'Product', working: 16 },
@@ -112,6 +117,8 @@ describe('the Keka import on the org tree', () => {
     for (const figure of ['42', '35', '4', '2', '1']) expect(row.textContent).toContain(figure);
     expect(within(preview).getByText(W.outside(4))).toBeTruthy();
     expect(within(preview).getByText(W.probation(3))).toBeTruthy();
+    for (const line of matchingLines(REPORT)) expect(within(preview).getByText(line)).toBeTruthy(); // each mismatch case, counted
+    expect(matchingLines(REPORT)).toEqual([`2 people: ${KEKA_MISMATCH_WORDS.email_matches_code_differs}`, `1 person: ${KEKA_MISMATCH_WORDS.no_company_code_in_keka}`]);
     const people = within(preview).getByRole('table', { name: W.peopleCaption });
     const names = within(people).getAllByRole('rowheader').map((cell) => cell.textContent ?? '');
     expect(names[0]).toContain('Tech Engineer C'); // those who need a look come first

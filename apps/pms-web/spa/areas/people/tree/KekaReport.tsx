@@ -6,6 +6,7 @@ import { formatCount } from '../../../format.ts';
 import { PEOPLE } from '../copy.ts';
 import { KekaEmpty } from './KekaEmpty.tsx';
 import { type KekaRow, kekaRows, resultLine } from './kekaImportModel.ts';
+import { matchingLines } from './kekaWords.ts';
 import styles from './orgTree.module.css';
 
 const W = PEOPLE.tree.kekaImport;
@@ -45,6 +46,11 @@ export function KekaReport({ report, showPeople }: { report: PilotKekaSyncReport
       {report.truncated ? <InlineMessage variant="info">{W.partial}</InlineMessage> : null}
       <DataTable flush truncate density="compact" caption={W.caption} columns={DEPARTMENTS} rows={report.scope} rowKey={(row) => row.kekaId} />
       <p className={styles.kekaLine}>{W.outside(report.managersFromOutside)}</p>
+      {matchingLines(report).map((line) => (
+        <p key={line} className={styles.kekaLine}>
+          {line}
+        </p>
+      ))}
       {disagrees === 0 ? null : <p className={styles.kekaQuiet}>{W.probation(disagrees)}</p>}
       {!showPeople ? null : rows.length === 0 ? <KekaEmpty kind="table" columns={PEOPLE_COLUMNS} message={W.noChanges} /> : <PeopleRows caption={W.peopleCaption} rows={rows} />}
     </>
