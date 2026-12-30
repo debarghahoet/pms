@@ -3,16 +3,20 @@ import type { ReactNode } from 'react';
 import { PEOPLE } from '../copy.ts';
 import { PersonBody } from './PersonBody.tsx';
 import { PersonBodySkeleton } from './PersonBodySkeleton.tsx';
+import { useKekaCheck } from './useKekaCheck.ts';
 import type { PersonRead } from './usePersonRead.ts';
 
 export interface DrawerBodyProps {
+  /** The person the drawer is for. */
+  id: string;
   read: PersonRead;
   isAdmin: boolean;
   hrefOf: (id: string) => string;
 }
 
 /** What the drawer shows for the person's read: the details, their boxes while it is read, or why there are none. */
-export function DrawerBody({ read, isAdmin, hrefOf }: DrawerBodyProps): ReactNode {
+export function DrawerBody({ id, read, isAdmin, hrefOf }: DrawerBodyProps): ReactNode {
+  const kekaRow = useKekaCheck(id, isAdmin).length > 0;
   if (read.failed) {
     return read.missing ? (
       <InlineMessage variant="info" live>
@@ -32,7 +36,7 @@ export function DrawerBody({ read, isAdmin, hrefOf }: DrawerBodyProps): ReactNod
       </InlineMessage>
     );
   }
-  if (read.data === undefined) return <PersonBodySkeleton admin={isAdmin} />;
+  if (read.data === undefined) return <PersonBodySkeleton admin={isAdmin} kekaRow={kekaRow} />;
   // the drawer's title is an <h2>, so the headings inside are <h3>
   return <PersonBody data={read.data} admin={isAdmin ? (read.row ?? null) : undefined} hrefOf={hrefOf} headingLevel={3} />;
 }

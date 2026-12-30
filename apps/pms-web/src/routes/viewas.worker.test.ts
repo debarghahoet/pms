@@ -157,7 +157,7 @@ describe('while viewing', () => {
     expect((await sessionOf(e, sid)).capabilities).toContain('workspace.admin');
     await start(e, sid, manager.id);
     const view = await sessionOf(e, sid);
-    expect(view.person).toEqual({ id: manager.id, displayName: manager.name, status: 'active' });
+    expect(view.person).toEqual({ id: manager.id, displayName: manager.name, status: 'active', pmsEmployeeId: expect.stringMatching(/^PMS-\d{5}$/) });
     expect(view.roles).toEqual([]);
     expect(view.capabilities).not.toContain('workspace.admin');
     expect(view.capabilities).toContain('workspace.manager'); // theirs: they have a direct report

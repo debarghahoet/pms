@@ -49,6 +49,16 @@ describe('the person menu (09 §3.1)', () => {
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([TOUR.menu.everyone, PERSON_MENU.signOut]);
   });
 
+  it("shows the signed-in person's own PMS employee ID under their name, and no line for a session without one", async () => {
+    await openApp('/tasks', signedIn({ person: { ...SESSION.person, pmsEmployeeId: 'PMS-90001' } }));
+    openMenu();
+    expect(within(screen.getByRole('menu')).getByText(PERSON_MENU.employeeId('PMS-90001'))).toBeTruthy();
+    cleanup();
+    await openApp('/tasks', signedIn());
+    openMenu();
+    expect(screen.getByRole('menu').textContent).not.toContain('Employee ID');
+  });
+
   it('is named by what it shows, with no label of its own that could differ from the initials and name (WCAG 2.5.3, axe label-content-name-mismatch)', async () => {
     await openApp('/tasks', signedIn({ capabilities: ['workspace.admin'] }));
     expect(trigger().hasAttribute('aria-label')).toBe(false);

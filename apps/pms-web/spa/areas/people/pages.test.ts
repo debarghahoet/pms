@@ -207,6 +207,8 @@ describe('People: the admin table', () => {
     await act(() => router.navigate({ href: link.getAttribute('href') ?? '' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ view: 'admin', state: 'invited' }));
     await waitFor(() => expect(within(within(main()).getByRole('table', { name: PEOPLE.admin.caption })).getAllByRole('row')).toHaveLength(2)); // the header and the one invited person
+    // an empty company code reads as an empty value does in a person's details
+    expect(within(roster).getAllByText(PEOPLE.noValue).length).toBeGreaterThanOrEqual(rows.length);
   });
 
   it('leads every view with active, invited, departments and deactivated, each opening the people behind it', async () => {

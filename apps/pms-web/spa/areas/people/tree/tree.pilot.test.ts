@@ -2,7 +2,7 @@
 // The pilot's org tree through the fake Worker (pilot build): the tab and the tree's rows, one menu on each row, the header's one action,
 // deactivating a person with who moves where, the same for a refusal, and a reporting-line change that sends only what changed.
 // Synthetic people, named by role. The product is fixed before the app's modules run, as in sign-in/pilotPersonas.test.ts.
-import { PILOT_ORG_ENDPOINTS, type PilotOrgMemberNode, type PilotOrgTreeResponse, type PilotOrgUnitNode, WS_PEOPLE_ENDPOINTS } from '@pms/contracts/api';
+import { PILOT_ORG_ENDPOINTS, PILOT_OVERRIDE_REASON_MAX, type PilotOrgMemberNode, type PilotOrgTreeResponse, type PilotOrgUnitNode, WS_PEOPLE_ENDPOINTS } from '@pms/contracts/api';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, fakeId, on, signedIn, wsPerson } from '../../../testing/fakeWorker.ts';
@@ -353,36 +353,37 @@ describe('the pilot org tree: drag to move', () => {
     expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer C', null))).length).toBeGreaterThan(0);
   });
 
-  it('says nothing of its own, and clears no mark, when the move back fails in a way the shell already shows', async () => {
-    let assigned = 0;
-    const worker = workerOf({
-      ...on(PILOT_ORG_ENDPOINTS['API-397'], () => (++assigned === 2 ? apiError('MAINTENANCE', 503) : { ok: true as const, overriddenFields: ['manager' as const] })),
-      ...resets(),
+  it('holds the question while the move is on its way: it says so, and Escape does not close it', async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<{ ok: true; overriddenFields: 'manager'[] }>((resolve) => {
+      answer = () => resolve({ ok: true, overriddenFields: ['manager'] });
     });
-    await open('/people?view=tree', worker, 'Tech Head');
+    await open('/people?view=tree', workerOf(on(PILOT_ORG_ENDPOINTS['API-397'], () => held)), 'Tech Head');
     await moveOnto('Tech Engineer B', 'Tech Engineer A');
-    await pressUndo();
-    await waitFor(() => expect(bodies(worker, assignUrl(4))).toHaveLength(2));
+    const dialog = screen.getByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
+    expect((await within(dialog).findAllByText(W.moveConfirm.working)).length).toBeGreaterThan(0);
+    act(() => void fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' }));
     await frame();
-    expect(screen.queryByText(W.toasts.undoFailed('Tech Engineer B'))).toBeNull();
-    expect(screen.queryByText(W.toasts.moveUndone('Tech Engineer B', 'Tech Head'))).toBeNull();
-    expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/overrides/reset`)).toHaveLength(0);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    act(() => answer());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
-  it('does not claim the line is restored when clearing the mark fails in a way the shell already shows', async () => {
-    const worker = workerOf({ ...assigns(), ...on(PILOT_ORG_ENDPOINTS['API-398'], () => apiError('MAINTENANCE', 503)) });
+  it('refuses a reason over the limit before anything is sent', async () => {
+    const worker = workerOf(assigns());
     await open('/people?view=tree', worker, 'Tech Head');
-    await moveOnto('Tech Engineer B', 'Tech Engineer A');
-    await pressUndo();
-    await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/overrides/reset`)).toHaveLength(1));
-    await frame();
-    expect(screen.queryByText(W.toasts.stillByHand('Tech Engineer B', 'Tech Head'))).toBeNull();
-    expect(screen.queryByText(W.toasts.moveUndone('Tech Engineer B', 'Tech Head'))).toBeNull();
+    await lift('Tech Engineer B');
+    await dropOn('Tech Engineer A');
+    const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
+    act(() => void fireEvent.change(within(dialog).getByLabelText(W.assignDrawer.reason, { exact: false }), { target: { value: 'x'.repeat(PILOT_OVERRIDE_REASON_MAX + 1) } }));
+    act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
+    expect(await within(dialog).findByText(W.assignDrawer.errors.long(PILOT_OVERRIDE_REASON_MAX))).toBeTruthy();
+    expect(posts(worker, assignUrl(4))).toHaveLength(0);
   });
 
   describe('says how to finish by hand when Undo cannot', () => {
     // the first move succeeds; `fails` says which write of the Undo is then refused
-    const moveAndUndo = async (fails: 'assign' | 'reset'): Promise<void> => {
+    const moveAndUndo = async (fails: 'assign' | 'reset'): Promise<ReturnType<typeof workerOf>> => {
       let assigned = 0;
       const refused = (field: string) => apiError('VALIDATION_FAILED', 400, { fields: [field] });
       const worker = workerOf({
@@ -396,12 +397,15 @@ describe('the pilot org tree: drag to move', () => {
       act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
       const undo = await screen.findByRole('button', { name: UNDO });
       act(() => void fireEvent.click(undo));
+      return worker;
     };
 
     it('when the move back is refused', async () => {
-      await moveAndUndo('assign');
+      const worker = await moveAndUndo('assign');
       expect((await screen.findAllByText(W.toasts.undoFailed('Tech Engineer B'))).length).toBeGreaterThan(0);
       expect(W.toasts.undoFailed('X')).toContain(W.changeLine);
+      // the line never moved back, so the mark that holds it where it is stays
+      expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/overrides/reset`)).toHaveLength(0);
     });
 
     it('when the hand-set mark cannot be cleared', async () => {

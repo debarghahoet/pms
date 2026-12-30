@@ -129,7 +129,9 @@ is what is sealed (`*_ct`): self feedback answers, request notes and replies; KP
   (`trg_person_pms_employee_id_fixed`) and the counter only goes up, so none is used twice. It is never accepted from a client.
 - **Company code** ("GKL ID": GKL-, GKH-, DVL-, INT-, CN-): Keka's `employeeNumber`, in `person.employee_number` (unique, optional). HR
   admins can type or correct it when adding or editing a person, or give it as a sixth column of a bulk file.
-- Both are admin-only: the People admin table, a person's admin details and the admin search.
+- Both are admin-only where others are listed: the People admin table, a person's admin details and the admin search.
+- Each signed-in person also sees their own PMS employee ID (not the company code) under their name in the account menu:
+  `Session.person.pmsEmployeeId` (API-005). Under view-as it is the viewed person's, which the admin may see anyway.
 - The PMS depends on no other platform; Keka and Google are connections.
 
 ### Keka matching (owner, 29 Dec 2026)

@@ -39,7 +39,7 @@ function InvitationValue({ admin }: { admin: WsPeopleAdminRow }): ReactNode {
 }
 
 /** What only an admin sees, as rows (on the person's page, the rows its summary row does not hold): a bar where each value will be while the admin's read is on its way. */
-export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'page', kekaCheck?: string | null): SummaryItem[] {
+export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'page', kekaCheck: readonly string[] = []): SummaryItem[] {
   const words = PEOPLE.details;
   const items: SummaryItem[] = [
     // the person's own page says state and role in its summary row, once
@@ -50,8 +50,8 @@ export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'pa
     { term: words.employment, value: admin === null ? bar('35%') : PEOPLE.form.types[admin.employmentType] },
     { term: words.joined, value: admin === null ? bar('40%') : admin.joinedOn === null ? PEOPLE.noValue : formatDate(admin.joinedOn) },
   ];
-  // the pilot's row (useKekaCheck): a bar while it is read
-  if (kekaCheck !== undefined) items.push({ term: words.kekaCheck, value: kekaCheck === null ? bar('45%') : <Wrap>{kekaCheck}</Wrap> });
+  // the pilot's marker: only a person with an open mismatch has the row
+  if (kekaCheck.length > 0) items.push({ term: words.kekaCheck, value: <Wrap>{kekaCheck.join(' ')}</Wrap> });
   if (admin !== null && admin.exitedOn !== null) items.push({ term: words.left, value: formatDate(admin.exitedOn) });
   items.push({ term: words.invitation, value: admin === null ? <ChipRow>{bar('50%')}</ChipRow> : <InvitationValue admin={admin} /> });
   return items;

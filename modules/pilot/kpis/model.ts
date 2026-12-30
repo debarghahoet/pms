@@ -81,7 +81,8 @@ export const DEPARTMENT_DEFAULTS_SQL = `SELECT COALESCE(dp.period, 'monthly') AS
 
 /**
  * A person's KPIs as `access` lets the viewer see them. Five SELECTs as one query, then the sealed text opened: the description of each KPI,
- * and the note of each month and the comment of each rating in the history.
+ * and the note of each month and the comment of each rating in the history. A read beyond the person and their direct manager is logged
+ * before it is answered (../read-log.ts).
  */
 export async function buildView(ctx: WsContext, personId: string, access: KpiAccess): Promise<PilotKpiView> {
   const window = windowOn(ctx.today);
