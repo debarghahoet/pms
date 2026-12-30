@@ -8,7 +8,9 @@ import { WORKSPACE_ENDPOINTS } from '@pms/workspace';
 import { call, createTestOrg, rows, type TestOrg, type TestPerson } from '../../workspace/core/testkit.ts';
 import { kpisEndpoints } from '../kpis/endpoints.ts';
 import { pilotOrgEndpoints } from './endpoints.ts';
+import { type PersonRow, planUpdate } from './keka-apply.ts';
 import { resetKekaTokenCache } from './keka-client.ts';
+import { parseKekaEmployee } from './keka-employee.ts';
 import { asSystem, fakeKeka, type FakeKeka, KEKA_ENV, kekaEmployee } from './keka-fakes.ts';
 import { matchKekaPerson, type MatchPerson } from './keka-match.ts';
 import { ingestKekaEvent } from './keka.ts';
@@ -353,5 +355,26 @@ describe('staging, where the Keka people are masked', () => {
     feed([emp('K-PERSONACODE', { email: person.email, code: 'SYN-T107' })]);
     await run();
     expect((await byId(person.id)).employee_number).toBeNull();
+  });
+});
+
+describe('filling a company code', () => {
+  it('leaves the code empty, and fails nothing, when someone else is given it between the read and the write', async () => {
+    const person = await make('racer', { hr: 'K-RACE' });
+    const other = await make('rival');
+    const [row] = await rows<PersonRow>('SELECT id, status, suspended, hr_system_id, work_email, employee_number, department_id FROM person WHERE id = ?1', person.id);
+    const plan = await planUpdate(await admin(), parseKekaEmployee(emp('K-RACE', { email: person.email, code: 'C-RACE' }))!, row!, {
+      match: { fillCode: 'C-RACE', findings: [] },
+      departments: [],
+      overrides: new Map(),
+      holdsWork: false,
+      currentManager: null,
+      manager: null,
+      wouldCycle: () => false,
+    });
+    await set(other, { code: 'C-RACE' });
+    await env.DB.batch([...plan.changes]);
+    expect((await byId(person.id)).employee_number).toBeNull();
+    expect((await byId(other.id)).employee_number).toBe('C-RACE');
   });
 });

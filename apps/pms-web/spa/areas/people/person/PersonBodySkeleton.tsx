@@ -3,16 +3,17 @@
 // is imported by ../skeleton.tsx, so it is in the eager bundle and stays small.
 import { Avatar, SkeletonBar, SummaryList } from '@pms/ui';
 import type { ReactNode } from 'react';
+import { PRODUCT } from '../../../routing/product.ts';
 import { PEOPLE } from '../copy.ts';
 import styles from './person.module.css';
 
-const BAR_WIDTHS = ['55%', '45%', '35%', '30%', '25%', '30%', '30%', '60%', '35%', '40%', '50%'] as const;
+const BAR_WIDTHS = ['55%', '45%', '35%', '30%', '25%', '30%', '30%', '60%', '35%', '40%', '45%', '50%'] as const;
 
 /** `drawer`: the head and every row; `page`: only the admin's rows the summary row does not hold. */
 export function PersonBodySkeleton({ admin, where = 'drawer' }: { admin: boolean; where?: 'drawer' | 'page' }): ReactNode {
   const words = PEOPLE.details;
   const page = where === 'page';
-  const terms = [...(page ? [] : [words.department, words.manager, words.reports]), ...(admin ? [...(page ? [] : [words.state, words.role]), words.employeeId, words.companyCode, words.email, words.employment, words.joined, words.invitation] : [])];
+  const terms = [...(page ? [] : [words.department, words.manager, words.reports]), ...(admin ? [...(page ? [] : [words.state, words.role]), words.employeeId, words.companyCode, words.email, words.employment, words.joined, ...(PRODUCT === 'pilot' ? [words.kekaCheck] : []), words.invitation] : [])];
   return (
     <div className={styles.details} aria-busy="true">
       {page ? null : (

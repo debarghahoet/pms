@@ -48,6 +48,8 @@ const planOf = ({ params }: { params: { personId: string } }) => {
   return { kind: 'person' as const, subjectId: params.personId, items, shiftedCount: parent === undefined ? 0 : items.length, unassignedCount: parent === undefined ? items.length : 0, headsCleared: 0, movedUnits: 0, movedMembers: 0 };
 };
 const workerOf = (more: Record<string, never> | ReturnType<typeof on> = {}) => signedIn(ADMIN, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => TREE), ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })), ...on(PILOT_ORG_ENDPOINTS['API-401'], planOf), ...more });
+/** The Undo button's accessible name says what it undoes, after the word shown. */
+const UNDO = new RegExp(`^${W.moveConfirm.undo} moving `);
 const menuOf = (name: string) => screen.getByRole('button', { name: W.actionsFor(name) });
 
 describe('the pilot org tree', () => {
@@ -283,7 +285,7 @@ describe('the pilot org tree: drag to move', () => {
     act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
     await waitFor(() => expect(bodies(worker, assignUrl(4))).toEqual([{ managerId: fakeId(3) }]));
     expect((await screen.findAllByText(W.toasts.moved('Tech Engineer B', 'Tech Engineer A'))).length).toBeGreaterThan(0);
-    act(() => void fireEvent.click(screen.getByRole('button', { name: W.moveConfirm.undo })));
+    act(() => void fireEvent.click(screen.getByRole('button', { name: UNDO })));
     await waitFor(() => expect(bodies(worker, assignUrl(4))).toEqual([{ managerId: fakeId(3) }, { managerId: fakeId(1) }]));
     await waitFor(() => expect(bodies(worker, `/api/v1/pilot/org/members/${fakeId(4)}/overrides/reset`)).toEqual([{ field: 'manager', applyKeka: false }]));
     expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer B', 'Tech Head'))).length).toBeGreaterThan(0);
@@ -299,7 +301,7 @@ describe('the pilot org tree: drag to move', () => {
     act(() => void fireEvent.change(within(dialog).getByLabelText(W.assignDrawer.reason, { exact: false }), { target: { value: ' Reorganisation ' } }));
     act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
     await waitFor(() => expect(bodies(worker, assignUrl(3))).toEqual([{ managerId: fakeId(4), overrideReason: 'Reorganisation' }]));
-    const undo = await screen.findByRole('button', { name: W.moveConfirm.undo });
+    const undo = await screen.findByRole('button', { name: UNDO });
     act(() => void fireEvent.click(undo));
     await waitFor(() => expect(bodies(worker, assignUrl(3))).toHaveLength(2));
     expect(bodies(worker, assignUrl(3))[1]).toEqual({ managerId: fakeId(2) });
@@ -315,10 +317,67 @@ describe('the pilot org tree: drag to move', () => {
     await dropOn('Tech Engineer B');
     const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer C', 'Tech Engineer B') });
     act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
-    const undo = await screen.findByRole('button', { name: W.moveConfirm.undo });
+    const undo = await screen.findByRole('button', { name: UNDO });
     act(() => void fireEvent.click(undo));
     await waitFor(() => expect(bodies(worker, assignUrl(5))).toEqual([{ managerId: fakeId(4) }, { managerId: null }]));
     expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer C', null))).length).toBeGreaterThan(0);
+  });
+
+  /** Moves `name` onto `onto` and confirms. */
+  const moveOnto = async (name: string, onto: string): Promise<void> => {
+    await lift(name);
+    await dropOn(onto);
+    const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title(name, onto) });
+    act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
+  };
+  const pressUndo = async (): Promise<void> => {
+    const undo = await screen.findByRole('button', { name: UNDO });
+    act(() => void fireEvent.click(undo));
+  };
+
+  it('names the Undo button after what it undoes, with the word shown first', async () => {
+    await open('/people?view=tree', workerOf({ ...assigns(), ...resets() }), 'Tech Head');
+    await moveOnto('Tech Engineer B', 'Tech Engineer A');
+    const undo = await screen.findByRole('button', { name: W.moveConfirm.undoName('Tech Engineer B', 'Tech Engineer A') });
+    expect(undo.textContent).toBe(W.moveConfirm.undo);
+    expect(W.moveConfirm.undoName('X', 'Y').startsWith(W.moveConfirm.undo)).toBe(true);
+  });
+
+  it('names nobody after Undo when the previous manager is not in this tree', async () => {
+    const outside = { ...TREE, members: [...MEMBERS, member(5, 'Tech Engineer C', { managerId: fakeId(900) })] };
+    const worker = signedIn(ADMIN, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => outside), ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })), ...assigns(), ...resets() });
+    await open('/people?view=tree', worker, 'Tech Head');
+    await moveOnto('Tech Engineer C', 'Tech Engineer B');
+    await pressUndo();
+    await waitFor(() => expect(bodies(worker, assignUrl(5))).toEqual([{ managerId: fakeId(4) }, { managerId: fakeId(900) }]));
+    expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer C', null))).length).toBeGreaterThan(0);
+  });
+
+  it('says nothing of its own, and clears no mark, when the move back fails in a way the shell already shows', async () => {
+    let assigned = 0;
+    const worker = workerOf({
+      ...on(PILOT_ORG_ENDPOINTS['API-397'], () => (++assigned === 2 ? apiError('MAINTENANCE', 503) : { ok: true as const, overriddenFields: ['manager' as const] })),
+      ...resets(),
+    });
+    await open('/people?view=tree', worker, 'Tech Head');
+    await moveOnto('Tech Engineer B', 'Tech Engineer A');
+    await pressUndo();
+    await waitFor(() => expect(bodies(worker, assignUrl(4))).toHaveLength(2));
+    await frame();
+    expect(screen.queryByText(W.toasts.undoFailed('Tech Engineer B'))).toBeNull();
+    expect(screen.queryByText(W.toasts.moveUndone('Tech Engineer B', 'Tech Head'))).toBeNull();
+    expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/overrides/reset`)).toHaveLength(0);
+  });
+
+  it('does not claim the line is restored when clearing the mark fails in a way the shell already shows', async () => {
+    const worker = workerOf({ ...assigns(), ...on(PILOT_ORG_ENDPOINTS['API-398'], () => apiError('MAINTENANCE', 503)) });
+    await open('/people?view=tree', worker, 'Tech Head');
+    await moveOnto('Tech Engineer B', 'Tech Engineer A');
+    await pressUndo();
+    await waitFor(() => expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/overrides/reset`)).toHaveLength(1));
+    await frame();
+    expect(screen.queryByText(W.toasts.stillByHand('Tech Engineer B', 'Tech Head'))).toBeNull();
+    expect(screen.queryByText(W.toasts.moveUndone('Tech Engineer B', 'Tech Head'))).toBeNull();
   });
 
   describe('says how to finish by hand when Undo cannot', () => {
@@ -335,7 +394,7 @@ describe('the pilot org tree: drag to move', () => {
       await dropOn('Tech Engineer A');
       const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
       act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
-      const undo = await screen.findByRole('button', { name: W.moveConfirm.undo });
+      const undo = await screen.findByRole('button', { name: UNDO });
       act(() => void fireEvent.click(undo));
     };
 
@@ -371,7 +430,7 @@ describe('the pilot org tree: drag to move', () => {
     dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
     act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
     expect(await within(dialog).findByText(W.assignDrawer.errors.manager)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: W.moveConfirm.undo })).toBeNull();
+    expect(screen.queryByRole('button', { name: UNDO })).toBeNull();
   });
 
   it('has no drag at all for an admin viewing as someone else', async () => {

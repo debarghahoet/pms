@@ -64,7 +64,7 @@ export function MoveConfirm({ move, tree, onClose }: MoveConfirmProps): ReactNod
     if (move === null) return;
     // a manager in another department may not be named in this tree: the undo's toast then names nobody
     const previousName = move.person.managerId === null ? null : (namesOf(tree).get(move.person.managerId) ?? null);
-    toast.success(TOASTS.moved(move.person.displayName, move.target.displayName), { action: { label: W.undo, onAction: () => undo(move, previousName) } });
+    toast.success(TOASTS.moved(move.person.displayName, move.target.displayName), { action: { label: W.undo, name: W.undoName(move.person.displayName, move.target.displayName), onAction: () => undo(move, previousName) } });
     close();
   });
   const close = (): void => {

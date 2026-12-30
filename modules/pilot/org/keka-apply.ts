@@ -373,8 +373,16 @@ export async function planUpdate(ctx: WsContext, emp: KekaEmployee, person: Pers
   }
 
   if (facts.match.fillCode !== null && !isPersonaCode(facts.match.fillCode)) {
-    // Only into an empty code: one an admin typed since the read is left as it is.
-    changes.push(prepare(ctx.db, `UPDATE person SET employee_number = :c, updated_at = :now, version = version + 1 WHERE id = :id AND employee_number IS NULL`, { c: facts.match.fillCode, now: ctx.now, id: person.id }));
+    // Only into an empty code, and only while nobody has it: one an admin typed since the read, here or on someone else, is left as it
+    // is (the next check reports a code someone else holds).
+    changes.push(
+      prepare(
+        ctx.db,
+        `UPDATE person SET employee_number = :c, updated_at = :now, version = version + 1
+          WHERE id = :id AND employee_number IS NULL AND NOT EXISTS (SELECT 1 FROM person WHERE employee_number = :c)`,
+        { c: facts.match.fillCode, now: ctx.now, id: person.id },
+      ),
+    );
     applied.push('companyCode');
   }
 

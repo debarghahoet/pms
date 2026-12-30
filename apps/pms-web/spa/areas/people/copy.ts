@@ -318,6 +318,9 @@ export const PEOPLE = {
     employeeId: 'Employee ID',
     companyCode: 'Company code',
     kekaCheck: 'Keka check',
+    /** The Keka check row's value when nothing is open, and when the list could not be read: the row is always there for an admin. */
+    kekaNone: 'Nothing differs',
+    kekaFailed: "Couldn't be checked",
     email: 'Work email',
     employment: 'Employment type',
     joined: 'Joined',
@@ -608,6 +611,8 @@ export const PEOPLE = {
       confirm: 'Move',
       working: 'Moving…',
       undo: 'Undo',
+      /** The Undo button's accessible name: it starts with the word shown and says what it undoes. */
+      undoName: (name: string, to: string): string => `Undo moving ${name} under ${to}`,
     },
     removePodConfirm: {
       title: (name: string): string => `Remove ${name}?`,
