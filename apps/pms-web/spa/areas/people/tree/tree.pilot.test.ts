@@ -359,15 +359,23 @@ describe('the pilot org tree: drag to move', () => {
       answer = () => resolve({ ok: true, overriddenFields: ['manager'] });
     });
     await open('/people?view=tree', workerOf(on(PILOT_ORG_ENDPOINTS['API-397'], () => held)), 'Tech Head');
+    const asked = { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') };
+    const escape = (): void => act(() => void fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }));
+    // before anything is sent Escape closes it, so the same key below does reach the question
+    await lift('Tech Engineer B');
+    await dropOn('Tech Engineer A');
+    await screen.findByRole('alertdialog', asked);
+    escape();
+    await waitFor(() => expect(screen.queryByRole('alertdialog', asked)).toBeNull());
     await moveOnto('Tech Engineer B', 'Tech Engineer A');
-    const dialog = screen.getByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
+    const dialog = screen.getByRole('alertdialog', asked);
     expect((await within(dialog).findAllByText(W.moveConfirm.working)).length).toBeGreaterThan(0);
-    act(() => void fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' }));
+    escape();
     await frame();
-    expect(screen.getByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') })).toBeTruthy();
+    expect(screen.getByRole('alertdialog', asked)).toBeTruthy();
     act(() => answer());
     // by name: the toast that follows is an alertdialog too
-    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('alertdialog', asked)).toBeNull());
   });
 
   it('refuses a reason over the limit before anything is sent', async () => {
