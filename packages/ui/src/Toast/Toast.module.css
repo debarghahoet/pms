@@ -93,6 +93,38 @@
     display: none;
   }
 
+  /* the one action: a quiet bordered button at the small control size (44 below 600 px), at the words' start */
+  .action {
+    box-sizing: border-box;
+    justify-self: start;
+    min-block-size: var(--size-control-sm);
+    margin-block-start: var(--space-2);
+    padding-block: 0;
+    padding-inline: var(--space-3);
+    border: var(--size-border) solid var(--color-border);
+    border-radius: var(--radius-control);
+    corner-shape: var(--corner-shape);
+    background-color: transparent;
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .action[data-hovered] {
+    background-color: var(--color-bg-hover);
+  }
+  .action[data-pressed] {
+    background-color: var(--color-bg-pressed);
+  }
+  .action[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  @media (width < 600px) {
+    .action {
+      min-block-size: var(--size-control-touch);
+    }
+  }
+
   /* an icon button at the small control size (44 below 600 px), pulled up so its shape sits on the title's line */
   .close {
     box-sizing: border-box;

@@ -17,6 +17,8 @@ export interface ToastOptions {
   description?: string;
   /** How long it shows, in ms. TOAST_DURATION_MS by default; the timer waits while the pointer or focus is on a toast. */
   duration?: number;
+  /** One thing to do about what just happened ("Undo"): a quiet button under the words. Pressing it closes the toast. */
+  action?: { label: string; onAction: () => void };
 }
 
 /** The close button's name and tooltip. */
@@ -24,6 +26,8 @@ const CLOSE = 'Close';
 
 /** A toast leaves by itself after this long (about five seconds). */
 export const TOAST_DURATION_MS = 5000;
+/** A toast with an action stays longer: there is something to read and then press. */
+export const TOAST_ACTION_DURATION_MS = 10_000;
 /** At most this many show at once. The newest show; an older one comes back when a newer one leaves. */
 export const TOAST_LIMIT = 3;
 
@@ -31,6 +35,7 @@ interface Content {
   tone: ToastTone;
   title: string;
   description?: string;
+  action?: ToastOptions['action'];
 }
 
 // never colour alone: each tone has its own shape beside the words
@@ -67,11 +72,11 @@ function holdForExit(update: () => void, action: 'add' | 'remove' | 'clear'): vo
 const queue: ToastQueue<Content> = new ToastQueue<Content>({ maxVisibleToasts: TOAST_LIMIT, wrapUpdate: holdForExit });
 
 function show(tone: ToastTone, title: string, options: ToastOptions = {}): string {
-  const { description, duration = TOAST_DURATION_MS } = options;
+  const { description, action, duration = action ? TOAST_ACTION_DURATION_MS : TOAST_DURATION_MS } = options;
   // One voice, polite, through the kit's live region, which exists before the words do and stays audible
   // over a dialog or drawer. The toast itself is not a live region, so nothing is said twice or assertively.
-  announce(description ? `${title}. ${description}` : title);
-  return queue.add({ tone, title, ...(description ? { description } : {}) }, { timeout: duration });
+  announce([title, description, action?.label].filter(Boolean).join('. '));
+  return queue.add({ tone, title, ...(description ? { description } : {}), ...(action ? { action } : {}) }, { timeout: duration });
 }
 
 /**
@@ -120,6 +125,17 @@ export function ToastRegion({ label = 'Notifications', className }: ToastRegionP
             <Text slot="title" className={cx(styles.title)}>{item.content.title}</Text>
             {/* always there, so the toast's aria-describedby resolves; empty, it takes no room */}
             <Text slot="description" className={cx(styles.description)}>{item.content.description ?? ''}</Text>
+            {item.content.action === undefined ? null : (
+              <AriaButton
+                className={cx(styles.action)}
+                onPress={() => {
+                  queue.close(item.key);
+                  item.content.action?.onAction();
+                }}
+              >
+                {item.content.action.label}
+              </AriaButton>
+            )}
           </div>
           <Tooltip content={CLOSE} placement="bottom">
             <AriaButton slot="close" aria-label={CLOSE} className={cx(styles.close)}>

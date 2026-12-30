@@ -5,7 +5,7 @@ import { createElement as h } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountAnnouncer, unmountAnnouncer } from '../LiveAnnouncer/LiveAnnouncer.tsx';
 import { declarations, moduleCss } from '../testing/moduleCss.ts';
-import { TOAST_DURATION_MS, TOAST_LIMIT, ToastRegion, toast } from './Toast.tsx';
+import { TOAST_ACTION_DURATION_MS, TOAST_DURATION_MS, TOAST_LIMIT, ToastRegion, toast } from './Toast.tsx';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -151,5 +151,22 @@ describe('Toast', () => {
     expect(css).not.toContain('--layout-header-height');
     expect(css.match(/transition-property:\s*([^;]+);/g)?.every((d) => /:\s*(opacity|transform)(, (opacity|transform))?;/.test(d))).toBe(true);
     expect(css.match(/transition-duration:\s*([^;]+);/g)?.every((d) => d.includes('var(--motion-'))).toBe(true);
+  });
+});
+
+describe('Toast with an action', () => {
+  it('shows one button that runs it and closes the toast, says it, and stays longer', () => {
+    const onAction = vi.fn();
+    render(h(ToastRegion));
+    act(() => void toast.success('Moved', { action: { label: 'Undo', onAction } }));
+    act(() => vi.advanceTimersByTime(200));
+    expect(spoken()).toContain('Moved. Undo');
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS));
+    expect(titles()).toEqual(['Moved']); // longer than a plain toast
+    expect(TOAST_ACTION_DURATION_MS).toBeGreaterThan(TOAST_DURATION_MS);
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
+    act(() => vi.advanceTimersByTime(500));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(toasts()).toHaveLength(0);
   });
 });

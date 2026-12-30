@@ -146,3 +146,71 @@ describe('Tree', () => {
     expect(screen.getByRole('treegrid', { name: 'Objectives' }).getAttribute('data-lines')).toBe('2');
   });
 });
+
+describe('Tree with onRowDrop (drag and drop)', () => {
+  const DRAG: TreeNode[] = [
+    { id: 'a', textValue: 'Asha', draggable: true, children: [{ id: 'b', textValue: 'Bilal', draggable: true }] },
+    { id: 'c', textValue: 'Chen', draggable: true },
+    { id: 'g', textValue: 'A group' },
+  ];
+  const draggable = (onRowDrop?: (from: string, to: string) => void, canDrop?: (from: string, to: string) => boolean): void => {
+    render(h(Tree, { label: 'People', nodes: DRAG, expandedKeys: new Set(['a']), onExpandedChange: () => undefined, ...(onRowDrop ? { onRowDrop } : {}), ...(canDrop ? { canDrop } : {}) }));
+  };
+  const handles = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-component="tree-drag-handle"]')];
+  const frame = async (): Promise<void> => { await act(async () => { await new Promise((done) => setTimeout(done, 50)); }); };
+  const key = async (name: string): Promise<void> => {
+    act(() => { fireEvent.keyDown(document.activeElement ?? document.body, { key: name }); });
+    act(() => { fireEvent.keyUp(document.activeElement ?? document.body, { key: name }); });
+    await frame();
+  };
+  const lift = async (name: string): Promise<void> => {
+    const handle = within(row(name)).getByRole('button', { name: `Drag ${name}` });
+    act(() => handle.focus());
+    act(() => { fireEvent.click(handle); });
+    await frame();
+  };
+
+  it('has no drag at all without onRowDrop, and with it a handle on the draggable rows only, with no React Aria warning', () => {
+    draggable();
+    expect(handles()).toHaveLength(0);
+    expect(document.querySelector('[data-allows-dragging]')).toBeNull();
+    cleanup();
+    const warn = vi.spyOn(console, 'warn');
+    draggable(() => undefined);
+    expect(handles().map((handle) => handle.getAttribute('aria-label'))).toEqual(['Drag Asha', 'Drag Bilal', 'Drag Chen']);
+    expect(row('A group').querySelector('[data-component="tree-drag-handle"]')).toBeNull();
+    expect(row('Asha').getAttribute('draggable')).toBeNull(); // only the handle drags: the row stays a plain row
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('drops a row onto another by keyboard, offering only the rows canDrop accepts', async () => {
+    const dropped = vi.fn();
+    draggable(dropped, (_from, to) => to === 'c');
+    await lift('Bilal');
+    const targets = (): string[] => [...document.querySelectorAll('[role="button"][aria-label^="Drop on"]')].map((el) => el.getAttribute('aria-label') ?? '');
+    expect(targets()).toEqual(['Drop on Chen']);
+    const target = document.querySelector('[role="button"][aria-label="Drop on Chen"]') as HTMLElement;
+    act(() => target.focus());
+    await frame();
+    expect(row('Chen').getAttribute('data-drop-target')).toBe('true');
+    act(() => { fireEvent.click(target); });
+    await frame();
+    expect(dropped.mock.calls).toEqual([['b', 'c']]);
+  });
+
+  it('writes nothing when the drag is cancelled', async () => {
+    const dropped = vi.fn();
+    draggable(dropped);
+    await lift('Chen');
+    await key('Escape');
+    expect(dropped).not.toHaveBeenCalled();
+    expect(row('Asha').getAttribute('data-drop-target')).toBeNull();
+  });
+
+  it('rings the drop row inside itself, so no row moves', async () => {
+    const rule = declarations(await moduleCss(new URL('./Tree.module.css', import.meta.url)), '.item[data-drop-target]').join();
+    expect(rule).toMatch(/outline-offset:\s*calc\(-1 \* var\(--size-focus-ring\)\)/);
+    expect(rule).not.toMatch(/border|padding|margin/);
+  });
+});
