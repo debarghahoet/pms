@@ -319,12 +319,13 @@ describe('applying an employee', () => {
     expect((await personBy('K-200'))!.id).toBe(row!.id);
   });
 
-  it('refuses an address outside the allowed domains, as needs_review', async () => {
+  it('adds someone whose address is outside the company domains, who cannot sign in yet', async () => {
     const keka = fakeKeka();
     keka.employees.set('K-300', kekaEmployee('K-300', { email: 'someone@elsewhere.test', department: 'Engineering' }));
     const out = await deliver(keka, 'employee.added', 'K-300');
-    expect(out.status).toBe('needs_review');
-    expect(await personBy('K-300')).toBeUndefined();
+    expect(out.status).not.toBe('failed');
+    expect(await personBy('K-300')).toBeDefined();
+    expect(await rows(`SELECT kind FROM pilot_keka_mismatch WHERE hr_system_id = 'K-300' AND kind = 'no_company_address'`)).toHaveLength(1);
   });
 
   it('holds a department move that would strand a pod', async () => {

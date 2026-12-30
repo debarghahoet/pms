@@ -7,6 +7,7 @@ import type { WsPeopleInvitation } from '@pms/contracts/api';
 import { prepare, type Stmt, type WsContext, wsFirst } from '../core/index.ts';
 import { deliverVia, type MailResult, type MailSender } from './mail.ts';
 import { invitationEmail, invitationSubject } from './invitationEmail.ts';
+import { hasCompanyAddress } from './rules.ts';
 
 export { invitationText } from './invitationEmail.ts';
 
@@ -42,9 +43,12 @@ export interface Sent {
   readonly sentAt: string | null;
 }
 
-/** Sends the invitation when a sender is configured. A failed send is a state, never an error: the person exists. */
+/**
+ * Sends the invitation when a sender is configured and the address is on a company domain (no mail goes to a personal one).
+ * A failed send is a state, never an error: the person exists.
+ */
 export async function sendInvitation(ctx: WsContext, mailer: MailSender | null, to: string): Promise<Sent> {
-  if (mailer === null) return { sendState: 'not_configured', sentAt: null };
+  if (mailer === null || !hasCompanyAddress(ctx.env, to)) return { sendState: 'not_configured', sentAt: null };
   const accepted = await mailer.send(await invitationMessage(ctx, to));
   return accepted ? { sendState: 'sent', sentAt: ctx.now } : { sendState: 'failed', sentAt: null };
 }

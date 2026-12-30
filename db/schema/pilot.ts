@@ -10,7 +10,7 @@ import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } fro
 import { PILOT_KPI_ORIGIN, PILOT_KPI_STATE, PILOT_SELF_FEEDBACK_STATE, PILOT_SF_QUESTION_MAX } from '../../packages/contracts/api/pilot.ts';
 import { PILOT_KEKA_MISMATCH_KINDS } from '../../packages/contracts/api/pilot-keka.ts';
 import { PILOT_NOTIFICATION_KIND, PILOT_SETTING_KEY } from '../../packages/contracts/api/pilot-notify.ts';
-import { PILOT_KEKA_EVENT_STATUS, PILOT_OVERRIDE_FIELDS, PILOT_POSITION_SOURCES } from '../../packages/contracts/api/pilot-org.ts';
+import { PILOT_KEKA_EVENT_STATUS, PILOT_OVERRIDE_FIELDS, PILOT_POSITION_SOURCES, PILOT_SIGNIN_PROBLEMS } from '../../packages/contracts/api/pilot-org.ts';
 import { PILOT_CHECKIN, PILOT_PERIOD } from '../../packages/contracts/api/pilot-periods.ts';
 import { bizDate, checks, flag, id, instant, isDate, isInstant, ref, std } from './_table.ts';
 
@@ -346,4 +346,19 @@ export const pilotKekaMismatch = sqliteTable(
     foundAt: instant('found_at').notNull(),
   },
   (t) => [...checks(t), isInstant(t.foundAt), primaryKey({ columns: [t.hrSystemId, t.kind] }), index('ix_pilot_keka_mismatch_person').on(t.personId)],
+);
+
+/**
+ * Sign-ins of a known person that were refused (migration 0020; AZ-12): one per person and reason with the latest time,
+ * removed when they next sign in or an admin resets their Google sign-in. Nothing about who tried is kept, and an unknown
+ * address is never stored. Only HR admins read them.
+ */
+export const pilotSigninProblem = sqliteTable(
+  'pilot_signin_problem',
+  {
+    personId: ref('person_id', 'person').notNull(),
+    reason: text('reason', { enum: PILOT_SIGNIN_PROBLEMS }).notNull(),
+    lastAt: instant('last_at').notNull(),
+  },
+  (t) => [...checks(t), isInstant(t.lastAt), primaryKey({ columns: [t.personId, t.reason] })],
 );

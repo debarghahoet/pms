@@ -41,7 +41,7 @@ export function ChipRow({ children }: { children: ReactNode }): ReactNode {
 export interface BlockProps {
   title: string;
   /** The title's heading level: one below the heading that holds the block (the page's 2, a drawer's title's 3). */
-  level: 2 | 3;
+  level: 2 | 3 | 4;
   /** Move focus to the title when the block appears: a drawer step that replaced the button that was pressed. */
   focusTitle?: boolean;
   children?: ReactNode;

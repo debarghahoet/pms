@@ -11,4 +11,5 @@ export const KEKA_MISMATCH_WORDS: Readonly<Record<PilotKekaMismatchKind, string>
   email_linked_elsewhere: 'Their work email belongs to someone linked to another Keka record.',
   email_domain_not_allowed: "Their work email isn't in a domain that can sign in here.",
   no_company_code_in_keka: 'Keka has no company code for them.',
+  no_company_address: "They have no company address, so they can't sign in yet.",
 };

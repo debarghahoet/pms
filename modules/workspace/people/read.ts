@@ -9,6 +9,7 @@
 import type { WsPeopleAdminRow, WsPeopleCard, WsPeopleDepartment, WsPeopleState } from '@pms/contracts/api';
 import { primaryLine } from '@pms/policy';
 import { activePerson, type SqlParams, type Stmt, prepare, type WsContext, type WsRow } from '../core/index.ts';
+import { allowedDomains } from './rules.ts';
 
 const LINE = primaryLine('rl');
 
@@ -16,10 +17,20 @@ const LINE = primaryLine('rl');
 export const adminInForce = (p: string): string =>
   `EXISTS (SELECT 1 FROM role_grant g WHERE g.person_id = ${p} AND g.role = 'hr_admin' AND g.state = 'active' AND g.valid_from <= :today AND (g.valid_to IS NULL OR g.valid_to >= :today))`;
 
+/** The joins `SIGNED_IN_SQL` reads, over a person `p`. */
+export const SIGNED_IN_JOINS = `LEFT JOIN identity_link il ON il.person_id = p.id
+    LEFT JOIN ws_invitation i ON i.person_id = p.id`;
+
+/**
+ * SQL: person `p` has signed in at least once. A Google account is bound, or was (`bound_at` stays through an admin's reset),
+ * or their invitation was accepted.
+ */
+export const SIGNED_IN_SQL = `(il.google_sub IS NOT NULL OR il.bound_at IS NOT NULL OR COALESCE(il.state, 'unbound') <> 'unbound' OR i.accepted_at IS NOT NULL)`;
+
 /** SQL: the derived state of person `p`, with `il` their identity link and `i` their invitation. */
 const STATE_SQL = `CASE
     WHEN p.status = 'exited' OR p.suspended = 1 OR il.state = 'disabled' THEN 'deactivated'
-    WHEN i.accepted_at IS NOT NULL OR COALESCE(il.state, 'unbound') <> 'unbound' THEN 'active'
+    WHEN ${SIGNED_IN_SQL} THEN 'active'
     ELSE 'invited'
   END`;
 
@@ -27,13 +38,17 @@ const FROM = `person p
     LEFT JOIN org_unit u ON u.id = p.department_id
     LEFT JOIN reporting_line rl ON rl.person_id = p.id AND ${LINE}
     LEFT JOIN person m ON m.id = rl.manager_person_id
-    LEFT JOIN identity_link il ON il.person_id = p.id
-    LEFT JOIN ws_invitation i ON i.person_id = p.id`;
+    ${SIGNED_IN_JOINS}`;
 
 const ADMIN_COLUMNS = `p.id, p.display_name, p.pms_employee_id, p.employee_number, p.work_email, p.designation, p.employment_type, p.joined_on, p.exited_on, p.status, p.suspended,
     p.department_id, u.name AS department_name, rl.manager_person_id AS manager_id, m.display_name AS manager_name,
     ${STATE_SQL} AS state, ${adminInForce('p.id')} AS is_admin,
-    i.send_state, i.invited_at, i.last_sent_at`;
+    i.send_state, i.invited_at, i.last_sent_at, ${SIGNED_IN_SQL} AS signed_in_before,
+    (il.state IS NOT 'disabled' AND (il.person_id IS NULL OR il.state <> 'unbound' OR il.bound_at IS NOT NULL)) AS resettable,
+    EXISTS (SELECT 1 FROM json_each(:domains) d WHERE d.value = lower(substr(p.work_email, instr(p.work_email, '@') + 1))) AS can_sign_in`;
+
+/** The bind `ADMIN_COLUMNS` needs beside `:today`. */
+const domainsOf = (ctx: WsContext): string => JSON.stringify(allowedDomains(ctx.env));
 
 /** LIKE's wildcards and its escape character, escaped for `ESCAPE '\'`. */
 const likeLiteral = (text: string): string => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -134,6 +149,7 @@ export function rosterStmts(ctx: WsContext, filters: Filters & { readonly state?
       ...params,
       ...(filters.state === undefined ? {} : { state: filters.state }),
       today: ctx.today,
+      domains: domainsOf(ctx),
       limit,
       offset,
     }),
@@ -146,7 +162,7 @@ export function rosterStmts(ctx: WsContext, filters: Filters & { readonly state?
 
 /** One person with every column the admin's row needs. */
 export function adminRowStmt(ctx: WsContext, id: string): Stmt {
-  return prepare(ctx.db, `SELECT ${ADMIN_COLUMNS} FROM ${FROM} WHERE p.id = :id`, { id, today: ctx.today });
+  return prepare(ctx.db, `SELECT ${ADMIN_COLUMNS} FROM ${FROM} WHERE p.id = :id`, { id, today: ctx.today, domains: domainsOf(ctx) });
 }
 
 /** How many people who have not left report to `id` today. */
@@ -185,6 +201,9 @@ export function toAdminRow(row: WsRow): WsPeopleAdminRow {
       r.send_state === null
         ? null
         : { sendState: r.send_state as 'not_configured' | 'sent' | 'failed', invitedAt: String(r.invited_at), lastSentAt: (r.last_sent_at as string | null) ?? null },
+    canSignIn: r.can_sign_in === 1,
+    signedInBefore: r.signed_in_before === 1,
+    signInResettable: r.resettable === 1,
   };
 }
 

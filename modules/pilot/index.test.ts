@@ -22,8 +22,8 @@ const FOLDERS = [
   // the KPIs (API-370 to API-379), and API-414, a person's own team, added once 370 to 413 were all taken
   { name: 'kpis', contracts: PILOT_KPI_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: kpisEndpoints, from: 370, to: 379, also: [414] },
   { name: 'self-feedback', contracts: PILOT_SELF_FEEDBACK_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: selfFeedbackEndpoints, from: 380, to: 389 },
-  // the org folder serves the org tree (API-390 to API-402) and the Keka preview, replay, departments and import (API-403, 404, 412, 413, and 415, the open mismatches, after API-414 was taken; pilot-keka.ts)
-  { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 413, also: [415] },
+  // the org folder serves the org tree (API-390 to API-402) and the Keka preview, replay, departments and import (API-403, 404, 412, 413, and 415, the open mismatches, after API-414 was taken; pilot-keka.ts), and 416 and 417, the sign-in matters for HR admins
+  { name: 'org', contracts: { ...PILOT_ORG_ENDPOINTS, ...PILOT_KEKA_ENDPOINTS } as Readonly<Record<string, WsEndpoint>>, served: pilotOrgEndpoints, from: 390, to: 413, also: [415, 416, 417] },
   // the notifications (P12): the inbox, the email settings and the reminders run
   { name: 'notify', contracts: PILOT_NOTIFY_ENDPOINTS as Readonly<Record<string, WsEndpoint>>, served: notifyEndpoints, from: 405, to: 411 },
 ] as const;

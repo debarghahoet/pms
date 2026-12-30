@@ -1,7 +1,8 @@
-// Pilot org tree endpoints (API-390 to API-402), the Keka preview (API-403), event replay (API-404), the pilot's departments (API-412), import (API-413) and open mismatches (API-415). Served only when PRODUCT = "pilot".
+// Pilot org tree endpoints (API-390 to API-402), the Keka preview (API-403), event replay (API-404), the pilot's departments (API-412), import (API-413), open mismatches (API-415) and the sign-in matters (API-416, API-417). Served only when PRODUCT = "pilot".
 import { PILOT_KEKA_ENDPOINTS, PILOT_ORG_ENDPOINTS } from '@pms/contracts/api';
 import { endpoint, type WsRoute } from '@pms/workspace';
 import { assignMember, resetOverride, slashMember, slashPlan } from './assign.ts';
+import { readSigninAttention, resetSignIn } from './identity.ts';
 import { listKekaEvents, replayKekaEvent } from './keka.ts';
 import { importKekaPeople } from './keka-import.ts';
 import { listKekaMismatches } from './keka-mismatch.ts';
@@ -27,6 +28,8 @@ export const pilotOrgEndpoints: readonly WsRoute[] = [
   endpoint(C['API-400'], (ctx, { query }) => listKekaEvents(ctx, query)),
   endpoint(C['API-401'], (ctx, { params }) => slashPlan(ctx, params.personId)),
   endpoint(C['API-402'], (ctx, { params }) => podRemovalPlan(ctx, params.id)),
+  endpoint(C['API-416'], (ctx) => readSigninAttention(ctx)),
+  endpoint(C['API-417'], (ctx, { params }) => resetSignIn(ctx, params.personId)),
   endpoint(PILOT_KEKA_ENDPOINTS['API-403'], (ctx) => previewKekaSync(ctx)),
   endpoint(PILOT_KEKA_ENDPOINTS['API-404'], (ctx, { params }) => replayKekaEvent(ctx, params.id)),
   endpoint(PILOT_KEKA_ENDPOINTS['API-412'], (ctx, { body }) => setPilotDepartments(ctx, body)),

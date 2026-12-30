@@ -2,6 +2,8 @@ import type { WsPeopleAdminRow, WsPeopleUpdate } from '@pms/contracts/api';
 import { NONE, type EmploymentChoice } from './fields.tsx';
 
 export interface EditValues {
+  /** Changed only in the pilot, before the first sign-in; elsewhere it stays the person's own. */
+  email: string;
   name: string;
   companyCode: string;
   designation: string;
@@ -17,7 +19,9 @@ export function changedFields(person: WsPeopleAdminRow, values: EditValues): WsP
   const designation = values.designation.trim();
   const companyCode = values.companyCode.trim();
   const departmentId = values.department === NONE ? null : values.department;
+  const email = values.email.trim().toLowerCase();
   return {
+    ...(email === person.workEmail ? {} : { workEmail: email }),
     ...(values.name.trim() === person.displayName ? {} : { displayName: values.name.trim() }),
     ...(companyCode === (person.companyCode ?? '') ? {} : { companyCode: companyCode === '' ? null : companyCode }),
     ...(designation === (person.designation ?? '') ? {} : { designation: designation === '' ? null : designation }),

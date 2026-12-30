@@ -1,6 +1,6 @@
 {
   "counts": {
-    "tables": 113,
+    "tables": 114,
     "withoutRowid": 29,
     "indexes": 185,
     "namedIndexes": 154,
@@ -349,7 +349,7 @@
     {
       "name": "pilot_keka_mismatch",
       "table": "pilot_keka_mismatch",
-      "sql": "CREATE TABLE `pilot_keka_mismatch` (\n\t`hr_system_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`person_id` text,\n\t`display_name` text NOT NULL,\n\t`keka_code` text,\n\t`keka_email` text,\n\t`found_at` text NOT NULL,\n\tPRIMARY KEY(`hr_system_id`, `kind`),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_keka_mismatch_kind\" CHECK(\"pilot_keka_mismatch\".\"kind\" IN ('company_code_differs','company_code_taken','email_differs','email_matches_code_differs','code_matches_email_differs','email_linked_elsewhere','email_domain_not_allowed','no_company_code_in_keka')),\n\tCONSTRAINT \"pilot_keka_mismatch_found_at\" CHECK(\"pilot_keka_mismatch\".\"found_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
+      "sql": "CREATE TABLE \"pilot_keka_mismatch\" (\n\t`hr_system_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`person_id` text,\n\t`display_name` text NOT NULL,\n\t`keka_code` text,\n\t`keka_email` text,\n\t`found_at` text NOT NULL,\n\tPRIMARY KEY(`hr_system_id`, `kind`),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_keka_mismatch_kind\" CHECK(\"pilot_keka_mismatch\".\"kind\" IN ('company_code_differs','company_code_taken','email_differs','email_matches_code_differs','code_matches_email_differs','email_linked_elsewhere','email_domain_not_allowed','no_company_code_in_keka','no_company_address')),\n\tCONSTRAINT \"pilot_keka_mismatch_found_at\" CHECK(\"pilot_keka_mismatch\".\"found_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
       "withoutRowid": false
     },
     {
@@ -410,6 +410,12 @@
       "name": "pilot_sf_question",
       "table": "pilot_sf_question",
       "sql": "CREATE TABLE `pilot_sf_question` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`department_id` text,\n\t`text` text NOT NULL,\n\t`position` integer NOT NULL,\n\t`archived` integer DEFAULT false NOT NULL,\n\t`created_by` text,\n\t`updated_by` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`updated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_sf_question_archived\" CHECK(\"pilot_sf_question\".\"archived\" IN (0,1)),\n\tCONSTRAINT \"pilot_sf_question_created_at\" CHECK(\"pilot_sf_question\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_sf_question_updated_at\" CHECK(\"pilot_sf_question\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_sf_question_version\" CHECK(\"pilot_sf_question\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_sf_question_text\" CHECK(length(\"pilot_sf_question\".\"text\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"pilot_sf_question_position\" CHECK(\"pilot_sf_question\".\"position\" >= 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_signin_problem",
+      "table": "pilot_signin_problem",
+      "sql": "CREATE TABLE `pilot_signin_problem` (\n\t`person_id` text NOT NULL,\n\t`reason` text NOT NULL,\n\t`last_at` text NOT NULL,\n\tPRIMARY KEY(`person_id`, `reason`),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_signin_problem_reason\" CHECK(\"pilot_signin_problem\".\"reason\" IN ('email_mismatch','link_not_active','identity_ambiguous','link_missing')),\n\tCONSTRAINT \"pilot_signin_problem_last_at\" CHECK(\"pilot_signin_problem\".\"last_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
       "withoutRowid": false
     },
     {

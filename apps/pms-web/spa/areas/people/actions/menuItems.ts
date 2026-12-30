@@ -1,4 +1,5 @@
 import type { MenuAction } from '@pms/ui';
+import { PRODUCT } from '../../../routing/product.ts';
 import { PEOPLE } from '../copy.ts';
 import type { ActionTarget, Confirmation } from './model.ts';
 
@@ -24,6 +25,9 @@ export function personMenuItems(person: ActionTarget, { viewOnly, selfId }: { vi
   if (person.state === 'deactivated') {
     out.push({ id: 'reactivate', label: PEOPLE.actions.reactivate, ...write, onAction: () => on.confirm('reactivate', person) });
     return out;
+  }
+  if (PRODUCT === 'pilot' && person.signInResettable === true) {
+    out.push({ id: 'resetSignIn', label: PEOPLE.actions.resetSignIn, ...write, onAction: () => on.confirm('resetSignIn', person) });
   }
   const role: Confirmation = person.isAdmin ? 'removeAdmin' : 'makeAdmin';
   out.push({ id: role, label: person.isAdmin ? PEOPLE.actions.removeAdmin : PEOPLE.actions.makeAdmin, ...write, onAction: () => on.confirm(role, person) });

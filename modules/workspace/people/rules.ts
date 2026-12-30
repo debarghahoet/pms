@@ -21,6 +21,8 @@ export type PeopleRefusal =
   | 'last_admin'
   | 'bootstrap_admin'
   | 'not_invited'
+  | 'email_locked'
+  | 'no_company_address'
   | 'department_name_taken'
   | 'parent_not_found'
   | 'parent_cycle'
@@ -34,6 +36,7 @@ export function requireAdmin(ctx: WsContext): void {
 const FIELD_OF: Readonly<Record<string, string>> = {
   email_invalid: 'workEmail',
   email_domain_not_allowed: 'workEmail',
+  email_locked: 'workEmail',
   email_in_use: 'workEmail',
   company_code_invalid: 'companyCode',
   company_code_in_use: 'companyCode',
@@ -75,6 +78,14 @@ export function allowedDomains(env: Readonly<Record<string, unknown>>): string[]
   const domains = listed.map((d) => d.trim().toLowerCase()).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d));
   if (env.ENVIRONMENT !== 'production') domains.push('synthetic.example');
   return [...new Set(domains)];
+}
+
+/**
+ * Whether the address is on a company domain: only such a person can sign in, and only they are emailed (owner, 30 Dec).
+ * Every mail path asks here.
+ */
+export function hasCompanyAddress(env: Readonly<Record<string, unknown>>, email: string): boolean {
+  return allowedDomains(env).includes(email.slice(email.lastIndexOf('@') + 1).toLowerCase());
 }
 
 /**

@@ -40,7 +40,7 @@ export interface MatchEmployee {
   readonly employeeNumber: string | null;
 }
 
-/** An address on one of the company's sign-in domains (ALLOWED_HD): only such an address says who someone is. */
+/** An address on one of the company's sign-in domains (ALLOWED_HD): only such an address can sign in. */
 export function onCompanyDomain(email: string | null, domains: readonly string[]): boolean {
   return email !== null && domains.includes(email.slice(email.lastIndexOf('@') + 1));
 }
@@ -60,6 +60,10 @@ export function matchKekaPerson<P extends MatchPerson>(emp: MatchEmployee, found
   const noCode = (personId: string | null): MatchFinding[] => (code === null ? [{ kind: 'no_company_code_in_keka', personId }] : []);
   const takenBy = (person: P): boolean => found.byCode !== null && found.byCode.id !== person.id;
 
+  /** Report only: who has no address on a company domain is here all the same, and cannot sign in until HR gives them one. */
+  const noAddress = (address: string | null, personId: string | null): MatchFinding[] =>
+    address !== null && !onCompanyDomain(address, domains) ? [{ kind: 'no_company_address', personId }] : [];
+
   const linked = found.byKekaId;
   if (linked !== null) {
     if (masked && linked.work_email.endsWith(`@${MASKED_DOMAIN}`)) return { action: 'linked', person: linked, fillCode: null, findings: [] };
@@ -72,15 +76,17 @@ export function matchKekaPerson<P extends MatchPerson>(emp: MatchEmployee, found
       else if (linked.employee_number === null) fillCode = code;
     }
     if (emp.email !== null && linked.work_email !== emp.email) add('email_differs');
+    // The address here is the one they sign in with, so it is the one that says.
+    findings.push(...noAddress(linked.work_email, linked.id));
     return { action: 'linked', person: linked, fillCode, findings };
   }
 
-  const mail = onCompanyDomain(emp.email, domains) ? found.byEmail : null;
+  const mail = found.byEmail;
   if (mail !== null) {
     const held = (reason: 'email_linked_elsewhere' | 'email_matches_code_differs'): Match<P> => ({ action: 'held', reason, person: mail, findings: [{ kind: reason, personId: mail.id }] });
     if (mail.hr_system_id !== null) return held('email_linked_elsewhere');
     if (code !== null && mail.employee_number !== null && mail.employee_number !== code) return held('email_matches_code_differs');
-    const findings = noCode(mail.id);
+    const findings = [...noCode(mail.id), ...noAddress(mail.work_email, mail.id)];
     const free = code !== null && mail.employee_number === null;
     if (free && takenBy(mail)) findings.push({ kind: 'company_code_taken', personId: mail.id });
     return { action: 'link', person: mail, fillCode: free && !takenBy(mail) ? code : null, findings };
@@ -89,5 +95,5 @@ export function matchKekaPerson<P extends MatchPerson>(emp: MatchEmployee, found
   if (code !== null && found.byCode !== null) {
     return { action: 'held', reason: 'code_matches_email_differs', person: found.byCode, findings: [{ kind: 'code_matches_email_differs', personId: found.byCode.id }] };
   }
-  return { action: 'create', companyCode: code, findings: noCode(null) };
+  return { action: 'create', companyCode: code, findings: [...noCode(null), ...noAddress(emp.email, null)] };
 }

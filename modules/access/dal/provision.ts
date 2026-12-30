@@ -47,7 +47,10 @@ export interface ProvisionPersonInput {
   /** Their primary manager from today: a person who has not left. */
   readonly managerPersonId?: string | null;
   readonly roles?: readonly ProvisionRole[];
-  /** When given (ALLOWED_HD's list), an address in any other domain is refused: it could never sign in (AZ-08). */
+  /**
+   * When given (ALLOWED_HD's list), an address in any other domain is refused: it could never sign in (AZ-08). The pilot's
+   * creators leave it out: there a person without a company address exists and cannot sign in until HR gives them one.
+   */
   readonly allowedDomains?: readonly string[];
 }
 
@@ -232,7 +235,7 @@ const BY_CODE = 'SELECT 1 AS hit FROM person p WHERE p.employee_number = :code';
 const BY_EMAIL = 'SELECT p.id, (SELECT r.ref FROM person_ref r WHERE r.person_id = p.id) AS ref FROM person p WHERE p.work_email = :email';
 
 /**
- * Adds a person who can sign in from their joining date and appears in the org queries at once. A refusal writes
+ * Adds a person who can sign in from their joining date (given an address that can) and appears in the org queries at once. A refusal writes
  * nothing. The person is `active`; a joining date ahead of today is what keeps them out until then (AZ-11 b). Their
  * department and line start today, since that is when this request says so, whatever the joining date.
  */

@@ -46,6 +46,8 @@ export const PILOT_KEKA_MISMATCH_KINDS = [
   'email_linked_elsewhere',
   'email_domain_not_allowed',
   'no_company_code_in_keka',
+  /** The person has no address on a company domain, so they are here but cannot sign in yet. Report only. */
+  'no_company_address',
 ] as const;
 export type PilotKekaMismatchKind = (typeof PILOT_KEKA_MISMATCH_KINDS)[number];
 

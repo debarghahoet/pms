@@ -129,3 +129,14 @@ export function clearCodeMismatchStmts(ctx: WsContext, personId: string, before:
     prepare(ctx.db, `DELETE FROM pilot_keka_mismatch WHERE kind = 'company_code_taken' AND keka_code = :before AND keka_code IS NOT :code`, { before, code: after }),
   ];
 }
+
+/**
+ * An admin changed a person's work address before their first sign-in: what that puts right in the Keka list is cleared now.
+ * `company` is whether the new address is on a company domain.
+ */
+export function clearAddressMismatchStmts(ctx: WsContext, personId: string, email: string, company: boolean): Stmt[] {
+  return [
+    prepare(ctx.db, `DELETE FROM pilot_keka_mismatch WHERE person_id = :p AND kind = 'email_differs' AND lower(keka_email) = :email`, { p: personId, email }),
+    ...(company ? [prepare(ctx.db, `DELETE FROM pilot_keka_mismatch WHERE person_id = :p AND kind = 'no_company_address'`, { p: personId })] : []),
+  ];
+}

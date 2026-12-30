@@ -32,7 +32,8 @@ const SMTP = {
   APP_ORIGIN: 'https://app.synthetic.example',
 };
 // Sending is opt-in from the deploy (MAIL_SEND "on"), as deploy-pilot.yml passes it.
-const production = { DB: env.DB, ENVIRONMENT: 'production', MAIL_SEND: 'on', ...SMTP };
+// production lists its domains; outside production synthetic.example is always one
+const production = { DB: env.DB, ENVIRONMENT: 'production', ALLOWED_HD: 'synthetic.example', MAIL_SEND: 'on', ...SMTP };
 const staging = (allow: string) => ({ DB: env.DB, ENVIRONMENT: 'staging', MAIL_SEND: 'on', MAIL_ALLOWLIST: allow, ...SMTP });
 // The local site as docs/dev/pilot.md runs it: the pilot's config says ENVIRONMENT = "staging", SMTP secrets may be set, nothing opts in to sending.
 const local = { DB: env.DB, ENVIRONMENT: 'staging', MAIL_ALLOWLIST: 'someone@synthetic.example', ...SMTP, APP_ORIGIN: 'http://localhost:8787' };
@@ -144,7 +145,7 @@ describe('flushing', () => {
   it('captures every email where no SMTP is set or the site is local (no MAIL_SEND), and sends none', async () => {
     const { sent, deliver } = recorder();
     await reminder(org.managerA.id, 'k:1');
-    expect(await flushOutbox({ DB: env.DB, ENVIRONMENT: 'production' }, NOW, { deliver })).toBe(1); // production without SMTP secrets
+    expect(await flushOutbox({ DB: env.DB, ENVIRONMENT: 'production', ALLOWED_HD: 'synthetic.example' }, NOW, { deliver })).toBe(1); // production without SMTP secrets
     await reminder(org.managerB.id, 'k:2');
     expect(await flushOutbox(local, NOW, { deliver })).toBe(1); // SMTP set, local environment
     expect(sent).toEqual([]);

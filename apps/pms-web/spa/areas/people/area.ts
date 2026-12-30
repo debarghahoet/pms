@@ -7,7 +7,7 @@ import { KEPT_FRESH_MS } from '../../shared/load.ts';
 import { departmentPeriodsQuery, personKpisQuery } from '../../shared/pilotKpis.ts';
 import { PEOPLE } from './copy.ts';
 import { peopleSearch } from './model.ts';
-import { loadDepartments, loadPerson, personAdminQuery, personQuery, pilotKekaMismatchesQuery } from './queries.ts';
+import { loadDepartments, loadPerson, personAdminQuery, personQuery, pilotKekaMismatchesQuery, pilotSigninAttentionQuery } from './queries.ts';
 import { PeoplePending, PersonPending } from './skeleton.tsx';
 
 const PeoplePage = lazyPage(() => import('./pages.tsx'), 'PeoplePage');
@@ -35,8 +35,9 @@ const peopleRoute = createRoute({
         person === undefined || !admin ? undefined : context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, ...personAdminQuery(context.api, person) }),
         // the pilot's departments table has a column of each department's default KPI period: read with the page, so the column is whole at the first paint and no row changes height when it arrives
         PRODUCT === 'pilot' && admin ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, retry: false, ...departmentPeriodsQuery(context.api) }) : undefined,
-        // the Keka notice over the admin table and the line in a person's details, there from the first paint or not at all
+        // the notice over the admin table and the lines in a person's details, there from the first paint or not at all
         PRODUCT === 'pilot' && admin ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, retry: false, ...pilotKekaMismatchesQuery(context.api) }) : undefined,
+        PRODUCT === 'pilot' && admin ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, retry: false, ...pilotSigninAttentionQuery(context.api) }) : undefined,
       ]);
       return departments;
     },
@@ -61,6 +62,7 @@ const personRoute = createRoute({
         // the pilot's KPIs section is read with the page, so it is there from the first frame or not at all (people/person/PilotKpis.tsx)
         PRODUCT === 'pilot' ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, retry: false, ...personKpisQuery(context.api, params.id) }) : undefined,
         PRODUCT === 'pilot' && admin ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, retry: false, ...pilotKekaMismatchesQuery(context.api) }) : undefined,
+        PRODUCT === 'pilot' && admin ? context.queryClient.prefetchQuery({ staleTime: KEPT_FRESH_MS, retry: false, ...pilotSigninAttentionQuery(context.api) }) : undefined,
       ]);
       return loaded;
     },

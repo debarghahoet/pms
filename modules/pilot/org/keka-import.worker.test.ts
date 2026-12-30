@@ -250,7 +250,7 @@ describe('the import (API-413)', () => {
     expect([(await person('T-04'))!.status, (await person('T-05'))!.status]).toEqual(['active', 'active']);
   });
 
-  it('flags a loop in Keka\'s lines, and creates the reports of a person it had to refuse', async () => {
+  it('flags a loop in Keka\'s lines, and creates a person with a personal address as anyone else', async () => {
     keka.list = [
       ...employees(),
       emp('C-A', { dept: 'kd-tech', reportsTo: 'C-B' }),
@@ -262,12 +262,13 @@ describe('the import (API-413)', () => {
     const result = await run();
     expect(result).toMatchObject({ failed: 0 });
     const flags = Object.fromEntries(result.items.map((i) => [i.hrSystemId, i.flags]));
-    expect(flags['D-BOSS']).toEqual(['email_domain_not_allowed']);
-    expect(flags['D-REPORT']).toEqual(['manager_unmatched']);
+    expect(flags['D-BOSS']).toEqual(['no_company_address']);
+    expect(flags['D-REPORT']).toBeUndefined();
     expect([flags['C-A'], flags['C-B']].filter(Boolean)).toEqual([['manager_cycle']]);
     for (const [id, expected] of Object.entries(flags)) expect(predicted.items.find((i) => i.hrSystemId === id)?.flags, id).toEqual(expected);
-    expect(await person('D-BOSS')).toBeUndefined();
-    expect(await person('D-REPORT')).toMatchObject({ manager: null });
+    const boss = await person('D-BOSS');
+    expect(boss).toBeDefined();
+    expect((await person('D-REPORT'))!.manager).not.toBeNull();
     expect([(await person('C-A'))!.manager, (await person('C-B'))!.manager].filter(Boolean)).toHaveLength(1);
     // the same things still need a look, and nothing new is written or logged
     const before = await written();
