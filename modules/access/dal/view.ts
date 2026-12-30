@@ -10,7 +10,7 @@ import type { Budget } from '@pms/platform/quota';
 import { type IsoInstant, isIsoInstant, istDate } from '@pms/platform/time';
 import type { SessionPrincipal } from '../engine/session.ts';
 
-const VIEW = `SELECT p.display_name,
+const VIEW = `SELECT p.display_name, p.pms_employee_id,
        (SELECT f.first_run_seen_at FROM person_pref f WHERE f.person_id = p.id) AS first_run_seen_at,
        (SELECT f.guide_seen_json FROM person_pref f WHERE f.person_id = p.id) AS guide_seen_json,
        (SELECT json_object('from', m.notice_from, 'to', m.notice_to, 'code', m.notice_code) FROM maintenance_mode m
@@ -75,7 +75,7 @@ export async function sessionView(db: D1Database, p: SessionPrincipal, now: IsoI
   const r = found?.results[0] as Record<string, unknown> | undefined;
   if (r === undefined || typeof r.display_name !== 'string') throw new AppError('INTERNAL', { reason: 'session_view_missing' });
   return {
-    person: { id: p.personId, displayName: r.display_name, status: p.status },
+    person: { id: p.personId, displayName: r.display_name, status: p.status, ...(typeof r.pms_employee_id === 'string' ? { pmsEmployeeId: r.pms_employee_id } : {}) },
     via: p.via,
     roles: rolesHeld(p),
     prefs: { firstRunSeen: typeof r.first_run_seen_at === 'string', guideSeen: guideSeen(r.guide_seen_json) },

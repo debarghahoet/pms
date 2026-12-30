@@ -105,6 +105,9 @@ export const AUDIT_ACTIONS = [
   'pilot.kpi.write',
   'pilot.kpi_month.write',
   'pilot.self_feedback.write',
+  // Written content opened by someone other than the person and their direct manager (owner, 30 Dec): the resource type is
+  // the kind of content, the one id its subject, and a reader's repeats in an IST day write nothing.
+  'pilot.content.view',
   // Pilot org tree, pods, configurable positions, manual overrides, slash-and-reparent, and Keka webhook ingestion (D10 pilot exception).
   'pilot.org.pod.write',
   'pilot.org.position.write',

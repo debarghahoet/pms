@@ -17,8 +17,11 @@ export interface ToastOptions {
   description?: string;
   /** How long it shows, in ms. TOAST_DURATION_MS by default; the timer waits while the pointer or focus is on a toast. */
   duration?: number;
-  /** One thing to do about what just happened ("Undo"): a quiet button under the words. Pressing it closes the toast. */
-  action?: { label: string; onAction: () => void };
+  /**
+   * One thing to do about what just happened ("Undo"): a quiet button under the words. Pressing it closes the toast. `name`, when the
+   * word alone does not say what it does, is the button's accessible name: it starts with `label` (WCAG 2.5.3).
+   */
+  action?: { label: string; name?: string; onAction: () => void };
 }
 
 /** The close button's name and tooltip. */
@@ -128,6 +131,7 @@ export function ToastRegion({ label = 'Notifications', className }: ToastRegionP
             {item.content.action === undefined ? null : (
               <AriaButton
                 className={cx(styles.action)}
+                {...(item.content.action.name === undefined ? {} : { 'aria-label': item.content.action.name })}
                 onPress={() => {
                   queue.close(item.key);
                   item.content.action?.onAction();

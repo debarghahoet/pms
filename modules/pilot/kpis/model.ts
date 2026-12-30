@@ -18,6 +18,7 @@ import {
 } from '@pms/contracts/api';
 import { type IsoInstant } from '@pms/platform/time';
 import { notFound, openOrNull, peopleStmt, prepare, toPerson, type WsContext, wsRead } from '@pms/workspace';
+import { type ContentKind, logContentRead } from '../read-log.ts';
 import type { KpiAccess } from './access.ts';
 import { monthMadeIn, monthsBefore, windowOn } from './months.ts';
 
@@ -80,7 +81,8 @@ export const DEPARTMENT_DEFAULTS_SQL = `SELECT COALESCE(dp.period, 'monthly') AS
 
 /**
  * A person's KPIs as `access` lets the viewer see them. Five SELECTs as one query, then the sealed text opened: the description of each KPI,
- * and the note of each month and the comment of each rating in the history.
+ * and the note of each month and the comment of each rating in the history. A read beyond the person and their direct manager is logged
+ * before it is answered (../read-log.ts).
  */
 export async function buildView(ctx: WsContext, personId: string, access: KpiAccess): Promise<PilotKpiView> {
   const window = windowOn(ctx.today);
@@ -167,6 +169,11 @@ export async function buildView(ctx: WsContext, personId: string, access: KpiAcc
   };
 
   const all = await Promise.all(((kpis ?? []) as unknown as KpiRow[]).map(build));
+  const written: ContentKind[] = [];
+  if (all.some((k) => k.description !== '')) written.push('pilot_kpi_description');
+  if (all.some((k) => k.notes.some((n) => n.comment !== ''))) written.push('pilot_kpi_note');
+  if (all.some((k) => k.ratings.some((r) => r.comment !== ''))) written.push('pilot_kpi_rating');
+  await logContentRead(ctx, personId, access, written);
   return {
     person,
     window,

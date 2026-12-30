@@ -47,8 +47,8 @@ export const SELF_FEEDBACK = {
   form: {
     giveTitle: 'Give self feedback',
     answerTitle: 'Answer self feedback',
-    giveDescription: 'Your manager and the people above them can read this.',
-    answerDescription: (name: string, at: string): string => `${name} asked on ${formatEventDate(at)}. They and the people above them can read your answer.`,
+    giveDescription: 'Your manager, the people above them and HR admins can read this.',
+    answerDescription: (name: string, at: string): string => `${name} asked on ${formatEventDate(at)}. They, the people above them and HR admins can read your answer.`,
     answerHelp: `Up to ${limit(PILOT_TEXT_MAX)} characters.`,
     send: 'Send self feedback',
     sending: 'Sending…',
@@ -91,7 +91,7 @@ export const SELF_FEEDBACK = {
     title: 'Ask for self feedback',
     description: (name: string): string => `${name} will see the request on Self feedback and on My KPIs until they answer it.`,
     note: 'Note (optional)',
-    noteHelp: `Up to ${limit(PILOT_REQUEST_NOTE_MAX)} characters. Say what you would like to hear about.`,
+    noteHelp: `Up to ${limit(PILOT_REQUEST_NOTE_MAX)} characters. Say what you would like to hear about. They, the people above you and HR admins can read it.`,
     send: 'Send request',
     sending: 'Sending…',
     sent: 'Request sent',
@@ -101,6 +101,7 @@ export const SELF_FEEDBACK = {
   replyForm: {
     title: 'Reply to self feedback',
     editTitle: 'Edit your reply',
+    description: 'They, the people above you and HR admins can read your reply.',
     comment: 'Your reply',
     save: 'Send reply',
     saveEdit: 'Save reply',

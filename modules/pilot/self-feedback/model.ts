@@ -98,6 +98,9 @@ export async function isDirectManagerOf(ctx: WsContext, personId: string): Promi
   return (await managerOf(ctx, personId)) === ctx.actor.personId;
 }
 
+/** True when any of these carry written content: answers, a request's note or a manager's reply. */
+export const hasWritten = (items: readonly PilotSelfFeedback[]): boolean => items.some((i) => i.answers !== null || i.requestNote !== null || i.reply !== null);
+
 /** Rows as the contract's `PilotSelfFeedback`: names beside the ids, and the sealed texts opened. */
 export async function present(ctx: WsContext, rows: readonly SelfFeedbackRow[]): Promise<PilotSelfFeedback[]> {
   if (rows.length === 0) return [];

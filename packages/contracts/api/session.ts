@@ -53,7 +53,8 @@ export type ViewingAs = z.infer<typeof ViewingAs>;
  * The work email is left out: the shell doesn't show it.
  */
 export const Session = z.strictObject({
-  person: z.strictObject({ id: Id, displayName: DisplayName, status: SignedInStatus }),
+  /** `pmsEmployeeId` is the signed-in person's own PMS employee ID, for the person menu (owner, 30 Dec); no company code here. */
+  person: z.strictObject({ id: Id, displayName: DisplayName, status: SignedInStatus, pmsEmployeeId: z.string().max(20).optional() }),
   /** `session.via`: for `persona`, STEP_UP_REQUIRED opens the persona step-up instead of Google's (§A4.1a, §A4.9). */
   via: SessionVia,
   roles: z.array(RoleHeld).max(50),

@@ -92,6 +92,20 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   (`readAnswers`). Old rows are not rewritten.
 - The seed gives Product its own four questions; Tech and Marketing use the company set.
 
+## Who reads written content (owner, 30 Dec 2026)
+
+**HR admins read all written content in the pilot; every read beyond the person and their direct manager is logged.** Written content
+is what is sealed (`*_ct`): self feedback answers, request notes and replies; KPI descriptions, check-in notes and rating comments.
+
+- `modules/pilot/read-log.ts` is the one rule. A handler that answers with opened content (API-370, 371, 380, 382) calls
+  `logContentRead` first: a failure to record fails the request.
+- One `pilot.content.view` event in `audit_event` for each reader, subject, kind (`pilot_self_feedback`, `pilot_kpi_description`,
+  `pilot_kpi_note`, `pilot_kpi_rating`) and IST day. The resource id is the subject's person id, so new content the same day adds no
+  event. Nothing is logged when the answer carries no written content.
+- `basis`: `view_as` (the reader is the admin, never the person viewed as; only the admin's own content is not logged), else
+  `chain` (a manager above the direct manager, HR admin or not), else `admin`.
+- The screens say who can read what a person writes: their manager, the people above them and HR admins.
+
 ## Deploying and the demo data
 
 - Every push to the `pilot` branch runs ci's gates, then deploys pms-pilot (`.github/workflows/deploy-pilot.yml`). Never tag the
@@ -115,7 +129,10 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   (`trg_person_pms_employee_id_fixed`) and the counter only goes up, so none is used twice. It is never accepted from a client.
 - **Company code** ("GKL ID": GKL-, GKH-, DVL-, INT-, CN-): Keka's `employeeNumber`, in `person.employee_number` (unique, optional). HR
   admins can type or correct it when adding or editing a person, or give it as a sixth column of a bulk file.
-- Both are admin-only: the People admin table, a person's admin details and the admin search.
+- Both are admin-only where others are listed: the People admin table, a person's admin details and the admin search.
+- Each signed-in person also sees their own PMS employee ID (not the company code) under their name in the account menu:
+  `Session.person.pmsEmployeeId` (API-005). Under view-as it is the viewed person's, which the admin may see anyway.
+- The PMS depends on no other platform; Keka and Google are connections.
 
 ### No company address, sign-in problems and the reset (owner, 30 Dec 2026)
 
@@ -136,7 +153,6 @@ A company address is one on an `ALLOWED_HD` domain (`hasCompanyAddress`; `synthe
   fixed. It does not help `email_mismatch` (a Google address renamed after first sign-in): the PMS has no way to change that address.
 - **Who sees it.** HR admins only: one "Needs a look" notice on People (API-415 and API-416; a section per kind) and the lines in a
   person's details. On staging, masked `example.test` people count as having no company address.
-- The PMS depends on no other platform; Keka and Google are connections.
 
 ### Keka matching (owner, 29 Dec 2026)
 
@@ -145,7 +161,7 @@ For each in-scope Keka employee with Keka id K, company code C (may be empty) an
 
 1. **Already linked** (`hr_system_id = K`): C fills an empty code if free; a different code is `company_code_differs`; a code someone else
    holds is `company_code_taken`; an M that is not their work email is `email_differs` (the PMS owns the sign-in address).
-2. **Email matches** someone with no Keka id (M on an `ALLOWED_HD` domain): linked when they have no code (C fills it, unless taken) or the
+2. **Email matches** someone with no Keka id (on a company domain or not): linked when they have no code (C fills it, unless taken) or the
    same code; a different code holds them (`email_matches_code_differs`); linked to another Keka id is refused (`email_linked_elsewhere`).
 3. **Only the code matches**: held (`code_matches_email_differs`), nothing linked or created.
 4. **No match**: a new person with C and K, and a PMS employee ID.

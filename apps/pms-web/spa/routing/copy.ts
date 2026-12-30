@@ -35,6 +35,8 @@ export const PERSON_MENU = {
     hr_sponsor: 'HR sponsor',
     tech_lead: 'Tech lead',
   } satisfies Record<Role, string>,
+  /** The person's own PMS employee ID, under their name in the menu. */
+  employeeId: (id: string) => `Employee ID ${id}`,
   /** A role that ends: "Programme owner until Wed 31 Mar 2027", the date its grant ends (09 §3.1). */
   until: (role: string, date: string) => `${role} until ${date}`,
   /** The line under the name on the sidebar's block: Admin for an admin, Manager for anyone with reports, else the main role. */

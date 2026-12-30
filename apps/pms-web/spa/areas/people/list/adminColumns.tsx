@@ -42,7 +42,7 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
   return [
     { id: 'person', header: words.person, cell: (p) => <PersonCell name={p.displayName} tag={p.isAdmin ? PEOPLE.admin.adminChip : null} />, title: (p) => p.displayName, width: '16%' },
     { id: 'employeeId', header: words.employeeId, cell: (p) => <Wrap>{p.pmsEmployeeId}</Wrap>, title: (p) => p.pmsEmployeeId, width: '9%' },
-    { id: 'companyCode', header: words.companyCode, cell: (p) => (p.companyCode === null ? <Muted>{PEOPLE.admin.noInvitation.notInvited}</Muted> : <Wrap>{p.companyCode}</Wrap>), title: (p) => p.companyCode ?? '', width: '9%' },
+    { id: 'companyCode', header: words.companyCode, cell: (p) => (p.companyCode === null ? <Muted>{PEOPLE.noValue}</Muted> : <Wrap>{p.companyCode}</Wrap>), title: (p) => p.companyCode ?? '', width: '9%' },
     { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '19%' },
     { id: 'department', header: words.department, cell: (p) => <Wrap>{p.department?.name ?? PEOPLE.noDepartment}</Wrap>, title: (p) => p.department?.name ?? PEOPLE.noDepartment, width: '11%' },
     { id: 'manager', header: words.manager, cell: (p) => <Wrap>{p.manager?.displayName ?? PEOPLE.noManager}</Wrap>, title: (p) => p.manager?.displayName ?? PEOPLE.noManager, width: '13%' },

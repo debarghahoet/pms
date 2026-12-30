@@ -43,7 +43,7 @@ describe('API-005 GET /api/v1/session', () => {
     const res = await call(e, '/api/v1/session', { headers: spa(sid) });
     expect(res.status).toBe(200);
     const body = Session.parse(await res.json());
-    expect(body.person).toEqual({ id: person.id, displayName: expect.stringMatching(/^Synthetic /), status: 'active' });
+    expect(body.person).toEqual({ id: person.id, displayName: expect.stringMatching(/^Synthetic /), status: 'active', pmsEmployeeId: expect.stringMatching(/^PMS-\d{5}$/) });
     expect(body.roles).toEqual([{ role: 'leadership_viewer', validTo: null }]);
     expect(body).toMatchObject({ via: 'google', mode: 'normal', notice: null, stepUpUntil: null, idleLimitSeconds: 1800, capabilities: [] });
     expect(body.prefs).toEqual({ firstRunSeen: false, guideSeen: {} });

@@ -155,6 +155,13 @@ describe('Toast', () => {
 });
 
 describe('Toast with an action', () => {
+  it('names the button after what it does when it is given a name, and still shows the word', () => {
+    render(h(ToastRegion));
+    act(() => void toast.success('Moved', { action: { label: 'Undo', name: 'Undo moving A under B', onAction: vi.fn() } }));
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.getByRole('button', { name: 'Undo moving A under B' }).textContent).toBe('Undo');
+  });
+
   it('shows one button that runs it and closes the toast, says it, and stays longer', () => {
     const onAction = vi.fn();
     render(h(ToastRegion));

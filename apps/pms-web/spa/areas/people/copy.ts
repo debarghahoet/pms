@@ -644,6 +644,8 @@ export const PEOPLE = {
       confirm: 'Move',
       working: 'Moving…',
       undo: 'Undo',
+      /** The Undo button's accessible name: it starts with the word shown and says what it undoes. */
+      undoName: (name: string, to: string): string => `Undo moving ${name} under ${to}`,
     },
     removePodConfirm: {
       title: (name: string): string => `Remove ${name}?`,
