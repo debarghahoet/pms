@@ -22,6 +22,9 @@ export type { WsActor, WsContext, WsRoute } from './core/index.ts';
 export { deactivate, deactivateWithPlan } from './people/person.ts';
 // The Keka import writes an invitation row with no mailer, as adding a person does, and creates departments by the same path.
 export { invitationStmt } from './people/invitation.ts';
+// The pilot's identity tests watch what the people admin mails.
+export { peopleEndpointsWith } from './people/endpoints.ts';
+export type { MailSender } from './people/mail.ts';
 export { addDepartment } from './people/departments.ts';
 export { allowedDomains, hasCompanyAddress } from './people/rules.ts';
 // The pilot's email outbox (P12) sends with the invitations' own SMTP client, and names its messages by the same types.

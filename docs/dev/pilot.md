@@ -116,6 +116,26 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
 - **Company code** ("GKL ID": GKL-, GKH-, DVL-, INT-, CN-): Keka's `employeeNumber`, in `person.employee_number` (unique, optional). HR
   admins can type or correct it when adding or editing a person, or give it as a sixth column of a bulk file.
 - Both are admin-only: the People admin table, a person's admin details and the admin search.
+
+### No company address, sign-in problems and the reset (owner, 30 Dec 2026)
+
+A company address is one on an `ALLOWED_HD` domain (`hasCompanyAddress`; `synthetic.example` too outside production).
+
+- **They exist and cannot sign in.** The pilot's creators (Keka import and webhook, hand add, bulk upload) keep any well-formed, unique
+  address; a missing one is still refused. Such a person is on the tree, can manage people and hold KPIs others see. Sign-in refuses them
+  at Google's `hd` check. The full product still refuses the address, and so does the bootstrap admin.
+- **No mail to them.** Invitations (`sendInvitation`) and notification email (`flushOutbox`) both ask `hasCompanyAddress`; the outbox row is
+  `suppressed` with `no_company_address`. In-app notifications happen as for anyone.
+- **The address can be changed until the first sign-in** (API-306 `workEmail`, pilot only): no Google account bound now or before
+  (`identity_link.google_sub`, `bound_at`, state) and no accepted invitation. Lower-cased, unique, audited.
+- **Refused sign-ins of known people** (`email_mismatch`, `link_not_active`, `identity_ambiguous`, `link_missing`) are kept in
+  `pilot_signin_problem`, one per person and reason with the latest time, until they next sign in or an admin resets them. An unknown
+  address is never stored.
+- **Reset Google sign-in** (API-417, HR admins, not while viewing as someone): the link goes back to unbound and their sessions end, so
+  the next sign-in with their work address binds that account. A disabled link is never reopened. `bound_at` stays, so the address stays
+  fixed. It does not help `email_mismatch` (a Google address renamed after first sign-in): the PMS has no way to change that address.
+- **Who sees it.** HR admins only: one "Needs a look" notice on People (API-415 and API-416; a section per kind) and the lines in a
+  person's details. On staging, masked `example.test` people count as having no company address.
 - The PMS depends on no other platform; Keka and Google are connections.
 
 ### Keka matching (owner, 29 Dec 2026)
@@ -131,7 +151,8 @@ For each in-scope Keka employee with Keka id K, company code C (may be empty) an
 4. **No match**: a new person with C and K, and a PMS employee ID.
 5. **No code in Keka**: as above, flagged `no_company_code_in_keka`.
 
-An address outside the company domains never matches by email, and a new person with one is held (`email_domain_not_allowed`).
+An address outside the company domains matches and creates like any other (rules 2 and 4), and adds the report-only
+`no_company_address` (for someone already linked, when their address here is off the domains). Nobody is held for it.
 
 Open cases are kept in `pilot_keka_mismatch` (one per Keka employee and kind). An import or webhook writes only what changed, clears what
 it no longer finds (an import that ran to the end clears people it no longer brings in), and an admin correcting a company code clears what
