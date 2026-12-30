@@ -16,7 +16,7 @@
     justify-items: start;
   }
 
-  /* "Needs a look": sections 32 apart, each a section title 16 above its people; people 24 apart, a name and its line 4 */
+  /* "Needs a look": sections 32 apart, each a section title 16 above its people; people 20 apart (more than the 12 between one person's rows), a name and its line 4 */
   .sections {
     display: grid;
     gap: var(--space-8);
@@ -40,7 +40,7 @@
 
   .entries {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
     margin: 0;
     padding: 0;
     list-style: none;
