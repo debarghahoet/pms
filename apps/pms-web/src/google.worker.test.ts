@@ -48,7 +48,7 @@ function rig(database: D1Database = db): Rig {
 }
 
 /** The token's address for a person: their work email in upper case, as the provider may report it (AZ-10). */
-const emailOf = (personId: string) => `${personId.toUpperCase()}@`;
+const emailOf = (personId: string) => `${personId.toUpperCase()}@EXAMPLE.TEST`;
 const nowSecs = () => Math.floor(Date.now() / 1000);
 const isoOf = (secs: number) => new Date(secs * 1000).toISOString();
 
@@ -105,7 +105,7 @@ describe('API-002 GET /auth/callback, signing in', () => {
     const sid = cookieOf(res) ?? '';
     const row = await sessionOf(r, sid);
     expect(row).toMatchObject({ person_id: person.id, via: 'google', privileged: 0, idle_limit_s: 1800, step_up_at: null, auth_time_at: null });
-    expect(await linkOf(person.id)).toMatchObject({ state: 'active', google_sub: sub, bound_email: `${person.id}@`, version: 2, bound_at: row?.created_at });
+    expect(await linkOf(person.id)).toMatchObject({ state: 'active', google_sub: sub, bound_email: `${person.id}@example.test`, version: 2, bound_at: row?.created_at });
     expect(await auditsOf(res)).toEqual([
       {
         action: 'auth.sign_in',
@@ -153,7 +153,7 @@ describe('API-002 GET /auth/callback, signing in', () => {
   const cases: [string, Refusal, string, string][] = [
     [
       'an address that no longer matches the bound person (AZ-12)',
-      { link: { state: 'active' }, token: (_p, sub) => ({ sub, email: 'changed@' }), actorIsPerson: true },
+      { link: { state: 'active' }, token: (_p, sub) => ({ sub, email: 'changed@example.test' }), actorIsPerson: true },
       'unmatched',
       'email_mismatch',
     ],
@@ -215,7 +215,7 @@ describe('API-002 GET /auth/callback, signing in', () => {
 
   it('refuses an address no person has as no_access (the page an exited person sees), audited with no subject', async () => {
     const r = rig();
-    const res = await roundTrip(r, { sub: uuid(), email: `${uuid()}@` });
+    const res = await roundTrip(r, { sub: uuid(), email: `${uuid()}@example.test` });
     expectOutcome(res, 'no_access');
     expect(await auditsOf(res)).toEqual([
       { action: 'auth.sign_in', decision: 'deny', reason_code: 'person_unknown', actor_type: 'system', actor_person_ref: null, subject_person_ref: null, session_id_hash: null },

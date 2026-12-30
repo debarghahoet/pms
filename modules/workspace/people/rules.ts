@@ -7,7 +7,10 @@
 import { guardExists, runBatch, type Guard } from '@pms/platform/db';
 import { AppError } from '@pms/platform/errors';
 import { type ProvisionRefusal } from '@pms/access';
+import { allowedDomains, onCompanyDomain } from '../core/domains.ts';
 import { forbidden, type Stmt, type WsContext, type WsGuard, type WsRow } from '../core/index.ts';
+
+export { allowedDomains };
 
 /** The refusals a screen words. Anything else the server says is generic. */
 export type PeopleRefusal =
@@ -69,18 +72,6 @@ export function refusal(reason: PeopleRefusal, options: { readonly field?: strin
 }
 
 /**
- * The domains an address may be in: `ALLOWED_HD` as the sign-in reads it (comma-separated, lower case, a placeholder
- * counts for nothing), and `synthetic.example` everywhere but production, so staging and tests can add their own
- * people. No valid domain at all is not an error here: it refuses every address, which is the right answer.
- */
-export function allowedDomains(env: Readonly<Record<string, unknown>>): string[] {
-  const listed = typeof env.ALLOWED_HD === 'string' ? env.ALLOWED_HD.split(',') : [];
-  const domains = listed.map((d) => d.trim().toLowerCase()).filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d));
-  if (env.ENVIRONMENT !== 'production') domains.push('synthetic.example');
-  return [...new Set(domains)];
-}
-
-/**
  * Whether the address is on a company domain: only such a person can sign in, and only they are emailed (owner, 30 Dec).
  * Every mail path asks here.
  */
@@ -90,23 +81,26 @@ export function hasCompanyAddress(env: Readonly<Record<string, unknown>>, email:
 
 /**
  * Passes while some other admin could still sign in today: holds hr_admin today, has not left, is not suspended, has
- * joined (a joining date still ahead is refused at sign-in), and their sign-in link is not disabled. A batch that removes
- * an admin carries this, so two admins removed at the same moment cannot leave none.
+ * joined (a joining date still ahead is refused at sign-in), has a company address (no other can sign in), and their sign-in
+ * link is not disabled. A batch that removes an admin carries this, so two admins removed at the same moment cannot leave none.
  */
 const ANOTHER_ADMIN = `SELECT 1 FROM role_grant g JOIN person a ON a.id = g.person_id
       WHERE g.role = 'hr_admin' AND g.state = 'active' AND g.valid_from <= :today AND (g.valid_to IS NULL OR g.valid_to >= :today)
         AND g.person_id <> :p AND a.status IN ('active','on_notice') AND a.suspended = 0 AND (a.exited_on IS NULL OR a.exited_on >= :today)
         AND a.joined_on IS NOT NULL AND a.joined_on <= :today
+        AND ${onCompanyDomain('a.work_email')}
         AND NOT EXISTS (SELECT 1 FROM identity_link l WHERE l.person_id = a.id AND l.state = 'disabled')`;
 
+const anotherAdminParams = (ctx: WsContext, personId: string) => ({ p: personId, today: ctx.today, domains: JSON.stringify(allowedDomains(ctx.env)) });
+
 export function anotherAdminGuard(ctx: WsContext, personId: string): Guard {
-  return guardExists(ctx.db, 'last_admin', ANOTHER_ADMIN, { p: personId, today: ctx.today });
+  return guardExists(ctx.db, 'last_admin', ANOTHER_ADMIN, anotherAdminParams(ctx, personId));
 }
 
 /** The same rule as a guard for `wsWrite`'s `guards`, refused as `last_admin`. */
 export const anotherAdminOk = (ctx: WsContext, personId: string): WsGuard => ({
   ok: `EXISTS (${ANOTHER_ADMIN})`,
-  params: { p: personId, today: ctx.today },
+  params: anotherAdminParams(ctx, personId),
   error: () => refusal('last_admin'),
 });
 

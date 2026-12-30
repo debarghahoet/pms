@@ -50,8 +50,8 @@ export async function addPerson(db: D1Database, spec: PersonSpec = {}): Promise<
          suspended, created_via, created_at, updated_at, employee_number)
        VALUES (?1, ?2, ?3, 'employee', ?4, ?5, ?6, ?7, ?8, 'load', ?9, ?9, ?10)`,
     )
-    // The CHECK needs a lower-case value with @ after the first character; no address.
-    .bind(id, `${id}@`, `Synthetic ${id.slice(0, 8)}`, spec.joinedOn === undefined ? '2025-01-01' : spec.joinedOn, exitedOn,
+    // An address on the fakes' one company domain, which sign-in asks for; it reaches nobody.
+    .bind(id, `${id}@example.test`, `Synthetic ${id.slice(0, 8)}`, spec.joinedOn === undefined ? '2025-01-01' : spec.joinedOn, exitedOn,
       status === 'on_notice' ? '2026-01-01' : null, status, spec.suspended ? 1 : 0, T, spec.employeeNumber ?? null)
     .run();
   await db.prepare('INSERT INTO person_ref (ref, person_id, created_at) VALUES (?1, ?2, ?3)').bind(ref, id, T).run();
@@ -159,7 +159,7 @@ export async function addLink(db: D1Database, personId: string, spec: LinkSpec =
       `INSERT INTO identity_link (person_id, google_sub, bound_email, state, bound_at, created_at, updated_at)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)`,
     )
-    .bind(personId, sub, sub === null ? null : `${personId}@`, spec.state ?? 'unbound', sub === null ? null : T, T)
+    .bind(personId, sub, sub === null ? null : `${personId}@example.test`, spec.state ?? 'unbound', sub === null ? null : T, T)
     .run();
 }
 

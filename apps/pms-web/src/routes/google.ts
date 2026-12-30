@@ -181,10 +181,11 @@ async function callback(c: AppContext, identity: IdentityProvider): Promise<Resp
     if (asking === null) {
       // The deploy's bootstrap admins, and nobody else, exist from their first verified sign-in: an empty database
       // has no other way to its first person. The token's address is verified and in an allowed domain by now.
-      if (bootstrapAdmins(c.env.BOOTSTRAP_ADMIN_EMAIL).includes(claims.email.toLowerCase())) {
+      const address = claims.email.toLowerCase();
+      if (bootstrapAdmins(c.env.BOOTSTRAP_ADMIN_EMAIL).includes(address) && cfg.hostedDomains.includes(address.slice(address.lastIndexOf('@') + 1))) {
         await ensureBootstrapAdmin(c.env.DB, claims, { now: c.var.now, request: ctx.origin }, c.var.budget);
       }
-      result = await googleSignIn(c.env.DB, claims, ctx, c.var.budget);
+      result = await googleSignIn(c.env.DB, claims, ctx, c.var.budget, cfg.hostedDomains);
     } else {
       const p = await loadPrincipal(c.env.DB, asking, c.var.now, c.var.budget);
       c.set('principal', p);

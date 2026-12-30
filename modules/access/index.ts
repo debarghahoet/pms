@@ -43,6 +43,7 @@ export {
   type ProvisionResult,
   type ProvisionRole,
   provisionPerson,
+  validEmail,
 } from './dal/provision.ts';
 export type { AuthMode, AuthorizationRequest, IdentityClaims, IdentityConfig, IdentityProvider } from './engine/identity.ts';
 export { GOOGLE_AUTHORIZE_URL, GOOGLE_KEYS_URL, GOOGLE_TOKEN_URL, googleAuthorizationUrl, googleIdentity, type GoogleIdentityOptions } from './engine/google.ts';

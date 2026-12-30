@@ -20,6 +20,9 @@ const MAX_NAME = 120;
 /** A company code (Keka's `employeeNumber`, kept in `person.employee_number`) is 1 to 40 characters. */
 const MAX_CODE = 40;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A well-formed address that fits: one `@`, a dot in the domain, no space. `email` is already normalised. */
+export const validEmail = (email: string): boolean => email.length <= MAX_NAME && EMAIL.test(email);
 const KNOWN_ROLES: ReadonlySet<string> = new Set<string>(ROLES);
 /** `approval.expires_at` is NOT NULL; an approval decided at once never waits, so 14 days is only the column's value. */
 const APPROVAL_LIFE_MS = 14 * 24 * 3600_000;
@@ -250,7 +253,7 @@ export async function provisionPerson(
   const today = istDate(now);
 
   const email = normalEmail(input.workEmail);
-  if (email.length > MAX_NAME || !EMAIL.test(email)) return no('email_invalid');
+  if (!validEmail(email)) return no('email_invalid');
   const domain = email.slice(email.lastIndexOf('@') + 1);
   if (input.allowedDomains !== undefined && !input.allowedDomains.map((d) => d.trim().toLowerCase()).includes(domain)) {
     return no('email_domain_not_allowed');

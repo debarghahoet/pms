@@ -52,7 +52,8 @@ export async function resetSignIn(ctx: WsContext, personId: string): Promise<{ r
            version = identity_link.version + 1 WHERE identity_link.state <> 'disabled'`,
         { p: personId, now: ctx.now },
       ),
-      prepare(ctx.db, 'DELETE FROM pilot_signin_problem WHERE person_id = :p', { p: personId }),
+      // A renamed Google address is not something a reset fixes, so that one stays for HR until they get in.
+      prepare(ctx.db, "DELETE FROM pilot_signin_problem WHERE person_id = :p AND reason <> 'email_mismatch'", { p: personId }),
       endSessionsStmt(ctx.db, personId),
       activity(ctx, { entityKind: 'person', entityId: personId, action: 'updated', summary: 'Google sign-in was reset' }),
     ],

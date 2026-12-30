@@ -9,6 +9,7 @@
 import type { WsPeopleAdminRow, WsPeopleCard, WsPeopleDepartment, WsPeopleState } from '@pms/contracts/api';
 import { primaryLine } from '@pms/policy';
 import { activePerson, type SqlParams, type Stmt, prepare, type WsContext, type WsRow } from '../core/index.ts';
+import { onCompanyDomain } from '../core/domains.ts';
 import { allowedDomains } from './rules.ts';
 
 const LINE = primaryLine('rl');
@@ -40,12 +41,16 @@ const FROM = `person p
     LEFT JOIN person m ON m.id = rl.manager_person_id
     ${SIGNED_IN_JOINS}`;
 
+/** SQL: the only refusal open for person `p` is a renamed Google address, which a reset does not fix, so it isn't offered. */
+const ONLY_RENAMED = `(EXISTS (SELECT 1 FROM pilot_signin_problem s WHERE s.person_id = p.id AND s.reason = 'email_mismatch')
+    AND NOT EXISTS (SELECT 1 FROM pilot_signin_problem s WHERE s.person_id = p.id AND s.reason <> 'email_mismatch'))`;
+
 const ADMIN_COLUMNS = `p.id, p.display_name, p.pms_employee_id, p.employee_number, p.work_email, p.designation, p.employment_type, p.joined_on, p.exited_on, p.status, p.suspended,
     p.department_id, u.name AS department_name, rl.manager_person_id AS manager_id, m.display_name AS manager_name,
     ${STATE_SQL} AS state, ${adminInForce('p.id')} AS is_admin,
     i.send_state, i.invited_at, i.last_sent_at, ${SIGNED_IN_SQL} AS signed_in_before,
-    (il.state IS NOT 'disabled' AND (il.person_id IS NULL OR il.state <> 'unbound' OR il.bound_at IS NOT NULL)) AS resettable,
-    EXISTS (SELECT 1 FROM json_each(:domains) d WHERE d.value = lower(substr(p.work_email, instr(p.work_email, '@') + 1))) AS can_sign_in`;
+    (il.state IS NOT 'disabled' AND (il.person_id IS NULL OR il.state <> 'unbound' OR il.bound_at IS NOT NULL) AND NOT ${ONLY_RENAMED}) AS resettable,
+    ${onCompanyDomain('p.work_email')} AS can_sign_in`;
 
 /** The bind `ADMIN_COLUMNS` needs beside `:today`. */
 const domainsOf = (ctx: WsContext): string => JSON.stringify(allowedDomains(ctx.env));

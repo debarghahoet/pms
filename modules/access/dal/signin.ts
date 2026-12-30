@@ -312,7 +312,11 @@ const BY_EMAIL = `SELECT p.id, l.state AS link_state, l.google_sub FROM person p
 type Binding = { readonly kind: 'bind' | 'touch'; readonly personId: string } | ({ readonly kind: 'refuse' } & Refused);
 
 /** AZ-10 and AZ-12 as §8.2 decides them, for a token whose address is `email` (lower case). */
-function decide(bySub: Row | undefined, byEmail: Row | undefined, email: string): Binding {
+function decide(bySub: Row | undefined, byEmail: Row | undefined, email: string, hostedDomains: readonly string[]): Binding {
+  // Only a company address can sign in (owner, 30 Dec). Google's `hd` is the account's organisation, which need not be
+  // the domain of the address, so the address is checked too.
+  const offDomain = !hostedDomains.includes(email.slice(email.lastIndexOf('@') + 1));
+  const personal = (actorRef: string | null, subjectId: string): Binding => ({ kind: 'refuse', outcome: 'no_access', reason: 'email_domain_not_allowed', actorRef, subjectId });
   if (bySub !== undefined) {
     const personId = String(bySub.person_id);
     const actorRef = isUuid(bySub.person_ref) ? bySub.person_ref : null;
@@ -320,12 +324,12 @@ function decide(bySub: Row | undefined, byEmail: Row | undefined, email: string)
     if (bySub.state === 'disabled') return { kind: 'refuse', outcome: 'suspended', reason: 'link_disabled', actorRef, subjectId: personId };
     if (bySub.state !== 'active') return { kind: 'refuse', outcome: 'unmatched', reason: 'link_not_active', actorRef, subjectId: personId };
     if (bySub.work_email !== email) return { kind: 'refuse', outcome: 'unmatched', reason: 'email_mismatch', actorRef, subjectId: personId };
-    return { kind: 'touch', personId };
+    return offDomain ? personal(actorRef, personId) : { kind: 'touch', personId };
   }
   // No account is ever made from a sign-in (AZ-10); an unknown address sees the page an exited person sees (AZ-11, D51).
   if (byEmail === undefined) return { kind: 'refuse', outcome: 'no_access', reason: 'person_unknown', actorRef: null, subjectId: null };
   const personId = String(byEmail.id);
-  if (byEmail.link_state === 'unbound' && byEmail.google_sub === null) return { kind: 'bind', personId };
+  if (byEmail.link_state === 'unbound' && byEmail.google_sub === null) return offDomain ? personal(null, personId) : { kind: 'bind', personId };
   // Bound to another account, disabled, awaiting a re-bind, or with no link row: AZ-12 denies. The token's holder
   // isn't known to be that person, so the event names them only as its subject.
   const reason = byEmail.link_state === null ? 'link_missing' : 'identity_ambiguous';
@@ -419,10 +423,17 @@ async function acceptInvitation(db: D1Database, personId: string, now: IsoInstan
  * sign-in or touched on a later one. A privileged person whose `amr` lacks `mfa` is refused (AZ-27); a token with no
  * `amr`, which is what Google sends, is not.
  */
-export async function googleSignIn(db: D1Database, claims: IdentityClaims, ctx: SignInContext, budget: Budget): Promise<SignInResult> {
+export async function googleSignIn(
+  db: D1Database,
+  claims: IdentityClaims,
+  ctx: SignInContext,
+  budget: Budget,
+  /** AZ-08's allow-list, lower case: the token's address must be in one of these. */
+  hostedDomains: readonly string[],
+): Promise<SignInResult> {
   const email = claims.email.toLowerCase();
   const [bySub, byEmail] = await readBatch(db, [prepare(db, BY_SUB, { sub: claims.sub }), prepare(db, BY_EMAIL, { email })], budget);
-  const d = decide(bySub?.results[0] as Row | undefined, byEmail?.results[0] as Row | undefined, email);
+  const d = decide(bySub?.results[0] as Row | undefined, byEmail?.results[0] as Row | undefined, email, hostedDomains);
   if (d.kind === 'refuse') return refuse(db, 'auth.sign_in', d, ctx, budget, undefined, problemStmts(db, d, ctx.now));
   const result = await openSession(db, d.personId, 'auth.sign_in', ctx, budget, {
     via: 'google',

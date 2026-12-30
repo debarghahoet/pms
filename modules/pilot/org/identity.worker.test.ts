@@ -45,8 +45,9 @@ const row = async (id: string) => (await call<{ person: WsPeopleWritten['person'
 
 const claims = (email: string, sub: string): IdentityClaims => ({ sub, email, emailVerified: true, hd: 'synthetic.example', nonce: null, iat: 0, authTime: null, amr: null, name: null }) as IdentityClaims;
 let attempt = 0;
+const DOMAINS = ['synthetic.example'];
 const signIn = (email: string, sub: string) =>
-  googleSignIn(env.DB, claims(email, sub), { sessionIdHash: (attempt += 1).toString(16).padStart(64, '0'), now: NOW, origin: { requestId: uuid(), ipPrefix: '192.0.2.0/24', uaHash: 'a'.repeat(64) } }, new Budget(REQUEST_LIMITS));
+  googleSignIn(env.DB, claims(email, sub), { sessionIdHash: (attempt += 1).toString(16).padStart(64, '0'), now: NOW, origin: { requestId: uuid(), ipPrefix: '192.0.2.0/24', uaHash: 'a'.repeat(64) } }, new Budget(REQUEST_LIMITS), DOMAINS);
 const problems = async (id: string) => (await rows<{ reason: string }>('SELECT reason FROM pilot_signin_problem WHERE person_id = ?1 ORDER BY reason', id)).map((r) => r.reason);
 
 describe('a person without a company address', () => {
@@ -136,7 +137,8 @@ describe('the address before the first sign-in', () => {
     await expect(update(made.personId, { workEmail: org.reportA1.email })).rejects.toMatchObject({ details: { refusal: 'email_in_use' } });
     const { person } = await update(made.personId, { workEmail: 'Fixed.C@Synthetic.Example' });
     expect(person).toMatchObject({ workEmail: 'fixed.c@synthetic.example', canSignIn: true });
-    expect(await rows(`SELECT email FROM ws_invitation WHERE person_id = ?1`, made.personId)).toEqual([{ email: 'fixed.c@synthetic.example' }]);
+    // nothing was ever sent to the personal address, so there is no invitation to misread as "email isn't set up"
+    expect(person.invitation).toBeNull();
     expect(await rows(`SELECT 1 FROM audit_event WHERE subject_person_ref = (SELECT ref FROM person_ref WHERE person_id = ?1) AND action = 'people.update'`, made.personId)).toHaveLength(1);
     expect((await attention()).cannotSignIn.map((p) => p.personId)).not.toContain(made.personId);
     expect(await signIn('fixed.c@synthetic.example', 'sub-c')).toEqual({ ok: true });
@@ -148,6 +150,60 @@ describe('the address before the first sign-in', () => {
     expect((await update(made.personId, { workEmail: 'named@synthetic.example' })).person.displayName).toBe('named@synthetic.example');
     await expect(call(people, 'API-306', await org.ctx(org.admin), { params: { id: made.personId }, body: { workEmail: 'other@synthetic.example' } })).rejects.toMatchObject({ details: { refusal: 'email_locked' } });
     for (const who of [org.managerA, org.head]) await expect(call(people, 'API-306', await pilot(who), { params: { id: made.personId }, body: { workEmail: 'x@synthetic.example' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
+describe('what a personal address cannot do', () => {
+  it('is refused when the address is not a well-formed one', async () => {
+    const made = await add('Personal D', 'personal.d@elsewhere.test');
+    for (const bad of ['first last@synthetic.example', 'name@company', 'x@', '@synthetic.example', 'a@b@synthetic.example']) {
+      await expect(update(made.personId, { workEmail: bad }), bad).rejects.toMatchObject({ code: 'VALIDATION_FAILED', details: { refusal: 'email_invalid', fields: ['workEmail'] } });
+    }
+    expect((await row(made.personId)).workEmail).toBe('personal.d@elsewhere.test');
+  });
+
+  it('does not count as the admin who keeps the site reachable', async () => {
+    const made = await add('Personal Admin', 'personal.admin@elsewhere.test', { isAdmin: true });
+    const guard = async (id: string, admin: boolean) => call(people, 'API-307', await pilot(), { params: { id }, body: { admin } });
+    await expect(guard(org.admin.id, false)).rejects.toMatchObject({ details: { refusal: 'last_admin' } });
+    await expect(call(people, 'API-308', await pilot(made.personId), { params: { id: org.admin.id } })).rejects.toMatchObject({ details: { refusal: 'last_admin' } });
+    // nor may the last admin with a company address be moved off it
+    const other = (await add('Company Admin', 'company.admin@synthetic.example', { isAdmin: true })).personId;
+    const asOther = async () => pilot(other);
+    await call(people, 'API-307', await asOther(), { params: { id: org.admin.id }, body: { admin: false } });
+    await expect(call(people, 'API-306', await asOther(), { params: { id: other }, body: { workEmail: 'moved@elsewhere.test' } })).rejects.toMatchObject({ details: { refusal: 'last_admin' } });
+    await call(people, 'API-307', await asOther(), { params: { id: org.admin.id }, body: { admin: true } });
+    await guard(made.personId, false);
+    await guard(other, false);
+  });
+
+  it('cannot sign in even when Google puts the account in a company organisation', async () => {
+    const made = await add('Personal E', 'personal.e@elsewhere.test');
+    expect(await signIn('personal.e@elsewhere.test', 'sub-e')).toEqual({ ok: false, outcome: 'no_access' });
+    expect(await rows('SELECT state, google_sub FROM identity_link WHERE person_id = ?1', made.personId)).toEqual([{ state: 'unbound', google_sub: null }]);
+  });
+
+  it('is found by their address only by HR admins', async () => {
+    const made = await add('Card Holder', 'quiet.address@elsewhere.test');
+    const search = async (who: Parameters<TestOrg['ctx']>[0], q: string) =>
+      (await call<{ items: { id: string }[] }>(WORKSPACE_ENDPOINTS, 'API-341', await pilot(who), { query: { q } })).items.map((p) => p.id);
+    expect(await search(org.reportA1, 'quiet.address@e')).toEqual([]);
+    expect(await search(org.reportA1, 'card')).toEqual([made.personId]);
+    expect(await search(org.admin, 'quiet.address@e')).toEqual([made.personId]);
+    expect(await search(org.reportA1, org.reportA2.email)).toEqual([org.reportA2.id]);
+  });
+
+  it('keeps a renamed Google address for HR, with no reset offered that would not help', async () => {
+    const who = org.reportA1;
+    expect(await signIn(who.email, 'sub-renamed')).toEqual({ ok: true });
+    expect((await signIn('now.another@synthetic.example', 'sub-renamed')).ok).toBe(false);
+    expect(await row(who.id)).toMatchObject({ signInResettable: false });
+    expect((await signIn(who.email, 'sub-second')).ok).toBe(false);
+    expect(await row(who.id)).toMatchObject({ signInResettable: true });
+    await reset(who.id);
+    expect(await problems(who.id)).toEqual(['email_mismatch']);
+    expect(await row(who.id)).toMatchObject({ signInResettable: false });
+    await env.DB.prepare('DELETE FROM pilot_signin_problem WHERE person_id = ?1').bind(who.id).run();
   });
 });
 

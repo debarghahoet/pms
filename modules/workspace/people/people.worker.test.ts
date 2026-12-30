@@ -55,6 +55,7 @@ async function signIn(email: string, name: string | null = null): Promise<{ ok: 
     { sub, email, emailVerified: true, hd: 'synthetic.example', nonce: null, iat: 0, authTime: null, amr: null, name },
     { sessionIdHash: sessionHash, now: NOW, origin: { requestId: uuid(), ipPrefix: UNKNOWN_IP_PREFIX, uaHash: await uaHash('test') } },
     new Budget(REQUEST_LIMITS),
+    ['synthetic.example'],
   );
   return result.ok ? { ok: true, sessionHash } : { ok: false, outcome: result.outcome, sessionHash };
 }

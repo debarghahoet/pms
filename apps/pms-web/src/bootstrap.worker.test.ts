@@ -102,6 +102,14 @@ describe('an empty database', () => {
 });
 
 describe('the bootstrap admin', () => {
+  it('is not made from an address off the company domains, whatever organisation Google names', async () => {
+    const off = 'hr.admin.c@elsewhere.test';
+    const r = rig(off);
+    // `hd` is the account's organisation, which the fake gives as the allowed domain; the address is not in it
+    expectOutcome(await signIn(r, { sub: 'sub-off', email: off }), 'no_access');
+    expect(await personBy(off)).toBeNull();
+  });
+
   const sub = uuid();
 
   it('is made at the first verified sign-in, with a token that has no amr, and holds the admin capability', async () => {

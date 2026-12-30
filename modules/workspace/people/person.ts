@@ -7,7 +7,7 @@
 // today; one that began today is voided (reporting_line) or removed (person_org_unit, org_unit_head), since a same-day
 // change leaves nothing true to keep. The same goes for the manager's chain in `org_ancestor`, which sign-in and the
 // policy's skip-level fact read: a change of manager rebuilds the moved subtree's rows in the same batch.
-import { bootstrapAdmins, endSessionsStmt, isPersonaCode, normalEmail, provisionPerson } from '@pms/access';
+import { bootstrapAdmins, endSessionsStmt, isPersonaCode, normalEmail, provisionPerson, validEmail } from '@pms/access';
 import type { WS_PEOPLE_ENDPOINTS, WsPeopleAdded, WsPeopleInvited, WsPeopleWritten } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import { addMs } from '@pms/platform/time';
@@ -234,6 +234,7 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
   const emailChanged = email !== current.row.workEmail;
   if (emailChanged) {
     if (!isPilot(ctx) || current.row.signedInBefore === true) throw refusal('email_locked');
+    if (!validEmail(email)) throw refusal('email_invalid');
     sets.push('work_email = :email');
     binds.email = email;
     fields.push('workEmail');
@@ -299,6 +300,11 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
   if (sets.length > 0) changes.push(prepare(ctx.db, `UPDATE person SET ${sets.join(', ')}, updated_at = :now, version = version + 1 WHERE id = :id`, binds));
   if (emailChanged) {
     changes.push(prepare(ctx.db, 'UPDATE ws_invitation SET email = :email WHERE person_id = :id', { email, id }));
+    // Nothing could be sent to the personal address. Its unsent row would now read "email isn't set up", which is not why:
+    // with no row the person reads as not invited yet, and "Resend invitation" makes it.
+    if (!hasCompanyAddress(ctx.env, current.row.workEmail) && hasCompanyAddress(ctx.env, email)) {
+      changes.push(prepare(ctx.db, 'DELETE FROM ws_invitation WHERE person_id = :id AND last_sent_at IS NULL', { id }));
+    }
     changes.push(...clearAddressMismatchStmts(ctx, id, email, hasCompanyAddress(ctx.env, email)));
   }
   if (departmentChanged) changes.push(...departmentStmts(ctx, id, body.departmentId ?? null));
@@ -319,8 +325,11 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
   if (sets.length > 0) changes.push(activity(ctx, { entityKind: 'person', entityId: id, action: 'updated', summary: 'Details were updated' }));
   if (managerChanged) changes.push(activity(ctx, { entityKind: 'person', entityId: id, action: 'manager_changed', summary: 'Manager was changed' }));
 
-  // An admin whose joining date moves ahead cannot sign in until then: the same guard as removing the role.
-  const leavesAdmins = joinedChanged && body.joinedOn !== undefined && body.joinedOn > ctx.today && current.row.isAdmin;
+  // An admin whose joining date moves ahead, or whose address leaves the company domains, cannot sign in: the same guard
+  // as removing the role.
+  const startsLater = joinedChanged && body.joinedOn !== undefined && body.joinedOn > ctx.today;
+  const losesAddress = emailChanged && !hasCompanyAddress(ctx.env, email);
+  const leavesAdmins = current.row.isAdmin && (startsLater || losesAddress);
   if (leavesAdmins) guards.push(anotherAdminOk(ctx, id));
   const [read] = await wsWrite(ctx, changes, {
     audit: audit(ctx, { action: 'people.update', resource: 'person', ids: [id], subjectPersonId: id, basis: 'admin', fields }),

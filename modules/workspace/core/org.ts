@@ -9,6 +9,7 @@
 import type { WsPerson } from '@pms/contracts/api';
 import { primaryLine } from '@pms/policy';
 import type { WsContext } from './context.ts';
+import { allowedDomains, onCompanyDomain } from './domains.ts';
 import { prepare, type Stmt, wsAll, wsFirst, wsRead, type WsRow } from './db.ts';
 
 /** How far up or down a chain the walk goes; a deeper organisation, or a loop, stops here. */
@@ -201,12 +202,17 @@ export async function isActivePerson(ctx: WsContext, id: string): Promise<boolea
 /** LIKE's wildcards and the escape character itself, escaped for `ESCAPE '\'`. */
 const likeLiteral = (text: string): string => text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
-/** A statement for active people by name. `q` matches the start of any word of the name, or the start of the email. */
+/**
+ * A statement for active people by name. `q` matches the start of any word of the name, or the start of the email. A
+ * personal address is matched for HR admins only: to anyone else, whether a card matches would spell it out letter by letter.
+ */
 export function activePeopleStmt(ctx: WsContext, options: { readonly q?: string | undefined; readonly limit?: number } = {}): Stmt {
   const q = (options.q ?? '').trim();
   const limit = Math.max(1, Math.min(options.limit ?? PEOPLE_LIMIT, 500));
-  const match = q === '' ? '' : ` AND (p.display_name LIKE :starts ESCAPE '\\' OR p.display_name LIKE :word ESCAPE '\\' OR p.work_email LIKE :starts ESCAPE '\\')`;
-  const params = q === '' ? { limit } : { limit, starts: `${likeLiteral(q)}%`, word: `% ${likeLiteral(q)}%` };
+  const domains = q === '' || ctx.actor.isAdmin ? null : JSON.stringify(allowedDomains(ctx.env));
+  const email = `p.work_email LIKE :starts ESCAPE '\\'${domains === null ? '' : ` AND ${onCompanyDomain('p.work_email')}`}`;
+  const match = q === '' ? '' : ` AND (p.display_name LIKE :starts ESCAPE '\\' OR p.display_name LIKE :word ESCAPE '\\' OR (${email}))`;
+  const params = q === '' ? { limit } : { limit, starts: `${likeLiteral(q)}%`, word: `% ${likeLiteral(q)}%`, ...(domains === null ? {} : { domains }) };
   return prepare(ctx.db, `SELECT ${PERSON_COLUMNS} FROM ${PERSON_FROM} WHERE ${activePerson('p')}${match} ORDER BY p.display_name, p.id LIMIT :limit`, params);
 }
 
