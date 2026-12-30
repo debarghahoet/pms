@@ -76,7 +76,7 @@ function renderNode(node: TreeNode, drags: boolean): ReactElement {
             {drags && !node.draggable ? <AriaButton slot="drag" isDisabled className={cx(styles.noHandle)} /> : null}
             {node.trailing === undefined && !(drags && node.draggable) ? null : (
               <span className={styles.trailing}>
-                {drags && node.draggable ? <AriaButton slot="drag" className={cx(styles.handle)} data-component="tree-drag-handle" /> : null}
+                {drags && node.draggable ? <AriaButton slot="drag" className={cx(styles.handle)} data-component="tree-drag-handle"><Icon name="grip" /></AriaButton> : null}
                 {node.trailing}
               </span>
             )}

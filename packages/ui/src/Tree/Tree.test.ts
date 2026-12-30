@@ -179,6 +179,8 @@ describe('Tree with onRowDrop (drag and drop)', () => {
     draggable(() => undefined);
     expect(handles().map((handle) => handle.getAttribute('aria-label'))).toEqual(['Drag Asha', 'Drag Bilal', 'Drag Chen']);
     expect(row('A group').querySelector('[data-component="tree-drag-handle"]')).toBeNull();
+    // the grip is drawn (a background image is dropped in forced colours)
+    expect(handles().every((handle) => handle.querySelector('svg[data-icon="grip"]') !== null)).toBe(true);
     expect(row('Asha').getAttribute('draggable')).toBeNull(); // only the handle drags: the row stays a plain row
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();

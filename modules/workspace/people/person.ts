@@ -7,7 +7,7 @@
 // today; one that began today is voided (reporting_line) or removed (person_org_unit, org_unit_head), since a same-day
 // change leaves nothing true to keep. The same goes for the manager's chain in `org_ancestor`, which sign-in and the
 // policy's skip-level fact read: a change of manager rebuilds the moved subtree's rows in the same batch.
-import { bootstrapAdmins, endSessionsStmt, normalEmail, provisionPerson } from '@pms/access';
+import { bootstrapAdmins, endSessionsStmt, isPersonaCode, normalEmail, provisionPerson } from '@pms/access';
 import type { WS_PEOPLE_ENDPOINTS, WsPeopleAdded, WsPeopleInvited, WsPeopleWritten } from '@pms/contracts/api';
 import { uuid } from '@pms/platform/ids';
 import { addMs } from '@pms/platform/time';
@@ -248,6 +248,7 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
     binds.code = codeAfter;
     fields.push('companyCode');
     if (codeAfter !== null) {
+      if (isPersonaCode(codeAfter)) throw refusal('company_code_reserved');
       guards.push({
         ok: 'NOT EXISTS (SELECT 1 FROM person WHERE employee_number = :gCode AND id <> :gCodeOf)',
         params: { gCode: codeAfter, gCodeOf: id },

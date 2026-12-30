@@ -47,6 +47,16 @@ describe('the PMS employee ID and the company code', () => {
     await expect(update(personId, { companyCode: 'SYN-700' })).rejects.toMatchObject({ details: { refusal: 'company_code_in_use' } });
   });
 
+  it('refuses a company code a staging persona signs in by, on the add form and in Edit details', async () => {
+    const no = { code: 'VALIDATION_FAILED', details: { refusal: 'company_code_reserved', fields: ['companyCode'] } };
+    for (const [i, companyCode] of ['SYN-T107', ' syn-h002 ', 'MAPPED-marketing_member'].entries()) {
+      await expect(add(`code.persona${i}`, { companyCode })).rejects.toMatchObject(no);
+    }
+    const { personId } = await add('code.persona.edit');
+    await expect(update(personId, { companyCode: 'SYN-T107' })).rejects.toMatchObject(no);
+    expect(await rows(`SELECT id FROM person WHERE employee_number LIKE 'SYN-T%' OR employee_number LIKE 'MAPPED-%'`)).toEqual([]);
+  });
+
   it('changes and clears a company code, leaving the PMS id', async () => {
     const { personId } = await add('code.changes', { companyCode: 'SYN-701' });
     const before = (await admin(personId)).pmsEmployeeId;

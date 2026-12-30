@@ -58,7 +58,7 @@ const present = (v: unknown): v is string => typeof v === 'string' && v.trim().l
  * Whether this build signs people in with a persona access code (the demo): the same two conditions as `personaEnabled` in
  * apps/pms-web/src/routes.ts (`ENVIRONMENT` is "staging" and `PERSONA_ACCESS_CODE` holds something).
  */
-function personaSignInOn(env: Readonly<Record<string, unknown>>): boolean {
+export function personaSignInOn(env: Readonly<Record<string, unknown>>): boolean {
   const code = env.PERSONA_ACCESS_CODE;
   return env.ENVIRONMENT === 'staging' && typeof code === 'string' && code.trim().length > 0;
 }

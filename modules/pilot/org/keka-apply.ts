@@ -26,13 +26,14 @@
 // are NOT NULL references to `person`. So those two run with the earliest in-force `hr_admin` (other than the person being
 // deactivated) as the nominal requester. The AUDIT actor stays the system (`personRef: null`); only the history line on the
 // person's page names that admin. Without another admin there is no one to act for the system: `needs_review`.
-import { normalEmail, provisionPerson, type ProvisionPersonInput } from '@pms/access';
+import { isPersonaCode, normalEmail, provisionPerson, type ProvisionPersonInput } from '@pms/access';
 import type { PilotKekaEventKind, PilotKekaEventStatus, PilotKekaMismatchKind, PilotOverrideField } from '@pms/contracts/api';
 import { AppError, isAppError } from '@pms/platform/errors';
 import { uuid } from '@pms/platform/ids';
 import { allowedDomains, audit, deactivate, invitationStmt, noLoopGuard, prepare, type Stmt, stillActiveGuard, wsAll, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard } from '@pms/workspace';
 import { managerUpdateStmts, unitAssignStmts } from './assign.ts';
 import type { DepartmentRow, KekaEmployee } from './keka-employee.ts';
+import { personaSignInOn } from './keka-client.ts';
 import { matchKekaPerson, type Match, type MatchFinding, onCompanyDomain } from './keka-match.ts';
 import { pilotDepartment, pilotMembership, scopeIds } from './keka-membership.ts';
 import { type MismatchRow, mismatchRowsStmt, mismatchStmts } from './keka-mismatch.ts';
@@ -117,7 +118,7 @@ async function findPerson(ctx: WsContext, emp: KekaEmployee): Promise<Match<Pers
     prepare(ctx.db, `SELECT ${PERSON_COLS} FROM person WHERE employee_number = :c`, { c: emp.employeeNumber }),
   ]);
   const one = (rows: readonly Record<string, unknown>[] | undefined): PersonRow | null => (rows?.[0] ?? null) as PersonRow | null;
-  return matchKekaPerson(emp, { byKekaId: one(byId), byEmail: one(byEmail), byCode: one(byCode) }, allowedDomains(ctx.env));
+  return matchKekaPerson(emp, { byKekaId: one(byId), byEmail: one(byEmail), byCode: one(byCode) }, allowedDomains(ctx.env), personaSignInOn(ctx.env));
 }
 
 /** The log's line for someone held. It names no one and carries no code or address. */
@@ -371,7 +372,7 @@ export async function planUpdate(ctx: WsContext, emp: KekaEmployee, person: Pers
     applied.push('link');
   }
 
-  if (facts.match.fillCode !== null) {
+  if (facts.match.fillCode !== null && !isPersonaCode(facts.match.fillCode)) {
     // Only into an empty code: one an admin typed since the read is left as it is.
     changes.push(prepare(ctx.db, `UPDATE person SET employee_number = :c, updated_at = :now, version = version + 1 WHERE id = :id AND employee_number IS NULL`, { c: facts.match.fillCode, now: ctx.now, id: person.id }));
     applied.push('companyCode');

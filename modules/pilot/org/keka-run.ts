@@ -8,6 +8,7 @@ import type { PilotKekaSyncItem } from '@pms/contracts/api';
 import { isAppError } from '@pms/platform/errors';
 import { log } from '@pms/platform/log';
 import { allowedDomains, prepare, wsRead, wsWrite, type WsContext } from '@pms/workspace';
+import { personaSignInOn } from './keka-client.ts';
 import { type EventInfo, heldSummary, type PersonRow, planUpdate, provisionFromKeka, record, refusedSummary, writeUpdate } from './keka-apply.ts';
 import type { DepartmentRow, KekaEmployee } from './keka-employee.ts';
 import { matchKekaPerson, type MatchFinding, onCompanyDomain } from './keka-match.ts';
@@ -201,6 +202,7 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
       emp,
       { byKekaId: byHr.get(emp.id) ?? null, byEmail: emp.email === null ? null : (byEmail.get(emp.email) ?? null), byCode: emp.employeeNumber === null ? null : (byCode.get(emp.employeeNumber) ?? null) },
       domains,
+      personaSignInOn(ctx.env),
     );
     if (match.action === 'held') return held(match.reason, heldSummary(match.reason), match.findings);
     const person = match.action === 'create' ? null : match.person;
@@ -253,8 +255,10 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
     remember({ ...at, hr_system_id: emp.id, employee_number: match.fillCode ?? at.employee_number, department_id: newDepartment?.kind === 'found' ? newDepartment.id : at.department_id });
     if (changes.includes('manager') && manager !== null && manager !== 'unmatched') managerOf.set(at.id, manager.id);
     const flags = [...plan.flags, ...plan.skipped.map((field) => `override_${field}`)];
-    // Not `plan.changes`: storing Keka's value beside a field set by hand is not an update of the person.
-    return done(flags.length > 0 ? 'review' : changes.length > 0 ? 'update' : plan.applied.includes('link') ? 'link' : 'unchanged', match.findings, changes, flags, plan.applied.length > 0);
+    // Filling the company code is part of linking by address (rule 2), so it still reads as a link; a department or manager change
+    // with it reads as an update. Not `plan.changes`: storing Keka's value beside a field set by hand is not an update.
+    const linkOnly = plan.applied.includes('link') && changes.every((c) => c === 'companyCode');
+    return done(flags.length > 0 ? 'review' : linkOnly ? 'link' : changes.length > 0 ? 'update' : 'unchanged', match.findings, changes, flags, plan.applied.length > 0);
   }
 
   /** Keeps the open mismatches of one person as this run found them. Written only when they differ. */

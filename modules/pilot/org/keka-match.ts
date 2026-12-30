@@ -45,13 +45,24 @@ export function onCompanyDomain(email: string | null, domains: readonly string[]
   return email !== null && domains.includes(email.slice(email.lastIndexOf('@') + 1));
 }
 
-export function matchKekaPerson<P extends MatchPerson>(emp: MatchEmployee, found: MatchCandidates<P>, domains: readonly string[]): Match<P> {
+/**
+ * The address tools/pilot-staging-generic-names.mjs gives a masked person (no mail reaches it). On a build with persona sign-in,
+ * which is staging, what differs from Keka for them is the mask itself.
+ */
+const MASKED_DOMAIN = 'example.test';
+
+/**
+ * `masked`: a build with persona sign-in (staging). There a linked person with a masked address is left exactly as they are and
+ * nothing is reported for them, since a report keeps Keka's real name, address and code, which staging must not show (owner, 28 Dec).
+ */
+export function matchKekaPerson<P extends MatchPerson>(emp: MatchEmployee, found: MatchCandidates<P>, domains: readonly string[], masked = false): Match<P> {
   const code = emp.employeeNumber;
   const noCode = (personId: string | null): MatchFinding[] => (code === null ? [{ kind: 'no_company_code_in_keka', personId }] : []);
   const takenBy = (person: P): boolean => found.byCode !== null && found.byCode.id !== person.id;
 
   const linked = found.byKekaId;
   if (linked !== null) {
+    if (masked && linked.work_email.endsWith(`@${MASKED_DOMAIN}`)) return { action: 'linked', person: linked, fillCode: null, findings: [] };
     const findings = noCode(linked.id);
     const add = (kind: PilotKekaMismatchKind): void => void findings.push({ kind, personId: linked.id });
     let fillCode: string | null = null;

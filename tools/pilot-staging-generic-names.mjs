@@ -3,8 +3,8 @@
 // department and manager, so the names stay; run this again after an import to name the newcomers. Then rerun
 // tools/pilot-staging-personas.mjs --put, since the demo buttons find people by address.
 // It also replaces every Keka-linked person's company code with STG-0001, STG-0002, ... (kept on a rerun) and empties the list of
-// Keka mismatches, which holds what Keka says. A later import then reports company_code_differs and email_differs for the masked
-// people and lists them with Keka's values again, so rerun this after every import.
+// Keka mismatches, which holds what Keka says. A later staging import reports nothing that differs for the masked people
+// (keka-match.ts); rerun this after every import for the newcomers.
 //   node tools/pilot-staging-generic-names.mjs [--apply]
 // Prints only counts, never a name, an address or a company code from Keka.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

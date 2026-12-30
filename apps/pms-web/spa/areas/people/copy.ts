@@ -13,6 +13,7 @@ const REFUSALS = {
   email_in_use: 'Someone already has that work email. Try another.',
   company_code_invalid: 'Enter a company code of up to 40 characters.',
   company_code_in_use: 'Someone already has that company code. Try another.',
+  company_code_reserved: 'That company code is kept for demo sign-in. Try another.',
   name_invalid: 'Enter a name of up to 120 characters.',
   designation_invalid: 'Enter a designation of up to 120 characters.',
   joining_date_invalid: 'Enter a real joining date.',
@@ -565,8 +566,10 @@ export const PEOPLE = {
       assigned: 'Changes saved',
       moved: (name: string, to: string): string => `${name} now reports to ${to}`,
       moveUndone: (name: string, to: string | null): string => (to === null ? `${name} is back where they were` : `${name} is back under ${to}`),
-      undoFailed: (name: string): string => `The move of ${name} couldn't be undone`,
-      stillByHand: (name: string): string => `${name} moved back, but their manager still shows as set by hand`,
+      // the Undo button leaves with its toast, so each failure names the row menu item that finishes the job
+      undoFailed: (name: string): string => `Couldn't move ${name} back. Use Change reporting line on their row.`,
+      stillByHand: (name: string, to: string | null): string =>
+        `${to === null ? `${name} is back where they were` : `${name} is back under ${to}`}. To let Keka set their manager again, use their row's menu.`,
       podAdded: (name: string): string => `${name} added`,
       podSaved: (name: string): string => `${name} saved`,
       podRemoved: (name: string): string => `${name} removed`,
@@ -778,6 +781,7 @@ export const PEOPLE = {
         email_invalid: "Keka's work email for them isn't a valid address.",
         email_in_use: 'Someone here already has their work email.',
         company_code_in_use: 'Someone here already has their company code.',
+        company_code_reserved: "Their company code in Keka is kept for demo sign-in here.",
         name_invalid: "Keka's name for them can't be used here.",
         designation_invalid: "Keka's designation for them can't be used here.",
         joining_date_invalid: "Keka's joining date for them can't be read.",

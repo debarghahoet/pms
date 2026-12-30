@@ -10,6 +10,7 @@ import { AppError, isAppError } from '@pms/platform/errors';
 import { isUuid, uuid } from '@pms/platform/ids';
 import type { Budget } from '@pms/platform/quota';
 import { addMs, type IsoDate, type IsoInstant, isIsoDate, istDate } from '@pms/platform/time';
+import { isPersonaCode } from '../engine/personas.ts';
 
 export const EMPLOYMENT_TYPES = ['employee', 'intern', 'contract', 'unknown'] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
@@ -56,6 +57,7 @@ export type ProvisionRefusal =
   | 'email_in_use'
   | 'company_code_invalid'
   | 'company_code_in_use'
+  | 'company_code_reserved'
   | 'name_invalid'
   | 'designation_invalid'
   | 'joining_date_invalid'
@@ -258,6 +260,7 @@ export async function provisionPerson(
   if (!isIsoDate(joinedOn)) return no('joining_date_invalid');
   const companyCode = cleanCode(input.companyCode);
   if (companyCode === 'invalid') return no('company_code_invalid');
+  if (companyCode !== null && isPersonaCode(companyCode)) return no('company_code_reserved');
   const roles = cleanRoles(input.roles ?? []);
   if (roles === null) return no('role_invalid');
   const departmentId = input.departmentId ?? null;

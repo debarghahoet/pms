@@ -231,6 +231,17 @@ const SHAPES = {
       <circle cx="15" cy="10" r="1.25" {...FILLED} />
     </>
   ),
+  /** A drag handle: six dots, two by three */
+  grip: (
+    <>
+      <circle cx="7.5" cy="5" r="1.25" {...FILLED} />
+      <circle cx="12.5" cy="5" r="1.25" {...FILLED} />
+      <circle cx="7.5" cy="10" r="1.25" {...FILLED} />
+      <circle cx="12.5" cy="10" r="1.25" {...FILLED} />
+      <circle cx="7.5" cy="15" r="1.25" {...FILLED} />
+      <circle cx="12.5" cy="15" r="1.25" {...FILLED} />
+    </>
+  ),
   /** The primary action's mark */
   plus: <path d="M10 4v12M4 10h12" />,
   /** A change that went up; open a record */

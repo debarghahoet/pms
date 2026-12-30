@@ -138,6 +138,9 @@ it no longer finds (an import that ran to the end clears people it no longer bri
 that fixes. Only HR admins see them (API-415: a notice on People admin and on the person's details). **A mismatch changes nothing about what
 anyone can do**: no suspension, no deactivation of a held person, no change to sign-in, KPIs or notifications.
 
+**Persona codes.** `SYN-<letter><3 digits>` and `MAPPED-…` are the codes staging's personas sign in by. No hand add, edit or Keka write
+may give one (`company_code_reserved`); only the seed writes them.
+
 **The whole line.** Besides the members, everyone above a member by Keka's `reportsTo` who is Working is brought in, to the top, managers
 first; a loop is cut and flagged `manager_cycle`. The webhook applies events of those already here with reports; a newly appointed manager
 above the teams who is not here yet arrives with the next import.
@@ -159,8 +162,9 @@ In place of the synthetic employees. The markers go in the message of the commit
    "<Team> Head", "<Team> Manager NN" or "<Team> Member NN" (outside managers "Manager NN") with an `example.test` address no mail reaches.
    A later import matches by Keka id and changes only department and manager, so names stay; rerun this after each import for newcomers.
    The same run replaces every Keka-linked person's company code with `STG-0001`, `STG-0002`, ... (kept on a rerun; PMS employee IDs are
-   not masked) and empties the Keka mismatch list, which holds Keka's names, codes and addresses. A later staging import therefore reports
-   `company_code_differs` and `email_differs` for masked people and lists them with Keka's own values until this is run again.
+   not masked) and empties the Keka mismatch list, which holds Keka's names, codes and addresses. On a build with persona sign-in, a
+   later check or import reports nothing that differs for a masked person (a linked person with an `example.test` address), fills no
+   company code for them and stores none of Keka's values.
    Without `--apply` it prints counts only.
 4. `node tools/pilot-staging-personas.mjs --put`: points the personas at imported people (secret `PERSONA_EMAILS`, staging only). Run it
    after step 3, since it finds people by address. Once anyone is mapped, the picker lists only the mapped slots and the five admin personas.

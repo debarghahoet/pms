@@ -37,6 +37,7 @@ const FIELD_OF: Readonly<Record<string, string>> = {
   email_in_use: 'workEmail',
   company_code_invalid: 'companyCode',
   company_code_in_use: 'companyCode',
+  company_code_reserved: 'companyCode',
   name_invalid: 'displayName',
   designation_invalid: 'designation',
   joining_date_invalid: 'joinedOn',

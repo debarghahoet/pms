@@ -11,12 +11,20 @@ export interface Persona {
   readonly team: PersonaTeam;
   /** The roles the seed grants the person, for the picker; relationships aren't roles. */
   readonly roles: readonly Role[];
-  /** `person.employee_number` of the seeded person (unique): it never leaves the server. */
+  /** `person.employee_number` of the seeded person (unique). The persona routes never send it, and no write path can give it to anyone (`isPersonaCode`). */
   readonly employeeNumber: string;
   /** Exists only through PERSONA_EMAILS: hidden and unusable while its key is unmapped. */
   readonly mappedOnly?: true;
   /** Made by the admins-only seed (db/seed/admins.ts), so it stays in the picker when PERSONA_EMAILS maps real people. */
   readonly keptWithRealPeople?: true;
+}
+
+/**
+ * A company code in the shape the seed gives its personas (`SYN-T107`, `MAPPED-...`). An unmapped persona signs in as whoever holds
+ * its code, so no admin's or Keka's write may give one: only the seed writes them, directly.
+ */
+export function isPersonaCode(code: string): boolean {
+  return /^(?:SYN-[A-Z]\d{3}$|MAPPED-)/i.test(code);
 }
 
 /** What a mapped slot is called: the seed's label names a synthetic person and their reports, which a real one isn't. */

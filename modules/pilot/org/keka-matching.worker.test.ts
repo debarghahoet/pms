@@ -70,9 +70,9 @@ const set = (person: TestPerson, columns: { hr?: string; code?: string }) =>
 
 /** The people here, made as an admin makes them, and Keka's records for them. */
 const here: Record<string, TestPerson> = {};
-async function make(label: string, columns: { hr?: string; code?: string } = {}): Promise<TestPerson> {
+async function make(label: string, columns: { hr?: string; code?: string } = {}, extra: Record<string, unknown> = {}): Promise<TestPerson> {
   const email = `${label}@synthetic.example`;
-  const made = await call<{ personId: string }>(people, 'API-305', await org.ctx(org.admin), { body: { workEmail: email, displayName: label } });
+  const made = await call<{ personId: string }>(people, 'API-305', await org.ctx(org.admin), { body: { workEmail: email, displayName: label, ...extra } });
   const person = { id: made.personId, ref: (await rows<{ ref: string }>('SELECT ref FROM person_ref WHERE person_id = ?1', made.personId))[0]!.ref, email };
   await set(person, columns);
   here[label] = person;
@@ -121,8 +121,9 @@ beforeAll(async () => {
   await make('taken', { hr: 'K-TAKEN' });
   await make('holder', { code: 'C-HOLDER' });
   await make('mailer', { hr: 'K-MAIL', code: 'C-MAIL' });
-  await make('linkfill');
-  await make('linksame', { code: 'C-LINKSAME' });
+  // already in their Keka department, so linking is all the import has to do for these two
+  await make('linkfill', {}, { departmentId: org.departments.a });
+  await make('linksame', { code: 'C-LINKSAME' }, { departmentId: org.departments.a });
   await make('codediff', { code: 'C-CODEDIFF' });
 });
 beforeEach(() => {
@@ -164,6 +165,10 @@ describe('every case, through the preview and the import', () => {
     const report = await preview();
     expect(Object.fromEntries((report.matching ?? []).map((m) => [m.kind, m.count]))).toEqual(Object.fromEntries(Object.values(EXPECTED).map(([kind]) => [kind, 1])));
     expect(report.items.find((i) => i.hrSystemId === 'K-FILL')).toMatchObject({ action: 'update', changes: expect.arrayContaining(['companyCode']), writes: true });
+    // matched by address: a link, whether or not the company code is filled with it
+    expect(report.items.find((i) => i.hrSystemId === 'K-LINKFILL')).toMatchObject({ action: 'link', changes: ['companyCode'], writes: true });
+    expect(report.items.find((i) => i.hrSystemId === 'K-LINKSAME')).toMatchObject({ action: 'link', changes: [], writes: true });
+    expect(report.people?.link).toBe(2);
     expect(await snapshot()).toEqual(before);
   });
 
@@ -303,5 +308,50 @@ describe('the whole line above a member', () => {
     keka.employees.set('K-UP2', emp('K-UP2', { department: 'Elsewhere', reportsTo: 'K-LEAFLESS' }));
     feed([emp('K-STRANGER', { department: 'Elsewhere' })]);
     expect((await deliver('K-STRANGER', 'employee.added')).summary).toMatch(/Outside the pilot/);
+  });
+});
+
+describe('staging, where the Keka people are masked', () => {
+  // what the masking tool leaves: a generic address at example.test and, when there was a code, an STG- one
+  const mask = async (label: string, hr: string, code: string | null) => {
+    const person = await make(label, {}, { departmentId: org.departments.a });
+    await env.DB.prepare('UPDATE person SET hr_system_id = ?1, employee_number = ?2, work_email = ?3, version = version + 1 WHERE id = ?4')
+      .bind(hr, code, `${label}@example.test`, person.id)
+      .run();
+    return person;
+  };
+  const onStaging = async () => {
+    const ctx = await admin();
+    return { ...ctx, env: { ...ctx.env, ENVIRONMENT: 'staging', PERSONA_ACCESS_CODE: 'p'.repeat(32), KEKA_ON_WITH_PERSONA: 'import-only' } };
+  };
+  const masked = () => [
+    emp('K-MASK', { email: 'kept.out@synthetic.example', code: 'C-KEPT-OUT' }),
+    emp('K-MASKBARE', { email: 'kept.out.too@synthetic.example', code: 'C-KEPT-OUT-TOO' }),
+  ];
+
+  it('reports and stores nothing Keka says about them, and fills no code', async () => {
+    const coded = await mask('tech.member.01', 'K-MASK', 'STG-0001');
+    const bare = await mask('tech.member.02', 'K-MASKBARE', null);
+    feed(masked());
+    const report = await call<PilotKekaSyncReport>(pilotOrgEndpoints, 'API-403', await onStaging());
+    for (const hr of ['K-MASK', 'K-MASKBARE']) expect(report.items.find((i) => i.hrSystemId === hr)?.action ?? 'unchanged', hr).toBe('unchanged');
+    expect(report.matching ?? []).toEqual([]);
+    await call(pilotOrgEndpoints, 'API-413', await onStaging(), { body: {} });
+    expect([await openOf('K-MASK'), await openOf('K-MASKBARE')]).toEqual([[], []]);
+    expect(await byId(coded.id)).toMatchObject({ employee_number: 'STG-0001', work_email: 'tech.member.01@example.test' });
+    expect((await byId(bare.id)).employee_number).toBeNull();
+  });
+
+  it('still reports the same differences on a build without persona sign-in', async () => {
+    feed(masked());
+    await run();
+    expect(await openOf('K-MASK')).toEqual(['company_code_differs', 'email_differs']);
+  });
+
+  it('never gives anyone a company code in the persona namespace from Keka', async () => {
+    const person = await make('persona.code', { hr: 'K-PERSONACODE' });
+    feed([emp('K-PERSONACODE', { email: person.email, code: 'SYN-T107' })]);
+    await run();
+    expect((await byId(person.id)).employee_number).toBeNull();
   });
 });

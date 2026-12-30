@@ -46,7 +46,7 @@ function useUndoMove(): (move: Move, previousName: string | null) => void {
       try {
         if (held === undefined) await reset.mutateAsync({ personId: person.personId, field: 'manager', applyKeka: false });
       } catch (error) {
-        failed(error, TOASTS.stillByHand(person.displayName));
+        failed(error, TOASTS.stillByHand(person.displayName, previousName));
         return;
       }
       toast.success(TOASTS.moveUndone(person.displayName, previousName));

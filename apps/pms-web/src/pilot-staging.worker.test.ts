@@ -2,7 +2,7 @@
 // in as them by work email (PERSONA_EMAILS), and the demo KPIs applied on top. Every person here is synthetic.
 import { env } from 'cloudflare:test';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { provisionPerson } from '@pms/access';
+import { isPersonaCode, provisionPerson } from '@pms/access';
 import { ApiErrorBody, PersonaList, PilotKpiView, Session } from '@pms/contracts/api';
 import { Budget, REQUEST_LIMITS } from '@pms/platform/quota';
 import { nowUtc } from '@pms/platform/time';
@@ -11,7 +11,7 @@ import { IMPORTED_PEOPLE_SQL, pilotDemoStatements } from '../../../db/seed/pilot
 import { currentKek, seedSealer } from '../../../db/seed/seal.ts';
 import { seedSql, SYNTHETIC_ONLY_GUARD } from '../../../db/seed/sql.ts';
 import { applyStatements, TEST_KEK } from '../../../db/seed/testkit.ts';
-import { PERSONAS } from '../../../db/seed/personas.ts';
+import { MAPPED_PERSONAS, PERSONAS } from '../../../db/seed/personas.ts';
 import { applyMigrations } from '../../../db/test-migrations.ts';
 import { pickPersonas } from '../../../tools/pilot-staging-pick.ts';
 import { createApp } from './app';
@@ -130,6 +130,10 @@ describe('personas mapped to imported people', () => {
     expect([...keys].sort()).toEqual([...Object.keys(EMAILS), 'hr_admin_a', 'hr_admin_b', 'hr_sponsor', 'hrbp', 'leadership_viewer'].sort());
     for (const key of keys) expect((await signIn(staging, key)).status, key).toBe(204);
     expect(PERSONAS.filter((p) => p.keptWithRealPeople === true).map((p) => p.employeeNumber).sort()).toEqual(['SYN-H001', 'SYN-H002', 'SYN-H003', 'SYN-H004', 'SYN-L001']);
+  });
+
+  it('keeps every persona\'s company code out of what a write may give', () => {
+    expect([...PERSONAS, ...MAPPED_PERSONAS].filter((p) => !isPersonaCode(p.employeeNumber)).map((p) => p.key)).toEqual([]);
   });
 
   it('treats an unmapped mapped-only key as unknown, and an unmapped seed key as today (nobody here: no access)', async () => {
