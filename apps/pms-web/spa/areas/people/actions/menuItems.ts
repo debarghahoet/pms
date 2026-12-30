@@ -19,8 +19,10 @@ export function personMenuItems(person: ActionTarget, { viewOnly, selfId }: { vi
   const out: MenuAction[] = [];
   if (person.state !== 'deactivated') out.push({ id: 'edit', label: PEOPLE.actions.edit, ...write, onAction: () => on.edit(person) });
   if (person.state === 'invited') {
-    out.push({ id: 'resend', label: PEOPLE.actions.resend, ...write, onAction: () => on.resend(person) });
-    out.push({ id: 'copy', label: PEOPLE.actions.copy, onAction: on.copy });
+    // without a company address a send is always refused, and the copied words ask for a sign-in they don't have
+    const noAddress = person.canSignIn === false ? { disabledReason: PEOPLE.actions.noAddress } : {};
+    out.push({ id: 'resend', label: PEOPLE.actions.resend, ...noAddress, ...write, onAction: () => on.resend(person) });
+    out.push({ id: 'copy', label: PEOPLE.actions.copy, ...noAddress, onAction: on.copy });
   }
   if (person.state === 'deactivated') {
     out.push({ id: 'reactivate', label: PEOPLE.actions.reactivate, ...write, onAction: () => on.confirm('reactivate', person) });

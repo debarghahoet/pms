@@ -13,6 +13,9 @@ import { DepartmentSelect, EmploymentSelect, employmentOf, errorProp, FORM_ID, N
 import { changedFields } from './changes.ts';
 import { useReportPending } from './usePending.ts';
 
+/** The server's shape for an address (provision.ts), so the field says so before a save. */
+const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export interface EditPersonFormProps {
   person: WsPeopleAdminRow;
   departments: readonly WsPeopleDepartment[];
@@ -38,8 +41,10 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
   });
   useReportPending(save.isPending, onPending);
 
+  // an address left as it stands is not judged
+  const badEmail = email !== person.workEmail && !ADDRESS.test(email.trim());
   const own = {
-    email: shown && !email.includes('@') ? PEOPLE.form.errors.email : undefined,
+    email: shown && badEmail ? PEOPLE.form.errors.email : undefined,
     name: shown && name.trim() === '' ? PEOPLE.form.errors.name : undefined,
     date: joinedOn !== '' && !isBusinessDate(joinedOn) ? PEOPLE.form.errors.date : undefined,
     code: code.trim().length > 40 ? PEOPLE.form.errors.companyCode : undefined,
@@ -47,7 +52,7 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setShown(true);
-    if (!email.includes('@') || name.trim() === '' || own.date !== undefined || own.code !== undefined) return;
+    if (badEmail || name.trim() === '' || own.date !== undefined || own.code !== undefined) return;
     const changed = changedFields(person, { email, name, companyCode: code, designation, department, managerId: manager?.id ?? null, type, joinedOn });
     if (Object.keys(changed).length === 0) {
       toast.info(PEOPLE.form.nothing);

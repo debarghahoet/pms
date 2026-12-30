@@ -11,9 +11,10 @@ import { SendChip, StateChip } from '../components/StateChips.tsx';
 import { Muted } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import styles from './person.module.css';
+import { markerItems } from './PersonBodySkeleton.tsx';
 import { ReportsList } from './ReportsList.tsx';
 import { useKekaCheck } from './useKekaCheck.ts';
-import { useSignInProblems } from './useSignInProblems.ts';
+import { useCannotSignIn, useSignInProblems } from './useSignInProblems.ts';
 import { invitationWords } from './words.ts';
 
 export interface PersonBodyProps {
@@ -41,7 +42,7 @@ function InvitationValue({ admin }: { admin: WsPeopleAdminRow }): ReactNode {
 }
 
 /** What only an admin sees, as rows (on the person's page, the rows its summary row does not hold): a bar where each value will be while the admin's read is on its way. */
-export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'page', kekaCheck: readonly string[] = [], problems: readonly string[] = []): SummaryItem[] {
+export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'page', kekaCheck: readonly string[] = [], problems: readonly string[] = [], listedCannot = false): SummaryItem[] {
   const words = PEOPLE.details;
   const items: SummaryItem[] = [
     // the person's own page says state and role in its summary row, once
@@ -53,9 +54,7 @@ export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'pa
     { term: words.joined, value: admin === null ? bar('40%') : admin.joinedOn === null ? PEOPLE.noValue : formatDate(admin.joinedOn) },
   ];
   // the pilot's markers: only a person who cannot sign in, was refused or has an open mismatch has the row
-  if (admin !== null && admin.canSignIn === false) items.push({ term: words.signIn, value: <Wrap>{words.cannotSignIn}</Wrap> });
-  if (problems.length > 0) items.push({ term: words.signInProblem, value: <Wrap>{problems.join(' ')}</Wrap> });
-  if (kekaCheck.length > 0) items.push({ term: words.kekaCheck, value: <Wrap>{kekaCheck.join(' ')}</Wrap> });
+  items.push(...markerItems(admin === null ? listedCannot : admin.canSignIn === false, problems, kekaCheck));
   if (admin !== null && admin.exitedOn !== null) items.push({ term: words.left, value: formatDate(admin.exitedOn) });
   items.push({ term: words.invitation, value: admin === null ? <ChipRow>{bar('50%')}</ChipRow> : <InvitationValue admin={admin} /> });
   return items;
@@ -66,11 +65,12 @@ export function PersonBody({ data, admin, hrefOf, headingLevel }: PersonBodyProp
   const { person, manager, directReports, reportCount } = data;
   const kekaCheck = useKekaCheck(person.id, admin !== undefined);
   const problems = useSignInProblems(person.id, admin !== undefined);
+  const listedCannot = useCannotSignIn(person.id, admin !== undefined);
   const items: SummaryItem[] = [
     { term: PEOPLE.details.department, value: person.department?.name ?? PEOPLE.noDepartment },
     { term: PEOPLE.details.manager, value: manager === null ? PEOPLE.noManager : <Link href={hrefOf(manager.id)} variant="standalone">{manager.displayName}</Link> },
     { term: PEOPLE.details.reports, value: reportCount === 0 ? PEOPLE.details.reportsNone : PEOPLE.count(reportCount) },
-    ...(admin === undefined ? [] : adminItems(admin, 'drawer', kekaCheck, problems)),
+    ...(admin === undefined ? [] : adminItems(admin, 'drawer', kekaCheck, problems, listedCannot)),
   ];
   return (
     <div className={styles.details}>

@@ -139,8 +139,9 @@ is what is sealed (`*_ct`): self feedback answers, request notes and replies; KP
 A company address is one on an `ALLOWED_HD` domain (`hasCompanyAddress`; `synthetic.example` too outside production).
 
 - **They exist and cannot sign in.** The pilot's creators (Keka import and webhook, hand add, bulk upload) keep any well-formed, unique
-  address; a missing one is still refused. Such a person is on the tree, can manage people and hold KPIs others see. Sign-in refuses them
-  at Google's `hd` check. The full product still refuses the address, and so does the bootstrap admin.
+  address; a missing one is still refused. Such a person is on the tree, can manage people and hold KPIs others see. Sign-in refuses them: the token's address must be on
+  an `ALLOWED_HD` domain as well as its `hd` (the organisation, which need not be the address's domain). They do not count as
+  the admin who must remain (`last_admin`), and the people search matches their address for HR admins only. The full product still refuses the address, and so does the bootstrap admin.
 - **No mail to them.** Invitations (`sendInvitation`) and notification email (`flushOutbox`) both ask `hasCompanyAddress`; the outbox row is
   `suppressed` with `no_company_address`. In-app notifications happen as for anyone.
 - **The address can be changed until the first sign-in** (API-306 `workEmail`, pilot only): no Google account bound now or before
@@ -150,7 +151,9 @@ A company address is one on an `ALLOWED_HD` domain (`hasCompanyAddress`; `synthe
   address is never stored.
 - **Reset Google sign-in** (API-417, HR admins, not while viewing as someone): the link goes back to unbound and their sessions end, so
   the next sign-in with their work address binds that account. A disabled link is never reopened. `bound_at` stays, so the address stays
-  fixed. It does not help `email_mismatch` (a Google address renamed after first sign-in): the PMS has no way to change that address.
+  fixed. It does not help `email_mismatch` (a Google address
+  renamed after first sign-in): it is not offered when that is the only open problem, a reset keeps that item, and the remedy
+  is a Google Workspace admin changing the address back.
 - **Who sees it.** HR admins only: one "Needs a look" notice on People (API-415 and API-416; a section per kind) and the lines in a
   person's details. On staging, masked `example.test` people count as having no company address.
 

@@ -9,9 +9,11 @@ export interface ActionTarget {
   readonly isAdmin: boolean;
   /** There is a Google sign-in an admin can reset. */
   readonly signInResettable?: boolean | undefined;
+  /** False when they have no company address, so no invitation can reach or help them. */
+  readonly canSignIn?: boolean | undefined;
 }
 
-export const asTarget = (row: WsPeopleAdminRow): ActionTarget => ({ id: row.id, displayName: row.displayName, state: row.state, isAdmin: row.isAdmin, signInResettable: row.signInResettable === true });
+export const asTarget = (row: WsPeopleAdminRow): ActionTarget => ({ id: row.id, displayName: row.displayName, state: row.state, isAdmin: row.isAdmin, signInResettable: row.signInResettable === true, canSignIn: row.canSignIn });
 
 /** The actions that ask first, in a confirm dialog that names what happens. */
 export type Confirmation = 'deactivate' | 'reactivate' | 'makeAdmin' | 'removeAdmin' | 'resetSignIn';

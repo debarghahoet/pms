@@ -7,12 +7,12 @@ import { type ReactNode, useState } from 'react';
 import { formatDate, istDateOf } from '../../../format.ts';
 import { PRODUCT } from '../../../routing/product.ts';
 import { useWorkspace } from '../../../shared/workspace.ts';
-import { Block } from '../components/frames.tsx';
-import { Muted, Wrap } from '../components/text.tsx';
+import { Muted, Name, Wrap } from '../components/text.tsx';
 import { PEOPLE } from '../copy.ts';
 import { KEKA_MISMATCH_WORDS } from '../kekaMismatchWords.ts';
 import { pilotKekaMismatchesQuery, pilotSigninAttentionQuery } from '../queries.ts';
 import { SIGNIN_PROBLEM_WORDS } from '../signInWords.ts';
+import styles from './list.module.css';
 
 interface Entry {
   key: string;
@@ -90,20 +90,28 @@ export function NeedsALook(): ReactNode {
         {words.notice(total, counts)}
       </InlineMessage>
       <Drawer title={words.title} description={words.help} tallOnPhone isOpen={isOpen} onOpenChange={setOpen}>
-        {sections
-          .filter((section) => section.total > 0)
-          .map((section) => (
-            <Block key={section.title} title={section.title} level={3}>
-              <Muted as="p">{section.help}</Muted>
-              {section.entries.map((entry) => (
-                <Block key={entry.key} title={entry.name} level={4}>
-                  {entry.line === null ? null : <Muted as="p">{entry.line}</Muted>}
-                  <SummaryList items={entry.rows} />
-                </Block>
-              ))}
-              {section.total > section.entries.length && section.entries.length > 0 ? <Muted as="p">{words.more(section.entries.length, section.total)}</Muted> : null}
-            </Block>
-          ))}
+        <div className={styles.sections}>
+          {sections
+            .filter((section) => section.total > 0)
+            .map((section) => (
+              <section key={section.title} className={styles.section}>
+                <h3 className={styles.sectionTitle}>{section.title}</h3>
+                <Muted as="p">{section.help}</Muted>
+                <ul className={styles.entries}>
+                  {section.entries.map((entry) => (
+                    <li key={entry.key} className={styles.entry}>
+                      <div className={styles.entryHead}>
+                        <Name>{entry.name}</Name>
+                        {entry.line === null ? null : <Muted as="p">{entry.line}</Muted>}
+                      </div>
+                      <SummaryList items={entry.rows} />
+                    </li>
+                  ))}
+                </ul>
+                {section.total > section.entries.length && section.entries.length > 0 ? <Muted as="p">{words.more(section.entries.length, section.total)}</Muted> : null}
+              </section>
+            ))}
+        </div>
       </Drawer>
     </>
   );

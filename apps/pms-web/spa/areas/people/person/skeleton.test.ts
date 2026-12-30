@@ -10,32 +10,38 @@ import { adminItems } from './PersonBody.tsx';
 import { PersonBodySkeleton } from './PersonBodySkeleton.tsx';
 
 const words = PEOPLE.details;
-const termsDrawn = (kekaRow: boolean, more: { signInRow?: boolean; problemRow?: boolean } = {}): (string | null)[] => {
-  const { container, unmount } = render(createElement(PersonBodySkeleton, { admin: true, kekaRow, ...more }));
-  const terms = [...container.querySelectorAll('dt')].map((dt) => dt.textContent);
+interface Markers {
+  signInRow?: boolean;
+  problems?: readonly string[];
+  kekaCheck?: readonly string[];
+}
+const drawn = (more: Markers = {}): { terms: (string | null)[]; values: (string | null)[] } => {
+  const { container, unmount } = render(createElement(PersonBodySkeleton, { admin: true, ...more }));
+  const out = { terms: [...container.querySelectorAll('dt')].map((dt) => dt.textContent), values: [...container.querySelectorAll('dd')].map((dd) => dd.textContent) };
   unmount();
-  return terms;
+  return out;
 };
-const loaded = (kekaCheck: readonly string[], problems: readonly string[] = [], canSignIn?: boolean): string[] => [
-  words.department,
-  words.manager,
-  words.reports,
-  ...adminItems(adminRow(2, 'Tech Engineer A', canSignIn === undefined ? {} : { canSignIn }), 'drawer', kekaCheck, problems).map((item) => item.term),
-];
+const items = (more: Markers = {}, listed = false) =>
+  adminItems(adminRow(2, 'Tech Engineer A', more.signInRow === true ? { canSignIn: false } : {}), 'drawer', more.kekaCheck ?? [], more.problems ?? [], listed);
+const loaded = (more: Markers = {}): string[] => [words.department, words.manager, words.reports, ...items(more).map((item) => item.term)];
 
 describe("a person's details skeleton", () => {
-  it('has the loaded rows for a person with nothing open in Keka', () => {
-    expect(termsDrawn(false)).toEqual(loaded([]));
+  it('has the loaded rows for a person with nothing open', () => {
+    expect(drawn().terms).toEqual(loaded());
   });
 
-  it('has the Keka check row, where the loaded details have it, for a person known to have one', () => {
-    expect(termsDrawn(true)).toEqual(loaded(['Synthetic mismatch.']));
-    expect(termsDrawn(true)).toContain(words.kekaCheck);
+  it('has each marker row, in the loaded order and with the loaded words, so it is as many lines high', () => {
+    const all = { signInRow: true, problems: ['A synthetic refusal, long enough to wrap over more than one line.'], kekaCheck: ['Synthetic mismatch.'] };
+    for (const more of [all, { signInRow: true }, { problems: all.problems }, { kekaCheck: all.kekaCheck }]) {
+      expect(drawn(more).terms).toEqual(loaded(more));
+      for (const item of items(more).filter((i) => ([words.signIn, words.signInProblem, words.kekaCheck] as string[]).includes(i.term as string))) {
+        expect(drawn(more).values).toContain(item.value);
+      }
+    }
   });
 
-  it("has the Sign-in and Sign-in problem rows, in the loaded order, for a person known not to sign in and to have a refused sign-in", () => {
-    expect(termsDrawn(true, { signInRow: true, problemRow: true })).toEqual(loaded(['Synthetic mismatch.'], ['Synthetic refusal.'], false));
-    expect(termsDrawn(false, { signInRow: true })).toEqual(loaded([], [], false));
-    expect(termsDrawn(false, { problemRow: true })).toEqual(loaded([], ['Synthetic refusal.']));
+  it('keeps the Sign-in row while the admin read is on its way, for a person the list says cannot sign in', () => {
+    expect(adminItems(null, 'drawer', [], [], true).map((item) => item.term)).toContain(words.signIn);
+    expect(adminItems(null, 'drawer').map((item) => item.term)).not.toContain(words.signIn);
   });
 });
