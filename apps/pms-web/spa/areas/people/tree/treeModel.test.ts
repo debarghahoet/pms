@@ -3,7 +3,7 @@
 import type { PilotOrgMemberNode, PilotOrgTreeResponse, PilotOrgUnitNode } from '@pms/contracts/api';
 import { describe, expect, it } from 'vitest';
 import { fakeId } from '../../../testing/fakeWorker.ts';
-import { buildOrgTree, heldByHand, movesOnLeaving, movesOnRemoving, type OrgNode, parentKeys, podParents, POD_LINE_REASON } from './treeModel.ts';
+import { buildOrgTree, heldByHand, movesOnLeaving, movesOnRemoving, type OrgNode, parentKeys, planMove, podParents, POD_LINE_REASON } from './treeModel.ts';
 
 const DEPT = { id: fakeId(10), kind: 'department', name: 'Technology', parentId: null, head: null, memberCount: 5 } as const satisfies PilotOrgUnitNode;
 const pod = (n: number, name: string, head: number | null, parentId: string = DEPT.id): PilotOrgUnitNode => ({
@@ -149,5 +149,56 @@ describe('the org tree', () => {
     expect(podParents(t, a.id).map((p) => p.name)).toEqual([]);
     expect(podParents(t, b.id).map((p) => p.name)).toEqual(['A']);
     expect(podParents(t, null).map((p) => p.name)).toEqual(['A', 'B', 'C']);
+  });
+});
+
+describe('planMove (drag to move)', () => {
+  const key = (n: number): string => `person:${fakeId(n)}`;
+  // 1 heads the department; 2 reports to 1; 3 to 2; 4 to 3; 5 to 1; 6 and 7 report to each other; 8 to someone outside the department
+  const MEMBERS = [
+    member(1, { isDepartmentHead: true }),
+    member(2, { managerId: fakeId(1) }),
+    member(3, { managerId: fakeId(2) }),
+    member(4, { managerId: fakeId(3) }),
+    member(5, { managerId: fakeId(1) }),
+    member(6, { managerId: fakeId(7) }),
+    member(7, { managerId: fakeId(6) }),
+    member(8, { managerId: fakeId(90) }),
+  ];
+  const AWAY_HEAD: PilotOrgTreeResponse = { ...tree(MEMBERS), department: { ...DEPT, head: { id: fakeId(50), displayName: 'Person 50' } } };
+
+  it.each([
+    ['a peer', key(3), key(5), 1],
+    ['the department head, from further down', key(4), key(1), 0],
+    ['a manager with their whole line under them', key(2), key(5), 2],
+    ['someone whose manager is outside the department', key(8), key(5), 0],
+    ['under someone whose manager is outside the department', key(5), key(8), 0],
+    ['the department head under someone who is not below them', key(1), key(8), 4],
+    ['out of an existing loop', key(6), key(5), 1],
+    ['under someone in a loop that does not include them', key(5), key(6), 0],
+    ['under a department head from another department', key(3), key(50), 1],
+  ])('allows %s', (_case, dragged, target, carried) => {
+    const plan = planMove(AWAY_HEAD, dragged, target);
+    expect(plan).toMatchObject({ ok: true, person: { personId: dragged.slice(7) }, target: { personId: target.slice(7) }, carried });
+  });
+
+  it.each([
+    ['themself', key(3), key(3), 'self'],
+    ['a direct report', key(2), key(3), 'below'],
+    ['someone further below', key(2), key(4), 'below'],
+    ['anyone, for the head whose line holds them', key(1), key(4), 'below'],
+    ['the manager they already have', key(3), key(2), 'already'],
+    ['a pod', key(3), 'pod:' + fakeId(101), 'not_a_person'],
+    ['the unassigned group', key(3), 'unassigned', 'not_a_person'],
+    ['the vacant root', key(3), 'root', 'not_a_person'],
+    ['nobody known', key(3), key(99), 'not_a_person'],
+    ['for a dragged pod', 'pod:' + fakeId(101), key(3), 'not_a_person'],
+    ['for a dragged head from another department', key(50), key(3), 'not_a_person'],
+  ])('refuses %s', (_case, dragged, target, reason) => {
+    expect(planMove(AWAY_HEAD, dragged, target)).toEqual({ ok: false, reason });
+  });
+
+  it('refuses everything for someone who cannot manage the tree', () => {
+    expect(planMove({ ...AWAY_HEAD, canManage: false }, key(3), key(5))).toEqual({ ok: false, reason: 'not_allowed' });
   });
 });

@@ -245,3 +245,113 @@ describe('the pilot org tree', () => {
     expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(4)}/assign`)).toHaveLength(0);
   });
 });
+
+describe('the pilot org tree: drag to move', () => {
+  // the tree's own keyboard drag, as a person without a pointer does it: the handle, then the row to drop on, then Enter
+  const frame = async (): Promise<void> => {
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 50));
+    });
+  };
+  const handle = (name: string): HTMLElement | null => screen.queryByRole('button', { name: `Drag ${name}` });
+  const lift = async (name: string): Promise<void> => {
+    const button = handle(name) as HTMLElement;
+    act(() => button.focus());
+    act(() => void fireEvent.click(button));
+    await frame();
+  };
+  const targets = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="button"][aria-label^="Drop on"]')];
+  const dropOn = async (name: string): Promise<void> => {
+    const target = targets().find((el) => el.getAttribute('aria-label') === `Drop on ${name}`) as HTMLElement;
+    act(() => target.focus());
+    act(() => void fireEvent.click(target));
+    await frame();
+  };
+  const assignUrl = (n: number): string => `/api/v1/pilot/org/members/${fakeId(n)}/assign`;
+  const bodies = (worker: ReturnType<typeof workerOf>, url: string): unknown[] => posts(worker, url).map((post) => JSON.parse(String(post.init.body)));
+  const assigns = () => on(PILOT_ORG_ENDPOINTS['API-397'], () => ({ ok: true as const, overriddenFields: ['manager' as const] }));
+  const resets = () => on(PILOT_ORG_ENDPOINTS['API-398'], () => ({ ok: true as const, appliedKeka: false }));
+
+  it('asks before it moves anyone, sends the new manager alone, and Undo puts the old one back without pinning the line', async () => {
+    const worker = workerOf({ ...assigns(), ...resets() });
+    await open('/people?view=tree', worker, 'Tech Head');
+    await lift('Tech Engineer B');
+    await dropOn('Tech Engineer A');
+    const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
+    expect(within(dialog).getByText(W.moveConfirm.body('Tech Engineer A'))).toBeTruthy();
+    expect(posts(worker, assignUrl(4))).toHaveLength(0);
+    act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
+    await waitFor(() => expect(bodies(worker, assignUrl(4))).toEqual([{ managerId: fakeId(3) }]));
+    expect((await screen.findAllByText(W.toasts.moved('Tech Engineer B', 'Tech Engineer A'))).length).toBeGreaterThan(0);
+    act(() => void fireEvent.click(screen.getByRole('button', { name: W.moveConfirm.undo })));
+    await waitFor(() => expect(bodies(worker, assignUrl(4))).toEqual([{ managerId: fakeId(3) }, { managerId: fakeId(1) }]));
+    await waitFor(() => expect(bodies(worker, `/api/v1/pilot/org/members/${fakeId(4)}/overrides/reset`)).toEqual([{ field: 'manager', applyKeka: false }]));
+    expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer B', 'Tech Head'))).length).toBeGreaterThan(0);
+  });
+
+  it('keeps a line that was already set by hand that way on Undo, and sends the reason typed', async () => {
+    const worker = workerOf({ ...assigns(), ...resets() });
+    await open('/people?view=tree', worker, 'Tech Head');
+    await lift('Tech Engineer A'); // their manager is set by hand
+    await dropOn('Tech Engineer B');
+    const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer A', 'Tech Engineer B') });
+    expect(within(dialog).getByText(W.moveConfirm.staysInPod('Platform'))).toBeTruthy();
+    act(() => void fireEvent.change(within(dialog).getByLabelText(W.assignDrawer.reason, { exact: false }), { target: { value: ' Reorganisation ' } }));
+    act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
+    await waitFor(() => expect(bodies(worker, assignUrl(3))).toEqual([{ managerId: fakeId(4), overrideReason: 'Reorganisation' }]));
+    const undo = await screen.findByRole('button', { name: W.moveConfirm.undo });
+    act(() => void fireEvent.click(undo));
+    await waitFor(() => expect(bodies(worker, assignUrl(3))).toHaveLength(2));
+    expect(bodies(worker, assignUrl(3))[1]).toEqual({ managerId: fakeId(2) });
+    expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer A', 'Tech Manager A'))).length).toBeGreaterThan(0);
+    expect(posts(worker, `/api/v1/pilot/org/members/${fakeId(3)}/overrides/reset`)).toHaveLength(0);
+  });
+
+  it('Undo gives someone who had no manager none again', async () => {
+    const lone = { ...TREE, members: [...MEMBERS, member(5, 'Tech Engineer C')] };
+    const worker = signedIn(ADMIN, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => lone), ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })), ...assigns(), ...resets() });
+    await open('/people?view=tree', worker, 'Tech Head');
+    await lift('Tech Engineer C');
+    await dropOn('Tech Engineer B');
+    const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer C', 'Tech Engineer B') });
+    act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
+    const undo = await screen.findByRole('button', { name: W.moveConfirm.undo });
+    act(() => void fireEvent.click(undo));
+    await waitFor(() => expect(bodies(worker, assignUrl(5))).toEqual([{ managerId: fakeId(4) }, { managerId: null }]));
+    expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer C', null))).length).toBeGreaterThan(0);
+  });
+
+  it('offers no row below the person, writes nothing on Keep, and shows a refusal inside the question', async () => {
+    const worker = workerOf(on(PILOT_ORG_ENDPOINTS['API-397'], () => apiError('VALIDATION_FAILED', 400, { fields: ['managerId'] })));
+    await open('/people?view=tree', worker, 'Tech Head');
+    await lift('Tech Head'); // everyone here is below the head
+    expect(targets()).toHaveLength(0);
+    act(() => void fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }));
+    await frame();
+    await lift('Tech Engineer B');
+    await dropOn('Tech Engineer A');
+    let dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
+    act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.keep })));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(posts(worker, assignUrl(4))).toHaveLength(0);
+    await lift('Tech Engineer B');
+    await dropOn('Tech Engineer A');
+    dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
+    act(() => void fireEvent.click(within(dialog).getByRole('button', { name: W.moveConfirm.confirm })));
+    expect(await within(dialog).findByText(W.assignDrawer.errors.manager)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: W.moveConfirm.undo })).toBeNull();
+  });
+
+  it('has no drag at all for an admin viewing as someone else', async () => {
+    const session = { ...ADMIN, viewingAs: { displayName: 'HR Admin A', startedAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 600_000).toISOString() } };
+    const viewing = signedIn(session, { ...departmentsOf(), ...on(PILOT_ORG_ENDPOINTS['API-390'], () => TREE), ...on(PILOT_ORG_ENDPOINTS['API-400'], () => ({ items: [] })) });
+    await open('/people?view=tree', viewing, 'Tech Head');
+    expect(screen.getByRole('treegrid', { name: W.treeLabel })).toBeTruthy();
+    expect(handle('Tech Engineer B')).toBeNull();
+  });
+
+  it('has no handle when the server says the tree cannot be managed', async () => {
+    await open('/people?view=tree', workerOf(on(PILOT_ORG_ENDPOINTS['API-390'], () => ({ ...TREE, canManage: false }))), 'Tech Head');
+    expect(handle('Tech Engineer B')).toBeNull();
+  });
+});

@@ -23,6 +23,7 @@ import { OrgTreeBodySkeleton } from './OrgTreeSkeleton.tsx';
 import { PositionsCard } from './PositionsCard.tsx';
 import { TreeOverlays } from './TreeOverlays.tsx';
 import { buildOrgTree, namesOf, parentKeys } from './treeModel.ts';
+import { useDragToMove } from './useDragToMove.ts';
 
 const W = PEOPLE.tree;
 
@@ -52,6 +53,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
   const assign = useSearchOverlay('assign');
   const [deactivating, setDeactivating] = useState<PilotOrgMemberNode | null>(null);
   const [removing, setRemoving] = useState<PilotOrgUnitNode | null>(null);
+  const move = useDragToMove(tree, fresh, viewOnly);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
   const reset = useResetOrgOverride((result) => void toast.success(W.toasts.overrideReset(result.appliedKeka)));
@@ -117,6 +119,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
                 expandedKeys={expanded}
                 onExpandedChange={(next) => setCollapsed(new Set(parentKeys(nodes).filter((key) => !next.has(key))))}
                 className={cx(styles.tree)}
+                {...move.drag}
               />
             </Card>
             <PositionsCard
@@ -138,7 +141,7 @@ export function OrgTreeView({ departments, search, setSearch }: OrgTreeViewProps
       {top}
       <KekaImport />
       <KekaEventsCard />
-      {tree === undefined ? null : <TreeOverlays tree={tree} fresh={fresh} positions={positions} pod={pod} position={position} assign={assign} deactivating={deactivating} removing={removing} onDeactivated={() => setDeactivating(null)} onRemoved={() => setRemoving(null)} />}
+      {tree === undefined ? null : <TreeOverlays tree={tree} fresh={fresh} positions={positions} pod={pod} position={position} assign={assign} deactivating={deactivating} removing={removing} moving={move.moving} onDeactivated={() => setDeactivating(null)} onRemoved={() => setRemoving(null)} onMoveClose={move.close} />}
     </Dash>
   );
 }

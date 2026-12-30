@@ -89,7 +89,7 @@ export function treeRows(nodes: readonly OrgNode[], a: RowActions): TreeNode[] {
         const signals = memberSignals(member, a);
         const chip = chipsOf(signals);
         const trailing = trailingOf({ ...(chip === undefined ? {} : { chip }), name: member.displayName, items: memberItems(member, a) });
-        return { id: node.key, textValue: member.displayName, label: <Words name={member.displayName} line={memberLine(member, node.kind === 'head')} signals={signals} />, href: a.personHref(member.personId), ...(trailing === undefined ? {} : { trailing }), children };
+        return { id: node.key, textValue: member.displayName, label: <Words name={member.displayName} line={memberLine(member, node.kind === 'head')} signals={signals} />, href: a.personHref(member.personId), draggable: true, ...(trailing === undefined ? {} : { trailing }), children };
       }
       case 'outsideHead':
         // the head of this department works in another: only their name is here, so the row has nothing to change

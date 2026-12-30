@@ -156,3 +156,48 @@ export function namesOf(tree: PilotOrgTreeResponse | undefined): Map<string, str
   for (const head of [tree?.department.head, ...(tree?.pods.map((p) => p.head) ?? [])]) if (head !== null && head !== undefined) byId.set(head.id, head.displayName);
   return byId;
 }
+
+/** Why a dragged row may not be dropped on another. */
+export type MoveRefusal = 'not_allowed' | 'not_a_person' | 'self' | 'below' | 'already';
+
+export type MovePlan =
+  | { ok: true; person: PilotOrgMemberNode; target: { personId: string; displayName: string }; carried: number }
+  | { ok: false; reason: MoveRefusal };
+
+const personOfKey = (key: string): string | null => (key.startsWith('person:') ? key.slice('person:'.length) : null);
+
+/**
+ * What dropping one row on another would do, by the two rows' node keys: the first person then reports to the second. Decided by who
+ * reports to whom (`managerId`), never by where the rows sit, since pods and the unassigned group nest differently. A chain that leaves
+ * the department is not seen here: the server refuses that loop. `carried` counts those below the person in this department.
+ */
+export function planMove(tree: PilotOrgTreeResponse, draggedKey: string, targetKey: string): MovePlan {
+  if (!tree.canManage) return { ok: false, reason: 'not_allowed' };
+  const byId = new Map(tree.members.map((member) => [member.personId, member]));
+  const draggedId = personOfKey(draggedKey);
+  const targetId = personOfKey(targetKey);
+  const person = draggedId === null ? undefined : byId.get(draggedId);
+  // a department head from another department has a person's row and may take people on, though their own row cannot move
+  const head = tree.department.head;
+  const member = targetId === null ? undefined : byId.get(targetId);
+  const target = member ?? (head !== null && head.id === targetId ? { personId: head.id, displayName: head.displayName } : undefined);
+  if (person === undefined || target === undefined) return { ok: false, reason: 'not_a_person' };
+  if (target.personId === person.personId) return { ok: false, reason: 'self' };
+  const seen = new Set<string>();
+  for (let at = member?.managerId ?? null; at !== null && !seen.has(at); at = byId.get(at)?.managerId ?? null) {
+    if (at === person.personId) return { ok: false, reason: 'below' };
+    seen.add(at);
+  }
+  if (person.managerId === target.personId) return { ok: false, reason: 'already' };
+  const below = new Set<string>([person.personId]);
+  const queue = [person.personId];
+  for (const id of queue) {
+    for (const other of tree.members) {
+      if (other.managerId === id && !below.has(other.personId)) {
+        below.add(other.personId);
+        queue.push(other.personId);
+      }
+    }
+  }
+  return { ok: true, person, target: { personId: target.personId, displayName: target.displayName }, carried: below.size - 1 };
+}

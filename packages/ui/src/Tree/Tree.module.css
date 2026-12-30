@@ -34,6 +34,16 @@
     outline-offset: calc(-1 * var(--size-focus-ring));
   }
 
+  /* drag and drop (`onRowDrop`): the row that will take the drop is tinted and ringed inside itself, so no row moves */
+  .item[data-drop-target] {
+    background-color: var(--color-bg-pressed);
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--size-focus-ring));
+  }
+  .item[data-dragging] {
+    opacity: 0.5;
+  }
+
   /* the toggle's column, the label, then the trailing slot at the row's end (the same on a phone, where the row is as high as on a desktop) */
   .row {
     display: grid;
@@ -82,8 +92,46 @@
     gap: var(--space-3);
     min-inline-size: 0;
   }
+  /* the drag handle, first in the trailing slot so chips and menus stay at the row's end: six dots, a 24 px target (2.5.8) */
+  .handle {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--size-target-min);
+    min-block-size: var(--size-target-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-4);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    cursor: grab;
+    touch-action: none;
+  }
+  .handle::before {
+    content: "";
+    inline-size: var(--space-2);
+    min-block-size: var(--space-3);
+    background-image: radial-gradient(circle closest-side, currentcolor 70%, transparent 75%);
+    background-size: 50% calc(100% / 3);
+  }
+  .handle[data-hovered] {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+  .handle[data-focus-visible] {
+    outline: var(--size-focus-ring) solid var(--color-focus-ring);
+    outline-offset: var(--size-focus-ring-offset);
+  }
+  .noHandle {
+    display: none;
+  }
   /* below 600 px the toggle is 24 wide and 44 high (a touch-high target that fits the 44 high row), so the label keeps the room */
   @media (width < 600px) {
+    .handle {
+      min-block-size: var(--size-control-touch);
+    }
     .row {
       column-gap: var(--space-2);
     }

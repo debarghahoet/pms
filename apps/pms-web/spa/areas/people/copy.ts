@@ -563,6 +563,10 @@ export const PEOPLE = {
     toasts: {
       overrideReset: (applied: boolean): string => (applied ? "Keka's value is back" : 'Back to Keka'),
       assigned: 'Changes saved',
+      moved: (name: string, to: string): string => `${name} now reports to ${to}`,
+      moveUndone: (name: string, to: string | null): string => (to === null ? `${name} is back where they were` : `${name} is back under ${to}`),
+      undoFailed: (name: string): string => `The move of ${name} couldn't be undone`,
+      stillByHand: (name: string): string => `${name} moved back, but their manager still shows as set by hand`,
       podAdded: (name: string): string => `${name} added`,
       podSaved: (name: string): string => `${name} saved`,
       podRemoved: (name: string): string => `${name} removed`,
@@ -589,6 +593,18 @@ export const PEOPLE = {
       working: 'Deactivating…',
       /** The button's name while the plan loads. */
       checking: 'Checking who reports to them…',
+    },
+    /** The question after a person is dragged onto another. */
+    moveConfirm: {
+      title: (name: string, to: string): string => `Move ${name} under ${to}?`,
+      body: (to: string): string => `${to} assigns and rates their KPIs from now on.`,
+      carried: (n: number): string => (n === 1 ? 'The 1 person below them in this department moves with them.' : `The ${formatCount(n)} people below them in this department move with them.`),
+      staysInPod: (pod: string): string => `They stay in ${pod}.`,
+      keka: 'This stays, even when Keka sends a different manager.',
+      keep: 'Keep as is',
+      confirm: 'Move',
+      working: 'Moving…',
+      undo: 'Undo',
     },
     removePodConfirm: {
       title: (name: string): string => `Remove ${name}?`,
