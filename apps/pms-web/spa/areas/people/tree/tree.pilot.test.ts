@@ -321,14 +321,16 @@ describe('the pilot org tree: drag to move', () => {
     expect((await screen.findAllByText(W.toasts.moveUndone('Tech Engineer C', null))).length).toBeGreaterThan(0);
   });
 
-  it('says how to finish by hand when Undo cannot', async () => {
-    let moves = 0;
-    const worker = workerOf({
-      ...on(PILOT_ORG_ENDPOINTS['API-397'], () => (++moves === 2 ? apiError('VALIDATION_FAILED', 400, { fields: ['managerId'] }) : { ok: true as const, overriddenFields: ['manager' as const] })),
-      ...on(PILOT_ORG_ENDPOINTS['API-398'], () => apiError('VALIDATION_FAILED', 400, { fields: ['field'] })),
-    });
-    await open('/people?view=tree', worker, 'Tech Head');
-    const move = async (): Promise<void> => {
+  describe('says how to finish by hand when Undo cannot', () => {
+    // the first move succeeds; `fails` says which write of the Undo is then refused
+    const moveAndUndo = async (fails: 'assign' | 'reset'): Promise<void> => {
+      let assigned = 0;
+      const refused = (field: string) => apiError('VALIDATION_FAILED', 400, { fields: [field] });
+      const worker = workerOf({
+        ...on(PILOT_ORG_ENDPOINTS['API-397'], () => (++assigned === 2 && fails === 'assign' ? refused('managerId') : { ok: true as const, overriddenFields: ['manager' as const] })),
+        ...on(PILOT_ORG_ENDPOINTS['API-398'], () => refused('field')),
+      });
+      await open('/people?view=tree', worker, 'Tech Head');
       await lift('Tech Engineer B');
       await dropOn('Tech Engineer A');
       const dialog = await screen.findByRole('alertdialog', { name: W.moveConfirm.title('Tech Engineer B', 'Tech Engineer A') });
@@ -336,11 +338,19 @@ describe('the pilot org tree: drag to move', () => {
       const undo = await screen.findByRole('button', { name: W.moveConfirm.undo });
       act(() => void fireEvent.click(undo));
     };
-    await move(); // the move back is refused
-    expect((await screen.findAllByText(W.toasts.undoFailed('Tech Engineer B'))).length).toBeGreaterThan(0);
-    await move(); // the move back works, clearing the hand-set mark does not
-    expect((await screen.findAllByText(W.toasts.stillByHand('Tech Engineer B', 'Tech Head'))).length).toBeGreaterThan(0);
-    expect(W.toasts.undoFailed('X')).toContain(W.changeLine);
+
+    it('when the move back is refused', async () => {
+      await moveAndUndo('assign');
+      expect((await screen.findAllByText(W.toasts.undoFailed('Tech Engineer B'))).length).toBeGreaterThan(0);
+      expect(W.toasts.undoFailed('X')).toContain(W.changeLine);
+    });
+
+    it('when the hand-set mark cannot be cleared', async () => {
+      await moveAndUndo('reset');
+      expect((await screen.findAllByText(W.toasts.stillByHand('Tech Engineer B', 'Tech Head'))).length).toBeGreaterThan(0);
+      expect(W.toasts.stillByHand('X', 'Y')).toContain('set their manager');
+      expect(W.toasts.stillByHand('X', 'Y')).toContain("row's menu");
+    });
   });
 
   it('offers no row below the person, writes nothing on Keep, and shows a refusal inside the question', async () => {

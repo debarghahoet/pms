@@ -178,7 +178,7 @@ describe('every case, through the preview and the import', () => {
     const mine = async () => call<PilotKpiView>(kpisEndpoints, 'API-370', await org.ctx(held));
     const [kpisBefore, heldBefore, holderBefore] = [await mine(), await access(held.id), await access(here.holder!.id)];
 
-    expect(await run()).toMatchObject({ failed: 0, created: 1 });
+    expect(await run()).toMatchObject({ failed: 0, created: 1, linked: 2 });
 
     // 1. linked
     expect((await byId(here.fill!.id)).employee_number).toBe('C-FILL');
