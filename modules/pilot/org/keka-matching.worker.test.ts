@@ -109,7 +109,7 @@ const EXPECTED: Record<string, string[]> = {
   'K-CODEDIFF': ['email_matches_code_differs'],
   'K-BYCODE': ['code_matches_email_differs'],
   'K-NOCODE': ['no_company_code_in_keka'],
-  'K-PERSONAL': ['email_domain_not_allowed'],
+  'K-PERSONAL': ['no_company_address'],
 };
 
 beforeAll(async () => {
@@ -144,8 +144,11 @@ describe('the rules themselves', () => {
       ['synthetic.example'],
     );
 
-  it('never matches an address outside the company domains, and still holds a code someone has', () => {
-    expect(match({ email: 'a@elsewhere.test' }, { byEmail: person({ work_email: 'a@elsewhere.test' }) }).action).toBe('create');
+  it('matches an address outside the company domains like any other (rule 2), and says they cannot sign in', () => {
+    expect(match({ email: 'a@elsewhere.test' }, { byEmail: person({ work_email: 'a@elsewhere.test' }) })).toMatchObject({ action: 'link', findings: [{ kind: 'no_company_address', personId: 'p' }] });
+    expect(match({ email: 'a@elsewhere.test' }, {})).toMatchObject({ action: 'create', findings: [{ kind: 'no_company_address', personId: null }] });
+    // one already linked is judged by the address they sign in with here, not Keka's
+    expect(match({ email: 'a@elsewhere.test' }, { byKekaId: person({ hr_system_id: 'K', employee_number: 'C' }) })).toMatchObject({ findings: [{ kind: 'email_differs' }] });
     expect(match({ email: 'a@elsewhere.test' }, { byCode: person({ id: 'h', employee_number: 'C' }) })).toMatchObject({ action: 'held', reason: 'code_matches_email_differs' });
   });
 
@@ -197,7 +200,7 @@ describe('every case, through the preview and the import', () => {
     // 4 and 5. new
     expect(await byHr('K-NEW')).toMatchObject({ employee_number: 'C-NEW', pms_employee_id: expect.stringMatching(/^PMS-\d{5}$/) });
     expect(await byHr('K-NOCODE')).toMatchObject({ employee_number: null, pms_employee_id: expect.stringMatching(/^PMS-\d{5}$/) });
-    expect(await byHr('K-PERSONAL')).toBeUndefined();
+    expect(await byHr('K-PERSONAL')).toMatchObject({ work_email: 'someone@elsewhere.test', employee_number: 'C-PERSONAL' });
 
     for (const [hr, kinds] of Object.entries(EXPECTED)) expect(await openOf(hr), hr).toEqual(kinds);
     const list = await open();
@@ -345,7 +348,7 @@ describe('staging, where the Keka people are masked', () => {
   it('still reports the same differences on a build without persona sign-in', async () => {
     feed(masked());
     await run();
-    expect(await openOf('K-MASK')).toEqual(['company_code_differs', 'email_differs']);
+    expect(await openOf('K-MASK')).toEqual(['company_code_differs', 'email_differs', 'no_company_address']);
   });
 
   it('never gives anyone a company code in the persona namespace from Keka', async () => {
