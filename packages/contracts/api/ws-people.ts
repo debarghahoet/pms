@@ -154,6 +154,12 @@ export const WsPeopleAdminRow = z.strictObject({
   isAdmin: z.boolean(),
   /** Null for a person added some other way than this screen (the bootstrap admin). */
   invitation: WsPeopleInvitation.nullable(),
+  /** False while the address is not on a company domain: they are here but cannot sign in yet. */
+  canSignIn: z.boolean().optional(),
+  /** They have signed in at least once, so their address can no longer be changed here. */
+  signedInBefore: z.boolean().optional(),
+  /** There is a Google sign-in an admin can reset. */
+  signInResettable: z.boolean().optional(),
 });
 export type WsPeopleAdminRow = z.infer<typeof WsPeopleAdminRow>;
 
@@ -202,6 +208,8 @@ export type WsPeopleAdded = z.infer<typeof WsPeopleAdded>;
  */
 export const WsPeopleUpdate = z
   .strictObject({
+    /** The pilot only, and only before the person's first sign-in. */
+    workEmail: Email.optional(),
     displayName: Name.optional(),
     designation: Designation.nullable().optional(),
     companyCode: CompanyCode.nullable().optional(),

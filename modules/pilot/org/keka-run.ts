@@ -11,7 +11,7 @@ import { allowedDomains, prepare, wsRead, wsWrite, type WsContext } from '@pms/w
 import { personaSignInOn } from './keka-client.ts';
 import { type EventInfo, heldSummary, type PersonRow, planUpdate, provisionFromKeka, record, refusedSummary, writeUpdate } from './keka-apply.ts';
 import type { DepartmentRow, KekaEmployee } from './keka-employee.ts';
-import { matchKekaPerson, type MatchFinding, onCompanyDomain } from './keka-match.ts';
+import { matchKekaPerson, type MatchFinding } from './keka-match.ts';
 import { pilotDepartment, pilotMembership } from './keka-membership.ts';
 import { clearMismatchStmt, type MismatchRow, mismatchRowsStmt, mismatchStmts } from './keka-mismatch.ts';
 
@@ -212,8 +212,6 @@ export async function runPilot(ctx: WsContext, people: ReadonlyMap<string, Pilot
     if (match.action === 'create') {
       const { email, displayName } = emp;
       if (email === null || displayName === null) return held('missing_email_or_name', 'Keka has no work address or name for this person yet.');
-      // Said by the preview too, so it does not promise a person the import will refuse.
-      if (!onCompanyDomain(email, domains)) return held('email_domain_not_allowed', refusedSummary('email_domain_not_allowed'), [{ kind: 'email_domain_not_allowed', personId: null }]);
       const dept = pilotDepartment(state.departments, emp);
       const departmentId = dept.kind === 'found' ? dept.id : null;
       const managerId = manager === null || manager === 'unmatched' ? null : manager.id;

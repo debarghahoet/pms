@@ -199,6 +199,24 @@ export const PilotKekaEventsQuery = z.strictObject({
   limit: z.string().regex(/^\d{1,3}$/).optional(),
 });
 
+/** Why a known person's Google sign-in was refused (AZ-12), as sign-in names it. */
+export const PILOT_SIGNIN_PROBLEMS = ['email_mismatch', 'link_not_active', 'identity_ambiguous', 'link_missing'] as const;
+export type PilotSigninProblem = (typeof PILOT_SIGNIN_PROBLEMS)[number];
+
+/** API-416 lists at most this many of each. */
+export const PILOT_ATTENTION_MAX = 1000;
+
+/** API-416: who cannot sign in yet, and whose sign-in was refused since they last got in. For HR admins only. */
+export const PilotSigninAttention = z.strictObject({
+  /** People who have not left whose address is not on a company domain. */
+  cannotSignIn: z.array(z.strictObject({ personId: Id, name: z.string().max(120), email: z.string().max(254) })).max(PILOT_ATTENTION_MAX),
+  cannotSignInTotal: Count,
+  /** One per person and reason, the latest first. */
+  problems: z.array(z.strictObject({ personId: Id, name: z.string().max(120), reason: z.enum(PILOT_SIGNIN_PROBLEMS), at: Instant })).max(PILOT_ATTENTION_MAX),
+  problemsTotal: Count,
+});
+export type PilotSigninAttention = z.infer<typeof PilotSigninAttention>;
+
 export const PILOT_ORG_ENDPOINTS = {
   'API-390': { id: 'API-390', method: 'GET', path: '/api/v1/pilot/org/tree', query: PilotDeptQuery, response: PilotOrgTreeResponse },
   'API-391': { id: 'API-391', method: 'POST', path: '/api/v1/pilot/org/pods', body: PilotPodCreateBody, response: z.strictObject({ pod: PilotOrgUnitNode }) },
@@ -213,4 +231,8 @@ export const PILOT_ORG_ENDPOINTS = {
   'API-401': { id: 'API-401', method: 'GET', path: '/api/v1/pilot/org/members/:personId/slash-plan', params: PilotPersonIdParams, response: PilotOrgSlashPlan },
   'API-402': { id: 'API-402', method: 'GET', path: '/api/v1/pilot/org/pods/:id/delete-plan', params: PilotIdParams, response: PilotOrgSlashPlan },
   'API-400': { id: 'API-400', method: 'GET', path: '/api/v1/pilot/org/keka/events', query: PilotKekaEventsQuery, response: z.strictObject({ items: z.array(PilotKekaEventItem) }) },
+  /** Admin only: the sign-in matters that need a look. API-415 (Keka's mismatches) is in pilot-keka.ts. */
+  'API-416': { id: 'API-416', method: 'GET', path: '/api/v1/pilot/org/sign-in/attention', response: PilotSigninAttention },
+  /** Admin only: unbinds a person's Google account, so their next sign-in binds it again (AZ-12). */
+  'API-417': { id: 'API-417', method: 'POST', path: '/api/v1/pilot/org/members/:personId/reset-sign-in', params: PilotPersonIdParams, response: z.strictObject({ ok: z.literal(true) }) },
 } as const satisfies Record<string, WsEndpoint>;

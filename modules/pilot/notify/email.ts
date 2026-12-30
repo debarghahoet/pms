@@ -3,7 +3,7 @@
 //   status worked out in SQL. A person's reminders (#1 to #4) of one IST day share one row (`pilot-reminders:<person>:<date>`, the items
 //   appended to its params while it is still pending); a self feedback request has a row of its own (`pilot-sf-asked:<requestId>`).
 //   Status at queue time: `suppressed` when email is paused or the person is not active; else `pending`. The queue has no environment, so
-//   the staging allowlist is applied by the flush.
+//   the staging allowlist is applied by the flush. So is the rule that nothing goes to an address off the company domains.
 // - `flushOutbox(env, now)`, called by every scheduled run and by API-411, leases the due pending rows, and sends them over SMTP
 //   (`smtpConfigFrom`, never the older mail API) or CAPTURES them: with no SMTP configuration, or unless the deploy has switched sending
 //   on (`MAIL_SEND` is "on"), nothing is ever sent. A failed send waits longer each time; the fifth failure is `dead`.
@@ -18,7 +18,7 @@ import { type PilotEmailMode, PILOT_NOTIFICATION_KINDS } from '@pms/contracts/ap
 import { log } from '@pms/platform/log';
 import { Budget, type Limits } from '@pms/platform/quota';
 import { addMs, type IsoInstant, istDate } from '@pms/platform/time';
-import { activePerson, type MailMessage, type MailResult, prepare, SMTP_WORST_CASE_MS, smtpConfigFrom, smtpMailSender } from '@pms/workspace';
+import { activePerson, hasCompanyAddress, type MailMessage, type MailResult, prepare, SMTP_WORST_CASE_MS, smtpConfigFrom, smtpMailSender } from '@pms/workspace';
 import { uuid } from '@pms/platform/ids';
 import { type PilotEmail, type PilotReminderEntry, PilotReminderParams, reminderEmail, selfFeedbackEmail } from './emailTemplate.ts';
 import type { NotifyItem, PilotNotifyEnv } from './item.ts';
@@ -305,6 +305,8 @@ export async function flushOutbox(env: PilotNotifyEnv, now: IsoInstant, deps: Fl
       active: number;
     }>();
     if (person === null || person.active !== 1) return { status: 'suppressed' };
+    // No mail to a personal address: they still have the item in the app.
+    if (!hasCompanyAddress(env, person.address)) return { status: 'suppressed', code: 'no_company_address' };
     if (mode === 'capture' || deliver === null) return { status: 'captured' };
     if (mode === 'allowlist' && !allowed.has(person.address.toLowerCase())) return { status: 'suppressed' };
     // The one step that cannot be undone: only while the row is still this run's.

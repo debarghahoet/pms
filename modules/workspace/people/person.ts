@@ -14,9 +14,9 @@ import { addMs } from '@pms/platform/time';
 import { activePerson, activity, audit, CHAIN_UP_SQL, CHANGED, isActivePerson, lineMade, notFound, prepare, type Stmt, wsFirst, wsRead, wsWrite, type WsContext, type WsGuard, type WsInput } from '../core/index.ts';
 import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvitation } from './invitation.ts';
 import type { MailSender } from './mail.ts';
-import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
-import { clearCodeMismatchStmts, isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt, withdrawStaleSelfFeedbackStmts } from './overrides.ts';
-import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
+import { adminRowStmt, factsOf, type PersonFacts, SIGNED_IN_JOINS, SIGNED_IN_SQL } from './read.ts';
+import { clearAddressMismatchStmts, clearCodeMismatchStmts, isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt, withdrawStaleSelfFeedbackStmts } from './overrides.ts';
+import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, hasCompanyAddress, refusal, requireAdmin } from './rules.ts';
 import { buildSlashPlan, type SlashPlan } from './slash.ts';
 
 type AddBody = WsInput<(typeof WS_PEOPLE_ENDPOINTS)['API-305']>['body'];
@@ -50,7 +50,7 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
   const designation = body.designation === undefined || body.designation === '' ? null : body.designation;
   const email = normalEmail(body.workEmail);
   const fields = ['workEmail', 'displayName', ...(designation === null ? [] : ['designation']), ...(body.companyCode === undefined ? [] : ['companyCode']), ...(body.departmentId == null ? [] : ['department']), ...(body.managerId == null ? [] : ['manager'])];
-  const unsent: Sent = { sendState: mailer === null ? 'not_configured' : 'failed', sentAt: null };
+  const unsent: Sent = { sendState: mailer === null || !hasCompanyAddress(ctx.env, email) ? 'not_configured' : 'failed', sentAt: null };
   const made = await provisionPerson(
     ctx.db,
     {
@@ -63,7 +63,8 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
       employmentType: body.employmentType,
       ...(body.joinedOn === undefined ? {} : { joinedOn: body.joinedOn }),
       roles: body.isAdmin ? [{ role: 'hr_admin' }] : [],
-      allowedDomains: allowedDomains(ctx.env),
+      // The pilot keeps a person whose address is off the company domains: they cannot sign in until HR changes it.
+      ...(isPilot(ctx) ? {} : { allowedDomains: allowedDomains(ctx.env) }),
     },
     ctx,
     ({ personId }) => ({
@@ -227,10 +228,28 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
   const sets: string[] = [];
   const binds: Record<string, string | null> = { id, now: ctx.now };
   const fields: string[] = [];
-  if (body.displayName !== undefined && body.displayName !== current.row.displayName) {
+  // The address is how sign-in finds a person, so it changes only before their first sign-in (the pilot only).
+  const email = body.workEmail === undefined ? current.row.workEmail : normalEmail(body.workEmail);
+  const emailChanged = email !== current.row.workEmail;
+  if (emailChanged) {
+    if (!isPilot(ctx) || current.row.signedInBefore === true) throw refusal('email_locked');
+    sets.push('work_email = :email');
+    binds.email = email;
+    fields.push('workEmail');
+    // Both tested in the write's own transaction: the first sign-in and another person taking the address can race it.
+    guards.push(
+      { ok: `NOT EXISTS (SELECT 1 FROM person p ${SIGNED_IN_JOINS} WHERE p.id = :gEmailOf AND ${SIGNED_IN_SQL})`, params: { gEmailOf: id }, error: () => refusal('email_locked') },
+      { ok: 'NOT EXISTS (SELECT 1 FROM person WHERE work_email = :gEmail AND id <> :gEmailFor)', params: { gEmail: email, gEmailFor: id }, error: () => refusal('email_in_use') },
+    );
+  }
+  const name = body.displayName !== undefined && body.displayName !== current.row.displayName ? body.displayName : null;
+  if (name !== null) {
     sets.push('display_name = :name');
-    binds.name = body.displayName;
+    binds.name = name;
     fields.push('displayName');
+  } else if (emailChanged && current.row.displayName === current.row.workEmail) {
+    // An address standing in for a name follows the address.
+    sets.push('display_name = :email');
   }
   if (body.designation !== undefined) {
     const designation = body.designation === null || body.designation === '' ? null : body.designation;
@@ -277,6 +296,10 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
 
   const changes: Stmt[] = [];
   if (sets.length > 0) changes.push(prepare(ctx.db, `UPDATE person SET ${sets.join(', ')}, updated_at = :now, version = version + 1 WHERE id = :id`, binds));
+  if (emailChanged) {
+    changes.push(prepare(ctx.db, 'UPDATE ws_invitation SET email = :email WHERE person_id = :id', { email, id }));
+    changes.push(...clearAddressMismatchStmts(ctx, id, email, hasCompanyAddress(ctx.env, email)));
+  }
   if (departmentChanged) changes.push(...departmentStmts(ctx, id, body.departmentId ?? null));
   if (joinedChanged) {
     changes.push(prepare(ctx.db, 'UPDATE employment_period SET joined_on = :joinedOn WHERE person_id = :id AND exited_on IS NULL', { id, joinedOn: body.joinedOn ?? null }));
@@ -457,6 +480,7 @@ export async function invite(ctx: WsContext, id: string, mailer: MailSender | nu
   requireAdmin(ctx);
   const current = await loadFacts(ctx, id);
   if (current.row.state !== 'invited') throw refusal('not_invited');
+  if (!hasCompanyAddress(ctx.env, current.row.workEmail)) throw refusal('no_company_address');
   const sent = await sendInvitation(ctx, mailer, current.row.workEmail);
   const [read] = await wsWrite(ctx, [invitationStmt(ctx, id, current.row.workEmail, sent)], {
     audit: audit(ctx, { action: 'people.invite', resource: 'ws_invitation', ids: [id], subjectPersonId: id, basis: 'admin', fields: ['sendState'] }),

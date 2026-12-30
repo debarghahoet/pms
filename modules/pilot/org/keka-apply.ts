@@ -3,7 +3,7 @@
 // state, not an event, and applying the same state twice changes nothing (Keka retries, and so may we).
 //
 // The rules:
-// - New people are made through `provisionPerson`, so they can sign in (a Google address in ALLOWED_HD) like anyone added by an admin.
+// - New people are made through `provisionPerson`, like anyone added by an admin. One whose address is off ALLOWED_HD is made too and cannot sign in yet.
 //   Their invitation row is written with no mailer: nothing is emailed.
 // - Only the pilot's people are brought in (keka-membership.ts): someone not here by Keka id who is not a member changes nothing,
 //   and neither does an exit event for them. A relieved person found by work address alone is still deactivated.
@@ -34,7 +34,7 @@ import { allowedDomains, audit, deactivate, invitationStmt, noLoopGuard, prepare
 import { managerUpdateStmts, unitAssignStmts } from './assign.ts';
 import type { DepartmentRow, KekaEmployee } from './keka-employee.ts';
 import { personaSignInOn } from './keka-client.ts';
-import { matchKekaPerson, type Match, type MatchFinding, onCompanyDomain } from './keka-match.ts';
+import { matchKekaPerson, type Match, type MatchFinding } from './keka-match.ts';
 import { pilotDepartment, pilotMembership, scopeIds } from './keka-membership.ts';
 import { type MismatchRow, mismatchRowsStmt, mismatchStmts } from './keka-mismatch.ts';
 
@@ -284,7 +284,6 @@ export async function provisionFromKeka(ctx: WsContext, emp: KekaEmployee & { re
     workEmail: emp.email,
     displayName: emp.displayName,
     employmentType: emp.workerType === 2 ? 'intern' : 'employee',
-    allowedDomains: allowedDomains(ctx.env),
     ...(emp.designation === null ? {} : { designation: emp.designation }),
     ...(emp.joinedOn === null ? {} : { joinedOn: emp.joinedOn }),
     ...(emp.employeeNumber === null ? {} : { companyCode: emp.employeeNumber }),
@@ -310,7 +309,6 @@ async function createPerson(ctx: WsContext, emp: KekaEmployee, info: EventInfo, 
   if (email === null || displayName === null) {
     return record(ctx, info, 'needs_review', 'Keka has no work address or name for this person yet.', { reason: 'missing_email_or_name' });
   }
-  if (!onCompanyDomain(email, allowedDomains(ctx.env))) await keepMismatches(ctx, emp, [{ kind: 'email_domain_not_allowed', personId: null }]);
   const manager = await managerFor(ctx, emp);
   const flags: string[] = findings.map((f) => f.kind);
   const dept = pilotDepartment(depts, emp);

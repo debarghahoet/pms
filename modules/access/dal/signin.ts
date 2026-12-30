@@ -104,10 +104,18 @@ function event(
   );
 }
 
-async function refuse(db: D1Database, action: SignInAction, r: Refused, ctx: SignInContext, budget: Budget, details?: AuditDetails): Promise<SignInResult> {
+async function refuse(
+  db: D1Database,
+  action: SignInAction,
+  r: Refused,
+  ctx: SignInContext,
+  budget: Budget,
+  details?: AuditDetails,
+  changes: readonly Stmt[] = [],
+): Promise<SignInResult> {
   const actor: AuditActor = r.actorRef === null ? { type: 'system' } : { type: 'person', ref: r.actorRef };
   const audit = event(db, action, actor, r.subjectId, ctx, { decision: 'deny', reasonCode: r.reason ?? r.outcome }, details);
-  await runBatch(db, { changes: [], audit: [audit], outbox: [] }, { budget });
+  await runBatch(db, { changes: [...changes], audit: [audit], outbox: [] }, { budget });
   return { ok: false, outcome: r.outcome };
 }
 
@@ -352,6 +360,22 @@ function linkStep(db: D1Database, kind: 'bind' | 'touch', personId: string, sub:
   };
 }
 
+/** AZ-12's refusals of a known person, which HR admins are shown (`pilot_signin_problem`). */
+const SHOWN_TO_HR: ReadonlySet<string> = new Set(['email_mismatch', 'link_not_active', 'identity_ambiguous', 'link_missing']);
+
+/** Keeps the latest time per person and reason, and nothing of who tried: only a person who is here has a row. */
+function problemStmts(db: D1Database, r: Refused, now: IsoInstant): Stmt[] {
+  if (r.subjectId === null || r.reason === undefined || !SHOWN_TO_HR.has(r.reason)) return [];
+  return [
+    prepare(
+      db,
+      `INSERT INTO pilot_signin_problem (person_id, reason, last_at) VALUES (:p, :reason, :now)
+       ON CONFLICT (person_id, reason) DO UPDATE SET last_at = excluded.last_at`,
+      { p: r.subjectId, reason: r.reason, now },
+    ),
+  ];
+}
+
 /** `person.display_name` is 1 to 120 characters. */
 const MAX_NAME = 120;
 
@@ -399,12 +423,13 @@ export async function googleSignIn(db: D1Database, claims: IdentityClaims, ctx: 
   const email = claims.email.toLowerCase();
   const [bySub, byEmail] = await readBatch(db, [prepare(db, BY_SUB, { sub: claims.sub }), prepare(db, BY_EMAIL, { email })], budget);
   const d = decide(bySub?.results[0] as Row | undefined, byEmail?.results[0] as Row | undefined, email);
-  if (d.kind === 'refuse') return refuse(db, 'auth.sign_in', d, ctx, budget);
+  if (d.kind === 'refuse') return refuse(db, 'auth.sign_in', d, ctx, budget, undefined, problemStmts(db, d, ctx.now));
   const result = await openSession(db, d.personId, 'auth.sign_in', ctx, budget, {
     via: 'google',
     authTimeAt: instantOf(claims.authTime),
     link: linkStep(db, d.kind, d.personId, claims.sub, email, ctx.now),
-    also: nameStmt(db, d.personId, claims.name, ctx.now),
+    // Signing in settles what was refused before.
+    also: [...nameStmt(db, d.personId, claims.name, ctx.now), prepare(db, 'DELETE FROM pilot_signin_problem WHERE person_id = :p', { p: d.personId })],
     amr: claims.amr,
   });
   if (result.ok) await acceptInvitation(db, d.personId, ctx.now, budget);
