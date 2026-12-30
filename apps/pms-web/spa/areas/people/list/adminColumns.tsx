@@ -43,7 +43,7 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
     { id: 'person', header: words.person, cell: (p) => <PersonCell name={p.displayName} tag={p.isAdmin ? PEOPLE.admin.adminChip : null} />, title: (p) => p.displayName, width: '16%' },
     { id: 'employeeId', header: words.employeeId, cell: (p) => <Wrap>{p.pmsEmployeeId}</Wrap>, title: (p) => p.pmsEmployeeId, width: '9%' },
     { id: 'companyCode', header: words.companyCode, cell: (p) => (p.companyCode === null ? <Muted>{PEOPLE.noValue}</Muted> : <Wrap>{p.companyCode}</Wrap>), title: (p) => p.companyCode ?? '', width: '9%' },
-    { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '19%' },
+    { id: 'email', header: words.email, cell: (p) => <Wrap>{p.workEmail}</Wrap>, title: (p) => p.workEmail, width: '18%' },
     { id: 'department', header: words.department, cell: (p) => <Wrap>{p.department?.name ?? PEOPLE.noDepartment}</Wrap>, title: (p) => p.department?.name ?? PEOPLE.noDepartment, width: '11%' },
     { id: 'manager', header: words.manager, cell: (p) => <Wrap>{p.manager?.displayName ?? PEOPLE.noManager}</Wrap>, title: (p) => p.manager?.displayName ?? PEOPLE.noManager, width: '13%' },
     { id: 'state', header: words.state, cell: (p) => <StateChip state={p.state} />, width: '9%' },
@@ -60,7 +60,8 @@ export function adminColumns({ actions, selfId, firstId, onViewAs }: AdminColumn
       header: words.actions,
       hideHeader: true,
       align: 'end',
-      width: '3%',
+      // 4%, not less: at 1440 a narrower cell clips the menu button's focus ring (e2e focus-ring.spec.ts)
+      width: '4%',
       cell: (p) => (
         <span data-tour={firstId === p.id ? 'people.viewas' : undefined}>
           <Menu kind="more" label={PEOPLE.actions.menuLabel} accessibleName={`${PEOPLE.actions.menuLabel}: ${p.displayName}`} items={menu(p)} align="end" />
