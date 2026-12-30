@@ -33,6 +33,22 @@ export const PilotKekaWebhookBody = z.preprocess(
 );
 export type PilotKekaWebhookBody = z.output<typeof PilotKekaWebhookBody>;
 
+/**
+ * What can differ between a person in Keka and the PMS (the matching rules, docs/dev/pilot.md). Each is kept for HR admins
+ * until a later run no longer finds it or an admin fixes it. None changes anyone's sign-in or access.
+ */
+export const PILOT_KEKA_MISMATCH_KINDS = [
+  'company_code_differs',
+  'company_code_taken',
+  'email_differs',
+  'email_matches_code_differs',
+  'code_matches_email_differs',
+  'email_linked_elsewhere',
+  'email_domain_not_allowed',
+  'no_company_code_in_keka',
+] as const;
+export type PilotKekaMismatchKind = (typeof PILOT_KEKA_MISMATCH_KINDS)[number];
+
 export const PILOT_KEKA_SYNC_ACTIONS = ['create', 'link', 'update', 'unchanged', 'review', 'skip'] as const;
 export const PILOT_KEKA_SYNC_CHANGES = ['department', 'manager'] as const;
 

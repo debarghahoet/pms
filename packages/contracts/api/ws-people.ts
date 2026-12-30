@@ -23,6 +23,8 @@ export const WS_PEOPLE_PAGE_DEFAULT = 50;
 /** Text limits the tables enforce (`person.display_name`, `person.designation`, `person.work_email`, `org_unit.name`). */
 export const WS_PEOPLE_NAME_MAX = 120;
 export const WS_PEOPLE_EMAIL_MAX = 120;
+/** `person.employee_number`, the company code. */
+export const WS_PEOPLE_CODE_MAX = 40;
 export const WS_PEOPLE_DEPARTMENTS_MAX = 500;
 export const WS_PEOPLE_REPORTS_MAX = 200;
 
@@ -41,6 +43,7 @@ const Designation = z.string().trim().max(WS_PEOPLE_NAME_MAX);
 const OffsetText = z.string().regex(/^(0|[1-9]\d{0,5})$/).transform(Number);
 const LimitText = z.string().regex(/^[1-9]\d{0,2}$/).transform(Number).pipe(z.int().max(WS_PEOPLE_PAGE_MAX));
 const SearchText = z.string().trim().max(80);
+const CompanyCode = z.string().trim().min(1).max(WS_PEOPLE_CODE_MAX);
 
 /** One invitation as the admin table shows it. */
 export const WsPeopleInvitation = z.strictObject({
@@ -119,8 +122,8 @@ export type WsPeoplePerson = z.infer<typeof WsPeoplePerson>;
 // People admin (hr_admin only)
 
 /**
- * API-302's query: the admin table's filters and page. `q` matches the start of any word of the name or the start of the
- * work address; `state` narrows to one state, absent shows everyone.
+ * API-302's query: the admin table's filters and page. `q` matches the start of any word of the name, or the start of the
+ * work address, the PMS employee ID or the company code; `state` narrows to one state, absent shows everyone.
  */
 export const WsPeopleRosterQuery = z.strictObject({
   q: SearchText.optional(),
@@ -135,6 +138,10 @@ export type WsPeopleRosterQuery = z.input<typeof WsPeopleRosterQuery>;
 export const WsPeopleAdminRow = z.strictObject({
   id: Id,
   displayName: DisplayName,
+  /** The PMS's own employee ID (`PMS-00001`): given once by the database, never typed or changed. */
+  pmsEmployeeId: z.string().max(20),
+  /** The company's code for them (Keka's `employeeNumber`), when there is one. */
+  companyCode: z.string().max(WS_PEOPLE_CODE_MAX).nullable(),
   workEmail: z.string().max(WS_PEOPLE_EMAIL_MAX),
   designation: z.string().max(WS_PEOPLE_NAME_MAX).nullable(),
   department: z.strictObject({ id: Id, name: OrgUnitName }).nullable(),
@@ -172,6 +179,7 @@ export const WsPeopleAdd = z.strictObject({
   workEmail: Email,
   displayName: Name,
   designation: Designation.optional(),
+  companyCode: CompanyCode.optional(),
   departmentId: Id.nullable().optional(),
   managerId: Id.nullable().optional(),
   employmentType: WsPeopleEmploymentChoice.default('employee'),
@@ -196,6 +204,7 @@ export const WsPeopleUpdate = z
   .strictObject({
     displayName: Name.optional(),
     designation: Designation.nullable().optional(),
+    companyCode: CompanyCode.nullable().optional(),
     departmentId: Id.nullable().optional(),
     managerId: Id.nullable().optional(),
     managerEmail: Email.optional(),

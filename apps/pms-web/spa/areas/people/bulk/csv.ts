@@ -1,5 +1,5 @@
 // The file of people an admin adds in one go: parsed in the browser, never sent as a file. Columns, in this order: work
-// email, name, designation, department (by name), manager's work email. A header row is optional (it is recognised by
+// email, name, designation, department (by name), manager's work email, and an optional company code. A header row is optional (it is recognised by
 // its words), commas, tabs and semicolons separate cells (a sheet pasted from a spreadsheet is tab separated), quotes
 // hold a cell that has a separator or a line break in it, and a file saved with a byte order mark reads the same.
 
@@ -9,7 +9,7 @@ export const CSV_MAX_LINES = 500;
 export const CSV_MAX_CHARS = 200_000;
 
 /** The template: the header row only, so the file starts from the right columns. */
-export const CSV_TEMPLATE = 'Work email,Name,Designation,Department,Manager work email\r\n';
+export const CSV_TEMPLATE = 'Work email,Name,Designation,Department,Manager work email,Company code\r\n';
 
 export type CsvProblem =
   | { readonly kind: 'columns' }
@@ -20,7 +20,9 @@ export type CsvProblem =
   | { readonly kind: 'designationLong' }
   | { readonly kind: 'department'; readonly name: string }
   | { readonly kind: 'manager' }
-  | { readonly kind: 'managerSelf' };
+  | { readonly kind: 'managerSelf' }
+  | { readonly kind: 'codeLong' }
+  | { readonly kind: 'codeTwice' };
 
 /** One line of the file, read and checked. */
 export interface CsvPerson {
@@ -34,6 +36,8 @@ export interface CsvPerson {
   readonly departmentId: string | null;
   /** The manager's work email, lower case; blank for none. */
   readonly managerEmail: string;
+  /** The company code; blank for none. */
+  readonly companyCode: string;
   readonly problems: readonly CsvProblem[];
 }
 
@@ -46,6 +50,7 @@ export interface CsvRead {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NAME_MAX = 120;
 const EMAIL_MAX = 120;
+const CODE_MAX = 40;
 
 /** The separator the first line uses most, outside quotes. */
 function separatorOf(text: string): string {
@@ -108,6 +113,7 @@ export function parseCsv(input: string): string[][] {
 }
 
 const HEADERS: readonly { readonly column: number; readonly match: RegExp }[] = [
+  { column: 5, match: /company code|employee (code|number)/ },
   { column: 4, match: /manager/ },
   { column: 0, match: /e-?mail/ },
   { column: 1, match: /name/ },
@@ -115,7 +121,7 @@ const HEADERS: readonly { readonly column: number; readonly match: RegExp }[] = 
   { column: 3, match: /department|team/ },
 ];
 
-/** The column each of the five fields is in: by the header's words when the first row is one, otherwise in order. */
+/** The column each of the six fields is in: by the header's words when the first row is one, otherwise in order. */
 function columnsOf(header: readonly string[]): readonly number[] | null {
   const found: (number | undefined)[] = [];
   header.forEach((cell, index) => {
@@ -124,7 +130,7 @@ function columnsOf(header: readonly string[]): readonly number[] | null {
     if (hit !== undefined && found[hit.column] === undefined) found[hit.column] = index;
   });
   if (found[0] === undefined) return null; // no email column: not a header
-  return [0, 1, 2, 3, 4].map((field) => found[field] ?? -1);
+  return [0, 1, 2, 3, 4, 5].map((field) => found[field] ?? -1);
 }
 
 const blank = (row: readonly string[]): boolean => row.every((cell) => cell.trim() === '');
@@ -138,13 +144,14 @@ export function readPeople(text: string, departments: readonly { readonly id: st
   const first = rows[0];
   // a first row with an address in it is a person, not a header, whatever its words
   const mapped = first === undefined || first.some((cell) => cell.includes('@')) ? null : columnsOf(first);
-  const order = mapped ?? [0, 1, 2, 3, 4];
+  const order = mapped ?? [0, 1, 2, 3, 4, 5];
   const numbered = rows.map((row, index) => ({ row, line: index + 1 })).slice(mapped === null ? 0 : 1);
   const used = numbered.filter(({ row }) => !blank(row));
   const truncated = used.length > CSV_MAX_LINES;
 
   const byName = new Map(departments.map((d) => [d.name.trim().toLowerCase(), d.id]));
   const seen = new Set<string>();
+  const seenCodes = new Set<string>();
   const people = used.slice(0, CSV_MAX_LINES).map(({ row, line }): CsvPerson => {
     const cell = (field: number): string => {
       const index = order[field] ?? -1;
@@ -155,6 +162,7 @@ export function readPeople(text: string, departments: readonly { readonly id: st
     const designation = cell(2);
     const departmentName = cell(3);
     const managerEmail = cell(4).toLowerCase();
+    const companyCode = cell(5);
     const departmentId = departmentName === '' ? null : (byName.get(departmentName.toLowerCase()) ?? null);
 
     const problems: CsvProblem[] = [];
@@ -168,7 +176,10 @@ export function readPeople(text: string, departments: readonly { readonly id: st
     if (departmentName !== '' && departmentId === null) problems.push({ kind: 'department', name: departmentName });
     if (managerEmail !== '' && (!EMAIL.test(managerEmail) || managerEmail.length > EMAIL_MAX)) problems.push({ kind: 'manager' });
     else if (managerEmail !== '' && managerEmail === workEmail) problems.push({ kind: 'managerSelf' });
-    return { line, workEmail, displayName, designation, departmentName, departmentId, managerEmail, problems };
+    if (companyCode.length > CODE_MAX) problems.push({ kind: 'codeLong' });
+    else if (companyCode !== '' && seenCodes.has(companyCode)) problems.push({ kind: 'codeTwice' });
+    seenCodes.add(companyCode);
+    return { line, workEmail, displayName, designation, departmentName, departmentId, managerEmail, companyCode, problems };
   });
   return { people, truncated };
 }

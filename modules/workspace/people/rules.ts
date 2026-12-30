@@ -35,6 +35,8 @@ const FIELD_OF: Readonly<Record<string, string>> = {
   email_invalid: 'workEmail',
   email_domain_not_allowed: 'workEmail',
   email_in_use: 'workEmail',
+  company_code_invalid: 'companyCode',
+  company_code_in_use: 'companyCode',
   name_invalid: 'displayName',
   designation_invalid: 'designation',
   joining_date_invalid: 'joinedOn',
@@ -57,7 +59,7 @@ const FIELD_OF: Readonly<Record<string, string>> = {
 export function refusal(reason: PeopleRefusal, options: { readonly field?: string } = {}): AppError {
   const field = options.field ?? FIELD_OF[reason];
   const details = { refusal: reason, ...(field === undefined ? {} : { fields: [field] }) };
-  if (reason === 'email_in_use' || reason === 'department_name_taken') return new AppError('CONFLICT_DUPLICATE', { details, reason });
+  if (reason === 'email_in_use' || reason === 'company_code_in_use' || reason === 'department_name_taken') return new AppError('CONFLICT_DUPLICATE', { details, reason });
   if (field !== undefined) return new AppError('VALIDATION_FAILED', { details, reason });
   return new AppError('CONFLICT_STATE', { details, reason });
 }

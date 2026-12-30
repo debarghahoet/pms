@@ -33,6 +33,8 @@ const RULE_TRIGGERS = [
   'trg_outcome_release_rules',
   'trg_outcome_version_no_delete',
   'trg_outcome_version_no_update',
+  'trg_person_pms_employee_id_assign',
+  'trg_person_pms_employee_id_fixed',
   'trg_programme_version_no_delete',
   'trg_programme_version_rules',
   'trg_rating_def_version_no_delete',
@@ -142,7 +144,7 @@ beforeAll(async () => {
 });
 
 describe('db/migrations rule triggers on a local D1', () => {
-  it('are exactly the 30 of 08 §3.14 and §A1.10', async () => {
+  it('are exactly the 30 of 08 §3.14 and §A1.10, and the two of the PMS employee ID (migration 0019)', async () => {
     const { results } = await env.DB.prepare(SCHEMA_QUERY).all<SchemaRow>();
     const rule = results
       .filter((r) => r.type === 'trigger' && !/^trg_[a-z0-9_]+_version$/.test(r.name))
@@ -325,8 +327,9 @@ describe('db/migrations rule triggers on a local D1', () => {
     expect(classifyD1Error(await errorOf(stmt(guard, 1).run())).kind).toBe('guard_failed');
 
     const rename = `UPDATE person SET display_name = 'Renamed', version = ? WHERE id = 'emp-e'`;
-    expect(classifyD1Error(await errorOf(stmt(rename, 1).run())).kind).toBe('stale');
-    await ok(rename, 2);
+    // a new person is at version 2: giving it its PMS employee ID was its first update (migration 0019)
+    expect(classifyD1Error(await errorOf(stmt(rename, 2).run())).kind).toBe('stale');
+    await ok(rename, 3);
 
     const event = `INSERT INTO audit_event (event_id, occurred_at, actor_type, action, resource_type, decision, dedupe_key)
                    VALUES (?, ?, 'person', 'test.write', 'test', 'allow', ?)`;

@@ -38,6 +38,7 @@ describe('readPeople', () => {
         departmentName: 'technology',
         departmentId: DEPARTMENTS[0]?.id,
         managerEmail: 'tech.manager.a@synthetic.example',
+        companyCode: '',
         problems: [],
       },
       {
@@ -48,6 +49,7 @@ describe('readPeople', () => {
         departmentName: 'Operations',
         departmentId: DEPARTMENTS[1]?.id,
         managerEmail: '',
+        companyCode: '',
         problems: [],
       },
     ]);
@@ -58,6 +60,13 @@ describe('readPeople', () => {
     expect(plain.people[0]).toMatchObject({ line: 1, workEmail: 'tech.engineer.b@synthetic.example', displayName: 'Tech Engineer B', designation: '' });
     const moved = readPeople('Name,Department,Work email\nTech Engineer C,Operations,tech.engineer.c@synthetic.example\n', DEPARTMENTS);
     expect(moved.people[0]).toMatchObject({ workEmail: 'tech.engineer.c@synthetic.example', displayName: 'Tech Engineer C', departmentId: DEPARTMENTS[1]?.id });
+  });
+
+  it('reads an optional company code, refusing one that is too long or on two lines', () => {
+    const { people } = readPeople([`h@synthetic.example,Tech Engineer H,,,, SYN-801 `, 'i@synthetic.example,Tech Engineer I,,,,SYN-801', `j@synthetic.example,Tech Engineer J,,,,${'9'.repeat(41)}`].join('\n'), DEPARTMENTS);
+    expect(people.map((p) => [p.companyCode.slice(0, 7), p.problems.map((x) => x.kind)])).toEqual([['SYN-801', []], ['SYN-801', ['codeTwice']], ['9999999', ['codeLong']]]);
+    const headed = readPeople('Company code,Name,Work email\nSYN-802,Tech Engineer K,k@synthetic.example\n', DEPARTMENTS);
+    expect(headed.people[0]).toMatchObject({ companyCode: 'SYN-802', displayName: 'Tech Engineer K', problems: [] });
   });
 
   it('names what is wrong with each line', () => {

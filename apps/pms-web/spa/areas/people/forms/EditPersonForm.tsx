@@ -23,6 +23,7 @@ export interface EditPersonFormProps {
 export function EditPersonForm({ person, departments, onClose, onPending }: EditPersonFormProps): ReactNode {
   const [name, setName] = useState(person.displayName);
   const [designation, setDesignation] = useState(person.designation ?? '');
+  const [code, setCode] = useState(person.companyCode ?? '');
   const [department, setDepartment] = useState(person.department?.id ?? NONE);
   const [manager, setManager] = useState<PickedPerson | null>(person.manager === null ? null : { id: person.manager.id, displayName: person.manager.displayName });
   const [type, setType] = useState<EmploymentChoice>(employmentOf(person.employmentType));
@@ -38,12 +39,13 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
   const own = {
     name: shown && name.trim() === '' ? PEOPLE.form.errors.name : undefined,
     date: joinedOn !== '' && !isBusinessDate(joinedOn) ? PEOPLE.form.errors.date : undefined,
+    code: code.trim().length > 40 ? PEOPLE.form.errors.companyCode : undefined,
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setShown(true);
-    if (name.trim() === '' || own.date !== undefined) return;
-    const changed = changedFields(person, { name, designation, department, managerId: manager?.id ?? null, type, joinedOn });
+    if (name.trim() === '' || own.date !== undefined || own.code !== undefined) return;
+    const changed = changedFields(person, { name, companyCode: code, designation, department, managerId: manager?.id ?? null, type, joinedOn });
     if (Object.keys(changed).length === 0) {
       toast.info(PEOPLE.form.nothing);
       onClose();
@@ -57,6 +59,7 @@ export function EditPersonForm({ person, departments, onClose, onPending }: Edit
     <FormStack id={FORM_ID} onSubmit={submit}>
       <Note>{PEOPLE.form.workEmailLine(person.workEmail)}</Note>
       <TextField label={PEOPLE.form.name} value={name} onChange={setName} isRequired autoFocus {...errorProp(save.error, 'displayName', own.name)} />
+      <TextField label={PEOPLE.form.companyCode} description={PEOPLE.form.companyCodeHelp} value={code} onChange={setCode} {...errorProp(save.error, 'companyCode', own.code)} />
       <FieldPair>
         <TextField label={PEOPLE.form.designation} value={designation} onChange={setDesignation} {...errorProp(save.error, 'designation')} />
         <DepartmentSelect departments={departments} value={department} onChange={setDepartment} />

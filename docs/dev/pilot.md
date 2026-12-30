@@ -106,6 +106,18 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   unassigned) stamps a `manager` override with the reason `Placed by the org tree`, so Keka's manager no longer wins for that person. It
   is not a pin: the next pod change still moves them. A manager set by hand (any other reason) is a pin the tree leaves alone.
 
+## Identity (owner, 29 Dec 2026)
+
+- `person.id` (a hidden UUID) is what every table references.
+- **PMS employee ID** (`person.pms_employee_id`, `PMS-00001`, five digits and growing past 99999): the ID people see. The database gives it
+  to every new row, whichever way the person arrives (migration 0019: `trg_person_pms_employee_id_assign` takes the next number from the
+  one-row `pms_employee_counter`, in the same batch as the insert), so a new person's row is at version 2. It cannot be changed
+  (`trg_person_pms_employee_id_fixed`) and the counter only goes up, so none is used twice. It is never accepted from a client.
+- **Company code** ("GKL ID": GKL-, GKH-, DVL-, INT-, CN-): Keka's `employeeNumber`, in `person.employee_number` (unique, optional). HR
+  admins can type or correct it when adding or editing a person, or give it as a sixth column of a bulk file.
+- Both are admin-only: the People admin table, a person's admin details and the admin search.
+- The PMS depends on no other platform; Keka and Google are connections.
+
 ## Staging with real people from Keka
 
 In place of the synthetic employees. The markers go in the message of the commit pushed to `pilot`.

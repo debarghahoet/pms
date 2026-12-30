@@ -87,6 +87,7 @@ export function useBulkRun(onRunning: (running: boolean) => void, onFinished: (a
             displayName: line.displayName,
             ...(line.designation === '' ? {} : { designation: line.designation }),
             ...(line.departmentId === null ? {} : { departmentId: line.departmentId }),
+            ...(line.companyCode === '' ? {} : { companyCode: line.companyCode }),
           };
           const key = newIdempotencyKey();
           const made = await paced(() => addPersonRequest(api, body, key));

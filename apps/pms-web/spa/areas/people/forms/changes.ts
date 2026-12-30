@@ -3,6 +3,7 @@ import { NONE, type EmploymentChoice } from './fields.tsx';
 
 export interface EditValues {
   name: string;
+  companyCode: string;
   designation: string;
   /** A department's id, or `NONE`. */
   department: string;
@@ -14,9 +15,11 @@ export interface EditValues {
 /** Only what differs from the person as they were read: a field left out stays as it is. */
 export function changedFields(person: WsPeopleAdminRow, values: EditValues): WsPeopleUpdate {
   const designation = values.designation.trim();
+  const companyCode = values.companyCode.trim();
   const departmentId = values.department === NONE ? null : values.department;
   return {
     ...(values.name.trim() === person.displayName ? {} : { displayName: values.name.trim() }),
+    ...(companyCode === (person.companyCode ?? '') ? {} : { companyCode: companyCode === '' ? null : companyCode }),
     ...(designation === (person.designation ?? '') ? {} : { designation: designation === '' ? null : designation }),
     ...(departmentId === (person.department?.id ?? null) ? {} : { departmentId }),
     ...(values.managerId === (person.manager?.id ?? null) ? {} : { managerId: values.managerId }),

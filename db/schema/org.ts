@@ -57,7 +57,10 @@ export const person = sqliteTable(
   {
     id: text('id').primaryKey(),
     hrSystemId: text('hr_system_id').unique('uq_person_hr_system_id'), // the load's id; NULL for a manager's joiner until a load matches them
-    employeeNumber: text('employee_number').unique('uq_person_employee_number'),
+    employeeNumber: text('employee_number').unique('uq_person_employee_number'), // the company code, e.g. Keka's employeeNumber
+    // The PMS's own employee ID (`PMS-00001`), which people see: given by a trigger on insert from `pms_employee_counter`, never
+    // typed, changed or reused (migration 0019). `id` stays what every table references.
+    pmsEmployeeId: text('pms_employee_id'),
     workEmail: text('work_email').notNull(),
     displayName: text('display_name').notNull(),
     designation: text('designation'), // as shown
@@ -83,9 +86,23 @@ export const person = sqliteTable(
     check('person_exited', sql`${t.status} <> 'exited' OR ${t.exitedOn} IS NOT NULL`),
     check('person_on_notice', sql`${t.status} <> 'on_notice' OR ${t.onNoticeSince} IS NOT NULL`),
     uniqueIndex('ux_person_email').on(t.workEmail),
+    uniqueIndex('ux_person_pms_employee_id').on(t.pmsEmployeeId),
     index('ix_person_department').on(t.departmentId, t.status),
     index('ix_person_name').on(t.displayName), // the person picker's prefix search (LL-16, D85)
   ],
+);
+
+/**
+ * The last PMS employee number given out: one row. It only goes up, so a number is never reused even if a person's row is
+ * deleted.
+ */
+export const pmsEmployeeCounter = sqliteTable(
+  'pms_employee_counter',
+  {
+    id: integer('id').primaryKey(),
+    last: integer('last').notNull(),
+  },
+  (t) => [check('pms_employee_counter_id', sql`${t.id} = 1`), check('pms_employee_counter_last', sql`${t.last} >= 0`)],
 );
 
 /** AZ-34: a rehire opens a new period on the same person (Q14). */

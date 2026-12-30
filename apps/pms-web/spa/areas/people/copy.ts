@@ -10,6 +10,8 @@ const REFUSALS = {
   email_invalid: 'That is not a work email address. Check it and try again.',
   email_domain_not_allowed: 'That address is not in a domain that can sign in here.',
   email_in_use: 'Someone already has that work email. Try another.',
+  company_code_invalid: 'Enter a company code of up to 40 characters.',
+  company_code_in_use: 'Someone already has that company code. Try another.',
   name_invalid: 'Enter a name of up to 120 characters.',
   designation_invalid: 'Enter a designation of up to 120 characters.',
   joining_date_invalid: 'Enter a real joining date.',
@@ -73,7 +75,7 @@ export function testEmailFailure(step: string | null, code: number | null): stri
 /** Words joined by a middle dot, for a second line; the empty ones are left out. */
 const dotted = (parts: readonly (string | null | undefined)[]): string => parts.filter((part) => part !== null && part !== undefined && part !== '').join(' · ');
 
-const BULK_COLUMNS = ['Work email', 'Name', 'Designation', 'Department', "Manager's work email"] as const;
+const BULK_COLUMNS = ['Work email', 'Name', 'Designation', 'Department', "Manager's work email", 'Company code (optional)'] as const;
 
 export const PEOPLE = {
   title: 'People',
@@ -107,7 +109,7 @@ export const PEOPLE = {
     adminLabel: 'People admin filters',
     /** The directory matches names only; the admin table, which shows addresses, matches those too. */
     search: 'Search names',
-    searchAdmin: 'Search name or email',
+    searchAdmin: 'Search name, email or ID',
     department: 'Department',
     allDepartments: 'All',
     /** The department list's search field and its empty answer. */
@@ -153,7 +155,7 @@ export const PEOPLE = {
     caption: 'People and their invitations',
     add: 'Add person',
     addMany: 'Add several people',
-    columns: { person: 'Person', email: 'Work email', department: 'Department', manager: 'Manager', state: 'State', invitation: 'Invitation', actions: 'Actions' },
+    columns: { person: 'Person', employeeId: 'Employee ID', companyCode: 'Company code', email: 'Work email', department: 'Department', manager: 'Manager', state: 'State', invitation: 'Invitation', actions: 'Actions' },
     empty: 'Nobody has been added yet.',
     noMatch: 'No one matches these filters.',
     tiles: {
@@ -257,6 +259,8 @@ export const PEOPLE = {
     workEmail: 'Work email',
     workEmailHelp: "Their sign-in address. You can't change it later.",
     workEmailLine: (email: string): string => `Work email: ${email}`,
+    companyCode: 'Company code',
+    companyCodeHelp: 'The code your HR system uses for them. Leave it empty if they have none.',
     name: 'Name',
     designation: 'Designation',
     department: 'Department',
@@ -278,6 +282,7 @@ export const PEOPLE = {
     errors: {
       email: 'Enter their work email.',
       name: 'Enter their name.',
+      companyCode: 'Use up to 40 characters.',
       date: 'Enter the date as day, month and year.',
     },
     added: (name: string): string => `${name} was added`,
@@ -297,6 +302,8 @@ export const PEOPLE = {
     manager: 'Manager',
     reports: 'Direct reports',
     reportsNone: 'No direct reports',
+    employeeId: 'Employee ID',
+    companyCode: 'Company code',
     email: 'Work email',
     employment: 'Employment type',
     joined: 'Joined',
@@ -466,6 +473,8 @@ export const PEOPLE = {
       department: (name: string): string => `No department called ${name}`,
       manager: 'Manager is not a work email address',
       managerSelf: 'A person cannot be their own manager',
+      codeLong: 'Company code is longer than 40 characters',
+      codeTwice: 'This company code is on an earlier line too',
       columns: 'Too few columns',
     },
     running: {

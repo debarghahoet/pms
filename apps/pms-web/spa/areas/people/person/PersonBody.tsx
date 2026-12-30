@@ -43,6 +43,8 @@ export function adminItems(admin: WsPeopleAdminRow | null, where: 'drawer' | 'pa
   const items: SummaryItem[] = [
     // the person's own page says state and role in its summary row, once
     ...(where === 'page' ? [] : [{ term: words.state, value: admin === null ? <ChipRow>{bar('30%')}</ChipRow> : <StateChip state={admin.state} /> }, { term: words.role, value: admin === null ? bar('25%') : admin.isAdmin ? words.roles.admin : words.roles.member }]),
+    { term: words.employeeId, value: admin === null ? bar('30%') : admin.pmsEmployeeId },
+    { term: words.companyCode, value: admin === null ? bar('30%') : <Wrap>{admin.companyCode ?? PEOPLE.noValue}</Wrap> },
     { term: words.email, value: admin === null ? bar('60%') : <Wrap>{admin.workEmail}</Wrap> },
     { term: words.employment, value: admin === null ? bar('35%') : PEOPLE.form.types[admin.employmentType] },
     { term: words.joined, value: admin === null ? bar('40%') : admin.joinedOn === null ? PEOPLE.noValue : formatDate(admin.joinedOn) },

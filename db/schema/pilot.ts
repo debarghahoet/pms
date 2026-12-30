@@ -8,6 +8,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { PILOT_KPI_ORIGIN, PILOT_KPI_STATE, PILOT_SELF_FEEDBACK_STATE, PILOT_SF_QUESTION_MAX } from '../../packages/contracts/api/pilot.ts';
+import { PILOT_KEKA_MISMATCH_KINDS } from '../../packages/contracts/api/pilot-keka.ts';
 import { PILOT_NOTIFICATION_KIND, PILOT_SETTING_KEY } from '../../packages/contracts/api/pilot-notify.ts';
 import { PILOT_KEKA_EVENT_STATUS, PILOT_OVERRIDE_FIELDS, PILOT_POSITION_SOURCES } from '../../packages/contracts/api/pilot-org.ts';
 import { PILOT_CHECKIN, PILOT_PERIOD } from '../../packages/contracts/api/pilot-periods.ts';
@@ -325,4 +326,24 @@ export const pilotSetting = sqliteTable(
     ...std(),
   },
   (t) => [...checks(t)],
+);
+
+/**
+ * The Keka matching mismatches still open (migration 0019): one per Keka employee and kind, refreshed by each import and
+ * webhook and cleared when a later one no longer finds it or an admin fixes it. Only HR admins read them; they change no
+ * one's sign-in, access, KPIs or notifications. `person_id` is the PMS person it is about, if there is one.
+ */
+export const pilotKekaMismatch = sqliteTable(
+  'pilot_keka_mismatch',
+  {
+    hrSystemId: text('hr_system_id').notNull(),
+    kind: text('kind', { enum: PILOT_KEKA_MISMATCH_KINDS }).notNull(),
+    personId: ref('person_id', 'person'),
+    /** Keka's name, company code and work email, so an admin can tell who it is and fix it. */
+    displayName: text('display_name').notNull(),
+    kekaCode: text('keka_code'),
+    kekaEmail: text('keka_email'),
+    foundAt: instant('found_at').notNull(),
+  },
+  (t) => [...checks(t), isInstant(t.foundAt), primaryKey({ columns: [t.hrSystemId, t.kind] }), index('ix_pilot_keka_mismatch_person').on(t.personId)],
 );

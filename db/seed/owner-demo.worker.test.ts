@@ -119,7 +119,7 @@ describe('what the attach writes', () => {
     for (const [table, rows] of before) {
       for (const row of rows) if (!after.get(table)?.has(row)) changed.push(table);
     }
-    expect([...new Set(changed)].sort()).toEqual(['employment_period', 'person']);
+    expect([...new Set(changed)].sort()).toEqual(['employment_period', 'person', 'pms_employee_counter']); // the counter of PMS employee IDs only goes up
     expect(changed.filter((t) => t === 'person')).toHaveLength(1);
     expect(changed.filter((t) => t === 'employment_period')).toHaveLength(1);
     const owner = await one<{ department_id: string | null; designation: string | null; joined_on: string; display_name: string; work_email: string; employee_number: string | null }>(
