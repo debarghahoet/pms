@@ -13,6 +13,8 @@ export interface KekaEmployee {
   readonly email: string | null;
   readonly displayName: string | null;
   readonly designation: string | null;
+  /** Keka's `employeeNumber`, the company code (GKL-…): trimmed, 1 to 40 characters, or null. */
+  readonly employeeNumber: string | null;
   readonly departmentId: string | null;
   readonly departmentName: string | null;
   /**
@@ -152,6 +154,7 @@ export function parseKekaEmployee(body: unknown): KekaEmployee | null {
     displayName: text(o.displayName, 120) ?? ([first, last].filter((p) => p !== null).join(' ') || null),
     // `jobTitle` is {identifier, title} in Keka's examples; a plain string is accepted too.
     designation: nameOf(o.jobTitle) ?? text(o.designation, 120),
+    employeeNumber: text(o.employeeNumber, 40),
     departmentId: dept.id,
     departmentName: dept.name,
     groups: dept.groups,

@@ -1,7 +1,7 @@
 // The people area's reads. Every key starts with `people`, so a write that changes a person invalidates them all at
 // once (`invalidates: PEOPLE_READS`). The page's loader reads the departments (every screen needs their names); the
 // directory, the admin table and a person are read where they are shown, with the filters in their keys.
-import { PILOT_ORG_ENDPOINTS, PILOT_SELF_FEEDBACK_ENDPOINTS, WS_PEOPLE_ENDPOINTS, type WsPeopleState } from '@pms/contracts/api';
+import { PILOT_KEKA_ENDPOINTS, PILOT_ORG_ENDPOINTS, PILOT_SELF_FEEDBACK_ENDPOINTS, WS_PEOPLE_ENDPOINTS, type WsPeopleState } from '@pms/contracts/api';
 import { keepPreviousData, type QueryClient, queryOptions } from '@tanstack/react-query';
 import type { ApiClient } from '../../apiClient.ts';
 import { loadQuery } from '../../shared/load.ts';
@@ -87,6 +87,13 @@ export const pilotKekaEventsQuery = (api: ApiClient) =>
   queryOptions({
     queryKey: ['people', 'keka-events'] as const,
     queryFn: async ({ signal }) => (await api.request(PILOT_ORG_ENDPOINTS['API-400'], { query: { limit: '25' }, signal })).data,
+  });
+
+/** The open Keka mismatches (API-415): the pilot's, for HR admins only. The key starts with `people`, so fixing a person reads it again. */
+export const pilotKekaMismatchesQuery = (api: ApiClient) =>
+  queryOptions({
+    queryKey: ['people', 'keka-mismatches'] as const,
+    queryFn: async ({ signal }) => (await api.request(PILOT_KEKA_ENDPOINTS['API-415'], { signal })).data,
   });
 
 /** What deactivating a person would move, from the server's own plan (API-401): read as the confirmation opens, never kept. */

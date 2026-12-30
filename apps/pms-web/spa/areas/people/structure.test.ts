@@ -75,6 +75,8 @@ describe('People: its own chunk', () => {
       'components/useSearchText.ts',
       'components/viewTabs.ts',
       'copy.ts',
+      // the Keka mismatch words the copy is built with
+      'kekaMismatchWords.ts',
       'model.ts',
       'person/PersonBodySkeleton.tsx',
       'person/summaryColumns.tsx',

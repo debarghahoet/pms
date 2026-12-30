@@ -9,6 +9,7 @@ import { adminItems } from './PersonBody.tsx';
 import { PilotKpis, usePilotKpis } from './PilotKpis.tsx';
 import { ReportsList } from './ReportsList.tsx';
 import { summaryColumns } from './summaryColumns.tsx';
+import { useKekaCheck } from './useKekaCheck.ts';
 
 export interface PersonPageBodyProps {
   data: WsPeoplePerson;
@@ -18,7 +19,8 @@ export interface PersonPageBodyProps {
 }
 
 export function PersonPageBody({ data, admin, hrefOf }: PersonPageBodyProps): ReactNode {
-  const items = admin === undefined ? [] : adminItems(admin, 'page');
+  const kekaCheck = useKekaCheck(data.person.id, admin !== undefined);
+  const items = admin === undefined ? [] : adminItems(admin, 'page', kekaCheck);
   const kpis = usePilotKpis(data.person.id);
   return (
     <>

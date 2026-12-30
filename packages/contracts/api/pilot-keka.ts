@@ -50,7 +50,7 @@ export const PILOT_KEKA_MISMATCH_KINDS = [
 export type PilotKekaMismatchKind = (typeof PILOT_KEKA_MISMATCH_KINDS)[number];
 
 export const PILOT_KEKA_SYNC_ACTIONS = ['create', 'link', 'update', 'unchanged', 'review', 'skip'] as const;
-export const PILOT_KEKA_SYNC_CHANGES = ['department', 'manager'] as const;
+export const PILOT_KEKA_SYNC_CHANGES = ['department', 'manager', 'companyCode'] as const;
 
 export const PilotKekaSyncItem = z.strictObject({
   hrSystemId: z.string().max(100),
@@ -124,8 +124,10 @@ export const PilotKekaSyncReport = z.strictObject({
   items: z.array(PilotKekaSyncItem).max(1000),
   /** The pilot's departments; empty while none is chosen. `people` and `items` cover only members and pilot managers. */
   scope: z.array(PilotKekaScopeReport).max(20),
-  /** Direct managers of members who are not members themselves, imported so their reports have someone to assign and rate. */
+  /** Everyone above a member, to the top, who is not a member themselves, imported so the whole line is here. */
   managersFromOutside: Count,
+  /** How many people in this check have each mismatch; only the kinds found. */
+  matching: z.array(z.strictObject({ kind: z.enum(PILOT_KEKA_MISMATCH_KINDS), count: Count })).max(PILOT_KEKA_MISMATCH_KINDS.length).optional(),
   /** Every top-level Keka department, for the picker. */
   choices: z.array(PilotKekaDepartmentChoice).max(500),
 });
@@ -146,6 +148,27 @@ export const PilotKekaImportResult = z.strictObject({
 });
 export type PilotKekaImportResult = z.infer<typeof PilotKekaImportResult>;
 
+/** API-415 lists at most this many open mismatches. */
+export const PILOT_KEKA_MISMATCHES_MAX = 1000;
+
+/** One open mismatch, for HR admins only. The Keka fields are what Keka said when it was last found. */
+export const PilotKekaMismatch = z.strictObject({
+  hrSystemId: z.string().max(100),
+  kind: z.enum(PILOT_KEKA_MISMATCH_KINDS),
+  /** The person here it is about, if there is one, with their name here. */
+  personId: Id.nullable(),
+  personName: z.string().max(120).nullable(),
+  kekaName: z.string().max(200),
+  kekaCode: z.string().max(40).nullable(),
+  kekaEmail: z.string().max(254).nullable(),
+  foundAt: Instant,
+});
+export type PilotKekaMismatch = z.infer<typeof PilotKekaMismatch>;
+
+/** API-415: the open mismatches, the oldest first, and how many there are. */
+export const PilotKekaMismatches = z.strictObject({ items: z.array(PilotKekaMismatch).max(PILOT_KEKA_MISMATCHES_MAX), total: Count });
+export type PilotKekaMismatches = z.infer<typeof PilotKekaMismatches>;
+
 /** API-404: the new row's outcome, from re-processing one event row. */
 export const PilotKekaReplayResult = z.strictObject({ status: PilotKekaEventStatus, summary: z.string().max(300) });
 export type PilotKekaReplayResult = z.infer<typeof PilotKekaReplayResult>;
@@ -156,6 +179,8 @@ export const PILOT_KEKA_ENDPOINTS = {
   'API-404': { id: 'API-404', method: 'POST', path: '/api/v1/pilot/org/keka/events/:id/replay', params: z.strictObject({ id: Id }), response: PilotKekaReplayResult },
   /** Admin only: makes the pilot's departments exactly the named top-level Keka departments. */
   'API-412': { id: 'API-412', method: 'POST', path: '/api/v1/pilot/org/keka/departments', body: PilotKekaScopeBody, response: PilotKekaScope },
-  /** Admin only: creates, links and updates the pilot's members and their managers. Deactivates nobody and sends no email. */
+  /** Admin only: creates, links and updates the pilot's members and the managers above them. Deactivates nobody and sends no email. */
   'API-413': { id: 'API-413', method: 'POST', path: '/api/v1/pilot/org/keka/import', body: z.strictObject({}), response: PilotKekaImportResult },
+  /** Admin only: the Keka matching mismatches still open. */
+  'API-415': { id: 'API-415', method: 'GET', path: '/api/v1/pilot/org/keka/mismatches', response: PilotKekaMismatches },
 } as const satisfies Record<string, WsEndpoint>;

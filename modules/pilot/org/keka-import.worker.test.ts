@@ -53,8 +53,8 @@ function employees(): Record<string, unknown>[] {
     ...Array.from({ length: 420 }, (_, i) => emp(`X-${i}`, { dept: 'kd-sales', reportsTo: 'S-BOSS' })),
   ];
 }
-/** The members (T-MGR, the thirty, T-EXACT, P-1, M-1) and the managers from outside (FOUNDER, P-NEWMGR, S-MGR). */
-const PILOT_COUNT = 37;
+/** The members (T-MGR, the thirty, T-EXACT, P-1, M-1) and everyone above them (FOUNDER, P-NEWMGR, S-MGR and, above S-MGR, S-BOSS). */
+const PILOT_COUNT = 38;
 
 const admin = async () => ({ ...(await org.ctx(org.admin)), env: KEKA_ENV });
 const scope = async (ids: string[] = PILOT) => call<PilotKekaScope>(pilotOrgEndpoints, 'API-412', await admin(), { body: { kekaDepartmentIds: ids } });
@@ -160,10 +160,10 @@ describe('the scoped preview (API-403)', () => {
       // T-EXACT is "in probation" in Keka though three months in; T-NEW is not, though under three months
       { kekaId: 'kd-tech', name: 'Tech & Engineering', working: 36, members: 32, excluded: { intern: 1, partTime: 1, under3Months: 2 }, probationFlagDisagrees: 2 },
     ]);
-    expect(report.managersFromOutside).toBe(3);
+    expect(report.managersFromOutside).toBe(4);
     expect(report.people).toEqual({ inKeka: PILOT_COUNT, create: PILOT_COUNT, link: 0, update: 0, unchanged: 0, review: 0, skip: 0 });
     const listed = report.items.map((i) => i.hrSystemId);
-    for (const out of ['T-INTERN', 'T-PART', 'T-NEW', 'T-SHORT', 'S-BOSS', 'SWS-1', 'X-1']) expect(listed, out).not.toContain(out);
+    for (const out of ['T-INTERN', 'T-PART', 'T-NEW', 'T-SHORT', 'SWS-1', 'X-1']) expect(listed, out).not.toContain(out);
     expect(report.items.find((i) => i.hrSystemId === 'T-01')).toMatchObject({ action: 'create', changes: ['department', 'manager'], flags: [], writes: true });
     expect(await written()).toEqual(before);
   });
@@ -199,8 +199,9 @@ describe('the import (API-413)', () => {
     expect(await person('FOUNDER')).toMatchObject({ department: null, manager: null });
     expect(await person('P-1')).toMatchObject({ manager: 'P-NEWMGR' });
     expect(await person('P-NEWMGR')).toMatchObject({ department: 'Product', manager: 'FOUNDER' });
-    expect(await person('S-MGR')).toMatchObject({ department: null, manager: null });
-    for (const out of ['T-INTERN', 'T-NEW', 'T-SHORT', 'S-BOSS', 'SWS-1', 'X-1']) expect(await person(out), out).toBeUndefined();
+    expect(await person('S-MGR')).toMatchObject({ department: null, manager: 'S-BOSS' });
+    expect(await person('S-BOSS')).toMatchObject({ department: null, manager: null });
+    for (const out of ['T-INTERN', 'T-NEW', 'T-SHORT', 'SWS-1', 'X-1']) expect(await person(out), out).toBeUndefined();
     // the founder is above the whole line
     expect(await rows(`SELECT depth FROM org_ancestor WHERE ancestor_id = ?1 AND descendant_id = ?2`, (await person('FOUNDER'))!.id, (await person('T-01'))!.id)).toEqual([{ depth: 2 }]);
     // they can sign in, invited but not mailed
@@ -282,7 +283,7 @@ describe('the import (API-413)', () => {
       get(target, key) {
         if (key === 'batch') {
           return async (stmts: D1PreparedStatement[]) => {
-            if (!tripped && stmts.length > 8) {
+            if (!tripped && stmts.length > 9) { // a person's create, not the run's one read
               tripped = true;
               throw new Error('boom');
             }

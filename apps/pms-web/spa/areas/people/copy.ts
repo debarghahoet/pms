@@ -4,6 +4,7 @@ import { PILOT_CHECKIN_LABELS } from '@pms/contracts/api';
 import { formatCount } from '../../format.ts';
 import { PRODUCT } from '../../routing/product.ts';
 import { plural } from '../../shared/counts.ts';
+import { KEKA_MISMATCH_WORDS } from './kekaMismatchWords.ts';
 
 /** What a refusal's `details.refusal` (the people module's reasons) says to the person. */
 const REFUSALS = {
@@ -155,6 +156,17 @@ export const PEOPLE = {
     caption: 'People and their invitations',
     add: 'Add person',
     addMany: 'Add several people',
+    mismatches: {
+      notice: (n: number): string => (n === 1 ? '1 Keka mismatch needs a look' : `${formatCount(n)} Keka mismatches need a look`),
+      open: 'See the list',
+      title: 'Keka mismatches',
+      help: 'Where Keka and this list disagree. Nobody is blocked by these, and only HR admins see them. Fix them here or in Keka.',
+      kekaCode: 'Company code in Keka',
+      kekaEmail: 'Work email in Keka',
+      here: 'Here as',
+      notHere: 'Not linked to anyone here',
+      more: (shown: number, total: number): string => `Showing the first ${formatCount(shown)} of ${formatCount(total)}.`,
+    },
     columns: { person: 'Person', employeeId: 'Employee ID', companyCode: 'Company code', email: 'Work email', department: 'Department', manager: 'Manager', state: 'State', invitation: 'Invitation', actions: 'Actions' },
     empty: 'Nobody has been added yet.',
     noMatch: 'No one matches these filters.',
@@ -304,6 +316,7 @@ export const PEOPLE = {
     reportsNone: 'No direct reports',
     employeeId: 'Employee ID',
     companyCode: 'Company code',
+    kekaCheck: 'Keka check',
     email: 'Work email',
     employment: 'Employment type',
     joined: 'Joined',
@@ -689,6 +702,7 @@ export const PEOPLE = {
         department_move_blocked: 'The department move was held back.',
         manager_unmatched: "Keka's manager isn't in this site.",
         manager_cycle: "Keka's manager would make a loop.",
+        ...KEKA_MISMATCH_WORDS,
       } as Readonly<Record<string, string>>,
       statuses: { applied: 'Applied', skipped_override: 'Kept your change', needs_review: 'Needs review', failed: 'Failed' },
     },
@@ -708,7 +722,7 @@ export const PEOPLE = {
         tooMany: 'Pick up to 20 departments.',
       },
       heading: 'Keka import',
-      info: 'Full-time, permanent people who have been with us for three months, plus their direct managers from outside the teams. Importing sends no email.',
+      info: 'Full-time, permanent people who have been with us for three months, plus everyone above them who is outside the teams. Importing sends no email.',
       idle: 'Check Keka to see who would be added. Nothing changes until you import.',
       viewOnly: "Keka isn't read while you view as someone.",
       check: 'Check Keka',
@@ -720,7 +734,7 @@ export const PEOPLE = {
       noScope: 'No department is in the pilot yet. Tick the departments and save.',
       caption: 'Pilot departments in Keka',
       columns: { department: 'Department', working: 'Working in Keka', members: 'In the pilot', intern: 'Interns out', partTime: 'Part time out', under3Months: 'Under 3 months out' },
-      outside: (n: number): string => `Managers from outside the teams: ${formatCount(n)}`,
+      outside: (n: number): string => `Managers above the teams: ${formatCount(n)}`,
       probation: (n: number): string => `Keka's probation flag disagrees with the three-month rule for ${n === 1 ? '1 person' : `${formatCount(n)} people`}.`,
       peopleCaption: 'People to add, update or check',
       lookCaption: 'People who need a look',
@@ -728,7 +742,7 @@ export const PEOPLE = {
       noChanges: 'Everyone here already matches Keka.',
       noName: 'No name in Keka',
       actions: { create: 'Add', link: 'Link to Keka', update: 'Update', unchanged: 'No change', review: 'Needs a look', skip: 'Left out' },
-      changes: { department: 'department', manager: 'manager' },
+      changes: { department: 'department', manager: 'manager', companyCode: 'company code' },
       flags: {
         department_unmatched: "Keka's department isn't in this site.",
         department_unreadable: "Keka's department couldn't be read.",
@@ -737,7 +751,7 @@ export const PEOPLE = {
         manager_cycle: "Keka's manager would make a loop.",
         override_department: 'Their department was set by hand, so it is kept.',
         override_manager: 'Their manager was set by hand, so it is kept.',
-        email_linked_elsewhere: 'Their work email belongs to someone linked to another Keka record.',
+        ...KEKA_MISMATCH_WORDS,
         rehire: 'They left here before. Check before adding them back.',
         missing_email_or_name: 'Keka has no work email or name for them.',
         unreadable: "Keka's record couldn't be read.",
@@ -746,8 +760,8 @@ export const PEOPLE = {
         // the import's own: a write that didn't go through, and why a new person couldn't be added (provisionPerson's refusals)
         failed: "This one didn't go through. Import again to retry.",
         email_invalid: "Keka's work email for them isn't a valid address.",
-        email_domain_not_allowed: "Their work email isn't in a domain that can sign in here.",
         email_in_use: 'Someone here already has their work email.',
+        company_code_in_use: 'Someone here already has their company code.',
         name_invalid: "Keka's name for them can't be used here.",
         designation_invalid: "Keka's designation for them can't be used here.",
         joining_date_invalid: "Keka's joining date for them can't be read.",

@@ -1,8 +1,8 @@
 // "Sync from Keka", the dry run (API-403). An admin asks; this reads Keka once and the database once and reports what the
 // import (API-413) WOULD do with the pilot's people, department by department, and what needs a person's eye. It changes
-// nothing and writes nothing (not even an event). Only members and pilot managers are listed: the other thousands in Keka
+// nothing and writes nothing (not even an event). Only members and the managers above them are listed: the other thousands in Keka
 // are counted nowhere but in their own department's totals.
-import type { PilotKekaDepartmentChoice, PilotKekaScopeReport, PilotKekaSyncItem, PilotKekaSyncReport } from '@pms/contracts/api';
+import { PILOT_KEKA_MISMATCH_KINDS, type PilotKekaDepartmentChoice, type PilotKekaScopeReport, type PilotKekaSyncItem, type PilotKekaSyncReport } from '@pms/contracts/api';
 import type { WsContext } from '@pms/workspace';
 import type { KekaClientOptions } from './keka-client.ts';
 import { type KekaEmployee, matchDepartment } from './keka-employee.ts';
@@ -95,6 +95,10 @@ export async function previewKekaSync(ctx: WsContext, options: KekaClientOptions
     items,
     scope: scopeReport(ctx, keka, state),
     managersFromOutside: [...people.values()].filter((p) => p.role === 'manager').length,
+    matching: PILOT_KEKA_MISMATCH_KINDS.flatMap((kind) => {
+      const count = entries.filter((e) => e.findings.some((f) => f.kind === kind)).length;
+      return count === 0 ? [] : [{ kind, count }];
+    }),
     choices: departmentChoices(keka),
   };
 }
