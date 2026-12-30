@@ -1,0 +1,77 @@
+# Nightly backup of the PILOT's production database (pms-pilot-prod), off Cloudflare (owner, 30 Dec 2026: hold the real-people
+# import until a backup and a tested restore exist). It touches nothing else: not pms-prod, not staging.
+# - It lives on main only because GitHub runs scheduled workflows from the default branch. It checks out `pilot-prod` for that
+#   branch's wrangler config, and reads only.
+# - Daily at 21:30 UTC (03:00 IST). Exports pms-pilot-prod and encrypts it with age to PILOT_BACKUP_AGE_RECIPIENT before anything
+#   leaves the runner. The plaintext exists only on this ephemeral runner and is shredded straight after encryption and again
+#   in an always-run step.
+# - The encrypted file is kept as a workflow artifact for 14 days (D69's retention), downloadable only by repository members.
+#   The private key is held off GitHub by the key custodians (docs/runbooks/pilot-prod-backup-restore.md).
+# - The step summary shows counts only (tables, insert statements, bytes), never data.
+# - GitHub's failure email is the alert.
+# Actions are pinned to commit SHAs (07 §11.5); the comment gives the release.
+name: d1-backup-pilot
+
+on:
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d1-backup-pilot
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: pilot-prod
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci # wrangler is pinned as a dev dependency (07 §11.5)
+      - name: Install age
+        run: sudo apt-get update -q && sudo apt-get install -y -q age
+
+      - name: Export pms-pilot-prod and encrypt it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          AGE_RECIPIENT: ${{ vars.PILOT_BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$AGE_RECIPIENT" || { echo "::error::Set the repository variable PILOT_BACKUP_AGE_RECIPIENT"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out"
+          name="pms-pilot-prod-$(date -u +%Y-%m-%dT%H%MZ).sql.age"
+          plain="$RUNNER_TEMP/pms-pilot-prod.sql"
+          npx wrangler d1 export pms-pilot-prod --remote --output "$plain" --config apps/pms-web/wrangler.pilot-prod.toml
+          test -s "$plain"
+          tables=$(grep -c '^CREATE TABLE' "$plain" || true)
+          inserts=$(grep -c '^INSERT INTO' "$plain" || true)
+          test "$tables" -gt 0 || { echo "::error::The export has no tables"; exit 1; }
+          age --encrypt --recipient "$AGE_RECIPIENT" --output "$RUNNER_TEMP/out/$name" "$plain"
+          shred -u "$plain"
+          echo "Backed up pms-pilot-prod: $tables tables, $inserts insert statements, $(stat -c %s "$RUNNER_TEMP/out/$name") encrypted bytes ($name)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pms-pilot-prod-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/out/*.sql.age
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remove the local copies, plaintext first
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/pms-pilot-prod.sql" ]; then shred -u "$RUNNER_TEMP/pms-pilot-prod.sql"; fi
+          rm -rf "$RUNNER_TEMP/out"
