@@ -4,8 +4,8 @@
 import { env } from 'cloudflare:test';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PilotKekaImportResult, PilotKekaMismatches, PilotKekaSyncReport, PilotKpiView } from '@pms/contracts/api';
+import { WORKSPACE_ENDPOINTS } from '@pms/workspace';
 import { call, createTestOrg, rows, type TestOrg, type TestPerson } from '../../workspace/core/testkit.ts';
-import { peopleEndpointsWith } from '../../workspace/people/endpoints.ts';
 import { kpisEndpoints } from '../kpis/endpoints.ts';
 import { pilotOrgEndpoints } from './endpoints.ts';
 import { resetKekaTokenCache } from './keka-client.ts';
@@ -16,7 +16,8 @@ import { createKekaClient, kekaConfig } from './keka-client.ts';
 
 let org: TestOrg;
 let keka: FakeKeka;
-const people = peopleEndpointsWith({ mailer: () => null });
+// the people admin's own table, through the workspace's index as the pilot reaches it; the test env has no mail settings, so no mail
+const people = WORKSPACE_ENDPOINTS;
 
 type Spec = Parameters<typeof kekaEmployee>[1];
 const emp = (id: string, spec: Spec = {}) => kekaEmployee(id, { department: 'Engineering', ...spec });
