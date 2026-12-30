@@ -106,6 +106,42 @@ with local secrets and a local database (`wrangler d1 migrations apply DB --loca
   unassigned) stamps a `manager` override with the reason `Placed by the org tree`, so Keka's manager no longer wins for that person. It
   is not a pin: the next pod change still moves them. A manager set by hand (any other reason) is a pin the tree leaves alone.
 
+## Identity (owner, 29 Dec 2026)
+
+- `person.id` (a hidden UUID) is what every table references.
+- **PMS employee ID** (`person.pms_employee_id`, `PMS-00001`, five digits and growing past 99999): the ID people see. The database gives it
+  to every new row, whichever way the person arrives (migration 0019: `trg_person_pms_employee_id_assign` takes the next number from the
+  one-row `pms_employee_counter`, in the same batch as the insert), so a new person's row is at version 2. It cannot be changed
+  (`trg_person_pms_employee_id_fixed`) and the counter only goes up, so none is used twice. It is never accepted from a client.
+- **Company code** ("GKL ID": GKL-, GKH-, DVL-, INT-, CN-): Keka's `employeeNumber`, in `person.employee_number` (unique, optional). HR
+  admins can type or correct it when adding or editing a person, or give it as a sixth column of a bulk file.
+- Both are admin-only: the People admin table, a person's admin details and the admin search.
+- The PMS depends on no other platform; Keka and Google are connections.
+
+### Keka matching (owner, 29 Dec 2026)
+
+`modules/pilot/org/keka-match.ts` is the one place the rules are written; the preview (API-403), the import (API-413) and the webhook use it.
+For each in-scope Keka employee with Keka id K, company code C (may be empty) and work email M:
+
+1. **Already linked** (`hr_system_id = K`): C fills an empty code if free; a different code is `company_code_differs`; a code someone else
+   holds is `company_code_taken`; an M that is not their work email is `email_differs` (the PMS owns the sign-in address).
+2. **Email matches** someone with no Keka id (M on an `ALLOWED_HD` domain): linked when they have no code (C fills it, unless taken) or the
+   same code; a different code holds them (`email_matches_code_differs`); linked to another Keka id is refused (`email_linked_elsewhere`).
+3. **Only the code matches**: held (`code_matches_email_differs`), nothing linked or created.
+4. **No match**: a new person with C and K, and a PMS employee ID.
+5. **No code in Keka**: as above, flagged `no_company_code_in_keka`.
+
+An address outside the company domains never matches by email, and a new person with one is held (`email_domain_not_allowed`).
+
+Open cases are kept in `pilot_keka_mismatch` (one per Keka employee and kind). An import or webhook writes only what changed, clears what
+it no longer finds (an import that ran to the end clears people it no longer brings in), and an admin correcting a company code clears what
+that fixes. Only HR admins see them (API-415: a notice on People admin and on the person's details). **A mismatch changes nothing about what
+anyone can do**: no suspension, no deactivation of a held person, no change to sign-in, KPIs or notifications.
+
+**The whole line.** Besides the members, everyone above a member by Keka's `reportsTo` who is Working is brought in, to the top, managers
+first; a loop is cut and flagged `manager_cycle`. The webhook applies events of those already here with reports; a newly appointed manager
+above the teams who is not here yet arrives with the next import.
+
 ## Staging with real people from Keka
 
 In place of the synthetic employees. The markers go in the message of the commit pushed to `pilot`.
@@ -122,6 +158,9 @@ In place of the synthetic employees. The markers go in the message of the commit
 3. `node tools/pilot-staging-generic-names.mjs --apply`: staging shows no names from Keka (owner, 28 Dec). Every Keka-linked person becomes
    "<Team> Head", "<Team> Manager NN" or "<Team> Member NN" (outside managers "Manager NN") with an `example.test` address no mail reaches.
    A later import matches by Keka id and changes only department and manager, so names stay; rerun this after each import for newcomers.
+   The same run replaces every Keka-linked person's company code with `STG-0001`, `STG-0002`, ... (kept on a rerun; PMS employee IDs are
+   not masked) and empties the Keka mismatch list, which holds Keka's names, codes and addresses. A later staging import therefore reports
+   `company_code_differs` and `email_differs` for masked people and lists them with Keka's own values until this is run again.
    Without `--apply` it prints counts only.
 4. `node tools/pilot-staging-personas.mjs --put`: points the personas at imported people (secret `PERSONA_EMAILS`, staging only). Run it
    after step 3, since it finds people by address. Once anyone is mapped, the picker lists only the mapped slots and the five admin personas.
@@ -182,8 +221,8 @@ Never run `[seed pilot]` on a staging holding real people: its guard refuses the
     that CURRENT state, so processing an event twice is harmless; there is no deduplication, and a failed event is retried by Keka.
   - **Who is in the pilot** (keka-membership.ts): Working in Keka, in a department an admin chose (a department here with a Keka
     id), permanent (`workerType` 1), full time (`timeType` 1) and joined at least three calendar months ago. Keka's `inProbation`
-    is not used. A member's direct manager who is not a member is brought in too, one level only. The webhook creates members
-    only; someone not here by Keka id who is not one is logged as outside the pilot and nothing changes. With no department
+    is not used. Everyone above a member by `reportsTo` who is Working is brought in too, to the top. The webhook creates members
+    only (a manager above the teams arrives with the next import, unless already here); someone not here by Keka id who is not one is logged as outside the pilot and nothing changes. With no department
     chosen, it creates nobody.
   - **Applying:** new people through `provisionPerson` (they can sign in; an invitation row, no email); matched on `hr_system_id`, by work address only when
     the person has no Keka id yet; department and manager follow Keka unless `pilot_org_override` says otherwise (then

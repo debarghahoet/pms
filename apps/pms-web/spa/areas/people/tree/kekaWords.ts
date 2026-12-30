@@ -1,7 +1,11 @@
 // What a Keka update row says, in plain words from copy.ts, keyed by what happened (status) and what the update was about (kind). The
 // server's own summary is for support and is never shown: it carries machine flags.
-import type { PilotKekaEventItem } from '@pms/contracts/api';
+import type { PilotKekaEventItem, PilotKekaSyncReport } from '@pms/contracts/api';
+import { formatCount } from '../../../format.ts';
 import { PEOPLE } from '../copy.ts';
+import { KEKA_MISMATCH_WORDS } from '../kekaMismatchWords.ts';
+
+export { KEKA_MISMATCH_WORDS };
 
 const W = PEOPLE.tree.keka;
 
@@ -35,4 +39,9 @@ export function kekaWords(item: PilotKekaEventItem): string {
             ? W.review
             : [...new Set(flags.map((flag) => W.flags[flag] ?? W.review))].join(' ');
   return `${about}: ${said}`;
+}
+
+/** A check's mismatches, one line a kind: how many people, then what it means. */
+export function matchingLines(report: Pick<PilotKekaSyncReport, 'matching'>): string[] {
+  return (report.matching ?? []).map(({ kind, count }) => `${count === 1 ? '1 person' : `${formatCount(count)} people`}: ${KEKA_MISMATCH_WORDS[kind]}`);
 }

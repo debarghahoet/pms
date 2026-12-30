@@ -15,7 +15,7 @@ import { activePerson, activity, audit, CHAIN_UP_SQL, CHANGED, isActivePerson, l
 import { invitationReadStmt, invitationStmt, type Sent, sendInvitation, toInvitation } from './invitation.ts';
 import type { MailSender } from './mail.ts';
 import { adminRowStmt, factsOf, type PersonFacts } from './read.ts';
-import { isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt, withdrawStaleSelfFeedbackStmts } from './overrides.ts';
+import { clearCodeMismatchStmts, isPilot, leaveDepartmentStmts, upsertOrgOverrideStmt, withdrawStaleSelfFeedbackStmts } from './overrides.ts';
 import { allowedDomains, anotherAdminGuard, anotherAdminOk, guardedWrite, refusal, requireAdmin } from './rules.ts';
 import { buildSlashPlan, type SlashPlan } from './slash.ts';
 
@@ -49,7 +49,7 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
   if (body.managerId !== undefined && body.managerId !== null && !(await isActivePerson(ctx, body.managerId))) throw refusal('manager_not_found');
   const designation = body.designation === undefined || body.designation === '' ? null : body.designation;
   const email = normalEmail(body.workEmail);
-  const fields = ['workEmail', 'displayName', ...(designation === null ? [] : ['designation']), ...(body.departmentId == null ? [] : ['department']), ...(body.managerId == null ? [] : ['manager'])];
+  const fields = ['workEmail', 'displayName', ...(designation === null ? [] : ['designation']), ...(body.companyCode === undefined ? [] : ['companyCode']), ...(body.departmentId == null ? [] : ['department']), ...(body.managerId == null ? [] : ['manager'])];
   const unsent: Sent = { sendState: mailer === null ? 'not_configured' : 'failed', sentAt: null };
   const made = await provisionPerson(
     ctx.db,
@@ -57,6 +57,7 @@ export async function addPerson(ctx: WsContext, body: AddBody, mailer: MailSende
       workEmail: body.workEmail,
       displayName: body.displayName,
       designation,
+      companyCode: body.companyCode ?? null,
       departmentId: body.departmentId ?? null,
       managerPersonId: body.managerId ?? null,
       employmentType: body.employmentType,
@@ -240,6 +241,20 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
       fields.push('designation');
     }
   }
+  // The company code is unique; the PMS employee ID beside it is never written here.
+  const codeAfter = body.companyCode === undefined ? current.row.companyCode : body.companyCode;
+  if (codeAfter !== current.row.companyCode) {
+    sets.push('employee_number = :code');
+    binds.code = codeAfter;
+    fields.push('companyCode');
+    if (codeAfter !== null) {
+      guards.push({
+        ok: 'NOT EXISTS (SELECT 1 FROM person WHERE employee_number = :gCode AND id <> :gCodeOf)',
+        params: { gCode: codeAfter, gCodeOf: id },
+        error: () => refusal('company_code_in_use'),
+      });
+    }
+  }
   if (departmentChanged) {
     sets.push('department_id = :department');
     binds.department = body.departmentId ?? null;
@@ -270,6 +285,7 @@ export async function updatePerson(ctx: WsContext, id: string, body: UpdateBody)
     // The pilot pins what an admin sets by hand against the Keka feed (D-P5), here as in the org tree; and a department change
     // leaves the old department's pod and position behind.
     const designationChanged = fields.includes('designation');
+    if (fields.includes('companyCode')) changes.push(...clearCodeMismatchStmts(ctx, id, current.row.companyCode, codeAfter));
     if (departmentChanged) changes.push(...leaveDepartmentStmts(ctx, id, current.row.department?.id ?? null));
     if (managerChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'manager', null));
     if (departmentChanged) changes.push(upsertOrgOverrideStmt(ctx, id, 'department', null));

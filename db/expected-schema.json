@@ -1,13 +1,13 @@
 {
   "counts": {
-    "tables": 111,
+    "tables": 113,
     "withoutRowid": 29,
-    "indexes": 183,
-    "namedIndexes": 152,
+    "indexes": 185,
+    "namedIndexes": 154,
     "uniqueConstraintIndexes": 31,
-    "triggers": 87,
+    "triggers": 89,
     "versionTriggers": 57,
-    "ruleTriggers": 30
+    "ruleTriggers": 32
   },
   "tables": [
     {
@@ -307,7 +307,7 @@
     {
       "name": "person",
       "table": "person",
-      "sql": "CREATE TABLE `person` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`hr_system_id` text,\n\t`employee_number` text,\n\t`work_email` text NOT NULL,\n\t`display_name` text NOT NULL,\n\t`designation` text,\n\t`designation_key` text,\n\t`department_id` text,\n\t`employment_type` text NOT NULL,\n\t`joined_on` text,\n\t`exited_on` text,\n\t`on_notice_since` text,\n\t`status` text NOT NULL,\n\t`suspended` integer DEFAULT false NOT NULL,\n\t`source_hash` text,\n\t`created_via` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"person_employment_type\" CHECK(\"person\".\"employment_type\" IN ('employee','intern','contract','unknown')),\n\tCONSTRAINT \"person_status\" CHECK(\"person\".\"status\" IN ('pre_joining','active','on_notice','exited')),\n\tCONSTRAINT \"person_suspended\" CHECK(\"person\".\"suspended\" IN (0,1)),\n\tCONSTRAINT \"person_created_via\" CHECK(\"person\".\"created_via\" IN ('load','manager','hr','bootstrap')),\n\tCONSTRAINT \"person_created_at\" CHECK(\"person\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_updated_at\" CHECK(\"person\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_version\" CHECK(\"person\".\"version\" >= 1),\n\tCONSTRAINT \"person_work_email\" CHECK(\"person\".\"work_email\" = lower(\"person\".\"work_email\") AND instr(\"person\".\"work_email\", '@') > 1),\n\tCONSTRAINT \"person_display_name\" CHECK(length(\"person\".\"display_name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"person_joined_on\" CHECK(\"person\".\"joined_on\" IS NULL OR date(\"person\".\"joined_on\") IS \"person\".\"joined_on\"),\n\tCONSTRAINT \"person_exited_on\" CHECK(\"person\".\"exited_on\" IS NULL OR date(\"person\".\"exited_on\") IS \"person\".\"exited_on\"),\n\tCONSTRAINT \"person_on_notice_since\" CHECK(\"person\".\"on_notice_since\" IS NULL OR date(\"person\".\"on_notice_since\") IS \"person\".\"on_notice_since\"),\n\tCONSTRAINT \"person_exited\" CHECK(\"person\".\"status\" <> 'exited' OR \"person\".\"exited_on\" IS NOT NULL),\n\tCONSTRAINT \"person_on_notice\" CHECK(\"person\".\"status\" <> 'on_notice' OR \"person\".\"on_notice_since\" IS NOT NULL)\n)",
+      "sql": "CREATE TABLE `person` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`hr_system_id` text,\n\t`employee_number` text,\n\t`work_email` text NOT NULL,\n\t`display_name` text NOT NULL,\n\t`designation` text,\n\t`designation_key` text,\n\t`department_id` text,\n\t`employment_type` text NOT NULL,\n\t`joined_on` text,\n\t`exited_on` text,\n\t`on_notice_since` text,\n\t`status` text NOT NULL,\n\t`suspended` integer DEFAULT false NOT NULL,\n\t`source_hash` text,\n\t`created_via` text NOT NULL,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL, `pms_employee_id` text,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"person_employment_type\" CHECK(\"person\".\"employment_type\" IN ('employee','intern','contract','unknown')),\n\tCONSTRAINT \"person_status\" CHECK(\"person\".\"status\" IN ('pre_joining','active','on_notice','exited')),\n\tCONSTRAINT \"person_suspended\" CHECK(\"person\".\"suspended\" IN (0,1)),\n\tCONSTRAINT \"person_created_via\" CHECK(\"person\".\"created_via\" IN ('load','manager','hr','bootstrap')),\n\tCONSTRAINT \"person_created_at\" CHECK(\"person\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_updated_at\" CHECK(\"person\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"person_version\" CHECK(\"person\".\"version\" >= 1),\n\tCONSTRAINT \"person_work_email\" CHECK(\"person\".\"work_email\" = lower(\"person\".\"work_email\") AND instr(\"person\".\"work_email\", '@') > 1),\n\tCONSTRAINT \"person_display_name\" CHECK(length(\"person\".\"display_name\") BETWEEN 1 AND 120),\n\tCONSTRAINT \"person_joined_on\" CHECK(\"person\".\"joined_on\" IS NULL OR date(\"person\".\"joined_on\") IS \"person\".\"joined_on\"),\n\tCONSTRAINT \"person_exited_on\" CHECK(\"person\".\"exited_on\" IS NULL OR date(\"person\".\"exited_on\") IS \"person\".\"exited_on\"),\n\tCONSTRAINT \"person_on_notice_since\" CHECK(\"person\".\"on_notice_since\" IS NULL OR date(\"person\".\"on_notice_since\") IS \"person\".\"on_notice_since\"),\n\tCONSTRAINT \"person_exited\" CHECK(\"person\".\"status\" <> 'exited' OR \"person\".\"exited_on\" IS NOT NULL),\n\tCONSTRAINT \"person_on_notice\" CHECK(\"person\".\"status\" <> 'on_notice' OR \"person\".\"on_notice_since\" IS NOT NULL)\n)",
       "withoutRowid": false
     },
     {
@@ -344,6 +344,12 @@
       "name": "pilot_keka_event",
       "table": "pilot_keka_event",
       "sql": "CREATE TABLE `pilot_keka_event` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`event_id` text NOT NULL,\n\t`event_type` text NOT NULL,\n\t`hr_system_id` text,\n\t`status` text NOT NULL,\n\t`summary` text NOT NULL,\n\t`details_json` text DEFAULT '{}' NOT NULL,\n\t`received_at` text NOT NULL,\n\t`processed_at` text,\n\tCONSTRAINT \"pilot_keka_event_status\" CHECK(\"pilot_keka_event\".\"status\" IN ('applied','skipped_override','needs_review','failed')),\n\tCONSTRAINT \"pilot_keka_event_details_json\" CHECK(json_valid(\"pilot_keka_event\".\"details_json\")),\n\tCONSTRAINT \"pilot_keka_event_received_at\" CHECK(\"pilot_keka_event\".\"received_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_keka_event_processed_at\" CHECK(\"pilot_keka_event\".\"processed_at\" IS NULL OR \"pilot_keka_event\".\"processed_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_keka_event_summary\" CHECK(length(\"pilot_keka_event\".\"summary\") <= 300)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pilot_keka_mismatch",
+      "table": "pilot_keka_mismatch",
+      "sql": "CREATE TABLE `pilot_keka_mismatch` (\n\t`hr_system_id` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`person_id` text,\n\t`display_name` text NOT NULL,\n\t`keka_code` text,\n\t`keka_email` text,\n\t`found_at` text NOT NULL,\n\tPRIMARY KEY(`hr_system_id`, `kind`),\n\tFOREIGN KEY (`person_id`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_keka_mismatch_kind\" CHECK(\"pilot_keka_mismatch\".\"kind\" IN ('company_code_differs','company_code_taken','email_differs','email_matches_code_differs','code_matches_email_differs','email_linked_elsewhere','email_domain_not_allowed','no_company_code_in_keka')),\n\tCONSTRAINT \"pilot_keka_mismatch_found_at\" CHECK(\"pilot_keka_mismatch\".\"found_at\" LIKE '____-__-__T__:__:__.___Z')\n)",
       "withoutRowid": false
     },
     {
@@ -404,6 +410,12 @@
       "name": "pilot_sf_question",
       "table": "pilot_sf_question",
       "sql": "CREATE TABLE `pilot_sf_question` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`department_id` text,\n\t`text` text NOT NULL,\n\t`position` integer NOT NULL,\n\t`archived` integer DEFAULT false NOT NULL,\n\t`created_by` text,\n\t`updated_by` text,\n\t`created_at` text NOT NULL,\n\t`updated_at` text NOT NULL,\n\t`version` integer DEFAULT 1 NOT NULL,\n\tFOREIGN KEY (`department_id`) REFERENCES `org_unit`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`created_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`updated_by`) REFERENCES `person`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"pilot_sf_question_archived\" CHECK(\"pilot_sf_question\".\"archived\" IN (0,1)),\n\tCONSTRAINT \"pilot_sf_question_created_at\" CHECK(\"pilot_sf_question\".\"created_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_sf_question_updated_at\" CHECK(\"pilot_sf_question\".\"updated_at\" LIKE '____-__-__T__:__:__.___Z'),\n\tCONSTRAINT \"pilot_sf_question_version\" CHECK(\"pilot_sf_question\".\"version\" >= 1),\n\tCONSTRAINT \"pilot_sf_question_text\" CHECK(length(\"pilot_sf_question\".\"text\") BETWEEN 1 AND 200),\n\tCONSTRAINT \"pilot_sf_question_position\" CHECK(\"pilot_sf_question\".\"position\" >= 1)\n)",
+      "withoutRowid": false
+    },
+    {
+      "name": "pms_employee_counter",
+      "table": "pms_employee_counter",
+      "sql": "CREATE TABLE `pms_employee_counter` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`last` integer NOT NULL,\n\tCONSTRAINT \"pms_employee_counter_id\" CHECK(\"pms_employee_counter\".\"id\" = 1),\n\tCONSTRAINT \"pms_employee_counter_last\" CHECK(\"pms_employee_counter\".\"last\" >= 0)\n)",
       "withoutRowid": false
     },
     {
@@ -962,6 +974,11 @@
       "name": "ix_pilot_keka_event_status",
       "table": "pilot_keka_event",
       "sql": "CREATE INDEX `ix_pilot_keka_event_status` ON `pilot_keka_event` (`status`,`received_at`)"
+    },
+    {
+      "name": "ix_pilot_keka_mismatch_person",
+      "table": "pilot_keka_mismatch",
+      "sql": "CREATE INDEX `ix_pilot_keka_mismatch_person` ON `pilot_keka_mismatch` (`person_id`)"
     },
     {
       "name": "ix_pilot_kpi_created_by",
@@ -1524,6 +1541,11 @@
       "sql": "CREATE UNIQUE INDEX `ux_person_email` ON `person` (`work_email`)"
     },
     {
+      "name": "ux_person_pms_employee_id",
+      "table": "person",
+      "sql": "CREATE UNIQUE INDEX `ux_person_pms_employee_id` ON `person` (`pms_employee_id`)"
+    },
+    {
       "name": "ux_pilot_notification_dedupe",
       "table": "pilot_notification",
       "sql": "CREATE UNIQUE INDEX `ux_pilot_notification_dedupe` ON `pilot_notification` (`dedupe_key`)"
@@ -1839,6 +1861,16 @@
       "name": "trg_pause_window_version",
       "table": "pause_window",
       "sql": "CREATE TRIGGER trg_pause_window_version BEFORE UPDATE ON pause_window\nWHEN NEW.version IS NOT OLD.version + 1\nBEGIN SELECT RAISE(ABORT, 'stale'); END"
+    },
+    {
+      "name": "trg_person_pms_employee_id_assign",
+      "table": "person",
+      "sql": "CREATE TRIGGER trg_person_pms_employee_id_assign AFTER INSERT ON person\nWHEN NEW.pms_employee_id IS NULL\nBEGIN\n  INSERT INTO pms_employee_counter (id, last) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET last = last + 1;\n  UPDATE person SET pms_employee_id = (SELECT 'PMS-' || printf('%05d', last) FROM pms_employee_counter WHERE id = 1), version = version + 1\n   WHERE id = NEW.id;\nEND"
+    },
+    {
+      "name": "trg_person_pms_employee_id_fixed",
+      "table": "person",
+      "sql": "CREATE TRIGGER trg_person_pms_employee_id_fixed BEFORE UPDATE OF pms_employee_id ON person\nWHEN OLD.pms_employee_id IS NOT NULL AND NEW.pms_employee_id IS NOT OLD.pms_employee_id\nBEGIN SELECT RAISE(ABORT, 'pms_employee_id_fixed'); END"
     },
     {
       "name": "trg_person_pref_version",

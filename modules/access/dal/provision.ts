@@ -16,6 +16,8 @@ export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
 /** `person.display_name` and `person.work_email` share the limit: an address stands in for the name until sign-in. */
 const MAX_NAME = 120;
+/** A company code (Keka's `employeeNumber`, kept in `person.employee_number`) is 1 to 40 characters. */
+const MAX_CODE = 40;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const KNOWN_ROLES: ReadonlySet<string> = new Set<string>(ROLES);
 /** `approval.expires_at` is NOT NULL; an approval decided at once never waits, so 14 days is only the column's value. */
@@ -37,6 +39,8 @@ export interface ProvisionPersonInput {
   /** `YYYY-MM-DD` (IST). Today unless given; a later date lets the person sign in only from that day. */
   readonly joinedOn?: string | null;
   readonly designation?: string | null;
+  /** The company's own code for them (Keka's `employeeNumber`): unique. Not the PMS employee ID, which the database gives. */
+  readonly companyCode?: string | null;
   /** An `org_unit` of kind `department` that is not archived. */
   readonly departmentId?: string | null;
   /** Their primary manager from today: a person who has not left. */
@@ -50,6 +54,8 @@ export type ProvisionRefusal =
   | 'email_invalid'
   | 'email_domain_not_allowed'
   | 'email_in_use'
+  | 'company_code_invalid'
+  | 'company_code_in_use'
   | 'name_invalid'
   | 'designation_invalid'
   | 'joining_date_invalid'
@@ -92,6 +98,7 @@ interface NewPerson {
   readonly employmentType: EmploymentType;
   readonly joinedOn: IsoDate;
   readonly designation: string | null;
+  readonly companyCode: string | null;
   readonly departmentId: string | null;
   readonly createdVia: 'hr' | 'bootstrap';
   readonly teamChangeId: string | null;
@@ -110,14 +117,21 @@ function cleanName(raw: string | null | undefined): string | null | 'invalid' {
   return name.length <= MAX_NAME ? name : 'invalid';
 }
 
-/** The rows every person has, in foreign-key order. */
+/** A company code as stored: trimmed, 1 to 40 characters, or null when there is none. */
+function cleanCode(raw: string | null | undefined): string | null | 'invalid' {
+  const code = raw?.trim() ?? '';
+  if (code === '') return null;
+  return code.length <= MAX_CODE ? code : 'invalid';
+}
+
+/** The rows every person has, in foreign-key order. The PMS employee ID is not written here: `trg_person_pms_employee_id_assign` gives it in this same batch. */
 function personStmts(db: D1Database, p: NewPerson, now: IsoInstant): Stmt[] {
   return [
     prepare(
       db,
       `INSERT INTO person (id, work_email, display_name, designation, designation_key, department_id, employment_type,
-         joined_on, status, created_via, created_at, updated_at)
-       VALUES (:id, :email, :name, :designation, :designationKey, :department, :type, :joinedOn, 'active', :via, :now, :now)`,
+         joined_on, status, created_via, created_at, updated_at, employee_number)
+       VALUES (:id, :email, :name, :designation, :designationKey, :department, :type, :joinedOn, 'active', :via, :now, :now, :code)`,
       {
         id: p.id,
         email: p.email,
@@ -129,6 +143,7 @@ function personStmts(db: D1Database, p: NewPerson, now: IsoInstant): Stmt[] {
         joinedOn: p.joinedOn,
         via: p.createdVia,
         now,
+        code: p.companyCode,
       },
     ),
     prepare(db, 'INSERT INTO person_ref (ref, person_id, created_at) VALUES (:ref, :id, :now)', { ref: p.ref, id: p.id, now }),
@@ -210,6 +225,8 @@ function cleanRoles(roles: readonly ProvisionRole[]): readonly Required<Provisio
   return out;
 }
 
+const BY_CODE = 'SELECT 1 AS hit FROM person p WHERE p.employee_number = :code';
+
 const BY_EMAIL = 'SELECT p.id, (SELECT r.ref FROM person_ref r WHERE r.person_id = p.id) AS ref FROM person p WHERE p.work_email = :email';
 
 /**
@@ -239,6 +256,8 @@ export async function provisionPerson(
   if (designation === 'invalid') return no('designation_invalid');
   const joinedOn = input.joinedOn ?? today;
   if (!isIsoDate(joinedOn)) return no('joining_date_invalid');
+  const companyCode = cleanCode(input.companyCode);
+  if (companyCode === 'invalid') return no('company_code_invalid');
   const roles = cleanRoles(input.roles ?? []);
   if (roles === null) return no('role_invalid');
   const departmentId = input.departmentId ?? null;
@@ -246,16 +265,18 @@ export async function provisionPerson(
   if (departmentId !== null && !isUuid(departmentId)) return no('department_not_found');
   if (managerId !== null && !isUuid(managerId)) return no('manager_not_found');
 
-  const [taken, department, manager] = await readBatch(
+  const [taken, department, manager, code] = await readBatch(
     db,
     [
       prepare(db, BY_EMAIL, { email }),
       prepare(db, `SELECT 1 AS hit FROM org_unit u WHERE u.id = :d AND u.kind = 'department' AND u.archived = 0`, { d: departmentId }),
       prepare(db, `SELECT 1 AS hit FROM person m WHERE m.id = :m AND m.status <> 'exited'`, { m: managerId }),
+      prepare(db, BY_CODE, { code: companyCode }),
     ],
     budget,
   );
   if ((taken?.results.length ?? 0) > 0) return no('email_in_use');
+  if ((code?.results.length ?? 0) > 0) return no('company_code_in_use');
   if (departmentId !== null && (department?.results.length ?? 0) === 0) return no('department_not_found');
   if (managerId !== null && (manager?.results.length ?? 0) === 0) return no('manager_not_found');
 
@@ -267,6 +288,7 @@ export async function provisionPerson(
     employmentType: input.employmentType ?? 'employee',
     joinedOn,
     designation,
+    companyCode,
     departmentId,
     createdVia: 'hr',
     teamChangeId: uuid(),
@@ -349,8 +371,11 @@ export async function provisionPerson(
       { budget },
     );
   } catch (e) {
-    // Another request added the address between the read and the batch (`ux_person_email`).
-    if (isAppError(e) && e.code === 'CONFLICT_DUPLICATE') return no('email_in_use');
+    // Another request added the address (`ux_person_email`) or the company code (`uq_person_employee_number`) between the read and the batch.
+    if (isAppError(e) && e.code === 'CONFLICT_DUPLICATE') {
+      const [again] = companyCode === null ? [] : await readBatch(db, [prepare(db, BY_CODE, { code: companyCode })], budget);
+      return no((again?.results.length ?? 0) > 0 ? 'company_code_in_use' : 'email_in_use');
+    }
     throw e;
   }
   return { ok: true, personId: person.id, personRef: person.ref, reads: out.replayed ? [] : out.reads.map((r) => r.results as Row[]) };
@@ -404,6 +429,7 @@ export async function ensureBootstrapAdmin(
     employmentType: 'employee',
     joinedOn: today,
     designation: null,
+    companyCode: null,
     departmentId: null,
     createdVia: 'bootstrap',
     teamChangeId: null,

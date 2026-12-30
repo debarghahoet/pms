@@ -115,3 +115,17 @@ export function leaveDepartmentStmts(ctx: WsContext, personId: string, oldDepart
   }
   return stmts;
 }
+
+/**
+ * An admin set a person's company code from `before` to `after`: the Keka mismatches that this puts right are cleared now, without
+ * waiting for the next import. Those it does not put right stay.
+ */
+export function clearCodeMismatchStmts(ctx: WsContext, personId: string, before: string | null, after: string | null): Stmt[] {
+  return [
+    // their code now is what Keka has
+    prepare(ctx.db, `DELETE FROM pilot_keka_mismatch WHERE person_id = :p AND kind IN ('company_code_differs', 'email_matches_code_differs') AND keka_code = :code`, { p: personId, code: after }),
+    // they no longer hold the code someone else has in Keka
+    prepare(ctx.db, `DELETE FROM pilot_keka_mismatch WHERE person_id = :p AND kind = 'code_matches_email_differs' AND keka_code IS NOT :code`, { p: personId, code: after }),
+    prepare(ctx.db, `DELETE FROM pilot_keka_mismatch WHERE kind = 'company_code_taken' AND keka_code = :before AND keka_code IS NOT :code`, { before, code: after }),
+  ];
+}

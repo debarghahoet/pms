@@ -58,6 +58,8 @@ export const card = (n: number, displayName: string, more: Partial<WsPeopleCard>
 export const adminRow = (n: number, displayName: string, more: Partial<WsPeopleAdminRow> = {}): WsPeopleAdminRow => ({
   id: fakeId(n),
   displayName,
+  pmsEmployeeId: `PMS-${String(n).padStart(5, '0')}`,
+  companyCode: null,
   workEmail: `${displayName.toLowerCase().replaceAll(' ', '.')}@synthetic.example`,
   designation: 'Engineer',
   department: TECH,

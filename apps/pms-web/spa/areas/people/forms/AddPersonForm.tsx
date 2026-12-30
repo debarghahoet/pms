@@ -22,6 +22,7 @@ export function AddPersonForm({ departments, onClose, onPending }: AddPersonForm
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [designation, setDesignation] = useState('');
+  const [code, setCode] = useState('');
   const [department, setDepartment] = useState(NONE);
   const [manager, setManager] = useState<PickedPerson | null>(null);
   const [type, setType] = useState<EmploymentChoice>('employee');
@@ -42,16 +43,18 @@ export function AddPersonForm({ departments, onClose, onPending }: AddPersonForm
     email: shown && !email.includes('@') ? PEOPLE.form.errors.email : undefined,
     name: shown && name.trim() === '' ? PEOPLE.form.errors.name : undefined,
     date: joinedOn !== '' && !isBusinessDate(joinedOn) ? PEOPLE.form.errors.date : undefined,
+    code: code.trim().length > 40 ? PEOPLE.form.errors.companyCode : undefined,
   };
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setShown(true);
-    if (!email.includes('@') || name.trim() === '' || own.date !== undefined) return;
+    if (!email.includes('@') || name.trim() === '' || own.date !== undefined || own.code !== undefined) return;
     save.mutate({
       workEmail: email.trim(),
       displayName: name.trim(),
       ...(designation.trim() === '' ? {} : { designation: designation.trim() }),
+      ...(code.trim() === '' ? {} : { companyCode: code.trim() }),
       ...(department === NONE ? {} : { departmentId: department }),
       ...(manager === null ? {} : { managerId: manager.id }),
       employmentType: type,
@@ -61,7 +64,7 @@ export function AddPersonForm({ departments, onClose, onPending }: AddPersonForm
   };
 
   const message = refusalMessage(save.error);
-  const moreErrors = [errorProp(save.error, 'designation'), errorProp(save.error, 'joinedOn', own.date)];
+  const moreErrors = [errorProp(save.error, 'designation'), errorProp(save.error, 'joinedOn', own.date), errorProp(save.error, 'companyCode', own.code)];
   return (
     <FormStack id={FORM_ID} onSubmit={submit}>
       <TextField label={PEOPLE.form.workEmail} description={PEOPLE.form.workEmailHelp} value={email} onChange={setEmail} isRequired autoFocus {...errorProp(save.error, 'workEmail', own.email)} />
@@ -70,6 +73,7 @@ export function AddPersonForm({ departments, onClose, onPending }: AddPersonForm
       <PersonPicker label={PEOPLE.form.manager} value={manager} onChange={setManager} {...errorProp(save.error, 'managerId')} />
       <MoreOptions label={PEOPLE.form.more} forceOpen={moreErrors.some((props) => props.errorMessage !== undefined)}>
         <TextField label={PEOPLE.form.designation} value={designation} onChange={setDesignation} {...moreErrors[0]} />
+        <TextField label={PEOPLE.form.companyCode} description={PEOPLE.form.companyCodeHelp} value={code} onChange={setCode} {...moreErrors[2]} />
         <FieldPair>
           <EmploymentSelect value={type} onChange={setType} />
           <DateInput label={PEOPLE.form.joinedOn} description={PEOPLE.form.joinedOnHelp} value={joinedOn} onChange={setJoinedOn} {...moreErrors[1]} />

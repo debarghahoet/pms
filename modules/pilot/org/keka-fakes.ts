@@ -70,13 +70,15 @@ export function fakeKeka(): FakeKeka {
 /** A Keka employee in the shape the reader expects (Keka's documented fields; the status per the reader's assumption). */
 export function kekaEmployee(
   id: string,
-  o: { email?: string; name?: string; department?: string; reportsTo?: string; relieved?: boolean; title?: string; joined?: string; workerType?: number; timeType?: number; inProbation?: boolean } = {},
+  o: { email?: string; name?: string; department?: string; reportsTo?: string; relieved?: boolean; title?: string; joined?: string; workerType?: number; timeType?: number; inProbation?: boolean; code?: string | null } = {},
 ): Record<string, unknown> {
   return {
     id,
     email: o.email ?? `${id.toLowerCase()}@synthetic.example`,
     displayName: o.name ?? `Keka Person ${id}`,
     jobTitle: { identifier: 'jt', title: o.title ?? 'Engineer' },
+    // the company code; `code: null` is a Keka record without one
+    ...(o.code === null ? {} : { employeeNumber: o.code ?? `SYN-${id}` }),
     // Keka's EmployeeProfile has no department field: the department is one of `groups` ({id, title, groupType}, the type an
     // unlabelled integer), among others such as a location.
     groups:

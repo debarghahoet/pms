@@ -30,7 +30,7 @@ const FROM = `person p
     LEFT JOIN identity_link il ON il.person_id = p.id
     LEFT JOIN ws_invitation i ON i.person_id = p.id`;
 
-const ADMIN_COLUMNS = `p.id, p.display_name, p.work_email, p.designation, p.employment_type, p.joined_on, p.exited_on, p.status, p.suspended,
+const ADMIN_COLUMNS = `p.id, p.display_name, p.pms_employee_id, p.employee_number, p.work_email, p.designation, p.employment_type, p.joined_on, p.exited_on, p.status, p.suspended,
     p.department_id, u.name AS department_name, rl.manager_person_id AS manager_id, m.display_name AS manager_name,
     ${STATE_SQL} AS state, ${adminInForce('p.id')} AS is_admin,
     i.send_state, i.invited_at, i.last_sent_at`;
@@ -63,8 +63,9 @@ function likeText(text: string): { literal: string; cut: boolean } {
 
 /**
  * The WHERE terms and binds for a search and a department; each term starts with ` AND`. The search matches the start
- * of any word of the name and, only where `byEmail` (the admin table, which shows addresses), the start of the work
- * address: the directory never matches an address, or anyone could test one letter by letter.
+ * of any word of the name and, only where `byEmail` (the admin table, which shows addresses and ids), the start of the
+ * work address, the PMS employee ID or the company code: the directory matches none of them, or anyone could test one
+ * letter by letter.
  */
 function filterTerms({ q, departmentId }: Filters, byEmail: boolean): { sql: string; params: SqlParams } {
   const text = (q ?? '').trim();
@@ -72,12 +73,12 @@ function filterTerms({ q, departmentId }: Filters, byEmail: boolean): { sql: str
   const params: Record<string, string> = {};
   if (text !== '') {
     const { literal, cut } = likeText(text);
-    const email = byEmail ? ` OR p.work_email LIKE :starts ESCAPE '\\'` : '';
+    const email = byEmail ? ['work_email', 'pms_employee_id', 'employee_number'].map((c) => ` OR p.${c} LIKE :starts ESCAPE '\\'`).join('') : '';
     sql += ` AND (p.display_name LIKE :starts ESCAPE '\\' OR p.display_name LIKE :word ESCAPE '\\'${email})`;
     params.starts = `${literal}%`;
     params.word = `% ${literal}%`;
     if (cut) {
-      sql += ` AND (instr(lower(p.display_name), lower(:whole)) > 0${byEmail ? ' OR instr(lower(p.work_email), lower(:whole)) > 0' : ''})`;
+      sql += ` AND (instr(lower(p.display_name), lower(:whole)) > 0${byEmail ? ' OR instr(lower(p.work_email), lower(:whole)) > 0 OR instr(lower(p.employee_number), lower(:whole)) > 0' : ''})`;
       params.whole = text;
     }
   }
@@ -169,6 +170,8 @@ export function toAdminRow(row: WsRow): WsPeopleAdminRow {
   return {
     id: String(r.id),
     displayName: String(r.display_name),
+    pmsEmployeeId: String(r.pms_employee_id),
+    companyCode: (r.employee_number as string | null) ?? null,
     workEmail: String(r.work_email),
     designation: (r.designation as string | null) ?? null,
     department: r.department_id === null ? null : { id: String(r.department_id), name: String(r.department_name) },

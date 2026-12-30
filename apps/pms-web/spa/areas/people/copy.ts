@@ -4,12 +4,15 @@ import { PILOT_CHECKIN_LABELS } from '@pms/contracts/api';
 import { formatCount } from '../../format.ts';
 import { PRODUCT } from '../../routing/product.ts';
 import { plural } from '../../shared/counts.ts';
+import { KEKA_MISMATCH_WORDS } from './kekaMismatchWords.ts';
 
 /** What a refusal's `details.refusal` (the people module's reasons) says to the person. */
 const REFUSALS = {
   email_invalid: 'That is not a work email address. Check it and try again.',
   email_domain_not_allowed: 'That address is not in a domain that can sign in here.',
   email_in_use: 'Someone already has that work email. Try another.',
+  company_code_invalid: 'Enter a company code of up to 40 characters.',
+  company_code_in_use: 'Someone already has that company code. Try another.',
   name_invalid: 'Enter a name of up to 120 characters.',
   designation_invalid: 'Enter a designation of up to 120 characters.',
   joining_date_invalid: 'Enter a real joining date.',
@@ -73,7 +76,7 @@ export function testEmailFailure(step: string | null, code: number | null): stri
 /** Words joined by a middle dot, for a second line; the empty ones are left out. */
 const dotted = (parts: readonly (string | null | undefined)[]): string => parts.filter((part) => part !== null && part !== undefined && part !== '').join(' · ');
 
-const BULK_COLUMNS = ['Work email', 'Name', 'Designation', 'Department', "Manager's work email"] as const;
+const BULK_COLUMNS = ['Work email', 'Name', 'Designation', 'Department', "Manager's work email", 'Company code (optional)'] as const;
 
 export const PEOPLE = {
   title: 'People',
@@ -107,7 +110,7 @@ export const PEOPLE = {
     adminLabel: 'People admin filters',
     /** The directory matches names only; the admin table, which shows addresses, matches those too. */
     search: 'Search names',
-    searchAdmin: 'Search name or email',
+    searchAdmin: 'Search name, email or ID',
     department: 'Department',
     allDepartments: 'All',
     /** The department list's search field and its empty answer. */
@@ -153,7 +156,18 @@ export const PEOPLE = {
     caption: 'People and their invitations',
     add: 'Add person',
     addMany: 'Add several people',
-    columns: { person: 'Person', email: 'Work email', department: 'Department', manager: 'Manager', state: 'State', invitation: 'Invitation', actions: 'Actions' },
+    mismatches: {
+      notice: (n: number): string => (n === 1 ? '1 Keka mismatch needs a look' : `${formatCount(n)} Keka mismatches need a look`),
+      open: 'See the list',
+      title: 'Keka mismatches',
+      help: 'Where Keka and this list disagree. Nobody is blocked by these, and only HR admins see them. Fix them here or in Keka.',
+      kekaCode: 'Company code in Keka',
+      kekaEmail: 'Work email in Keka',
+      here: 'Here as',
+      notHere: 'Not linked to anyone here',
+      more: (shown: number, total: number): string => `Showing the first ${formatCount(shown)} of ${formatCount(total)}.`,
+    },
+    columns: { person: 'Person', employeeId: 'Employee ID', companyCode: 'Company code', email: 'Work email', department: 'Department', manager: 'Manager', state: 'State', invitation: 'Invitation', actions: 'Actions' },
     empty: 'Nobody has been added yet.',
     noMatch: 'No one matches these filters.',
     tiles: {
@@ -257,6 +271,8 @@ export const PEOPLE = {
     workEmail: 'Work email',
     workEmailHelp: "Their sign-in address. You can't change it later.",
     workEmailLine: (email: string): string => `Work email: ${email}`,
+    companyCode: 'Company code',
+    companyCodeHelp: 'The code your HR system uses for them. Leave it empty if they have none.',
     name: 'Name',
     designation: 'Designation',
     department: 'Department',
@@ -278,6 +294,7 @@ export const PEOPLE = {
     errors: {
       email: 'Enter their work email.',
       name: 'Enter their name.',
+      companyCode: 'Use up to 40 characters.',
       date: 'Enter the date as day, month and year.',
     },
     added: (name: string): string => `${name} was added`,
@@ -297,6 +314,9 @@ export const PEOPLE = {
     manager: 'Manager',
     reports: 'Direct reports',
     reportsNone: 'No direct reports',
+    employeeId: 'Employee ID',
+    companyCode: 'Company code',
+    kekaCheck: 'Keka check',
     email: 'Work email',
     employment: 'Employment type',
     joined: 'Joined',
@@ -466,6 +486,8 @@ export const PEOPLE = {
       department: (name: string): string => `No department called ${name}`,
       manager: 'Manager is not a work email address',
       managerSelf: 'A person cannot be their own manager',
+      codeLong: 'Company code is longer than 40 characters',
+      codeTwice: 'This company code is on an earlier line too',
       columns: 'Too few columns',
     },
     running: {
@@ -680,6 +702,7 @@ export const PEOPLE = {
         department_move_blocked: 'The department move was held back.',
         manager_unmatched: "Keka's manager isn't in this site.",
         manager_cycle: "Keka's manager would make a loop.",
+        ...KEKA_MISMATCH_WORDS,
       } as Readonly<Record<string, string>>,
       statuses: { applied: 'Applied', skipped_override: 'Kept your change', needs_review: 'Needs review', failed: 'Failed' },
     },
@@ -699,7 +722,7 @@ export const PEOPLE = {
         tooMany: 'Pick up to 20 departments.',
       },
       heading: 'Keka import',
-      info: 'Full-time, permanent people who have been with us for three months, plus their direct managers from outside the teams. Importing sends no email.',
+      info: 'Full-time, permanent people who have been with us for three months, plus everyone above them who is outside the teams. Importing sends no email.',
       idle: 'Check Keka to see who would be added. Nothing changes until you import.',
       viewOnly: "Keka isn't read while you view as someone.",
       check: 'Check Keka',
@@ -711,7 +734,7 @@ export const PEOPLE = {
       noScope: 'No department is in the pilot yet. Tick the departments and save.',
       caption: 'Pilot departments in Keka',
       columns: { department: 'Department', working: 'Working in Keka', members: 'In the pilot', intern: 'Interns out', partTime: 'Part time out', under3Months: 'Under 3 months out' },
-      outside: (n: number): string => `Managers from outside the teams: ${formatCount(n)}`,
+      outside: (n: number): string => `Managers above the teams: ${formatCount(n)}`,
       probation: (n: number): string => `Keka's probation flag disagrees with the three-month rule for ${n === 1 ? '1 person' : `${formatCount(n)} people`}.`,
       peopleCaption: 'People to add, update or check',
       lookCaption: 'People who need a look',
@@ -719,7 +742,7 @@ export const PEOPLE = {
       noChanges: 'Everyone here already matches Keka.',
       noName: 'No name in Keka',
       actions: { create: 'Add', link: 'Link to Keka', update: 'Update', unchanged: 'No change', review: 'Needs a look', skip: 'Left out' },
-      changes: { department: 'department', manager: 'manager' },
+      changes: { department: 'department', manager: 'manager', companyCode: 'company code' },
       flags: {
         department_unmatched: "Keka's department isn't in this site.",
         department_unreadable: "Keka's department couldn't be read.",
@@ -728,7 +751,7 @@ export const PEOPLE = {
         manager_cycle: "Keka's manager would make a loop.",
         override_department: 'Their department was set by hand, so it is kept.',
         override_manager: 'Their manager was set by hand, so it is kept.',
-        email_linked_elsewhere: 'Their work email belongs to someone linked to another Keka record.',
+        ...KEKA_MISMATCH_WORDS,
         rehire: 'They left here before. Check before adding them back.',
         missing_email_or_name: 'Keka has no work email or name for them.',
         unreadable: "Keka's record couldn't be read.",
@@ -737,8 +760,8 @@ export const PEOPLE = {
         // the import's own: a write that didn't go through, and why a new person couldn't be added (provisionPerson's refusals)
         failed: "This one didn't go through. Import again to retry.",
         email_invalid: "Keka's work email for them isn't a valid address.",
-        email_domain_not_allowed: "Their work email isn't in a domain that can sign in here.",
         email_in_use: 'Someone here already has their work email.',
+        company_code_in_use: 'Someone here already has their company code.',
         name_invalid: "Keka's name for them can't be used here.",
         designation_invalid: "Keka's designation for them can't be used here.",
         joining_date_invalid: "Keka's joining date for them can't be read.",
